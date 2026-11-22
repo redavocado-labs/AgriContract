@@ -193,6 +193,17 @@ class InternalUserEligibilityClientTest {
     }
 
     @Test
+    void verifiedEmailRequiresMatchingIdentityAndExplicitVerification() {
+        response = "{\"userId\":\"" + ID + "\",\"email\":\"verified@example.org\",\"emailVerified\":true}";
+        assertThat(client.get(ID)).isEqualTo("verified@example.org");
+        assertThat(requestedPath.get()).isEqualTo("/internal/v1/users/" + ID);
+        assertThat(internalSecret.get()).isEqualTo("test-service-secret");
+        response = "{\"userId\":\"" + ID + "\",\"email\":\"verified@example.org\",\"emailVerified\":false}";
+        expectedCategory = "verified_email_unavailable";
+        assertThatThrownBy(() -> client.get(ID)).isInstanceOf(EligibilityUnavailableException.class);
+    }
+
+    @Test
     void poolUsesPrivateServiceEndpointAndMinimalIdentityResponse() {
         response = "[{\"userId\":\"" + ID + "\"}]";
         assertThat(client.loadEligibleInspectors()).containsExactly(ID);

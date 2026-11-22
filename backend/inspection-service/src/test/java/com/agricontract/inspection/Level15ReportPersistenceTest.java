@@ -482,9 +482,9 @@ class Level15ReportPersistenceTest {
                 s -> reports.insert(second,evidence(),NOW)), 1062, "uk_report_l15_commission");
     }
 
-    @Test void freshDatabaseHasAllNineMigrationsAndCompleteReportSchema() {
+    @Test void freshDatabaseHasAllMigrationsAndCompleteReportSchema() {
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank",
-                String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
+                String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
         var expected = """
                 report_id|char(36)|NO
                 l15_commission_id|char(36)|YES
@@ -536,7 +536,12 @@ class Level15ReportPersistenceTest {
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.referential_constraints
                 WHERE constraint_schema=DATABASE() AND table_name='inspection_report'
-                """, Integer.class)).isEqualTo(2);
+                """, Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.referential_constraints
+                WHERE constraint_schema=DATABASE() AND table_name='inspection_report'
+                  AND constraint_name='fk_report_l2_commission'
+                """, Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
                 SELECT collation_name FROM information_schema.columns
                 WHERE table_schema=DATABASE() AND table_name='inspection_report' AND column_name='commission_id'
