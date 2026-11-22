@@ -47,6 +47,7 @@ class Level2TransactionIntegrationTest {
                 new OrganizationDirectory() {
                     public boolean isMajor(String org) { return true; }
                     public String contact(String org) { return "org@example.org"; }
+                    public void rememberBoa(String org, Verification verification) { directory.rememberBoa(org, verification); }
                 }, repo, publisher, tx, Clock.systemUTC(), "intake@example.org");
         var commission = usecase.execute(contract, VerificationType.HARDCODED_MAJOR, null);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspection_commission", Integer.class)).isEqualTo(1);
@@ -63,5 +64,29 @@ class Level2TransactionIntegrationTest {
         assertThatThrownBy(() -> usecase.execute(contract, VerificationType.HARDCODED_MAJOR, null)).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspection_commission", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox", Integer.class)).isEqualTo(2);
+        reset(writer);
+        doCallRealMethod().when(writer).append(any());
+        var boa = new InitiateLevel2Inspection(() -> new Actor(actor, true),
+                id -> new ContractSnapshot(true, "BoA Org", buyer, seller), id -> "party@example.org",
+                new OrganizationDirectory() {
+                    public boolean isMajor(String org) { return directory.isMajor(org); }
+                    public String contact(String org) { return "org@example.org"; }
+                    public void rememberBoa(String org, Verification verification) { directory.rememberBoa(org, verification); }
+                }, repo, publisher, tx, Clock.systemUTC(), "intake@example.org");
+        boa.execute(contract, VerificationType.BOA_VERIFIED, "certificate-1");
+        assertThat(jdbc.queryForMap("SELECT verification_type, verification_reference, verified_by_arbitrator_id FROM level2_inspector_allowlist WHERE org='BoA Org'"))
+                .containsEntry("verification_type", "BOA_VERIFIED").containsEntry("verification_reference", "certificate-1")
+                .containsEntry("verified_by_arbitrator_id", actor);
+        var adHoc = new InitiateLevel2Inspection(() -> new Actor(actor, true),
+                id -> new ContractSnapshot(true, "Ad Hoc Org", buyer, seller), id -> "party@example.org",
+                new OrganizationDirectory() {
+                    public boolean isMajor(String org) { return directory.isMajor(org); }
+                    public String contact(String org) { return "org@example.org"; }
+                    public void rememberBoa(String org, Verification verification) { directory.rememberBoa(org, verification); }
+                }, repo, publisher, tx, Clock.systemUTC(), "intake@example.org");
+        adHoc.execute(contract, VerificationType.ARBITRATOR_AD_HOC, "case-only");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspector_allowlist WHERE org='Ad Hoc Org'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT verification_reference FROM level2_inspector_allowlist WHERE org='BoA Org'", String.class))
+                .isEqualTo("certificate-1");
     }
 }
