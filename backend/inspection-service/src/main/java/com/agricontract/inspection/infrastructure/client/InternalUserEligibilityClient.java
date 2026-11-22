@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.agricontract.inspection.application.exception.EligibilityUnavailableException;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
 import com.agricontract.inspection.domain.model.InspectorEligibility;
+import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection.VerifiedEmails;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -32,7 +33,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 
 @Component
-public class InternalUserEligibilityClient implements InspectorEligibilityPort {
+public class InternalUserEligibilityClient implements InspectorEligibilityPort, VerifiedEmails {
     private static final Logger LOG = LoggerFactory.getLogger(InternalUserEligibilityClient.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final ObjectReader eligiblePoolReader = mapper.readerFor(JsonNode.class)
@@ -70,6 +71,25 @@ public class InternalUserEligibilityClient implements InspectorEligibilityPort {
     @PreDestroy
     public void close() throws Exception {
         transport.stop();
+    }
+
+    @Override
+    public String get(String userId) {
+        try {
+            JsonNode body = client.get().uri("/internal/v1/users/{userId}", userId).exchange((request, response) -> {
+                if (!response.getStatusCode().is2xxSuccessful()) throw new InvalidEligibility("dependency_http");
+                var type = response.getHeaders().getContentType();
+                if (type == null || !MediaType.APPLICATION_JSON.isCompatibleWith(type))
+                    throw new InvalidEligibility("malformed_response");
+                return eligiblePoolReader.readValue(response.getBody());
+            });
+            if (body == null || !body.isObject() || !userId.equals(requiredText(body, "userId"))
+                    || !body.has("emailVerified") || !body.get("emailVerified").isBoolean()
+                    || !body.get("emailVerified").booleanValue()) throw new InvalidEligibility("unverified_email");
+            return requiredText(body, "email");
+        } catch (RuntimeException failure) {
+            throw unavailable("verified_email_unavailable");
+        }
     }
 
     @Override
