@@ -196,6 +196,16 @@ class ScaffoldBoundaryTest {
     }
 
     @Test
+    void securityChainDoesNotExposeAnUnapprovedLevel2Path() throws Exception {
+        mvc.perform(post("/unapproved-level2").header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-User-Role", "ARBITRATOR").header("X-Gateway-Secret", "test-gateway-secret"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/unapproved-level2").header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-User-Role", "ARBITRATOR").header("X-Gateway-Secret", "forged-secret"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void onlyApprovedInspectionControllersAreExposed() {
         assertThat(mappings.getHandlerMethods().values())
                 .filteredOn(handler -> handler.getBeanType().getPackageName().startsWith("com.agricontract.inspection"))

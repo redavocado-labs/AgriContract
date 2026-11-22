@@ -54,6 +54,18 @@ class Level2TransactionIntegrationTest {
         var rows = jdbc.queryForList("SELECT event_type,envelope FROM event_outbox ORDER BY id");
         assertThat(rows).hasSize(2);
         assertThat(rows.toString()).contains("inspection.level2_commissioned", "notification.level2_commission_requested", commission.id());
+        var failingInsert = new InitiateLevel2Inspection(() -> new Actor(actor, true),
+                id -> new ContractSnapshot(true, "Signed Org", buyer, seller), id -> "party@example.org",
+                new OrganizationDirectory() {
+                    public boolean isMajor(String org) { return true; }
+                    public String contact(String org) { return "org@example.org"; }
+                    public void rememberBoa(String org, Verification verification) { directory.rememberBoa(org, verification); }
+                }, c -> { repo.insert(c); throw new IllegalStateException("insert failure"); },
+                publisher, tx, Clock.systemUTC(), "intake@example.org");
+        assertThatThrownBy(() -> failingInsert.execute(contract, VerificationType.HARDCODED_MAJOR, null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("insert failure");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspection_commission", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox", Integer.class)).isEqualTo(2);
         clearInvocations(writer);
         doThrow(new IllegalStateException("audit failure")).when(writer).append(any());
         assertThatThrownBy(() -> usecase.execute(contract, VerificationType.HARDCODED_MAJOR, null)).isInstanceOf(IllegalStateException.class);

@@ -18,6 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class Level2CombinedMigrationIntegrationTest {
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42");
+    @Container static final MySQLContainer<?> FRESH = new MySQLContainer<>("mysql:8.0.42");
     @TempDir Path migrations;
 
     @Test void proposedSequenceMigratesFreshAndUpgradesPreservingReport() throws Exception {
@@ -36,11 +37,12 @@ class Level2CombinedMigrationIntegrationTest {
             }
         }
         String location = "filesystem:" + migrations.toAbsolutePath().toString().replace('\\', '/');
+        var fresh = Flyway.configure().dataSource(FRESH.getJdbcUrl(), FRESH.getUsername(), FRESH.getPassword())
+                .locations(location).load();
+        assertThat(fresh.migrate().migrationsExecuted).isEqualTo(10);
+        fresh.validate();
         var flyway = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
-                .locations(location).cleanDisabled(false).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(10);
-        flyway.validate();
-        flyway.clean();
+                .locations(location).load();
         assertThat(Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
                 .locations(location).target("5").load().migrate().migrationsExecuted).isEqualTo(5);
         var jdbc = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()));
