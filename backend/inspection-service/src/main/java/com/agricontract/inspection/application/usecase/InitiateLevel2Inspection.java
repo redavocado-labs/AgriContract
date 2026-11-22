@@ -18,7 +18,12 @@ public final class InitiateLevel2Inspection {
     /** Must return current authoritative routing and signed terms, not caller-provided fields. */
     public interface Contracts { ContractSnapshot get(String contractId); }
     public interface VerifiedEmails { String get(String userId); }
-    public interface OrganizationDirectory { boolean isMajor(String org); String contact(String org); }
+    public interface OrganizationDirectory {
+        boolean isMajor(String org);
+        String contact(String org);
+        /** Record a human BoA decision for reuse in the same transaction as the commission. */
+        void rememberBoa(String org, Verification verification);
+    }
     public interface Commissions { void insert(Commission commission); }
     public interface Events { void append(Commission commission, List<Recipient> recipients, String intakeAddress, String correlationId); }
 
@@ -69,6 +74,7 @@ public final class InitiateLevel2Inspection {
         String correlation = UUID.randomUUID().toString();
         return transactions.inTransaction(() -> {
             commissions.insert(commission);
+            if (type == VerificationType.BOA_VERIFIED) organizations.rememberBoa(org, verification);
             events.append(commission, recipients, intake, correlation);
             return commission;
         });

@@ -5,6 +5,7 @@ import com.agricontract.inspection.application.exception.InspectionAssignmentAcc
 import com.agricontract.inspection.application.exception.InspectorNotEligibleException;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
 import com.agricontract.inspection.application.usecase.InspectionAuthorization;
+import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection;
 import com.agricontract.inspection.domain.model.InspectorEligibility;
 import com.agricontract.inspection.domain.repository.InspectionAssignmentRepository;
 import com.agricontract.inspection.infrastructure.security.GatewayAuthenticationFilter;
@@ -82,6 +83,7 @@ class ScaffoldBoundaryTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired InspectionAssignmentRepository assignments;
     @Autowired InspectionAuthorization authorization;
+    @Autowired InitiateLevel2Inspection level2;
     @Autowired PlatformTransactionManager transactions;
     @MockBean InspectorEligibilityPort users;
     @MockBean FileServiceClient files;
@@ -95,6 +97,31 @@ class ScaffoldBoundaryTest {
 
     @AfterEach
     void clearContext() { SecurityContextHolder.clearContext(); }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BUYER", "SELLER", "INSPECTOR", "OPERATOR", "ADMIN"})
+    void level2ProductionBeanRejectsOtherGatewayRoles(String role) throws Exception {
+        var request = new MockHttpServletRequest("POST", "/unexposed");
+        request.addHeader("X-Gateway-Secret", "test-gateway-secret");
+        request.addHeader("X-User-Id", UUID.randomUUID().toString());
+        request.addHeader("X-User-Role", role);
+        new GatewayAuthenticationFilter("test-gateway-secret").doFilter(request, new MockHttpServletResponse(), (req, res) ->
+                assertThatThrownBy(() -> level2.execute(CONTRACT, InitiateLevel2Inspection.VerificationType.ARBITRATOR_AD_HOC, "ref"))
+                        .isInstanceOf(SecurityException.class));
+    }
+
+    @Test
+    void level2ProductionBeanFailsClosedForArbitratorWithoutContractBoundary() throws Exception {
+        assertThatThrownBy(() -> level2.execute(CONTRACT, InitiateLevel2Inspection.VerificationType.ARBITRATOR_AD_HOC, "ref"))
+                .isInstanceOf(SecurityException.class);
+        var request = new MockHttpServletRequest("POST", "/unexposed");
+        request.addHeader("X-Gateway-Secret", "test-gateway-secret");
+        request.addHeader("X-User-Id", UUID.randomUUID().toString());
+        request.addHeader("X-User-Role", "ARBITRATOR");
+        new GatewayAuthenticationFilter("test-gateway-secret").doFilter(request, new MockHttpServletResponse(), (req, res) ->
+                assertThatThrownBy(() -> level2.execute(CONTRACT, InitiateLevel2Inspection.VerificationType.ARBITRATOR_AD_HOC, "ref"))
+                        .isInstanceOf(IllegalStateException.class).hasMessageContaining("contract routing interface unavailable"));
+    }
 
     @Test
     void authorizationKeepsReadOnlyTransactionAroundEligibilityAndAssignmentRead() throws Exception {
