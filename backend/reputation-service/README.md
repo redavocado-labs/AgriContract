@@ -175,3 +175,19 @@ for revision races, durable replay, rollback, both creation/timeout lock orders,
 semantics, actual runtime grants and DB UTC time. A real RabbitMQ 3.13.7 test exercises unroutable retry and
 resend identity. Some lifecycle tests use controlled privileged fixture writers for transitions; production
 remedy tests additionally exercise the actual #144 writer and do not relax the ledger grants.
+
+## Issue #269 governance integration boundary
+
+V6 records typed early-unlock requests and terminal decisions. `ManageGovernanceActions` accepts a specific
+`lockEntryId` internally, enforces one OPERATOR maker and one different ARBITRATOR checker, and calls
+`LockEventLifecycle.unlockedEarly()` in the decision transaction. Its JDBC store locks the request row and
+appends the immutable override. No HTTP route invokes this workflow yet.
+
+The frozen `ReputationActionProposalRequest` has only `targetUserId`. A user may have overlapping locks,
+so that UUID cannot select the required `lock_entry.entry_id`. The contract owner must add a specific
+`targetLockEntryId` for `UNLOCK_EARLY` and an unambiguous `{buyerId, sellerId}` target for
+`CLEAR_ELEVATED_RISK` (or approve another explicit, equivalent identity). The frozen
+`reputation.unlocked` payload also has `additionalProperties: false` but omits the governance design's
+`proposedByOperatorId` and `approvedByArbitratorId`; the event contract owner must add those fields or
+approve a different audit attribution contract. Until those decisions, exposing successful HTTP actions
+would misidentify a lock or omit mandatory audit evidence. Pair state and clear effects remain with #270.

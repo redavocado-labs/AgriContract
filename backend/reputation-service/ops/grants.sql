@@ -5,7 +5,8 @@ GRANT SELECT, INSERT ON reputation_db.completed_contract_fact TO 'reputation_run
 GRANT SELECT, INSERT ON reputation_db.dispute_outcome_fact TO 'reputation_runtime'@'%';
 -- Issue #113 has no lock/override writers.
 GRANT SELECT, INSERT ON reputation_db.lock_entry TO 'reputation_runtime'@'%';
-GRANT SELECT ON reputation_db.lock_override_event TO 'reputation_runtime'@'%';
+GRANT SELECT, INSERT ON reputation_db.lock_override_event TO 'reputation_runtime'@'%';
+GRANT SELECT, INSERT, UPDATE ON reputation_db.governance_action_request TO 'reputation_runtime'@'%';
 -- #268: projection and shared outbox are mutable; transition receipts are append-only.
 GRANT SELECT, INSERT, UPDATE ON reputation_db.user_lock_state TO 'reputation_runtime'@'%';
 GRANT SELECT, INSERT, UPDATE ON reputation_db.user_lock_mutex TO 'reputation_runtime'@'%';
