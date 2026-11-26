@@ -21,7 +21,7 @@ class FreeCancelDeadlineMigrationIntegrationTest {
             .withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true");
 
     @Test void freshDatabaseMigratesThroughV9WithoutCollisions() {
-        var flyway = Flyway.configure().dataSource(FRESH.getJdbcUrl(), FRESH.getUsername(), FRESH.getPassword()).load();
+        var flyway = Flyway.configure().dataSource(FRESH.getJdbcUrl(), FRESH.getUsername(), FRESH.getPassword()).target("9").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(9);
         flyway.validate();
         assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
@@ -49,7 +49,7 @@ class FreeCancelDeadlineMigrationIntegrationTest {
                 Timestamp.from(assigned), Timestamp.from(assigned.plusSeconds(60)), Timestamp.from(assigned.plusSeconds(86400)));
         var before = jdbc.queryForMap("SELECT * FROM level1_5_inspection_assignment WHERE commission_id=?", id);
         var endedBefore = jdbc.queryForMap("SELECT * FROM level1_5_inspection_assignment WHERE commission_id=?", endedId);
-        var flyway = Flyway.configure().dataSource(url, MYSQL.getUsername(), MYSQL.getPassword()).load();
+        var flyway = Flyway.configure().dataSource(url, MYSQL.getUsername(), MYSQL.getPassword()).target("9").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         flyway.validate();
         assertThat(jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7','8') ORDER BY installed_rank")).isEqualTo(history);

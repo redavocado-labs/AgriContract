@@ -18,13 +18,13 @@ class Level2MigrationIntegrationTest {
 
     @Test void upgradePreservesHistoryAndEnforcesCommissionConstraints() {
         var config = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
-        config.target("5").load().migrate();
+        config.target("9").load().migrate();
         var jdbc = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()));
         var history = jdbc.queryForList("SELECT version, checksum FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-        var flyway = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()).target("6").load();
+        var flyway = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()).target("10").load();
         assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
         flyway.validate();
-        assertThat(jdbc.queryForList("SELECT version, checksum FROM flyway_schema_history WHERE version IN ('1','2','3','4','5') ORDER BY installed_rank")).isEqualTo(history);
+        assertThat(jdbc.queryForList("SELECT version, checksum FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7','8','9') ORDER BY installed_rank")).isEqualTo(history);
         String id = UUID.randomUUID().toString();
         String contract = UUID.randomUUID().toString();
         String insert = "INSERT INTO level2_inspection_commission (commission_id,contract_id,org,intake_case_id,status,requested_at,org_verification_type) VALUES (?,?,'Example',?,'REQUESTED',NOW(6),'HARDCODED_MAJOR')";
