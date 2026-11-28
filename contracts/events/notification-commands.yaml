@@ -28,6 +28,7 @@ oneOf:
   - {$ref: "#/$defs/level15AssignmentWaitingRequested"}
   - {$ref: "#/$defs/level15InspectorAssignmentRequested"}
   - {$ref: "#/$defs/escrowLegAlertRequested"}
+  - {$ref: "#/$defs/plotEvidenceRequested"}
   - {$ref: "#/$defs/escrowRemedyLegAlertRequested"}
   - {$ref: "#/$defs/escrowRemedyRejectedRequested"}
 $defs:
@@ -622,3 +623,25 @@ $defs:
               remedyDecisionId: {$ref: "#/$defs/uuid"}
               reason: {type: string, minLength: 1, maxLength: 500}
               rejectedAt: {type: string, format: date-time}
+  plotEvidenceRequested:
+    x-publisher: product-service
+    x-consumers: [notification-service]
+    x-semantics: "UC12 (D104): the Operator asks the seller for more evidence on a plot (MSG26). Sent once per REQUEST_EVIDENCE decision."
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.plot_evidence_requested}
+          producer: {const: product-service}
+          payload:
+            type: object
+            required: [registryEntryId, householdLabel, userId, recipientEmail, reasons, operatorNote, requestedAt]
+            additionalProperties: false
+            properties:
+              registryEntryId: {$ref: "#/$defs/uuid"}
+              householdLabel: {type: string, minLength: 1}
+              userId: {$ref: "#/$defs/uuid"}
+              recipientEmail: {type: string, format: email}
+              reasons: {type: array, minItems: 1, items: {enum: [OVERLAP, DUPLICATE, FOREST_RISK]}}
+              operatorNote: {type: string, minLength: 1, maxLength: 1000}
+              requestedAt: {type: string, format: date-time}
