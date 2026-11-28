@@ -155,6 +155,40 @@ Rơi vào class rừng tự nhiên 2020 → `geoRiskLevel = HIGH_RISK`; rơi và
 
 **Yield anomaly — signal, không phải gate:** `declaredQuantity ≤ Σ(plotArea × maxYield)` với `maxYield` config theo commodity/vùng — vượt → `yieldRisk = SUSPICIOUS|EXTREME`, yêu cầu seller bổ sung bằng chứng hoặc OPERATOR review. **Không hard-reject**: hard-code "x tấn/ha" từ 1 nguồn chung tự tạo false positive cho vườn năng suất cao/nhiều vụ; khi chưa có dữ liệu yield đáng tin theo giống/vùng/mùa vụ thì đây chỉ được phép là anomaly signal.
 
+### 2.3c Spec triển khai UC10, UC11, UC12 (D104, 29/11/2026 — Cường chốt)
+
+Phần này là nguồn để code. Chỗ nào khác các mục cũ (§2.2.1, §2.2.4, §2.3b, §4) thì theo phần này. API ở `supplementary-services-api.yaml`, lệnh mail ở `notification-commands.yaml`.
+
+**Chung — file qua `file-service`:** product-service nhận body thô (như D71 của contract-service): `Content-Length` bắt buộc, tối đa 10 MiB, `Idempotency-Key` bắt buộc, stream sang `storeOnBehalfOf` với `X-Acting-User-Id` = seller. File `PROCESSING` cho tới khi product-service nhận `file.ready` / `file.failed` (product-service thành consumer của 2 event này). Mọi file đã nộp giữ lịch sử ở bảng riêng, không ghi đè.
+
+**UC10 — trích lục địa chính** (`POST /api/v1/plots/{registryEntryId}/cadastral-extract`, chỉ chủ lô):
+- Nhận JPG/PNG/PDF. Lô có `cadastralExtractStatus = PENDING_SCAN` trong lúc chờ quét.
+- `file.ready` → `verificationLevel = CADASTRAL_BACKED`, `cadastralExtractFileId` = file mới, `cadastralExtractStatus = ACCEPTED`. `file.failed` (vd virus) → giữ `verificationLevel` trước đó, `cadastralExtractStatus = REJECTED`, seller thấy MSG23 trên trang lô.
+- Nộp lại: file mới thay file hiện tại khi file mới `READY`; file cũ vẫn trong lịch sử. File mới bị từ chối thì file cũ vẫn là file hiện tại.
+- Giới hạn giữ nguyên §2.2.1/§4: không đối chiếu nội dung trích lục với toạ độ.
+
+**UC11 — ảnh thực địa xin đánh giá lại** (`POST /api/v1/plots/{registryEntryId}/field-photos`, chỉ chủ lô):
+- Chỉ khi `geoRiskLevel` là `HIGH_RISK` hoặc `INCONCLUSIVE` (khác → `409 PLOT_REEVALUATION_NOT_ALLOWED`).
+- Chỉ nhận `image/jpeg` (ảnh camera điện thoại qua trình duyệt là JPEG; PNG không mang EXIF GPS chuẩn). **product-service tự đọc EXIF** (thư viện `metadata-extractor`), không qua file-service.
+- Kiểm tra theo thứ tự, trượt ở đâu trả lỗi đó, ghi lại lần nộp kèm lý do, **không lưu file**: không có GPS → `422 PHOTO_GPS_MISSING`; không có ngày chụp (`DateTimeOriginal`) hoặc chụp quá **7 ngày** trước lúc nộp → `422 PHOTO_TOO_OLD`; GPS ngoài lô → `422 PHOTO_OUTSIDE_PLOT` (MSG25).
+- "Trong lô": POLYGON = điểm nằm trong polygon hoặc cách biên ≤ 10 m (sai số GPS điện thoại); POINT = cách điểm đã khai ≤ bán kính hình tròn có diện tích bằng `areaHectares` đã khai (√(A/π)) + 10 m.
+- Đạt → lưu file qua file-service; khi `file.ready` → lô có `fieldPhotoVerifiedAt`, buyer thấy "đã xác minh bằng ảnh thực địa" **cạnh** nhãn rủi ro gốc (không xoá nhãn). Ngày chụp cũ hơn 7 ngày tính theo giờ Việt Nam; EXIF không có múi giờ thì coi là giờ Việt Nam.
+- **Known Limitation:** "chỉ cho chụp bằng camera" trên web chỉ ép được ở mobile (`<input capture="environment">`); EXIF và GPS giả mạo được bằng app sửa ảnh/giả vị trí — lớp lọc lỗi sơ hở, không phải bằng chứng tuyệt đối (§2.2.4).
+
+**UC12 — hàng chờ review của OPERATOR** (`/api/v1/admin/plot-reviews/**`, chỉ OPERATOR, không fallback):
+- **Trùng lô chéo seller (thay ngưỡng §2.3b, theo chuẩn ngành: WCF Active DRA Cocoa §5.2.5, Fairtrade Plot Insights — 10%):** khi tạo/import lại 1 lô, so với lô **của seller khác**. Tính phần chồng = diện tích giao ÷ diện tích **lô nhỏ hơn**. < 10% → coi là sai số GPS, bỏ qua. ≥ 10% → mở review lý do `OVERLAP` cho lô vừa khai, ghi `overlapPercent` và lô kia. Cùng `geometry_hash` → review lý do `DUPLICATE`. Hai lô dạng điểm của 2 seller cách nhau < 10 m → review `OVERLAP`. Không tự từ chối lô nào. Tính trên MySQL spatial (giao + diện tích theo SRID 4326, xấp xỉ đủ cho tỷ lệ).
+- **Rủi ro rừng:** lô có kết quả `HIGH_RISK` hoặc `INCONCLUSIVE` → review lý do `FOREST_RISK`.
+- Mỗi lô có tối đa 1 review đang mở (`OPEN`/`NEEDS_EVIDENCE`); lý do mới cộng vào review đang mở.
+- **Quyết định** (`POST .../{reviewId}/decision`, `note` bắt buộc):
+  - `ACCEPT` — trường hợp hợp lệ (hộ chung vườn, thuê/mượn đất, đo lại). Review `ACCEPTED`, buyer không còn thấy cờ trùng lô; nhãn rừng gốc vẫn hiện như dữ liệu, kèm "Operator đã xem xét".
+  - `CONFIRM_RISK` — review `RISK_CONFIRMED`, buyer thấy nhãn rủi ro kèm "Operator đã xác nhận".
+  - `REQUEST_EVIDENCE` — review `NEEDS_EVIDENCE`, product-service gửi lệnh `notification.plot_evidence_requested` qua outbox (MSG26, mail cho seller kèm ghi chú). Seller nộp trích lục (UC10) hoặc ảnh thực địa (UC11) cho lô đó → review về `OPEN`.
+- **Hậu quả: chỉ là nhãn, không chặn** (§2.2.4 "HIGH_RISK không chặn listing" giữ nguyên). Lô đang có review mở hay `RISK_CONFIRMED` vẫn chọn được khi tạo listing; listing hiển thị trạng thái cho buyer.
+- **Bỏ yield anomaly (§2.3b đoạn "Yield anomaly"):** không tính. Thay bằng: `ListingResponse` trả `plots` (nhãn hộ, loại hình học, diện tích, mức xác minh, nhãn rủi ro rừng, đã xác minh ảnh thực địa chưa, kết quả review) để buyer tự đặt diện tích cạnh số lượng chào bán.
+- Email seller lấy từ user-service (contactInfo là nguồn, #153), cùng cách các service khác lấy người nhận.
+
+**Bản đồ rừng cho demo:** trước 30/11 nạp vài vùng `NATURAL_FOREST`/`AMBIGUOUS` giả quanh khu demo Đắk Lắk với `dataset_version = demo-daklak-v1`, kèm 1 coverage. Script nằm trong repo, ghi rõ **dữ liệu demo, không phải ForTy/Natural Forests**, chỉ chạy ở stack demo/test. Loader thật (export ForTy/Natural Forests 2020 qua Google Earth Engine → polygon → 2 bảng V9) là việc sau 30/11; ngưỡng xác suất cho `NATURAL_FOREST`/`AMBIGUOUS` chốt khi làm loader.
+
 **Naming EUDR output (18/07/2026, đồng bộ governance §6b):** mọi chỗ export gọi là **"EUDR evidence package / DDS-supporting export"** — platform cung cấp traceability data cho due diligence, KHÔNG claim output là Due Diligence Statement hoàn chỉnh (risk assessment/mitigation/submission là nghĩa vụ của operator/trader tại EU).
 
 
