@@ -47,6 +47,11 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
     return this.ready;
   }
 
+  /** The MySQL pool once startup has reached MySQL (the report reads use it); undefined before that. */
+  queryPool(): ReturnType<typeof mysql.createPool> | undefined {
+    return this.ready ? this.pool : undefined;
+  }
+
   onApplicationBootstrap(): void {
     // Not awaited on purpose: Nest must go on and start listening while dependencies are still down.
     this.starting = this.start().catch((err: unknown) => {

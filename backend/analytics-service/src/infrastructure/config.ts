@@ -7,6 +7,11 @@ export interface Config {
   dlqMonitorIntervalMs: number;
   /** Time given to in-flight deliveries on SIGTERM/SIGINT (keep below the orchestrator's kill grace period). */
   shutdownTimeoutMs: number;
+  /**
+   * X-Gateway-Secret the API gateway sends with every routed request. Empty means not configured: every
+   * report request is then refused (403), never served unauthenticated.
+   */
+  gatewaySecret: string;
 }
 
 /** Same environment variable names as the other services / docker-compose. */
@@ -30,5 +35,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     prefetch: Number(env.ANALYTICS_PREFETCH ?? 20),
     dlqMonitorIntervalMs: Number(env.DLQ_MONITOR_INTERVAL_MS ?? 30_000),
     shutdownTimeoutMs: Number(env.SHUTDOWN_TIMEOUT_MS ?? 25_000),
+    gatewaySecret: env.GATEWAY_INTERNAL_SECRET ?? '',
   };
 }
