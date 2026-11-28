@@ -4,6 +4,7 @@ import ts from "typescript"
 // Each entry lists the feature APIs its consumers may use. Features expose these
 // APIs through their own index.ts. Routes can compose feature internals directly.
 const featureDependencies = new Map([
+  ["analytics", []],
   ["arbitration", ["contracts", "milestones"]],
   ["audit", []],
   ["auth", ["organization"]],
