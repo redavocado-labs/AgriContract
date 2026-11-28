@@ -58,6 +58,9 @@ const DisputesPage = lazy(() =>
 const AdminAuditPage = lazy(() =>
   import("@/routes/admin-audit-page").then((module) => ({ default: module.AdminAuditPage }))
 )
+const AdminAnalyticsPage = lazy(() =>
+  import("@/routes/admin-analytics-page").then((module) => ({ default: module.AdminAnalyticsPage }))
+)
 
 const ComponentShowcase = import.meta.env.DEV
   ? lazy(() => import("@/routes/component-showcase").then((module) => ({ default: module.ComponentShowcase })))
@@ -104,6 +107,7 @@ function RouteContent() {
             </Route>
             <Route element={<RequireRole roles={["ADMIN"]} />}>
               <Route path="/admin/audit" element={<AdminAuditPage />} />
+              <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
             </Route>
             <Route element={<RequireRole roles={["ARBITRATOR"]} />}>
               <Route path="/disputes" element={<DisputesPage />} />

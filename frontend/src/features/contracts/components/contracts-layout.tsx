@@ -64,6 +64,11 @@ export function ContractsLayout({
           icon: "fact_check",
           href: "/admin/audit",
           active: pathname.startsWith("/admin/audit"),
+        }, {
+          label: "Báo cáo phân tích",
+          icon: "monitoring",
+          href: "/admin/analytics",
+          active: pathname.startsWith("/admin/analytics"),
         }]
       : []),
     { label: "Hồ sơ doanh nghiệp", icon: "domain", href: "/account" },

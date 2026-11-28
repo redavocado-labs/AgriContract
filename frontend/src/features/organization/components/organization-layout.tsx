@@ -53,6 +53,12 @@ export function OrganizationLayout({
             href: "/admin/audit",
             active: pathname.startsWith("/admin/audit"),
           },
+          {
+            label: "Báo cáo phân tích",
+            icon: "monitoring",
+            href: "/admin/analytics",
+            active: pathname.startsWith("/admin/analytics"),
+          },
         ]
       : []),
     { label: "Trang chủ", icon: "home", href: "/" },
