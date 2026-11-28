@@ -1315,7 +1315,7 @@ $defs:
                   subject: {type: string}
                   receivedAt: {type: string, format: date-time, description: "When the platform mailbox received the mail (IMAP INTERNALDATE)."}
         x-publisher: file-service
-        x-consumers: [contract-service, inspection-service]
+        x-consumers: [contract-service, inspection-service, product-service]
         x-source: file-service-phase2-design.md section 5
   fileFailed:
     allOf:
@@ -1334,7 +1334,7 @@ $defs:
               ingestChannel: {enum: [DIRECT_UPLOAD, EMAIL_INTAKE, SYSTEM_GENERATED]}
               failureReason: {type: string}
         x-publisher: file-service
-        x-consumers: [contract-service, inspection-service]
+        x-consumers: [contract-service, inspection-service, product-service]
         x-source: file-service-phase2-design.md section 5
   contractDocumentGenerated:
     allOf:
