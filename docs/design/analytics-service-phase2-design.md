@@ -1,7 +1,7 @@
 ---
 name: analytics-service-phase2-design
 description: "Analytics-service — CQRS read model thuần tuý, time-series aggregation phục vụ báo cáo quản trị B2B (VICOFA/VRA). Nguồn: design session 06/07/2026, rà soát + fix 4 bug 06/07/2026."
-status: DESIGNED — chưa code.
+status: IMPLEMENTED — ingest + fact (#118, #133, #148), 3 API báo cáo tính thẳng từ fact (D103, #272).
 metadata:
   type: design
   phase: 2
@@ -20,7 +20,7 @@ metadata:
 - **Hiệu quả Milestone Escrow (Escrow Effectiveness):** Giải quyết câu hỏi "Mô hình chia nhỏ batch có thực sự giúp giảm tỷ lệ vốn bị giam (locked) vô ích so với thực nhận (actual) không?".
 - **Xu hướng Bất khả kháng (Force Majeure Trends):** Đo lường rủi ro đứt gãy chuỗi cung ứng do thiên tai theo mùa vụ/ngành hàng.
 
-**Ràng buộc đồ án (5 tháng/5 người):** Giữ stack ở mức MySQL (lưu trữ read model) + Redis (cache API response) + RabbitMQ (ingest) + Spring `@Scheduled` (batch pre-compute). **Đã loại hẳn** ClickHouse, Elasticsearch, Kafka hay Spark — over-engineer so với lượng data của một nền tảng B2B forward contract (vốn có tần suất giao dịch thấp nhưng giá trị cao).
+**Ràng buộc đồ án (5 tháng/5 người):** Giữ stack ở mức MySQL (lưu trữ read model) + RabbitMQ (ingest). Bản thiết kế đầu có thêm Redis (cache API response) + job `@Scheduled` (batch pre-compute) — **không làm, D103 (29/11/2026)**, xem §2.2 và §4. **Đã loại hẳn** ClickHouse, Elasticsearch, Kafka hay Spark — over-engineer so với lượng data của một nền tảng B2B forward contract (vốn có tần suất giao dịch thấp nhưng giá trị cao).
 
 ---
 
@@ -100,7 +100,11 @@ CREATE TABLE dim_contract (
    CREATE INDEX idx_fact_contract_settlement_time ON fact_contract_settlement(settled_at);
    ```
 
-2. **Pre-computed Aggregate Tables (Tính toán sẵn - Đọc cực nhanh):**
+   **Implement (#133, #148) — khác bản nháp DDL ở trên:** tiền `DECIMAL(18,2)`, thời gian `DATETIME(3)` UTC; `fact_milestone_performance` có `UNIQUE (milestone_id)`; `fact_contract_termination` có `UNIQUE (contract_id)`, thêm cột `remedy_decision_id CHAR(36) NULL` (`contract.terminated` mang sẵn, nối 1 vụ chấm dứt do vi phạm với quyết định chế tài của nó) và nhận thêm `termination_type = WITHDRAW_OFFER` (rút offer trước chữ ký thứ hai — **không phải chấm dứt hợp đồng**, D50: không vào số đếm/tỷ lệ termination, báo riêng ở §4.1); `fact_contract_settlement` có `UNIQUE (contract_id)`. Thêm 2 bảng kỹ thuật:
+   - `analytics_ingested_event` — lưu nguyên mọi event đã qua validate (envelope + payload, đã bỏ email người nhận), ghi cùng transaction với dòng idempotency, để dựng lại projection khi cần. Payload có `buyerId`/`sellerId`, giá, số lượng → **giữ 2 năm** (mức log vận hành, data-governance §8; bản gốc pháp lý nằm ở contract/bank, 10 năm). Job xoá dòng quá 2 năm là follow-up, chưa làm.
+   - `milestone_projection_lock` — 1 dòng mỗi milestone, chỉ để khoá dòng: xếp hàng các projection của cùng milestone (settled/cancelled vs force majeure) chạy song song, mỗi cái quyết định dựa trên thứ cái kia đã commit.
+
+2. **Pre-computed Aggregate Tables (Tính toán sẵn - Đọc cực nhanh) — KHÔNG LÀM (D103, 29/11/2026), giữ lại làm hướng mở rộng khi dữ liệu lớn:**
    Dùng cho các metrics phức tạp (tỷ lệ %, chia trung bình). Không cập nhật real-time. Do một job Spring `@Scheduled` chạy batch hàng đêm (VD: 1:00 AM) quét từ bảng Fact để điền vào. Time bucket chia theo **Tháng** (phù hợp với chu kỳ báo cáo nông sản).
 
    ```sql
@@ -129,9 +133,14 @@ RabbitMQ đảm bảo at-least-once delivery. Nếu 1 event `milestone.settled` 
 
 ```sql
 CREATE TABLE analytics_idempotency_log (
-    message_id      VARCHAR(255) PRIMARY KEY, -- ID của RabbitMQ message
-    processed_at    TIMESTAMP NOT NULL DEFAULT now()
+    consumer_name   VARCHAR(100) NOT NULL,
+    event_id        CHAR(36)     NOT NULL,    -- eventId của envelope (publisher cũng đặt làm messageId RabbitMQ)
+    event_type      VARCHAR(100) NOT NULL,
+    processed_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (consumer_name, event_id)
 );```
+
+**Implement (#118):** dedup key là `(consumer_name, event_id)` theo store dùng chung `@agricontract/eventing`, không phải `message_id` như bản nháp.
 
 ### 2.4 Bảng staging cho `has_force_majeure` (mới, 06/07/2026 — bug fix race condition)
 
@@ -172,6 +181,8 @@ Mỗi khi nhận event từ RabbitMQ, pipeline xử lý phải đi qua bước c
 * **Nhận `milestone.cancelled_with_penalty` (lưu ý 19/07/2026 — event này giờ CHỈ bắn sau attribution, milestone-escrow §7.1/§6.4; tần suất sẽ thấp hơn thiết kế cũ vì Delta 1 không còn tự bắn):**
     * *Hành động:* Cùng logic merge staging như `milestone.settled` ở trên. `INSERT` vào `fact_milestone_performance` với `status = CANCELLED_WITH_PENALTY` (khớp DDL `fact_milestone_performance` và tên event; chốt 19/10/2026), `actual_amount = 0`, kiểm tra + merge `pending_force_majeure_flag` trước khi insert.
 
+* **Nhận `milestone.price_adjusted`:** chỉ ghi vào `analytics_ingested_event`, chưa nuôi fact nào (queue có sẵn để event không mất khi sau này cần).
+
 ### 3.3 Nhóm Event "Contract Level — Settlement/Termination" (đổi tên 19/07/2026)
 *(Nguồn: milestone-escrow-phase2-design.md §7.2)*
 
@@ -181,7 +192,9 @@ Mỗi khi nhận event từ RabbitMQ, pipeline xử lý phải đi qua bước c
     * *Hành động:* `INSERT` vào `fact_contract_termination` với đủ 3 khái niệm tách bạch. **Không map `requestedBy` vào cột "người vi phạm"** — đó chính là bug đo nhầm đã sửa.
 * *(Sửa 19/07 lần 2 — BỎ consumer `remedy.finalized`: `contract.terminated` giờ mang thẳng `breachReasonCode`/`remedyDecisionId` trong payload nên analytics đọc một event là đủ; bớt một consumer, bớt một đường eventual-consistency phải test.)*
 
-### 3.4 Batch Job `@Scheduled` (Pre-compute)
+### 3.4 Batch Job `@Scheduled` (Pre-compute) — KHÔNG LÀM (D103, 29/11/2026)
+
+> Ba API §4 tính thẳng từ bảng fact mỗi lần gọi, nên không có `MonthlyAggregationJob` hay bảng `agg_monthly_commodity_stats`. Phần dưới giữ làm hướng mở rộng khi dữ liệu lớn; **cách phân loại termination và công thức tỷ lệ ở đây vẫn là công thức API dùng.**
 
 **Chốt (06/07/2026):** Job `MonthlyAggregationJob` chạy lúc **1:00 AM mỗi ngày** (off-peak, trước giờ `VerifyChainJob` của audit-service 2:00 AM để tránh dẫm chân tài nguyên DB nội bộ nếu triển khai chung node).
 * *Cách chạy (**sửa 19/07 lần 3; hiệu chỉnh theo granularity bucket cùng ngày**):* bucket của `agg_monthly_commodity_stats` là **THÁNG** (`PRIMARY KEY (month_id, commodity)`) — không có bucket ngày để "recompute D-7..D-1". Job mỗi ngày: xác định cửa sổ trễ 7 ngày `[D-7, D-1]`, rồi **recompute NGUYÊN từng bucket tháng bị cửa sổ đó chạm** (thường là tháng hiện tại; những ngày đầu tháng thì thêm cả tháng trước) — quét **toàn bộ facts của tháng đó** (không chỉ facts trong cửa sổ) từ `fact_contract_settlement` + `fact_contract_termination` (JOIN `dim_contract` lấy `commodity`) và `fact_milestone_performance`, tính lại đủ mọi cột, rồi **SET ghi đè bucket, KHÔNG `+=`**. Lý do bỏ cách cũ: (a) event tới muộn sau khi job đã chạy → job quét-hôm-qua không bao giờ quay lại — "lần chạy kế tiếp tự vá" là lời hứa sai; (b) rerun kiểu increment-upsert → cộng hai lần. Recompute-cả-tháng + SET là idempotent tự nhiên: rerun bao nhiêu lần cũng ra cùng số, event trễ ≤7 ngày tự được vá ở lần chạy kế. Chi phí quét cả tháng chấp nhận được — nền B2B forward tần suất giao dịch thấp (§1). Event trễ >7 ngày: chấp nhận sai số (read model, không phải evidence ledger); cần thì trigger recompute tay theo `month_id`. Phân loại termination vào 4 cột theo `termination_type` + `final_breaching_role` (§2.2).
@@ -225,16 +238,23 @@ HAVING COUNT(*) >= 5;                     -- min 5 hợp đồng near-threshold 
 
 ## 4. API Endpoints
 
-Các API này phục vụ Dashboard của Admin/Hiệp hội, nên được Redis cache với TTL 1 giờ (dữ liệu phân tích vĩ mô không cần fresh tới từng giây).
+Các API này phục vụ màn báo cáo của **ADMIN** (UC53; không fallback role khác, data-governance §5.4). Gateway route `/api/v1/analytics/**`, service kiểm `X-Gateway-Secret` + role `ADMIN` như pricing-service.
+
+**Tính lúc đọc (D103, 29/11/2026 — thay "agg 1h sáng + Redis TTL 1h"):** mỗi lần gọi, service `SELECT ... GROUP BY` thẳng trên bảng fact (JOIN `dim_contract` lấy `commodity`), không cache. Lý do: hợp đồng vừa settle là Admin thấy ngay, demo không phải đợi tới sáng hôm sau; dữ liệu đồ án vài trăm hợp đồng, query có index thời gian (`idx_fact_*_time`) chạy trong vài chục ms. **Hướng quay lại khi lớn:** bảng `agg` + job (§2.2 mục 2, §3.4), API đọc bảng agg — shape response không đổi.
+
+Quy ước chung: tiền là chuỗi 2 chữ số thập phân (`"5000000000.00"`, cùng kiểu với event); tỷ lệ là số thập phân làm tròn 4 chữ số, **`null` khi mẫu số = 0** (không có gì để chia, khác với tỷ lệ 0); năm/tháng tính theo UTC trên mốc thời gian của fact (`settled_at`, `terminated_at`, `resolved_at`). `year` phải là số nguyên 2000–2100, `month` đúng dạng `YYYY-MM`, sai → `400 VALIDATION_ERROR`. Không có dữ liệu → 200 với danh sách rỗng / số 0 (FE hiện MSG36), không 404.
 
 ### 4.1. Báo cáo Termination theo Ngành hàng (SỬA 19/07/2026 — thay "Tỷ lệ phá hợp đồng" gộp)
 Đo lường lòng tin vào hợp đồng forward — nhưng đo đúng: breach rate tách theo bên vi phạm (attribution), mutual/no-fault báo riêng, không gộp thành một "tỷ lệ phá hợp đồng" vu cả những cặp chia tay thiện chí.
 
 * `GET /api/v1/analytics/terminations?year={YYYY}`
+* **Phân loại (D103):** `sellerBreaches`/`buyerBreaches` = `TERMINATION_FOR_BREACH` theo `final_breaching_role` (không theo `requested_by`); `mutualExits` = `MUTUAL_TERMINATION` + `MUTUAL_REPLACEMENT`; `noFaultExits` = `TERMINATION_FOR_FORCE_MAJEURE` + `ACTIVATION_FAILURE` (ký rồi nhưng khoá cọc thất bại — không lỗi của ai). `WITHDRAW_OFFER` không phải chấm dứt hợp đồng (D50): không vào dòng nào của `data`, báo riêng ở `withdrawnOffers` (cả năm, không theo commodity vì offer rút chưa ký không có dòng `dim_contract`).
+* **Tỷ lệ:** `sellerBreachRate = sellerBreaches / (totalSettled + sellerBreaches + buyerBreaches)`, `buyerBreachRate` tương tự; mutual và no-fault không vào mẫu số. Ví dụ dưới: 9 / (120 + 9 + 4) = 0.0677.
 * **Response Shape:**
     ```json
     {
-      "year": "2026",
+      "year": 2026,
+      "withdrawnOffers": 7,
       "data": [
         {
           "commodity": "COFFEE",
@@ -259,14 +279,16 @@ Chứng minh giá trị thật của cơ chế Milestone Phase 2 so với Two-ph
     {
       "month": "2026-10",
       "metrics": {
-        "totalLockedVolume": 5000000000,
-        "totalActualDisbursed": 4850000000,
-        "totalShortfallDelta": 150000000,
+        "milestoneCount": 42,
+        "totalLockedVolume": "5000000000.00",
+        "totalActualDisbursed": "4850000000.00",
+        "totalShortfallDelta": "150000000.00",
         "escrowEfficiencyRate": 0.97,
-        "forceMajeureImpact": 50000000
+        "forceMajeureImpact": "50000000.00"
       }
     }
     ```
+* **Cách tính:** các milestone có fact (`SETTLED` hoặc `CANCELLED_WITH_PENALTY`) với `resolved_at` trong tháng. `totalLockedVolume = Σ locked_amount`, `totalActualDisbursed = Σ actual_amount`, `totalShortfallDelta = Σ delta_shortfall_amount`, `escrowEfficiencyRate = totalActualDisbursed / totalLockedVolume` (`null` khi khoá 0), `forceMajeureImpact = Σ delta_shortfall_amount` của milestone có `has_force_majeure`.
 
 ### 4.3. Xu hướng Bất khả kháng (Force Majeure Trends)
 Rất quan trọng với VICOFA/VRA để báo cáo tình hình chuỗi cung ứng với Bộ NN&PTNT.
@@ -275,14 +297,16 @@ Rất quan trọng với VICOFA/VRA để báo cáo tình hình chuỗi cung ứ
 * **Response Shape:**
     ```json
     {
-      "year": "2026",
+      "year": 2026,
       "totalIncidents": 24,
       "byCommodity": {
         "COFFEE": 24
       },
-      "peakMonths": ["2026-09", "2026-10"] // Các tháng có bão lũ
+      "byMonth": [{ "month": "2026-09", "incidents": 11 }, { "month": "2026-10", "incidents": 11 }, { "month": "2026-11", "incidents": 2 }],
+      "peakMonths": ["2026-09", "2026-10"]
     }
     ```
+* **Cách tính:** 1 incident = 1 milestone có fact với `has_force_majeure = TRUE` và `resolved_at` trong năm. `byMonth` chỉ liệt kê tháng có incident, tăng dần. `peakMonths` = các tháng có số incident lớn nhất (hoà thì trả hết), rỗng khi năm không có incident. Milestone được duyệt bất khả kháng nhưng chưa có kết quả cuối (còn nằm ở `pending_force_majeure_flag`) chưa được đếm — sẽ vào lúc milestone có fact.
 
 ---
 
@@ -292,7 +316,7 @@ Những điều này phải báo cáo thẳng thắn với hội đồng bảo v
 
 1.  **Eventual Consistency & Data Lag (Độ trễ dữ liệu):** Dữ liệu trên Dashboard sẽ không khớp tới từng VNĐ ngay thời điểm hiện tại so với `bank-service` hay `contract-service`. Có hai lớp lag:
     * *Lag hệ thống:* Độ trễ của RabbitMQ (thường là mili-giây, nhưng có thể lâu hơn nếu queue kẹt).
-    * *Lag nghiệp vụ:* Bảng `agg_monthly_commodity_stats` chỉ được cập nhật qua batch job 1:00 AM. Những thay đổi trong ngày hôm nay sẽ không phản ánh vào các biểu đồ chia rate (%) cho tới ngày mai.
+    * *Lag nghiệp vụ:* không còn (D103) — API tính thẳng từ fact, event đã ingest là có trong báo cáo ngay. Đánh đổi: mỗi lần mở báo cáo là một lần quét fact của năm/tháng đó; chấp nhận ở quy mô đồ án, lớn thì quay lại bảng agg (§4).
 2.  **Không có Historical Backfill (Dữ liệu quá khứ trống không):** Vì service này không có API gọi ngược (event-driven projection), nếu deploy `analytics-service` vào giữa Phase 2 (tháng thứ 3 chẳng hạn), nó sẽ chỉ bắt đầu ghi nhận data từ ngày deploy. Các hợp đồng đã SETTLED ở tháng 1, tháng 2 sẽ không tồn tại trên dashboard trừ khi ta viết script thủ công tái phát (replay) event từ `audit-service` đẩy vào lại RabbitMQ. Đây là cái giá thật của event-driven architecture.
 3.  **Không bắt được thay đổi cấu trúc bảng cũ:** Nếu `milestone-escrow` quyết định sửa lịch sử giao dịch (data fix tay bằng SQL từ phía Admin), event RabbitMQ không được sinh ra, dẫn đến `analytics-service` sẽ vĩnh viễn bị lệch số so với DB gốc.
 
@@ -309,6 +333,8 @@ Những điều này phải báo cáo thẳng thắn với hội đồng bảo v
 4. `has_force_majeure` gần như luôn `FALSE` do race condition (event `resolved` luôn tới trước khi fact row tồn tại) → thêm bảng staging `pending_force_majeure_flag` (§2.4), merge 2 chiều lúc `INSERT`.
 
 **Nguồn `commodity` đã đóng hoàn toàn (cập nhật scope 06/10/2026):** `commodity` non-null, đọc từ `Category.commodity`; write mới chỉ nhận `COFFEE`, giá trị khác chỉ có thể đến từ dữ liệu legacy. Cơ chế chốt ở `product-phase2-design.md` §9 (owner).
+
+**Sửa (29/11/2026, D103) — báo cáo tính lúc đọc:** 3 API §4 query thẳng bảng fact, bỏ bảng `agg` + job 1:00 AM + Redis (giữ làm hướng mở rộng). Phân loại termination + công thức rate không đổi; `WITHDRAW_OFFER` báo riêng (D50). `analytics_ingested_event` giữ 2 năm (§2.2, data-governance §8).
 
 **Chốt bổ sung (10/07/2026) — `AmlPatternScanJob` đóng gap structuring chậm (§3.5):** thêm job batch AML riêng (KHÔNG gộp `MonthlyAggregationJob`) quét cụm near-threshold `[475tr, 500tr)`, min 5 hợp đồng/cặp, lookback 90 ngày, JOIN `dim_contract` (đã có `total_amount`/`buyer_id`/`seller_id`) — **không** thêm cột vào `fact_contract_settlement`, tránh sửa payload `contract.settled`. Bắt cụm → publish `analytics.structuring_pattern_detected`; `analytics-service` chỉ phát hiện, không tự hold/flag/báo cáo (derived-signal producer — không critical path, không sync ngược). Consumer: `reputation-service` (ELEVATED_RISK) + `bank-service` (báo cáo cơ quan). Đóng đúng phần slow-drip có lặp mà 2 tầng realtime của `reputation-service` (§8) không bắt được; residual (vài mảnh đầu + one-shot nhỏ lẻ) ghi rõ ở `reputation-service-phase2-design.md` §9.
 
