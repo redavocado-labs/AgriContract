@@ -63,7 +63,7 @@ export interface ContractSettlementFact {
 }
 
 /**
- * Bucket of a termination in the monthly report (design §2.2 agg_monthly_commodity_stats, §3.4):
+ * Bucket of a termination in the terminations report (design §3.4, §4.1; reports.ts):
  *  - SELLER_BREACH / BUYER_BREACH: TERMINATION_FOR_BREACH, by finalBreachingRole (the only default buckets);
  *  - MUTUAL_EXIT: MUTUAL_TERMINATION / MUTUAL_REPLACEMENT, never a default;
  *  - NO_FAULT_EXIT: TERMINATION_FOR_FORCE_MAJEURE / ACTIVATION_FAILURE;

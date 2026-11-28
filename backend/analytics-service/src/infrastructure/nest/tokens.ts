@@ -6,3 +6,5 @@ export const MILESTONE_FACTS = 'ANALYTICS_MILESTONE_FACTS';
 export const CONTRACT_OUTCOME_FACTS = 'ANALYTICS_CONTRACT_OUTCOME_FACTS';
 /** The list of ProjectionHandler registered with the ingestion runtime. */
 export const PROJECTIONS = 'ANALYTICS_PROJECTIONS';
+/** ReportReader of the UC53 reports. */
+export const REPORT_READER = 'ANALYTICS_REPORT_READER';
