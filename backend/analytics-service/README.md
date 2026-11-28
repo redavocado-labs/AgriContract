@@ -107,6 +107,17 @@ To add a projection, implement `ProjectionHandler`, build it in `buildProjection
 (`infrastructure/persistence/projections.ts`) and provide its repository in `infrastructure/nest/projections.module.ts`;
 Nest injects the resulting list (`PROJECTIONS` token) into the ingestion lifecycle.
 
+## Admin reports (UC53, issue #272, D103)
+
+`GET /api/v1/analytics/terminations?year=`, `/escrow-effectiveness?month=YYYY-MM`, `/force-majeure-trends?year=`
+(`supplementary-services-api.yaml`, design §4). ADMIN only, no fallback: `infrastructure/http/auth.ts` checks
+`X-Gateway-Secret` and `X-User-Role` (403 `GATEWAY_IDENTITY_REQUIRED` / `FORBIDDEN`). Each call groups the fact
+tables of the period (`infrastructure/persistence/mysqlReports.ts`), nothing cached, no nightly job: a contract
+settled a moment ago is in the report. The arithmetic is in `domain/reports.ts`: withdrawn offers counted apart
+(D50), breach rate = breaches / (settled + seller + buyer breaches), mutual and no-fault exits outside it, rates
+rounded half up to 4 decimals and `null` when there is nothing to divide, money as exact two-decimal strings.
+Bad `year`/`month` is 400 `VALIDATION_ERROR`; before MySQL is reachable the reports answer 503.
+
 ## Validation
 
 `infrastructure/messaging/eventContracts.ts` mirrors `contracts/events/golden-flow-events.yaml`: producer,
@@ -143,7 +154,8 @@ npm start            # nest start; health: GET http://localhost:8093/health
 
 Environment: `SERVER_PORT` (8093), `DB_HOST`, `DB_PORT`, `DB_NAME` (`analytics_db`), `DB_USERNAME`, `DB_PASSWORD`,
 `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` (or `AMQP_URL`), `ANALYTICS_PREFETCH` (20),
-`DLQ_MONITOR_INTERVAL_MS` (30000), `SHUTDOWN_TIMEOUT_MS` (25000).
+`DLQ_MONITOR_INTERVAL_MS` (30000), `SHUTDOWN_TIMEOUT_MS` (25000), `GATEWAY_INTERNAL_SECRET` (empty: every report
+request is refused).
 If MySQL or RabbitMQ is down at startup the service keeps retrying; if the broker connection or the consume channel
 drops it exits so the orchestrator restarts it (unacked messages are redelivered and deduped).
 
