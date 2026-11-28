@@ -4,6 +4,7 @@ import type {
   ContractTerminationFact,
   MilestoneFact,
 } from '../domain/projections';
+import type { ForceMajeureCount, MilestoneTotals, SettledCount, TerminationCount } from '../domain/reports';
 
 /**
  * What the ingest use case needs from the outside, and what it receives. The messaging adapter validates
@@ -72,4 +73,15 @@ export interface ContractOutcomeFactRepository<Tx> {
   insertTerminationIfAbsent(tx: Tx, fact: ContractTerminationFact): Promise<boolean>;
   /** Insert unless the contract already has a settlement fact. Returns true when a row was written. */
   insertSettlementIfAbsent(tx: Tx, fact: ContractSettlementFact): Promise<boolean>;
+}
+
+/**
+ * Read side of the three Admin reports (design §4, D103): grouped counts and sums straight from the fact
+ * tables, nothing cached. Periods are half-open UTC ranges [from, to).
+ */
+export interface ReportReader {
+  settledByCommodity(from: Date, to: Date): Promise<SettledCount[]>;
+  terminationCounts(from: Date, to: Date): Promise<TerminationCount[]>;
+  milestoneTotals(from: Date, to: Date): Promise<MilestoneTotals>;
+  forceMajeureCounts(from: Date, to: Date): Promise<ForceMajeureCount[]>;
 }
