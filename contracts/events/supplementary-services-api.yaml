@@ -64,6 +64,131 @@ paths:
         "400": { description: "Validation failure: page or size out of range" }
         "403": { description: Caller is not a SELLER }
 
+  /api/v1/plots/{registryEntryId}/cadastral-extract:
+    post:
+      operationId: uploadCadastralExtract
+      summary: UC10 attach a cadastral map extract to one of the seller's plots
+      description: >-
+        Source product-service design §2.3c (D104). Owner of the plot only. Raw body streamed to file-service
+        storeOnBehalfOf (D60 rules: image/jpeg, image/png or application/pdf, Content-Length required, at most
+        10 MiB) with X-Acting-User-Id = the caller and the same Idempotency-Key. The plot shows
+        cadastralExtractStatus PENDING_SCAN until file.ready (verificationLevel becomes CADASTRAL_BACKED,
+        status ACCEPTED) or file.failed (verificationLevel unchanged, status REJECTED, MSG23). A new upload
+        replaces the current extract only once it is READY; every file stays in the plot's history.
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1, maxLength: 255, pattern: '^[\x20-\x7E]+$' } }
+        - { name: Content-Length, in: header, required: true, schema: { type: integer, minimum: 1, maximum: 10485760 } }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          application/pdf: { schema: { type: string, format: binary } }
+      responses:
+        "202": { description: "Stored and recorded for the plot, or a repeat of the same Idempotency-Key", content: { application/json: { schema: { $ref: '#/components/schemas/PlotFileAccepted' } } } }
+        "400": { description: "VALIDATION_ERROR: missing Idempotency-Key or Content-Length, Content-Type not accepted" }
+        "403": { description: "Caller is not a SELLER, or NOT_PLOT_OWNER" }
+        "404": { description: "PLOT_NOT_FOUND" }
+        "413": { description: "FILE_TOO_LARGE: over 10 MiB" }
+        "503": { description: "file-service unavailable; nothing recorded, safe to retry with the same Idempotency-Key" }
+  /api/v1/plots/{registryEntryId}/field-photos:
+    post:
+      operationId: submitFieldPhoto
+      summary: UC11 ask for a geo-risk re-evaluation with a photo taken at the plot
+      description: >-
+        Source product-service design §2.3c (D104). Owner of the plot only, and only while geoRiskLevel is
+        HIGH_RISK or INCONCLUSIVE. JPEG only; product-service reads the EXIF GPS position and DateTimeOriginal
+        itself. Checked in this order, each failure recorded with its reason and the file not stored: no GPS
+        (PHOTO_GPS_MISSING), no capture date or taken more than 7 days before submission, Vietnam time
+        (PHOTO_TOO_OLD), position outside the plot (PHOTO_OUTSIDE_PLOT, MSG25). Inside = within the polygon or
+        at most 10 m from its edge; for a POINT plot, within the radius of a circle of the declared area plus
+        10 m. An accepted photo is stored through storeOnBehalfOf; on file.ready the plot gets
+        fieldPhotoVerifiedAt, shown next to (never replacing) the original geoRiskLevel. The original risk
+        label is never removed.
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1, maxLength: 255, pattern: '^[\x20-\x7E]+$' } }
+        - { name: Content-Length, in: header, required: true, schema: { type: integer, minimum: 1, maximum: 10485760 } }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+      responses:
+        "202": { description: "Photo inside the plot, stored and waiting for the scan", content: { application/json: { schema: { $ref: '#/components/schemas/PlotFileAccepted' } } } }
+        "400": { description: "VALIDATION_ERROR: missing Idempotency-Key or Content-Length, Content-Type not image/jpeg" }
+        "403": { description: "Caller is not a SELLER, or NOT_PLOT_OWNER" }
+        "404": { description: "PLOT_NOT_FOUND" }
+        "409": { description: "PLOT_REEVALUATION_NOT_ALLOWED: geoRiskLevel is not HIGH_RISK or INCONCLUSIVE" }
+        "413": { description: "FILE_TOO_LARGE: over 10 MiB" }
+        "422": { description: "PHOTO_GPS_MISSING, PHOTO_TOO_OLD or PHOTO_OUTSIDE_PLOT; the attempt is recorded" }
+        "503": { description: "file-service unavailable; nothing recorded, safe to retry with the same Idempotency-Key" }
+  /api/v1/admin/plot-reviews:
+    get:
+      operationId: listPlotReviews
+      summary: UC12 queue of plots to review (overlap with another seller, duplicate, forest risk)
+      description: >-
+        Source product-service design §2.3c (D104). OPERATOR only (no ADMIN fallback, data-governance 5.4).
+        Default status OPEN and NEEDS_EVIDENCE, oldest opened first.
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: array, items: { $ref: '#/components/schemas/PlotReviewStatus' } }, style: form, explode: false }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: One page of reviews, content: { application/json: { schema: { $ref: '#/components/schemas/PlotReviewPage' } } } }
+        "400": { description: "VALIDATION_ERROR: unknown status, page or size out of range" }
+        "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
+  /api/v1/admin/plot-reviews/{reviewId}:
+    get:
+      operationId: getPlotReview
+      summary: UC12 one review with both plots on a map and the seller's evidence
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: The review, content: { application/json: { schema: { $ref: '#/components/schemas/PlotReviewDetail' } } } }
+        "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
+        "404": { description: "PLOT_REVIEW_NOT_FOUND" }
+  /api/v1/admin/plot-reviews/{reviewId}/decision:
+    post:
+      operationId: decidePlotReview
+      summary: UC12 accept the plot, confirm the risk, or ask the seller for more evidence
+      description: >-
+        Source product-service design §2.3c (D104). ACCEPT closes the review as ACCEPTED (legitimate case:
+        shared household, lease, re-survey). CONFIRM_RISK closes it as RISK_CONFIRMED. REQUEST_EVIDENCE sets
+        NEEDS_EVIDENCE and sends notification.plot_evidence_requested (MSG26); a new cadastral extract or field
+        photo for the plot puts the review back to OPEN. Outcomes are labels shown to buyers; nothing blocks a
+        listing. A repeat of the same Idempotency-Key returns the stored result.
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 1, maxLength: 255 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, note]
+              additionalProperties: false
+              properties:
+                decision: { enum: [ACCEPT, CONFIRM_RISK, REQUEST_EVIDENCE] }
+                note: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "200": { description: The review after the decision, content: { application/json: { schema: { $ref: '#/components/schemas/PlotReviewDetail' } } } }
+        "400": { description: "VALIDATION_ERROR" }
+        "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
+        "404": { description: "PLOT_REVIEW_NOT_FOUND" }
+        "409": { description: "PLOT_REVIEW_CLOSED: the review is ACCEPTED or RISK_CONFIRMED; IDEMPOTENCY_KEY_REUSED with another body" }
+
   /api/v1/categories:
     get:
       operationId: listApprovedCategories
@@ -719,6 +844,109 @@ components:
         geoVerificationStatus: { enum: [PENDING, CHECKED, UNVERIFIED], description: PENDING cannot back a listing. }
         geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null], description: Null while PENDING. }
         importedAt: { type: string, format: date-time }
+        verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED], description: UC10; CADASTRAL_BACKED once an extract passed the scan. }
+        cadastralExtractStatus: { type: ['string', 'null'], enum: [PENDING_SCAN, ACCEPTED, REJECTED, null], description: "UC10, status of the latest extract upload; null when none. REJECTED shows MSG23." }
+        fieldPhotoVerifiedAt: { type: ['string', 'null'], format: date-time, description: "UC11, when an in-plot field photo passed the scan; null when none." }
+        review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review of the plot; null when it never had one." }
+    PlotReviewStatus: { enum: [OPEN, NEEDS_EVIDENCE, ACCEPTED, RISK_CONFIRMED] }
+    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK] }
+    PlotReviewSummary:
+      type: object
+      additionalProperties: false
+      required: [reviewId, status, reasons, note, decidedAt]
+      properties:
+        reviewId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/PlotReviewStatus' }
+        reasons: { type: array, minItems: 1, items: { $ref: '#/components/schemas/PlotReviewReason' } }
+        note: { type: ['string', 'null'], description: The Operator's note of the last decision. }
+        decidedAt: { type: ['string', 'null'], format: date-time }
+    PlotFileAccepted:
+      type: object
+      additionalProperties: false
+      required: [registryEntryId, fileId, status]
+      properties:
+        registryEntryId: { type: string, format: uuid }
+        fileId: { type: string, format: uuid }
+        status: { enum: [PROCESSING, READY, FAILED] }
+    PlotReviewItem:
+      type: object
+      additionalProperties: false
+      required: [reviewId, registryEntryId, sellerId, householdLabel, status, reasons, overlapPercent, openedAt]
+      properties:
+        reviewId: { type: string, format: uuid }
+        registryEntryId: { type: string, format: uuid }
+        sellerId: { type: string, format: uuid }
+        householdLabel: { type: string }
+        status: { $ref: '#/components/schemas/PlotReviewStatus' }
+        reasons: { type: array, minItems: 1, items: { $ref: '#/components/schemas/PlotReviewReason' } }
+        overlapPercent: { type: ['number', 'null'], minimum: 0, maximum: 100, description: Largest overlap with another seller's plot as a share of the smaller plot; null without OVERLAP/DUPLICATE. }
+        openedAt: { type: string, format: date-time }
+    PlotReviewPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/PlotReviewItem' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    PlotGeometryView:
+      type: object
+      additionalProperties: false
+      required: [registryEntryId, sellerId, householdLabel, geometryType, geometry, areaHectares]
+      properties:
+        registryEntryId: { type: string, format: uuid }
+        sellerId: { type: string, format: uuid }
+        householdLabel: { type: string }
+        geometryType: { enum: [POINT, POLYGON] }
+        geometry: { type: object, description: "GeoJSON geometry, longitude-latitude order (RFC 7946)." }
+        areaHectares: { type: ['number', 'null'], minimum: 0 }
+    PlotReviewDetail:
+      allOf:
+        - { $ref: '#/components/schemas/PlotReviewItem' }
+        - type: object
+          required: [plot, overlappingPlots, geoRiskLevel, verificationLevel, cadastralExtractFileId, fieldPhotoVerifiedAt, history]
+          properties:
+            plot: { $ref: '#/components/schemas/PlotGeometryView' }
+            overlappingPlots:
+              type: array
+              items:
+                allOf:
+                  - { $ref: '#/components/schemas/PlotGeometryView' }
+                  - type: object
+                    required: [overlapPercent]
+                    properties: { overlapPercent: { type: number, minimum: 0, maximum: 100 } }
+            geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
+            verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
+            cadastralExtractFileId: { type: ['string', 'null'], format: uuid }
+            fieldPhotoVerifiedAt: { type: ['string', 'null'], format: date-time }
+            history:
+              type: array
+              description: Decisions on this review, oldest first.
+              items:
+                type: object
+                additionalProperties: false
+                required: [decision, note, operatorId, decidedAt]
+                properties:
+                  decision: { enum: [ACCEPT, CONFIRM_RISK, REQUEST_EVIDENCE] }
+                  note: { type: string }
+                  operatorId: { type: string, format: uuid }
+                  decidedAt: { type: string, format: date-time }
+    ListingPlotSummary:
+      description: What a buyer sees of each plot behind a listing (D104), so the declared area sits next to the offered quantity.
+      type: object
+      additionalProperties: false
+      required: [registryEntryId, householdLabel, geometryType, areaHectares, verificationLevel, geoRiskLevel, fieldPhotoVerified, reviewOutcome]
+      properties:
+        registryEntryId: { type: string, format: uuid }
+        householdLabel: { type: string }
+        geometryType: { enum: [POINT, POLYGON] }
+        areaHectares: { type: ['number', 'null'], minimum: 0 }
+        verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
+        geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
+        fieldPhotoVerified: { type: boolean }
+        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when the plot never had a review." }
     PlotRegistryPage:
       type: object
       additionalProperties: false
@@ -829,6 +1057,7 @@ components:
               oneOf: [{ $ref: '#/components/schemas/CoffeeQualitySpec' }, { type: 'null' }]
             registryEntryIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
             traceabilityEvidencePackageId: { type: [string, 'null'], format: uuid }
+            plots: { type: array, items: { $ref: '#/components/schemas/ListingPlotSummary' }, description: "D104: the listing's plots, live registry labels; ordered by householdLabel." }
     ListingResponse:
       allOf:
         - { $ref: '#/components/schemas/CoffeeListingResponse' }
