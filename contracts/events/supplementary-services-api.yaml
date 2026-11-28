@@ -345,43 +345,49 @@ paths:
         "201": { description: Manual price recorded }
         "403": { description: "Not OPERATOR (no ADMIN fallback, data-governance 5.4)" }
 
-  # ---------- analytics-service (dashboard reads, Admin/Association) ----------
+  # ---------- analytics-service (UC53 reports, ADMIN) ----------
   /api/v1/analytics/terminations:
     get:
       operationId: getTerminationAnalytics
-      summary: Termination breakdown by type/requester/final role
-      description: Source analytics-service design §4. Redis-cached (TTL 1h). Eventual consistency; no historical backfill before deploy.
+      summary: Contract outcomes of a year by commodity, breaches by final breaching role
+      description: >-
+        Source analytics-service design §4.1 (D103). Computed from the fact tables on each request, not cached.
+        Breaches count finalBreachingRole, never the requester. WITHDRAW_OFFER is not a termination (D50) and is
+        only counted in withdrawnOffers. Eventual consistency; no historical backfill before deploy.
       x-owner: analytics-service
       x-auth: ADMIN
       parameters:
-        - { name: year, in: query, required: true, schema: { type: integer } }
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 2000, maximum: 2100 } }
       responses:
-        "200": { description: Termination analytics }
-        "403": { description: Not ADMIN/Association }
+        "200": { description: Termination analytics, content: { application/json: { schema: { $ref: "#/components/schemas/TerminationReport" } } } }
+        "400": { description: "VALIDATION_ERROR: year missing or not an integer from 2000 to 2100" }
+        "403": { description: "Not ADMIN (no fallback, data-governance 5.4)" }
   /api/v1/analytics/escrow-effectiveness:
     get:
       operationId: getEscrowEffectiveness
-      summary: Escrow effectiveness metrics for a month
-      description: Source analytics-service design §4. Redis-cached (TTL 1h).
+      summary: Locked against disbursed amounts of the milestones resolved in a month
+      description: Source analytics-service design §4.2 (D103). Computed from the fact tables on each request, not cached.
       x-owner: analytics-service
       x-auth: ADMIN
       parameters:
-        - { name: month, in: query, required: true, schema: { type: string, description: "YYYY-MM" } }
+        - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', description: "YYYY-MM" } }
       responses:
-        "200": { description: Escrow effectiveness metrics }
-        "403": { description: Not ADMIN/Association }
+        "200": { description: Escrow effectiveness metrics, content: { application/json: { schema: { $ref: "#/components/schemas/EscrowEffectivenessReport" } } } }
+        "400": { description: "VALIDATION_ERROR: month missing or not YYYY-MM" }
+        "403": { description: "Not ADMIN (no fallback, data-governance 5.4)" }
   /api/v1/analytics/force-majeure-trends:
     get:
       operationId: getForceMajeureTrends
-      summary: Force-majeure claim trends for a year
-      description: Source analytics-service design §4. Redis-cached (TTL 1h).
+      summary: Force-majeure milestones of a year by commodity and by month
+      description: Source analytics-service design §4.3 (D103). Computed from the fact tables on each request, not cached.
       x-owner: analytics-service
       x-auth: ADMIN
       parameters:
-        - { name: year, in: query, required: true, schema: { type: integer } }
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 2000, maximum: 2100 } }
       responses:
-        "200": { description: Force-majeure trend metrics }
-        "403": { description: Not ADMIN/Association }
+        "200": { description: Force-majeure trend metrics, content: { application/json: { schema: { $ref: "#/components/schemas/ForceMajeureTrendReport" } } } }
+        "400": { description: "VALIDATION_ERROR: year missing or not an integer from 2000 to 2100" }
+        "403": { description: "Not ADMIN (no fallback, data-governance 5.4)" }
 
   # ---------- inspection-service (Level 1.5 report submission) ----------
   /api/v1/inspections/{contractId}/milestones/{milestoneId}/report-files:
@@ -604,6 +610,73 @@ paths:
 
 components:
   schemas:
+    AnalyticsMoney:
+      type: string
+      pattern: '^-?[0-9]+\.[0-9]{2}$'
+      description: VND with two decimals. A shortfall can be negative when more was paid out than locked.
+    AnalyticsRate:
+      type: ['number', 'null']
+      minimum: 0
+      description: Rounded to 4 decimals; null when the denominator is 0.
+    TerminationReport:
+      type: object
+      additionalProperties: false
+      required: [year, withdrawnOffers, data]
+      properties:
+        year: { type: integer }
+        withdrawnOffers: { type: integer, minimum: 0, description: Offers withdrawn before the second signature in the year (D50); not a termination. }
+        data:
+          type: array
+          description: One row per commodity with at least one settled or terminated contract in the year, sorted by commodity.
+          items:
+            type: object
+            additionalProperties: false
+            required: [commodity, totalSettled, sellerBreaches, buyerBreaches, mutualExits, noFaultExits, sellerBreachRate, buyerBreachRate]
+            properties:
+              commodity: { type: string }
+              totalSettled: { type: integer, minimum: 0 }
+              sellerBreaches: { type: integer, minimum: 0, description: TERMINATION_FOR_BREACH with finalBreachingRole SELLER. }
+              buyerBreaches: { type: integer, minimum: 0, description: TERMINATION_FOR_BREACH with finalBreachingRole BUYER. }
+              mutualExits: { type: integer, minimum: 0, description: MUTUAL_TERMINATION + MUTUAL_REPLACEMENT. }
+              noFaultExits: { type: integer, minimum: 0, description: TERMINATION_FOR_FORCE_MAJEURE + ACTIVATION_FAILURE. }
+              sellerBreachRate: { $ref: "#/components/schemas/AnalyticsRate", description: "sellerBreaches / (totalSettled + sellerBreaches + buyerBreaches)" }
+              buyerBreachRate: { $ref: "#/components/schemas/AnalyticsRate", description: "buyerBreaches / (totalSettled + sellerBreaches + buyerBreaches)" }
+    EscrowEffectivenessReport:
+      type: object
+      additionalProperties: false
+      required: [month, metrics]
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+        metrics:
+          type: object
+          additionalProperties: false
+          required: [milestoneCount, totalLockedVolume, totalActualDisbursed, totalShortfallDelta, escrowEfficiencyRate, forceMajeureImpact]
+          properties:
+            milestoneCount: { type: integer, minimum: 0 }
+            totalLockedVolume: { $ref: "#/components/schemas/AnalyticsMoney" }
+            totalActualDisbursed: { $ref: "#/components/schemas/AnalyticsMoney" }
+            totalShortfallDelta: { $ref: "#/components/schemas/AnalyticsMoney" }
+            escrowEfficiencyRate: { $ref: "#/components/schemas/AnalyticsRate", description: totalActualDisbursed / totalLockedVolume }
+            forceMajeureImpact: { $ref: "#/components/schemas/AnalyticsMoney", description: Shortfall of the force-majeure milestones. }
+    ForceMajeureTrendReport:
+      type: object
+      additionalProperties: false
+      required: [year, totalIncidents, byCommodity, byMonth, peakMonths]
+      properties:
+        year: { type: integer }
+        totalIncidents: { type: integer, minimum: 0 }
+        byCommodity: { type: object, additionalProperties: { type: integer, minimum: 1 } }
+        byMonth:
+          type: array
+          description: Months with at least one incident, ascending.
+          items:
+            type: object
+            additionalProperties: false
+            required: [month, incidents]
+            properties:
+              month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+              incidents: { type: integer, minimum: 1 }
+        peakMonths: { type: array, items: { type: string }, description: Months with the most incidents, all of them on a tie; empty when there is none. }
     StoredFileAccepted:
       type: object
       additionalProperties: false
