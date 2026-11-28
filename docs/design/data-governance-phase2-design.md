@@ -165,6 +165,7 @@ Hệ thống bảo toàn bằng chứng và nâng chất lượng bằng chứng
 | EUDR report | 5 năm (đã chốt) | EUDR | Xoá |
 | Notification log evidence (anchor/OTS/security) | Theo hợp đồng liên quan (10 năm) | Bằng chứng "đã gửi bản nào" | Cùng vòng đời hợp đồng |
 | Notification log thường | 2 năm | Vận hành/đối soát | Xoá |
+| `analytics_ingested_event` (bản sao event để dựng lại báo cáo, có buyerId/sellerId, giá, số lượng) | 2 năm (29/11/2026) | Vận hành/báo cáo; bản gốc pháp lý ở contract/bank | Xoá (job xoá là follow-up) |
 | OTP artifacts (`signature_otp` hash, attempts) | 90 ngày sau expiry | Chỉ phục vụ điều tra gian lận gần | Xoá |
 | Contact info account đã đóng | Ẩn danh hoá sau 5 năm | Không còn mục đích | Trừ phần dính hàng có retention dài hơn |
 | File orphan chưa gắn nghiệp vụ | 1 tuần (đã chốt file-service) | Không có mục đích | Xoá |
