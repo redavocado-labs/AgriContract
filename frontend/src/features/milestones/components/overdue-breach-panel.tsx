@@ -3,7 +3,10 @@ import { useQueryClient } from "@tanstack/react-query"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
-import { contractError, type ParticipantRole } from "@/features/contracts"
+import {
+  breachActionError,
+  type ParticipantRole,
+} from "@/features/contracts"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -114,7 +117,7 @@ export function OverdueBreachPanel({
       if (status >= 400 && status < 500) {
         keyRef.current = null
       }
-      setError(contractError(failure))
+      setError(breachActionError(failure))
       if (status === 409) {
         await refresh()
       }

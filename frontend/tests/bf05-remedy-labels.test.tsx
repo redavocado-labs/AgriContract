@@ -43,9 +43,11 @@ function renderWithQuery(node: React.ReactNode) {
 describe("#240 breachReasonCode and SYSTEM decisionSource views", () => {
   it.each([
     ["NON_DELIVERY", "Không giao hàng"],
-    ["LATE_DELIVERY", "Giao hàng trễ hạn"],
+    ["LATE_DELIVERY", "Giao trễ hạn"],
     ["SHORTFALL", "Giao thiếu"],
     ["FAILURE_TO_RECEIVE", "Không nhận hàng"],
+    ["SIDE_SELLING", "Bán hàng cam kết ra ngoài"],
+    ["WRONGFUL_REJECTION", "Từ chối hàng không có căn cứ"],
     ["FUNDING_FAILURE", "Không nạp tiền đợt đúng hạn"],
   ] as const)("shows %s and SYSTEM decisionSource in RemedyDecisionDetails", (code, label) => {
     const decision: RemedyDecision = {
@@ -53,7 +55,9 @@ describe("#240 breachReasonCode and SYSTEM decisionSource views", () => {
       status: "FINALIZED",
       decisionSource: "SYSTEM",
       finalBreachingRole:
-        code === "FUNDING_FAILURE" || code === "FAILURE_TO_RECEIVE"
+        code === "FUNDING_FAILURE" ||
+        code === "FAILURE_TO_RECEIVE" ||
+        code === "WRONGFUL_REJECTION"
           ? "BUYER"
           : "SELLER",
       breachReasonCode: code,
@@ -93,7 +97,7 @@ describe("#240 breachReasonCode and SYSTEM decisionSource views", () => {
     renderWithQuery(
       <BreachCasePanel detail={detail as never} role="SELLER" canAct={false} />
     )
-    expect(await screen.findByText("Giao hàng trễ hạn")).toBeDefined()
+    expect(await screen.findByText("Giao trễ hạn")).toBeDefined()
   })
 
   it("shows breachReasonCode label in DisputesPage without mislabeling as quality", async () => {

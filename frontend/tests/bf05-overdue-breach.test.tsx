@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ResolutionReview } from "@/features/arbitration/components/resolution-review"
 import { BreachCasePanel } from "@/features/milestones/components/breach-case-panel"
+import { OtherBreachPanel } from "@/features/milestones/components/other-breach-panel"
 import { OverdueBreachPanel } from "@/features/milestones/components/overdue-breach-panel"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { ToastProvider } from "@/shared/ui/toast"
@@ -221,6 +222,178 @@ describe("#240 overdue delivery, overdue receipt, and shortfall", () => {
     ).toBeDefined()
     expect(screen.getByText("Hệ thống tự kết luận (quá hạn)")).toBeDefined()
     expect(screen.getByRole("button", { name: "Gửi phản đối" })).toBeDefined()
+    expect(screen.queryByText("Hình thức giám định khi phản đối")).toBeNull()
+  })
+
+  it("displays exact 409 server date message when reporting breach too early", async () => {
+    useAuthStore.setState({
+      userId: "buyer-1",
+      roles: ["BUYER"],
+      status: "ready",
+      authenticated: true,
+    })
+    const overdue = initialDetails().find(
+      (item) =>
+        item.contractId === CONTRACT_2_ID &&
+        item.milestone.milestoneIndex === 5 &&
+        item.milestone.status === "IN_PROGRESS"
+    )!
+    stub.post.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          status: 409,
+          code: "BREACH_REPORT_TOO_EARLY",
+          message: "Chưa tới hạn giao, báo được từ 05/12",
+          error: "Conflict",
+          timestamp: "2026-11-30T00:00:00Z",
+          path: "/",
+          traceId: "t",
+        },
+      },
+    })
+
+    renderUi(<OverdueBreachPanel detail={overdue as never} role="BUYER" />)
+    fireEvent.click(screen.getByRole("button", { name: "Seller không giao hàng" }))
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận báo vi phạm" }))
+
+    expect(
+      await screen.findByText("Chưa tới hạn giao, báo được từ 05/12")
+    ).toBeDefined()
+  })
+
+  it("submits 'Báo vi phạm khác' for BUYER and hides wrong-side reasons", async () => {
+    useAuthStore.setState({
+      userId: "buyer-1",
+      roles: ["BUYER"],
+      status: "ready",
+      authenticated: true,
+    })
+    const inProgress = initialDetails().find(
+      (item) =>
+        item.contractId === CONTRACT_ID &&
+        item.milestone.milestoneIndex === 7
+    )!
+    stub.post.mockResolvedValueOnce({
+      data: {
+        breachCaseId: "bc-other-1",
+        contractId: inProgress.contractId,
+        milestoneId: inProgress.milestone.milestoneId,
+        requestedBy: "BUYER",
+        allegedBreachingRole: "SELLER",
+        breachReasonCode: "SIDE_SELLING",
+        severity: "MINOR",
+        evidenceFileIds: [],
+        status: "REPORTED",
+        reportedAt: "2026-11-30T01:00:00Z",
+        resolvedAt: null,
+        resolvedBy: null,
+        finalBreachingRole: null,
+        decisionSource: null,
+        contestStatus: "NOT_APPLICABLE",
+        contestDeadline: null,
+        computedResolution: null,
+      },
+    })
+
+    renderUi(<OtherBreachPanel detail={inProgress as never} role="BUYER" />)
+    fireEvent.click(screen.getByRole("button", { name: "Báo vi phạm khác" }))
+    expect(screen.getByText(/VIAC hoặc toà án/)).toBeDefined()
+    expect(screen.queryByText("Từ chối hàng không có căn cứ")).toBeNull()
+    fireEvent.click(screen.getByText("Bán hàng cam kết ra ngoài"))
+    fireEvent.click(screen.getByText("Nhẹ"))
+    fireEvent.click(screen.getByRole("button", { name: "Gửi báo vi phạm" }))
+
+    await waitFor(() => {
+      expect(stub.post).toHaveBeenCalledWith(
+        `/api/v1/contracts/${inProgress.contractId}/breach-cases`,
+        {
+          milestoneId: inProgress.milestone.milestoneId,
+          allegedBreachingRole: "SELLER",
+          breachReasonCode: "SIDE_SELLING",
+          severity: "MINOR",
+          evidenceFileIds: [],
+        },
+        { headers: { "Idempotency-Key": "idem-240-key" } }
+      )
+    })
+  })
+
+  it("allows Buyer contest on SETTLED SHORTFALL decided by Arbitrator and shows VIAC note when round 2 is final", async () => {
+    useAuthStore.setState({
+      userId: "seller-1",
+      roles: ["SELLER"],
+      status: "ready",
+      authenticated: true,
+    })
+    const settled = initialDetails().find(
+      (item) =>
+        item.contractId === CONTRACT_2_ID &&
+        item.milestone.milestoneIndex === 7
+    )!
+    stub.get.mockResolvedValueOnce({
+      data: {
+        breachCaseId: settled.breachCaseId,
+        contractId: settled.contractId,
+        milestoneId: settled.milestone.milestoneId,
+        requestedBy: "SYSTEM",
+        allegedBreachingRole: "SELLER",
+        breachReasonCode: "SHORTFALL",
+        severity: "MATERIAL",
+        evidenceFileIds: [],
+        status: "RESOLVED",
+        reportedAt: "2026-11-29T01:00:00Z",
+        resolvedAt: "2026-11-30T01:00:00Z",
+        resolvedBy: "arb-1",
+        finalBreachingRole: "SELLER",
+        decisionSource: "ARBITRATOR",
+        contestStatus: "CONTESTED",
+        contestDeadline: "2026-11-30T01:00:00Z",
+        computedResolution: null,
+      },
+    })
+
+    renderUi(<BreachCasePanel detail={settled as never} role="SELLER" canAct />)
+    expect(
+      await screen.findByText(/Muốn khiếu nại tiếp: trọng tài VIAC hoặc toà án/)
+    ).toBeDefined()
+    expect(screen.queryByRole("button", { name: "Gửi phản đối" })).toBeNull()
+  })
+
+  it("hides Arbitrator round-2 resolution button when current user matches resolvedBy, but allows SYSTEM round-2", async () => {
+    const settled = initialDetails().find(
+      (item) =>
+        item.contractId === CONTRACT_2_ID &&
+        item.milestone.milestoneIndex === 7
+    )!
+    useAuthStore.setState({
+      userId: "arb-1",
+      roles: ["ARBITRATOR"],
+      status: "ready",
+      authenticated: true,
+    })
+    stub.get.mockResolvedValue({ data: settled })
+
+    const contestedSameArb = {
+      ...initialBreachCases()[0]!,
+      breachCaseId: "bc-round2",
+      contractId: settled.contractId,
+      milestoneId: settled.milestone.milestoneId,
+      requestedBy: "BUYER" as const,
+      breachReasonCode: "LATE_DELIVERY",
+      status: "UNDER_REVIEW" as const,
+      decisionSource: "ARBITRATOR" as const,
+      resolvedBy: "arb-1",
+      finalBreachingRole: "SELLER" as const,
+      contestStatus: "CONTESTED" as const,
+      computedResolution: null,
+    }
+    renderUi(<ResolutionReview breachCase={contestedSameArb} />)
+    expect(
+      await screen.findByText(/Bạn đã ra quyết định lần đầu cho hồ sơ này/)
+    ).toBeDefined()
+    expect(screen.queryByRole("button", { name: /Phán quyết hồ sơ/ })).toBeNull()
   })
 
   it("lets ARBITRATOR resolve auto-opened SHORTFALL REPORTED case directly", async () => {

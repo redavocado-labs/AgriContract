@@ -7,14 +7,14 @@ import type { Contract, ContractStatus, ParticipantRole } from "./contract"
 export const breachReasonLabels: Record<string, string> = {
   NON_DELIVERY: "Không giao hàng",
   SHORTFALL: "Giao thiếu",
-  LATE_DELIVERY: "Giao hàng trễ hạn",
+  LATE_DELIVERY: "Giao trễ hạn",
   QUALITY_BELOW_COMMITTED: "Chất lượng không đạt cam kết",
-  SIDE_SELLING: "Bán ra ngoài hợp đồng",
+  SIDE_SELLING: "Bán hàng cam kết ra ngoài",
   PRODUCTION_SHOCK_NON_FM: "Sụt giảm sản lượng không thuộc bất khả kháng",
   FUNDING_FAILURE: "Không nạp tiền đợt đúng hạn",
   LATE_PAYMENT: "Thanh toán chậm hạn",
   FAILURE_TO_RECEIVE: "Không nhận hàng",
-  WRONGFUL_REJECTION: "Từ chối nhận hàng sai quy định",
+  WRONGFUL_REJECTION: "Từ chối hàng không có căn cứ",
   FORCE_MAJEURE: "Bất khả kháng",
   MUTUAL_EXIT: "Hai bên thoả thuận chấm dứt",
   ACTIVATION_FAILURE: "Khoá tiền cọc thất bại",
@@ -201,6 +201,8 @@ const errorMessages: Record<string, string> = {
     "Số liệu vừa thay đổi so với nội dung bạn xác nhận. Tải lại rồi xác nhận lại.",
   INSPECTION_REPORT_PENDING:
     "Chưa có báo cáo giám định được xác nhận cho đợt này.",
+  SAME_ARBITRATOR_NOT_ALLOWED:
+    "Trọng tài viên đã ra quyết định lần đầu không được phán quyết lại lần hai.",
   RESOLUTION_MISMATCH:
     "Kết quả gửi lên khác kết quả hệ thống đã tính. Tải lại hồ sơ rồi duyệt lại.",
   VALIDATION_ERROR: "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại các trường.",
@@ -263,4 +265,14 @@ export function contractError(error: unknown) {
   )
     return error.message
   return "Không thể tải dữ liệu hợp đồng. Kiểm tra kết nối và thử lại."
+}
+
+/** Preserves server date/reason messages (e.g. 409 "Chưa tới hạn giao, báo được từ 05/12"). */
+export function breachActionError(error: unknown) {
+  const { status, code, message } = parseApiError(error)
+  if (code && errorMessages[code]) return errorMessages[code]
+  if ((status === 409 || status === 400) && message.trim()) {
+    return message.trim()
+  }
+  return contractError(error)
 }

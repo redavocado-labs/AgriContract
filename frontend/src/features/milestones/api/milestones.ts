@@ -139,8 +139,19 @@ export const breachCaseSchema = z.object({
   contestTier: z.enum(["LEVEL_1_5", "LEVEL_2"]).nullish(),
   computedResolution: computedResolution.nullable(),
 })
-export type BreachCase = z.infer<typeof breachCaseSchema>
+/** Phase 2/BF-05 #240 extension outside frozen golden-flow-api.yaml BreachCase. */
+const breachCaseExtensionSchema = z.object({
+  resolvedBy: z.string().nullish(),
+})
+export type BreachCase = z.infer<typeof breachCaseSchema> &
+  z.infer<typeof breachCaseExtensionSchema>
 export type ComputedResolution = z.infer<typeof computedResolution>
+
+function mapBreachCase(raw: unknown): BreachCase {
+  const base = breachCaseSchema.parse(raw)
+  const ext = breachCaseExtensionSchema.safeParse(raw)
+  return ext.success ? { ...base, ...ext.data } : base
+}
 
 const base = (contractId: string, milestoneId: string) =>
   `/api/v1/contracts/${encodeURIComponent(contractId)}/milestones/${encodeURIComponent(milestoneId)}`
@@ -402,7 +413,7 @@ export async function getBreachCase(
   const { data } = await apiClient.get(breachPath(contractId, breachCaseId), {
     signal,
   })
-  const detail = breachCaseSchema.parse(data)
+  const detail = mapBreachCase(data)
   if (detail.contractId !== contractId || detail.breachCaseId !== breachCaseId)
     throw new Error("Phản hồi không khớp hồ sơ tranh chấp yêu cầu.")
   return detail
@@ -413,15 +424,19 @@ export async function listArbitrationQueue(page: number, signal?: AbortSignal) {
     params: { page, size: 20 },
     signal,
   })
-  return z
+  const parsed = z
     .object({
-      content: z.array(breachCaseSchema),
+      content: z.array(z.unknown()),
       page: z.number().int().nonnegative(),
       size: z.number().int().positive(),
       totalElements: z.number().int().nonnegative(),
       totalPages: z.number().int().nonnegative(),
     })
     .parse(data)
+  return {
+    ...parsed,
+    content: parsed.content.map(mapBreachCase),
+  }
 }
 
 export async function reportBreachCase(
@@ -429,8 +444,13 @@ export async function reportBreachCase(
   body: {
     milestoneId: string
     allegedBreachingRole: "BUYER" | "SELLER"
-    breachReasonCode: "NON_DELIVERY" | "FAILURE_TO_RECEIVE"
-    severity: "MATERIAL"
+    breachReasonCode:
+      | "NON_DELIVERY"
+      | "FAILURE_TO_RECEIVE"
+      | "LATE_DELIVERY"
+      | "SIDE_SELLING"
+      | "WRONGFUL_REJECTION"
+    severity: "MINOR" | "MATERIAL"
     evidenceFileIds: string[]
   },
   key: string
@@ -440,7 +460,7 @@ export async function reportBreachCase(
     body,
     { headers: { "Idempotency-Key": key } }
   )
-  return breachCaseSchema.parse(data)
+  return mapBreachCase(data)
 }
 
 export function resolveBreachCase(

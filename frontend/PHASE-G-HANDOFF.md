@@ -18,10 +18,12 @@ Trong bảng, `C = /api/v1/contracts/{contractId}`, `M = C/milestones/{milestone
 | Seller — khai bất khả kháng cho từng đợt `CREATED`/`IN_PROGRESS` (`#244`, D120) | `POST M/evidence`, `POST M/force-majeure` | **Mock theo YAML.** Upload bằng chứng qua `useEvidenceSlot`, dialog hậu quả Điều 156/351 BLDS 2015, consent **tạm** (xem mục dưới). |
 | ARBITRATOR — hàng đợi bất khả kháng (`/disputes/force-majeure`, lazy) (`#244`) | `GET /api/v1/arbitration/force-majeure` *(đề xuất)* | **Mock DEV.** Danh sách đợt `FORCE_MAJEURE_PENDING_REVIEW` (chỉ role `ARBITRATOR`), link sang chi tiết đợt xem bằng chứng và xét duyệt. |
 | ARBITRATOR — chấp nhận/bác bất khả kháng trong chi tiết đợt (`#244`, D120) | `POST M/force-majeure/resolve` | **Mock theo YAML.** Hiện bằng chứng + thời điểm khai, chọn `APPROVED`/`REJECTED`, consent **tạm**, dialog xác nhận. |
-| Buyer — báo "Seller không giao hàng" quá hạn (`#240`) | `POST C/breach-cases` | **Mock theo spec #240.** Hiện khi đợt `IN_PROGRESS` và đã qua `effectiveDeliveryDeadline` (23:59:59.999 giờ VN); dialog xác nhận đúng chữ spec; trả `RESOLVED` + `decisionSource: "SYSTEM"`, `contestStatus: "OPEN"` (409 nếu đang có bất khả kháng chờ xét). |
-| Seller — báo "Buyer không nhận hàng" quá hạn (`#240`) | `POST C/breach-cases` | **Mock theo spec #240.** Hiện khi đợt `SELLER_WEIGHED` và đã qua `sellerDeclaration.buyerReceiveWindowClosesAt`. Nếu có chứng từ giao hàng -> `RESOLVED` (`SYSTEM`, buyer được phản đối); nếu chỉ có phiếu cân -> `REPORTED` (báo chuyển Arbitrator). Màn Buyer hiện chứng từ giao hàng seller đã nộp + nút Phản đối kèm hạn. |
+| Buyer — báo "Seller không giao hàng" quá hạn (`#240`) | `POST C/breach-cases` | **Mock theo spec #240.** Hiện khi đợt `IN_PROGRESS` và đã qua `effectiveDeliveryDeadline` (23:59:59.999 giờ VN); dialog xác nhận đúng chữ spec; trả `RESOLVED` + `decisionSource: "SYSTEM"`, `contestStatus: "OPEN"` (409 nếu đang có bất khả kháng chờ xét; giữ nguyên message 409 chứa ngày khi gọi trước hạn). |
+| Seller — báo "Buyer không nhận hàng" quá hạn (`#240`) | `POST C/breach-cases` | **Mock theo spec #240.** Hiện khi đợt `SELLER_WEIGHED` và đã qua `sellerDeclaration.buyerReceiveWindowClosesAt`. Nếu có chứng từ giao hàng -> `RESOLVED` (`SYSTEM`, buyer được phản đối); nếu chỉ có phiếu cân -> `REPORTED` (báo chuyển Arbitrator). Màn Buyer hiện chứng từ giao hàng seller đã nộp + nút Phản đối kèm hạn (giữ nguyên message 409 nếu báo trước hạn). |
+| Buyer/Seller — form "Báo vi phạm khác" (`#240`) | `POST C/breach-cases` | **Mock theo spec #240.** Buyer chọn `LATE_DELIVERY` ("Giao trễ hạn") / `SIDE_SELLING` ("Bán hàng cam kết ra ngoài"); Seller chọn `WRONGFUL_REJECTION` ("Từ chối hàng không có căn cứ"); chọn mức `MINOR` ("Nhẹ") / `MATERIAL` ("Nghiêm trọng"), đính tệp qua `POST M/evidence`; kèm giải thích VIAC/toà án; trả `REPORTED` chờ Arbitrator. |
 | Giao thiếu >5% (`SHORTFALL`) tự mở & xét xử Rổ B (`#240`) | `GET /api/v1/arbitration/breach-cases`, `POST C/breach-cases/{id}/review`, `.../resolve` | **Mock theo spec #240.** Server tự mở `requestedBy: "SYSTEM"`, `status: "REPORTED"`, `breachReasonCode: "SHORTFALL"` sau khi tất toán; hiện trên trang đợt (banner mức phạt tính trên phần thiếu) và hàng đợi `/disputes` cho `ARBITRATOR` phán quyết trực tiếp. |
-| Nhãn lý do vi phạm & nguồn quyết định (`#240`) | `GET M`, `GET C`, `GET /api/v1/arbitration/breach-cases` | Bổ sung giá trị `decisionSource = "SYSTEM"` với nhãn `"Hệ thống tự kết luận (quá hạn)"`; cập nhật nhãn `NON_DELIVERY = "Không giao hàng"`, `FAILURE_TO_RECEIVE = "Không nhận hàng"`, `SHORTFALL = "Giao thiếu"` ở mọi màn hiển thị quyết định, hồ sơ tranh chấp và `/disputes`. |
+| Phản đối hồ sơ `#240` (mục 1–5) & trọng tài viên lần 2 (`#240`) | `POST C/breach-cases/{id}/contest`, `.../resolve` | **Không đi giám định (ẩn hoàn toàn chọn Level 1.5/2).** Phản đối xong chuyển `UNDER_REVIEW`, `contestStatus: "CONTESTED"` về hàng đợi Arbitrator; ẩn nút phán quyết nếu user đang xem trùng `resolvedBy` lần đầu (`409 SAME_ARBITRATOR_NOT_ALLOWED`, còn hồ sơ `SYSTEM` thì Arbitrator nào cũng nhận được). Kết luận lần 2 là cuối cùng (không còn nút Phản đối, hiện `"Muốn khiếu nại tiếp: trọng tài VIAC hoặc toà án"`). |
+| Nhãn lý do vi phạm & nguồn quyết định (`#240`) | `GET M`, `GET C`, `GET /api/v1/arbitration/breach-cases` | Bổ sung giá trị `decisionSource = "SYSTEM"` với nhãn `"Hệ thống tự kết luận (quá hạn)"`; cập nhật 6 nhãn lý do `NON_DELIVERY`, `FAILURE_TO_RECEIVE`, `SHORTFALL`, `LATE_DELIVERY`, `SIDE_SELLING`, `WRONGFUL_REJECTION` ở chi tiết hồ sơ, trang đợt và `/disputes`. |
 
 ## Consent tạm cho `#244` (chờ PR docs chốt chính thức)
 
@@ -44,7 +46,8 @@ Khi PR docs của `#244` chốt câu consent và công thức hash chính thức
 
 3. **`#240` (`contract-service`, đang implement phía BE):**
    - Bổ sung field nullable `sellerDeclaration.buyerReceiveWindowClosesAt` (UTC instant) vào `MilestoneDetailResponse`.
-   - Cho phép `BreachCase.decisionSource` nhận giá trị `"SYSTEM"` trong schema/YAML và mở `POST C/breach-cases` hỗ trợ `NON_DELIVERY` / `FAILURE_TO_RECEIVE` theo đúng spec `#240` + `GET /api/v1/arbitration/breach-cases` trả kèm các hồ sơ `REPORTED` (kể cả `SHORTFALL` tự mở và `FAILURE_TO_RECEIVE` thiếu chứng từ).
+   - Bổ sung field optional `BreachCase.resolvedBy` (ID trọng tài viên đã ra quyết định lần 1) để FE ẩn nút phán quyết lần 2 nếu trùng người cũ (BE trả `409`).
+   - Cho phép `BreachCase.decisionSource` nhận giá trị `"SYSTEM"`, `POST C/breach-cases` hỗ trợ `NON_DELIVERY`, `FAILURE_TO_RECEIVE`, `LATE_DELIVERY`, `SIDE_SELLING`, `WRONGFUL_REJECTION` theo spec `#240` + `GET /api/v1/arbitration/breach-cases` trả kèm các hồ sơ `REPORTED`/`UNDER_REVIEW` của mục 1–6.
 
 ## Kiểm thử và đo bundle
 
@@ -54,12 +57,12 @@ Chạy trong `frontend/` sau lần sửa cuối:
 |---|---|
 | `npm run lint` | Pass (0 lỗi; 4 cảnh báo Fast Refresh cũ trong `shared/ui`). |
 | `npm run typecheck` | Pass (`tsc -b`). |
-| `npm run check:architecture` | Pass (`282` modules). |
-| `npm run check:contracts` | Pass (`3/3` trong `tests/frozen-contracts.test.ts`). |
-| `npm test` | Pass (`29/29` files, `236/236` tests — gồm `bf05-remedy-labels`, `bf05-termination`, `bf05-funding-cure`, `bf05-force-majeure`, `bf05-overdue-breach`). |
-| `npm run build` | Pass (`707` modules transformed). |
-| `npm run check:bundle` | `initial`: `182,318 B` gzip (`<= 205,000 B`); `largestDeferredGzip`: `23,035 B` (`<= 30,000 B`); `deferred`: `218,773 B` gzip; **tổng**: `401,091 B` gzip (vượt ngưỡng `395,000 B` hiện tại đúng `6,091 B` — nhờ Kai nâng ngưỡng `totalLimit` trong `check-bundle.mjs` lên `405,000 B` hoặc `410,000 B` theo D110 trước khi merge). |
-| `npm run test:e2e` | Pass (`27/27` Playwright specs — gồm 6 luồng BF-05 trong `tests/qa/bf05-flows.pw.ts`). |
+| `npm run check:architecture` | Pass (`283` modules). |
+| `npm run check:contracts` | Pass (`3/3` trong `tests/frozen-contracts.test.ts`; `level2-reputation-contracts` cũng pass với extension `resolvedBy` ngoài frozen schema). |
+| `npm test` | Pass (`29/29` files, `242/242` tests — gồm `bf05-remedy-labels`, `bf05-termination`, `bf05-funding-cure`, `bf05-force-majeure`, `bf05-overdue-breach`). |
+| `npm run build` | Pass (`708` modules transformed). |
+| `npm run check:bundle` | `initial`: `182,322 B` gzip (`<= 205,000 B`); `largestDeferredGzip`: `23,035 B` (`<= 30,000 B`); `deferred`: `220,363 B` gzip; **tổng**: `402,685 B` gzip (vượt ngưỡng `395,000 B` hiện tại đúng `7,685 B` — nhờ Kai nâng ngưỡng `totalLimit` trong `check-bundle.mjs` lên `410,000 B` theo D110 trước khi merge). |
+| `npm run test:e2e` | Pass (`28/28` Playwright specs — gồm 7 luồng BF-05 trong `tests/qa/bf05-flows.pw.ts`). |
 
 ## Ảnh chụp (lưu ngoài repo tại `~/Documents/capstone docs/UI/bf05/`)
 
@@ -77,3 +80,4 @@ Chạy trong `frontend/` sau lần sửa cuối:
 - `11-overdue-failure-to-receive-seller-resolved-desktop.png`: Kết quả sau khi Seller báo quá hạn nhận (hệ thống tự kết luận khi đã có chứng từ giao hàng) (`#240`).
 - `11-overdue-failure-to-receive-buyer-contest-desktop.png`, `11-overdue-failure-to-receive-buyer-contest-mobile.png`: Màn Buyer thấy chứng từ giao hàng của Seller + hạn phản đối + nút Phản đối cho quyết định `FAILURE_TO_RECEIVE` từ `SYSTEM` (`#240`).
 - `12-shortfall-arbitrator-queue-desktop.png`, `12-shortfall-arbitrator-queue-mobile.png`: Hàng đợi `/disputes` của `ARBITRATOR` hiển thị hồ sơ `SHORTFALL` tự mở (`#240`).
+- `13-other-breach-form-desktop.png`, `13-other-breach-form-mobile.png`: Form "Báo vi phạm khác" (`LATE_DELIVERY`/`SIDE_SELLING`/`WRONGFUL_REJECTION`, mức độ, upload bằng chứng, ghi chú VIAC/toà án) (`#240`).

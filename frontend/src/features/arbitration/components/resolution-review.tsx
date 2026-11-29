@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
+import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -13,8 +14,8 @@ import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import {
+  breachActionError,
   breachReasonLabel,
-  contractError,
   decisionSourceLabels,
 } from "@/features/contracts"
 import { Level2StatusCard } from "@/features/level2-inspection"
@@ -57,6 +58,7 @@ export function ResolutionReview({
 }) {
   const toast = useToast()
   const cache = useQueryClient()
+  const currentUserId = useAuthStore((s) => s.userId)
   const [open, setOpen] = useState(false)
   const [directOpen, setDirectOpen] = useState(false)
   const [directFault, setDirectFault] = useState<"SELLER" | "BUYER" | "NONE">(
@@ -108,7 +110,7 @@ export function ResolutionReview({
       toast.add({ title: "Đã duyệt kết quả giám định", type: "success" })
       onApproved?.()
     } catch (failure) {
-      setError(contractError(failure))
+      setError(breachActionError(failure))
       const { status } = parseApiError(failure)
       if (status >= 400 && status < 500) keys.current = null
     } finally {
@@ -152,7 +154,7 @@ export function ResolutionReview({
       toast.add({ title: "Đã ghi nhận quyết định vi phạm", type: "success" })
       onApproved?.()
     } catch (failure) {
-      setError(contractError(failure))
+      setError(breachActionError(failure))
       const { status } = parseApiError(failure)
       if (status >= 400 && status < 500) keys.current = null
     } finally {
@@ -166,11 +168,23 @@ export function ResolutionReview({
     }
   }
   const d = milestone.data
+  const isInspectionDispute =
+    Boolean(resolution) ||
+    Boolean(d?.flag) ||
+    Boolean(breachCase.contestTier) ||
+    breachCase.decisionSource === "INSPECTOR_L1_5" ||
+    breachCase.decisionSource === "INSPECTOR_L2"
+  const sameArbitratorLocked =
+    !isInspectionDispute &&
+    breachCase.contestStatus === "CONTESTED" &&
+    breachCase.decisionSource !== "SYSTEM" &&
+    Boolean(breachCase.resolvedBy) &&
+    breachCase.resolvedBy === currentUserId
   const directArbitrable =
-    !resolution &&
+    !isInspectionDispute &&
     breachCase.status !== "RESOLVED" &&
     d != null &&
-    d.milestone.status !== "CONTESTED"
+    !sameArbitratorLocked
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -226,26 +240,49 @@ export function ResolutionReview({
             Bên bán báo bên mua không nhận hàng nhưng chưa nộp chứng từ giao hàng (chỉ có phiếu cân). Trọng tài viên xem xét bằng chứng bổ sung trước khi kết luận.
           </Banner>
         )}
+      {(breachCase.breachReasonCode === "LATE_DELIVERY" ||
+        breachCase.breachReasonCode === "SIDE_SELLING" ||
+        breachCase.breachReasonCode === "WRONGFUL_REJECTION") && (
+        <Banner variant="info">
+          Arbitrator chỉ kết luận bên có lỗi và ảnh hưởng uy tín. Yêu cầu bồi thường tiền cho các lỗi này thực hiện qua trọng tài VIAC hoặc toà án; hồ sơ trên nền tảng được giữ làm bằng chứng.
+        </Banner>
+      )}
 
       {breachCase.contestStatus === "CONTESTED" && (
         <div className="space-y-3">
-          <Banner variant="info">
-            {breachCase.contestTier === "LEVEL_2"
-              ? "Tranh chấp đang giám định cấp 2 theo lựa chọn của bên phản đối."
-              : "Đang giám định lại cấp 1.5 theo lựa chọn của bên phản đối."}
-          </Banner>
-          {breachCase.contestTier === "LEVEL_2" && breachCase.milestoneId && (
-            <Level2StatusCard
-              contractId={breachCase.contractId}
-              milestoneId={breachCase.milestoneId}
-              showPartyNote={false}
-            />
+          {isInspectionDispute ? (
+            <>
+              <Banner variant="info">
+                {breachCase.contestTier === "LEVEL_2"
+                  ? "Tranh chấp đang giám định cấp 2 theo lựa chọn của bên phản đối."
+                  : "Đang giám định lại cấp 1.5 theo lựa chọn của bên phản đối."}
+              </Banner>
+              {breachCase.contestTier === "LEVEL_2" && breachCase.milestoneId && (
+                <Level2StatusCard
+                  contractId={breachCase.contractId}
+                  milestoneId={breachCase.milestoneId}
+                  showPartyNote={false}
+                />
+              )}
+            </>
+          ) : breachCase.status === "RESOLVED" ? (
+            <Banner variant="info">
+              Kết luận lần 2 là quyết định cuối cùng. Muốn khiếu nại tiếp: trọng tài VIAC hoặc toà án.
+            </Banner>
+          ) : sameArbitratorLocked ? (
+            <Banner variant="warning">
+              Bạn đã ra quyết định lần đầu cho hồ sơ này nên không thể phán quyết lại lần hai (cần Trọng tài viên khác xử lý).
+            </Banner>
+          ) : (
+            <Banner variant="info">
+              Hồ sơ đã bị phản đối, đang chờ Trọng tài viên kết luận lần hai (kết luận lần 2 là quyết định cuối cùng).
+            </Banner>
           )}
         </div>
       )}
 
       {!resolution ? (
-        directArbitrable ? null : (
+        !isInspectionDispute || directArbitrable || sameArbitratorLocked ? null : (
           <Banner variant="info">
             Chưa có báo cáo giám định được xác nhận. Kết quả sẽ hiện ở đây khi đơn
             vị giám định gửi báo cáo.

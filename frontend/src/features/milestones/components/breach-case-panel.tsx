@@ -37,6 +37,7 @@ import {
   canSubmitContest,
   contestAction,
   contestTierBannerLabel,
+  usesInspectionContest,
   type ContestTier,
 } from "../lib/contest"
 import { EvidenceGallery, Panel, ServerDeadline } from "./milestone-parts"
@@ -127,6 +128,13 @@ function BreachDetail({
       {breach.breachReasonCode === "SHORTFALL" && (
         <Banner variant="info">
           Hệ thống tự mở hồ sơ do giao thiếu vượt 5% so với cam kết. Tiền theo số thực giao đã tất toán; nếu Trọng tài viên kết luận bên bán có lỗi, mức phạt chỉ tính trên giá trị phần thiếu.
+        </Banner>
+      )}
+      {(breach.breachReasonCode === "LATE_DELIVERY" ||
+        breach.breachReasonCode === "SIDE_SELLING" ||
+        breach.breachReasonCode === "WRONGFUL_REJECTION") && (
+        <Banner variant="info">
+          Arbitrator chỉ kết luận bên có lỗi và ảnh hưởng uy tín. Yêu cầu bồi thường tiền cho các lỗi này thực hiện qua trọng tài VIAC hoặc toà án; hồ sơ trên nền tảng được giữ làm bằng chứng.
         </Banner>
       )}
       {breach.decisionSource === "SYSTEM" && breach.contestStatus === "OPEN" && (
@@ -233,20 +241,30 @@ function BreachDetail({
       )}
       {breach.contestStatus === "CONTESTED" && (
         <div className="space-y-3">
-          <Banner variant="info">
-            {detail.milestone.status === "SETTLED"
-              ? "Hồ sơ đã được xử lý sau phản đối."
-              : breach.status === "UNDER_REVIEW"
-                ? "Đã có kết quả giám định lần hai, đang chờ trọng tài duyệt."
-                : `${contestTierBannerLabel(breach.contestTier, level2InspectorOrg)}. Kết quả lần giám định này là kết quả cuối cùng.`}
-          </Banner>
-          {breach.contestTier === "LEVEL_2" && (
-            <Level2StatusCard
-              contractId={detail.contractId}
-              milestoneId={detail.milestone.milestoneId}
-              fallbackOrg={level2InspectorOrg}
-              showPartyNote
-            />
+          {usesInspectionContest(breach) ? (
+            <>
+              <Banner variant="info">
+                {detail.milestone.status === "SETTLED"
+                  ? "Hồ sơ đã được xử lý sau phản đối."
+                  : breach.status === "UNDER_REVIEW"
+                    ? "Đã có kết quả giám định lần hai, đang chờ trọng tài duyệt."
+                    : `${contestTierBannerLabel(breach.contestTier, level2InspectorOrg)}. Kết quả lần giám định này là kết quả cuối cùng.`}
+              </Banner>
+              {breach.contestTier === "LEVEL_2" && (
+                <Level2StatusCard
+                  contractId={detail.contractId}
+                  milestoneId={detail.milestone.milestoneId}
+                  fallbackOrg={level2InspectorOrg}
+                  showPartyNote
+                />
+              )}
+            </>
+          ) : (
+            <Banner variant="info">
+              {breach.status === "RESOLVED"
+                ? "Kết luận lần 2 là quyết định cuối cùng. Muốn khiếu nại tiếp: trọng tài VIAC hoặc toà án."
+                : "Đã gửi phản đối. Hồ sơ đang chờ Trọng tài viên khác xem xét và kết luận lần hai."}
+            </Banner>
           )}
         </div>
       )}
@@ -290,8 +308,16 @@ function ContestForm({
     ...new Set([...files, ...(slot.fileId ? [slot.fileId] : [])]),
   ]
   const contest = action === "contest"
-  const level2Available = contest && canOfferLevel2Contest(breach, level2InspectorOrg)
-  const effectiveTier: ContestTier = level2Available ? tier : "LEVEL_1_5"
+  const inspectionContest = usesInspectionContest(breach)
+  const level2Available =
+    contest &&
+    inspectionContest &&
+    canOfferLevel2Contest(breach, level2InspectorOrg)
+  const effectiveTier: ContestTier | undefined = !inspectionContest
+    ? undefined
+    : level2Available
+      ? tier
+      : "LEVEL_1_5"
   const ready = canSubmitContest({
     action,
     reason,
@@ -318,8 +344,10 @@ function ContestForm({
       (key) =>
         contest
           ? contestBreachCase(breach, payload.reason, payload.evidenceFileIds, key, {
-              tier: payload.tier,
-              level2CostAcknowledged: payload.level2CostAcknowledged,
+              ...(payload.tier ? { tier: payload.tier } : {}),
+              ...(payload.tier === "LEVEL_2"
+                ? { level2CostAcknowledged: payload.level2CostAcknowledged }
+                : {}),
             })
           : addContestEvidence(breach, selected, key)
     )
@@ -339,7 +367,7 @@ function ContestForm({
         void submit()
       }}
     >
-      {contest && (
+      {contest && inspectionContest && (
         <div className="space-y-3">
           <p className="text-sm font-medium text-text-primary">
             Hình thức giám định khi phản đối

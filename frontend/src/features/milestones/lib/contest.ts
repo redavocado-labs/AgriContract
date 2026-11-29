@@ -6,6 +6,15 @@ import type { BreachCase } from "../api/milestones"
 
 export type ContestTier = "LEVEL_1_5" | "LEVEL_2"
 
+export function usesInspectionContest(
+  breach: Pick<BreachCase, "decisionSource">
+): boolean {
+  return (
+    breach.decisionSource === "INSPECTOR_L1_5" ||
+    breach.decisionSource === "INSPECTOR_L2"
+  )
+}
+
 export function contestAction(
   breach: Pick<
     BreachCase,
@@ -21,15 +30,18 @@ export function contestAction(
   now = Date.now()
 ) {
   if (
-    milestoneStatus === "SETTLED" ||
-    (milestoneStatus !== "CONTESTED" && breach.decisionSource !== "SYSTEM") ||
     !breach.milestoneId ||
     breach.status !== "RESOLVED" ||
     breach.finalBreachingRole !== role ||
     breach.decisionSource === "MUTUAL"
   )
     return null
-  if (breach.contestStatus === "CONTESTED") return "evidence"
+  const inspection = usesInspectionContest(breach)
+  if (inspection) {
+    if (milestoneStatus === "SETTLED" || milestoneStatus !== "CONTESTED")
+      return null
+    if (breach.contestStatus === "CONTESTED") return "evidence"
+  }
   return breach.contestStatus === "OPEN" &&
     breach.contestDeadline &&
     Date.parse(breach.contestDeadline) > now
@@ -55,7 +67,7 @@ export function canSubmitContest(params: {
   action: "contest" | "evidence"
   reason: string
   selectedEvidenceCount: number
-  tier: ContestTier
+  tier?: ContestTier
   level2CostAcknowledged: boolean
   uploadPending: boolean
   hasUnreadyPendingItem: boolean
@@ -70,13 +82,13 @@ export function canSubmitContest(params: {
 export function buildContestPayload(params: {
   reason: string
   evidenceFileIds: string[]
-  tier: ContestTier
+  tier?: ContestTier
   level2CostAcknowledged: boolean
 }) {
   return {
     reason: params.reason.trim(),
     evidenceFileIds: params.evidenceFileIds,
-    tier: params.tier,
+    ...(params.tier ? { tier: params.tier } : {}),
     ...(params.tier === "LEVEL_2"
       ? { level2CostAcknowledged: params.level2CostAcknowledged }
       : {}),

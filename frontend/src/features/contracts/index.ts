@@ -10,6 +10,7 @@ export type {
   ParticipantRole,
 } from "./types/contract"
 export {
+  breachActionError,
   breachReasonLabel,
   breachReasonLabels,
   contractError,

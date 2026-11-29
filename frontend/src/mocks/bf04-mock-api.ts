@@ -132,8 +132,8 @@ class Reply {
     this.data = data
   }
 }
-const fail = (status: number, code: string, path: string) =>
-  new Reply(status, envelope(status, code, `${code} (mock)`, path))
+const fail = (status: number, code: string, path: string, message?: string) =>
+  new Reply(status, envelope(status, code, message ?? `${code} (mock)`, path))
 
 function contractResponse(contractId: string) {
   const milestones = details
@@ -398,7 +398,7 @@ async function route(
   )
   if (overdueReply) {
     return overdueReply.status >= 400
-      ? fail(overdueReply.status, overdueReply.code ?? "ERROR", path)
+      ? fail(overdueReply.status, overdueReply.code ?? "ERROR", path, overdueReply.message)
       : new Reply(overdueReply.status, overdueReply.data)
   }
 
@@ -471,7 +471,8 @@ async function route(
       if (
         !detail ||
         (detail.milestone.status !== "CONTESTED" &&
-          breach.decisionSource !== "SYSTEM") ||
+          breach.decisionSource !== "SYSTEM" &&
+          breach.decisionSource !== "ARBITRATOR") ||
         breach.status !== "RESOLVED" ||
         (m[3] === "/contest"
           ? breach.contestStatus !== "OPEN" ||
@@ -488,24 +489,35 @@ async function route(
       if (!validEvidence(detail, ids, viewer))
         return fail(409, "EVIDENCE_NOT_READY", path)
       if (m[3] === "/contest") {
-        const chosenTier = body.tier === "LEVEL_2" ? "LEVEL_2" : "LEVEL_1_5"
-        const terms = contractTerms()
-        if (chosenTier === "LEVEL_2") {
-          if (!terms.level2InspectorOrg || breach.decisionSource !== "INSPECTOR_L1_5") {
-            return fail(409, "LEVEL2_NOT_AVAILABLE", path)
+        const isInspectionContest =
+          breach.decisionSource === "INSPECTOR_L1_5" ||
+          breach.decisionSource === "INSPECTOR_L2"
+        if (isInspectionContest) {
+          const chosenTier = body.tier === "LEVEL_2" ? "LEVEL_2" : "LEVEL_1_5"
+          const terms = contractTerms()
+          if (chosenTier === "LEVEL_2") {
+            if (
+              !terms.level2InspectorOrg ||
+              breach.decisionSource !== "INSPECTOR_L1_5"
+            ) {
+              return fail(409, "LEVEL2_NOT_AVAILABLE", path)
+            }
+            if (body.level2CostAcknowledged !== true) {
+              return fail(400, "VALIDATION_ERROR", path)
+            }
+            registerLevel2CommissionMock(
+              breach.contractId,
+              detail.milestone.milestoneId,
+              String(terms.level2InspectorOrg)
+            )
           }
-          if (body.level2CostAcknowledged !== true) {
-            return fail(400, "VALIDATION_ERROR", path)
-          }
-          registerLevel2CommissionMock(
-            breach.contractId,
-            detail.milestone.milestoneId,
-            String(terms.level2InspectorOrg)
-          )
+          breach.contestTier = chosenTier
+          breach.contestStatus = "CONTESTED"
+          detail.disputeExit = disputePositions(true)
+        } else {
+          breach.status = "UNDER_REVIEW"
+          breach.contestStatus = "CONTESTED"
         }
-        breach.contestTier = chosenTier
-        breach.contestStatus = "CONTESTED"
-        detail.disputeExit = disputePositions(true)
       }
       const evidence = new Set([
         ...(contestEvidence.get(breach.breachCaseId) ?? []),
@@ -527,28 +539,39 @@ async function route(
     if (!resolution) {
       if (
         (breach.status !== "REPORTED" && breach.status !== "UNDER_REVIEW") ||
-        detail?.milestone.status === "CONTESTED"
+        detail?.flag != null
       ) {
         return fail(409, "INSPECTION_REPORT_PENDING", path)
       }
       if (body.decisionSource !== "ARBITRATOR") {
         return fail(409, "RESOLUTION_MISMATCH", path)
       }
+      const actorId = useAuthStore.getState().userId ?? ARBITRATOR_ID
+      const isSecondDecision = breach.contestStatus === "CONTESTED"
+      if (
+        isSecondDecision &&
+        breach.decisionSource !== "SYSTEM" &&
+        breach.resolvedBy &&
+        breach.resolvedBy === actorId
+      ) {
+        return fail(409, "SAME_ARBITRATOR_NOT_ALLOWED", path)
+      }
       const breachingRole = body.finalBreachingRole ?? null
       breach.status = "RESOLVED"
       breach.resolvedAt = new Date().toISOString()
+      breach.resolvedBy = actorId
       breach.decisionSource = "ARBITRATOR"
       breach.finalBreachingRole = breachingRole
-      if (breachingRole) {
-        breach.contestStatus = "OPEN"
-        breach.contestDeadline = new Date(
-          Date.now() + 2 * 86400000
-        ).toISOString()
+      if (!isSecondDecision) {
+        breach.contestStatus = breachingRole ? "OPEN" : "NOT_APPLICABLE"
+        breach.contestDeadline = breachingRole
+          ? new Date(Date.now() + 2 * 86400000).toISOString()
+          : null
       }
       if (detail) {
         detail.remedyDecision = {
           ...inspectionRemedy(
-            breachingRole ? "PENDING_CONTEST" : "FINALIZED",
+            breachingRole && !isSecondDecision ? "PENDING_CONTEST" : "FINALIZED",
             detail.settlement?.sellerAmount ?? "0.00",
             detail.settlement?.buyerRefundAmount ?? "0.00",
             Boolean(breachingRole)
@@ -712,15 +735,19 @@ async function route(
         (item) => item.breachCaseId === detail.breachCaseId
       )
       const contest =
-        ms.status === "CONTESTED" &&
         breach?.status === "RESOLVED" &&
         breach.finalBreachingRole === role &&
+        (ms.status === "CONTESTED" ||
+          breach.decisionSource === "SYSTEM" ||
+          breach.decisionSource === "ARBITRATOR") &&
         (breach.contestStatus === "CONTESTED" ||
           (breach.contestStatus === "OPEN" &&
             !!breach.contestDeadline &&
             Date.parse(breach.contestDeadline) > Date.now()))
+      const canReportOtherBreach = !detail.breachCaseId
       if (
         !contest &&
+        !canReportOtherBreach &&
         !(
           (ms.status === "CREATED" || ms.status === "IN_PROGRESS") &&
           role === "SELLER"

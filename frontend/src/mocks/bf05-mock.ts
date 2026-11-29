@@ -10,6 +10,7 @@ import {
   consentContent,
   sha256Hex,
 } from "@/features/milestones/lib/milestone-consent"
+import { isVietnamDayPassed } from "@/features/milestones/lib/presentation"
 import { TERMINATION_CONTRACT_ID, inspectionRemedy, type Detail } from "./bf04-fixtures"
 
 interface TerminationState {
@@ -489,7 +490,7 @@ export async function handleForceMajeureMock(
   return { status: 204 }
 }
 
-/** #240 dev mock for reporting overdue delivery / overdue receipt breach cases. */
+/** #240 dev mock for reporting overdue delivery, overdue receipt, and other contract breaches. */
 export function handleOverdueBreachMock(
   method: string,
   path: string,
@@ -498,7 +499,7 @@ export function handleOverdueBreachMock(
   body: unknown,
   details: Detail[],
   breachCases: BreachCase[]
-): { status: number; code?: string; data?: BreachCase } | null {
+): { status: number; code?: string; message?: string; data?: BreachCase } | null {
   const m = path.match(/^\/api\/v1\/contracts\/([^/]+)\/breach-cases$/)
   if (!m || method !== "post") return null
 
@@ -514,7 +515,7 @@ export function handleOverdueBreachMock(
     milestoneId?: string
     allegedBreachingRole?: "BUYER" | "SELLER"
     breachReasonCode?: string
-    severity?: string
+    severity?: "MINOR" | "MATERIAL"
     evidenceFileIds?: string[]
   }
   const detail = details.find(
@@ -535,9 +536,17 @@ export function handleOverdueBreachMock(
   const contestDeadline = new Date(Date.now() + 2 * 86_400_000).toISOString()
 
   if (payload.breachReasonCode === "NON_DELIVERY") {
-    if (viewer !== "BUYER") return { status: 403, code: "FORBIDDEN" }
+    if (viewer !== "BUYER") return { status: 400, code: "VALIDATION_FAILED" }
     if (detail.milestone.status !== "IN_PROGRESS") {
       return { status: 409, code: "BREACH_CASE_ACTION_NOT_ALLOWED" }
+    }
+    if (!isVietnamDayPassed(detail.milestone.effectiveDeliveryDeadline)) {
+      const [, mm, dd] = detail.milestone.effectiveDeliveryDeadline.split("-")
+      return {
+        status: 409,
+        code: "BREACH_REPORT_TOO_EARLY",
+        message: `Chưa tới hạn giao, báo được từ ${dd ?? ""}/${mm ?? ""}`,
+      }
     }
     const created: BreachCase = {
       breachCaseId: crypto.randomUUID(),
@@ -551,6 +560,7 @@ export function handleOverdueBreachMock(
       status: "RESOLVED",
       reportedAt: now,
       resolvedAt: now,
+      resolvedBy: null,
       finalBreachingRole: "SELLER",
       decisionSource: "SYSTEM",
       contestStatus: "OPEN",
@@ -570,9 +580,17 @@ export function handleOverdueBreachMock(
   }
 
   if (payload.breachReasonCode === "FAILURE_TO_RECEIVE") {
-    if (viewer !== "SELLER") return { status: 403, code: "FORBIDDEN" }
+    if (viewer !== "SELLER") return { status: 400, code: "VALIDATION_FAILED" }
     if (detail.milestone.status !== "SELLER_WEIGHED") {
       return { status: 409, code: "BREACH_CASE_ACTION_NOT_ALLOWED" }
+    }
+    const windowCloses = detail.sellerDeclaration?.buyerReceiveWindowClosesAt
+    if (!windowCloses || Date.parse(windowCloses) > Date.now()) {
+      return {
+        status: 409,
+        code: "BREACH_REPORT_TOO_EARLY",
+        message: "Chưa tới hạn nhận hàng để báo bên mua không nhận hàng.",
+      }
     }
     const certId = detail.sellerDeclaration?.deliveryCertificateFileId ?? null
     const systemResolved = Boolean(certId)
@@ -590,6 +608,7 @@ export function handleOverdueBreachMock(
       status: systemResolved ? "RESOLVED" : "REPORTED",
       reportedAt: now,
       resolvedAt: systemResolved ? now : null,
+      resolvedBy: null,
       finalBreachingRole: systemResolved ? "BUYER" : null,
       decisionSource: systemResolved ? "SYSTEM" : null,
       contestStatus: systemResolved ? "OPEN" : "NOT_APPLICABLE",
@@ -608,6 +627,47 @@ export function handleOverdueBreachMock(
         inspectionFeeParty: null,
       }
     }
+    return { status: 201, data: created }
+  }
+
+  if (
+    payload.breachReasonCode === "LATE_DELIVERY" ||
+    payload.breachReasonCode === "SIDE_SELLING" ||
+    payload.breachReasonCode === "WRONGFUL_REJECTION"
+  ) {
+    const isBuyerReason =
+      payload.breachReasonCode === "LATE_DELIVERY" ||
+      payload.breachReasonCode === "SIDE_SELLING"
+    const expectedViewer = isBuyerReason ? "BUYER" : "SELLER"
+    const expectedTarget = isBuyerReason ? "SELLER" : "BUYER"
+    if (
+      viewer !== expectedViewer ||
+      payload.allegedBreachingRole !== expectedTarget
+    ) {
+      return { status: 400, code: "VALIDATION_FAILED" }
+    }
+    const severity = payload.severity === "MINOR" ? "MINOR" : "MATERIAL"
+    const created: BreachCase = {
+      breachCaseId: crypto.randomUUID(),
+      contractId,
+      milestoneId: detail.milestone.milestoneId,
+      requestedBy: viewer,
+      allegedBreachingRole: expectedTarget,
+      breachReasonCode: payload.breachReasonCode,
+      severity,
+      evidenceFileIds: payload.evidenceFileIds ?? [],
+      status: "REPORTED",
+      reportedAt: now,
+      resolvedAt: null,
+      resolvedBy: null,
+      finalBreachingRole: null,
+      decisionSource: null,
+      contestStatus: "NOT_APPLICABLE",
+      contestDeadline: null,
+      computedResolution: null,
+    }
+    breachCases.push(created)
+    detail.breachCaseId = created.breachCaseId
     return { status: 201, data: created }
   }
 

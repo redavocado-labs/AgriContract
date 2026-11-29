@@ -530,4 +530,86 @@ test("BF-05 #240 BUYER sees SYSTEM FAILURE_TO_RECEIVE contest button and deliver
   await load(page, `/contracts/${contractId}/milestones/${milestoneId}`)
   await expect(page.getByText("Ảnh cân và chứng từ giao hàng bên bán đã nộp")).toBeVisible()
   await expect(page.getByRole("button", { name: "Gửi phản đối" })).toBeVisible()
+  await expect(page.getByText("Hình thức giám định khi phản đối")).toBeHidden()
+})
+
+test("BF-05 #240 BUYER reports other breach (SIDE_SELLING) on milestone detail", async ({
+  scenario,
+  load,
+}) => {
+  const breachId = "bc000000-0000-4000-8000-000000000250"
+  let sentBody: Record<string, unknown> | null = null
+  const page = await scenario(
+    (request, path) => {
+      if (path === milestonePath && request.method() === "GET") {
+        const base = milestoneDto()
+        return json(200, {
+          ...base,
+          breachCaseId: sentBody ? breachId : null,
+        })
+      }
+      if (path === `${contractPath}/breach-cases` && request.method() === "POST") {
+        sentBody = request.postDataJSON() as Record<string, unknown>
+        return json(201, {
+          breachCaseId: breachId,
+          contractId,
+          milestoneId,
+          requestedBy: "BUYER",
+          allegedBreachingRole: "SELLER",
+          breachReasonCode: "SIDE_SELLING",
+          severity: "MATERIAL",
+          evidenceFileIds: [],
+          status: "REPORTED",
+          reportedAt: "2026-11-30T01:00:00Z",
+          resolvedAt: null,
+          resolvedBy: null,
+          finalBreachingRole: null,
+          decisionSource: null,
+          contestStatus: "NOT_APPLICABLE",
+          contestDeadline: null,
+          computedResolution: null,
+        })
+      }
+      if (path === `${contractPath}/breach-cases/${breachId}` && request.method() === "GET") {
+        return json(200, {
+          breachCaseId: breachId,
+          contractId,
+          milestoneId,
+          requestedBy: "BUYER",
+          allegedBreachingRole: "SELLER",
+          breachReasonCode: "SIDE_SELLING",
+          severity: "MATERIAL",
+          evidenceFileIds: [],
+          status: "REPORTED",
+          reportedAt: "2026-11-30T01:00:00Z",
+          resolvedAt: null,
+          resolvedBy: null,
+          finalBreachingRole: null,
+          decisionSource: null,
+          contestStatus: "NOT_APPLICABLE",
+          contestDeadline: null,
+          computedResolution: null,
+        })
+      }
+      if (path === contractPath && request.method() === "GET") {
+        return json(200, activeCoffeeContract({ buyerId, sellerId }))
+      }
+    },
+    { actor: "BUYER" }
+  )
+
+  await load(page, `/contracts/${contractId}/milestones/${milestoneId}`)
+  await page.getByRole("button", { name: "Báo vi phạm khác" }).click()
+  await expect(page.getByText(/trọng tài VIAC hoặc toà án/)).toBeVisible()
+  await page.getByText("Bán hàng cam kết ra ngoài").click()
+  await page.getByRole("button", { name: "Gửi báo vi phạm" }).click()
+
+  await expect(page.getByText("Bán hàng cam kết ra ngoài").first()).toBeVisible()
+  assert.deepEqual(sentBody, {
+    milestoneId,
+    allegedBreachingRole: "SELLER",
+    breachReasonCode: "SIDE_SELLING",
+    severity: "MATERIAL",
+    evidenceFileIds: [],
+  })
 })
