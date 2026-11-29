@@ -1,6 +1,7 @@
 package com.agricontract.contract.infrastructure.persistence.milestone;
 
 import com.agricontract.contract.domain.model.milestone.FundingCure;
+import com.agricontract.contract.domain.model.terms.VndAmount;
 import com.agricontract.contract.domain.repository.FundingCureRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,6 +52,33 @@ public class JdbcFundingCureRepository implements FundingCureRepository {
                 ORDER BY f.deadline, m.milestone_id LIMIT ?
                 """, (row, i) -> new Candidate(row.getString("contract_id"), row.getString("milestone_id")),
                 Timestamp.from(now), limit);
+    }
+
+    @Override
+    public FailurePage findFailures(int page, int size) {
+        String from = """
+                FROM milestone m
+                JOIN contracts c ON c.contract_id = m.contract_id
+                LEFT JOIN milestone_funding_cure f ON f.milestone_id = m.milestone_id
+                WHERE m.funding_status = 'FUNDING_FAILED' AND c.status = 'ACTIVE'
+                """;
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + from, Long.class);
+        List<Failure> content = jdbc.query("""
+                SELECT m.contract_id, m.milestone_id, m.milestone_index, c.buyer_org_name, c.seller_org_name,
+                       m.batch_amount, m.last_funding_failure_reason, f.milestone_id AS cure_id, f.deadline,
+                       f.paused_at, f.decided_at
+                """ + from + """
+                ORDER BY CASE WHEN f.milestone_id IS NULL THEN 2
+                              WHEN f.paused_at IS NOT NULL AND f.decided_at IS NULL THEN 1 ELSE 0 END,
+                         f.deadline, m.milestone_id
+                LIMIT ? OFFSET ?
+                """, (row, i) -> new Failure(row.getString("contract_id"), row.getString("milestone_id"),
+                row.getInt("milestone_index"), row.getString("buyer_org_name"), row.getString("seller_org_name"),
+                VndAmount.ofDong(row.getBigDecimal("batch_amount")), row.getString("last_funding_failure_reason"),
+                row.getString("cure_id") == null ? null : new FundingCure(instant(row.getTimestamp("deadline")),
+                        instant(row.getTimestamp("paused_at")), instant(row.getTimestamp("decided_at")))),
+                size, (long) page * size);
+        return new FailurePage(content, total == null ? 0 : total);
     }
 
     private static Timestamp timestamp(Instant value) {

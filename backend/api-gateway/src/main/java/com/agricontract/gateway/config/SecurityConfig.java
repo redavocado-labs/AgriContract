@@ -108,6 +108,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/v1/arbitration/breach-cases").hasRole("ARBITRATOR")
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/contracts/*/milestones/*/force-majeure/resolve").hasRole("ARBITRATOR")
+                        // #239: the failed milestone funding queue is OPERATOR only (listMilestoneFundingFailures).
+                        .pathMatchers(HttpMethod.GET, "/api/v1/contracts/milestone-funding-failures").hasRole("OPERATOR")
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/contracts/*/activation/retry-deposit-lock",
                                 "/api/v1/contracts/*/milestones/*/funding/retry",

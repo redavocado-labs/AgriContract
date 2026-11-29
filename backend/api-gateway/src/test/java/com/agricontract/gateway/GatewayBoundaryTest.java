@@ -401,6 +401,8 @@ class GatewayBoundaryTest {
             new StaffAction("DELETE", CONTRACT + "/activation/cancel", "BUYER", "SELLER"),
             new StaffAction("POST", CONTRACT + "/withdraw", "BUYER", "SELLER"),
             new StaffAction("POST", CONTRACT + "/milestones/" + LISTING_ID + "/funding/retry", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/contracts/milestone-funding-failures", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/contracts/milestone-funding-failures?page=1&size=20", "OPERATOR"),
             new StaffAction("POST", CONTRACT + "/remedy/retry-legs", "OPERATOR"),
             new StaffAction("GET", "/api/v1/admin/categories", "OPERATOR"),
             new StaffAction("POST", "/api/v1/admin/categories/" + LISTING_ID + "/approve", "OPERATOR"),

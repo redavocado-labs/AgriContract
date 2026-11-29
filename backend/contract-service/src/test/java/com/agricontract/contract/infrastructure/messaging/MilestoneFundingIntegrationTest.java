@@ -3,6 +3,7 @@ package com.agricontract.contract.infrastructure.messaging;
 import com.agricontract.contract.application.usecase.ExpireFundingCuresUseCase;
 import com.agricontract.contract.application.usecase.RetryMilestoneFundingUseCase;
 import com.agricontract.contract.domain.repository.FundingCureRepository;
+import com.agricontract.contract.domain.model.milestone.FundingCureStatus;
 import com.agricontract.contract.domain.repository.RemedyDecisionRepository;
 import com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository;
 import com.agricontract.contract.infrastructure.persistence.idempotency.JdbcIdempotencyStore;
@@ -86,7 +87,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         OutboxContractEventPublisher.class, ContractRepositoryImpl.class, JdbcSignatureRepository.class,
         ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class,
         ConsentConfiguration.class, RetryMilestoneFundingUseCase.class, ExpireFundingCuresUseCase.class,
-        JdbcIdempotencyStore.class, JdbcRemedyDecisionRepository.class})
+        JdbcIdempotencyStore.class, JdbcRemedyDecisionRepository.class,
+        com.agricontract.contract.application.service.MilestoneSummaries.class,
+        com.agricontract.contract.application.usecase.ListMilestoneFundingFailuresUseCase.class})
 @Testcontainers
 class MilestoneFundingIntegrationTest {
     private static final String BUYER = "0b7e3b7a-1c1e-4c5e-9f0a-3d2b1a0c9e8f";
@@ -118,6 +121,8 @@ class MilestoneFundingIntegrationTest {
     @Autowired ExpireFundingCuresUseCase expiry;
     @Autowired FundingCureRepository cures;
     @Autowired RemedyDecisionRepository decisions;
+    @Autowired com.agricontract.contract.application.service.MilestoneSummaries summaries;
+    @Autowired com.agricontract.contract.application.usecase.ListMilestoneFundingFailuresUseCase queue;
 
     private Contract contract;
     private Milestone first;
@@ -242,6 +247,47 @@ class MilestoneFundingIntegrationTest {
         assertThat(result.legs()).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM remedy_decision WHERE milestone_id = ?",
                 Integer.class, first.milestoneId())).isOne();
+        assertThat(decisions.adjudicatedMilestones(id()))
+                .as("the attribution moved no money: a termination still refunds and prices this batch")
+                .doesNotContain(first.milestoneId());
+        assertThat(summary(first).fundingCure().status()).isEqualTo(FundingCureStatus.BREACH_DECIDED);
+    }
+
+    @Test
+    void theCureWindow_isShownOnTheMilestone_andTheOperatorQueueListsEveryFailure() {
+        request(first);
+        request(second);
+        consumer.onFundingFailed(message(failed(second, "SYSTEM_LOCK_ACTIVE")));
+        consumer.onFundingFailed(message(failed(first, "INSUFFICIENT_BALANCE")));
+
+        var cure = summary(first).fundingCure();
+        assertThat(cure.status()).isEqualTo(FundingCureStatus.RUNNING);
+        assertThat(cure.shownDeadline()).isAfter(Instant.now());
+        assertThat(summary(second).fundingCure()).as("a bank or system failure opens no window").isNull();
+        assertThat(reload(second).lastFundingFailureReason()).isEqualTo("SYSTEM_LOCK_ACTIVE");
+
+        var page = queue.execute(0, 20);
+        var mine = page.content().stream().filter(f -> f.contractId().equals(id())).toList();
+        assertThat(mine).extracting(f -> f.milestoneId())
+                .as("a running window first, a failure without one last")
+                .containsExactly(first.milestoneId(), second.milestoneId());
+        assertThat(mine.get(0).failureReason()).isEqualTo("INSUFFICIENT_BALANCE");
+        assertThat(mine.get(0).buyerOrgName()).isEqualTo("HTX Mua");
+        assertThat(mine.get(0).batchAmount()).isEqualTo(reload(first).batchAmount());
+        assertThat(mine.get(1).cure()).isNull();
+        assertThatThrownBy(() -> queue.execute(0, 101)).isInstanceOf(IllegalArgumentException.class);
+
+        retry.execute(id(), first.milestoneId(), BUYER, UUID.randomUUID());
+        assertThat(summary(first).fundingCure().status()).as("a retry keeps the same window")
+                .isEqualTo(FundingCureStatus.RUNNING);
+        assertThat(queue.execute(0, 20).content()).extracting(f -> f.milestoneId())
+                .as("the queue only holds FUNDING_FAILED").doesNotContain(first.milestoneId());
+
+        consumer.onFunded(message(funded(first, Instant.now().toString())));
+        assertThat(summary(first).fundingCure()).as("cured in time: nothing left to show").isNull();
+
+        jdbc.update("UPDATE contracts SET status = 'TERMINATED' WHERE contract_id = ?", id());
+        assertThat(queue.execute(0, 20).content()).extracting(f -> f.contractId()).doesNotContain(id());
     }
 
     @Test
@@ -308,6 +354,10 @@ class MilestoneFundingIntegrationTest {
                 + " milestone_id = ?", first.milestoneId()))
                 .as("a requested batch always has its amount").isInstanceOf(DataAccessException.class)
                 .hasMessageContaining("chk_milestone_batch");
+    }
+
+    private com.agricontract.contract.application.dto.MilestoneSummary summary(Milestone milestone) {
+        return summaries.of(contracts.findById(contract.getContractId()).orElseThrow(), reload(milestone));
     }
 
     private Instant request(Milestone milestone) {
