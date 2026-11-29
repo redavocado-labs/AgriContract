@@ -1,55 +1,52 @@
 import assert from 'node:assert/strict';
-import { scrapeVnsatCoffee, type VnsatFetch } from '../src/infrastructure/vnsat/vnsatScraper';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { DEFAULT_VNSAT_URL, scrapeVnsatCoffee, type VnsatFetch } from '../src/infrastructure/vnsat/vnsatScraper';
+import { VnsatLayoutChangedError } from '../src/infrastructure/vnsat/vnsatTable';
 
-const landingPage = `<!doctype html><form id="aspnetForm" method="post">
-  <input type="hidden" name="__VIEWSTATE" value="view-state">
-  <input type="hidden" name="__EVENTVALIDATION" value="event-validation">
-  <input type="hidden" name="__VIEWSTATEGENERATOR" value="view-generator">
-  <input type="hidden" name="ctl00$maincontent$tu_ngay" value="01/11/2026">
-  <input type="hidden" name="ctl00$maincontent$den_ngay" value="12/11/2026">
-  <input name="ctl00$maincontent$other" value="preserve-me">
-  <select name="ctl00$maincontent$Ngành_hàng"><option value="other">Khác</option><option value="coffee">Cà phê</option></select>
-  <select name="ctl00$maincontent$Theo_thời_gian"><option value="month">Tháng</option><option value="ngay">Ngày</option></select>
-  <input type="submit" name="ctl00$maincontent$Xem" value="Xem">
-</form>`;
+const fixture = readFileSync(resolve(__dirname, 'fixtures/vnsat-caphe-api.json'), 'utf8');
 
-const resultsPage = `<!doctype html><table id="ctl00_maincontent_GridView1"><tr><th>H</th></tr>
-  <tr><td>Cà phê Robusta nhân xô</td><td>Đắk Lắk</td><td>10-11-2026</td><td>88.500</td></tr>
-</table>`;
+/** A fetcher that answers every call with the given body and content type, recording the calls. */
+function respond(body: string, contentType = 'application/json; charset=utf-8') {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fetcher: VnsatFetch = async (url, init) => {
+    calls.push({ url, init });
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: (name) => (name.toLowerCase() === 'content-type' ? contentType : null) },
+      text: async () => body,
+    };
+  };
+  return { calls, fetcher };
+}
 
 describe('scrapeVnsatCoffee', () => {
-  it('carries cookies and the full WebForms state in a coffee/daily query', async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = [];
-    const fetcher: VnsatFetch = async (url, init) => {
-      calls.push({ url, init });
-      const body = calls.length === 1 ? landingPage : resultsPage;
-      return {
-        ok: true,
-        status: 200,
-        headers: { get: (name) => name.toLowerCase() === 'set-cookie' && calls.length === 1 ? 'ASP.NET_SessionId=abc; Path=/; HttpOnly' : null },
-        text: async () => body,
-      };
-    };
+  it('reads the coffee table with one GET of the VNSAT data API', async () => {
+    const { calls, fetcher } = respond(fixture);
 
-    const rows = await scrapeVnsatCoffee({
-      url: 'https://vnsat.example/nguonwmy.aspx',
-      now: new Date('2026-11-12T00:00:00.000Z'),
-      fetcher,
-    });
+    const rows = await scrapeVnsatCoffee({ fetcher });
 
-    assert.equal(calls.length, 2);
+    assert.equal(DEFAULT_VNSAT_URL, 'https://thitruongnongsan.gov.vn/vn/api_nganhhang.ashx?ma=CAPHE');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.url, DEFAULT_VNSAT_URL);
     assert.equal(calls[0]?.init?.method, 'GET');
-    assert.equal(calls[1]?.init?.method, 'POST');
-    assert.equal(calls[1]?.init?.headers && (calls[1]!.init!.headers as Record<string, string>).Cookie, 'ASP.NET_SessionId=abc');
-    const form = new URLSearchParams(String(calls[1]?.init?.body));
-    assert.equal(form.get('__VIEWSTATE'), 'view-state');
-    assert.equal(form.get('__EVENTVALIDATION'), 'event-validation');
-    assert.equal(form.get('__VIEWSTATEGENERATOR'), 'view-generator');
-    assert.equal(form.get('ctl00$maincontent$other'), 'preserve-me');
-    assert.equal(form.get('ctl00$maincontent$Ngành_hàng'), 'coffee');
-    assert.equal(form.get('ctl00$maincontent$Theo_thời_gian'), 'ngay');
-    assert.equal(form.get('ctl00$maincontent$Xem'), 'Xem');
-    assert.deepEqual(rows, [{ itemName: 'Cà phê Robusta nhân xô', province: 'Đắk Lắk', date: '10-11-2026', price: '88.500' }]);
+    assert.equal(rows.length, 88);
+    assert.deepEqual(rows.at(-1), { itemName: 'Cà phê Robusta nhân xô', province: 'Lâm Đồng', date: '2026-09-25', price: 92000 });
+  });
+
+  it('uses the configured URL', async () => {
+    const { calls, fetcher } = respond(fixture);
+
+    await scrapeVnsatCoffee({ url: 'https://vnsat.example/api?ma=CAPHE', fetcher });
+
+    assert.equal(calls[0]?.url, 'https://vnsat.example/api?ma=CAPHE');
+  });
+
+  it('fails loudly when the source answers with an HTML page instead of JSON', async () => {
+    const { fetcher } = respond('<html>Bảo trì hệ thống</html>', 'text/html; charset=utf-8');
+
+    await assert.rejects(scrapeVnsatCoffee({ fetcher }), VnsatLayoutChangedError);
   });
 
   it('fails loudly for non-200 source responses', async () => {
