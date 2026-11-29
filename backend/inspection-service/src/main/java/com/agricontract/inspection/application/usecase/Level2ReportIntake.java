@@ -18,7 +18,9 @@ public final class Level2ReportIntake {
         transactions.inReadCommittedTransaction(() -> {
             if (!store.claimFile(fileId, eventId)) return;
             String hash = files.hashReadyBytes(fileId);
-            var match = Level2EmailMatching.attachment(store.matchingCandidates("CASE_ID_CONFIRMED"),
+            var candidates = new java.util.ArrayList<>(store.matchingCandidates("CASE_ID_CONFIRMED"));
+            candidates.addAll(store.matchingCandidates("REPORT_UNDER_REVIEW"));
+            var match = Level2EmailMatching.attachment(candidates,
                     email.senderDomain(), email.subject()).orElse(null);
             store.insertPending(UUID.randomUUID().toString(), fileId, hash, email, sourceJson, match);
         });

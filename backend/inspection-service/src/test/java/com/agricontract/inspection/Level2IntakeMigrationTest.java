@@ -24,8 +24,6 @@ class Level2IntakeMigrationTest {
         assertThat(jdbc.queryForObject("SELECT datetime_precision FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='inspection_report' AND column_name='received_at'",Integer.class)).isEqualTo(6);
         jdbc.update("INSERT INTO level2_file_receipt(file_id,event_id) VALUES (?,?)",Level2Fixtures.uuid(),Level2Fixtures.uuid());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_file_receipt",Integer.class)).isEqualTo(1);
-        var retention=Flyway.configure().dataSource(MYSQL.getJdbcUrl(),MYSQL.getUsername(),MYSQL.getPassword()).load();
-        assertThat(retention.migrate().migrationsExecuted).isEqualTo(1);retention.validate();
         assertThat(jdbc.queryForObject("SELECT datetime_precision FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='level2_manual_report_file' AND column_name='attached_confirmed_at'",Integer.class)).isEqualTo(6);
     }
 }

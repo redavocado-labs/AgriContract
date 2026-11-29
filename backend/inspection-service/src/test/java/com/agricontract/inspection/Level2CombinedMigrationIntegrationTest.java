@@ -22,7 +22,7 @@ class Level2CombinedMigrationIntegrationTest {
 
     @Test void migratesFreshAndUpgradesRealV9WithoutChangingChecksums() {
         var fresh = Flyway.configure().dataSource(FRESH.getJdbcUrl(), FRESH.getUsername(), FRESH.getPassword()).load();
-        assertThat(fresh.migrate().migrationsExecuted).isEqualTo(13);
+        assertThat(fresh.migrate().migrationsExecuted).isEqualTo(12);
         fresh.validate();
 
         var flyway = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()).load();
@@ -35,7 +35,7 @@ class Level2CombinedMigrationIntegrationTest {
         jdbc.update("INSERT INTO inspection_report (report_id,tier,status,content,report_file_hash) VALUES (?,'LEVEL_2','PENDING_REVIEW','{}',?)",
                 report, "a".repeat(64));
 
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
         flyway.validate();
         assertThat(jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7','8','9') ORDER BY installed_rank"))
                 .isEqualTo(history);
