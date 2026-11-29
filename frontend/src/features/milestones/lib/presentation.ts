@@ -95,7 +95,13 @@ export function milestoneTimeline(detail: MilestoneDetail): TimelineNode[] {
     : ["CREATED", "IN_PROGRESS", "SELLER_WEIGHED", "BUYER_RECEIVED", "SETTLED"]
   const current =
     m.status === "FORCE_MAJEURE_PENDING_REVIEW"
-      ? order.indexOf(sellerDeclaration ? "SELLER_WEIGHED" : "IN_PROGRESS")
+      ? order.indexOf(
+          sellerDeclaration
+            ? "SELLER_WEIGHED"
+            : m.fundingStatus === "LOCKED"
+              ? "IN_PROGRESS"
+              : "CREATED"
+        )
       : order.indexOf(m.status)
   const meta: Partial<Record<MilestoneStatus, string>> = {
     CREATED: `Khoá tiền dự kiến ${vietnamTime(m.fundingScheduledDate)}`,

@@ -148,9 +148,11 @@ type ApiHandler = (request: Request, path: string) =>
 
 type ApiResult = Parameters<Route["fulfill"]>[0] | "abort" | undefined
 
+type ActorRole = "SELLER" | "BUYER" | "OPERATOR" | "ARBITRATOR" | "GUEST"
+
 type Scenario = (
   handleApi: ApiHandler,
-  options?: { actor?: "SELLER" | "BUYER" | "GUEST" }
+  options?: { actor?: ActorRole }
 ) => Promise<Page>
 
 async function configureScenario(
@@ -158,7 +160,7 @@ async function configureScenario(
   page: Page,
   unexpected: string[],
   handleApi: ApiHandler,
-  options: { actor?: "SELLER" | "BUYER" | "GUEST" } = {}
+  options: { actor?: ActorRole } = {}
 ) {
   const context = page.context()
   context.on("weberror", (failure) => unexpected.push(failure.error().message))
@@ -175,13 +177,20 @@ async function configureScenario(
     if (!url.pathname.startsWith("/api/")) return route.continue()
     if (request.method() === "GET" && url.pathname === "/api/v1/users/me") {
       const authorization = request.headers()["authorization"]
-      if (authorization !== "Bearer qa-BUYER" && authorization !== "Bearer qa-SELLER") {
+      const roleMatch = authorization?.match(/^Bearer qa-(BUYER|SELLER|OPERATOR|ARBITRATOR)$/)
+      if (!roleMatch) {
         unexpected.push("GET /api/v1/users/me omitted the synthetic bearer token")
         return route.fulfill(errorDto(401, "UNAUTHORIZED"))
       }
-      const role = authorization === "Bearer qa-BUYER" ? "BUYER" : "SELLER"
+      const role = roleMatch[1]!
+      const idMap: Record<string, string> = {
+        BUYER: buyerId,
+        SELLER: sellerId,
+        OPERATOR: "00000000-0000-4000-8000-000000000009",
+        ARBITRATOR: "00000000-0000-4000-8000-000000000010",
+      }
       return route.fulfill(json(200, {
-        userId: role === "BUYER" ? buyerId : sellerId,
+        userId: idMap[role],
         role,
         email: `${role.toLowerCase()}@example.test`,
         emailVerified: true,

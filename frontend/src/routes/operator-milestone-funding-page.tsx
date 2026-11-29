@@ -36,7 +36,7 @@ const columns: DataTableColumn<FailedFundingItem>[] = [
   {
     key: "amount",
     header: "Số tiền đợt",
-    align: "right",
+    width: "0.9fr",
     render: (row) =>
       row.batchAmount ? (
         <MoneyDisplay amount={row.batchAmount} className="text-sm" />
@@ -47,6 +47,7 @@ const columns: DataTableColumn<FailedFundingItem>[] = [
   {
     key: "reason",
     header: "Lý do lỗi",
+    width: "1.4fr",
     render: (row) => fundingFailureReasonLabel(row.failureReason),
   },
   {
@@ -89,7 +90,7 @@ export function OperatorMilestoneFundingPage() {
       crumbs={[{ label: "Vận hành" }, { label: "Khoá tiền đợt lỗi" }]}
     >
       <p className="text-sm text-text-secondary">
-        Danh sách các đợt giao đang ở trạng thái khoá tiền thất bại (`FUNDING_FAILED`). Mở chi tiết từng đợt để xem lý do, hạn khắc phục và gửi lệnh thử khoá lại.
+        Danh sách các đợt giao đang ở trạng thái khoá tiền thất bại. Mở chi tiết từng đợt để xem lý do, hạn khắc phục và gửi lệnh thử khoá lại.
       </p>
       {query.isPending ? (
         <Skeleton className="h-64" />
