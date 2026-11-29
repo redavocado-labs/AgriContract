@@ -21,7 +21,7 @@ Services must not put OTP, access tokens, or unnecessary PII in `message`.
 
 ## Canonical error codes approved for Phase 2 security contract
 
-The following six codes are the complete approved canonical list for the External Verifier kill-switch wire contract. No RFC 9457 conversion is allowed, and no additional canonical code is inferred from a prose example.
+The following seven codes are the complete approved canonical list for the External Verifier kill-switch wire contract. No RFC 9457 conversion is allowed, and no additional canonical code is inferred from a prose example.
 
 | Code | HTTP | Owner | Trigger |
 |---|---:|---|---|
@@ -31,6 +31,7 @@ The following six codes are the complete approved canonical list for the Externa
 | `NONCE_REPLAYED` | 409 | bank-service | Persisted nonce is not unique |
 | `SYSTEM_ALREADY_LOCKED` | 409 | bank-service | Emergency lock while system lock is active |
 | `SYSTEM_NOT_LOCKED` | 409 | bank-service | Emergency unlock while system lock is not active |
+| `PAYLOAD_TOO_LARGE` | 413 | bank-service | Emergency lock/unlock body over 65536 bytes, rejected before signature verification (D121) |
 
 All other domain failures retain the SDS envelope and their HTTP class from the owning design; a new canonical code requires a later design decision.
 
