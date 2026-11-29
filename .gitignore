@@ -24,6 +24,8 @@ backend/scripts/*
 !backend/scripts/dev-seed.sh
 !backend/scripts/seed/
 !backend/scripts/seed/**
+!backend/scripts/demo/
+!backend/scripts/demo/**
 
 # E2E evidence of a local run (#149); CI uploads it as an artifact
 tests/e2e/out/
