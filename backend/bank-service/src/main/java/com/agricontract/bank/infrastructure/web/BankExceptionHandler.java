@@ -1,6 +1,7 @@
 package com.agricontract.bank.infrastructure.web;
 
 import com.agricontract.bank.application.exception.InvalidLedgerQueryException;
+import com.agricontract.bank.application.exception.VerifierRequestException;
 import com.agricontract.web.error.ErrorEnvelope;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +27,18 @@ public class BankExceptionHandler {
     @ExceptionHandler(InvalidLedgerQueryException.class)
     public ResponseEntity<ErrorEnvelope> handleInvalidQuery(InvalidLedgerQueryException ex, HttpServletRequest request) {
         return envelope(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(VerifierRequestException.class)
+    public ResponseEntity<ErrorEnvelope> handleVerifierRequest(VerifierRequestException ex, HttpServletRequest request) {
+        HttpStatus status = switch (ex.code()) {
+            case EXTERNAL_KEY_UNKNOWN, EXTERNAL_SIGNATURE_INVALID, SIGNATURE_TIMESTAMP_OUT_OF_WINDOW ->
+                    HttpStatus.UNAUTHORIZED;
+            case NONCE_REPLAYED, SYSTEM_ALREADY_LOCKED, SYSTEM_NOT_LOCKED -> HttpStatus.CONFLICT;
+            case PAYLOAD_TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case VALIDATION_ERROR -> HttpStatus.BAD_REQUEST;
+        };
+        return envelope(status, ex.code().name(), ex.getMessage(), request);
     }
 
     @ExceptionHandler(Exception.class)
