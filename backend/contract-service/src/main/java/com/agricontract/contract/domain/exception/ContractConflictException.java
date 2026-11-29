@@ -43,6 +43,12 @@ public class ContractConflictException extends RuntimeException {
     /** D80: the breach case is not at the step this action needs (review from REPORTED, resolve from UNDER_REVIEW). */
     public static final String BREACH_CASE_ACTION_NOT_ALLOWED = "BREACH_CASE_ACTION_NOT_ALLOWED";
     /** D81: the decision differs from the case's computedResolution, or INSPECTOR_L1_5 has none to approve. */
+    /** D125: NON_DELIVERY before the delivery deadline, FAILURE_TO_RECEIVE before the receive window closes. */
+    public static final String BREACH_REPORT_TOO_EARLY = "BREACH_REPORT_TOO_EARLY";
+    /** D125: a contested #240 case is decided again by an ARBITRATOR other than the one who decided it. */
+    public static final String SAME_ARBITRATOR = "SAME_ARBITRATOR";
+    /** D125: NON_DELIVERY while a force majeure claim on the milestone is under review. */
+    public static final String FORCE_MAJEURE_PENDING = "FORCE_MAJEURE_PENDING";
     public static final String RESOLUTION_MISMATCH = "RESOLUTION_MISMATCH";
 
     /** D57, D92: the milestone is not at a moment where a concession or a settlement can end its dispute. */

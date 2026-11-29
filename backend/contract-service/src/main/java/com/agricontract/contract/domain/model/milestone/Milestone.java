@@ -205,9 +205,11 @@ public final class Milestone {
      * MILESTONE_ACTION_NOT_ALLOWED.
      */
     public void requireEvidenceUploadTurn(SignerRole role, Instant now, Duration correctionWindow) {
-        boolean allowed = role == SignerRole.SELLER
+        // D125 (#240): either party may also add files a breach report or a contest names: the buyer while the
+        // delivery is due, both once the milestone is SETTLED (a late delivery, a shortfall, a wrongful rejection).
+        boolean allowed = status == MilestoneStatus.SETTLED || (role == SignerRole.SELLER
                 ? status == MilestoneStatus.IN_PROGRESS || isCorrectable(now, correctionWindow)
-                : status == MilestoneStatus.SELLER_WEIGHED;
+                : status == MilestoneStatus.SELLER_WEIGHED || status == MilestoneStatus.IN_PROGRESS);
         if (!allowed) {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "It is not your turn to upload evidence for this milestone (" + status + ").");
@@ -393,6 +395,35 @@ public final class Milestone {
         if (status != MilestoneStatus.CONTESTED || flag == null) {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "Only a CONTESTED milestone can be settled by its remedy (" + status + ").");
+        }
+        if (batchAmount == null || effectiveUnitPrice == null) {
+            throw new InvalidMilestoneTransitionException("Milestone " + milestoneId + " has no locked batch");
+        }
+        if (sellerAmount.value().add(buyerRefund.value()).compareTo(batchAmount.value()) != 0) {
+            throw new InvalidMilestoneTransitionException("Settlement of milestone " + milestoneId
+                    + " does not add up to the locked batch");
+        }
+        this.settlement = new MilestoneSettlement(SettlementPath.DISPUTE_RESOLVED,
+                billableQuantityKg.stripTrailingZeros(), sellerAmount, buyerRefund, settledAt);
+        this.status = MilestoneStatus.SETTLED;
+        return settlement;
+    }
+
+    /**
+     * D125 (#240): the RemedyDecision of a NON_DELIVERY or FAILURE_TO_RECEIVE case is final. IN_PROGRESS (nothing was
+     * weighed) or SELLER_WEIGHED (the buyer never received) becomes SETTLED on the money of its MILESTONE_PAYMENT legs,
+     * on the DISPUTE_RESOLVED path; sellerAmount + buyerRefund must equal the locked batch.
+     */
+    public MilestoneSettlement settleByBreachDecision(BigDecimal billableQuantityKg, VndAmount sellerAmount,
+                                                      VndAmount buyerRefund, Instant settledAt) {
+        Objects.requireNonNull(billableQuantityKg, "billableQuantityKg");
+        Objects.requireNonNull(sellerAmount, "sellerAmount");
+        Objects.requireNonNull(buyerRefund, "buyerRefund");
+        Objects.requireNonNull(settledAt, "settledAt");
+        if (status != MilestoneStatus.IN_PROGRESS && status != MilestoneStatus.SELLER_WEIGHED) {
+            throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
+                    "Only an IN_PROGRESS or SELLER_WEIGHED milestone settles by a delivery breach decision ("
+                            + status + ").");
         }
         if (batchAmount == null || effectiveUnitPrice == null) {
             throw new InvalidMilestoneTransitionException("Milestone " + milestoneId + " has no locked batch");

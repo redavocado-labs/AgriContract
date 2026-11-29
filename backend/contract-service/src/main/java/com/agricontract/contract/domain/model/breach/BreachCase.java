@@ -77,6 +77,38 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
                 null, ContestStatus.NOT_APPLICABLE, null, null, null, List.of(), null, null);
     }
 
+    /**
+     * D125 (#240): a REPORTED case a party opened through reportBreachCase. An allegation only: the reporter is never
+     * the breacher and nothing follows until a decision.
+     */
+    public static BreachCase reportedByParty(String breachCaseId, String contractId, String milestoneId,
+                                             BreachRequester requestedBy, SignerRole alleged, BreachReasonCode reason,
+                                             BreachSeverity severity, List<String> evidenceFileIds, Instant now) {
+        if (requestedBy == BreachRequester.SYSTEM) {
+            throw new IllegalArgumentException("a party report has a party requester");
+        }
+        return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, alleged, reason, severity,
+                BreachCaseStatus.REPORTED, evidenceFileIds, now, null, null, List.of(), null, null,
+                ContestStatus.NOT_APPLICABLE, null, null, null, List.of(), null, null);
+    }
+
+    /**
+     * D125 (#240, Basket A): the party's report met the deadline and evidence rule, so the system decides at once:
+     * RESOLVED with decisionSource SYSTEM, the alleged role at fault, and the contest window (GB-50) OPEN until
+     * {@code contestDeadline}. evidenceRefs say what the decision rests on (the deadline passed, the certificate).
+     */
+    public static BreachCase decidedBySystem(String breachCaseId, String contractId, String milestoneId,
+                                             BreachRequester requestedBy, SignerRole atFault,
+                                             BreachReasonCode reason, BreachSeverity severity,
+                                             List<String> evidenceFileIds, List<String> evidenceRefs, Instant now,
+                                             Instant contestDeadline) {
+        Objects.requireNonNull(atFault, "atFault");
+        Objects.requireNonNull(contestDeadline, "contestDeadline");
+        return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, atFault, reason, severity,
+                BreachCaseStatus.RESOLVED, evidenceFileIds, now, atFault, DecisionSource.SYSTEM, evidenceRefs, now,
+                null, ContestStatus.OPEN, contestDeadline, null, null, List.of(), null, null);
+    }
+
     /** An Arbitrator takes the case: REPORTED becomes UNDER_REVIEW. Nothing else changes. */
     public BreachCase review() {
         if (status != BreachCaseStatus.REPORTED) {
@@ -115,6 +147,9 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
         if (status != BreachCaseStatus.UNDER_REVIEW) {
             throw notAllowed("A breach case can only be resolved while UNDER_REVIEW (" + status + ").");
         }
+        if (decidedOnRecord()) {
+            return resolveWithoutInspection(finalRole, source, evidenceRefs, now, actorId, contestDeadline);
+        }
         if (computedResolution != null) {
             if (finalRole != computedResolution.finalBreachingRole() || source != DecisionSource.INSPECTOR_L1_5) {
                 throw new ContractConflictException(ContractConflictException.RESOLUTION_MISMATCH,
@@ -139,6 +174,32 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
         return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,
                 breachReasonCode, severity, BreachCaseStatus.RESOLVED, evidenceFileIds, reportedAt, finalRole, source,
                 evidenceRefs == null ? List.of() : evidenceRefs, now, actorId, nextContest, nextDeadline,
+                computedResolution, contestReason, contestEvidenceFileIds, contestedAt, contestedByActorId);
+    }
+
+    /**
+     * D125 (#240): an ARBITRATOR decides on the record, with nothing to inspect. A decision with fault opens the
+     * contest window (GB-50). A contested case is decided again by another ARBITRATOR (409 SAME_ARBITRATOR for the one
+     * who decided it; any for a SYSTEM decision) and that decision is final: no new window.
+     */
+    private BreachCase resolveWithoutInspection(SignerRole finalRole, DecisionSource source, List<String> evidenceRefs,
+                                                Instant now, String actorId, Instant contestDeadline) {
+        if (source != DecisionSource.ARBITRATOR) {
+            throw new ContractConflictException(ContractConflictException.RESOLUTION_MISMATCH,
+                    "A " + breachReasonCode + " case is decided by an ARBITRATOR on its record.");
+        }
+        boolean contested = contestStatus == ContestStatus.CONTESTED;
+        if (contested && actorId.equals(resolvedByActorId)) {
+            throw new ContractConflictException(ContractConflictException.SAME_ARBITRATOR,
+                    "This decision was contested; another ARBITRATOR must decide it again.");
+        }
+        boolean opens = !contested && finalRole != null && milestoneId != null;
+        return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,
+                breachReasonCode, severity, BreachCaseStatus.RESOLVED, evidenceFileIds, reportedAt, finalRole, source,
+                evidenceRefs == null ? List.of() : evidenceRefs, now, actorId,
+                contested ? ContestStatus.CONTESTED : opens ? ContestStatus.OPEN : ContestStatus.NOT_APPLICABLE,
+                contested ? this.contestDeadline : opens ? Objects.requireNonNull(contestDeadline, "contestDeadline")
+                        : null,
                 computedResolution, contestReason, contestEvidenceFileIds, contestedAt, contestedByActorId);
     }
 
@@ -209,6 +270,25 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
                 contestedAt, contestedByActorId);
     }
 
+    /**
+     * D125: the case still waits for a decision, a contest or the end of its contest window. While it does, a NON_DELIVERY
+     * case holds the seller's weighing and a FAILURE_TO_RECEIVE case the buyer's receipt, and no second case is opened
+     * on the milestone.
+     */
+    public boolean undecided() {
+        return status != BreachCaseStatus.RESOLVED || contestStatus == ContestStatus.OPEN;
+    }
+
+    /**
+     * D125 (#240): the case is decided on the milestone's record with nothing to inspect, and a contest goes to another
+     * ARBITRATOR: the delivery and receipt reports, the reputation-only reports, and the SHORTFALL the system opened at
+     * settlement. A SHORTFALL a buyer's QUANTITY flag opened (BF-04) goes to Level 1.5 as before.
+     */
+    public boolean decidedOnRecord() {
+        return breachReasonCode.decidedWithoutInspection()
+                || (breachReasonCode == BreachReasonCode.SHORTFALL && requestedBy == BreachRequester.SYSTEM);
+    }
+
     /** True when the case was opened by the system (a mandatory inspection, D77), not by a party's flag. */
     public boolean openedBySystem() {
         return requestedBy == BreachRequester.SYSTEM;
@@ -221,7 +301,14 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
      */
     public boolean allowsContestEvidenceUpload(SignerRole role, String actorId, Instant now,
                                                boolean contestReportStored) {
-        if (status != BreachCaseStatus.RESOLVED || milestoneId == null) {
+        if (milestoneId == null) {
+            return false;
+        }
+        if (status == BreachCaseStatus.UNDER_REVIEW && contestStatus == ContestStatus.CONTESTED
+                && decidedOnRecord()) {
+            return actorId.equals(contestedByActorId);
+        }
+        if (status != BreachCaseStatus.RESOLVED) {
             return false;
         }
         if (contestStatus == ContestStatus.OPEN) {
@@ -256,6 +343,14 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
         }
         if (!now.isBefore(contestDeadline)) {
             throw notAllowed("The contest window closed at " + contestDeadline + ".");
+        }
+        if (decidedOnRecord()) {
+            // D125: nothing to inspect. The decision is cleared and the case goes back to the ARBITRATOR queue;
+            // resolvedByActorId stays so that someone else decides it again.
+            return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,
+                    breachReasonCode, severity, BreachCaseStatus.UNDER_REVIEW, evidenceFileIds, reportedAt, null,
+                    null, List.of(), null, resolvedByActorId, ContestStatus.CONTESTED, contestDeadline,
+                    computedResolution, reason, evidenceIds, now, actorId);
         }
         return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,
                 breachReasonCode, severity, status, evidenceFileIds, reportedAt, finalBreachingRole, decisionSource,

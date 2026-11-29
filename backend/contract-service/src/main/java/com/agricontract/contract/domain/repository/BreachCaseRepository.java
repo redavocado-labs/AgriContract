@@ -6,7 +6,7 @@ import com.agricontract.contract.domain.model.breach.BreachCaseStatus;
 import java.util.List;
 import java.util.Optional;
 
-/** BreachCase (V20 allegation, V21 decision): one per milestone. */
+/** BreachCase (V20 allegation, V21 decision). A milestone may have several over its life (V34, #240). */
 public interface BreachCaseRepository {
 
     /** One page of the Arbitrator queue and the total of the filter. */
@@ -19,7 +19,14 @@ public interface BreachCaseRepository {
     /** Persists a changed case (status, decision, computed resolution); must hold the lock of {@link #findByIdForUpdate}. */
     void update(BreachCase breachCase);
 
+    /** The milestone's latest case. */
     Optional<BreachCase> findByMilestoneId(String milestoneId);
+
+    /** Every case of the milestone, oldest first (#240). */
+    List<BreachCase> findAllByMilestoneId(String milestoneId);
+
+    /** #240: a SHORTFALL case of the contract still waits for a decision or for its contest window. */
+    boolean existsUndecidedShortfall(String contractId);
 
     /** Plain read, no lock. */
     Optional<BreachCase> findById(String breachCaseId);
