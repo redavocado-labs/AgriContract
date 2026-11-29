@@ -89,6 +89,12 @@ export {
   ESCROW_REMEDY_REJECTED_REASON_MAX_LENGTH,
   type EscrowRemedyRejectedRequestedCommand,
 } from './escrow-remedy-rejected-requested.command';
+export {
+  PLOT_EVIDENCE_NOTE_MAX_LENGTH,
+  PLOT_EVIDENCE_REASONS,
+  type PlotEvidenceReason,
+  type PlotEvidenceRequestedCommand,
+} from './plot-evidence-requested.command';
 export type { AuditDigestRequestedCommand } from './audit-digest-requested.command';
 export type { AuditFailureRequestedCommand } from './audit-failure-requested.command';
 export {

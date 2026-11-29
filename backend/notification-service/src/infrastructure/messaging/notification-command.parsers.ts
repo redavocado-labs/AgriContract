@@ -28,6 +28,8 @@ import {
   MILESTONE_STATUS_TYPES,
   QUALITY_DISPOSITIONS,
   PARTY_ROLES,
+  PLOT_EVIDENCE_NOTE_MAX_LENGTH,
+  PLOT_EVIDENCE_REASONS,
   RECIPIENT_ROLES,
   REMEDY_TYPES,
   TERMINATION_REQUESTERS,
@@ -55,6 +57,7 @@ import {
   type BreachNoticeRequestedCommand,
   type RemedyFinalizedRequestedCommand,
   type NotificationRecipient,
+  type PlotEvidenceRequestedCommand,
   type RecipientRole,
   type UserKycResultRequestedCommand,
   type UserLockChangedRequestedCommand,
@@ -275,6 +278,18 @@ class CommandReader {
       }
     });
     return (value as unknown[]).slice() as T[];
+  }
+
+  /** An enumArray with `minItems: 1`. */
+  nonEmptyEnumArray<T extends string>(
+    field: string,
+    values: readonly T[],
+  ): T[] {
+    const items = this.enumArray(field, values);
+    if (items.length === 0) {
+      throw this.error(`field "${field}" must hold at least one value`);
+    }
+    return items;
   }
 
   /** A UUID or null; the property itself is required (absent is not null). */
@@ -1160,6 +1175,50 @@ export function parseUserKycResultRequested(
     result: payload.enumValue('result', KYC_RESULTS),
     reason: payload.optionalText('reason'),
     decidedAt: payload.dateTime('decidedAt'),
+  };
+}
+
+export const PLOT_EVIDENCE_REQUESTED = 'notification.plot_evidence_requested';
+
+/** Payload properties of `plotEvidenceRequested`, all required. */
+export const PLOT_EVIDENCE_FIELDS = [
+  'registryEntryId',
+  'householdLabel',
+  'userId',
+  'recipientEmail',
+  'reasons',
+  'operatorNote',
+  'requestedAt',
+] as const;
+
+/**
+ * product-service's command (D104): one seller, one address, no
+ * `payload.recipients`. `operatorNote` is the Operator's free text, 1 to 1000
+ * characters, and `householdLabel` the seller's: an error names a field or a
+ * length, never their words.
+ */
+export function parsePlotEvidenceRequested(
+  body: Buffer,
+): PlotEvidenceRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    PLOT_EVIDENCE_REQUESTED,
+    'product-service',
+  );
+  payload.only(PLOT_EVIDENCE_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    registryEntryId: payload.uuid('registryEntryId'),
+    householdLabel: payload.nonEmptyText('householdLabel'),
+    userId: payload.uuid('userId'),
+    recipientEmail: payload.email('recipientEmail'),
+    reasons: payload.nonEmptyEnumArray('reasons', PLOT_EVIDENCE_REASONS),
+    operatorNote: payload.boundedText(
+      'operatorNote',
+      PLOT_EVIDENCE_NOTE_MAX_LENGTH,
+    ),
+    requestedAt: payload.dateTime('requestedAt'),
   };
 }
 
