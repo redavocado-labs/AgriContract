@@ -55,6 +55,11 @@ export const offerSchema = z
       "NONE_UNLESS_DISPUTED",
       "MANDATORY_BEFORE_SETTLEMENT",
     ]),
+    level2InspectorOrg: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((value) => value?.trim() || null),
   })
   .refine(
     (v) =>
@@ -138,7 +143,7 @@ export function offerTerms(v: OfferOutput): Fields {
     buyerDepositRate: rate(v.buyerDepositRate),
     disputeFloorReleaseRate: 0.5,
     sellerDepositRate: rate(v.sellerDepositRate),
-    level2InspectorOrg: null,
+    level2InspectorOrg: v.level2InspectorOrg ?? null,
     legalProfile: {
       governingLaw: "VN_COMMERCIAL_LAW",
       contractType: "COFFEE_SALE",
@@ -186,5 +191,6 @@ export function offerDefaults(listing: {
     buyerConfirmWindowDays: 3,
     fundingLeadBusinessDays: 7,
     inspectionRequirement: "NONE_UNLESS_DISPUTED",
+    level2InspectorOrg: "",
   }
 }

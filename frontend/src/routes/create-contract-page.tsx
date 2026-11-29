@@ -15,6 +15,7 @@ import {
   type OfferValues,
 } from "@/features/contracts/schemas/offer"
 import { contractError } from "@/features/contracts"
+import { useLevel2Organisations } from "@/features/level2-inspection"
 import {
   getListing,
   searchListings,
@@ -214,6 +215,8 @@ function OfferEditor({
   const cache = useQueryClient()
   const [error, setError] = useState("")
   const [stale, setStale] = useState(false)
+  const allowlist = useLevel2Organisations(Boolean(userId))
+  const activeOrgs = (allowlist.data ?? []).filter((org) => org.active)
   const operation = useRecoverableWrite("create-offer", listing.listingId)
   const {
     register,
@@ -561,7 +564,33 @@ function OfferEditor({
                   />
                 )}
               />
+              <Controller
+                name="level2InspectorOrg"
+                control={control}
+                render={({ field }) => (
+                  <SelectDropdown
+                    id="offer-level2-org"
+                    label="Tổ chức giám định cấp 2 (tuỳ chọn)"
+                    disabled={!allowed || busy || allowlist.isPending}
+                    value={field.value ?? ""}
+                    onChange={(v) => field.onChange(v ?? "")}
+                    options={[
+                      { value: "", label: "Không chọn" },
+                      ...activeOrgs.map((org) => ({
+                        value: org.name,
+                        label: org.name,
+                      })),
+                    ]}
+                    error={errors.level2InspectorOrg?.message}
+                  />
+                )}
+              />
             </div>
+            {allowlist.isError && (
+              <p className="text-xs text-warning">
+                Chưa tải được danh sách tổ chức giám định cấp 2 đang hoạt động. Bạn vẫn có thể gửi đề nghị với lựa chọn Không chọn.
+              </p>
+            )}
             <p className="text-xs text-text-secondary">
               Phân bổ giao nhận, chính sách sai lệch chất lượng và luật áp dụng
               theo mẫu VN_COFFEE_B2B; xem đầy đủ trong chi tiết hợp đồng trước

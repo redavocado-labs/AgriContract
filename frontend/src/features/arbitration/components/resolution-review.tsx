@@ -13,6 +13,7 @@ import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import { contractError } from "@/features/contracts"
+import { Level2StatusCard } from "@/features/level2-inspection"
 import {
   approveComputedResolution,
   breachStatusLabel,
@@ -130,6 +131,23 @@ export function ResolutionReview({
           {breachStatusLabel[breachCase.status]}
         </StatusBadge>
       </div>
+
+      {breachCase.contestStatus === "CONTESTED" && (
+        <div className="space-y-3">
+          <Banner variant="info">
+            {breachCase.contestTier === "LEVEL_2"
+              ? "Tranh chấp đang giám định cấp 2 theo lựa chọn của bên phản đối."
+              : "Đang giám định lại cấp 1.5 theo lựa chọn của bên phản đối."}
+          </Banner>
+          {breachCase.contestTier === "LEVEL_2" && breachCase.milestoneId && (
+            <Level2StatusCard
+              contractId={breachCase.contractId}
+              milestoneId={breachCase.milestoneId}
+              showPartyNote={false}
+            />
+          )}
+        </div>
+      )}
 
       {!resolution ? (
         <Banner variant="info">

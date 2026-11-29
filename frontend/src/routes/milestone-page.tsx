@@ -148,6 +148,11 @@ function Milestone({
                   viewer={viewer}
                   active={contract.data?.status === "ACTIVE"}
                   hash={contract.data?.hash ?? null}
+                  level2InspectorOrg={
+                    typeof contract.data?.terms.level2InspectorOrg === "string"
+                      ? contract.data.terms.level2InspectorOrg
+                      : null
+                  }
                   inspectionPending={
                     contract.data?.terms.inspectionTerms != null &&
                     typeof contract.data.terms.inspectionTerms === "object" &&
@@ -259,12 +264,14 @@ function Action({
   viewer,
   active,
   hash,
+  level2InspectorOrg,
   inspectionPending,
 }: {
   detail: MilestoneDetail
   viewer: Viewer
   active: boolean
   hash: string | null
+  level2InspectorOrg: string | null
   inspectionPending: boolean
 }) {
   const navigate = useNavigate()
@@ -343,7 +350,10 @@ function Action({
       case "CONTESTED":
         return (
           <>
-            <InspectionPendingPanel detail={detail} />
+            <InspectionPendingPanel
+              detail={detail}
+              level2InspectorOrg={level2InspectorOrg}
+            />
             {viewer === "ARBITRATOR" && detail.breachCaseId && (
               <Button
                 variant="outline"
@@ -386,7 +396,12 @@ function Action({
         </Link>
       )}
       {party && detail.breachCaseId && (
-        <BreachCasePanel detail={detail} role={viewer} canAct={acting} />
+        <BreachCasePanel
+          detail={detail}
+          role={viewer}
+          canAct={acting}
+          level2InspectorOrg={level2InspectorOrg}
+        />
       )}
       {party && acting && detail.disputeExit && (
         <DisputeExitPanel detail={detail} hash={hash} role={viewer} />

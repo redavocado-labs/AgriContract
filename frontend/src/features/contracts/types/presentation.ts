@@ -122,6 +122,10 @@ const errorMessages: Record<string, string> = {
   DISPUTE_EXIT_NOT_ALLOWED: "Giai đoạn hiện tại đã đóng thao tác kết thúc tranh chấp.",
   SETTLEMENT_PROPOSAL_CONFLICT: "Đề xuất đã thay đổi hoặc không còn khả dụng. Vui lòng tải lại.",
   BREACH_CASE_ACTION_NOT_ALLOWED: "Hồ sơ hiện tại không cho phép thao tác này. Tải lại để kiểm tra trạng thái và hạn phản đối.",
+  LEVEL2_NOT_AVAILABLE:
+    "Hợp đồng này không có tổ chức giám định cấp 2 hoặc quyết định này chỉ hỗ trợ giám định lại cấp 1.5.",
+  LEVEL2_ORG_NOT_ALLOWED:
+    "Tổ chức giám định cấp 2 không còn nằm trong danh sách hoạt động.",
   OTP_CHALLENGE_NOT_FOUND: "Không tìm thấy yêu cầu OTP. Vui lòng gửi mã mới.",
   OTP_CONTRACT_MISMATCH: "Mã OTP thuộc yêu cầu khác. Vui lòng gửi mã mới.",
   OTP_LOCKED: "Đã hết số lần thử. Vui lòng gửi mã mới.",

@@ -1,4 +1,5 @@
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { Level2StatusCard } from "@/features/level2-inspection"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
@@ -16,6 +17,7 @@ import {
   settlementPathLabel,
 } from "../lib/presentation"
 import { useMilestoneBreachCase, useMilestoneCommand } from "../hooks/use-milestone"
+import { contestTierBannerLabel } from "../lib/contest"
 import { MilestoneDeltas } from "./delta-rows"
 import { EvidenceGallery, Panel, ServerDeadline } from "./milestone-parts"
 
@@ -154,23 +156,28 @@ const steps = [
 
 export function InspectionPendingPanel({
   detail,
+  level2InspectorOrg,
 }: {
   detail: MilestoneDetail
+  level2InspectorOrg?: string | null
 }) {
   const flag = detail.flag
   const breach = useMilestoneBreachCase(detail)
   const canRead = useAuthStore((state) => canReadMilestoneCase(state.roles))
   const resolved = breach.data?.status === "RESOLVED"
   const reinspection = resolved && breach.data?.contestStatus === "CONTESTED"
+  const isLevel2 = reinspection && breach.data?.contestTier === "LEVEL_2"
   const decided = resolved && !reinspection
   const reported = !!breach.data?.computedResolution && !reinspection
   const title = decided
     ? "Đã có quyết định"
-    : reinspection
-      ? "Chờ giám định lại"
-      : reported
-        ? "Chờ trọng tài duyệt"
-        : "Đang giám định độc lập"
+    : isLevel2
+      ? contestTierBannerLabel("LEVEL_2", level2InspectorOrg)
+      : reinspection
+        ? "Đang giám định lại cấp 1.5"
+        : reported
+          ? "Chờ trọng tài duyệt"
+          : "Đang giám định độc lập"
   return (
     <Panel
       title={title}
@@ -183,10 +190,20 @@ export function InspectionPendingPanel({
       <Banner variant="info">
         {decided
           ? "Xem quyết định và hạn phản đối trong hồ sơ tranh chấp bên dưới."
-          : reinspection
-            ? "Đã ghi nhận phản đối. Đợt đang chờ kết quả giám định lần hai."
-            : "Tiền đợt vẫn được giữ. Trọng tài duyệt kết quả hệ thống tính từ báo cáo giám định Level 1.5."}
+          : isLevel2
+            ? "Đã ghi nhận phản đối và gửi yêu cầu giám định cấp 2. Theo dõi tiến độ xử lý hồ sơ bên dưới."
+            : reinspection
+              ? "Đã ghi nhận phản đối. Đợt đang chờ kết quả giám định lại cấp 1.5."
+              : "Tiền đợt vẫn được giữ. Trọng tài duyệt kết quả hệ thống tính từ báo cáo giám định Level 1.5."}
       </Banner>
+      {isLevel2 && canRead && (
+        <Level2StatusCard
+          contractId={detail.contractId}
+          milestoneId={detail.milestone.milestoneId}
+          fallbackOrg={level2InspectorOrg}
+          showPartyNote
+        />
+      )}
       {canRead &&
         !decided &&
         (breach.isLoading ? (

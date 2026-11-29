@@ -3,12 +3,16 @@ import {
   contractError,
   type ParticipantRole,
 } from "@/features/contracts"
+import { Level2StatusCard } from "@/features/level2-inspection"
+import { cn } from "@/shared/lib/utils"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
+import { Checkbox } from "@/shared/ui/checkbox"
 import { EvidenceUploader } from "@/shared/ui/evidence-uploader"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
+import { RadioButton, RadioGroup } from "@/shared/ui/radio-group"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { Textarea } from "@/shared/ui/textarea"
 import { useToast } from "@/shared/ui/toast"
@@ -25,7 +29,14 @@ import {
 } from "../hooks/use-milestone"
 import { displayKg } from "../lib/milestone-consent"
 import { breachStatusLabel } from "../lib/presentation"
-import { contestAction } from "../lib/contest"
+import {
+  buildContestPayload,
+  canOfferLevel2Contest,
+  canSubmitContest,
+  contestAction,
+  contestTierBannerLabel,
+  type ContestTier,
+} from "../lib/contest"
 import { EvidenceGallery, Panel, ServerDeadline } from "./milestone-parts"
 
 const disposition = {
@@ -39,10 +50,12 @@ export function BreachCasePanel({
   detail,
   role,
   canAct,
+  level2InspectorOrg,
 }: {
   detail: MilestoneDetail
   role: ParticipantRole
   canAct: boolean
+  level2InspectorOrg?: string | null
 }) {
   const query = useMilestoneBreachCase(detail)
   if (query.isPending) return <Skeleton className="h-36" />
@@ -65,6 +78,7 @@ export function BreachCasePanel({
       detail={detail}
       role={role}
       canAct={canAct}
+      level2InspectorOrg={level2InspectorOrg}
     />
   )
 }
@@ -74,11 +88,13 @@ function BreachDetail({
   detail,
   role,
   canAct,
+  level2InspectorOrg,
 }: {
   breach: BreachCase
   detail: MilestoneDetail
   role: ParticipantRole
   canAct: boolean
+  level2InspectorOrg?: string | null
 }) {
   const [expiredDeadline, setExpiredDeadline] = useState<string | null>(null)
   const action = canAct
@@ -167,13 +183,23 @@ function BreachDetail({
         />
       )}
       {breach.contestStatus === "CONTESTED" && (
-        <Banner variant="info">
-          {detail.milestone.status === "SETTLED"
-            ? "Hồ sơ đã được xử lý sau phản đối."
-            : breach.status === "UNDER_REVIEW"
-              ? "Đã có kết quả giám định lần hai, đang chờ trọng tài duyệt."
-              : "Đã ghi nhận phản đối. Kết quả giám định lần hai là kết quả cuối cùng."}
-        </Banner>
+        <div className="space-y-3">
+          <Banner variant="info">
+            {detail.milestone.status === "SETTLED"
+              ? "Hồ sơ đã được xử lý sau phản đối."
+              : breach.status === "UNDER_REVIEW"
+                ? "Đã có kết quả giám định lần hai, đang chờ trọng tài duyệt."
+                : `${contestTierBannerLabel(breach.contestTier, level2InspectorOrg)}. Kết quả lần giám định này là kết quả cuối cùng.`}
+          </Banner>
+          {breach.contestTier === "LEVEL_2" && (
+            <Level2StatusCard
+              contractId={detail.contractId}
+              milestoneId={detail.milestone.milestoneId}
+              fallbackOrg={level2InspectorOrg}
+              showPartyNote
+            />
+          )}
+        </div>
       )}
       {action &&
         (action !== "contest" ||
@@ -184,6 +210,7 @@ function BreachDetail({
             detail={detail}
             breach={breach}
             role={role}
+            level2InspectorOrg={level2InspectorOrg}
           />
         )}
     </Panel>
@@ -195,36 +222,56 @@ function ContestForm({
   breach,
   detail,
   role,
+  level2InspectorOrg,
 }: {
   action: "contest" | "evidence"
   breach: BreachCase
   detail: MilestoneDetail
   role: ParticipantRole
+  level2InspectorOrg?: string | null
 }) {
   const command = useMilestoneCommand(detail, "breach-contest")
   const slot = useEvidenceSlot(detail)
   const toast = useToast()
   const [reason, setReason] = useState("")
   const [files, setFiles] = useState<string[]>([])
+  const [tier, setTier] = useState<ContestTier>("LEVEL_1_5")
+  const [costAck, setCostAck] = useState(false)
   const selected = [
     ...new Set([...files, ...(slot.fileId ? [slot.fileId] : [])]),
   ]
   const contest = action === "contest"
-  const ready =
-    !slot.pending &&
-    (!slot.item || !!slot.fileId) &&
-    (contest ? !!reason.trim() : selected.length > 0)
+  const level2Available = contest && canOfferLevel2Contest(breach, level2InspectorOrg)
+  const effectiveTier: ContestTier = level2Available ? tier : "LEVEL_1_5"
+  const ready = canSubmitContest({
+    action,
+    reason,
+    selectedEvidenceCount: selected.length,
+    tier: effectiveTier,
+    level2CostAcknowledged: costAck,
+    uploadPending: slot.pending,
+    hasUnreadyPendingItem: Boolean(slot.item && !slot.fileId),
+  })
   async function submit() {
     if (
       !ready ||
       contestAction(breach, detail.milestone.status, role) !== action
     )
       return
+    const payload = buildContestPayload({
+      reason,
+      evidenceFileIds: selected,
+      tier: effectiveTier,
+      level2CostAcknowledged: costAck,
+    })
     const ok = await command.run(
-      JSON.stringify([action, reason.trim(), selected]),
+      JSON.stringify([action, payload]),
       (key) =>
         contest
-          ? contestBreachCase(breach, reason.trim(), selected, key)
+          ? contestBreachCase(breach, payload.reason, payload.evidenceFileIds, key, {
+              tier: payload.tier,
+              level2CostAcknowledged: payload.level2CostAcknowledged,
+            })
           : addContestEvidence(breach, selected, key)
     )
     if (!ok) return
@@ -237,12 +284,103 @@ function ContestForm({
   }
   return (
     <form
-      className="space-y-3 border-t border-border pt-4"
+      className="space-y-4 border-t border-border pt-4"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
       }}
     >
+      {contest && (
+        <div className="space-y-3">
+          <p className="text-sm font-medium text-text-primary">
+            Hình thức giám định khi phản đối
+          </p>
+          {level2Available ? (
+            <RadioGroup
+              value={effectiveTier}
+              onValueChange={(value) => {
+                const next = value === "LEVEL_2" ? "LEVEL_2" : "LEVEL_1_5"
+                setTier(next)
+                if (next !== "LEVEL_2") setCostAck(false)
+              }}
+              className="grid gap-3 sm:grid-cols-2"
+            >
+              <div
+                className={cn(
+                  "rounded-md border p-3 transition-colors",
+                  effectiveTier === "LEVEL_1_5"
+                    ? "border-primary bg-primary-tint/40"
+                    : "border-border bg-surface"
+                )}
+              >
+                <RadioButton
+                  value="LEVEL_1_5"
+                  disabled={command.busy}
+                  label={<span className="font-medium">Giám định lại cấp 1.5</span>}
+                />
+                <p className="mt-1.5 pl-6 text-xs text-text-secondary">
+                  Tổ chức giám định trong nước (Vinacontrol/Quatest) giám định lần
+                  2. Nhanh, chi phí thấp hơn.
+                </p>
+              </div>
+              <div
+                className={cn(
+                  "rounded-md border p-3 transition-colors",
+                  effectiveTier === "LEVEL_2"
+                    ? "border-primary bg-primary-tint/40"
+                    : "border-border bg-surface"
+                )}
+              >
+                <RadioButton
+                  value="LEVEL_2"
+                  disabled={command.busy}
+                  label={
+                    <span className="font-medium">
+                      Giám định cấp 2 – {level2InspectorOrg}
+                    </span>
+                  }
+                />
+                <p className="mt-1.5 pl-6 text-xs text-text-secondary">
+                  Tổ chức giám định quốc tế đã ghi trong hợp đồng. Mất khoảng 10
+                  ngày làm việc, chi phí cao.
+                </p>
+              </div>
+            </RadioGroup>
+          ) : (
+            <div className="rounded-md border border-primary bg-primary-tint/40 p-3">
+              <p className="text-sm font-medium text-text-primary">
+                Giám định lại cấp 1.5
+              </p>
+              <p className="mt-1 text-xs text-text-secondary">
+                Tổ chức giám định trong nước (Vinacontrol/Quatest) giám định lần
+                2. Nhanh, chi phí thấp hơn.
+              </p>
+            </div>
+          )}
+
+          <p className="text-xs text-text-secondary">
+            Chi phí giám định do bên thua chịu (điều khoản đã ký). Kết quả lần
+            giám định này là kết quả cuối cùng, không phản đối tiếp được.
+          </p>
+
+          {effectiveTier === "LEVEL_2" && level2InspectorOrg && (
+            <div className="rounded-sm border border-border bg-page-bg p-3">
+              <Checkbox
+                checked={costAck}
+                disabled={command.busy}
+                onCheckedChange={(checked) => setCostAck(Boolean(checked))}
+                label={
+                  <span>
+                    Tôi hiểu giám định cấp 2 do {level2InspectorOrg} thực hiện,
+                    mất khoảng 10 ngày làm việc, và nếu thua tôi chịu chi phí
+                    giám định.
+                  </span>
+                }
+              />
+            </div>
+          )}
+        </div>
+      )}
       {contest && (
         <Textarea
           id="contest-reason"

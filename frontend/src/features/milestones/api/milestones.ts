@@ -98,7 +98,7 @@ const computedResolution = z.object({
     .enum(["CONFORMING", "PARTIALLY_CONFORMING", "NON_CONFORMING"])
     .nullable(),
   finalBreachingRole: z.literal("SELLER").nullable(),
-  decisionSource: z.literal("INSPECTOR_L1_5"),
+  decisionSource: z.enum(["INSPECTOR_L1_5", "INSPECTOR_L2"]),
   sellerEntitlementAmount: money,
   buyerRefundAmount: money,
   prevailingRole: z.enum(["BUYER", "SELLER"]),
@@ -121,6 +121,7 @@ export const breachCaseSchema = z.object({
   resolvedAt: instant.nullable(),
   contestStatus: z.enum(["NOT_APPLICABLE", "OPEN", "CONTESTED", "EXPIRED"]),
   contestDeadline: instant.nullable(),
+  contestTier: z.enum(["LEVEL_1_5", "LEVEL_2"]).nullish(),
   computedResolution: computedResolution.nullable(),
 })
 export type BreachCase = z.infer<typeof breachCaseSchema>
@@ -335,11 +336,22 @@ export function contestBreachCase(
   breach: BreachCase,
   reason: string,
   evidenceFileIds: string[],
-  key: string
+  key: string,
+  options?: {
+    tier?: "LEVEL_1_5" | "LEVEL_2"
+    level2CostAcknowledged?: boolean
+  }
 ) {
   return command(
     `${breachPath(breach.contractId, breach.breachCaseId)}/contest`,
-    { reason, evidenceFileIds },
+    {
+      reason,
+      evidenceFileIds,
+      ...(options?.tier ? { tier: options.tier } : {}),
+      ...(options?.tier === "LEVEL_2"
+        ? { level2CostAcknowledged: Boolean(options.level2CostAcknowledged) }
+        : {}),
+    },
     key
   )
 }
