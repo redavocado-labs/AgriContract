@@ -232,6 +232,8 @@ HAVING COUNT(*) >= 5;                     -- min 5 hợp đồng near-threshold 
 |---|---|---|
 | `analytics.structuring_pattern_detected` | `{buyerId, sellerId, contractIds[], nearThresholdCount, windowStart, windowEnd, detectedAt}` | **`reputation-service`** (set cặp `ELEVATED_RISK` — `reputation-service-phase2-design.md` §8) · **`bank-service`** (báo cáo giao dịch khả nghi cho cơ quan — nghĩa vụ Luật PCRT 2022, đúng chủ thể pháp lý giữ tiền; consumer đã có trong `bank-service-phase2-design.md` §3.4b (cập nhật 18/07/2026 — bỏ trạng thái "cần thêm")) |
 
+**Chống báo trùng khi cửa sổ trượt (D106, 29/11/2026, #739):** cửa sổ 90 ngày trượt mỗi ngày; hợp đồng cũ rơi khỏi cửa sổ mà cụm còn ≥ 5 thì danh sách cụm đổi nhưng không có hành vi mới. Quy tắc: **chỉ publish khi cụm hiện tại của cặp có ít nhất 1 hợp đồng chưa từng nằm trong lần báo nào trước đó của cặp**; cụm chỉ co lại → không publish; khi publish, payload mang cả cụm hiện tại. Hợp đồng mới ngoài band `[475tr, 500tr)` không tính. Lý do: mỗi cảnh báo = 1 báo cáo giao dịch khả nghi bank gửi cơ quan (bank §3.4b), báo lại chuyện cũ là báo trùng. Cảnh báo không khoá tiền (Phase 2, GB-47).
+
 **Giới hạn cấu trúc (ghi rõ, không cố lấp):** batch chỉ thấy hình sau khi các mảnh **đã settle** — vài hợp đồng đầu (trước khi đủ cụm ≥5) chắc chắn lọt, tiền đã đi. Không thiết kế nào bắt được mảnh đầu của một pattern chưa thành hình. Batch **không** cứu one-shot nhỏ lẻ (1 hợp đồng dưới ngưỡng rồi biến — không đủ cụm). Nó chỉ đóng đúng phần slow-drip *có lặp lại* — xem `reputation-service-phase2-design.md` §9 để biết residual còn lại.
 
 ---
