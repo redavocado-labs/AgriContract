@@ -1,5 +1,8 @@
 package com.agricontract.gateway;
 
+import com.agricontract.gateway.contract.FrozenErrorEnvelope;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.QueueDispatcher;
@@ -465,7 +468,8 @@ class GatewayBoundaryTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(role))
                 .header("X-User-Role", "ADMIN,OPERATOR,ARBITRATOR")
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus().isForbidden()
+                .expectBody().jsonPath("$.code").isEqualTo("FORBIDDEN");
 
         assertNotForwarded();
     }
@@ -912,6 +916,70 @@ class GatewayBoundaryTest {
             case "INSPECTOR" -> INSPECTOR_TOKEN;
             default -> throw new IllegalArgumentException(role);
         };
+    }
+
+    // ---------- #663: the gateway's own 401/403 are the frozen ErrorEnvelope ----------
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String CLIENT_CORRELATION_ID = "3f2b8c1e-7a4d-4e5f-9b6a-1c2d3e4f5a6b";
+
+    private record ErrorReply(JsonNode body, HttpHeaders headers) {
+    }
+
+    private static ErrorReply errorReply(WebTestClient.ResponseSpec response, int status) throws IOException {
+        var result = response.expectStatus().isEqualTo(status)
+                .expectHeader().contentType("application/json")
+                .expectBody().returnResult();
+        JsonNode body = JSON.readTree(result.getResponseBodyContent());
+        FrozenErrorEnvelope.assertValid(body);
+        assertThat(body.path("status").asInt()).isEqualTo(status);
+        return new ErrorReply(body, result.getResponseHeaders());
+    }
+
+    @Test
+    void missingToken_isAnUnauthorizedErrorEnvelope_withTheRequestsCorrelationId() throws Exception {
+        WebTestClient.ResponseSpec response = client.get().uri("/api/v1/users/me")
+                .header(CORRELATION, CLIENT_CORRELATION_ID)
+                .exchange()
+                .expectHeader().valueEquals(CORRELATION, CLIENT_CORRELATION_ID)
+                .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+
+        JsonNode body = errorReply(response, 401).body();
+        assertThat(body.path("code").asText()).isEqualTo("UNAUTHORIZED");
+        assertThat(body.path("path").asText()).isEqualTo("/api/v1/users/me");
+        assertThat(body.path("traceId").asText()).isEqualTo(CLIENT_CORRELATION_ID);
+        assertNotForwarded();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"bad-token", EXPIRED_TOKEN})
+    void invalidOrExpiredToken_isAnUnauthorizedErrorEnvelope(String token) throws Exception {
+        WebTestClient.ResponseSpec response = client.get().uri("/api/v1/users/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .exchange()
+                .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+
+        JsonNode body = errorReply(response, 401).body();
+        assertThat(body.path("code").asText()).isEqualTo("UNAUTHORIZED");
+        assertThat(body.path("message").asText()).doesNotContain(token);
+        assertNotForwarded();
+    }
+
+    // SEC-040 of the security suite: a BUYER reads the KYC queue
+    @Test
+    void roleDenied_isAForbiddenErrorEnvelope_withAGeneratedCorrelationIdWhenTheClientSentNone() throws Exception {
+        WebTestClient.ResponseSpec response = client.get().uri("/api/v1/admin/users?verificationStatus=PENDING")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor("BUYER"))
+                .exchange();
+
+        ErrorReply reply = errorReply(response, 403);
+        JsonNode body = reply.body();
+        assertThat(body.path("code").asText()).isEqualTo("FORBIDDEN");
+        assertThat(body.path("path").asText()).isEqualTo("/api/v1/admin/users");
+        String correlationId = reply.headers().getFirst(CORRELATION);
+        assertThat(correlationId).isNotBlank();
+        assertThat(body.path("traceId").asText()).isEqualTo(correlationId);
+        assertNotForwarded();
     }
 
     private static void assertNotForwarded() throws InterruptedException {

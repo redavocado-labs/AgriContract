@@ -1,6 +1,7 @@
 package com.agricontract.gateway.config;
 
 import com.agricontract.gateway.infrastructure.security.KeycloakRealmRoleConverter;
+import com.agricontract.gateway.infrastructure.web.GatewayErrorResponses;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -136,8 +137,16 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/audit/**").hasAnyRole("BUYER", "SELLER")
                         .anyExchange().authenticated()
                 )
+                // #663: the gateway's own 401/403 are ErrorEnvelope JSON, not Spring Security's empty body
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(GatewayErrorResponses.authenticationEntryPoint())
+                        .accessDeniedHandler(GatewayErrorResponses.accessDeniedHandler())
+                )
                 .oauth2ResourceServer(
                         oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                                // a rejected bearer token is answered here, not by exceptionHandling above
+                                .authenticationEntryPoint(GatewayErrorResponses.authenticationEntryPoint())
+                                .accessDeniedHandler(GatewayErrorResponses.accessDeniedHandler())
                                 .bearerTokenConverter(exchange -> {
                                     String auth = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
                                     if (auth == null || !auth.startsWith("Bearer ")) {
