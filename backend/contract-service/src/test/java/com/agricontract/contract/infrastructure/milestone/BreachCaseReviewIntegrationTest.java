@@ -377,7 +377,7 @@ class BreachCaseReviewIntegrationTest {
         Set<String> required = Set.of("breachCaseId", "contractId", "milestoneId", "requestedBy",
                 "allegedBreachingRole", "breachReasonCode", "severity", "evidenceFileIds", "finalBreachingRole",
                 "decisionSource", "status", "contestStatus", "contestDeadline", "computedResolution", "reportedAt",
-                "resolvedAt");
+                "resolvedAt", "resolvedBy");
 
         for (String[] reader : new String[][] {{BUYER, "BUYER"}, {SELLER, "SELLER"}, {ARBITRATOR, "ARBITRATOR"}}) {
             JsonNode json = new ObjectMapper().readTree(new ObjectMapper().writeValueAsString(

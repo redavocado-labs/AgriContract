@@ -3,6 +3,7 @@ package com.agricontract.contract.infrastructure.milestone;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.agricontract.contract.application.dto.MilestoneEvidenceCommands;
@@ -401,9 +402,11 @@ class SellerWeighIntegrationTest {
     }
 
     @Test
-    void theBuyer_uploadsOnlyOnceTheSellerWeighed_andAnOutsiderNever() {
-        assertCode(() -> uploadFile(BUYER, first, UUID.randomUUID()),
+    void theBuyer_uploadsOnlyOnceTheDeliveryIsDue_andAnOutsiderNever() {
+        // D125 (#240): the buyer may attach files while the delivery is due, never before the milestone starts.
+        assertCode(() -> uploadFile(BUYER, second, UUID.randomUUID()),
                 ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED);
+        assertThatCode(() -> uploadFile(BUYER, first, UUID.randomUUID())).doesNotThrowAnyException();
         assertThatThrownBy(() -> uploadFile(UUID.randomUUID().toString(), first, UUID.randomUUID()))
                 .isInstanceOf(UnauthorizedContractAccessException.class);
 

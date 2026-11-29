@@ -107,11 +107,11 @@ class SellerWeighTest {
     }
 
     @Test
-    void uploadTurns_sellerInProgressOrCorrecting_buyerOnceWeighed() {
+    void uploadTurns_sellerInProgressOrCorrecting_buyerWhileDueOrOnceWeighed() {
         Milestone m = inProgress();
         assertThatCode(() -> m.requireEvidenceUploadTurn(SignerRole.SELLER, AT, WINDOW)).doesNotThrowAnyException();
-        assertConflict(() -> m.requireEvidenceUploadTurn(SignerRole.BUYER, AT, WINDOW),
-                ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED);
+        // D125 (#240): the buyer may attach files to a NON_DELIVERY report while the delivery is due.
+        assertThatCode(() -> m.requireEvidenceUploadTurn(SignerRole.BUYER, AT, WINDOW)).doesNotThrowAnyException();
 
         m.declareSellerWeight(new BigDecimal("9500"), PHOTO, null, AT, WINDOW);
         assertThatCode(() -> m.requireEvidenceUploadTurn(SignerRole.BUYER, AT.plusSeconds(7200), WINDOW))

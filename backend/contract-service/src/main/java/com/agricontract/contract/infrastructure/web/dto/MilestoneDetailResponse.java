@@ -13,7 +13,8 @@ import java.util.List;
 
 /**
  * MilestoneDetailResponse (golden-flow-api.yaml, D84). Every key is always present; a block is null until its step
- * has happened. settlement is null until the milestone is SETTLED; flag and breachCaseId are null until the milestone is flagged / contested (MilestoneFlagView).
+ * has happened. settlement is null until the milestone is SETTLED; flag is null until the milestone is flagged (MilestoneFlagView); breachCaseId is the milestone's latest breach case,
+ * whoever opened it (D125), null when none.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record MilestoneDetailResponse(String contractId, MilestoneResponse milestone,
@@ -76,7 +77,7 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
                             p.proposedByRole().name(), p.proposedAt().toString()));
         }
         return new MilestoneDetailResponse(view.contractId(), summary, declaration, receipt, flag, evidence,
-                settlement, m.flag() == null ? null : m.flag().breachCaseId(), exit,
+                settlement, view.breachCaseId(), exit,
                 view.remedyDecision() == null ? null : RemedyDecisionResponse.from(view.remedyDecision()));
     }
 

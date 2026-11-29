@@ -388,6 +388,9 @@ class DeliveryBreachIntegrationTest {
         BreachCase late = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.LATE_DELIVERY,
                 List.of()));
         assertThat(late.status()).isEqualTo(BreachCaseStatus.REPORTED);
+        assertThat(MilestoneDetailResponse.from(detail.execute(id(), first.milestoneId(), BUYER,
+                java.util.Set.of("BUYER"))).breachCaseId()).as("the detail points to the latest case")
+                .isEqualTo(late.breachCaseId());
         assertCode(() -> report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.SIDE_SELLING,
                 List.of())), "BREACH_CASE_ACTION_NOT_ALLOWED");
 
