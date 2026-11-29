@@ -302,26 +302,4 @@ class PlotReviewIntegrationTest {
         assertThat(reviews.findLatestFor(List.of(plot)).get(plot).getStatus()).isEqualTo(PlotReviewStatus.OPEN);
         assertThat(count("plot_review")).isEqualTo(2);
     }
-
-    @Test
-    void reshapedPlot_reviewFollowsTheNewShape() {
-        String theirs = register(OTHER_SELLER, "Ho B", square(108.00, 12.60, 0.01));
-        register(SELLER, "Ho A", square(108.005, 12.60, 0.01));
-        assertThat(onlyOpenReview().overlapPercent()).isEqualByComparingTo("50.00");
-
-        // re-surveyed: now a quarter of the other plot's width
-        register(SELLER, "Ho A", square(108.0075, 12.60, 0.01));
-        PlotReviewDetail moved = onlyOpenReview();
-        assertThat(moved.overlapPercent()).isEqualByComparingTo("25.00");
-        assertThat(moved.overlappingPlots()).singleElement()
-                .satisfies(o -> assertThat(o.registryEntryId()).isEqualTo(theirs));
-
-        // re-surveyed again, clear of the other plot: the reason stays, the overlap list is empty
-        register(SELLER, "Ho A", square(108.05, 12.60, 0.01));
-        PlotReviewDetail clear = onlyOpenReview();
-        assertThat(clear.reasons()).containsExactly(PlotReviewReason.OVERLAP);
-        assertThat(clear.overlappingPlots()).isEmpty();
-        assertThat(clear.overlapPercent()).isNull();
-        assertThat(count("plot_review")).isEqualTo(1);
-    }
 }

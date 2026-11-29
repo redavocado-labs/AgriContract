@@ -52,33 +52,6 @@ class PlotReviewRaiser {
     }
 
     /**
-     * A re-imported plot with a new shape: its open review follows the new shape's cross-seller findings
-     * ({@link PlotReview#plotReshaped}); without an open review, new findings open one as for a new plot.
-     */
-    void plotReshaped(RegistryEntryId registryEntryId, PlotReviewFindings current) {
-        transactionRunner.inTransaction(() -> {
-            plotRegistryRepository.lockForReview(registryEntryId);
-            Optional<PlotReview> open = plotReviewRepository.findOpenFor(registryEntryId);
-            if (open.isEmpty()) {
-                if (!current.isEmpty()) {
-                    PlotReview review = PlotReview.open(new PlotReviewId(UUID.randomUUID().toString()),
-                            registryEntryId, current, clock.instant());
-                    plotReviewRepository.save(review);
-                    log.info("event=plot_review_raised reviewId={} plotId={} reasons={} new=true",
-                            review.getReviewId().value(), registryEntryId.value(), current.reasons());
-                }
-                return;
-            }
-            PlotReview review = open.get();
-            review.plotReshaped(current);
-            plotReviewRepository.save(review);
-            log.info("event=plot_review_reshaped reviewId={} plotId={} reasons={} overlaps={}",
-                    review.getReviewId().value(), registryEntryId.value(), review.getReasons(),
-                    review.getOverlaps().size());
-        });
-    }
-
-    /**
      * New evidence on the plot (UC10 cadastral extract, UC11 field photo): a review waiting for it goes back to OPEN.
      *
      * @return whether a review moved back to OPEN
