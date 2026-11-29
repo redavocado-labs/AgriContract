@@ -56,6 +56,12 @@ public class InspectionConfiguration {
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/inspections/level2-organisations/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/inspections/*/milestones/*/level2").hasAnyRole("BUYER", "SELLER", "ARBITRATOR", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/level2/commissions").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/level2/email-notices",
+                                "/api/v1/admin/inspections/level2/reports").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/inspections/level2/commissions/*/case-id",
+                                "/api/v1/admin/inspections/level2/reports/*/review",
+                                "/api/v1/admin/inspections/level2/commissions/*/manual-report-files",
+                                "/api/v1/admin/inspections/level2/commissions/*/manual-reports").hasRole("OPERATOR")
                         .anyRequest().denyAll())
                 .addFilterBefore(new GatewayAuthenticationFilter(gatewaySecret), AnonymousAuthenticationFilter.class)
                 .build();

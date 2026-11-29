@@ -36,27 +36,44 @@ public class JdbcReportFileBindings implements com.agricontract.inspection.appli
     public List<String> pendingAttachments(int limit) {
         if (limit < 1) throw new IllegalArgumentException("Positive limit required");
         return jdbc.queryForList("""
-                SELECT f.file_id FROM level1_5_report_file f
-                JOIN inspection_report r ON r.report_file_id=f.file_id AND r.l15_commission_id=f.commission_id
-                WHERE f.attached_confirmed_at IS NULL ORDER BY f.uploaded_at, f.file_id LIMIT ?
+                SELECT file_id FROM (
+                    SELECT f.file_id,f.uploaded_at AS received_at FROM level1_5_report_file f
+                    JOIN inspection_report r ON r.report_file_id=f.file_id AND r.l15_commission_id=f.commission_id
+                    WHERE f.attached_confirmed_at IS NULL
+                    UNION ALL
+                    SELECT f.file_id,r.received_at FROM level2_file_receipt f
+                    JOIN inspection_report r ON r.report_file_id=f.file_id AND r.tier='LEVEL_2'
+                    WHERE f.attached_confirmed_at IS NULL
+                ) pending ORDER BY received_at,file_id LIMIT ?
                 """, String.class, limit);
     }
 
     public boolean isPendingAttachment(String fileId) {
-        return !jdbc.queryForList("""
+        boolean level15 = !jdbc.queryForList("""
                 SELECT f.file_id FROM level1_5_report_file f
                 JOIN inspection_report r ON r.report_file_id=f.file_id AND r.l15_commission_id=f.commission_id
+                WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
+                """, String.class, fileId).isEmpty();
+        return level15 || !jdbc.queryForList("""
+                SELECT f.file_id FROM level2_file_receipt f
+                JOIN inspection_report r ON r.report_file_id=f.file_id AND r.tier='LEVEL_2'
                 WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
                 """, String.class, fileId).isEmpty();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean markAttached(String fileId, Instant confirmedAt) {
-        return jdbc.update("""
+        int level15 = jdbc.update("""
                 UPDATE level1_5_report_file f SET attached_confirmed_at=?
                 WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
                   AND EXISTS (SELECT 1 FROM inspection_report r
                               WHERE r.report_file_id=f.file_id AND r.l15_commission_id=f.commission_id)
-                """, Timestamp.from(confirmedAt), fileId) == 1;
+                """, Timestamp.from(confirmedAt), fileId);
+        int level2 = jdbc.update("""
+                UPDATE level2_file_receipt f SET attached_confirmed_at=?
+                WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
+                  AND EXISTS (SELECT 1 FROM inspection_report r WHERE r.report_file_id=f.file_id AND r.tier='LEVEL_2')
+                """, Timestamp.from(confirmedAt), fileId);
+        return level15 + level2 > 0;
     }
 }

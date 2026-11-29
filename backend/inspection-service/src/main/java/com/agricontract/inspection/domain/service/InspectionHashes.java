@@ -24,6 +24,8 @@ public class InspectionHashes {
         return sha256(canonicalizer.canonicalize(report));
     }
 
+    public static String calculateFileHash(byte[] bytes) { return sha256(bytes); }
+
     public void verifyResultHash(InspectionSettlementResultV1 result, String expected) {
         verify(calculateResultHash(result), expected);
     }

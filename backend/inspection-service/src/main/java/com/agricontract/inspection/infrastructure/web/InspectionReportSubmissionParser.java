@@ -31,7 +31,14 @@ public final class InspectionReportSubmissionParser {
             fields(root, Set.of("reportFileId", "normalizedResult"));
             String file = text(root, "reportFileId");
             require(UUID.fromString(file).toString().equalsIgnoreCase(file));
-            JsonNode result = root.get("normalizedResult");
+            return new Submission(file, parseResult(root.get("normalizedResult")));
+        } catch (IOException | IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Invalid inspection report submission", invalid);
+        }
+    }
+
+    /** Shared strict normalization for both tiers. */
+    public InspectionSettlementResultV1 parseResult(JsonNode result) {
             fields(result, Set.of("resultSchemaVersion", "measuredQuantityKg", "acceptedQuantityKg",
                     "measurementStatus", "actualQualityMetrics", "inconclusiveReasons", "determinedAt"));
             JsonNode metrics = result.get("actualQualityMetrics");
@@ -43,15 +50,12 @@ public final class InspectionReportSubmissionParser {
                 reasons = new ArrayList<>();
                 for (JsonNode value : values) { require(value.isTextual()); reasons.add(value.textValue()); }
             }
-            return new Submission(file, new InspectionSettlementResultV1(text(result, "resultSchemaVersion"),
+            return new InspectionSettlementResultV1(text(result, "resultSchemaVersion"),
                     number(result, "measuredQuantityKg"), number(result, "acceptedQuantityKg"),
                     MeasurementStatus.valueOf(text(result, "measurementStatus")),
                     new CoffeeActualMetrics(text(metrics, "commodity"), CoffeeType.valueOf(text(metrics, "type")),
                             number(metrics, "moisturePercent"), number(metrics, "foreignMatterPercent"),
-                            number(metrics, "blackBrokenBeansPercent")), reasons, text(result, "determinedAt")));
-        } catch (IOException | IllegalArgumentException invalid) {
-            throw new IllegalArgumentException("Invalid inspection report submission", invalid);
-        }
+                            number(metrics, "blackBrokenBeansPercent")), reasons, text(result, "determinedAt"));
     }
 
     private static void fields(JsonNode node, Set<String> allowed) {
