@@ -79,6 +79,8 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     static final String MILESTONE_SETTLED = "milestone.settled";
     static final String MILESTONE_BUYER_CONFIRMED = "milestone.buyer_confirmed";
     static final String BREACH_REPORTED = "breach.reported";
+    static final String FORCE_MAJEURE_CLAIMED = "milestone.force_majeure_claimed";
+    static final String FORCE_MAJEURE_RESOLVED = "milestone.force_majeure_resolved";
     static final String INSPECTION_LEVEL1_5_REQUESTED = "inspection.level1_5_requested";
     static final String INSPECTION_LEVEL1_5_CANCELLED = "inspection.level1_5_cancelled";
     static final String MILESTONE_DISPUTE_RESOLVED = "milestone.dispute_resolved";
@@ -664,6 +666,39 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
 
         outbox.append(new EventEnvelope(UUID.randomUUID(), BREACH_REPORTED, 1, breachCase.reportedAt(), PRODUCER,
                 breachCaseId, contractId, null, null, payload));
+    }
+
+    /** golden-flow-events.yaml milestoneForceMajeureClaimed (D127). */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void forceMajeureClaimed(com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim claim) {
+        String claimId = uuid(claim.forceMajeureClaimId(), "forceMajeureClaimId");
+        String contractId = uuid(claim.contractId(), "contractId");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("milestoneId", uuid(claim.milestoneId(), "milestoneId"));
+        payload.put("forceMajeureClaimId", claimId);
+        outbox.append(new EventEnvelope(UUID.randomUUID(), FORCE_MAJEURE_CLAIMED, 1, claim.claimedAt(), PRODUCER,
+                claimId, contractId, null, null, payload));
+    }
+
+    /** golden-flow-events.yaml milestoneForceMajeureResolved (D127): the final decision, once per claim. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void forceMajeureResolved(com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim claim,
+                                     Instant at) {
+        if (claim.decision() == null || !claim.decisionFinal()) {
+            throw new IllegalStateException("Claim " + claim.forceMajeureClaimId() + " has no final decision");
+        }
+        String claimId = uuid(claim.forceMajeureClaimId(), "forceMajeureClaimId");
+        String contractId = uuid(claim.contractId(), "contractId");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("milestoneId", uuid(claim.milestoneId(), "milestoneId"));
+        payload.put("forceMajeureClaimId", claimId);
+        payload.put("decision", claim.decision().name());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), FORCE_MAJEURE_RESOLVED, 1, at, PRODUCER, claimId,
+                contractId, null, null, payload));
     }
 
     /** golden-flow-events.yaml inspectionLevel15Requested, a command to inspection-service (DISPUTE_ROUTED or MANDATORY_INSPECTION). */

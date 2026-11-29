@@ -50,19 +50,22 @@ public class ConsentConfiguration {
     @Bean
     OperationalConsentStatements operationalConsentStatements(ConsentStatementProperties properties)
             throws IOException {
-        Map<ConsentActionType, SignerRole> actions = Map.of(ConsentActionType.DECLARE_SELLER_WEIGHT, SignerRole.SELLER,
-                ConsentActionType.RECORD_BUYER_RECEIPT, SignerRole.BUYER,
-                ConsentActionType.CONFIRM_CLEAN_RECEIPT, SignerRole.BUYER,
-                ConsentActionType.FLAG_MILESTONE_ISSUE, SignerRole.BUYER,
-                ConsentActionType.CONTEST_MILESTONE_FLAG, SignerRole.SELLER);
+        // D127: RESOLVE_FORCE_MAJEURE is the ARBITRATOR's, not a party's; its code ends in _AS_ARBITRATOR.
+        Map<ConsentActionType, String> actions = Map.of(ConsentActionType.DECLARE_SELLER_WEIGHT, SignerRole.SELLER.name(),
+                ConsentActionType.RECORD_BUYER_RECEIPT, SignerRole.BUYER.name(),
+                ConsentActionType.CONFIRM_CLEAN_RECEIPT, SignerRole.BUYER.name(),
+                ConsentActionType.FLAG_MILESTONE_ISSUE, SignerRole.BUYER.name(),
+                ConsentActionType.CONTEST_MILESTONE_FLAG, SignerRole.SELLER.name(),
+                ConsentActionType.CLAIM_FORCE_MAJEURE, SignerRole.SELLER.name(),
+                ConsentActionType.RESOLVE_FORCE_MAJEURE, "ARBITRATOR");
         Map<ConsentActionType, ConsentStatement> templates = new EnumMap<>(ConsentActionType.class);
-        for (Map.Entry<ConsentActionType, SignerRole> action : actions.entrySet()) {
+        for (Map.Entry<ConsentActionType, String> action : actions.entrySet()) {
             String version = properties.milestoneActionVersions().get(action.getKey());
             if (version == null || version.isBlank()) {
                 throw new IllegalStateException("contract.consent.milestone-action-versions." + action.getKey()
                         + " is required");
             }
-            String code = OperationalConsentStatements.code(action.getKey(), action.getValue());
+            String code = action.getKey().name() + "_AS_" + action.getValue();
             // D84: the hash is over the template itself, placeholders ([X]) left as written.
             String text = load("consent-statement/" + code + "-" + version + ".txt");
             templates.put(action.getKey(), new ConsentStatement(code, version, text, CanonicalTerms.sha256(text)));

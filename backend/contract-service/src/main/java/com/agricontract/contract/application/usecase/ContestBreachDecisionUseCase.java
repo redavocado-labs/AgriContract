@@ -62,6 +62,7 @@ public class ContestBreachDecisionUseCase {
     private final MilestoneEvidenceRepository evidence;
     private final ContractEventPublisher events;
     private final Level15Inspections level15;
+    private final com.agricontract.contract.domain.repository.ForceMajeureClaimRepository forceMajeureClaims;
     private final EvidenceAttachment attachment;
     private final IdempotencyStore idempotencyStore;
     private final TransactionRunner transactions;
@@ -84,7 +85,7 @@ public class ContestBreachDecisionUseCase {
                 .filter(c -> c.contractId().equals(command.contractId()))
                 .orElseThrow(() -> new BreachCaseNotFoundException(command.contractId(), command.breachCaseId()));
         SignerRole role = partyOf(contract, command.actorId());
-        breachCase.requireContester(role);
+        requireContester(breachCase, role);
         IdempotencyStore.Outcome outcome = idempotencyStore.claim(command.actorId(), CONTEST,
                 command.idempotencyKey(), contestHash(command));
         if (outcome == IdempotencyStore.Outcome.CONFLICT) {
@@ -100,17 +101,24 @@ public class ContestBreachDecisionUseCase {
         MilestoneEvidenceFile.requireAllUploadedBy(command.evidenceFileIds(), command.actorId(),
                 breachCase.milestoneId(), known);
         Instant now = now();
-        BreachCase contested = breachCase.contest(role, command.reason(), command.evidenceFileIds(), now,
-                command.actorId());
+        if (forceMajeureClaims.findHolding(breachCase.breachCaseId()).isPresent()) {
+            throw new ContractConflictException(ContractConflictException.FORCE_MAJEURE_PENDING,
+                    "A force majeure claim on this milestone holds this decision until it is decided (D127).");
+        }
+        BreachCase contested = breachCase.forceMajeure()
+                ? breachCase.contestForceMajeure(command.reason(), command.evidenceFileIds(), now, command.actorId())
+                : breachCase.contest(role, command.reason(), command.evidenceFileIds(), now, command.actorId());
         MilestoneEvidenceFile.requireAllReady(command.evidenceFileIds(), known);
 
         Milestone milestone = milestones.findByIdForUpdate(breachCase.milestoneId()).orElseThrow(
                 () -> new IllegalStateException("Milestone " + breachCase.milestoneId() + " not found"));
-        requirePending(breachCase);
+        if (!breachCase.forceMajeure()) {
+            requirePending(breachCase);
+        }
         breachCases.update(contested);
         evidence.markNamed(command.evidenceFileIds(), now);
         // D125: a #240 case has nothing to inspect; it is back in the ARBITRATOR queue for someone else to decide.
-        if (!breachCase.decidedOnRecord()) {
+        if (!breachCase.decidedOnRecord() && !breachCase.forceMajeure()) {
             level15.request(contract, milestone, InspectionRequestReason.DECISION_CONTESTED, command.actorId(), now);
         }
         idempotencyStore.recordResult(command.actorId(), CONTEST, command.idempotencyKey(), command.breachCaseId());
@@ -168,8 +176,25 @@ public class ContestBreachDecisionUseCase {
                     .orElseThrow(() -> new ContractNotFoundException(contractId));
             BreachCase breachCase = breachCases.findById(breachCaseId).filter(c -> c.contractId().equals(contractId))
                     .orElseThrow(() -> new BreachCaseNotFoundException(contractId, breachCaseId));
-            breachCase.requireContester(partyOf(contract, actorId));
+            requireContester(breachCase, partyOf(contract, actorId));
         });
+    }
+
+    /**
+     * 403 unless the caller may contest: the blamed party for a breach decision; for a force majeure decision (D127)
+     * the party it goes against, the buyer on an approval and the seller on a rejection.
+     */
+    private void requireContester(BreachCase breachCase, SignerRole role) {
+        if (!breachCase.forceMajeure()) {
+            breachCase.requireContester(role);
+            return;
+        }
+        var decision = forceMajeureClaims.findById(breachCase.breachCaseId()).map(c -> c.decision()).orElse(null);
+        if (breachCase.status() != com.agricontract.contract.domain.model.breach.BreachCaseStatus.RESOLVED
+                || decision == null || decision.contester() != role) {
+            throw new UnauthorizedContractAccessException(
+                    "Only the party the force majeure decision goes against can contest it.");
+        }
     }
 
     /** The 403 and 404 of the evidence top-up, checked before the body is read. */

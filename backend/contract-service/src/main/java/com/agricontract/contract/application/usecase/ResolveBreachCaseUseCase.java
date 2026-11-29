@@ -61,6 +61,7 @@ public class ResolveBreachCaseUseCase {
     private final RemedySettlement remedySettlement;
     private final com.agricontract.contract.application.service.DeliveryBreachSettlement deliveryBreachSettlement;
     private final SettlementProposalRepository proposals;
+    private final com.agricontract.contract.domain.repository.ForceMajeureClaimRepository forceMajeureClaims;
     private final VietnamBusinessDays calendar;
     private final IdempotencyStore idempotencyStore;
     private final TransactionRunner transactions;
@@ -85,6 +86,11 @@ public class ResolveBreachCaseUseCase {
             return;
         }
         TerminationGuard.requireOperating(contract);
+        if (forceMajeureClaims.findHolding(breachCase.breachCaseId()).isPresent()) {
+            throw new com.agricontract.contract.domain.exception.ContractConflictException(
+                    com.agricontract.contract.domain.exception.ContractConflictException.FORCE_MAJEURE_PENDING,
+                    "A force majeure claim on this milestone holds this decision until it is decided (D127).");
+        }
         boolean contested = breachCase.milestoneId() != null && milestones.findById(breachCase.milestoneId())
                 .map(m -> m.status() == MilestoneStatus.CONTESTED).orElse(false);
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);

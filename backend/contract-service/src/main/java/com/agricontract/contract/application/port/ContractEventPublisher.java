@@ -123,6 +123,12 @@ public interface ContractEventPublisher {
     /** milestone.buyer_confirmed (D78): confirmedBy is BUYER, or SYSTEM_TIMEOUT when the confirm window passed. */
     void milestoneBuyerConfirmed(Contract contract, Milestone milestone, String confirmedBy);
 
+    /** milestone.force_majeure_claimed (D127): the seller filed a claim; the id is the claim's BreachCase id. */
+    void forceMajeureClaimed(com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim claim);
+
+    /** milestone.force_majeure_resolved (D127): once per claim, when its decision is final. */
+    void forceMajeureResolved(com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim claim, Instant at);
+
     /** breach.reported (D80): the allegation opened by the contest step; audit only, never money or reputation. */
     void breachReported(BreachCase breachCase);
 

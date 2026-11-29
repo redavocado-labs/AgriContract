@@ -50,7 +50,8 @@ public class MilestoneBreachGuard {
         if (milestone.status() != MilestoneStatus.SETTLED || milestone.sellerWeighing() == null) {
             return;
         }
-        BigDecimal committed = milestone.committedQuantity();
+        // D127: after an approved partial force majeure claim the seller owes the new quantity only.
+        BigDecimal committed = milestone.deliverableQuantity();
         BigDecimal missing = committed.subtract(milestone.sellerWeighing().declaredWeight());
         BigDecimal threshold = contract.getCoffeeTerms().snapshot().negotiated().shortfallPenaltyThreshold();
         if (missing.signum() <= 0 || missing.divide(committed, 10, RoundingMode.HALF_UP).compareTo(threshold) < 0) {

@@ -129,6 +129,10 @@ public class ReportBreachCaseUseCase {
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw notAllowed("The contract is " + contract.getStatus() + "; breaches are reported while it is ACTIVE.");
         }
+        if (milestone.status() == MilestoneStatus.FORCE_MAJEURE_PENDING_REVIEW) {
+            throw new ContractConflictException(ContractConflictException.FORCE_MAJEURE_PENDING,
+                    "A force majeure claim on this milestone is under review.");
+        }
         if (milestone.status() == MilestoneStatus.CREATED || milestone.status() == MilestoneStatus.CONTESTED
                 || milestone.status() == MilestoneStatus.AWAITING_SELLER_RESPONSE) {
             throw notAllowed("This milestone cannot take a breach report now (" + milestone.status() + ").");
