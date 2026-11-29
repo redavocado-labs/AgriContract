@@ -93,7 +93,37 @@ reportHash = SHA256(RFC8785_canonical_json({
 }))
 ```
 
-Tên key là một phần của bytes được hash, nên projection dùng đúng 8 key trên. Event `inspection.report_confirmed` không có field `sourceTimestamp`: giá trị của nó là `confirmedAt` trong payload (chốt 31/10/2026, #310). `reportFileHash` là hash bytes bất biến do file-service/inspection intake cung cấp. `actorOrSourceIdentity` là `inspectorId` cho Level 1.5 hoặc định danh nguồn external + `confirmedByOperatorId` cho Level 2. Contract-service verify `resultHash` và `reportHash` trước khi dùng kết quả; inspection-service không tính tiền, không quyết định disposition và không quyết định escrow transition. Reviewer ở contract workflow chỉ xác nhận phép tính tất định giữa committed terms trong `signedContentHash` và actual metrics trong `resultHash`; không được thêm tiêu chí chủ quan ngoài deviation policy đã ký.
+Tên key là một phần của bytes được hash, nên projection dùng đúng 8 key trên. Event `inspection.report_confirmed` không có field `sourceTimestamp`: giá trị của nó là `confirmedAt` trong payload (chốt 31/10/2026, #310). `reportFileHash` là hash bytes bất biến do file-service/inspection intake cung cấp. `actorOrSourceIdentity` là `inspectorId` cho Level 1.5 hoặc định danh nguồn external + `confirmedByOperatorId` cho Level 2 (cách ghép chốt ở D124 ngay dưới). Contract-service verify `resultHash` và `reportHash` trước khi dùng kết quả; inspection-service không tính tiền, không quyết định disposition và không quyết định escrow transition. Reviewer ở contract workflow chỉ xác nhận phép tính tất định giữa committed terms trong `signedContentHash` và actual metrics trong `resultHash`; không được thêm tiêu chí chủ quan ngoài deviation policy đã ký.
+
+**`actorOrSourceIdentity` của Level 2 (D124, 30/11/2026, #267):** là 1 object, không phải chuỗi ghép:
+
+```text
+actorOrSourceIdentity = { org, confirmedByOperatorId }
+```
+
+- `org` = `level2InspectorOrg` của hợp đồng, đúng như lúc ký: không trim, không đổi hoa thường, không chuẩn hoá Unicode. inspection-service lấy từ `level2_inspection_commission.org` (contract-service gửi từ điều khoản đã ký trong `inspection.level2_requested`, D115); contract-service lấy từ chính điều khoản đã ký của nó. Hai bên ra cùng bytes vì cùng 1 chuỗi gốc.
+- `confirmedByOperatorId` = field cùng tên trong payload `inspection.report_confirmed`, OPERATOR đã duyệt (cả `AUTO_EMAIL` lẫn `OPERATOR_MANUAL`). Report Level 2 luôn có field này.
+- Object được canonical hoá cùng phần còn lại theo RFC 8785 (key sắp theo thứ tự, chuỗi escape theo JSON), nên không cần luật dấu phân cách hay escape riêng. Không đưa `ingestionSource`, `commissionId`, `intakeCaseId` vào: payload không mang chúng, contract-service không tính lại được.
+- Lý do chọn `org` của hợp đồng thay vì tên người gửi mail: hash commit đúng tổ chức 2 bên đã ký, contract-service kiểm được bằng dữ liệu nó đang giữ, không cần thêm field vào event.
+
+Vector kiểm (chuỗi UTF-8, NFC). Chung cho cả 2 vector:
+
+```text
+reportId        = 6f1d2c3b-4a5e-4f60-8a71-0b2c3d4e5f60
+contractId      = 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+milestoneId     = 2b3c4d5e-6f70-4b8c-9dae-1f2a3b4c5d6e
+tier            = LEVEL_2
+reportFileHash  = "a" × 64
+resultHash      = "b" × 64
+sourceTimestamp = 2026-11-30T03:15:00.123456Z
+confirmedByOperatorId = 3c4d5e6f-7081-4c9d-8ebf-2a3b4c5d6e7f
+```
+
+1. `org = Vinacontrol`. Bytes canonical:
+   `{"actorOrSourceIdentity":{"confirmedByOperatorId":"3c4d5e6f-7081-4c9d-8ebf-2a3b4c5d6e7f","org":"Vinacontrol"},"contractId":"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d","milestoneId":"2b3c4d5e-6f70-4b8c-9dae-1f2a3b4c5d6e","reportFileHash":"aaaa…aaaa","reportId":"6f1d2c3b-4a5e-4f60-8a71-0b2c3d4e5f60","resultHash":"bbbb…bbbb","sourceTimestamp":"2026-11-30T03:15:00.123456Z","tier":"LEVEL_2"}`
+   → `reportHash = 3eb65aa378a7f889e1756014916645f5c5204d02957c815c11118e6cb80d758c`
+2. `org = Công ty CP Giám định "Cafecontrol"` (dấu tiếng Việt + dấu nháy, escape thành `\"`)
+   → `reportHash = 9c4a4c5cf2dbb1ff46f6e1992381a579fcf5d40c5af4623bd9a1a406922decc0`
 
 ### 2.4 Session freshness — tách config riêng khỏi Signature
 
@@ -315,17 +345,21 @@ ReviewPendingExternalReport(pendingReportId, commissionId, decision, externalVer
   Role: OPERATOR. Endpoint KHÔNG nhận tham số file — về mặt kỹ thuật Admin không có
   khả năng thay file report qua đường này.
 
-  0. Reload report, commission, milestone và report hiệu lực hiện có trong cùng
-     transaction. Chỉ tiếp tục nếu report còn PENDING_REVIEW; milestone còn
-     BUYER_RECEIVED hoặc CONTESTED; commission vẫn là match của report và còn
-     khớp contract/org đã negotiate;
-     và chưa có report effective/CONFIRMED khác cho cùng milestone.
+  0. Reload report, commission và report hiệu lực hiện có trong cùng transaction.
+     Chỉ tiếp tục nếu report còn PENDING_REVIEW; commission vẫn là match của report
+     và còn mở; và chưa có report effective/CONFIRMED khác cho cùng milestone.
+     (D124) inspection-service KHÔNG đọc state milestone — milestone thuộc
+     contract-service, không gọi đồng bộ sang đó. Contract-service là chốt cuối:
+     chỉ áp report khi milestone còn BUYER_RECEIVED hoặc CONTESTED và 2 hash khớp;
+     report về muộn thì ack + WARN, không ghi gì.
      Stale ở bất kỳ guard nào → 409 REPORT_STATE_CONFLICT hoặc
      COMMISSION_STATE_CONFLICT; không đổi state.
   1. Nếu report đã auto-match commissionId khác với tham số truyền vào → REJECT request
      (không cho Admin âm thầm đổi match tự động qua đường vòng)
   2. commission = level2_inspection_commission WHERE commission_id = commissionId
-     org từ commission phải khớp Contract.contractTerms.level2InspectorOrg — không khớp → REJECT
+     org từ commission chính là Contract.contractTerms.level2InspectorOrg (contract-service
+     gửi từ điều khoản đã ký trong inspection.level2_requested, D115) — không cần tra lại;
+     contract-service kiểm lại khi verify reportHash (org nằm trong actorOrSourceIdentity, D124)
   3. decision = REJECT → status = REJECTED, dừng
   4. decision = APPROVE:
      status = CONFIRMED
