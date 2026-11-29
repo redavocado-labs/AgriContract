@@ -146,7 +146,7 @@ class MilestoneFundingFlowIntegrationTest {
     }
 
     @Test
-    void lockAfterTheFundingFailed_stillReportsFunded() throws Exception {
+    void operatorRetryReusesBankRequestAndCanFundAfterExhaustion() throws Exception {
         Map<String, Object> request = fundingRequested("150000000.00");
         send(request, "agricontract.contracts");
         JsonNode command = receiveOne(LOCK_COMMANDS);
@@ -156,6 +156,20 @@ class MilestoneFundingFlowIntegrationTest {
         }
         send(bankResult(command, false, Instant.now()));
         receiveOne(FAILED_EVENTS);
+
+        Map<String, Object> retry = new LinkedHashMap<>(request);
+        retry.put("eventId", UUID.randomUUID().toString());
+        retry.put("eventType", "contract.milestone_funding_retry_requested");
+        Instant at = Instant.now();
+        retry.put("occurredAt", at.toString());
+        retry.put("payload", Map.of("contractId", payload(request).get("contractId"),
+                "milestoneId", payload(request).get("milestoneId"), "operatorUserId", UUID.randomUUID().toString(),
+                "requestedAt", at.toString()));
+        send(retry, "agricontract.contracts");
+        send(retry, "agricontract.contracts");
+        JsonNode resent = receiveOne(LOCK_COMMANDS);
+        assertThat(resent.path("eventId").asText()).isEqualTo(command.path("eventId").asText());
+        assertThat(rabbit.receive(LOCK_COMMANDS, 500)).isNull();
 
         send(bankResult(command, true, Instant.now()));
 

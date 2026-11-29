@@ -174,6 +174,21 @@ public final class EscrowMilestone {
         return FailureOutcome.RETRY_SCHEDULED;
     }
 
+    /**
+     * Starts a new operator retry cycle for exhausted funding. Keep the original bank request id so a prior lock
+     * whose result was delayed can still be recognized without locking the same money twice.
+     */
+    public boolean restartFunding(Instant now) {
+        if (status != EscrowMilestoneStatus.FUNDING_FAILED) {
+            return false;
+        }
+        this.status = EscrowMilestoneStatus.FUNDING_PENDING;
+        this.failedAttempts = 0;
+        this.nextAttemptAt = null;
+        this.updatedAt = now;
+        return true;
+    }
+
     /** A failed request whose resend time has come. */
     public boolean isRetryDue(Instant now) {
         return status == EscrowMilestoneStatus.FUNDING_PENDING && nextAttemptAt != null
