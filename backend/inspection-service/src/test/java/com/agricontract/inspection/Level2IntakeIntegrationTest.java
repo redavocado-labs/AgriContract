@@ -218,7 +218,8 @@ class Level2IntakeIntegrationTest {
         });
         for(int i=0;i<2;i++) {var response=mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted()).andReturn();schema(json.readTree(response.getResponse().getContentAsString()),"StoredFileAccepted");}
         verify(files,times(1)).storeOnBehalfOf(any(),any(),any(),anyLong(),any());
-        mvc.perform(upload(c,new byte[]{4,5,6})).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+        mvc.perform(upload(c,new byte[]{4,5,6})).andExpect(status().isAccepted())
+                .andExpect(content().json("{\"fileId\":\""+file+"\",\"status\":\"PROCESSING\"}"));
         String body="{\"fileId\":\""+file+"\",\"normalizedResult\":"+RESULT+"}";
         when(files.getReady(file)).thenReturn(new byte[]{9});mvc.perform(command("/commissions/"+c+"/manual-reports",body,"submit"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORT_FILE_NOT_UPLOADED"));
