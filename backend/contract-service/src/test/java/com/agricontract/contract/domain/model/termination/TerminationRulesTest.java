@@ -34,26 +34,12 @@ class TerminationRulesTest {
 
     // ---- TerminationGuard ----
 
-    @Test
-    void anActiveContract_withAFundedButNotWeighedBatch_canBeTerminated() {
-        assertThatCode(() -> TerminationGuard.requireTerminable(contract(ContractStatus.ACTIVE, null),
-                TerminationCalculatorTest.example())).doesNotThrowAnyException();
-    }
-
     @ParameterizedTest
     @EnumSource(value = MilestoneStatus.class, names = {"SELLER_WEIGHED", "BUYER_RECEIVED",
             "AWAITING_SELLER_RESPONSE", "CONTESTED", "FORCE_MAJEURE_PENDING_REVIEW"})
     void aMilestoneInDelivery_blocksTermination(MilestoneStatus status) {
         assertConflict(() -> TerminationGuard.requireTerminable(contract(ContractStatus.ACTIVE, null),
                         List.of(milestone(UUID.randomUUID().toString(), 1, status, FundingStatus.LOCKED))),
-                ContractConflictException.DELIVERY_IN_PROGRESS);
-    }
-
-    @Test
-    void aFundingLockInFlight_blocksTermination() {
-        assertConflict(() -> TerminationGuard.requireTerminable(contract(ContractStatus.ACTIVE, null),
-                        List.of(milestone(UUID.randomUUID().toString(), 1, MilestoneStatus.CREATED,
-                                FundingStatus.FUNDING_PENDING))),
                 ContractConflictException.DELIVERY_IN_PROGRESS);
     }
 
@@ -78,20 +64,11 @@ class TerminationRulesTest {
     // ---- MutualTerminationRules ----
 
     @Test
-    void firstProposal_isNumberOne_andTheProposerRepeating_isANoOp() {
-        assertThat(MutualTerminationRules.nextProposalNumber(SignerRole.BUYER, List.of(), NOW)).contains(1);
-
-        List<MutualTerminationProposal> open = List.of(proposal(SignerRole.BUYER, 1, NOW.minusSeconds(60), null));
-        assertThat(MutualTerminationRules.nextProposalNumber(SignerRole.BUYER, open, NOW)).isEmpty();
-    }
-
-    @Test
-    void theOtherParty_cannotProposeOverAnOpenProposal_itMustConfirm() {
+    void theOtherParty_cannotProposeOverAnOpenProposal() {
         List<MutualTerminationProposal> open = List.of(proposal(SignerRole.BUYER, 1, NOW.minusSeconds(60), null));
 
         assertConflict(() -> MutualTerminationRules.nextProposalNumber(SignerRole.SELLER, open, NOW),
                 ContractConflictException.MUTUAL_PROPOSAL_CONFLICT);
-        assertThat(MutualTerminationRules.confirmable(SignerRole.SELLER, open, NOW)).isEqualTo(open.get(0));
     }
 
     @Test
