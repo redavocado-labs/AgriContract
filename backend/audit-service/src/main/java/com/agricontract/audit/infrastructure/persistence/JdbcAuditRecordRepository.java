@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -143,6 +145,25 @@ public class JdbcAuditRecordRepository implements AuditRecordRepository {
     @Override
     public List<StoredAuditRecord> findAfter(SubjectType subjectType, String subjectId, long afterSeq, int limit) {
         return jdbc.query(SUBJECT_PAGE, ROW, subjectType.name(), subjectId, afterSeq, limit);
+    }
+
+    @Override
+    public List<StoredAuditRecord> findContractRecords(String contractId, String sourceType, Instant from, Instant to) {
+        StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS)
+                .append(" FROM audit_record WHERE subject_type = 'CONTRACT' AND subject_id = ?");
+        List<Object> params = new ArrayList<>();
+        params.add(contractId);
+        if (sourceType != null) {
+            sql.append(" AND source_type = ?");
+            params.add(sourceType);
+        }
+        if (from != null) {
+            sql.append(" AND created_at >= ? AND created_at < ?");
+            params.add(Timestamp.from(from));
+            params.add(Timestamp.from(to));
+        }
+        sql.append(" ORDER BY global_seq");
+        return jdbc.query(sql.toString(), ROW, params.toArray());
     }
 
     @Override

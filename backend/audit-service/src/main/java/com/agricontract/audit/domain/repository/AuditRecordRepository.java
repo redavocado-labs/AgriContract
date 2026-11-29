@@ -4,6 +4,7 @@ import com.agricontract.audit.domain.model.StoredAuditRecord;
 import com.agricontract.audit.domain.model.ChainedAuditRecord;
 import com.agricontract.audit.domain.model.SubjectType;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +33,9 @@ public interface AuditRecordRepository {
 
     /** Same as {@link #findAfter} restricted to one subject. */
     List<StoredAuditRecord> findAfter(SubjectType subjectType, String subjectId, long afterSeq, int limit);
+
+    /** Contract records in chain order, optionally filtered by source and half-open creation time range. */
+    List<StoredAuditRecord> findContractRecords(String contractId, String sourceType, Instant from, Instant to);
 
     /** D97: one page of the global chain, newest first (global_seq descending), optionally one subject type. */
     List<StoredAuditRecord> findNewestFirst(SubjectType subjectType, int offset, int limit);

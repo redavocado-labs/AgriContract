@@ -36,6 +36,8 @@ audit:
 gateway:
   # The gateway sends this secret with the user identity on the D97 evidence log routes.
   internal-secret: ${GATEWAY_INTERNAL_SECRET}
+service:
+  internal-secret: ${SERVICE_INTERNAL_SECRET}
 server:
   port: ${SERVER_PORT:8092}
 management:
