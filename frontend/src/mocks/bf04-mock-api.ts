@@ -38,6 +38,7 @@ import {
   initialDetails,
 } from "./bf04-fixtures"
 import { handleAuditMock } from "./bf04-audit"
+import { handleKycMock } from "./bf04-kyc"
 
 const params = new URLSearchParams(window.location.search)
 for (const key of ["as", "mock"]) {
@@ -61,6 +62,7 @@ const orgs: Record<string, string> = {
   ARBITRATOR: "Trọng tài AgriContract",
   OPERATOR: "Vận hành AgriContract",
   ADMIN: "Quản trị AgriContract",
+  INSPECTOR: "Trung tâm Giám định Cà phê Tây Nguyên",
 }
 
 const persisted = window.sessionStorage.getItem(`bf04.state.d99.${mode}`)
@@ -285,6 +287,15 @@ async function route(
     config.params as Record<string, unknown> | undefined
   )
   if (auditReply) return new Reply(auditReply.status, auditReply.data)
+
+  const kycReply = handleKycMock(
+    method,
+    path,
+    (config.params as Record<string, unknown> | undefined) ?? {},
+    body,
+    viewer
+  )
+  if (kycReply) return new Reply(kycReply.status, kycReply.data)
 
   let m: RegExpMatchArray | null
   if (method === "get" && path === "/api/v1/contracts")

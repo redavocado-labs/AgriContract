@@ -52,6 +52,11 @@ export function ContractsLayout({
       : []),
     ...(roles.includes("OPERATOR")
       ? [{
+          label: "Duyệt hồ sơ KYC",
+          icon: "verified_user",
+          href: "/operations/kyc",
+          active: pathname.startsWith("/operations/kyc"),
+        }, {
           label: "Gửi lại lệnh tiền",
           icon: "restart_alt",
           href: "/operations/remedy",

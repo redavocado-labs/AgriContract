@@ -18,6 +18,9 @@ const RemedyRetryPage = lazy(() =>
 const PlotReviewsPage = lazy(() =>
   import("@/routes/plot-reviews-page").then((module) => ({ default: module.PlotReviewsPage }))
 )
+const OperatorKycPage = lazy(() =>
+  import("@/routes/operator-kyc-page").then((module) => ({ default: module.OperatorKycPage }))
+)
 
 const EscrowPage = lazy(() =>
   import("@/routes/escrow-page").then((module) => ({ default: module.EscrowPage }))
@@ -106,6 +109,7 @@ function RouteContent() {
               />
             </Route>
             <Route element={<RequireRole roles={["OPERATOR"]} />}>
+              <Route path="/operations/kyc" element={<OperatorKycPage />} />
               <Route path="/operations/remedy" element={<RemedyRetryPage />} />
               <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
               <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />

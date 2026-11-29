@@ -38,7 +38,10 @@ export function AccountPage() {
       {profile.data && <EmailVerification profile={profile.data} />}
       {pathname === "/workspace" && (
         roles.includes("OPERATOR") ? (
-          <Link className="text-sm text-primary underline" to="/operations/remedy">Gửi lại lệnh tiền lỗi</Link>
+          <div className="flex flex-wrap gap-4">
+            <Link className="text-sm text-primary underline" to="/operations/kyc">Duyệt hồ sơ KYC</Link>
+            <Link className="text-sm text-primary underline" to="/operations/remedy">Gửi lại lệnh tiền lỗi</Link>
+          </div>
         ) : roles.includes("ADMIN") ? (
           <div className="flex gap-4">
             <Link className="text-sm text-primary underline" to="/admin/audit">Nhật ký bằng chứng</Link>
