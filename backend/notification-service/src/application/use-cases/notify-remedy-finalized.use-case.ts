@@ -1,15 +1,12 @@
 import type {
   DecisionSource,
-  FundType,
   QualityDisposition,
   RemedyFinalizedRequestedCommand,
-  RemedyLeg,
-  RemedyType,
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vnd } from '../vnd';
 import { reasonLines } from './breach-reasons';
+import { legLines } from './remedy-legs';
 
 /*
  * `notification.remedy_finalized_requested` -> both parties (design §4; D96).
@@ -88,29 +85,6 @@ const QUALITY: Record<QualityDisposition, string> = {
   PARTIALLY_CONFORMING: 'PARTIALLY_CONFORMING (part of the goods meets it)',
   NON_CONFORMING: 'NON_CONFORMING (the goods do not meet the contract)',
 };
-
-const LEG_TYPES: Record<RemedyType, string> = {
-  NONE: 'no transfer',
-  PAYMENT_SETTLEMENT: 'payment',
-  PAYMENT_REFUND: 'refund',
-  DEPOSIT_FORFEITURE: 'forfeited deposit',
-  CONTRACTUAL_PENALTY: 'contractual penalty',
-  DAMAGES_COMPENSATION: 'damages',
-};
-
-const FUNDS: Record<FundType, string> = {
-  BUYER_DEPOSIT: "the buyer's deposit",
-  SELLER_DEPOSIT: "the seller's deposit",
-  MILESTONE_PAYMENT: 'the milestone payment',
-};
-
-/** "- 45,000,000.00 VND to the seller: payment, from the milestone payment". */
-function legLines(leg: RemedyLeg): string[] {
-  return [
-    `- ${vnd(leg.amount)} to the ${leg.role.toLowerCase()}:`,
-    `  ${LEG_TYPES[leg.remedyType]}, from ${FUNDS[leg.fundType]}`,
-  ];
-}
 
 const yesNo = (value: boolean): string => (value ? 'yes' : 'no');
 
