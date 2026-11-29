@@ -552,5 +552,6 @@ export function contractTerms() {
     contractTemplateCode: "VN_COFFEE_B2B",
     contractTemplateVersion: "1.0",
     totalContractValue: "7600000000.00",
+    level2InspectorOrg: "SGS Vietnam" as string | null,
   }
 }

@@ -40,6 +40,8 @@ import {
 import { handleAuditMock } from "./bf04-audit"
 import { handleInspectorMock } from "./bf04-inspector"
 import { handleKycMock } from "./bf04-kyc"
+import { handleLevel2Mock, registerLevel2CommissionMock } from "./bf04-level2"
+import { handleReputationMock } from "./bf04-reputation"
 import { handleSellerCatalogMock } from "./bf04-seller-catalog"
 
 const params = new URLSearchParams(window.location.search)
@@ -313,6 +315,25 @@ async function route(
   const inspectorReply = handleInspectorMock(method, path, body, viewer)
   if (inspectorReply) return new Reply(inspectorReply.status, inspectorReply.data)
 
+  const level2Reply = handleLevel2Mock(
+    method,
+    path,
+    (config.params as Record<string, unknown> | undefined) ?? {},
+    body,
+    viewer
+  )
+  if (level2Reply) return new Reply(level2Reply.status, level2Reply.data)
+
+  const reputationReply = handleReputationMock(
+    method,
+    path,
+    (config.params as Record<string, unknown> | undefined) ?? {},
+    body,
+    viewer,
+    ids[viewer]!
+  )
+  if (reputationReply) return new Reply(reputationReply.status, reputationReply.data)
+
   let m: RegExpMatchArray | null
   if (method === "get" && path === "/api/v1/contracts")
     return new Reply(200, {
@@ -393,6 +414,22 @@ async function route(
       if (!validEvidence(detail, ids, viewer))
         return fail(409, "EVIDENCE_NOT_READY", path)
       if (m[3] === "/contest") {
+        const chosenTier = body.tier === "LEVEL_2" ? "LEVEL_2" : "LEVEL_1_5"
+        const terms = contractTerms()
+        if (chosenTier === "LEVEL_2") {
+          if (!terms.level2InspectorOrg || breach.decisionSource !== "INSPECTOR_L1_5") {
+            return fail(409, "LEVEL2_NOT_AVAILABLE", path)
+          }
+          if (body.level2CostAcknowledged !== true) {
+            return fail(400, "VALIDATION_ERROR", path)
+          }
+          registerLevel2CommissionMock(
+            breach.contractId,
+            detail.milestone.milestoneId,
+            String(terms.level2InspectorOrg)
+          )
+        }
+        breach.contestTier = chosenTier
         breach.contestStatus = "CONTESTED"
         detail.disputeExit = disputePositions(true)
       }

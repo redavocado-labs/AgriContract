@@ -66,6 +66,9 @@ test("FE-007 an eligible buyer can select a reservable source and receives that 
         reputationStatus: "AVAILABLE",
       })
     }
+    if (path === "/api/v1/inspections/level2-organisations") {
+      return json(200, [])
+    }
     if (path === detailPath) {
       detailReads.push(path)
       return json(200, {
