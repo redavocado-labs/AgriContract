@@ -1222,6 +1222,27 @@ $defs:
         x-side-effect-boundary: Moves the milestone from CREATED to IN_PROGRESS and fixes fundingDelayBusinessDays. The seller has no delivery obligation for a milestone before this event.
         x-idempotency: contract-service dedups by envelope eventId; a milestone already funded ignores a later copy.
         x-verification-matrix: [11m]
+  contractMilestoneFundingRetryRequested:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: contract.milestone_funding_retry_requested}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, milestoneId, operatorUserId, requestedAt]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              milestoneId: {$ref: "#/$defs/uuid"}
+              operatorUserId: {$ref: "#/$defs/uuid"}
+              requestedAt: {type: string, format: date-time}
+        x-publisher: contract-service
+        x-consumers: [escrow-service]
+        x-source: milestone-escrow-phase2-design.md section 6b (RetryMilestoneFunding)
+        x-idempotency: Escrow deduplicates by eventId and reuses the existing bank lock request id.
+        x-verification-matrix: [11m1]
   escrowMilestoneFundingFailed:
     allOf:
       - $ref: "./event-envelope.yaml"
