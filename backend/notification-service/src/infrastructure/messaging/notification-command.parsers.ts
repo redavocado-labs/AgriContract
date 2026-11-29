@@ -21,6 +21,8 @@ import {
   LEVEL15_INSPECTOR_STAGES,
   LEVEL15_WAITING_STAGES,
   LOCK_ACTIONS,
+  MUTUAL_TERMINATION_MAX_PROPOSALS,
+  MUTUAL_TERMINATION_PROPOSERS,
   SECURITY_LOCK_ACTIONS,
   MILESTONE_FUNDING_STATUS_TYPES,
   MILESTONE_STATUS_TYPES,
@@ -31,6 +33,7 @@ import {
   TERMINATION_REQUESTERS,
   TERMINATION_TYPES,
   type ActivationCancelRequestedCommand,
+  type MutualTerminationProposedRequestedCommand,
   type ContractActivationFailedRequestedCommand,
   type ContractTerminatedRequestedCommand,
   type RemedyLeg,
@@ -362,6 +365,20 @@ class CommandReader {
       throw this.error(`field "${field}" is missing`);
   }
 
+  /** An integer within [min, max], as `{type: integer, minimum, maximum}`; the bad value is not quoted. */
+  boundedInteger(field: string, min: number, max: number): number {
+    const value = this.payload[field];
+    if (typeof value !== 'number' || !Number.isInteger(value)) {
+      throw this.error(
+        `field "${field}" must be an integer, got ${describe(value)}`,
+      );
+    }
+    if (value < min || value > max) {
+      throw this.error(`field "${field}" must be ${min} to ${max}`);
+    }
+    return value;
+  }
+
   /** A JSON boolean; the bad value is not quoted. */
   boolean(field: string): boolean {
     const value = this.payload[field];
@@ -613,6 +630,49 @@ export function parseActivationCancelRequested(
       CANCEL_REQUESTER_ROLES,
     ),
     oneSidedCancelAllowedFrom: payload.dateTime('oneSidedCancelAllowedFrom'),
+  };
+}
+
+export const MUTUAL_TERMINATION_PROPOSED_REQUESTED =
+  'notification.mutual_termination_proposed_requested';
+
+/** Payload properties of `mutualTerminationProposedRequested`, all required. */
+export const MUTUAL_TERMINATION_PROPOSED_FIELDS = [
+  'contractId',
+  'recipients',
+  'proposedBy',
+  'proposedAt',
+  'expiresAt',
+  'proposalNumber',
+] as const;
+
+/**
+ * contract-service's command (D105, milestone-escrow §6.5): one new proposal
+ * to end the contract by mutual agreement, addressed to the other party.
+ * `proposalNumber` is 1 to 3, the proposer's limit per contract.
+ */
+export function parseMutualTerminationProposedRequested(
+  body: Buffer,
+): MutualTerminationProposedRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    MUTUAL_TERMINATION_PROPOSED_REQUESTED,
+    'contract-service',
+  );
+  payload.only(MUTUAL_TERMINATION_PROPOSED_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    contractId: payload.uuid('contractId'),
+    recipients: payload.recipients(),
+    proposedBy: payload.enumValue('proposedBy', MUTUAL_TERMINATION_PROPOSERS),
+    proposedAt: payload.dateTime('proposedAt'),
+    expiresAt: payload.dateTime('expiresAt'),
+    proposalNumber: payload.boundedInteger(
+      'proposalNumber',
+      1,
+      MUTUAL_TERMINATION_MAX_PROPOSALS,
+    ),
   };
 }
 

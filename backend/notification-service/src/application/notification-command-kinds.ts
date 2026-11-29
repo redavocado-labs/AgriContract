@@ -54,6 +54,14 @@ export const COMMAND_KINDS = {
     notificationType: 'CONTRACT_TERMINATED_FOR_BREACH',
     templateVersion: 'contract-terminated-for-breach/v1',
   },
+  // notification.mutual_termination_proposed_requested (milestone-escrow
+  // §6.5, D105): one party proposed to end the contract by mutual agreement;
+  // the other party is told until when they can confirm.
+  mutualTerminationProposed: {
+    eventType: 'notification.mutual_termination_proposed_requested',
+    notificationType: 'MUTUAL_TERMINATION_PROPOSED',
+    templateVersion: 'mutual-termination-proposed/v1',
+  },
   // One email per decision, VERIFIED or REJECTED: the template tells them
   // apart, and a user decided twice gets two commands, two eventIds.
   userKycResult: {

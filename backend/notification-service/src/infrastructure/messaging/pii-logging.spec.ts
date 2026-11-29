@@ -32,6 +32,7 @@ import {
   NotifySecurityLockChangedUseCase,
   NotifyReconciliationMismatchUseCase,
   NotifyVerifierKeyAnchorUseCase,
+  NotifyMutualTerminationProposedUseCase,
   NotifyContractAnchorUseCase,
   NotifyCategoryApprovedUseCase,
   NotifyCategoryRejectedUseCase,
@@ -46,6 +47,8 @@ import {
   activationFailedPayload,
   cancelEnvelope,
   cancelPayload,
+  proposalEnvelope,
+  proposalPayload,
   terminatedEnvelope,
   terminatedPayload,
   kycEnvelope,
@@ -156,6 +159,9 @@ async function harness(
     securityLockChanged: new NotifySecurityLockChangedUseCase(sender),
     reconciliationMismatch: new NotifyReconciliationMismatchUseCase(sender),
     verifierKeyAnchor: new NotifyVerifierKeyAnchorUseCase(sender),
+    mutualTerminationProposed: new NotifyMutualTerminationProposedUseCase(
+      sender,
+    ),
   });
   const consumer = new NotificationEventConsumer(amqp, routes, commands);
   await consumer.onModuleInit();
@@ -299,6 +305,33 @@ describe('no personal data in the logs', () => {
       expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
     },
   );
+
+  it('a rejected termination proposal: the dead-letter log shows no recipient address', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+
+    deliver(
+      'notification-svc.notification.mutual_termination_proposed_requested',
+      JSON.stringify(
+        proposalEnvelope({
+          payload: proposalPayload({
+            recipients: [{ userId: null, email: SELLER, role: 'BUYER' }],
+            proposalNumber: 4,
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]); // dead-lettered at once, no retry
+    const log = lines.join('\n');
+    expect(log).toContain(
+      'Malformed notification.mutual_termination_proposed_requested command',
+    );
+    expect(log).toContain('proposalNumber');
+    expect(log).not.toContain(SELLER);
+    expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+  });
 
   it('a rejected activation-cancel command: the dead-letter log shows no recipient address', async () => {
     const lines = captureLogs();

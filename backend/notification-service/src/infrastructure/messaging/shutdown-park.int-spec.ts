@@ -39,6 +39,7 @@ import {
   NotifySecurityLockChangedUseCase,
   NotifyReconciliationMismatchUseCase,
   NotifyVerifierKeyAnchorUseCase,
+  NotifyMutualTerminationProposedUseCase,
   NotifyContractAnchorUseCase,
 } from '../../application/use-cases';
 import { validate } from '../../config/env.validation';
@@ -164,6 +165,9 @@ describe('shutdown park on real MySQL', () => {
       securityLockChanged: new NotifySecurityLockChangedUseCase(sender),
       reconciliationMismatch: new NotifyReconciliationMismatchUseCase(sender),
       verifierKeyAnchor: new NotifyVerifierKeyAnchorUseCase(sender),
+      mutualTerminationProposed: new NotifyMutualTerminationProposedUseCase(
+        sender,
+      ),
     });
     const consumer = new NotificationEventConsumer(amqp, routes, commands);
     await consumer.onModuleInit();

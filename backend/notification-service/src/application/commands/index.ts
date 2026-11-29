@@ -98,6 +98,12 @@ export {
 } from './security-lock-changed-requested.command';
 export type { ReconciliationMismatchRequestedCommand } from './reconciliation-mismatch-requested.command';
 export type { VerifierKeyAnchorRequestedCommand } from './verifier-key-anchor-requested.command';
+export {
+  MUTUAL_TERMINATION_MAX_PROPOSALS,
+  MUTUAL_TERMINATION_PROPOSERS,
+  type MutualTerminationProposedRequestedCommand,
+  type MutualTerminationProposer,
+} from './mutual-termination-proposed-requested.command';
 export { RECIPIENT_ROLES } from './notification-recipient';
 export type {
   NotificationRecipient,

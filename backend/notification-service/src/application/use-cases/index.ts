@@ -25,3 +25,4 @@ export { NotifyAuditFailureUseCase } from './notify-audit-failure.use-case';
 export { NotifySecurityLockChangedUseCase } from './notify-security-lock-changed.use-case';
 export { NotifyReconciliationMismatchUseCase } from './notify-reconciliation-mismatch.use-case';
 export { NotifyVerifierKeyAnchorUseCase } from './notify-verifier-key-anchor.use-case';
+export { NotifyMutualTerminationProposedUseCase } from './notify-mutual-termination-proposed.use-case';
