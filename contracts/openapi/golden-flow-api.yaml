@@ -2384,7 +2384,7 @@ components:
           items: {$ref: '#/components/schemas/MilestoneEvidenceView'}
         settlement:
           oneOf: [{$ref: '#/components/schemas/MilestoneSettlementView'}, {type: 'null'}]
-        breachCaseId: {type: [string, 'null'], format: uuid, description: The milestone's breach case opened by a contest (D80); null otherwise.}
+        breachCaseId: {type: [string, 'null'], format: uuid, description: "The milestone's latest breach case, whoever opened it: a contest (D80), a party's reportBreachCase or the SHORTFALL the system opens at settlement (D125, #240); null when the milestone has none. Read the case with getBreachCase."}
         disputeExit:
           oneOf: [{$ref: '#/components/schemas/MilestoneDisputeExitView'}, {type: 'null'}]
           description: D92. Present while the milestone is at a moment where a concession or a settlement can end the dispute (milestone-escrow 3.4); null otherwise.
