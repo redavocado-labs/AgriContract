@@ -11,9 +11,9 @@ import { wrap } from '../wrap';
  * `notification.plot_evidence_requested` -> the seller (D104, UC12 MSG26;
  * product design §2.3c). The Operator reviewed one of the seller's plots and
  * chose REQUEST_EVIDENCE: the seller is told which plot, why it is under
- * review, the Operator's note, and what to upload on "Lô đất của tôi" (a
- * cadastral extract, UC10, or a field photo, UC11). The text is Vietnamese,
- * as the seller reads it (#727).
+ * review, the Operator's note, and what to upload on "My plots" (a cadastral
+ * extract, UC10, or a field photo, UC11). The text is English, like every
+ * other notification mail (#727); the Operator's note is quoted as written.
  *
  * A province mismatch (D107, #758: the plot's coordinates touch no part of
  * the declared province) asks for the cadastral extract only, as it states
@@ -22,26 +22,27 @@ import { wrap } from '../wrap';
 
 const KIND = COMMAND_KINDS.plotEvidenceRequested;
 
-const SUBJECT = '[AgriContract] Cần bổ sung bằng chứng cho lô đất của bạn';
+const SUBJECT = '[AgriContract] More evidence needed for one of your plots';
 
 /** Width the Operator's note is wrapped to; indented by 2, within 76. */
 const NOTE_WIDTH = 72;
 
 /** One line per reason; the wording of #727, with what it means. */
 const REASON_LINES: Record<PlotEvidenceReason, string> = {
-  OVERLAP: 'Trùng lô với người bán khác (lô chồng lên lô của người khác)',
-  DUPLICATE: 'Khai trùng (ranh giới giống hệt một lô đã được khai)',
-  FOREST_RISK: 'Rủi ro rừng (lô có thể nằm trong vùng rừng)',
-  PROVINCE_MISMATCH: 'Lệch tỉnh (toạ độ lô không nằm trong tỉnh bạn đã khai)',
+  OVERLAP: "Overlap with another seller's plot (the boundaries cross)",
+  DUPLICATE: 'Duplicate plot (the same boundary as a plot already declared)',
+  FOREST_RISK: 'Forest risk (the plot may lie in a forest area)',
+  PROVINCE_MISMATCH:
+    'Province mismatch (the plot is not in the province you declared)',
 };
 
 /** What to upload when no reason is a province mismatch: either evidence. */
 const EITHER_EVIDENCE = [
-  'Vào trang "Lô đất của tôi" trên AgriContract và tải lên cho lô này một',
-  'trong hai loại bằng chứng:',
-  '  - trích lục địa chính (JPG, PNG hoặc PDF), hoặc',
-  '  - ảnh thực địa: ảnh JPG chụp tại lô bằng điện thoại, có vị trí GPS,',
-  '    chụp trong vòng 7 ngày (chỉ dùng được khi lô có nhãn rủi ro rừng).',
+  'On the "My plots" page of AgriContract, upload one of these for the plot:',
+  '  - a cadastral extract (JPG, PNG or PDF), or',
+  '  - a field photo: a JPG taken at the plot with a phone, with its GPS',
+  '    location, within the last 7 days (only for a plot with a forest risk',
+  '    label).',
 ];
 
 /**
@@ -49,9 +50,9 @@ const EITHER_EVIDENCE = [
  * the cadastral extract, which also answers the other reasons.
  */
 const CADASTRAL_EXTRACT_ONLY = [
-  'Vào trang "Lô đất của tôi" trên AgriContract và tải lên cho lô này trích',
-  'lục địa chính (JPG, PNG hoặc PDF) ghi rõ tỉnh của thửa đất. Ảnh thực địa',
-  'không thay được trích lục khi lô lệch tỉnh.',
+  'On the "My plots" page of AgriContract, upload a cadastral extract (JPG,',
+  "PNG or PDF) for the plot that shows the parcel's province. A field photo",
+  'cannot replace the extract for a province mismatch.',
 ];
 
 export class NotifyPlotEvidenceRequestedUseCase {
@@ -85,34 +86,34 @@ export function plotEvidenceRequestedBody(
   const requestedAt = new Date(command.requestedAt);
   const label =
     command.householdLabel.trim() === ''
-      ? '(lô chưa có tên)'
+      ? '(plot without a name)'
       : command.householdLabel;
   // The contract allows a reason twice; the seller reads it once.
   const reasons = [...new Set(command.reasons)];
 
   return [
-    'Operator của AgriContract đã xem xét một lô đất bạn đã khai và cần bạn',
-    'bổ sung bằng chứng cho lô này.',
+    'The AgriContract Operator reviewed a plot you declared and needs more',
+    'evidence for it.',
     '',
-    'Lô đất:',
+    'Plot:',
     `  ${label}`,
     '',
-    'Lý do xem xét:',
+    'Why it is under review:',
     ...reasons.map((reason) => `  - ${REASON_LINES[reason]}`),
     '',
-    'Ghi chú của Operator:',
+    'Note from the Operator:',
     ...wrap(command.operatorNote.trim(), NOTE_WIDTH).map((line) =>
       `  ${line}`.trimEnd(),
     ),
     '',
-    'Việc cần làm:',
+    'What to do:',
     ...(reasons.includes('PROVINCE_MISMATCH')
       ? CADASTRAL_EXTRACT_ONLY
       : EITHER_EVIDENCE),
-    'Sau khi bạn nộp, Operator sẽ xem xét lại lô.',
+    'Once you upload it, the Operator reviews the plot again.',
     '',
-    'Yêu cầu lúc:',
-    `${vietnamTime(requestedAt)} giờ Việt Nam (${requestedAt.toISOString()} UTC)`,
+    'Requested at:',
+    `${vietnamTime(requestedAt)} Vietnam time (${requestedAt.toISOString()} UTC)`,
     '',
   ].join('\n');
 }
