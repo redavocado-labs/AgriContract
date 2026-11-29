@@ -113,7 +113,8 @@ class CheckPlotForestBaselineUseCaseImplTest {
 
         useCase.checkPending(50);
 
-        verify(reviewRaiser).raise(new RegistryEntryId("plot-1"), PlotReviewFindings.forestRisk());
+        verify(reviewRaiser).raise(new RegistryEntryId("plot-1"), PlotShape.of(PlotFixtures.point()),
+                PlotReviewFindings.forestRisk());
     }
 
     @Test
@@ -123,7 +124,8 @@ class CheckPlotForestBaselineUseCaseImplTest {
 
         useCase.checkPending(50);
 
-        verify(reviewRaiser).raise(new RegistryEntryId("plot-1"), PlotReviewFindings.forestRisk());
+        verify(reviewRaiser).raise(new RegistryEntryId("plot-1"), PlotShape.of(PlotFixtures.point()),
+                PlotReviewFindings.forestRisk());
     }
 
     @Test

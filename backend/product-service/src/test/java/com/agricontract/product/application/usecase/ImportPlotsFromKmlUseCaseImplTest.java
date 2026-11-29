@@ -208,4 +208,21 @@ class ImportPlotsFromKmlUseCaseImplTest {
         assertThatThrownBy(() -> useCase.execute(SELLER, "k".repeat(256), kml(point("Ho A", "1")), Province.DAK_LAK))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Idempotency-Key");
     }
+
+    // a broken placemark must not claim the household label before its geometry is known to be valid
+    @Test
+    void invalidPlacemark_doesNotBlockAValidOneOfTheSameHousehold() {
+        when(plotRegistrar.create(any(), any(), any(), any(), any(), any()))
+                .thenAnswer(inv -> stored(inv.getArgument(1), inv.getArgument(2)));
+
+        PlotImportResult result = useCase.execute(SELLER, KEY, kml(point("Ho A", null) + point("Ho A", "1")),
+                Province.DAK_LAK);
+
+        assertThat(result.created()).extracting(PlotResponse::householdLabel).containsExactly("Ho A");
+        assertThat(result.created().get(0).areaHectares()).isEqualByComparingTo("1");
+        assertThat(result.rejected()).singleElement().satisfies(r -> {
+            assertThat(r.placemark()).isEqualTo("Ho A");
+            assertThat(r.reason()).contains("area_ha");
+        });
+    }
 }

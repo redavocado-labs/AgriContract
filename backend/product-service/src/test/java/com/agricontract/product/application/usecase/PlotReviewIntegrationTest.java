@@ -306,7 +306,7 @@ class PlotReviewIntegrationTest {
         assertThat(reviews.findLatestOn(List.of(current)).get(current).getStatus())
                 .isEqualTo(PlotReviewStatus.ACCEPTED);
 
-        raiser.raise(plot, PlotReviewFindings.forestRisk());
+        raiser.raise(plot, current.shape(), PlotReviewFindings.forestRisk());
 
         assertThat(reviews.findLatestOn(List.of(current)).get(current).getStatus()).isEqualTo(PlotReviewStatus.OPEN);
         assertThat(count("plot_review")).isEqualTo(2);

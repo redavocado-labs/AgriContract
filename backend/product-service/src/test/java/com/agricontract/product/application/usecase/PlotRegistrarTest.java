@@ -137,7 +137,8 @@ class PlotRegistrarTest {
         registrar.checkOverlaps(existing());
 
         ArgumentCaptor<PlotReviewFindings> findings = ArgumentCaptor.forClass(PlotReviewFindings.class);
-        verify(reviewRaiser).raise(eq(new RegistryEntryId("plot-1")), findings.capture());
+        // with the shape that was checked, so a stale check changes nothing under the lock (D113)
+        verify(reviewRaiser).raise(eq(new RegistryEntryId("plot-1")), eq(existing().shape()), findings.capture());
         assertThat(findings.getValue().reasons()).containsExactly(PlotReviewReason.OVERLAP);
         assertThat(findings.getValue().overlaps()).singleElement()
                 .satisfies(o -> assertThat(o.otherRegistryEntryId().value()).isEqualTo("plot-9"));

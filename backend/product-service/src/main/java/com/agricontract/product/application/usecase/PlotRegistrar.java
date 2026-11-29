@@ -61,7 +61,7 @@ class PlotRegistrar {
         try {
             PlotReviewFindings findings = overlapDetector.detect(entry, plotRegistryRepository.findOtherSellersNear(
                     entry.getSellerId(), entry.getGeometry()));
-            reviewRaiser.raise(entry.getRegistryEntryId(), findings);
+            reviewRaiser.raise(entry.getRegistryEntryId(), entry.shape(), findings);
         } catch (RuntimeException e) {
             log.warn("event=plot_overlap_check_failed alert=OPERATOR plotId={}", entry.getRegistryEntryId().value(), e);
         }
