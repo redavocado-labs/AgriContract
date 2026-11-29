@@ -118,8 +118,12 @@ class SellerWeighTest {
                 .doesNotThrowAnyException();
         assertThatCode(() -> m.requireEvidenceUploadTurn(SignerRole.SELLER, AT.plusSeconds(60), WINDOW))
                 .doesNotThrowAnyException();
-        assertConflict(() -> m.requireEvidenceUploadTurn(SignerRole.SELLER, AT.plusSeconds(3600), WINDOW),
-                ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED);
+        // D127 (#244): after the correction window the seller may still upload force majeure evidence; the weight
+        // itself can no longer be corrected (WEIGH_CORRECTION_CLOSED, below).
+        assertThatCode(() -> m.requireEvidenceUploadTurn(SignerRole.SELLER, AT.plusSeconds(3600), WINDOW))
+                .doesNotThrowAnyException();
+        assertConflict(() -> m.declareSellerWeight(new BigDecimal("9400"), PHOTO, null, AT.plusSeconds(3600), WINDOW),
+                ContractConflictException.WEIGH_CORRECTION_CLOSED);
     }
 
     @Test
