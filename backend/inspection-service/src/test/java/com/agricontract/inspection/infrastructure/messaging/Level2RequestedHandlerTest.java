@@ -1,0 +1,45 @@
+package com.agricontract.inspection.infrastructure.messaging;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import com.agricontract.eventing.*;
+import com.agricontract.eventing.inbox.ProcessedEventStore;
+import com.agricontract.inspection.Level2Fixtures;
+import com.agricontract.inspection.application.exception.InvalidEventPayloadException;
+import com.agricontract.inspection.application.usecase.*;
+import com.agricontract.inspection.testsupport.DirectTransactionRunner;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.amqp.core.Message;
+
+class Level2RequestedHandlerTest {
+    private final InitiateLevel2Inspection service = mock(InitiateLevel2Inspection.class);
+    private final ProcessedEventStore processed = mock(ProcessedEventStore.class);
+    private final DirectTransactionRunner tx = new DirectTransactionRunner();
+    private final Level2RequestedHandler handler = new Level2RequestedHandler(service,processed,tx);
+    @Test void sharedQueueDispatchesToLevel2WithoutCallingLevel15() {
+        var l15 = mock(ManageLevel15Assignments.class);
+        var codec = new EventEnvelopeCodec(); var request = Level2Fixtures.request(); var event = Level2Fixtures.event(request);
+        when(processed.markProcessed("inspection.level2_requested",event)).thenReturn(true);
+        new Level15RequestedConsumer(codec,l15,processed,tx,handler).accept(new Message(codec.toJson(event).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        verify(service).requested(request);
+        verifyNoInteractions(l15);
+    }
+    @ParameterizedTest @ValueSource(strings={"producer","version","missing","extra","actor","time","issue","role"})
+    void invalidCommandIsNonRetryableAndNeverClaimsInbox(String kind) {
+        var e = Level2Fixtures.event(Level2Fixtures.request()); var p = new HashMap<>(e.payload());
+        switch(kind) {
+            case "missing" -> p.remove("buyerId"); case "extra" -> p.put("eligible",true);
+            case "actor" -> p.put("initiatedByActorId","invalid"); case "time" -> p.put("requestedAt","not-a-time");
+            case "issue" -> p.put("issueType","OTHER"); case "role" -> p.put("contestedByRole","ARBITRATOR"); default -> { }
+        }
+        var invalid = new EventEnvelope(e.eventId(),e.eventType(),kind.equals("version") ? 2 : 1,e.occurredAt(),kind.equals("producer") ? "inspection-service" : e.producer(),e.aggregateId(),e.correlationId(),null,null,p);
+        assertThatThrownBy(() -> handler.accept(invalid)).isInstanceOf(InvalidEventPayloadException.class);
+        verifyNoInteractions(service,processed);
+    }
+    @Test void duplicateEventDoesNotInvokeApplication() {
+        handler.accept(Level2Fixtures.event(Level2Fixtures.request())); verifyNoInteractions(service);
+    }
+}

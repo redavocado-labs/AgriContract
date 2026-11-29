@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = {ReportFileUploadController.class, ReportSubmissionController.class})
+@RestControllerAdvice(assignableTypes = {ReportFileUploadController.class, ReportSubmissionController.class, Level2Controller.class})
 public class ReportEndpointErrors extends ErrorEnvelopeExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ErrorEnvelope> error(ResponseStatusException failure, HttpServletRequest request) {

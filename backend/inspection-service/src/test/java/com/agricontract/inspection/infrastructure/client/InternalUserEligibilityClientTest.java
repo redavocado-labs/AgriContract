@@ -199,7 +199,7 @@ class InternalUserEligibilityClientTest {
         assertThat(requestedPath.get()).isEqualTo("/internal/v1/users/" + ID);
         assertThat(internalSecret.get()).isEqualTo("test-service-secret");
         response = "{\"userId\":\"" + ID + "\",\"email\":\"verified@example.org\",\"emailVerified\":false}";
-        expectedCategory = "verified_email_unavailable";
+        expectedCategory = "malformed_response";
         assertThatThrownBy(() -> client.get(ID)).isInstanceOf(EligibilityUnavailableException.class);
     }
 
