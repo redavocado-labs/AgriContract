@@ -1,5 +1,6 @@
 package com.agricontract.product.domain.model;
 
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.ForestBaselineAssessment;
 import com.agricontract.product.domain.model.vo.ForestClass;
 import com.agricontract.product.domain.model.vo.ForestOverlap;
@@ -155,7 +156,7 @@ class PlotRegistryEntryTest {
         assertThat(entry.getGeoRiskLevel()).isEqualTo(GeoRiskLevel.HIGH_RISK);
         // a risk signal, not a rejection
         assertThat(entry.canBackListing()).isTrue();
-        assertThat(check).isEqualTo(new GeoRiskCheck(new RegistryEntryId("plot-1"), polygon().geometryHash(),
+        assertThat(check).isEqualTo(new GeoRiskCheck(new RegistryEntryId("plot-1"), PlotShape.of(polygon()),
                 "natural-forests-2020-v1", GeoRiskLevel.HIGH_RISK, List.of("amb-1", "nf-2"), T1));
     }
 

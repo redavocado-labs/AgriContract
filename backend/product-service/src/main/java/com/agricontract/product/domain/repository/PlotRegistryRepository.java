@@ -12,6 +12,7 @@ import java.util.Optional;
 
 public interface PlotRegistryRepository {
 
+    /** The seller's live plot with this household label; a deleted plot no longer holds its label (D113). */
     Optional<PlotRegistryEntry> findBySellerIdAndHouseholdLabel(String sellerId, String householdLabel);
 
     List<PlotRegistryEntry> findAllById(Collection<RegistryEntryId> registryEntryIds);
@@ -51,9 +52,9 @@ public interface PlotRegistryRepository {
     void markGeoCheckAttempted(Collection<RegistryEntryId> registryEntryIds, Instant attemptedAt);
 
     /**
-     * Stores a geo check result and its audit record together. Conditional on the entry still being PENDING with the
-     * geometry that was checked, so a result that lost the race with the timeout, a re-import or another instance is
-     * dropped and leaves no audit record.
+     * Stores a geo check result and its audit record together. Conditional on the entry still being live and PENDING
+     * with the shape that was checked (D113: the hash, and the declared area of a POINT), so a result that lost the
+     * race with the timeout, an edit, a delete or another instance is dropped and leaves no audit record.
      *
      * @return whether the result was applied
      */

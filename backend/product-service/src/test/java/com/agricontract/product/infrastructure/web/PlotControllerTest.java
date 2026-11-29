@@ -1,5 +1,6 @@
 package com.agricontract.product.infrastructure.web;
 
+import com.agricontract.product.common.exception.NoPlacemarkImportedException;
 import com.agricontract.product.application.dto.AddPlotRequest;
 import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotRegistryItem;
@@ -96,7 +97,7 @@ class PlotControllerTest {
 
     @Test
     void manualPin_new_is201_ownerFromPrincipal() throws Exception {
-        when(addPlotManuallyUseCase.execute(any(), any())).thenReturn(plot());
+        when(addPlotManuallyUseCase.execute(any(), any(), any())).thenReturn(plot());
 
         mockMvc.perform(asSeller(post("/api/v1/plots")).contentType(MediaType.APPLICATION_JSON).content(PIN))
                 .andExpect(status().isCreated())
@@ -105,14 +106,14 @@ class PlotControllerTest {
                 .andExpect(jsonPath("$.geoVerificationStatus").value("PENDING"));
 
         ArgumentCaptor<AddPlotRequest> request = ArgumentCaptor.forClass(AddPlotRequest.class);
-        verify(addPlotManuallyUseCase).execute(eq("seller-1"), request.capture());
+        verify(addPlotManuallyUseCase).execute(eq("seller-1"), eq("key-1"), request.capture());
         assertThat(request.getValue().declaredProvince()).isEqualTo(Province.DAK_LAK);
         assertThat(request.getValue().accuracyMeters()).isEqualByComparingTo("8.5");
     }
 
     @Test
     void manualPin_householdTheSellerAlreadyHas_is409PlotLabelExists() throws Exception {
-        when(addPlotManuallyUseCase.execute(any(), any())).thenThrow(new PlotLabelExistsException("Ho A"));
+        when(addPlotManuallyUseCase.execute(any(), any(), any())).thenThrow(new PlotLabelExistsException("Ho A"));
 
         mockMvc.perform(asSeller(post("/api/v1/plots")).contentType(MediaType.APPLICATION_JSON).content(PIN))
                 .andExpect(status().isConflict())
@@ -141,7 +142,7 @@ class PlotControllerTest {
 
     @Test
     void geometryRejectedByTheDomain_is400() throws Exception {
-        when(addPlotManuallyUseCase.execute(any(), any()))
+        when(addPlotManuallyUseCase.execute(any(), any(), any()))
                 .thenThrow(new IllegalArgumentException("Coordinate is outside Viet Nam"));
 
         mockMvc.perform(asSeller(post("/api/v1/plots")).contentType(MediaType.APPLICATION_JSON).content(PIN))
@@ -191,31 +192,27 @@ class PlotControllerTest {
 
     @Test
     void kml_newHouseholds_is201_withRejectedPlacemarksListed() throws Exception {
-        when(importPlotsFromKmlUseCase.execute(eq("seller-1"), any(), eq(Province.GIA_LAI))).thenReturn(
-                new PlotImportResult(List.of(plot()), List.of(),
+        when(importPlotsFromKmlUseCase.execute(eq("seller-1"), any(), any(), eq(Province.GIA_LAI))).thenReturn(
+                new PlotImportResult(List.of(plot()),
                         List.of(new PlotImportResult.Rejection("Ho X", "Invalid polygon: Self-intersection"))));
 
         mockMvc.perform(asSeller(post("/api/v1/plots")).param("declaredProvince", "GIA_LAI")
                         .contentType(PlotController.KML).content(KML_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.created[0].registryEntryId").value("plot-1"))
+                .andExpect(jsonPath("$.updated").doesNotExist())
                 .andExpect(jsonPath("$.rejected[0].placemark").value("Ho X"));
 
         ArgumentCaptor<byte[]> body = ArgumentCaptor.forClass(byte[].class);
-        verify(importPlotsFromKmlUseCase).execute(eq("seller-1"), body.capture(), eq(Province.GIA_LAI));
+        verify(importPlotsFromKmlUseCase).execute(eq("seller-1"), eq("key-1"), body.capture(), eq(Province.GIA_LAI));
         assertThat(new String(body.getValue(), StandardCharsets.UTF_8)).isEqualTo(KML_BODY);
     }
 
     @Test
-    void kml_onlyUpdates_is200_andNothingStored_is400() throws Exception {
-        when(importPlotsFromKmlUseCase.execute(any(), any(), any()))
-                .thenReturn(new PlotImportResult(List.of(), List.of(plot()), List.of()))
-                .thenReturn(new PlotImportResult(List.of(), List.of(),
-                        List.of(new PlotImportResult.Rejection("Ho X", "bad"))));
+    void kml_nothingRegistered_is400NoPlacemarkImported() throws Exception {
+        when(importPlotsFromKmlUseCase.execute(any(), any(), any(), any()))
+                .thenThrow(new NoPlacemarkImportedException("Ho X: bad"));
 
-        mockMvc.perform(asSeller(post("/api/v1/plots")).param("declaredProvince", "DAK_LAK")
-                        .contentType(PlotController.KML).content(KML_BODY))
-                .andExpect(status().isOk());
         mockMvc.perform(asSeller(post("/api/v1/plots")).param("declaredProvince", "DAK_LAK")
                         .contentType(PlotController.KML).content(KML_BODY))
                 .andExpect(status().isBadRequest())
@@ -266,7 +263,8 @@ class PlotControllerTest {
                 Instant.parse("2026-10-24T03:00:00Z"));
         // the polygon had a review the Operator asked evidence for; the point never had one
         PlotReview review = PlotReview.open(new PlotReviewId("0d9c8b7a-6f5e-4d3c-8b2a-1f0e9d8c7b6a"),
-                polygon.getRegistryEntryId(), PlotReviewFindings.forestRisk(), Instant.parse("2026-10-25T05:00:00Z"));
+                polygon.getRegistryEntryId(), polygon.shape(), PlotReviewFindings.forestRisk(),
+                Instant.parse("2026-10-25T05:00:00Z"));
         review.decide(PlotReviewDecisionType.REQUEST_EVIDENCE, "Please upload the extract",
                 "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", Instant.parse("2026-10-26T05:00:00Z"));
         return new PlotRegistryPage(List.of(PlotRegistryItem.from(polygon, review), PlotRegistryItem.from(point, null)),
@@ -333,7 +331,7 @@ class PlotControllerTest {
 
     @Test
     void updatePlot_pin_is200PlotRegistryItem_ownerFromPrincipal_labelOptional() throws Exception {
-        when(updatePlotUseCase.withPin(any(), any(), any())).thenReturn(item());
+        when(updatePlotUseCase.withPin(any(), any(), any(), any())).thenReturn(item());
 
         String body = mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID))
                         .contentType(MediaType.APPLICATION_JSON).content(PIN.replace("\"householdLabel\":\"Ho A\",", "")))
@@ -343,21 +341,21 @@ class PlotControllerTest {
 
         FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotRegistryItem", objectMapper.readTree(body));
         ArgumentCaptor<UpdatePlotPinRequest> request = ArgumentCaptor.forClass(UpdatePlotPinRequest.class);
-        verify(updatePlotUseCase).withPin(eq("seller-1"), eq(PLOT_ID), request.capture());
+        verify(updatePlotUseCase).withPin(eq("seller-1"), eq(PLOT_ID), eq("key-1"), request.capture());
         assertThat(request.getValue().householdLabel()).isNull();
         assertThat(request.getValue().areaHectares()).isEqualByComparingTo("1.5");
     }
 
     @Test
     void updatePlot_kml_passesTheFileAndProvince() throws Exception {
-        when(updatePlotUseCase.withKml(any(), any(), any(), any())).thenReturn(item());
+        when(updatePlotUseCase.withKml(any(), any(), any(), any(), any())).thenReturn(item());
 
         mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID)).param("declaredProvince", "GIA_LAI")
                         .contentType(PlotController.KML).content(KML_BODY))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<byte[]> body = ArgumentCaptor.forClass(byte[].class);
-        verify(updatePlotUseCase).withKml(eq("seller-1"), eq(PLOT_ID), body.capture(), eq(Province.GIA_LAI));
+        verify(updatePlotUseCase).withKml(eq("seller-1"), eq(PLOT_ID), eq("key-1"), body.capture(), eq(Province.GIA_LAI));
         assertThat(new String(body.getValue(), StandardCharsets.UTF_8)).isEqualTo(KML_BODY);
     }
 
@@ -374,7 +372,7 @@ class PlotControllerTest {
 
     @Test
     void updatePlot_errors_mapToTheContractCodes() throws Exception {
-        when(updatePlotUseCase.withPin(any(), any(), any()))
+        when(updatePlotUseCase.withPin(any(), any(), any(), any()))
                 .thenThrow(new PlotNotFoundException(PLOT_ID))
                 .thenThrow(new PlotUnderReviewException(PLOT_ID))
                 .thenThrow(new IllegalArgumentException("the household label cannot be changed"));

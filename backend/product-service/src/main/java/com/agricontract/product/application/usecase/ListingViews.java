@@ -6,9 +6,11 @@ import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.ListingPlot;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
+import com.agricontract.product.domain.repository.PlotReviewRepository.PlotOnShape;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -40,13 +42,20 @@ class ListingViews {
         Map<RegistryEntryId, PlotRegistryEntry> live = ids.isEmpty() ? Map.of()
                 : plotRegistryRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(PlotRegistryEntry::getRegistryEntryId, Function.identity()));
-        Map<RegistryEntryId, PlotReview> reviews = ids.isEmpty() ? Map.of() : plotReviewRepository.findLatestFor(ids);
+        // D113: the review opened on the shape this listing copied, not on the plot's shape now
+        Map<PlotOnShape, PlotReview> reviews = ids.isEmpty() ? Map.of() : plotReviewRepository.findLatestOn(
+                listings.stream().flatMap(l -> l.getPlots().stream()).map(ListingViews::copiedShape)
+                        .collect(Collectors.toSet()));
         return listings.stream().map(listing -> ListingResponse.from(listing, listing.getPlots().stream()
                         .map(p -> ListingPlotSummary.of(p, live.get(p.sourceRegistryEntryId()),
-                                reviews.get(p.sourceRegistryEntryId())))
+                                reviews.get(copiedShape(p))))
                         .sorted(Comparator.comparing(ListingPlotSummary::householdLabel)
                                 .thenComparing(ListingPlotSummary::registryEntryId))
                         .toList()))
                 .toList();
+    }
+
+    private static PlotOnShape copiedShape(ListingPlot copy) {
+        return new PlotOnShape(copy.sourceRegistryEntryId(), PlotShape.of(copy.geometry()));
     }
 }

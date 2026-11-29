@@ -13,7 +13,6 @@ import com.agricontract.product.application.usecase.ImportPlotsFromKmlUseCase;
 import com.agricontract.product.application.usecase.ListMyPlotsUseCase;
 import com.agricontract.product.application.usecase.UpdatePlotUseCase;
 import com.agricontract.product.domain.model.vo.Province;
-import com.agricontract.web.error.ApiException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.stream.Collectors;
 
 /**
  * registerPlot (supplementary contract): one path, two inputs told apart by Content-Type —
@@ -61,7 +59,7 @@ public class PlotController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @RequestBody @Valid AddPlotRequest request,
             @AuthenticationPrincipal String sellerId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(addPlotManuallyUseCase.execute(sellerId, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(addPlotManuallyUseCase.execute(sellerId, idempotencyKey, request));
     }
 
     /** updatePlot with a manual pin (D111): the household label, when sent, must be the plot's own (D113). */
@@ -71,7 +69,7 @@ public class PlotController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @RequestBody @Valid UpdatePlotPinRequest request,
             @AuthenticationPrincipal String sellerId) {
-        return ResponseEntity.ok(updatePlotUseCase.withPin(sellerId, registryEntryId, request));
+        return ResponseEntity.ok(updatePlotUseCase.withPin(sellerId, registryEntryId, idempotencyKey, request));
     }
 
     /** updatePlot with a KML of exactly one placemark, named like the plot's household (D111/D113). */
@@ -82,8 +80,8 @@ public class PlotController {
             @RequestParam Province declaredProvince,
             InputStream body,
             @AuthenticationPrincipal String sellerId) throws IOException {
-        return ResponseEntity.ok(updatePlotUseCase.withKml(sellerId, registryEntryId, readLimited(body),
-                declaredProvince));
+        return ResponseEntity.ok(updatePlotUseCase.withKml(sellerId, registryEntryId, idempotencyKey,
+                readLimited(body), declaredProvince));
     }
 
     /** deletePlot (D113): 204; a repeat answers 404, which the client treats as done. */
@@ -95,8 +93,8 @@ public class PlotController {
     }
 
     /**
-     * 201 when at least one household is new, 200 when every stored placemark updated an existing entry,
-     * 400 when no placemark could be stored. Rejected placemarks are always listed by name.
+     * 201 when at least one placemark was registered, 400 NO_PLACEMARK_IMPORTED when none could be (D111/D113).
+     * Rejected placemarks are always listed by name.
      */
     @PostMapping(consumes = {KML, MediaType.APPLICATION_XML_VALUE})
     public ResponseEntity<PlotImportResult> importKml(
@@ -104,20 +102,8 @@ public class PlotController {
             @RequestParam Province declaredProvince,
             InputStream body,
             @AuthenticationPrincipal String sellerId) throws IOException {
-        PlotImportResult result = importPlotsFromKmlUseCase.execute(sellerId, readLimited(body), declaredProvince);
-        if (result.created().isEmpty() && result.updated().isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "NO_PLACEMARK_IMPORTED", rejectionMessage(result));
-        }
-        return ResponseEntity.status(result.created().isEmpty() ? HttpStatus.OK : HttpStatus.CREATED).body(result);
-    }
-
-    // An error is an ErrorEnvelope (D32), so the per-placemark reasons travel in its message.
-    private static String rejectionMessage(PlotImportResult result) {
-        String reasons = result.rejected().stream()
-                .map(r -> r.placemark() + ": " + r.reason())
-                .collect(Collectors.joining("; "));
-        return reasons.isEmpty() ? "No placemark could be imported"
-                : "No placemark could be imported. " + reasons;
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(importPlotsFromKmlUseCase.execute(sellerId, idempotencyKey, readLimited(body), declaredProvince));
     }
 
     // read at most MAX_KML_BYTES + 1 so an oversized upload is refused without buffering all of it

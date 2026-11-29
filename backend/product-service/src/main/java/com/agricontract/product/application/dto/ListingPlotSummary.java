@@ -30,7 +30,7 @@ public record ListingPlotSummary(
 
     /**
      * @param live   the registry entry now; null only if it is missing, then the copy's labels are shown
-     * @param review the plot's latest review, null when it never had one
+     * @param review the latest review opened on the shape this listing copied (D113), null when it never had one
      */
     public static ListingPlotSummary of(ListingPlot copy, PlotRegistryEntry live, PlotReview review) {
         return new ListingPlotSummary(

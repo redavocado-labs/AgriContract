@@ -4,5 +4,5 @@ import com.agricontract.product.application.dto.AddPlotRequest;
 import com.agricontract.product.application.dto.PlotResponse;
 
 public interface AddPlotManuallyUseCase {
-    PlotResponse execute(String sellerId, AddPlotRequest request);
+    PlotResponse execute(String sellerId, String idempotencyKey, AddPlotRequest request);
 }

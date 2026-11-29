@@ -6,6 +6,7 @@ import com.agricontract.product.domain.model.vo.PlotOverlap;
 import com.agricontract.product.domain.model.vo.PlotReviewDecision;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
@@ -28,6 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Repository
@@ -87,6 +89,8 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
                 .orElseGet(() -> PlotReviewJpaEntity.builder()
                         .reviewId(review.getReviewId().value())
                         .registryEntryId(review.getRegistryEntryId().value())
+                        .geometryHash(review.getShape().geometryHash())
+                        .areaHectares(review.getShape().pointAreaHectares())
                         .openedAt(toUtc(review.getOpenedAt()))
                         .build());
         entity.setStatus(review.getStatus());
@@ -131,28 +135,38 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<RegistryEntryId, PlotReview> findLatestFor(Collection<RegistryEntryId> registryEntryIds) {
-        if (registryEntryIds.isEmpty()) {
+    public Map<PlotOnShape, PlotReview> findLatestOn(Collection<PlotOnShape> shapes) {
+        if (shapes.isEmpty()) {
             return Map.of();
         }
+        Set<PlotOnShape> wanted = new HashSet<>(shapes);
         List<PlotReviewJpaEntity> rows = reviewJpaRepository.findByRegistryEntryIdIn(
-                registryEntryIds.stream().map(RegistryEntryId::value).distinct().toList());
+                shapes.stream().map(s -> s.registryEntryId().value()).distinct().toList());
         // the open review wins, then the most recently opened one
         Comparator<PlotReviewJpaEntity> latestFirst = Comparator
                 .comparing((PlotReviewJpaEntity r) -> !OPEN.contains(r.getStatus()))
                 .thenComparing(PlotReviewJpaEntity::getOpenedAt, Comparator.reverseOrder())
                 .thenComparing(PlotReviewJpaEntity::getReviewId);
-        Map<String, PlotReviewJpaEntity> latest = new HashMap<>();
-        rows.stream().sorted(latestFirst).forEach(r -> latest.putIfAbsent(r.getRegistryEntryId(), r));
+        Map<PlotOnShape, PlotReviewJpaEntity> latest = new HashMap<>();
+        rows.stream().sorted(latestFirst).forEach(r -> {
+            PlotOnShape key = new PlotOnShape(new RegistryEntryId(r.getRegistryEntryId()), shapeOf(r));
+            if (wanted.contains(key)) {
+                latest.putIfAbsent(key, r);
+            }
+        });
         if (latest.isEmpty()) {
             return Map.of();
         }
         Map<String, List<PlotReviewDecision>> decisions = decisionsOf(
                 latest.values().stream().map(PlotReviewJpaEntity::getReviewId).toList());
-        Map<RegistryEntryId, PlotReview> result = new HashMap<>();
-        latest.forEach((entryId, row) -> result.put(new RegistryEntryId(entryId),
+        Map<PlotOnShape, PlotReview> result = new HashMap<>();
+        latest.forEach((key, row) -> result.put(key,
                 toDomain(row, decisions.getOrDefault(row.getReviewId(), List.of()))));
         return result;
+    }
+
+    private static PlotShape shapeOf(PlotReviewJpaEntity entity) {
+        return new PlotShape(entity.getGeometryHash(), entity.getAreaHectares());
     }
 
     private PlotReview toDomain(PlotReviewJpaEntity entity) {
@@ -165,6 +179,7 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
                 new PlotReviewId(entity.getReviewId()),
                 new RegistryEntryId(entity.getRegistryEntryId()),
                 entity.getStatus(),
+                shapeOf(entity),
                 entity.getReasons(),
                 entity.getOverlaps().stream()
                         .map(o -> new PlotOverlap(new RegistryEntryId(o.getOtherRegistryEntryId()),

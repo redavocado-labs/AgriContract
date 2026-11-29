@@ -28,7 +28,8 @@ import java.util.Optional;
 @Repository
 @RequiredArgsConstructor
 public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
-    private static final String SELLER_HOUSEHOLD_KEY = "uk_plot_registry_seller_household";
+    // V12 (D113): over live plots only, so a deleted plot frees its label
+    private static final String SELLER_HOUSEHOLD_KEY = "uk_plot_registry_seller_active_household";
 
     private final PlotRegistryMapper plotRegistryMapper;
     private final PlotRegistryEntryJpaRepository plotRegistryEntryJpaRepository;
@@ -36,7 +37,8 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
 
     @Override
     public Optional<PlotRegistryEntry> findBySellerIdAndHouseholdLabel(String sellerId, String householdLabel) {
-        return plotRegistryEntryJpaRepository.findBySellerIdAndHouseholdLabel(sellerId, householdLabel)
+        return plotRegistryEntryJpaRepository.findBySellerIdAndHouseholdLabelAndDeletedAtIsNull(sellerId,
+                        householdLabel)
                 .map(plotRegistryMapper::toDomain);
     }
 
@@ -122,7 +124,7 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
     @Transactional
     public boolean recordGeoCheck(GeoRiskCheck check) {
         int applied = plotRegistryEntryJpaRepository.applyGeoRisk(check.registryEntryId().value(),
-                check.geometryHash(), GeoVerificationStatus.PENDING, GeoVerificationStatus.CHECKED, check.riskLevel());
+                check.geometryHash(), check.shape().pointAreaHectares(), GeoVerificationStatus.PENDING, GeoVerificationStatus.CHECKED, check.riskLevel());
         if (applied == 0) {
             return false;
         }

@@ -1,5 +1,9 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.domain.repository.PlotReviewRepository.PlotOnShape;
+import com.agricontract.product.domain.model.vo.PlotShape;
+import com.agricontract.product.domain.model.PlotRegistryEntry;
+import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.application.dto.DecidePlotReviewRequest;
 import com.agricontract.product.application.dto.PlotReviewDetail;
 import com.agricontract.product.application.dto.PlotReviewPage;
@@ -106,6 +110,7 @@ class PlotReviewIntegrationTest {
     @Autowired private DecidePlotReviewUseCase decide;
     @Autowired private PlotReviewRepository reviews;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private TransactionRunner transactionRunner;
     @Autowired private ObjectMapper objectMapper;
 
     private static String squareWkt(double lng, double lat, double side) {
@@ -118,9 +123,12 @@ class PlotReviewIntegrationTest {
                 new double[]{lng + side, lat + side}, new double[]{lng, lat + side}, new double[]{lng, lat}), List.of());
     }
 
+    // a committed registration followed by its overlap check, as registerPlot does
     private String register(String seller, String label, PlotGeometry geometry) {
-        return registrar.register(seller, label, geometry, PlotSource.KML_IMPORT, null, Province.DAK_LAK)
-                .registryEntryId();
+        PlotRegistryEntry entry = transactionRunner.inTransaction(() -> registrar.create(seller, label, geometry,
+                PlotSource.KML_IMPORT, null, Province.DAK_LAK));
+        registrar.checkOverlaps(entry);
+        return entry.getRegistryEntryId().value();
     }
 
     private PlotReviewDetail onlyOpenReview() {
@@ -280,7 +288,8 @@ class PlotReviewIntegrationTest {
         String mine = register(SELLER, "Ho A", square(108.005, 12.60, 0.01));
 
         assertThatThrownBy(() -> jdbcTemplate.update("INSERT INTO plot_review (review_id, registry_entry_id, status, "
-                + "opened_at) VALUES (?, ?, 'OPEN', UTC_TIMESTAMP(6))", UUID.randomUUID().toString(), mine))
+                + "geometry_hash, opened_at) VALUES (?, ?, 'OPEN', ?, UTC_TIMESTAMP(6))", UUID.randomUUID().toString(),
+                mine, "a".repeat(64)))
                 .hasMessageContaining("uk_plot_review_open_entry");
         assertThat(new BigDecimal(count("plot_review"))).isEqualByComparingTo("1");
     }
@@ -290,14 +299,16 @@ class PlotReviewIntegrationTest {
         register(OTHER_SELLER, "Ho B", square(108.00, 12.60, 0.01));
         String mine = register(SELLER, "Ho A", square(108.005, 12.60, 0.01));
         RegistryEntryId plot = new RegistryEntryId(mine);
+        PlotOnShape current = new PlotOnShape(plot, PlotShape.of(square(108.005, 12.60, 0.01)));
         String first = onlyOpenReview().reviewId();
         decide.execute(first, OPERATOR, "k-1", new DecidePlotReviewRequest(PlotReviewDecisionType.ACCEPT, "ok"));
 
-        assertThat(reviews.findLatestFor(List.of(plot)).get(plot).getStatus()).isEqualTo(PlotReviewStatus.ACCEPTED);
+        assertThat(reviews.findLatestOn(List.of(current)).get(current).getStatus())
+                .isEqualTo(PlotReviewStatus.ACCEPTED);
 
         raiser.raise(plot, PlotReviewFindings.forestRisk());
 
-        assertThat(reviews.findLatestFor(List.of(plot)).get(plot).getStatus()).isEqualTo(PlotReviewStatus.OPEN);
+        assertThat(reviews.findLatestOn(List.of(current)).get(current).getStatus()).isEqualTo(PlotReviewStatus.OPEN);
         assertThat(count("plot_review")).isEqualTo(2);
     }
 }

@@ -1,6 +1,7 @@
 package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.port.TransactionRunner;
+import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
@@ -35,15 +36,23 @@ class PlotReviewRaiser {
             return;
         }
         transactionRunner.inTransaction(() -> {
-            plotRegistryRepository.lockForReview(registryEntryId);
+            PlotRegistryEntry plot = plotRegistryRepository.lockById(registryEntryId)
+                    .orElseThrow(() -> new IllegalStateException("Plot " + registryEntryId.value() + " not found"));
+            if (plot.isDeleted()) {
+                // deleted after its check started: a deleted plot is no longer compared or reviewed (D113)
+                log.info("event=plot_review_skipped_deleted plotId={} reasons={}", registryEntryId.value(),
+                        findings.reasons());
+                return;
+            }
             Optional<PlotReview> open = plotReviewRepository.findOpenFor(registryEntryId);
             PlotReview review;
             if (open.isPresent()) {
                 review = open.get();
                 review.addFindings(findings);
             } else {
-                review = PlotReview.open(new PlotReviewId(UUID.randomUUID().toString()), registryEntryId, findings,
-                        clock.instant());
+                // on the plot's shape now; it cannot change while the review is open (D111/D113)
+                review = PlotReview.open(new PlotReviewId(UUID.randomUUID().toString()), registryEntryId,
+                        plot.shape(), findings, clock.instant());
             }
             plotReviewRepository.save(review);
             log.info("event=plot_review_raised reviewId={} plotId={} reasons={} new={}", review.getReviewId().value(),

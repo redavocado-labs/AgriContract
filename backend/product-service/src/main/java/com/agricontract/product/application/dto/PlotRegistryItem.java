@@ -27,7 +27,7 @@ public record PlotRegistryItem(
         GeoVerificationStatus geoVerificationStatus,
         GeoRiskLevel geoRiskLevel,
         Instant importedAt,
-        // UC12: the plot's latest review; null when it never had one
+        // UC12: the latest review opened on the plot's current shape (D113); null when that shape never had one
         PlotReviewSummary review
 ) {
     public static PlotRegistryItem from(PlotRegistryEntry entry, PlotReview review) {

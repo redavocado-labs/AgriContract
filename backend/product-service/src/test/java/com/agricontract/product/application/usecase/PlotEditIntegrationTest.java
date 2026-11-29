@@ -1,31 +1,49 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.application.dto.AddPlotRequest;
+import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotRegistryItem;
+import com.agricontract.product.application.dto.PlotResponse;
 import com.agricontract.product.application.dto.UpdatePlotPinRequest;
+import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.application.port.UserContactPort;
+import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
+import com.agricontract.product.common.exception.NoPlacemarkImportedException;
 import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.common.exception.PlotNotFoundException;
 import com.agricontract.product.common.exception.PlotUnderReviewException;
+import com.agricontract.product.domain.model.PlotRegistryEntry;
+import com.agricontract.product.domain.model.PlotReview;
+import com.agricontract.product.domain.model.vo.ForestBaselineAssessment;
+import com.agricontract.product.domain.model.vo.GeoRiskCheck;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
+import com.agricontract.product.domain.model.vo.PlotReviewDecisionType;
 import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.model.vo.PlotReviewReason;
+import com.agricontract.product.domain.model.vo.PlotReviewStatus;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
+import com.agricontract.product.domain.repository.PlotReviewRepository.PlotOnShape;
 import com.agricontract.product.domain.service.PlotGeometries;
 import com.agricontract.product.infrastructure.config.ClockConfig;
+import com.agricontract.product.infrastructure.config.JacksonJsonCodec;
 import com.agricontract.product.infrastructure.config.PlotReviewConfig;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.PlotWriteKeyRepositoryImpl;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -41,6 +59,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,15 +70,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Registering, editing and deleting a plot on real MySQL (design §2.3c, D111/D113): registering never updates, an
- * edit reruns the checks of a new plot, an open review blocks edit and delete, and a deleted plot leaves "My plots"
- * and the overlap comparison.
+ * edit reruns the checks of a new plot, an open review blocks edit and delete, a deleted plot leaves "My plots" and
+ * the overlap comparison and frees its label, a repeated request gets its first answer, and a review decision stays
+ * with the shape it was made on.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PlotRegistryRepositoryImpl.class, PlotReviewRepositoryImpl.class, PlotRegistryMapperImpl.class,
-        ClockConfig.class, PlotReviewConfig.class, SpringTransactionRunner.class, PlotRegistrar.class,
-        PlotReviewRaiser.class, ImportPlotsFromKmlUseCaseImpl.class, UpdatePlotUseCaseImpl.class,
-        DeletePlotUseCaseImpl.class, ListMyPlotsUseCaseImpl.class})
+@Import({PlotRegistryRepositoryImpl.class, PlotReviewRepositoryImpl.class, PlotWriteKeyRepositoryImpl.class,
+        PlotRegistryMapperImpl.class, ClockConfig.class, PlotReviewConfig.class, SpringTransactionRunner.class,
+        JacksonAutoConfiguration.class, JacksonJsonCodec.class, PlotWriteKeys.class, PlotRegistrar.class,
+        PlotReviewRaiser.class, AddPlotManuallyUseCaseImpl.class, ImportPlotsFromKmlUseCaseImpl.class,
+        UpdatePlotUseCaseImpl.class, DeletePlotUseCaseImpl.class, ListMyPlotsUseCaseImpl.class})
 @TestPropertySource(properties = "plot.review.min-overlap-percent=10")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)
@@ -75,16 +96,23 @@ class PlotEditIntegrationTest {
     @MockBean private UserContactPort userContactPort;
     @Autowired private PlotRegistrar registrar;
     @Autowired private PlotReviewRaiser raiser;
+    @Autowired private AddPlotManuallyUseCase addPin;
     @Autowired private ImportPlotsFromKmlUseCase importKml;
     @Autowired private UpdatePlotUseCase updatePlot;
     @Autowired private DeletePlotUseCase deletePlot;
     @Autowired private ListMyPlotsUseCase listMyPlots;
+    @Autowired private PlotRegistryRepository plots;
     @Autowired private PlotReviewRepository reviews;
+    @Autowired private TransactionRunner transactionRunner;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
         PlotFixtures.deletePlotsAndListings(jdbcTemplate);
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
     }
 
     private static PlotGeometry square(double lng, double lat, double side) {
@@ -111,9 +139,20 @@ class PlotEditIntegrationTest {
         return new UpdatePlotPinRequest(label, lat, lng, new BigDecimal(area), null, province);
     }
 
+    private static AddPlotRequest newPin(String label, double lng, double lat, String area) {
+        return new AddPlotRequest(label, lat, lng, new BigDecimal(area), null, Province.DAK_LAK);
+    }
+
+    // a committed registration followed by its overlap check, as registerPlot does
     private String register(String seller, String label, PlotGeometry geometry) {
-        return registrar.register(seller, label, geometry, PlotSource.KML_IMPORT, null, Province.DAK_LAK)
-                .registryEntryId();
+        PlotRegistryEntry entry = transactionRunner.inTransaction(() -> registrar.create(seller, label, geometry,
+                PlotSource.KML_IMPORT, null, Province.DAK_LAK));
+        registrar.checkOverlaps(entry);
+        return entry.getRegistryEntryId().value();
+    }
+
+    private PlotRegistryEntry load(String id) {
+        return plots.findAllById(List.of(new RegistryEntryId(id))).get(0);
     }
 
     private Map<String, Object> row(String id) {
@@ -133,6 +172,26 @@ class PlotEditIntegrationTest {
                 + "AND status IN ('OPEN', 'NEEDS_EVIDENCE')", Integer.class, id);
     }
 
+    private int plotsOf(String seller) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM plot_registry_entry WHERE seller_id = ?",
+                Integer.class, seller);
+    }
+
+    private int writeKeys() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM plot_write_key", Integer.class);
+    }
+
+    private void decide(String id, PlotReviewDecisionType decision) {
+        PlotReview review = reviews.findOpenFor(new RegistryEntryId(id)).orElseThrow();
+        review.decide(decision, "checked on site", "operator-1", Instant.now());
+        reviews.save(review);
+    }
+
+    private PlotRegistryItem myPlot(String id) {
+        return listMyPlots.execute(SELLER, PageQuery.of(0, 20)).content().stream()
+                .filter(p -> p.registryEntryId().equals(id)).findFirst().orElseThrow();
+    }
+
     // ---------- registerPlot never updates (D111) ----------
 
     @Test
@@ -140,8 +199,8 @@ class PlotEditIntegrationTest {
         String mine = register(SELLER, "Ho A", square(108.00, 12.60, 0.01));
         Map<String, Object> before = row(mine);
 
-        assertThatThrownBy(() -> registrar.register(SELLER, "Ho A", PlotFixtures.point(), PlotSource.MANUAL_PIN, null,
-                Province.LAM_DONG)).isInstanceOf(PlotLabelExistsException.class);
+        assertThatThrownBy(() -> addPin.execute(SELLER, key(), newPin("Ho A", 108.2, 12.6, "1")))
+                .isInstanceOf(PlotLabelExistsException.class);
 
         assertThat(row(mine)).isEqualTo(before);
         assertThat(register(OTHER_SELLER, "Ho A", square(109.00, 12.60, 0.01))).isNotEqualTo(mine);
@@ -151,16 +210,105 @@ class PlotEditIntegrationTest {
     void kmlWithAHouseholdTheSellerHas_rejectsThatPlacemark_andRegistersTheOthers() {
         register(SELLER, "Ho A", square(108.00, 12.60, 0.01));
 
-        var result = importKml.execute(SELLER, kml(squarePlacemark("Ho A", 108.02, 12.60, 0.01),
+        PlotImportResult result = importKml.execute(SELLER, key(), kml(squarePlacemark("Ho A", 108.02, 12.60, 0.01),
                 squarePlacemark("Ho B", 108.04, 12.60, 0.01)), Province.DAK_LAK);
 
-        assertThat(result.created()).extracting(p -> p.householdLabel()).containsExactly("Ho B");
-        assertThat(result.updated()).isEmpty();
+        assertThat(result.created()).extracting(PlotResponse::householdLabel).containsExactly("Ho B");
         assertThat(result.rejected()).singleElement().satisfies(r -> {
             assertThat(r.placemark()).isEqualTo("Ho A");
             assertThat(r.reason()).isEqualTo("PLOT_LABEL_EXISTS");
         });
         assertThat(listMyPlots.execute(SELLER, PageQuery.of(0, 20)).totalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void kmlWithNoPlacemarkRegistered_storesNothing_andLeavesTheKeyFree() {
+        register(SELLER, "Ho A", square(108.00, 12.60, 0.01));
+        String key = key();
+
+        assertThatThrownBy(() -> importKml.execute(SELLER, key, kml(squarePlacemark("Ho A", 108.02, 12.60, 0.01)),
+                Province.DAK_LAK)).isInstanceOf(NoPlacemarkImportedException.class);
+
+        assertThat(writeKeys()).isZero();
+        assertThat(importKml.execute(SELLER, key, kml(squarePlacemark("Ho B", 108.04, 12.60, 0.01)),
+                Province.DAK_LAK).created()).hasSize(1);
+    }
+
+    // ---------- Idempotency-Key (D113) ----------
+
+    @Test
+    void repeatedPin_getsTheFirstAnswer_neverPlotLabelExists() {
+        String key = key();
+        PlotResponse first = addPin.execute(SELLER, key, newPin("Ho A", 108.1, 12.6, "1.5"));
+
+        PlotResponse again = addPin.execute(SELLER, key, newPin("Ho A", 108.1, 12.6, "1.50"));
+
+        assertThat(again).isEqualTo(first);
+        assertThat(plotsOf(SELLER)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT response_status FROM plot_write_key", Integer.class))
+                .isEqualTo(201);
+    }
+
+    @Test
+    void repeatedKml_getsTheFirstAnswer_andRegistersNothingAgain() {
+        String key = key();
+        byte[] file = kml(squarePlacemark("Ho A", 108.00, 12.60, 0.01), squarePlacemark("Ho B", 108.04, 12.60, 0.01));
+        PlotImportResult first = importKml.execute(SELLER, key, file, Province.DAK_LAK);
+
+        PlotImportResult again = importKml.execute(SELLER, key, file, Province.DAK_LAK);
+
+        assertThat(again).isEqualTo(first);
+        assertThat(plotsOf(SELLER)).isEqualTo(2);
+    }
+
+    @Test
+    void sameKeyForAnotherBodyOperationOrPlot_is409_andChangesNothing() {
+        String key = key();
+        PlotResponse first = addPin.execute(SELLER, key, newPin("Ho A", 108.1, 12.6, "1.5"));
+        String other = register(SELLER, "Ho B", square(108.3, 12.6, 0.01));
+        Map<String, Object> before = fullRow(first.registryEntryId());
+
+        assertThatThrownBy(() -> addPin.execute(SELLER, key, newPin("Ho C", 108.1, 12.6, "1.5")))
+                .isInstanceOf(IdempotencyKeyReusedException.class);
+        assertThatThrownBy(() -> importKml.execute(SELLER, key, kml(squarePlacemark("Ho C", 108.5, 12.6, 0.01)),
+                Province.DAK_LAK)).isInstanceOf(IdempotencyKeyReusedException.class);
+        assertThatThrownBy(() -> updatePlot.withPin(SELLER, first.registryEntryId(), key,
+                pin(null, 108.1, 12.6, "2", Province.DAK_LAK))).isInstanceOf(IdempotencyKeyReusedException.class);
+        assertThatThrownBy(() -> updatePlot.withPin(SELLER, other, key, pin(null, 108.1, 12.6, "2", Province.DAK_LAK)))
+                .isInstanceOf(IdempotencyKeyReusedException.class);
+
+        assertThat(fullRow(first.registryEntryId())).isEqualTo(before);
+        assertThat(plotsOf(SELLER)).isEqualTo(2);
+        // the key space is the seller's own: another seller may use the same key
+        assertThat(addPin.execute(OTHER_SELLER, key, newPin("Ho C", 109.1, 12.6, "1.5"))).isNotNull();
+    }
+
+    @Test
+    void refusedRequest_leavesTheKeyFree() {
+        register(SELLER, "Ho A", square(108.00, 12.60, 0.01));
+        String key = key();
+
+        assertThatThrownBy(() -> addPin.execute(SELLER, key, newPin("Ho A", 108.2, 12.6, "1")))
+                .isInstanceOf(PlotLabelExistsException.class);
+
+        assertThat(addPin.execute(SELLER, key, newPin("Ho B", 108.2, 12.6, "1")).householdLabel()).isEqualTo("Ho B");
+    }
+
+    @Test
+    void repeatedUpdate_getsTheFirstAnswer_evenAfterThePlotChangedAgain() {
+        String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
+        String key = key();
+        PlotRegistryItem first = updatePlot.withPin(SELLER, mine, key, pin(null, 108.12, 12.61, "1.5",
+                Province.DAK_LAK));
+        updatePlot.withPin(SELLER, mine, key(), pin(null, 108.13, 12.61, "2", Province.GIA_LAI));
+
+        PlotRegistryItem again = updatePlot.withPin(SELLER, mine, key, pin(null, 108.12, 12.61, "1.5",
+                Province.DAK_LAK));
+
+        assertThat(again).isEqualTo(first);
+        assertThat(load(mine).getDeclaredProvince()).isEqualTo(Province.GIA_LAI);
+        assertThat(jdbcTemplate.queryForObject("SELECT response_status FROM plot_write_key WHERE idempotency_key = ?",
+                Integer.class, key)).isEqualTo(200);
     }
 
     // ---------- updatePlot (D111/D113) ----------
@@ -174,7 +322,7 @@ class PlotEditIntegrationTest {
         assertThat(openReviews(mine)).isZero();
 
         // moved onto half of the other seller's plot
-        PlotRegistryItem edited = updatePlot.withKml(SELLER, mine,
+        PlotRegistryItem edited = updatePlot.withKml(SELLER, mine, key(),
                 kml(squarePlacemark("Ho A", 108.005, 12.60, 0.01)), Province.DAK_LAK);
 
         assertThat(edited.geoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
@@ -184,15 +332,19 @@ class PlotEditIntegrationTest {
             assertThat(review.getReasons()).containsExactly(PlotReviewReason.OVERLAP);
             assertThat(review.getOverlaps()).singleElement()
                     .satisfies(o -> assertThat(o.otherRegistryEntryId().value()).isEqualTo(theirs));
+            // opened on the new shape
+            assertThat(review.isOn(load(mine).shape())).isTrue();
         });
-        assertThat(edited.review()).isNotNull();
+        // the overlap check runs after the commit, so the answer stored with the key does not carry it
+        assertThat(myPlot(mine).review()).isNotNull();
     }
 
     @Test
     void polygonToPin_isAllowed_andTheLabelMayBeLeftOut() {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
 
-        PlotRegistryItem edited = updatePlot.withPin(SELLER, mine, pin(null, 108.12, 12.61, "1.5", Province.DAK_LAK));
+        PlotRegistryItem edited = updatePlot.withPin(SELLER, mine, key(),
+                pin(null, 108.12, 12.61, "1.5", Province.DAK_LAK));
 
         assertThat(edited.geometryType().name()).isEqualTo("POINT");
         assertThat(edited.source()).isEqualTo(PlotSource.MANUAL_PIN);
@@ -206,13 +358,13 @@ class PlotEditIntegrationTest {
                 + "geo_risk_level = 'LOW_RISK' WHERE registry_entry_id = ?", mine);
         byte[] sameShape = kml(squarePlacemark("Ho A", 108.10, 12.60, 0.01));
 
-        PlotRegistryItem provinceOnly = updatePlot.withKml(SELLER, mine, sameShape, Province.LAM_DONG);
+        PlotRegistryItem provinceOnly = updatePlot.withKml(SELLER, mine, key(), sameShape, Province.LAM_DONG);
 
         assertThat(provinceOnly.declaredProvince()).isEqualTo(Province.LAM_DONG);
         assertThat(provinceOnly.geoVerificationStatus()).isEqualTo(GeoVerificationStatus.CHECKED);
         Map<String, Object> after = fullRow(mine);
 
-        PlotRegistryItem unchanged = updatePlot.withKml(SELLER, mine, sameShape, Province.LAM_DONG);
+        PlotRegistryItem unchanged = updatePlot.withKml(SELLER, mine, key(), sameShape, Province.LAM_DONG);
 
         assertThat(unchanged.declaredProvince()).isEqualTo(Province.LAM_DONG);
         assertThat(fullRow(mine)).isEqualTo(after);
@@ -224,12 +376,14 @@ class PlotEditIntegrationTest {
         raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
         Map<String, Object> before = row(mine);
 
-        assertThatThrownBy(() -> updatePlot.withKml(SELLER, mine, kml(squarePlacemark("Ho A", 108.2, 12.6, 0.01)),
-                Province.DAK_LAK)).isInstanceOf(PlotUnderReviewException.class);
-        assertThatThrownBy(() -> updatePlot.withPin(SELLER, mine, pin("Ho A", 108.12, 12.61, "1", Province.GIA_LAI)))
+        assertThatThrownBy(() -> updatePlot.withKml(SELLER, mine, key(),
+                kml(squarePlacemark("Ho A", 108.2, 12.6, 0.01)), Province.DAK_LAK))
                 .isInstanceOf(PlotUnderReviewException.class);
+        assertThatThrownBy(() -> updatePlot.withPin(SELLER, mine, key(),
+                pin("Ho A", 108.12, 12.61, "1", Province.GIA_LAI))).isInstanceOf(PlotUnderReviewException.class);
 
         assertThat(row(mine)).isEqualTo(before);
+        assertThat(writeKeys()).isZero();
     }
 
     @Test
@@ -237,9 +391,9 @@ class PlotEditIntegrationTest {
         String theirs = register(OTHER_SELLER, "Ho A", square(108.00, 12.60, 0.01));
         Map<String, Object> before = row(theirs);
 
-        assertThatThrownBy(() -> updatePlot.withPin(SELLER, theirs, pin(null, 108.12, 12.61, "1", Province.DAK_LAK)))
-                .isInstanceOf(PlotNotFoundException.class);
-        assertThatThrownBy(() -> updatePlot.withPin(SELLER, UUID.randomUUID().toString(),
+        assertThatThrownBy(() -> updatePlot.withPin(SELLER, theirs, key(),
+                pin(null, 108.12, 12.61, "1", Province.DAK_LAK))).isInstanceOf(PlotNotFoundException.class);
+        assertThatThrownBy(() -> updatePlot.withPin(SELLER, UUID.randomUUID().toString(), key(),
                 pin(null, 108.12, 12.61, "1", Province.DAK_LAK))).isInstanceOf(PlotNotFoundException.class);
         assertThatThrownBy(() -> deletePlot.execute(SELLER, theirs)).isInstanceOf(PlotNotFoundException.class);
 
@@ -251,15 +405,97 @@ class PlotEditIntegrationTest {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
         Map<String, Object> before = row(mine);
 
-        assertThatThrownBy(() -> updatePlot.withKml(SELLER, mine, kml(squarePlacemark("Ho A", 108.2, 12.6, 0.01),
-                squarePlacemark("Ho A", 108.3, 12.6, 0.01)), Province.DAK_LAK))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("exactly one placemark");
-        assertThatThrownBy(() -> updatePlot.withKml(SELLER, mine, kml(squarePlacemark("Ho B", 108.2, 12.6, 0.01)),
-                Province.DAK_LAK)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Ho A");
-        assertThatThrownBy(() -> updatePlot.withPin(SELLER, mine, pin("Ho B", 108.12, 12.61, "1", Province.DAK_LAK)))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> updatePlot.withKml(SELLER, mine, key(),
+                kml(squarePlacemark("Ho A", 108.2, 12.6, 0.01), squarePlacemark("Ho A", 108.3, 12.6, 0.01)),
+                Province.DAK_LAK)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("exactly one placemark");
+        assertThatThrownBy(() -> updatePlot.withKml(SELLER, mine, key(),
+                kml(squarePlacemark("Ho B", 108.2, 12.6, 0.01)), Province.DAK_LAK))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Ho A");
+        assertThatThrownBy(() -> updatePlot.withPin(SELLER, mine, key(),
+                pin("Ho B", 108.12, 12.61, "1", Province.DAK_LAK))).isInstanceOf(IllegalArgumentException.class);
 
         assertThat(row(mine)).isEqualTo(before);
+    }
+
+    // a forest result computed for the circle before an area-only edit belongs to another shape (D113)
+    @Test
+    void lateGeoResult_forThePinBeforeAnAreaOnlyEdit_isDiscarded() {
+        String mine = addPin.execute(SELLER, key(), newPin("Ho A", 108.1, 12.6, "1.5")).registryEntryId();
+        PlotRegistryEntry checkedBefore = load(mine);
+
+        updatePlot.withPin(SELLER, mine, key(), pin(null, 108.1, 12.6, "2.5", Province.DAK_LAK));
+        // same coordinates, so the same hash: only the area tells the shapes apart
+        assertThat(load(mine).getGeometry().geometryHash()).isEqualTo(checkedBefore.getGeometry().geometryHash());
+
+        GeoRiskCheck stale = checkedBefore.recordGeoCheck(new ForestBaselineAssessment("v1", List.of()),
+                Instant.now());
+        assertThat(plots.recordGeoCheck(stale)).isFalse();
+        assertThat(row(mine)).containsEntry("geo_verification_status", "PENDING");
+
+        GeoRiskCheck current = load(mine).recordGeoCheck(new ForestBaselineAssessment("v1", List.of()),
+                Instant.now());
+        assertThat(plots.recordGeoCheck(current)).isTrue();
+    }
+
+    // ---------- a review decision belongs to its shape (D113) ----------
+
+    @Test
+    void shapeEditAfterRiskConfirmed_hidesTheDecisionFromThePlot_butTheListingCopyKeepsIt() {
+        String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
+        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        decide(mine, PlotReviewDecisionType.CONFIRM_RISK);
+        PlotShape copied = load(mine).shape();
+        assertThat(myPlot(mine).review().status()).isEqualTo(PlotReviewStatus.RISK_CONFIRMED);
+
+        PlotRegistryItem edited = updatePlot.withKml(SELLER, mine, key(),
+                kml(squarePlacemark("Ho A", 108.30, 12.60, 0.01)), Province.DAK_LAK);
+
+        assertThat(edited.review()).isNull();
+        assertThat(myPlot(mine).review()).isNull();
+        // a listing that copied the old shape still shows the decision on that shape
+        PlotOnShape listingCopy = new PlotOnShape(new RegistryEntryId(mine), copied);
+        assertThat(reviews.findLatestOn(List.of(listingCopy)).get(listingCopy).getStatus())
+                .isEqualTo(PlotReviewStatus.RISK_CONFIRMED);
+    }
+
+    @Test
+    void provinceOnlyEdit_keepsTheDecision() {
+        String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
+        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        decide(mine, PlotReviewDecisionType.ACCEPT);
+
+        PlotRegistryItem edited = updatePlot.withKml(SELLER, mine, key(),
+                kml(squarePlacemark("Ho A", 108.10, 12.60, 0.01)), Province.LAM_DONG);
+
+        assertThat(edited.review().status()).isEqualTo(PlotReviewStatus.ACCEPTED);
+        assertThat(myPlot(mine).review().status()).isEqualTo(PlotReviewStatus.ACCEPTED);
+    }
+
+    @Test
+    void pinAreaOnlyEdit_isANewShape_forTheDecisionToo() {
+        String mine = addPin.execute(SELLER, key(), newPin("Ho A", 108.1, 12.6, "1.5")).registryEntryId();
+        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        decide(mine, PlotReviewDecisionType.CONFIRM_RISK);
+
+        PlotRegistryItem edited = updatePlot.withPin(SELLER, mine, key(), pin(null, 108.1, 12.6, "2.5",
+                Province.DAK_LAK));
+
+        assertThat(edited.review()).isNull();
+        assertThat(jdbcTemplate.queryForObject("SELECT area_hectares FROM plot_review WHERE registry_entry_id = ?",
+                BigDecimal.class, mine)).isEqualByComparingTo("1.5");
+    }
+
+    @Test
+    void polygonReview_storesNoArea() {
+        String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
+
+        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+
+        assertThat(jdbcTemplate.queryForMap("SELECT geometry_hash, area_hectares FROM plot_review "
+                + "WHERE registry_entry_id = ?", mine))
+                .containsEntry("geometry_hash", load(mine).getGeometry().geometryHash())
+                .containsEntry("area_hectares", null);
     }
 
     // ---------- deletePlot (D113) ----------
@@ -280,8 +516,26 @@ class PlotEditIntegrationTest {
         assertThat(openReviews(next)).isZero();
 
         assertThatThrownBy(() -> deletePlot.execute(SELLER, mine)).isInstanceOf(PlotNotFoundException.class);
-        assertThatThrownBy(() -> updatePlot.withPin(SELLER, mine, pin(null, 108.12, 12.61, "1", Province.DAK_LAK)))
-                .isInstanceOf(PlotNotFoundException.class);
+        assertThatThrownBy(() -> updatePlot.withPin(SELLER, mine, key(),
+                pin(null, 108.12, 12.61, "1", Province.DAK_LAK))).isInstanceOf(PlotNotFoundException.class);
+    }
+
+    @Test
+    void deletedPlot_freesItsLabel_evenTwice() {
+        String first = register(SELLER, "Ho A", square(108.00, 12.60, 0.01));
+        deletePlot.execute(SELLER, first);
+        String second = register(SELLER, "Ho A", square(108.00, 12.60, 0.01));
+        deletePlot.execute(SELLER, second);
+
+        String third = addPin.execute(SELLER, key(), newPin("Ho A", 108.1, 12.6, "1")).registryEntryId();
+
+        assertThat(List.of(first, second, third)).doesNotHaveDuplicates();
+        assertThat(plotsOf(SELLER)).isEqualTo(3);
+        assertThat(listMyPlots.execute(SELLER, PageQuery.of(0, 20)).content())
+                .extracting(PlotRegistryItem::registryEntryId).containsExactly(third);
+        // the label is still unique among live plots
+        assertThatThrownBy(() -> addPin.execute(SELLER, key(), newPin("Ho A", 108.2, 12.6, "1")))
+                .isInstanceOf(PlotLabelExistsException.class);
     }
 
     @Test
@@ -292,5 +546,15 @@ class PlotEditIntegrationTest {
         assertThatThrownBy(() -> deletePlot.execute(SELLER, mine)).isInstanceOf(PlotUnderReviewException.class);
 
         assertThat(row(mine).get("deleted_at")).isNull();
+    }
+
+    @Test
+    void aFindingForADeletedPlot_opensNoReview() {
+        String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
+        deletePlot.execute(SELLER, mine);
+
+        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+
+        assertThat(openReviews(mine)).isZero();
     }
 }

@@ -1,6 +1,5 @@
 package com.agricontract.product.application.usecase;
 
-import com.agricontract.product.application.dto.PlotResponse;
 import com.agricontract.product.common.exception.DuplicatePlotHouseholdException;
 import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
@@ -63,13 +62,15 @@ class PlotRegistrarTest {
         when(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho A")).thenReturn(Optional.empty());
         when(plotRegistryRepository.create(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        PlotResponse plot = registrar.register("seller-1", " Ho A ", PlotFixtures.point(), PlotSource.MANUAL_PIN,
+        PlotRegistryEntry plot = registrar.create("seller-1", " Ho A ", PlotFixtures.point(), PlotSource.MANUAL_PIN,
                 null, Province.DAK_LAK);
 
-        assertThat(plot.householdLabel()).isEqualTo("Ho A");
-        assertThat(plot.geoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
-        assertThat(plot.importedAt()).isEqualTo(NOW);
+        assertThat(plot.getHouseholdLabel()).isEqualTo("Ho A");
+        assertThat(plot.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
+        assertThat(plot.getImportedAt()).isEqualTo(NOW);
         verify(plotRegistryRepository, never()).update(any());
+        // compared with other sellers' plots only after the commit (checkOverlaps)
+        verifyNoInteractions(reviewRaiser);
     }
 
     @Test
@@ -78,7 +79,7 @@ class PlotRegistrarTest {
         when(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Hộ Lê Văn A"))
                 .thenReturn(Optional.of(existing()));
 
-        assertThatThrownBy(() -> registrar.register("seller-1", nfd, PlotFixtures.point(), PlotSource.KML_IMPORT,
+        assertThatThrownBy(() -> registrar.create("seller-1", nfd, PlotFixtures.point(), PlotSource.KML_IMPORT,
                 null, Province.LAM_DONG))
                 .isInstanceOf(PlotLabelExistsException.class)
                 .hasFieldOrPropertyWithValue("code", "PLOT_LABEL_EXISTS");
@@ -88,14 +89,14 @@ class PlotRegistrarTest {
     }
 
     @Test
-    void concurrentInsertOfTheSameHousehold_isRefusedLikeAnExistingLabel() {
+    void concurrentInsertOfTheSameHousehold_reachesTheCaller_whoseTransactionRollsBack() {
         when(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Hộ Lê Văn A"))
                 .thenReturn(Optional.empty());
         when(plotRegistryRepository.create(any()))
                 .thenThrow(new DuplicatePlotHouseholdException("Hộ Lê Văn A", new DataIntegrityViolationException("uk")));
 
-        assertThatThrownBy(() -> registrar.register("seller-1", "Hộ Lê Văn A", PlotFixtures.point(),
-                PlotSource.KML_IMPORT, null, Province.DAK_LAK)).isInstanceOf(PlotLabelExistsException.class);
+        assertThatThrownBy(() -> registrar.create("seller-1", "Hộ Lê Văn A", PlotFixtures.point(),
+                PlotSource.KML_IMPORT, null, Province.DAK_LAK)).isInstanceOf(DuplicatePlotHouseholdException.class);
         verify(plotRegistryRepository, never()).update(any());
         verifyNoInteractions(reviewRaiser);
     }
@@ -106,7 +107,7 @@ class PlotRegistrarTest {
         DataIntegrityViolationException dataTooLong = new DataIntegrityViolationException("Data too long");
         when(plotRegistryRepository.create(any())).thenThrow(dataTooLong);
 
-        assertThatThrownBy(() -> registrar.register("seller-1", "Ho A", PlotFixtures.point(), PlotSource.KML_IMPORT,
+        assertThatThrownBy(() -> registrar.create("seller-1", "Ho A", PlotFixtures.point(), PlotSource.KML_IMPORT,
                 null, Province.DAK_LAK)).isSameAs(dataTooLong);
         verify(plotRegistryRepository, times(1)).findBySellerIdAndHouseholdLabel(any(), any());
         verify(plotRegistryRepository, never()).update(any());
@@ -114,16 +115,11 @@ class PlotRegistrarTest {
 
     @Test
     void labelOver255Characters_isRejectedBeforeTheDatabase() {
-        assertThatThrownBy(() -> registrar.register("seller-1", "a".repeat(256), PlotFixtures.point(),
+        assertThatThrownBy(() -> registrar.create("seller-1", "a".repeat(256), PlotFixtures.point(),
                 PlotSource.KML_IMPORT, null, Province.DAK_LAK)).isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(plotRegistryRepository);
     }
 
-
-    private void newHousehold() {
-        when(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho A")).thenReturn(Optional.empty());
-        when(plotRegistryRepository.create(any())).thenAnswer(inv -> inv.getArgument(0));
-    }
 
 
     private static PlotRegistryEntry othersPin(String id, double lng, double lat) {
@@ -133,40 +129,26 @@ class PlotRegistrarTest {
     }
 
     @Test
-    void newPlotOnAnotherSellersPin_opensAnOverlapReview_withoutBlockingTheRegistration() {
-        newHousehold();
+    void plotOnAnotherSellersPin_opensAnOverlapReview() {
         // the fixture pin, 0.000010 deg of latitude away: about 1 m
         when(plotRegistryRepository.findOtherSellersNear(eq("seller-1"), any()))
                 .thenReturn(List.of(othersPin("plot-9", 108.050123, 12.666799)));
 
-        PlotResponse plot = registrar.register("seller-1", "Ho A", PlotFixtures.point(), PlotSource.MANUAL_PIN,
-                null, Province.DAK_LAK);
+        registrar.checkOverlaps(existing());
 
         ArgumentCaptor<PlotReviewFindings> findings = ArgumentCaptor.forClass(PlotReviewFindings.class);
-        verify(reviewRaiser).raise(eq(new RegistryEntryId(plot.registryEntryId())), findings.capture());
+        verify(reviewRaiser).raise(eq(new RegistryEntryId("plot-1")), findings.capture());
         assertThat(findings.getValue().reasons()).containsExactly(PlotReviewReason.OVERLAP);
         assertThat(findings.getValue().overlaps()).singleElement()
                 .satisfies(o -> assertThat(o.otherRegistryEntryId().value()).isEqualTo("plot-9"));
     }
 
     @Test
-    void reshapedPlot_isComparedAgain() {
-        PlotRegistryEntry plot = existing();
-
-        registrar.reshaped(plot);
-
-        verify(plotRegistryRepository).findOtherSellersNear(eq("seller-1"), any());
-        verify(reviewRaiser).raise(eq(new RegistryEntryId("plot-1")), any());
-    }
-
-    @Test
-    void failingOverlapCheck_doesNotFailTheRegistration() {
-        newHousehold();
+    void failingOverlapCheck_doesNotFailTheWrite() {
         when(plotRegistryRepository.findOtherSellersNear(any(), any()))
                 .thenThrow(new IllegalStateException("spatial query failed"));
 
-        assertThat(registrar.register("seller-1", "Ho A", PlotFixtures.point(), PlotSource.MANUAL_PIN, null,
-                Province.DAK_LAK)).isNotNull();
+        assertThatCode(() -> registrar.checkOverlaps(existing())).doesNotThrowAnyException();
         verifyNoInteractions(reviewRaiser);
     }
 }

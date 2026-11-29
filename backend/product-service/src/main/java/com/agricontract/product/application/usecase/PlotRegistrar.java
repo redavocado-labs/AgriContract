@@ -1,7 +1,5 @@
 package com.agricontract.product.application.usecase;
 
-import com.agricontract.product.application.dto.PlotResponse;
-import com.agricontract.product.common.exception.DuplicatePlotHouseholdException;
 import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
@@ -21,10 +19,11 @@ import java.util.UUID;
 
 /**
  * Registration of one household plot, shared by KML import and manual pin. Registering never updates a plot (D111):
- * a household label the seller already has is refused with PLOT_LABEL_EXISTS, and the seller changes that plot with
- * updatePlot. Another seller's plot with the same label is unrelated.
- * A new plot is then compared with other sellers' plots (UC12, design §2.3c): an overlap or duplicate opens a review,
- * it never rejects the plot or fails the registration.
+ * a household label the seller already has on a live plot is refused with PLOT_LABEL_EXISTS, and the seller changes
+ * that plot with updatePlot. A deleted plot no longer holds its label (D113). Another seller's plot with the same
+ * label is unrelated.
+ * After the commit a new plot is compared with other sellers' plots (UC12, design §2.3c): an overlap or duplicate
+ * opens a review, it never rejects the plot or fails the registration.
  */
 @Slf4j
 @Component
@@ -36,32 +35,29 @@ class PlotRegistrar {
     private final PlotReviewRaiser reviewRaiser;
     private final Clock clock;
 
-    PlotResponse register(String sellerId, String householdLabel, PlotGeometry geometry, PlotSource source,
-                          BigDecimal accuracyMeters, Province declaredProvince) {
+    /**
+     * Stores a new plot in the caller's transaction.
+     *
+     * @throws PlotLabelExistsException when the seller already has a live plot with this label; nothing is written
+     * @throws com.agricontract.product.common.exception.DuplicatePlotHouseholdException when a concurrent
+     *         registration of the label committed first; the caller's transaction can only roll back
+     */
+    PlotRegistryEntry create(String sellerId, String householdLabel, PlotGeometry geometry, PlotSource source,
+                             BigDecimal accuracyMeters, Province declaredProvince) {
         String label = PlotRegistryEntry.normalizeLabel(householdLabel);
         if (plotRegistryRepository.findBySellerIdAndHouseholdLabel(sellerId, label).isPresent()) {
             throw new PlotLabelExistsException(label);
         }
         PlotRegistryEntry entry = PlotRegistryEntry.register(new RegistryEntryId(UUID.randomUUID().toString()),
                 sellerId, label, geometry, source, accuracyMeters, declaredProvince, clock.instant());
-        PlotRegistryEntry stored;
-        try {
-            stored = plotRegistryRepository.create(entry);
-        } catch (DuplicatePlotHouseholdException e) {
-            // a concurrent registration of the same household committed first
-            throw new PlotLabelExistsException(label);
-        }
-        checkOverlaps(stored);
-        return PlotResponse.from(stored);
+        return plotRegistryRepository.create(entry);
     }
 
-    /** After a new shape is stored (updatePlot): compared with other sellers' plots again, as for a new plot. */
-    void reshaped(PlotRegistryEntry entry) {
-        checkOverlaps(entry);
-    }
-
-    // after the entry is stored; the registration stands whatever happens here
-    private void checkOverlaps(PlotRegistryEntry entry) {
+    /**
+     * After a new plot or a new shape is committed: compared with other sellers' plots, as for a new plot. The write
+     * stands whatever happens here.
+     */
+    void checkOverlaps(PlotRegistryEntry entry) {
         try {
             PlotReviewFindings findings = overlapDetector.detect(entry, plotRegistryRepository.findOtherSellersNear(
                     entry.getSellerId(), entry.getGeometry()));

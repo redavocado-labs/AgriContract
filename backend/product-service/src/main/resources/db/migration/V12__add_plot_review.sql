@@ -1,4 +1,5 @@
--- UC12 Operator review of plots (design §2.3c, D104, issue #142). Additive only.
+-- UC12 Operator review of plots (design §2.3c, D104, issue #142) and plot edit/delete (D111, D113). Additive, except
+-- that the V6 household key is replaced by one over live plots (design §2.3c D113).
 --
 -- A review is opened for a plot that overlaps or duplicates another seller's plot, or that the forest baseline
 -- marked HIGH_RISK/INCONCLUSIVE. Each plot has at most one open review (OPEN/NEEDS_EVIDENCE): a new reason is added
@@ -9,11 +10,48 @@
 ALTER TABLE plot_registry_entry
     ADD COLUMN deleted_at DATETIME(6) NULL;
 
+-- A deleted plot frees its household label (D113): the V6 key over every row is replaced by one over live plots.
+-- active_household_label is NULL once the plot is deleted, and a unique key allows any number of NULLs. Same
+-- collation as household_label, so "Hồ" and "Hổ" stay two households.
+ALTER TABLE plot_registry_entry
+    ADD COLUMN active_household_label VARCHAR(255) COLLATE utf8mb4_0900_as_cs GENERATED ALWAYS AS
+        (CASE WHEN deleted_at IS NULL THEN household_label END) STORED,
+    ADD UNIQUE KEY uk_plot_registry_seller_active_household (seller_id, active_household_label),
+    DROP INDEX uk_plot_registry_seller_household;
+
+-- Idempotency-Key of registerPlot and updatePlot (D113): one key space per seller across both operations. Only the
+-- first successful answer is stored, in the transaction of its plot writes, so a key exists exactly when they
+-- committed and a refused request leaves the key free. A repeat returns the stored status and body as they were.
+CREATE TABLE plot_write_key
+(
+    id                  BIGINT       NOT NULL AUTO_INCREMENT,
+    seller_id           VARCHAR(255) NOT NULL,
+    idempotency_key     VARCHAR(255) NOT NULL,
+    operation           VARCHAR(20)  NOT NULL,
+    -- the plot of an updatePlot; NULL for registerPlot
+    registry_entry_id   VARCHAR(255) NULL,
+    -- SHA-256 of the operation, the target plot and the request body
+    request_fingerprint CHAR(64)     NOT NULL,
+    response_status     SMALLINT     NOT NULL,
+    response_body       MEDIUMTEXT   NOT NULL,
+    created_at          DATETIME(6)  NOT NULL,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_plot_write_key_seller_key (seller_id, idempotency_key),
+    CONSTRAINT chk_plot_write_key_operation CHECK (operation IN ('REGISTER_PLOT', 'UPDATE_PLOT')),
+    CONSTRAINT chk_plot_write_key_target CHECK ((operation = 'UPDATE_PLOT') = (registry_entry_id IS NOT NULL)),
+    CONSTRAINT chk_plot_write_key_status CHECK (response_status BETWEEN 200 AND 299)
+);
+
 CREATE TABLE plot_review
 (
     review_id         CHAR(36)     NOT NULL,
     registry_entry_id VARCHAR(255) NOT NULL,
     status            VARCHAR(20)  NOT NULL,
+    -- the shape the review was opened on (D113); it cannot change while the review is open, since edits are refused
+    -- then. A POINT also keeps its declared area (its D109 circle); NULL for a POLYGON, whose hash is enough.
+    geometry_hash     CHAR(64)     NOT NULL,
+    area_hectares     DECIMAL(10, 4) NULL,
     opened_at         DATETIME(6)  NOT NULL,
     version           BIGINT       NOT NULL DEFAULT 0,
     -- set only while the review is open, so the unique key allows one open review per plot and any number of

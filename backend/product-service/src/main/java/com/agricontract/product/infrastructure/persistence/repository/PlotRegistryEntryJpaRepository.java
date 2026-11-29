@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -16,7 +17,9 @@ import java.util.Optional;
 
 public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegistryEntryJpaEntity, String> {
 
-    Optional<PlotRegistryEntryJpaEntity> findBySellerIdAndHouseholdLabel(String sellerId, String householdLabel);
+    // a deleted plot no longer holds its label (D113)
+    Optional<PlotRegistryEntryJpaEntity> findBySellerIdAndHouseholdLabelAndDeletedAtIsNull(String sellerId,
+                                                                                          String householdLabel);
 
     // live plots only (D113)
     List<PlotRegistryEntryJpaEntity> findBySellerIdAndDeletedAtIsNullOrderByImportedAtDescRegistryEntryIdAsc(
@@ -62,10 +65,12 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
             WHERE p.registryEntryId = :registryEntryId
               AND p.geoVerificationStatus = :expected
               AND p.geometryHash = :geometryHash
+              AND (:pointArea IS NULL OR p.areaHectares = :pointArea)
               AND p.deletedAt IS NULL
             """)
     int applyGeoRisk(@Param("registryEntryId") String registryEntryId,
                      @Param("geometryHash") String geometryHash,
+                     @Param("pointArea") BigDecimal pointArea,
                      @Param("expected") GeoVerificationStatus expected,
                      @Param("target") GeoVerificationStatus target,
                      @Param("riskLevel") GeoRiskLevel riskLevel);
