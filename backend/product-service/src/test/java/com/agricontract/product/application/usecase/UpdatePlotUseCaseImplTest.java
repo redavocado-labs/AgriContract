@@ -38,6 +38,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -99,7 +100,7 @@ class UpdatePlotUseCaseImplTest {
         order.verify(writeKeys).replay(eq(SELLER), eq(KEY), any(), eq(PlotRegistryItem.class));
         verify(plotRegistryRepository, never()).update(any());
         verify(writeKeys, never()).record(any(), any(), any(), anyInt(), any());
-        verify(plotRegistrar, never()).checkOverlaps(any());
+        verifyNoInteractions(plotRegistrar);
     }
 
     @Test

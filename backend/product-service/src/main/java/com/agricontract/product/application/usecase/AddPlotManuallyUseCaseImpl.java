@@ -61,7 +61,7 @@ public class AddPlotManuallyUseCaseImpl implements AddPlotManuallyUseCase {
             }
             throw e;
         }
-        plotRegistrar.checkOverlaps(created.entry());
+        plotRegistrar.checkNewShape(created.entry());
         return created.body();
     }
 

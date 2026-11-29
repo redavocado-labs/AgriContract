@@ -24,6 +24,8 @@ public record PlotRegistryItem(
         BigDecimal areaHectares,
         PlotSource source,
         Province declaredProvince,
+        // D107: the coordinates touch no part of declaredProvince; false also when no boundary could answer
+        boolean provinceMismatch,
         GeoVerificationStatus geoVerificationStatus,
         GeoRiskLevel geoRiskLevel,
         Instant importedAt,
@@ -39,6 +41,7 @@ public record PlotRegistryItem(
                 entry.getGeometry().areaHectares(),
                 entry.getSource(),
                 entry.getDeclaredProvince(),
+                entry.isProvinceMismatch(),
                 entry.getGeoVerificationStatus(),
                 entry.getGeoRiskLevel(),
                 entry.getImportedAt(),

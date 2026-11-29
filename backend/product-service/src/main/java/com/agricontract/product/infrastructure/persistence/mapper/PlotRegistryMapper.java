@@ -35,6 +35,7 @@ public interface PlotRegistryMapper {
         entity.setAccuracyMeters(domain.getAccuracyMeters());
         entity.setVerificationLevel(domain.getVerificationLevel());
         entity.setDeclaredProvince(domain.getDeclaredProvince());
+        entity.setProvinceMismatch(domain.isProvinceMismatch());
         entity.setGeoVerificationStatus(domain.getGeoVerificationStatus());
         entity.setGeoRiskLevel(domain.getGeoRiskLevel());
         entity.setImportedAt(toUtc(domain.getImportedAt()));
@@ -52,6 +53,7 @@ public interface PlotRegistryMapper {
                 entity.getAccuracyMeters(),
                 entity.getVerificationLevel(),
                 entity.getDeclaredProvince(),
+                entity.isProvinceMismatch(),
                 entity.getGeoVerificationStatus(),
                 entity.getGeoRiskLevel(),
                 entity.getImportedAt().toInstant(ZoneOffset.UTC),

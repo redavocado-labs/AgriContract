@@ -30,8 +30,8 @@ import java.util.stream.Collectors;
  * registerPlot with a KML file. Each placemark is validated on its own: a bad one is reported by name and the rest
  * of the file still goes in (design §4). declaredProvince applies to every placemark of the file. A household the
  * seller already has is rejected with PLOT_LABEL_EXISTS and the other placemarks still register (D111).
- * Every accepted plot of the file and the Idempotency-Key commit together (D113); the overlap checks run after the
- * commit. When no placemark could be registered nothing is stored: 400 NO_PLACEMARK_IMPORTED.
+ * Every accepted plot of the file and the Idempotency-Key commit together (D113); the province and overlap checks run
+ * after the commit. When no placemark could be registered nothing is stored: 400 NO_PLACEMARK_IMPORTED.
  */
 @Service
 @RequiredArgsConstructor
@@ -65,7 +65,7 @@ public class ImportPlotsFromKmlUseCaseImpl implements ImportPlotsFromKmlUseCase 
             try {
                 Imported imported = transactionRunner.inTransaction(
                         () -> register(sellerId, idempotencyKey, key, candidates, declaredProvince));
-                imported.entries().forEach(plotRegistrar::checkOverlaps);
+                imported.entries().forEach(plotRegistrar::checkNewShape);
                 return imported.result();
             } catch (DuplicatePlotHouseholdException | WriteConflictException | NoPlacemarkImportedException e) {
                 // the same request with this key may have committed meanwhile: its answer, not the conflict

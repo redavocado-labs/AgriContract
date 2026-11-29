@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.infrastructure.persistence.repository.ProvinceBoundaryRepositoryImpl;
 import com.agricontract.product.domain.repository.PlotReviewRepository.PlotOnShape;
 import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
@@ -71,7 +72,7 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PlotRegistryRepositoryImpl.class, ForestBaselineRepositoryImpl.class,
+@Import({PlotRegistryRepositoryImpl.class, ProvinceBoundaryRepositoryImpl.class, ForestBaselineRepositoryImpl.class,
         PlotReviewRepositoryImpl.class, PlotRegistryMapperImpl.class, ClockConfig.class, PlotReviewConfig.class,
         SpringTransactionRunner.class, PlotRegistrar.class, PlotReviewRaiser.class, PlotReviewViews.class,
         CheckPlotForestBaselineUseCaseImpl.class, ListPlotReviewsUseCaseImpl.class, GetPlotReviewUseCaseImpl.class,
@@ -310,5 +311,30 @@ class PlotReviewIntegrationTest {
 
         assertThat(reviews.findLatestOn(List.of(current)).get(current).getStatus()).isEqualTo(PlotReviewStatus.OPEN);
         assertThat(count("plot_review")).isEqualTo(2);
+    }
+
+    // D107: coordinates outside the declared province open a PROVINCE_MISMATCH review, and its evidence mail says so
+    @Test
+    void provinceMismatch_opensAReview_andTheEvidenceMailCarriesTheReason() throws Exception {
+        jdbcTemplate.update("DELETE FROM province_boundary");
+        jdbcTemplate.update("INSERT INTO province_boundary (dataset_version, province, geom) VALUES "
+                + "('free-gis-data-34-2025-07', 'DAK_LAK', ST_GeomFromText(?, 4326, 'axis-order=long-lat'))",
+                squareWkt(107.9, 12.5, 0.4));
+        PlotRegistryEntry entry = transactionRunner.inTransaction(() -> registrar.create(SELLER, "Ho A",
+                square(108.10, 12.60, 0.01), PlotSource.KML_IMPORT, null, Province.LAM_DONG));
+        registrar.checkNewShape(entry);
+        String plot = entry.getRegistryEntryId().value();
+
+        PlotReviewDetail review = onlyOpenReview();
+        assertThat(review.registryEntryId()).isEqualTo(plot);
+        assertThat(review.reasons()).containsExactly(PlotReviewReason.PROVINCE_MISMATCH);
+        decide.execute(review.reviewId(), OPERATOR, "k-province",
+                new DecidePlotReviewRequest(PlotReviewDecisionType.REQUEST_EVIDENCE, "Please upload the extract"));
+        assertThat(mailCommands()).singleElement().satisfies(row -> {
+            JsonNode command = objectMapper.readTree((String) row.get("payload"));
+            FrozenSchemas.assertNotificationCommand("plotEvidenceRequested", command);
+            assertThat(command.at("/payload/reasons/0").asText()).isEqualTo("PROVINCE_MISMATCH");
+        });
+        jdbcTemplate.update("DELETE FROM province_boundary");
     }
 }

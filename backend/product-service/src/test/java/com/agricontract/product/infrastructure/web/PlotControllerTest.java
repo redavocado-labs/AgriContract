@@ -280,6 +280,7 @@ class PlotControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].geometryType").value("POLYGON"))
                 .andExpect(jsonPath("$.content[0].geoRiskLevel").value("LOW_RISK"))
+                .andExpect(jsonPath("$.content[0].provinceMismatch").value(false))
                 .andExpect(jsonPath("$.content[1].geoVerificationStatus").value("PENDING"))
                 // D110: a POINT entry shows the area its seller declared
                 .andExpect(jsonPath("$.content[1].areaHectares").value(1.5))
