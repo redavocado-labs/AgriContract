@@ -102,7 +102,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({com.agricontract.contract.application.service.MilestoneBreachGuard.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.application.service.ContractCompletion.class, com.agricontract.contract.application.service.Level15Inspections.class, com.agricontract.contract.application.service.DisputeExitStep.class, com.agricontract.contract.application.service.MilestoneContestStep.class, com.agricontract.contract.infrastructure.persistence.inspection.JdbcLevel15RequestRepository.class, com.agricontract.contract.infrastructure.persistence.inspection.JdbcLevel15AssignmentRepository.class, com.agricontract.contract.infrastructure.persistence.dispute.JdbcSettlementProposalRepository.class, com.agricontract.contract.infrastructure.persistence.breach.JdbcBreachCaseRepository.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.infrastructure.persistence.inspection.JdbcInspectionReportRepository.class,
+@Import({com.agricontract.contract.application.service.MilestoneBreachGuard.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.application.service.ContractCompletion.class, com.agricontract.contract.infrastructure.persistence.forcemajeure.JdbcForceMajeureClaimRepository.class, com.agricontract.contract.application.service.ForceMajeureOutcome.class, com.agricontract.contract.application.service.Level15Inspections.class, com.agricontract.contract.application.service.DisputeExitStep.class, com.agricontract.contract.application.service.MilestoneContestStep.class, com.agricontract.contract.infrastructure.persistence.inspection.JdbcLevel15RequestRepository.class, com.agricontract.contract.infrastructure.persistence.inspection.JdbcLevel15AssignmentRepository.class, com.agricontract.contract.infrastructure.persistence.dispute.JdbcSettlementProposalRepository.class, com.agricontract.contract.infrastructure.persistence.breach.JdbcBreachCaseRepository.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.infrastructure.persistence.inspection.JdbcInspectionReportRepository.class,
         BusinessCalendarConfiguration.class, SpringTransactionRunner.class, MilestoneFunding.class,
         JdbcMilestoneRepository.class, JdbcInspectionReportRepository.class, com.agricontract.contract.infrastructure.persistence.breach.JdbcBreachCaseRepository.class, OutboxContractEventPublisher.class, ContractRepositoryImpl.class,
         JdbcSignatureRepository.class, ContractMapper.class, JcsTermsCanonicalizer.class,
@@ -323,11 +323,13 @@ class SellerWeighIntegrationTest {
         assertThatThrownBy(() -> weigh.execute(new MilestoneEvidenceCommands.Weigh(id(),
                 UUID.randomUUID().toString(), SELLER, UUID.randomUUID(), new BigDecimal("1"), photo, null, "1.0",
                 "0".repeat(64)))).isInstanceOf(MilestoneNotFoundException.class);
-        // The second milestone is not funded yet; its own upload is refused for the same reason.
-        assertCode(() -> uploadFile(SELLER, second, UUID.randomUUID()),
-                ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED);
+        // The second milestone is not funded yet: it cannot be weighed. D127 (#244): the seller may upload to it,
+        // for force majeure evidence on a CREATED milestone, but a file of another milestone is still refused.
         assertCode(() -> weigh.execute(weighCommand(second, "9500", photo, null, UUID.randomUUID())),
                 MilestoneRequestInvalidException.EVIDENCE_NOT_UPLOADED);
+        String own = uploadReady(SELLER, second);
+        assertCode(() -> weigh.execute(weighCommand(second, "9500", own, null, UUID.randomUUID())),
+                ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED);
 
         jdbc.update("UPDATE contracts SET status = 'SETTLED' WHERE contract_id = ?", id());
         assertCode(() -> weigh.execute(weighCommand(first, "9500", photo, null, UUID.randomUUID())),

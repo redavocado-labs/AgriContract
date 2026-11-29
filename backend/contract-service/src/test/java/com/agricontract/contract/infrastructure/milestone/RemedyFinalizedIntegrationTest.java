@@ -125,7 +125,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
 @Import({com.agricontract.contract.application.service.MilestoneBreachGuard.class, com.agricontract.contract.application.service.DeliveryBreachSettlement.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class,
-        JdbcMutualTerminationProposalRepository.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.application.service.ContractCompletion.class,
+        JdbcMutualTerminationProposalRepository.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.application.service.ContractCompletion.class, com.agricontract.contract.infrastructure.persistence.forcemajeure.JdbcForceMajeureClaimRepository.class, com.agricontract.contract.application.service.ForceMajeureOutcome.class,
         com.agricontract.contract.application.usecase.SendMilestoneRemindersUseCase.class,
         com.agricontract.contract.application.usecase.RecordMilestoneFundingResultUseCase.class,
         com.agricontract.contract.application.usecase.CommitTerminalAfterLockClearedUseCase.class,
