@@ -60,6 +60,7 @@ jobs:
           DB_ROOT_PASSWORD=password
           DB_USERNAME=root
           DB_PASSWORD=password
+          BANK_RUNTIME_DB_PASSWORD=$(secret)
           KEYCLOAK_ADMIN=admin
           KEYCLOAK_ADMIN_PASSWORD=$(secret)
           KEYCLOAK_JWK_URI=http://keycloak:8080/realms/agricontract/protocol/openid-connect/certs
