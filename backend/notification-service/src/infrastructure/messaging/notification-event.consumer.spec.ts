@@ -36,6 +36,8 @@ import {
   waitingEnvelope,
   inspectorCommand,
   inspectorEnvelope,
+  level2Command,
+  level2Envelope,
   legAlertCommand,
   legAlertEnvelope,
   breachNoticeCommand,
@@ -116,6 +118,7 @@ const HANDLERS = [
   'userLockChanged',
   'level15AssignmentWaiting',
   'level15InspectorAssignment',
+  'level2CommissionRequested',
   'escrowLegAlert',
   'escrowRemedyLegAlert',
   'escrowRemedyRejected',
@@ -640,6 +643,12 @@ describe('NotificationEventConsumer', () => {
       plotEvidenceEnvelope,
       plotEvidenceCommand,
     ],
+    [
+      'level2CommissionRequested',
+      'notification-svc.notification.level2_commission_requested',
+      level2Envelope,
+      level2Command,
+    ],
   ] as const)(
     'runs the %s use case on its own queue, and acks',
     async (handler, queue, envelope, command) => {
@@ -696,6 +705,16 @@ describe('NotificationEventConsumer', () => {
       'a plot evidence command on the KYC-result queue',
       'notification-svc.notification.user_kyc_result_requested',
       plotEvidenceEnvelope,
+    ],
+    [
+      'a Level 1.5 inspector command on the Level 2 commission queue',
+      'notification-svc.notification.level2_commission_requested',
+      inspectorEnvelope,
+    ],
+    [
+      'a Level 2 commission on the Level 1.5 inspector queue',
+      'notification-svc.notification.level1_5_inspector_assignment_requested',
+      level2Envelope,
     ],
   ] as const)('dead-letters %s', async (_case, queue, envelope) => {
     const { consumer, service, open } = setup();

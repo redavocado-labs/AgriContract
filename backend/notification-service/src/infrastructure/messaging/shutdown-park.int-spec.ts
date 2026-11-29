@@ -41,6 +41,7 @@ import {
   NotifyReconciliationMismatchUseCase,
   NotifyVerifierKeyAnchorUseCase,
   NotifyMutualTerminationProposedUseCase,
+  NotifyLevel2CommissionRequestedUseCase,
   NotifyContractAnchorUseCase,
 } from '../../application/use-cases';
 import { validate } from '../../config/env.validation';
@@ -139,6 +140,9 @@ describe('shutdown park on real MySQL', () => {
         'ops@agricontract.test',
       ),
       level15InspectorAssignment: new NotifyLevel15InspectorAssignmentUseCase(
+        sender,
+      ),
+      level2CommissionRequested: new NotifyLevel2CommissionRequestedUseCase(
         sender,
       ),
       escrowLegAlert: new NotifyEscrowLegAlertUseCase(
