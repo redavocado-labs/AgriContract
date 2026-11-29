@@ -34,11 +34,11 @@ const summary = {
 }
 console.log(JSON.stringify(summary, null, 2))
 
-// Limits are measured against the first split production bundle; lazy routes added after Phase F raise total deferred sum.
+// D110: tightened from temporary 420 KB to measured ~388.1 KB + ~5 KB margin after adding lazy routes
+// for KYC, seller catalog, inspector report, Level 2 inspection, and reputation maker-checker (#752).
 const initialLimit = 205_000
 const deferredLimit = 30_000
-// 350 KB → 360 KB for the UC12 Operator plot review page (#142, lazy-loaded, about 5 KB gzip); + KYC (#746).
-const totalLimit = 420_000
+const totalLimit = 395_000
 if (
   summary.initial.gzip > initialLimit ||
   summary.largestDeferredGzip > deferredLimit ||
