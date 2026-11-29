@@ -135,6 +135,10 @@ describe('plotEvidenceRequested contract (notification-commands.yaml)', () => {
       { reasons: [reason] },
     ]),
     ['every reason', { reasons: [...PLOT_EVIDENCE_REASONS] }],
+    [
+      'PROVINCE_MISMATCH with another reason',
+      { reasons: ['FOREST_RISK', 'PROVINCE_MISMATCH'] },
+    ],
     ['a reason twice', { reasons: ['OVERLAP', 'OVERLAP'] }],
     ['a one-character note', { operatorNote: 'x' }],
     ['a 1000-character note', { operatorNote: 'n'.repeat(1000) }],
@@ -162,6 +166,7 @@ describe('plotEvidenceRequested contract (notification-commands.yaml)', () => {
   it.each<PayloadCase>([
     ['no reason', { reasons: [] }],
     ['an unknown reason', { reasons: ['YIELD_ANOMALY'] }],
+    ['a reason in the wrong case', { reasons: ['province_mismatch'] }],
     ['reasons as a string', { reasons: 'OVERLAP' }],
     ['an empty note', { operatorNote: '' }],
     ['a 1001-character note', { operatorNote: 'n'.repeat(1001) }],

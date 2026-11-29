@@ -141,6 +141,7 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
     ['OVERLAP', 'Trùng lô với người bán khác'],
     ['DUPLICATE', 'Khai trùng'],
     ['FOREST_RISK', 'Rủi ro rừng'],
+    ['PROVINCE_MISMATCH', 'Lệch tỉnh'],
   ] as const)('renders the reason %s alone', (reason, text) => {
     const body = plotEvidenceRequestedBody(withReasons([reason]));
     const reasonLines = body
@@ -167,6 +168,56 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
       ].join('\n'),
     );
   });
+
+  it('asks only for the cadastral extract when the plot is in another province', () => {
+    const body = plotEvidenceRequestedBody(withReasons(['PROVINCE_MISMATCH']));
+
+    expect(body).toContain(
+      [
+        'Lý do xem xét:',
+        '  - Lệch tỉnh (toạ độ lô không nằm trong tỉnh bạn đã khai)',
+        '',
+      ].join('\n'),
+    );
+    expect(body).toContain(
+      [
+        'Việc cần làm:',
+        'Vào trang "Lô đất của tôi" trên AgriContract và tải lên cho lô này trích',
+        'lục địa chính (JPG, PNG hoặc PDF) ghi rõ tỉnh của thửa đất. Ảnh thực địa',
+        'không thay được trích lục khi lô lệch tỉnh.',
+        'Sau khi bạn nộp, Operator sẽ xem xét lại lô.',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('a province mismatch with other reasons still asks only for the extract', () => {
+    const body = plotEvidenceRequestedBody(
+      withReasons(['FOREST_RISK', 'OVERLAP', 'PROVINCE_MISMATCH']),
+    );
+
+    expect(body).toContain('  - Rủi ro rừng (');
+    expect(body).toContain('  - Lệch tỉnh (');
+    expect(body).toContain('tải lên cho lô này trích\nlục địa chính');
+    expect(body).not.toContain('ảnh JPG chụp tại lô');
+    expect(body).not.toContain('trong hai loại bằng chứng');
+  });
+
+  it.each([
+    [['OVERLAP']],
+    [['DUPLICATE']],
+    [['FOREST_RISK']],
+    [['OVERLAP', 'DUPLICATE', 'FOREST_RISK']],
+  ] as const)(
+    'without a province mismatch (%j), offers either evidence',
+    (reasons) => {
+      const body = plotEvidenceRequestedBody(withReasons([...reasons]));
+
+      expect(body).toContain('một\ntrong hai loại bằng chứng:\n');
+      expect(body).toContain('  - ảnh thực địa: ảnh JPG chụp tại lô');
+      expect(body).not.toContain('ghi rõ tỉnh của thửa đất');
+    },
+  );
 
   it('shows a reason sent twice once', () => {
     const body = plotEvidenceRequestedBody(withReasons(['OVERLAP', 'OVERLAP']));
@@ -213,11 +264,14 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
   });
 
   it('keeps every line within 76 characters', () => {
-    const body = plotEvidenceRequestedBody(
-      withReasons(['OVERLAP', 'DUPLICATE', 'FOREST_RISK']),
-    );
-    for (const line of body.split('\n')) {
-      expect(line.length).toBeLessThanOrEqual(76);
+    for (const reasons of [
+      ['OVERLAP', 'DUPLICATE', 'FOREST_RISK'],
+      ['OVERLAP', 'DUPLICATE', 'FOREST_RISK', 'PROVINCE_MISMATCH'],
+    ] as const) {
+      const body = plotEvidenceRequestedBody(withReasons([...reasons]));
+      for (const line of body.split('\n')) {
+        expect(line.length).toBeLessThanOrEqual(76);
+      }
     }
   });
 });

@@ -2127,6 +2127,14 @@ describe('parsePlotEvidenceRequested', () => {
     ['each reason alone: OVERLAP', { reasons: ['OVERLAP'] }],
     ['each reason alone: DUPLICATE', { reasons: ['DUPLICATE'] }],
     ['each reason alone: FOREST_RISK', { reasons: ['FOREST_RISK'] }],
+    [
+      'each reason alone: PROVINCE_MISMATCH',
+      { reasons: ['PROVINCE_MISMATCH'] },
+    ],
+    [
+      'PROVINCE_MISMATCH with the other reasons',
+      { reasons: ['DUPLICATE', 'FOREST_RISK', 'OVERLAP', 'PROVINCE_MISMATCH'] },
+    ],
     ['a reason twice', { reasons: ['OVERLAP', 'OVERLAP'] }],
     ['a one-character note', { operatorNote: 'x' }],
     ['a 1000-character note', { operatorNote: 'n'.repeat(1000) }],
@@ -2145,7 +2153,7 @@ describe('parsePlotEvidenceRequested', () => {
     [
       'reasons',
       ['YIELD'],
-      'reasons[0] must be one of OVERLAP, DUPLICATE, FOREST_RISK',
+      'reasons[0] must be one of OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH',
     ],
     ['reasons', 'OVERLAP', 'field "reasons" must be an array'],
     [

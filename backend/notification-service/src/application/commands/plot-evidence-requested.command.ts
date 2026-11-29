@@ -1,8 +1,12 @@
-/** Why the Operator reviews the plot: the contract's `reasons` enum (D104). */
+/**
+ * Why the Operator reviews the plot: the contract's `reasons` enum (D104;
+ * PROVINCE_MISMATCH added by D107).
+ */
 export const PLOT_EVIDENCE_REASONS = [
   'OVERLAP',
   'DUPLICATE',
   'FOREST_RISK',
+  'PROVINCE_MISMATCH',
 ] as const;
 export type PlotEvidenceReason = (typeof PLOT_EVIDENCE_REASONS)[number];
 
