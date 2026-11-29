@@ -4,9 +4,7 @@ import { useFreshLogin } from "@/features/auth"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { Textarea } from "@/shared/ui/textarea"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import {
@@ -15,6 +13,12 @@ import {
   uploadInspectionReportFile,
   type StoredReportFile,
 } from "../api/inspections"
+import {
+  defaultSettlementResultDraft,
+  validateSettlementResultDraft,
+  type SettlementResultDraft,
+} from "../lib/settlement-result"
+import { InspectionSettlementResultFields } from "./settlement-result-fields"
 
 export function InspectorReportWorkbench({
   initialContractId = "",
@@ -35,18 +39,8 @@ export function InspectorReportWorkbench({
   const [reportFileId, setReportFileId] = useState("")
   const uploadKeyRef = useRef<string | undefined>(undefined)
 
-  const [measuredQty, setMeasuredQty] = useState("")
-  const [acceptedQty, setAcceptedQty] = useState("")
-  const [measurementStatus, setMeasurementStatus] = useState<
-    "COMPLETE" | "INCONCLUSIVE"
-  >("COMPLETE")
-  const [coffeeType, setCoffeeType] = useState<"ROBUSTA" | "ARABICA">("ROBUSTA")
-  const [moisture, setMoisture] = useState("12.5")
-  const [foreignMatter, setForeignMatter] = useState("0.5")
-  const [blackBroken, setBlackBroken] = useState("2.0")
-  const [inconclusiveText, setInconclusiveText] = useState("")
-  const [determinedAt, setDeterminedAt] = useState(() =>
-    new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16)
+  const [draft, setDraft] = useState<SettlementResultDraft>(() =>
+    defaultSettlementResultDraft()
   )
 
   const [submitting, setSubmitting] = useState(false)
@@ -99,43 +93,11 @@ export function InspectorReportWorkbench({
       setSubmitError("Cần mã tệp biên bản (UUID) đã tải lên ở bước 1.")
       return
     }
-    const measured = Number(measuredQty)
-    const accepted = Number(acceptedQty)
-    const moist = Number(moisture)
-    const foreign = Number(foreignMatter)
-    const broken = Number(blackBroken)
-    if (
-      !Number.isFinite(measured) ||
-      measured < 0 ||
-      !Number.isFinite(accepted) ||
-      accepted < 0 ||
-      accepted > measured
-    ) {
-      setSubmitError(
-        "Khối lượng thực cân và khối lượng đạt chuẩn phải >= 0, và khối lượng đạt <= thực cân."
-      )
+    const validated = validateSettlementResultDraft(draft)
+    if (!validated.ok) {
+      setSubmitError(validated.error)
       return
     }
-    for (const pct of [moist, foreign, broken]) {
-      if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
-        setSubmitError("Các chỉ số chất lượng (%) phải nằm trong khoảng 0–100.")
-        return
-      }
-    }
-    const reasons = inconclusiveText
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-    if (measurementStatus === "INCONCLUSIVE" && reasons.length === 0) {
-      setSubmitError(
-        "Khi chọn Không kết luận được, vui lòng nhập ít nhất 1 lý do."
-      )
-      return
-    }
-
-    const isoDeterminedAt = determinedAt
-      ? new Date(`${determinedAt}:00+07:00`).toISOString()
-      : new Date().toISOString()
 
     const intent = {
       action: "inspect",
@@ -153,16 +115,7 @@ export function InspectorReportWorkbench({
         milestoneId.trim(),
         {
           reportFileId: reportFileId.trim(),
-          measuredQuantityKg: measured,
-          acceptedQuantityKg: accepted,
-          measurementStatus,
-          coffeeType,
-          moisturePercent: moist,
-          foreignMatterPercent: foreign,
-          blackBrokenBeansPercent: broken,
-          inconclusiveReasons:
-            measurementStatus === "INCONCLUSIVE" ? reasons : undefined,
-          determinedAt: isoDeterminedAt,
+          ...validated.value,
         },
         submitKeyRef.current
       )
@@ -296,101 +249,12 @@ export function InspectorReportWorkbench({
             onChange={(event) => setReportFileId(event.target.value)}
           />
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <TextInput
-              id="insp-measured"
-              label="Khối lượng thực cân"
-              unit="kg"
-              required
-              placeholder="9850"
-              value={measuredQty}
-              onChange={(event) => setMeasuredQty(event.target.value)}
-            />
-            <TextInput
-              id="insp-accepted"
-              label="Khối lượng đạt chuẩn"
-              unit="kg"
-              required
-              placeholder="9600"
-              value={acceptedQty}
-              onChange={(event) => setAcceptedQty(event.target.value)}
-            />
-            <SelectDropdown
-              id="insp-status"
-              label="Trạng thái kết luận"
-              required
-              options={[
-                { value: "COMPLETE", label: "Đủ cơ sở kết luận (COMPLETE)" },
-                {
-                  value: "INCONCLUSIVE",
-                  label: "Không kết luận được (INCONCLUSIVE)",
-                },
-              ]}
-              value={measurementStatus}
-              onChange={(val) =>
-                setMeasurementStatus(
-                  val === "INCONCLUSIVE" ? "INCONCLUSIVE" : "COMPLETE"
-                )
-              }
-            />
-            <SelectDropdown
-              id="insp-coffee-type"
-              label="Loại cà phê thực tế"
-              required
-              options={[
-                { value: "ROBUSTA", label: "Robusta" },
-                { value: "ARABICA", label: "Arabica" },
-              ]}
-              value={coffeeType}
-              onChange={(val) =>
-                setCoffeeType(val === "ARABICA" ? "ARABICA" : "ROBUSTA")
-              }
-            />
-            <TextInput
-              id="insp-moisture"
-              label="Độ ẩm thực tế"
-              unit="%"
-              required
-              value={moisture}
-              onChange={(event) => setMoisture(event.target.value)}
-            />
-            <TextInput
-              id="insp-foreign"
-              label="Tạp chất thực tế"
-              unit="%"
-              required
-              value={foreignMatter}
-              onChange={(event) => setForeignMatter(event.target.value)}
-            />
-            <TextInput
-              id="insp-broken"
-              label="Hạt đen / vỡ thực tế"
-              unit="%"
-              required
-              value={blackBroken}
-              onChange={(event) => setBlackBroken(event.target.value)}
-            />
-            <TextInput
-              id="insp-determined-at"
-              type="datetime-local"
-              label="Thời điểm chốt kết quả (giờ VN)"
-              required
-              value={determinedAt}
-              onChange={(event) => setDeterminedAt(event.target.value)}
-            />
-          </div>
-
-          {measurementStatus === "INCONCLUSIVE" && (
-            <Textarea
-              id="insp-reasons"
-              label="Lý do không kết luận được (mỗi dòng một lý do)"
-              required
-              rows={3}
-              placeholder="Ví dụ: Lô hàng bị trộn nhiều lô không đồng nhất"
-              value={inconclusiveText}
-              onChange={(event) => setInconclusiveText(event.target.value)}
-            />
-          )}
+          <InspectionSettlementResultFields
+            idPrefix="insp"
+            draft={draft}
+            onChange={setDraft}
+            disabled={submitting || uploading}
+          />
 
           {submitError && (
             <Banner role="alert" variant="danger">

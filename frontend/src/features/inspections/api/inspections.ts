@@ -44,8 +44,7 @@ export async function uploadInspectionReportFile(
   return storedReportFileSchema.parse(data)
 }
 
-export interface SubmitInspectionReportInput {
-  reportFileId: string
+export interface NormalizedInspectionResultInput {
   measuredQuantityKg: number
   acceptedQuantityKg: number
   measurementStatus: "COMPLETE" | "INCONCLUSIVE"
@@ -57,32 +56,40 @@ export interface SubmitInspectionReportInput {
   determinedAt: string
 }
 
-export function buildInspectionSubmissionBody(
-  input: SubmitInspectionReportInput
-) {
+export interface SubmitInspectionReportInput extends NormalizedInspectionResultInput {
+  reportFileId: string
+}
+
+export function buildNormalizedResult(input: NormalizedInspectionResultInput) {
   const reasons = input.inconclusiveReasons
     ?.map((s) => s.trim())
     .filter(Boolean)
   // InspectionSettlementResultV1: omit inconclusiveReasons when COMPLETE (never null or []).
   return {
-    reportFileId: input.reportFileId.trim(),
-    normalizedResult: {
-      resultSchemaVersion: "1.0",
-      measuredQuantityKg: input.measuredQuantityKg,
-      acceptedQuantityKg: input.acceptedQuantityKg,
-      measurementStatus: input.measurementStatus,
-      actualQualityMetrics: {
-        commodity: "COFFEE",
-        type: input.coffeeType,
-        moisturePercent: input.moisturePercent,
-        foreignMatterPercent: input.foreignMatterPercent,
-        blackBrokenBeansPercent: input.blackBrokenBeansPercent,
-      },
-      ...(input.measurementStatus === "INCONCLUSIVE" && reasons?.length
-        ? { inconclusiveReasons: reasons }
-        : {}),
-      determinedAt: input.determinedAt,
+    resultSchemaVersion: "1.0" as const,
+    measuredQuantityKg: input.measuredQuantityKg,
+    acceptedQuantityKg: input.acceptedQuantityKg,
+    measurementStatus: input.measurementStatus,
+    actualQualityMetrics: {
+      commodity: "COFFEE" as const,
+      type: input.coffeeType,
+      moisturePercent: input.moisturePercent,
+      foreignMatterPercent: input.foreignMatterPercent,
+      blackBrokenBeansPercent: input.blackBrokenBeansPercent,
     },
+    ...(input.measurementStatus === "INCONCLUSIVE" && reasons?.length
+      ? { inconclusiveReasons: reasons }
+      : {}),
+    determinedAt: input.determinedAt,
+  }
+}
+
+export function buildInspectionSubmissionBody(
+  input: SubmitInspectionReportInput
+) {
+  return {
+    reportFileId: input.reportFileId.trim(),
+    normalizedResult: buildNormalizedResult(input),
   }
 }
 
