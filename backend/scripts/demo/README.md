@@ -35,3 +35,31 @@ The coordinates are longitude, latitude (WGS84), as in KML.
 
 A `HIGH_RISK` or `INCONCLUSIVE` plot also opens a `FOREST_RISK` review in the Operator queue (UC12), and the
 seller can send a field photo for it (UC11).
+
+# Buyer out of money (D122)
+
+The bank mock keeps no account balance, so a lock never fails for lack of money on its own. On the demo stack
+(`compose.demo.yml` sets `BANK_DEMO_CONTROLS_ENABLED=true` for bank-service) a switch per user makes every lock of that
+user (deposit or milestone) answer `bank.lock_failed` with `INSUFFICIENT_BALANCE`, without writing the ledger
+(bank design §3.6).
+
+```bash
+cd backend
+bash scripts/demo/set-insufficient-funds.sh <buyerUserId> on    # buyer has run out of money
+bash scripts/demo/set-insufficient-funds.sh <buyerUserId> off   # buyer has topped up
+```
+
+Bruno has the same two calls for `buyer1`: `tests/api/bank-service/01-demo-buyer-out-of-money.bru` and
+`02-demo-buyer-topped-up.bru`.
+
+Demo of the milestone funding failure (BF-05, #239):
+
+1. Turn the switch **on** for the buyer before a milestone's funding date.
+2. The funding job locks the milestone, the bank answers `INSUFFICIENT_BALANCE`, the cure window starts and the buyer
+   is mailed.
+3. An OPERATOR retry while the switch is still on fails again and keeps only the remaining cure days (D117).
+4. Turn the switch **off**, retry again: the lock records and the milestone starts. Or let the cure window run out: the
+   buyer is at fault and the seller may terminate for breach (#242).
+
+Money already locked is never touched: a lock already in the ledger is still confirmed, and release, refund and seize
+ignore the switch. Without `BANK_DEMO_CONTROLS_ENABLED=true` the endpoint is a 404 and nobody is ever short of money.

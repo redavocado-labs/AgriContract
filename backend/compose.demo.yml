@@ -8,3 +8,7 @@ services:
   product-service:
     environment:
       PLOT_FOREST_BASELINE_DATASET_VERSION: demo-daklak-v1
+  bank-service:
+    environment:
+      # D122: lets the demo make a buyer run out of money (scripts/demo/README.md, "Buyer out of money").
+      BANK_DEMO_CONTROLS_ENABLED: "true"
