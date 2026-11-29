@@ -2,21 +2,22 @@ import { readFileSync } from "node:fs"
 import { load } from "js-yaml"
 import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
+import { level2OrganisationSchema } from "@/features/level2-inspection/api/allowlist"
 import {
   level2CommissionSchema,
   level2EmailNoticeSchema,
   level2InspectionStatusSchema,
-  level2OrganisationSchema,
   level2PendingReportSchema,
-} from "@/features/level2-inspection"
+} from "@/features/level2-inspection/api/level2-intake"
 import { breachCaseSchema } from "@/features/milestones/api/milestones"
 import {
   elevatedRiskPairPageSchema,
   reputationActionPageSchema,
   reputationActiveLockPageSchema,
-} from "@/features/reputation"
+} from "@/features/reputation/api/governance"
 
 vi.mock("@/shared/api/client", () => ({ apiClient: {} }))
+vi.mock("@/shared/auth/keycloak", () => ({ keycloak: {} }))
 
 const golden = load(
   readFileSync(

@@ -2,23 +2,26 @@ import { describe, expect, it } from "vitest"
 import {
   defaultSettlementResultDraft,
   validateSettlementResultDraft,
-} from "@/features/inspections"
+} from "@/features/inspections/lib/settlement-result"
+import type { Level2Commission } from "@/features/level2-inspection/api/level2-intake"
+import {
+  isLevel2ConflictError,
+  level2ErrorMessage,
+} from "@/features/level2-inspection/lib/errors"
 import {
   formatEmailNoticeSuggestion,
   formatLevel2StatusHeadline,
-  level2ErrorMessage,
   level2PartyNote,
   selectableAckCommissions,
   selectableManualCommissions,
-  type Level2Commission,
-} from "@/features/level2-inspection"
-import { isLevel2ConflictError } from "@/features/level2-inspection/lib/errors"
+} from "@/features/level2-inspection/lib/level2-status"
 import {
   buildContestPayload,
   canOfferLevel2Contest,
   canSubmitContest,
   contestTierBannerLabel,
 } from "@/features/milestones/lib/contest"
+import { reputationErrorMessage } from "@/features/reputation/lib/errors"
 import {
   ACTION_STATUS_META,
   ACTION_TYPE_LABEL,
@@ -26,8 +29,7 @@ import {
   formatActionTarget,
   hasPendingProposal,
   isOwnProposal,
-  reputationErrorMessage,
-} from "@/features/reputation"
+} from "@/features/reputation/lib/governance"
 
 describe("contest Level 2 pure logic", () => {
   it("offers Level 2 only when contract names an org and decision came from L1.5 report", () => {
