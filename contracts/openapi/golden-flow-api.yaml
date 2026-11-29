@@ -1717,7 +1717,7 @@ components:
             remedyDecision: {$ref: '#/components/schemas/RemedyDecisionView'}
     MilestoneResponse:
       type: object
-      required: [milestoneId, milestoneIndex, status, fundingStatus, fundingScheduledDate, committedQuantity, batchAmount, effectiveUnitPrice, acceptedPriceAdjustment, expectedDeliveryDate, graceDays, fundingDelayBusinessDays, effectiveDeliveryDeadline, fundingFailureReason, fundingCure]
+      required: [milestoneId, milestoneIndex, status, fundingStatus, fundingScheduledDate, committedQuantity, batchAmount, effectiveUnitPrice, acceptedPriceAdjustment, expectedDeliveryDate, graceDays, fundingDelayBusinessDays, effectiveDeliveryDeadline]
       additionalProperties: false
       properties:
         milestoneId: {type: string, format: uuid}
@@ -1740,10 +1740,10 @@ components:
         effectiveDeliveryDeadline: {type: string, format: date, description: expectedDeliveryDate plus fundingDelayBusinessDays plus graceDays; expires at 23:59:59.999 Asia/Ho_Chi_Minh.}
         fundingFailureReason:
           oneOf: [{type: string, maxLength: 500}, {type: 'null'}]
-          description: "failureReason of the last escrow.milestone_funding_failed; null when funding never failed. INSUFFICIENT_BALANCE means the buyer lacked funds; any other value is a bank or system failure that never counts against the buyer (design §6b step 4)."
+          description: "failureReason of the last escrow.milestone_funding_failed; null when funding never failed. INSUFFICIENT_BALANCE means the buyer lacked funds; any other value is a bank or system failure that never counts against the buyer (design §6b step 4). Optional in the schema so earlier clients stay compatible; contract-service always sends it from #239."
         fundingCure:
           oneOf: [{$ref: '#/components/schemas/FundingCureView'}, {type: 'null'}]
-          description: "#239, D117. null until the bank reports INSUFFICIENT_BALANCE for this milestone (a bank or system failure alone opens no cure window)."
+          description: "#239, D117. null until the bank reports INSUFFICIENT_BALANCE for this milestone (a bank or system failure alone opens no cure window). Optional in the schema so earlier clients stay compatible; contract-service always sends it from #239."
     FundingCureView:
       type: object
       required: [status, deadline]
