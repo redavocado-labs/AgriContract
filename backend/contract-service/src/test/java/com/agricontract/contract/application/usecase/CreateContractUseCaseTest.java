@@ -303,8 +303,8 @@ class CreateContractUseCaseTest {
     void listingChangedSinceTheBuyerLoadedIt_isA409_beforeAnySnapshotOrReservation() {
         ListingResponse current = listing(SELLER);
         when(listings.getListing(LISTING)).thenReturn(new ListingResponse(current.listingId(), current.sellerId(),
-                current.productId(), current.productName(), current.quantity(), current.quantityUnit(),
-                current.priceFloor(), current.currency(), current.deliveryDeadline(), current.status(),
+                current.productId(), current.productName(), current.unitOfMeasure(), current.offeredQuantity(),
+                current.quantityAvailable(), current.askingUnitPrice(), current.status(),
                 "2026-11-10T07:00:00.000001Z"));
 
         assertThatThrownBy(() -> useCase.execute(command(input())))
@@ -372,8 +372,8 @@ class CreateContractUseCaseTest {
     }
 
     private static ListingResponse listing(String sellerId) {
-        return new ListingResponse(LISTING, sellerId, goods().productId().toString(), "Robusta", new BigDecimal("10000"),
-                "KG", new BigDecimal("90000"), "VND", LocalDate.of(2027, 2, 1), "AVAILABLE", TOKEN);
+        return new ListingResponse(LISTING, sellerId, goods().productId().toString(), "Robusta", "KG",
+                new BigDecimal("10000"), new BigDecimal("10000"), "90000.00", "AVAILABLE", TOKEN);
     }
 
     private static UserInfo user(String id, String email) {

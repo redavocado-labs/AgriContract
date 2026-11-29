@@ -37,7 +37,6 @@ import com.agricontract.eventing.EventingAutoConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -101,8 +100,8 @@ class CreateContractIntegrationTest {
     void stubs() {
         reset(listings, users);
         when(listings.getListing(LISTING)).thenReturn(new ListingResponse(LISTING, SELLER,
-                goods().productId().toString(), "Robusta", new BigDecimal("10000"), "KG", new BigDecimal("90000"),
-                "VND", LocalDate.of(2027, 2, 1), "AVAILABLE", TOKEN));
+                goods().productId().toString(), "Robusta", "KG", new BigDecimal("10000"), new BigDecimal("10000"),
+                "90000.00", "AVAILABLE", TOKEN));
         when(users.findUser(BUYER)).thenReturn(Optional.of(user(BUYER, "HTX Mua")));
         when(users.findUser(SELLER)).thenReturn(Optional.of(user(SELLER, "HTX Bán")));
         when(listings.contractSnapshot(LISTING, TOKEN)).thenReturn(goods());

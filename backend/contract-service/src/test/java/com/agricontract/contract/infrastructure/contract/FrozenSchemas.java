@@ -45,6 +45,15 @@ public final class FrozenSchemas {
         assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(definition).isEmpty();
     }
 
+    /** A body against {@code components.schemas.<definition>} of a frozen OpenAPI file. */
+    public static void assertApiSchema(String apiFile, String definition, JsonNode instance) throws IOException {
+        ObjectNode api = read(apiFile);
+        ObjectNode schema = YAML.createObjectNode();
+        schema.set("components", api.get("components"));
+        schema.put("$ref", "#/components/schemas/" + definition);
+        assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(apiFile + " " + definition).isEmpty();
+    }
+
     private static ObjectNode read(String file) throws IOException {
         return (ObjectNode) YAML.readTree(Path.of(System.getProperty("contracts.directory"), file).toFile());
     }
