@@ -9,6 +9,7 @@ import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.milestone.SellerWeighDeclaration;
 import com.agricontract.contract.domain.model.remedy.RemedyDecision;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
+import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
 
 import java.time.Instant;
 import java.util.List;
@@ -170,6 +171,19 @@ public interface ContractEventPublisher {
 
     /** notification.remedy_finalized_requested: next to every remedy.finalized, the same decision, to both parties. */
     void remedyFinalizedRequested(Contract contract, RemedyDecision decision, Instant at);
+
+    /**
+     * remedy.finalized of a termination's contract-level decision (D105): attributionDecisionId and breachCaseId from
+     * the termination's basis, affectedMilestoneIds the abandoned milestones.
+     */
+    void remedyFinalized(Contract contract, RemedyDecision decision, ContractTermination termination, Instant at);
+
+    /** notification.remedy_finalized_requested of a termination's contract-level decision (D105). */
+    void remedyFinalizedRequested(Contract contract, RemedyDecision decision, ContractTermination termination,
+                                  Instant at);
+
+    /** notification.mutual_termination_proposed_requested (D105): to the other party only. */
+    void mutualTerminationProposedRequested(Contract contract, MutualTerminationProposal proposal);
 
     /**
      * notification.milestone_funding_status_requested. operatorEmail is added as an OPERATOR recipient when the status

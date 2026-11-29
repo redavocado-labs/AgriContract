@@ -4,12 +4,16 @@ import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.g
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.groups.Tuple.tuple;
 
+import com.agricontract.contract.application.dto.MutualTerminationCommand;
 import com.agricontract.contract.application.dto.RetryRemedyLegsCommand;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
 import com.agricontract.contract.application.exception.InvalidEventPayloadException;
 import com.agricontract.contract.application.exception.TerminalCommitRefusedException;
+import com.agricontract.contract.application.service.TerminationRecorder;
 import com.agricontract.contract.application.usecase.CommitTerminalAfterLockClearedUseCase;
+import com.agricontract.contract.application.usecase.MutualTerminationUseCases;
 import com.agricontract.contract.application.usecase.RetryRemedyLegsUseCase;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.model.Contract;
@@ -26,18 +30,22 @@ import com.agricontract.contract.infrastructure.contract.FrozenSchemas;
 import com.agricontract.contract.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.contract.infrastructure.persistence.idempotency.JdbcIdempotencyStore;
 import com.agricontract.contract.infrastructure.persistence.mapper.ContractMapper;
+import com.agricontract.contract.infrastructure.persistence.milestone.JdbcMilestoneRepository;
 import com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository;
 import com.agricontract.contract.infrastructure.persistence.repository.ContractRepositoryImpl;
 import com.agricontract.contract.infrastructure.persistence.termination.JdbcContractTerminationRepository;
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcMutualTerminationProposalRepository;
 import com.agricontract.contract.domain.model.breach.BreachReasonCode;
 import com.agricontract.contract.domain.model.breach.DecisionSource;
 import com.agricontract.contract.domain.model.consent.SignerRole;
+import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.remedy.RemedyDecision;
 import com.agricontract.contract.domain.model.remedy.RemedyFundType;
 import com.agricontract.contract.domain.model.remedy.RemedyLeg;
 import com.agricontract.contract.domain.model.remedy.RemedyStatus;
 import com.agricontract.contract.domain.model.remedy.RemedyType;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
+import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
 import com.agricontract.contract.domain.model.termination.TerminationType;
 import com.agricontract.contract.domain.model.terms.VndAmount;
 import com.agricontract.contract.infrastructure.persistence.signature.JdbcSignatureRepository;
@@ -48,7 +56,9 @@ import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.EventingAutoConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,7 +73,10 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -74,8 +87,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * #139, D93 on real MySQL: escrow.contract_lock_cleared commits SETTLED only for the pending decision, and OPERATOR
- * RetryRemedyLegs writes contract.remedy_retry_requested.
+ * D93 and D105 on MySQL: mutual termination records its refunds before escrow clears the lock.
+ * The matching clearance commits the terminal status. An operator can retry pending remedy legs.
  */
 @DataJpaTest(properties = "agricontract.eventing.outbox.enabled=false")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -86,7 +99,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         JdbcIdempotencyStore.class, BusinessCalendarConfiguration.class, ContractRepositoryImpl.class,
         JdbcSignatureRepository.class, ContractMapper.class, JcsTermsCanonicalizer.class,
         ContractTermsConfiguration.class, ConsentConfiguration.class, JdbcRemedyDecisionRepository.class,
-        JdbcContractTerminationRepository.class})
+        JdbcContractTerminationRepository.class, JdbcMutualTerminationProposalRepository.class,
+        MutualTerminationUseCases.class, TerminationRecorder.class, JdbcMilestoneRepository.class,
+        ContractTerminalGuardIntegrationTest.FixedClockConfiguration.class})
 @Testcontainers
 class ContractTerminalGuardIntegrationTest {
     private static final String BUYER = "0b7e3b7a-1c1e-4c5e-9f0a-3d2b1a0c9e8f";
@@ -94,6 +109,18 @@ class ContractTerminalGuardIntegrationTest {
     private static final String OPERATOR = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a";
     private static final String D = "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
     private static final String X = "0f1e2d3c-4b5a-4968-8776-655443322110";
+
+    private static final Instant NOW = Instant.parse("2026-12-31T03:00:00Z");
+    private static final String PROPOSAL_MAIL = "notification.mutual_termination_proposed_requested";
+
+    @TestConfiguration
+    static class FixedClockConfiguration {
+        @Bean
+        @Primary
+        Clock terminationTestClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
 
     @Container
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42");
@@ -116,6 +143,9 @@ class ContractTerminalGuardIntegrationTest {
     @Autowired JdbcRemedyDecisionRepository remedyDecisions;
     @Autowired JdbcContractTerminationRepository terminations;
     @Autowired SpringTransactionRunner tx;
+    @Autowired MutualTerminationUseCases mutual;
+    @Autowired JdbcMutualTerminationProposalRepository proposals;
+    @Autowired JdbcMilestoneRepository milestones;
 
     private Contract contract;
 
@@ -282,6 +312,146 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(outbox("contract.remedy_retry_requested")).isEmpty();
     }
 
+    @Test
+    void proposalUsesVietnamBusinessDays_andNotifiesTheCounterpartyOnce() throws Exception {
+        MutualTerminationCommand propose = mutualCommand(BUYER);
+
+        mutual.propose(propose);
+        mutual.propose(propose);
+        mutual.propose(mutualCommand(BUYER));
+
+        // Friday 1 January is a holiday, followed by the weekend. The deadline is Wednesday night in Vietnam.
+        Instant deadline = Instant.parse("2027-01-06T16:59:59.999Z");
+        assertThat(proposals.findByContractId(id())).singleElement().satisfies(proposal -> {
+            assertThat(proposal.proposedBy()).isEqualTo(SignerRole.BUYER);
+            assertThat(proposal.proposalNumber()).isEqualTo(1);
+            assertThat(proposal.proposedAt()).isEqualTo(NOW);
+            assertThat(proposal.expiresAt()).isEqualTo(deadline);
+            assertThat(proposal.confirmedAt()).isNull();
+        });
+        List<JsonNode> mails = outbox(PROPOSAL_MAIL);
+        assertThat(mails).hasSize(1);
+        FrozenSchemas.assertCommand("mutualTerminationProposedRequested", mails.get(0));
+        JsonNode payload = mails.get(0).get("payload");
+        assertThat(payload.get("recipients").findValuesAsText("userId")).containsExactly(SELLER);
+        assertThat(payload.get("expiresAt").asText()).isEqualTo(deadline.toString());
+
+        assertThatThrownBy(() -> mutual.propose(mutualCommand(SELLER)))
+                .isInstanceOf(ContractConflictException.class)
+                .hasFieldOrPropertyWithValue("code", ContractConflictException.MUTUAL_PROPOSAL_CONFLICT);
+        assertThatThrownBy(() -> mutual.confirm(mutualCommand(BUYER)))
+                .isInstanceOf(ContractConflictException.class)
+                .hasFieldOrPropertyWithValue("code", ContractConflictException.MUTUAL_PROPOSAL_CONFLICT);
+        assertThat(load().getPendingTerminalDecisionId()).isNull();
+        assertThat(outbox(PROPOSAL_MAIL)).hasSize(1);
+    }
+
+    @Test
+    void mutualConfirmationReturnsFunds_andOnlyTheContractDecisionCanCompleteTermination() throws Exception {
+        List<Milestone> planned = insertMilestones(true);
+        String fundedId = planned.get(0).milestoneId();
+        List<String> abandonedIds = planned.stream().map(Milestone::milestoneId).toList();
+
+        mutual.propose(mutualCommand(BUYER));
+        MutualTerminationCommand confirm = mutualCommand(SELLER);
+        mutual.confirm(confirm);
+        mutual.confirm(confirm);
+
+        Contract waiting = load();
+        String decisionId = waiting.getPendingTerminalDecisionId();
+        assertThat(waiting.getStatus()).isEqualTo(ContractStatus.ACTIVE);
+        assertThat(waiting.getPendingTerminalStatus()).isEqualTo(ContractStatus.TERMINATED);
+        assertThat(proposals.findByContractId(id())).extracting(MutualTerminationProposal::confirmedAt)
+                .containsExactly(NOW);
+        assertThat(terminations.findByRemedyDecisionId(decisionId)).hasValueSatisfying(termination -> {
+            assertThat(termination.terminationType()).isEqualTo(TerminationType.MUTUAL_TERMINATION);
+            assertThat(termination.affectedMilestoneIds()).containsExactlyElementsOf(abandonedIds);
+        });
+
+        RemedyDecision depositReturn = remedyDecisions.findById(decisionId).orElseThrow();
+        assertThat(depositReturn.status()).isEqualTo(RemedyStatus.FINALIZED);
+        assertThat(depositReturn.finalBreachingRole()).isNull();
+        assertThat(depositReturn.legs()).extracting(RemedyLeg::remedyType, RemedyLeg::fundType, RemedyLeg::role,
+                leg -> leg.amount().wire()).containsExactlyInAnyOrder(
+                tuple(RemedyType.PAYMENT_REFUND, RemedyFundType.BUYER_DEPOSIT, SignerRole.BUYER, "11877375.00"),
+                tuple(RemedyType.PAYMENT_SETTLEMENT, RemedyFundType.SELLER_DEPOSIT, SignerRole.SELLER, "7126425.00"));
+
+        RemedyDecision batchRefund = remedyDecisions.findCurrentByMilestoneId(fundedId).orElseThrow();
+        assertThat(batchRefund.legs()).extracting(RemedyLeg::remedyType, RemedyLeg::fundType, RemedyLeg::role,
+                leg -> leg.amount().wire()).containsExactly(
+                tuple(RemedyType.PAYMENT_REFUND, RemedyFundType.MILESTONE_PAYMENT, SignerRole.BUYER, "95000000.00"));
+        assertThat(remedyDecisions.findCurrentByMilestoneId(planned.get(1).milestoneId())).isEmpty();
+
+        List<JsonNode> events = outbox("remedy.finalized");
+        assertThat(events).extracting(event -> event.at("/payload/remedyDecisionId").asText())
+                .containsExactly(batchRefund.remedyDecisionId(), decisionId);
+        for (JsonNode event : events) {
+            FrozenSchemas.assertEvent("remedyFinalized", event);
+            JsonNode payload = event.get("payload");
+            assertThat(payload.get("decisionSource").asText()).isEqualTo("MUTUAL");
+            assertThat(payload.get("penaltyEligible").asBoolean()).isFalse();
+            assertThat(payload.get("reputationEligible").asBoolean()).isFalse();
+        }
+        List<JsonNode> notices = outbox("notification.remedy_finalized_requested");
+        assertThat(notices).hasSize(1);
+        FrozenSchemas.assertCommand("remedyFinalizedRequested", notices.get(0));
+        assertThat(notices.get(0).at("/payload/remedyDecisionId").asText()).isEqualTo(decisionId);
+        assertThat(notices.get(0).at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER", "SELLER");
+
+        consumer.onLockCleared(message(lockCleared(List.of(batchRefund.remedyDecisionId()))));
+        assertThat(load().getStatus()).isEqualTo(ContractStatus.ACTIVE);
+        assertThat(outbox("contract.terminated")).isEmpty();
+
+        consumer.onLockCleared(message(lockCleared(List.of(batchRefund.remedyDecisionId(), decisionId))));
+        assertThat(load().getStatus()).isEqualTo(ContractStatus.TERMINATED);
+        assertThat(outbox("contract.terminated")).hasSize(1);
+        assertThat(outbox("notification.contract_terminated_requested")).hasSize(1);
+        assertThat(outbox("contract.settled")).isEmpty();
+    }
+
+    @Test
+    void confirmationRechecksFunding_andTheSameKeyCanBeRetriedAfterTheLockArrives() {
+        mutual.propose(mutualCommand(BUYER));
+        Milestone funding = insertMilestones(false).get(0);
+        MutualTerminationCommand confirm = mutualCommand(SELLER);
+
+        assertThatThrownBy(() -> mutual.confirm(confirm))
+                .isInstanceOf(ContractConflictException.class)
+                .hasFieldOrPropertyWithValue("code", ContractConflictException.DELIVERY_IN_PROGRESS);
+        assertThat(proposals.findByContractId(id())).singleElement()
+                .satisfies(proposal -> assertThat(proposal.confirmedAt()).isNull());
+        assertThat(load().getPendingTerminalDecisionId()).isNull();
+        assertThat(outbox("remedy.finalized")).isEmpty();
+
+        tx.inTransaction(() -> {
+            Milestone locked = milestones.findByIdForUpdate(funding.milestoneId()).orElseThrow();
+            locked.recordFunded(NOW, 0);
+            milestones.update(locked);
+        });
+
+        mutual.confirm(confirm);
+        assertThat(load().getPendingTerminalStatus()).isEqualTo(ContractStatus.TERMINATED);
+        assertThat(outbox("remedy.finalized")).hasSize(2);
+    }
+
+    private MutualTerminationCommand mutualCommand(String userId) {
+        return new MutualTerminationCommand(id(), userId, UUID.randomUUID());
+    }
+
+    private List<Milestone> insertMilestones(boolean lockFirst) {
+        List<Milestone> planned = input().milestoneSchedule().stream()
+                .map(term -> Milestone.plan(UUID.randomUUID().toString(), id(), term,
+                        term.expectedDeliveryDate().minusDays(10)))
+                .toList();
+        Milestone first = planned.get(0);
+        first.requestFunding(input().agreedPrice(), NOW);
+        if (lockFirst) {
+            first.recordFunded(NOW, 0);
+        }
+        tx.inTransaction(() -> milestones.insertAll(planned));
+        return planned;
+    }
+
     private void awaitSettled(String decisionId) {
         Contract active = load();
         active.awaitTerminal(decisionId, ContractStatus.SETTLED);
@@ -337,8 +507,8 @@ class ContractTerminalGuardIntegrationTest {
     }
 
     private List<JsonNode> outbox(String eventType) {
-        return jdbc.queryForList("SELECT envelope FROM event_outbox WHERE event_type = ? AND aggregate_id = ?"
-                        + " ORDER BY created_at", String.class, eventType, id()).stream()
+        return jdbc.queryForList("SELECT envelope FROM event_outbox WHERE event_type = ?"
+                        + " AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.payload.contractId')) = ? ORDER BY id", String.class, eventType, id()).stream()
                 .map(json -> {
                     try {
                         return new ObjectMapper().readTree(json);

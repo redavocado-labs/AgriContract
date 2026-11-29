@@ -16,9 +16,12 @@ import com.agricontract.contract.domain.model.milestone.MilestoneStatus;
 import com.agricontract.contract.domain.model.milestone.SellerWeighDeclaration;
 import com.agricontract.contract.domain.model.milestone.SellerWeight;
 import com.agricontract.contract.domain.model.remedy.RemedyDecision;
+import com.agricontract.contract.domain.model.remedy.RemedyFundType;
 import com.agricontract.contract.domain.model.remedy.RemedyLeg;
 import com.agricontract.contract.domain.model.remedy.RemedyStatus;
+import com.agricontract.contract.domain.model.remedy.RemedyType;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
+import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
 import com.agricontract.contract.domain.model.terms.ContractTermsSnapshot;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.eventing.EventEnvelope;
@@ -65,6 +68,8 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     static final String CONTRACT_WITHDRAWN = "contract.withdrawn";
     static final String CONTRACT_TERMINATED = "contract.terminated";
     static final String CONTRACT_TERMINATED_REQUESTED = "notification.contract_terminated_requested";
+    static final String MUTUAL_TERMINATION_PROPOSED_REQUESTED =
+            "notification.mutual_termination_proposed_requested";
     static final String WITHDRAW_OFFER = "WITHDRAW_OFFER";
     static final String MILESTONE_FUNDING_REQUESTED = "milestone.funding_requested";
     static final String MILESTONE_SELLER_WEIGHED = "milestone.seller_weighed";
@@ -291,6 +296,27 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         payload.put("remedyLegs", legs(decision));
         outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED_REQUESTED, 1, terminatedAt, PRODUCER,
                 contractId, correlationId, causationId, null, payload));
+    }
+
+    /** notification-commands.yaml mutualTerminationProposedRequested (D105): to the other party only. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void mutualTerminationProposedRequested(Contract contract, MutualTerminationProposal proposal) {
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        if (!proposal.contractId().equals(contract.getContractId().value())) {
+            throw new IllegalStateException(MUTUAL_TERMINATION_PROPOSED_REQUESTED + " for another contract");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("recipients", List.of(proposal.proposedBy() == SignerRole.BUYER
+                ? recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER")
+                : recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER")));
+        payload.put("proposedBy", proposal.proposedBy().name());
+        payload.put("proposedAt", proposal.proposedAt().toString());
+        payload.put("expiresAt", proposal.expiresAt().toString());
+        payload.put("proposalNumber", proposal.proposalNumber());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), MUTUAL_TERMINATION_PROPOSED_REQUESTED, 1,
+                proposal.proposedAt(), PRODUCER, contractId, contractId, null, null, payload));
     }
 
     private static Map<String, Object> decidedTermination(String contractId, ContractTermination termination,
@@ -712,7 +738,18 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void remedyFinalized(Contract contract, RemedyDecision decision, Instant at) {
-        Map<String, Object> payload = remedyPayload(contract, decision, REMEDY_FINALIZED);
+        remedyFinalized(contract, decision, null, at);
+    }
+
+    /**
+     * remedy.finalized of a termination's contract-level decision (D105): attributionDecisionId and breachCaseId are
+     * the basis the injured party terminated on, affectedMilestoneIds the abandoned milestones.
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void remedyFinalized(Contract contract, RemedyDecision decision, ContractTermination termination,
+                                Instant at) {
+        Map<String, Object> payload = remedyPayload(contract, decision, termination, REMEDY_FINALIZED);
         outbox.append(new EventEnvelope(UUID.randomUUID(), REMEDY_FINALIZED, 1, at, PRODUCER,
                 (String) payload.get("remedyDecisionId"), (String) payload.get("contractId"), null, null, payload));
     }
@@ -724,7 +761,14 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void remedyFinalizedRequested(Contract contract, RemedyDecision decision, Instant at) {
-        Map<String, Object> payload = remedyPayload(contract, decision, REMEDY_FINALIZED_REQUESTED);
+        remedyFinalizedRequested(contract, decision, null, at);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void remedyFinalizedRequested(Contract contract, RemedyDecision decision, ContractTermination termination,
+                                         Instant at) {
+        Map<String, Object> payload = remedyPayload(contract, decision, termination, REMEDY_FINALIZED_REQUESTED);
         payload.remove("settledMilestoneCount");
         Map<String, Object> ordered = new LinkedHashMap<>();
         payload.forEach((k, v) -> {
@@ -737,26 +781,37 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
                 (String) payload.get("remedyDecisionId"), (String) payload.get("contractId"), null, null, ordered));
     }
 
-    private Map<String, Object> remedyPayload(Contract contract, RemedyDecision decision, String type) {
+    /**
+     * A milestone decision without a breach case is a termination's batch refund (D105); a termination, when given,
+     * belongs to the contract-level decision and supplies its basis and abandoned milestones.
+     */
+    private Map<String, Object> remedyPayload(Contract contract, RemedyDecision decision,
+                                              ContractTermination termination, String type) {
         if (decision.status() != RemedyStatus.FINALIZED
-                || (decision.breachCaseId() == null) != decision.contractLevel()
+                || (!decision.contractLevel() && decision.breachCaseId() == null && !isTerminationBatchRefund(decision))
+                || (termination != null && (!decision.contractLevel()
+                        || !termination.remedyDecisionId().equalsIgnoreCase(decision.remedyDecisionId())))
                 || !decision.contractId().equals(contract.getContractId().value())) {
             throw new IllegalStateException(type + " for remedy decision " + decision.remedyDecisionId()
                     + " in status " + decision.status());
         }
         String contractId = uuid(contract.getContractId().value(), "contractId");
         String decisionId = uuid(decision.remedyDecisionId(), "remedyDecisionId");
-        String breachCaseId = decision.breachCaseId() == null ? null : uuid(decision.breachCaseId(), "breachCaseId");
+        String caseId = termination != null ? termination.breachCaseId() : decision.breachCaseId();
+        String breachCaseId = caseId == null ? null : uuid(caseId, "breachCaseId");
+        String attributionId = termination != null && termination.attributionDecisionId() != null
+                ? termination.attributionDecisionId() : decision.attributionDecisionId();
         List<Map<String, Object>> legs = legs(decision);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("remedyDecisionId", decisionId);
-        payload.put("attributionDecisionId", uuid(decision.attributionDecisionId(), "attributionDecisionId"));
+        payload.put("attributionDecisionId", uuid(attributionId, "attributionDecisionId"));
         payload.put("breachCaseId", breachCaseId);
         payload.put("contractId", contractId);
         payload.put("buyerId", uuid(contract.getBuyerId(), "buyerId"));
         payload.put("sellerId", uuid(contract.getSellerId(), "sellerId"));
-        payload.put("affectedMilestoneIds",
-                decision.contractLevel() ? List.of() : List.of(uuid(decision.milestoneId(), "milestoneId")));
+        payload.put("affectedMilestoneIds", termination != null
+                ? termination.affectedMilestoneIds().stream().map(id -> uuid(id, "affectedMilestoneId")).toList()
+                : decision.contractLevel() ? List.of() : List.of(uuid(decision.milestoneId(), "milestoneId")));
         payload.put("settledMilestoneCount", decision.settledMilestoneCount());
         payload.put("finalBreachingRole",
                 decision.finalBreachingRole() == null ? null : decision.finalBreachingRole().name());
@@ -769,6 +824,16 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         payload.put("remedyLegs", legs);
 
         return payload;
+    }
+
+    private static boolean isTerminationBatchRefund(RemedyDecision decision) {
+        if (decision.finalBreachingRole() != null || decision.legs().size() != 1) {
+            return false;
+        }
+        RemedyLeg leg = decision.legs().getFirst();
+        return leg.remedyType() == RemedyType.PAYMENT_REFUND
+                && leg.fundType() == RemedyFundType.MILESTONE_PAYMENT
+                && leg.role() == SignerRole.BUYER;
     }
 
     /** notification-commands.yaml milestoneStatusRequested (D96); statusData is what the template shows. */

@@ -56,6 +56,23 @@ public class ContractConflictException extends RuntimeException {
     /** D93: OPERATOR RetryRemedyLegs on a contract that is not ACTIVE. */
     public static final String REMEDY_RETRY_NOT_ALLOWED = "REMEDY_RETRY_NOT_ALLOWED";
 
+    /** D105: termination on a contract that is not ACTIVE. */
+    public static final String NOT_TERMINABLE = "CONTRACT_NOT_TERMINABLE";
+    /** D105: the contract already waits for the money of its terminal decision; everything but reading is frozen. */
+    public static final String TERMINATING = "CONTRACT_TERMINATING";
+    /** D105: a milestone is weighed but not SETTLED, or its funding lock is in flight. */
+    public static final String DELIVERY_IN_PROGRESS = "MILESTONE_DELIVERY_IN_PROGRESS";
+    /** D105: the other party has an open proposal, the proposer confirms its own, or there is none open to confirm. */
+    public static final String MUTUAL_PROPOSAL_CONFLICT = "MUTUAL_TERMINATION_PROPOSAL_CONFLICT";
+    /** D105: the party already made its 3 mutual termination proposals on this contract. */
+    public static final String MUTUAL_PROPOSAL_LIMIT = "MUTUAL_TERMINATION_PROPOSAL_LIMIT";
+    /** D105: the 3 business day right to terminate on that decision has passed. */
+    public static final String TERMINATION_RIGHT_EXPIRED = "TERMINATION_RIGHT_EXPIRED";
+    /** D105: the caller has an open fault of its own. */
+    public static final String TERMINATION_RIGHT_BLOCKED = "TERMINATION_RIGHT_BLOCKED";
+    /** D105: the decision named is not a FINALIZED fault decision of this contract. */
+    public static final String TERMINATION_BASIS_INVALID = "TERMINATION_BASIS_INVALID";
+
     private final String code;
 
     public ContractConflictException(String code, String message) {
