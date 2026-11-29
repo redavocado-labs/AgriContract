@@ -206,6 +206,13 @@ paths:
     post:
       operationId: proposeMutualReplacement
       x-roles: [BUYER, SELLER]
+      description: >-
+        D128. Creates a replacement draft (OFFERED, replacesContractId set) with the same buyer, seller and listing and
+        the proposer's new terms; the draft reserves listing quantity like an ordinary offer. No negotiation: the other
+        party confirms or lets it lapse after 3 Vietnam business days; to change terms, propose again (3 per party).
+        The old contract keeps running meanwhile. 409 when the contract is not ACTIVE, a milestone is in delivery
+        (SELLER_WEIGHED until SETTLED, or funding REQUESTED), a breach case is undecided, a force majeure claim is
+        pending, a mutual termination or replacement proposal is open, or the party used its 3 proposals.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -222,6 +229,13 @@ paths:
     post:
       operationId: confirmMutualReplacement
       x-roles: [BUYER, SELLER]
+      description: >-
+        D128. Only the other party, while the draft is open; same 409s as propose. Opens signing of the draft through
+        the ordinary signature flow. The second signature re-checks the blocking states (409 if a milestone entered
+        delivery meanwhile) and is the commit point: the old contract moves to REPLACEMENT_PENDING, its locks are
+        refunded with no-fault legs (deposits to their owners, locked unweighed batches to the buyer), then
+        SUPERSEDED with contract.terminated (MUTUAL_REPLACEMENT). The new contract stays SIGNED and locks its deposits
+        from zero only after that.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -1722,6 +1736,33 @@ components:
             depositLockFailedAt: {type: string, format: date-time, description: First escrow.deposit_lock_failed of the contract (UTC).}
             oneSidedCancelAllowedFrom: {type: string, format: date-time, description: depositLockFailedAt + 5 business days; from then one party's request is enough. Never moved by RetryDepositLock.}
             cancelRequestedBy: {type: array, uniqueItems: true, maxItems: 2, items: {enum: [BUYER, SELLER]}}
+        replacesContractId:
+          type: [string, 'null']
+          format: uuid
+          description: D128. The ACTIVE contract this replacement draft supersedes once it reaches SIGNED; null on an ordinary contract.
+        supersededByContractId:
+          type: [string, 'null']
+          format: uuid
+          description: D128. The replacement contract; set from REPLACEMENT_PENDING on, null otherwise.
+        replacementProposal:
+          description: D128. The open replacement draft of this ACTIVE contract; absent when there is none or it expired.
+          type: object
+          required: [replacementContractId, proposedBy, proposedAt, expiresAt, confirmedAt]
+          additionalProperties: false
+          properties:
+            replacementContractId: {type: string, format: uuid}
+            proposedBy: {enum: [BUYER, SELLER]}
+            proposedAt: {type: string, format: date-time}
+            expiresAt: {type: string, format: date-time, description: proposedAt + 3 Vietnam business days; unsigned by then, the draft is WITHDRAWN and this contract stays ACTIVE.}
+            confirmedAt: {type: [string, 'null'], format: date-time, description: Set when the other party confirms; signing of the draft opens only then.}
+        replacementProposalsUsed:
+          description: D128. Replacement proposals each party has made on this contract, expired ones included; the limit is 3.
+          type: object
+          required: [BUYER, SELLER]
+          additionalProperties: false
+          properties:
+            BUYER: {type: integer, minimum: 0, maximum: 3}
+            SELLER: {type: integer, minimum: 0, maximum: 3}
         mutualTerminationProposal:
           description: D105. The open mutual termination proposal; absent when there is none or it expired.
           type: object

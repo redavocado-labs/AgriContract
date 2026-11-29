@@ -968,6 +968,12 @@ Hai bên cùng đồng ý dừng — **không ai vi phạm**, và chấm dứt *
 
 Event `contract.terminated` với `terminationType = MUTUAL_REPLACEMENT` + `supersededByContractId` phát ở bước 4; hợp đồng mới phát `contract.signed` như bình thường. Crash windows test ở matrix 11p.
 
+**Hiện thực Phase 2 (D128, 30/11/2026):**
+- **Đề xuất, không mặc cả:** `propose` tạo bản nháp `OFFERED` mang `replacesContractId`, cùng buyer/seller/listing, điều khoản của bên đề xuất; bản nháp giữ chỗ listing như một offer thường. Bên kia `confirm` hoặc để hết hạn (3 ngày làm việc → bản nháp `WITHDRAWN`, cũ vẫn `ACTIVE`). Muốn đổi điều khoản thì đề xuất lại; tối đa 3 đề xuất mỗi bên (khuôn D105). Ký bản nháp chỉ mở sau `confirm`.
+- **Hợp đồng cũ chạy tiếp** trong lúc chờ (không đóng băng, để hạn giao/funding/cure không trôi oan). Chặn `propose`/`confirm` khi cũ không `ACTIVE`, có đợt đang giao (`SELLER_WEIGHED` tới trước `SETTLED`, hoặc funding `REQUESTED`), hồ sơ vi phạm chưa xử, bất khả kháng chờ xét, hoặc đang có đề xuất chấm dứt/thay thế còn hạn. Chữ ký thứ 2 kiểm lại đúng các điều kiện này (409 nếu đợt vào giao giữa chừng) — đó là commit point.
+- **Tiền:** refund hợp đồng cũ dùng cùng cách tính chấm dứt theo thoả thuận (§6.5): cọc về chủ, đợt đã khoá chưa cân hoàn buyer, không phạt, không uy tín. Tiền đợt khoá theo lịch trong lúc chờ cũng hoàn ở bước này.
+- **Known Limitation — tồn kho listing:** product-service chưa consume `contract.terminated`, nên phần chưa giao của reservation hợp đồng cũ không trả về listing (chấm dứt theo thoả thuận dính y hệt). Bản thay thế trừ tồn thêm; seller thiếu thì sửa listing tăng số lượng. Sửa ở #820.
+
 ### 6.7 `buyerDepositRate`/`sellerDepositRate` — 3 đường release/seize, event cấp Contract (mới, 04/07/2026; mở rộng cho `sellerDepositRate`, 06/07/2026)
 
 **Vấn đề phát hiện khi rà lại luồng tiền:** `buyerDepositRate` là khoá **cấp Contract** (`milestoneId = NULL` ở `ledger_entry`, `bank-service-phase2-design.md` §2), không thuộc về milestone nào — nên không thể dùng `milestone.cancelled_with_penalty` (event cấp milestone, §7.1) làm trigger cho nó. Event Catalog bản 02/07/2026 chưa có event nào ở cấp Contract để xử lý riêng field này — lỗ hổng thật, không phải chi tiết vụn.
