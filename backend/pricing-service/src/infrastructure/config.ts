@@ -1,3 +1,5 @@
+import { DEFAULT_VNSAT_URL } from './vnsat/vnsatScraper';
+
 export interface DbConfig {
   host: string;
   port: number;
@@ -48,7 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     vnsat: {
       enabled: env.VNSAT_SCRAPER_ENABLED !== 'false',
-      url: env.VNSAT_URL ?? 'https://thitruongnongsan.gov.vn/vn/nguonwmy.aspx',
+      url: env.VNSAT_URL ?? DEFAULT_VNSAT_URL,
       intervalMs: positiveInt(env, 'VNSAT_SCRAPER_INTERVAL_MS', 24 * 60 * 60 * 1000),
       timeoutMs: positiveInt(env, 'VNSAT_HTTP_TIMEOUT_MS', 12_000),
     },
