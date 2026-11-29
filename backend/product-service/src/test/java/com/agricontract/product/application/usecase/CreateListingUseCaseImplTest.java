@@ -117,7 +117,7 @@ class CreateListingUseCaseImplTest {
 
     private static PlotRegistryEntry plot(String id, String owner, GeoVerificationStatus status) {
         return PlotRegistryEntry.reconstruct(new RegistryEntryId(id), owner, "Ho " + id, PlotFixtures.point(),
-                PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK, status, null,
+                PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK, false, status, null,
                 Instant.parse("2026-10-24T00:00:00Z"));
     }
 

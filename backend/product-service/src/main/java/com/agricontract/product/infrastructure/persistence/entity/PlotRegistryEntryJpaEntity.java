@@ -63,6 +63,9 @@ public class PlotRegistryEntryJpaEntity {
     @Column(name = "declared_province", nullable = false, length = 50)
     private Province declaredProvince;
 
+    @Column(name = "province_mismatch_flag", nullable = false)
+    private boolean provinceMismatch;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "geo_verification_status", nullable = false, length = 20)
     private GeoVerificationStatus geoVerificationStatus;
