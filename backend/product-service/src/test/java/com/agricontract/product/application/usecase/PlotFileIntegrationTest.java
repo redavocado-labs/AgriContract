@@ -205,6 +205,21 @@ class PlotFileIntegrationTest {
         verifyNoInteractions(fileStore);
     }
 
+    // D113: a plot its seller deleted takes no file
+    @Test
+    void deletedPlot_is404_andNothingIsStored() {
+        jdbcTemplate.update("UPDATE plot_registry_entry SET deleted_at = UTC_TIMESTAMP(6) WHERE registry_entry_id = ?",
+                PLOT);
+
+        assertThatThrownBy(() -> upload.execute(new PlotFileUpload(PLOT, SELLER, "k1", "application/pdf", 3,
+                new ByteArrayInputStream(new byte[3])))).isInstanceOf(PlotNotFoundException.class);
+
+        verifyNoInteractions(fileStore);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM plot_file", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT cadastral_extract_status FROM plot_registry_entry "
+                + "WHERE registry_entry_id = ?", String.class, PLOT)).isNull();
+    }
+
     @Test
     void tooLargeOrWrongType_isRefusedBeforeAnyStore() {
         assertThatThrownBy(() -> upload.execute(new PlotFileUpload(PLOT, SELLER, "k1", "application/pdf",

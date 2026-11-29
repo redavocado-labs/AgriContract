@@ -72,4 +72,17 @@ class FileScanResultConsumerTest {
                     .isInstanceOf(InvalidEventPayloadException.class);
         }
     }
+
+    // the schema allows any length; the event is kept, with its reason cut to the 500 characters the columns hold
+    @Test
+    void longFailureReason_isCutTo500Characters_notRejected() throws Exception {
+        String longReason = "Ở".repeat(400) + "x".repeat(400);
+        String json = envelope("file.failed", FAILED.replace("VIRUS_DETECTED", longReason));
+        FrozenSchemas.assertEvent("fileFailed", new ObjectMapper().readTree(json));
+
+        PlotFileScan scan = consumer.parse(json.getBytes(StandardCharsets.UTF_8), "file.failed");
+
+        assertThat(scan.failureReason().codePointCount(0, scan.failureReason().length())).isEqualTo(500);
+        assertThat(scan.failureReason()).isEqualTo(longReason.substring(0, 500));
+    }
 }
