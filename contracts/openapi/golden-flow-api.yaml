@@ -854,6 +854,22 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/contracts/milestone-funding-failures:
+    x-service-owner: contract-service
+    get:
+      operationId: listMilestoneFundingFailures
+      x-roles: [OPERATOR]
+      description: >-
+        #239. The OPERATOR work queue for retryMilestoneFunding: milestones whose fundingStatus is FUNDING_FAILED on
+        ACTIVE contracts, across all contracts. Order: RUNNING and BREACH_DECIDED cures by deadline ascending, then
+        PAUSED cures, then failures without a cure (bank or system only), each tie broken by milestoneId.
+      parameters:
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200': {description: One page of failed milestone fundings., content: {application/json: {schema: {$ref: '#/components/schemas/MilestoneFundingFailurePage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/contracts/{contractId}/milestones/{milestoneId}/funding/retry:
     x-service-owner: contract-service
     post:
@@ -1701,7 +1717,7 @@ components:
             remedyDecision: {$ref: '#/components/schemas/RemedyDecisionView'}
     MilestoneResponse:
       type: object
-      required: [milestoneId, milestoneIndex, status, fundingStatus, fundingScheduledDate, committedQuantity, batchAmount, effectiveUnitPrice, acceptedPriceAdjustment, expectedDeliveryDate, graceDays, fundingDelayBusinessDays, effectiveDeliveryDeadline]
+      required: [milestoneId, milestoneIndex, status, fundingStatus, fundingScheduledDate, committedQuantity, batchAmount, effectiveUnitPrice, acceptedPriceAdjustment, expectedDeliveryDate, graceDays, fundingDelayBusinessDays, effectiveDeliveryDeadline, fundingFailureReason, fundingCure]
       additionalProperties: false
       properties:
         milestoneId: {type: string, format: uuid}
@@ -1722,6 +1738,48 @@ components:
         graceDays: {type: integer, minimum: 0, description: Vietnam business-day grace period.}
         fundingDelayBusinessDays: {type: integer, minimum: 0, description: "Vietnam business days from milestone.funding_requested requestedAt to escrow.milestone_funded lockedAt, Monday-Friday national-holiday calendar; 0 until funded. Applies to every milestone, milestone 1 included."}
         effectiveDeliveryDeadline: {type: string, format: date, description: expectedDeliveryDate plus fundingDelayBusinessDays plus graceDays; expires at 23:59:59.999 Asia/Ho_Chi_Minh.}
+        fundingFailureReason:
+          oneOf: [{type: string, maxLength: 64}, {type: 'null'}]
+          description: "failureReason of the last escrow.milestone_funding_failed; null when funding never failed. INSUFFICIENT_BALANCE means the buyer lacked funds; any other value is a bank or system failure that never counts against the buyer (design §6b step 4)."
+        fundingCure:
+          oneOf: [{$ref: '#/components/schemas/FundingCureView'}, {type: 'null'}]
+          description: "#239, D117. null until the bank reports INSUFFICIENT_BALANCE for this milestone (a bank or system failure alone opens no cure window)."
+    FundingCureView:
+      type: object
+      required: [status, deadline]
+      additionalProperties: false
+      description: "#239, D117. The buyer's cure window for a failed milestone funding lock, computed by the server."
+      properties:
+        status:
+          enum: [RUNNING, PAUSED, BREACH_DECIDED]
+          description: "RUNNING: the buyer has until deadline to fund; the milestone may be FUNDING_FAILED or FUNDING_PENDING during an OPERATOR retry, which grants no new window. PAUSED: a bank or system failure stopped the clock; that time never counts against the buyer. BREACH_DECIDED: the window elapsed and remedy.finalized (SYSTEM, FUNDING_FAILURE, buyer) was published; no money moved, the seller may terminate for breach or wait."
+        deadline:
+          oneOf: [{type: string, format: date-time}, {type: 'null'}]
+          description: UTC instant at which the window ends (end of a Vietnam business day, 23:59:59.999 Asia/Ho_Chi_Minh); null while PAUSED.
+    MilestoneFundingFailure:
+      type: object
+      required: [contractId, milestoneId, milestoneIndex, buyerOrgName, sellerOrgName, batchAmount, fundingFailureReason, fundingCure]
+      additionalProperties: false
+      properties:
+        contractId: {type: string, format: uuid}
+        milestoneId: {type: string, format: uuid}
+        milestoneIndex: {type: integer, minimum: 1}
+        buyerOrgName: {type: string}
+        sellerOrgName: {type: string}
+        batchAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19}
+        fundingFailureReason: {type: string, maxLength: 64}
+        fundingCure:
+          oneOf: [{$ref: '#/components/schemas/FundingCureView'}, {type: 'null'}]
+    MilestoneFundingFailurePage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/MilestoneFundingFailure'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
     PriceAdjustmentProposalRequest:
       type: object
       required: [proposedUnitPrice]
