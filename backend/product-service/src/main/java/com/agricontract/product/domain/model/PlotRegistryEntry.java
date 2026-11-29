@@ -8,6 +8,8 @@ import com.agricontract.product.domain.model.vo.GeometryType;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
+import com.agricontract.product.domain.model.vo.ProvinceAssessment;
+import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.model.vo.VerificationLevel;
 import lombok.Getter;
@@ -19,6 +21,7 @@ import java.time.Instant;
 // Aggregate Root — one plot of one member household, owned by the seller, reused across listings (design §2.1).
 // Identified for re-import by (sellerId, householdLabel).
 // Geo check: PENDING → CHECKED | UNVERIFIED; a geometry change starts it again at PENDING.
+// Province cross-check: a review signal on every registration, never a block (design §2.2.2).
 @Getter
 public class PlotRegistryEntry {
 
@@ -34,6 +37,8 @@ public class PlotRegistryEntry {
     private BigDecimal accuracyMeters;
     private VerificationLevel verificationLevel;
     private Province declaredProvince;
+    // the coordinates fall outside declaredProvince; FALSE also while no boundary data could answer
+    private boolean provinceMismatch;
     private GeoVerificationStatus geoVerificationStatus;
     // set only when geoVerificationStatus = CHECKED
     private GeoRiskLevel geoRiskLevel;
@@ -64,7 +69,7 @@ public class PlotRegistryEntry {
     public static PlotRegistryEntry reconstruct(RegistryEntryId registryEntryId, String sellerId, String householdLabel,
                                                 PlotGeometry geometry, PlotSource source, BigDecimal accuracyMeters,
                                                 VerificationLevel verificationLevel, Province declaredProvince,
-                                                GeoVerificationStatus geoVerificationStatus, GeoRiskLevel geoRiskLevel,
+                                                boolean provinceMismatch, GeoVerificationStatus geoVerificationStatus, GeoRiskLevel geoRiskLevel,
                                                 Instant importedAt) {
         PlotRegistryEntry entry = new PlotRegistryEntry();
         entry.registryEntryId = registryEntryId;
@@ -75,6 +80,7 @@ public class PlotRegistryEntry {
         entry.accuracyMeters = accuracyMeters;
         entry.verificationLevel = verificationLevel;
         entry.declaredProvince = declaredProvince;
+        entry.provinceMismatch = provinceMismatch;
         entry.geoVerificationStatus = geoVerificationStatus;
         entry.geoRiskLevel = geoRiskLevel;
         entry.importedAt = importedAt;
@@ -113,6 +119,21 @@ public class PlotRegistryEntry {
         this.geoRiskLevel = assessment.riskLevel();
         return new GeoRiskCheck(registryEntryId, geometry.geometryHash(), assessment.datasetVersion(), geoRiskLevel,
                 assessment.matchedBaselineAreaIds(), checkedAt);
+    }
+
+    /**
+     * Applies the province cross-check for the current geometry and declared province (design §2.2.2): flags the
+     * entry when the coordinates intersect no part of the declared province. Non-blocking and per entry only; a
+     * listing keeps the copy it took (design §2.4).
+     *
+     * @return the audit record of this check
+     */
+    public ProvinceCheck recordProvinceCheck(ProvinceAssessment assessment, Instant checkedAt) {
+        if (assessment == null) throw new IllegalArgumentException("assessment must not be null");
+        if (checkedAt == null) throw new IllegalArgumentException("checkedAt must not be null");
+        this.provinceMismatch = assessment.mismatches(declaredProvince);
+        return new ProvinceCheck(registryEntryId, geometry.geometryHash(), assessment.datasetVersion(),
+                declaredProvince, assessment.sortedProvinces(), provinceMismatch, checkedAt);
     }
 
     // A PENDING plot cannot back a listing yet: the listing would go live before its forest risk is known (§2.2.4).
@@ -154,6 +175,8 @@ public class PlotRegistryEntry {
         this.source = source;
         this.accuracyMeters = accuracyMeters;
         this.declaredProvince = declaredProvince;
+        // the previous answer was for the previous input; the registrar checks the new one
+        this.provinceMismatch = false;
         this.importedAt = now;
     }
 }

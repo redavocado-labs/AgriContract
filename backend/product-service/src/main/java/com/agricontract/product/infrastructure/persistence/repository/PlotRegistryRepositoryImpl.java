@@ -4,10 +4,12 @@ import com.agricontract.product.common.exception.DuplicatePlotHouseholdException
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
+import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.infrastructure.persistence.entity.PlotGeoRiskCheckJpaEntity;
+import com.agricontract.product.infrastructure.persistence.entity.PlotProvinceCheckJpaEntity;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapper;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
@@ -31,6 +33,7 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
     private final PlotRegistryMapper plotRegistryMapper;
     private final PlotRegistryEntryJpaRepository plotRegistryEntryJpaRepository;
     private final PlotGeoRiskCheckJpaRepository plotGeoRiskCheckJpaRepository;
+    private final PlotProvinceCheckJpaRepository plotProvinceCheckJpaRepository;
 
     @Override
     public Optional<PlotRegistryEntry> findBySellerIdAndHouseholdLabel(String sellerId, String householdLabel) {
@@ -130,6 +133,26 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
                 .datasetVersion(check.datasetVersion())
                 .geoRiskLevel(check.riskLevel())
                 .matchedBaselineAreaIds(check.matchedBaselineAreaIds())
+                .checkedAt(LocalDateTime.ofInstant(check.checkedAt(), ZoneOffset.UTC))
+                .build());
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean recordProvinceCheck(ProvinceCheck check) {
+        int applied = plotRegistryEntryJpaRepository.applyProvinceCheck(check.registryEntryId().value(),
+                check.geometryHash(), check.declaredProvince(), check.mismatch());
+        if (applied == 0) {
+            return false;
+        }
+        plotProvinceCheckJpaRepository.save(PlotProvinceCheckJpaEntity.builder()
+                .registryEntryId(check.registryEntryId().value())
+                .geometryHash(check.geometryHash())
+                .datasetVersion(check.datasetVersion())
+                .declaredProvince(check.declaredProvince())
+                .matchedProvinces(check.matchedProvinces().stream().map(Enum::name).toList())
+                .provinceMismatch(check.mismatch())
                 .checkedAt(LocalDateTime.ofInstant(check.checkedAt(), ZoneOffset.UTC))
                 .build());
         return true;
