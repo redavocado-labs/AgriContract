@@ -1324,7 +1324,12 @@ paths:
         - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
       responses:
         '200':
-          description: Participant-owned read-only ledger statement.
+          description: >-
+            Read-only ledger statement of the caller (D121). Rows are the caller's own ledger entries (direction LOCKED
+            or IN) plus DEPOSIT_FORFEITURE, CONTRACTUAL_PENALTY and DAMAGES_COMPENSATION entries of the caller's
+            contracts paid to the other party (direction OUT). from/to span at most 366 days. CSV columns:
+            created_at,contract_id,milestone_id,entry_type,fund_type,direction,amount,remedy_decision_id. PDF carries the
+            same rows with Vietnamese labels and IN/OUT totals.
           headers:
             Content-Disposition: {schema: {type: string}}
           content:
