@@ -94,21 +94,26 @@ export interface AmlClusterReader<Tx> {
   findNearThresholdClusters(tx: Tx, window: ScanWindow): Promise<NearThresholdCluster[]>;
 }
 
-/** A pattern AmlPatternScanJob reported, as kept in aml_reported_pattern. */
+/** A pattern AmlPatternScanJob reported: a row of aml_reported_pattern plus its contracts in aml_reported_contract. */
 export interface ReportedPattern {
   patternId: string;
   buyerId: string;
   sellerId: string;
-  patternKey: string;
+  /** The whole cluster the event carries, sorted and without repeats. */
+  contractIds: readonly string[];
   nearThresholdCount: number;
   window: ScanWindow;
   eventId: string;
   detectedAt: Date;
 }
 
-/** aml_reported_pattern: remembers which patterns were already published. */
+/** aml_reported_pattern + aml_reported_contract: remembers which contracts of each pair were already reported. */
 export interface ReportedPatternStore<Tx> {
-  /** Insert unless the pair already has a row with this pattern key. Returns true when a row was written. */
+  /**
+   * Records the report when the cluster holds at least one contract never part of an earlier report of the pair
+   * (D106) and returns true. Otherwise (the same cluster again, or one that only shrank) records nothing and
+   * returns false.
+   */
   recordIfNew(tx: Tx, pattern: ReportedPattern): Promise<boolean>;
 }
 

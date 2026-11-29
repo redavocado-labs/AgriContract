@@ -150,7 +150,7 @@ describe('scan -> outbox -> broker', () => {
       assert.doesNotMatch(src(file), /\bfetch\(|https?:\/\/|http\.request/, file);
     }
     const tables = [...src('infrastructure/persistence/mysqlAmlPatterns.ts').matchAll(/(?:FROM|JOIN|INTO)\s+([a-z_]+)/g)].map((m) => m[1]);
-    deepEqual([...new Set(tables)].sort(), ['aml_reported_pattern', 'dim_contract', 'fact_contract_settlement']);
+    deepEqual([...new Set(tables)].sort(), ['aml_reported_contract', 'aml_reported_pattern', 'dim_contract', 'fact_contract_settlement']);
   });
 });
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createEnvelope, type TransactionRunner } from '@agricontract/eventing';
-import { patternKey, scanWindow, sortedContractIds, type ScanWindow } from '../../domain/amlPattern';
+import { scanWindow, sortedContractIds, type ScanWindow } from '../../domain/amlPattern';
 import type { AmlClusterReader, EventOutbox, ReportedPatternStore } from '../port';
 
 export const STRUCTURING_PATTERN_DETECTED = 'analytics.structuring_pattern_detected';
@@ -24,10 +24,12 @@ export interface ScanResult {
 
 /**
  * Use case "scan for structuring" (design §3.5): find buyer-seller pairs with at least 5 contracts of
- * [475, 500) million VND settled in the last 90 days, and report each new pattern once with
- * analytics.structuring_pattern_detected. It only detects and signals: reputation-service and bank-service
- * decide what to do. One transaction per run: the reported-pattern row and the outbox row are written together,
- * so a crash never publishes a pattern without remembering it, nor remembers one that was never published.
+ * [475, 500) million VND settled in the last 90 days, and report them with analytics.structuring_pattern_detected.
+ * A cluster is reported only when it holds a contract no earlier report of the pair had (D106): the window slides
+ * every day, so a cluster that only lost old contracts is the same case and must not reach the authority again.
+ * It only detects and signals: reputation-service and bank-service decide what to do. One transaction per run:
+ * the reported contracts and the outbox row are written together, so a crash never publishes a pattern without
+ * remembering it, nor remembers one that was never published.
  */
 export class ScanAmlPatterns<Tx> {
   constructor(private readonly deps: ScanAmlPatternsDeps<Tx>) {}
@@ -62,7 +64,7 @@ export class ScanAmlPatterns<Tx> {
           patternId,
           buyerId: cluster.buyerId,
           sellerId: cluster.sellerId,
-          patternKey: patternKey(cluster),
+          contractIds,
           nearThresholdCount: contractIds.length,
           window,
           eventId: envelope.eventId,

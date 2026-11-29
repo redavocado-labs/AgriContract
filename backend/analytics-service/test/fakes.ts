@@ -17,7 +17,7 @@ import type {
   ReportedPattern,
   ReportedPatternStore,
 } from '../src/application/port';
-import { AML_SCAN, type NearThresholdCluster, type ScanWindow } from '../src/domain/amlPattern';
+import { AML_SCAN, hasUnreportedContract, type NearThresholdCluster, type ScanWindow } from '../src/domain/amlPattern';
 import type {
   ContractDimension,
   ContractSettlementFact,
@@ -326,13 +326,14 @@ export class InMemoryAmlClusters implements AmlClusterReader<FakeTx> {
   }
 }
 
-/** aml_reported_pattern fake: UNIQUE (buyer_id, seller_id, pattern_key). */
+/** aml_reported_pattern + aml_reported_contract fake: the union of the pair's earlier reports decides (D106). */
 export class InMemoryReportedPatterns implements ReportedPatternStore<FakeTx> {
   async recordIfNew(tx: FakeTx, pattern: ReportedPattern): Promise<boolean> {
     const rows = tx.state.reportedPatterns;
-    if (rows.some((r) => r.buyerId === pattern.buyerId && r.sellerId === pattern.sellerId && r.patternKey === pattern.patternKey)) {
-      return false;
-    }
+    const reportedBefore = new Set(
+      rows.filter((r) => r.buyerId === pattern.buyerId && r.sellerId === pattern.sellerId).flatMap((r) => r.contractIds),
+    );
+    if (!hasUnreportedContract(pattern.contractIds, reportedBefore)) return false;
     rows.push(pattern);
     return true;
   }

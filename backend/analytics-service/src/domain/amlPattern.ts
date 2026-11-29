@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 /**
  * Structuring scan of AmlPatternScanJob (analytics-service-phase2-design.md §3.5). The three parameters are
  * fixed by the design, derived from the public 500 million VND reporting threshold, so they are constants and
@@ -36,12 +34,12 @@ export function scanWindow(scanAt: Date): ScanWindow {
 }
 
 /**
- * Identity of a detected pattern: the pair plus the exact set of its contracts. The same cluster seen again by
- * a later scan has the same key and is not reported twice; a cluster that gained a contract has a new key.
+ * When a cluster is reported (D106): only when it holds at least one contract that was never part of an earlier
+ * report of the same pair. The same cluster seen again, or one that only shrank because old contracts left the
+ * window, is not reported again; a report still carries the whole current cluster.
  */
-export function patternKey(cluster: NearThresholdCluster): string {
-  const ids = [...new Set(cluster.contractIds)].sort();
-  return createHash('sha256').update(`${cluster.buyerId}|${cluster.sellerId}|${ids.join(',')}`).digest('hex');
+export function hasUnreportedContract(contractIds: readonly string[], reportedBefore: ReadonlySet<string>): boolean {
+  return contractIds.some((id) => !reportedBefore.has(id));
 }
 
 /** Contract ids sorted and without repeats, as they go into the event. */

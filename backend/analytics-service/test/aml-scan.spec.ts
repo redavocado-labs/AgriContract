@@ -4,7 +4,8 @@
  *
  * Acceptance criteria:
  *  - job is idempotent per scan window;
- *  - event publishes once per detected pattern;
+ *  - event publishes once per detected pattern; a pattern is new only when it holds a contract no earlier
+ *    report of the pair had (D106), so the sliding window alone never reports again;
  *  - analytics outage does not affect transactions (the event goes through the outbox; nothing here calls a
  *    core service, see also the outbox/topology tests).
  */
@@ -21,7 +22,7 @@ import {
   STRUCTURING_PATTERN_DETECTED,
   ScanAmlPatterns,
 } from '../src/application/usecase/scanAmlPatterns';
-import { patternKey, scanWindow } from '../src/domain/amlPattern';
+import { hasUnreportedContract, scanWindow } from '../src/domain/amlPattern';
 import { deepEqual } from './deepEqual';
 import { InMemoryAmlClusters, InMemoryDb, InMemoryOutbox, InMemoryReportedPatterns, type FakeTx } from './fakes';
 
@@ -249,10 +250,100 @@ describe('AmlPatternScanJob: once per detected pattern', () => {
     deepEqual(new Set(events(db).map((e) => e.payload.buyerId)), new Set([a.buyerId, b.buyerId]));
   });
 
-  it('the pattern key ignores the order of the contract ids', () => {
+  it('a cluster is new only when it holds a contract no earlier report had', () => {
+    const ids = [randomUUID(), randomUUID()];
+    assert.equal(hasUnreportedContract(ids, new Set(ids)), false);
+    assert.equal(hasUnreportedContract(ids.slice(1), new Set(ids)), false);
+    assert.equal(hasUnreportedContract([...ids, randomUUID()], new Set(ids)), true);
+  });
+});
+
+describe('AmlPatternScanJob: the sliding window does not report the same case again (D106)', () => {
+  /** 2026 date at 03:00 UTC, e.g. at('09-01'). */
+  const at = (monthDay: string) => new Date(`2026-${monthDay}T03:00:00.000Z`);
+  const SETTLED = ['09-01', '09-15', '10-01', '10-15', '11-01', '11-15'];
+
+  function sixContracts() {
+    const { db, scan } = setup();
     const p = pair();
-    const ids = [randomUUID(), randomUUID(), randomUUID()];
-    assert.equal(patternKey({ ...p, contractIds: ids }), patternKey({ ...p, contractIds: [...ids].reverse() }));
-    assert.notEqual(patternKey({ ...p, contractIds: ids }), patternKey({ ...p, contractIds: ids.slice(1) }));
+    const ids = SETTLED.map((d) => settle(db, p, NEAR, at(d)));
+    return { db, scan, p, ids };
+  }
+
+  it('the reviewer example: reported on 20/11, the cluster that lost 1/9 on 1/12 publishes nothing', async () => {
+    const { db, scan, ids } = sixContracts();
+
+    assert.equal((await scan.run(at('11-20'))).published, 1);
+    deepEqual(events(db)[0]?.payload.contractIds, [...ids].sort());
+
+    const shrunk = await scan.run(at('12-01'));
+
+    assert.equal(shrunk.clusters, 1);
+    assert.equal(shrunk.published, 0);
+    assert.equal(events(db).length, 1);
+    assert.equal(db.committed.reportedPatterns.length, 1);
+  });
+
+  it('a scan every day from 20/11 to 31/12 reports the case once', async () => {
+    const { db, scan } = sixContracts();
+
+    for (let day = at('11-20'); day <= at('12-31'); day = new Date(day.getTime() + DAY)) {
+      await scan.run(day);
+    }
+
+    assert.equal(events(db).length, 1);
+  });
+
+  it('a new near-threshold contract after the shrink publishes once, with the whole current cluster', async () => {
+    const { db, scan, p, ids } = sixContracts();
+    await scan.run(at('11-20'));
+    await scan.run(at('12-01'));
+
+    const fresh = settle(db, p, NEAR, at('12-05'));
+    await scan.run(at('12-06'));
+    await scan.run(at('12-07'));
+
+    assert.equal(events(db).length, 2);
+    // 6/12 - 90 days = 7/9: 1/9 is out, the five other reported ones are carried again with the new contract.
+    const expected = [...ids.slice(1), fresh].sort();
+    deepEqual(events(db)[1]?.payload.contractIds, expected);
+    assert.equal(events(db)[1]?.payload.nearThresholdCount, 6);
+    assert.equal(events(db)[1]?.payload.windowEnd, at('12-06').toISOString());
+  });
+
+  it('a new contract outside [475M, 500M) publishes nothing', async () => {
+    const { db, scan, p } = sixContracts();
+    await scan.run(at('11-20'));
+
+    settle(db, p, '500000000.00', at('11-25'));
+    settle(db, p, '474999999.99', at('11-26'));
+    await scan.run(at('11-27'));
+    await scan.run(at('12-01'));
+
+    assert.equal(events(db).length, 1);
+  });
+
+  it('a cluster that fell below 5 and comes back with a new contract publishes again', async () => {
+    const { db, scan, p, ids } = sixContracts();
+    await scan.run(at('11-20'));
+    // 16/12 - 90 days = 17/9: only 1/10 .. 15/11 are left, 4 contracts, no cluster.
+    assert.equal((await scan.run(at('12-16'))).clusters, 0);
+
+    const fresh = settle(db, p, NEAR, at('12-18'));
+    await scan.run(at('12-19'));
+
+    assert.equal(events(db).length, 2);
+    deepEqual(events(db)[1]?.payload.contractIds, [...ids.slice(2), fresh].sort());
+  });
+
+  it('a new contract of another pair does not make this pair new', async () => {
+    const { db, scan } = sixContracts();
+    await scan.run(at('11-20'));
+
+    const other = pair();
+    settle(db, other, NEAR, at('11-25'));
+    await scan.run(at('12-01'));
+
+    assert.equal(events(db).length, 1);
   });
 });

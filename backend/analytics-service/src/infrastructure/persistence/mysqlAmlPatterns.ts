@@ -35,32 +35,43 @@ export class MysqlAmlClusterReader implements AmlClusterReader<MysqlConnectionLi
   }
 }
 
-/** aml_reported_pattern; UNIQUE (buyer_id, seller_id, pattern_key) decides what is new. */
+/**
+ * aml_reported_contract decides what is new (D106): each contract of the cluster is inserted under the primary key
+ * (buyer_id, seller_id, contract_id), and the report is recorded only when at least one of them was not there yet.
+ * A second instance scanning at once waits on the first one's uncommitted rows and then hits the key. Inserting in
+ * sorted order makes both lock the rows in the same order, so they never deadlock.
+ */
 export class MysqlReportedPatternStore implements ReportedPatternStore<MysqlConnectionLike> {
   async recordIfNew(tx: MysqlConnectionLike, p: ReportedPattern): Promise<boolean> {
-    try {
-      await tx.query(
-        `INSERT INTO aml_reported_pattern
-           (pattern_id, buyer_id, seller_id, pattern_key, near_threshold_count, window_start, window_end, event_id,
-            detected_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          p.patternId,
-          p.buyerId,
-          p.sellerId,
-          p.patternKey,
-          p.nearThresholdCount,
-          toMysqlDateTime(p.window.start),
-          toMysqlDateTime(p.window.end),
-          p.eventId,
-          toMysqlDateTime(p.detectedAt),
-        ],
-      );
-      return true;
-    } catch (err) {
-      if (isDuplicateKey(err)) return false;
-      throw err;
+    let added = 0;
+    for (const contractId of [...new Set(p.contractIds)].sort()) {
+      try {
+        await tx.query(
+          `INSERT INTO aml_reported_contract (buyer_id, seller_id, contract_id, pattern_id) VALUES (?, ?, ?, ?)`,
+          [p.buyerId, p.sellerId, contractId, p.patternId],
+        );
+        added += 1;
+      } catch (err) {
+        if (!isDuplicateKey(err)) throw err;
+      }
     }
+    if (added === 0) return false;
+    await tx.query(
+      `INSERT INTO aml_reported_pattern
+         (pattern_id, buyer_id, seller_id, near_threshold_count, window_start, window_end, event_id, detected_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        p.patternId,
+        p.buyerId,
+        p.sellerId,
+        p.nearThresholdCount,
+        toMysqlDateTime(p.window.start),
+        toMysqlDateTime(p.window.end),
+        p.eventId,
+        toMysqlDateTime(p.detectedAt),
+      ],
+    );
+    return true;
   }
 }
 
