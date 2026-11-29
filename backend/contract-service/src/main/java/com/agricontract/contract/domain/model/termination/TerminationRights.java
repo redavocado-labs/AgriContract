@@ -6,6 +6,7 @@ import com.agricontract.contract.domain.exception.UnauthorizedContractAccessExce
 import com.agricontract.contract.domain.model.breach.BreachReasonCode;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.milestone.FundingStatus;
+import com.agricontract.contract.domain.model.milestone.FundingCure;
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.remedy.RemedyDecision;
 import com.agricontract.contract.domain.model.remedy.RemedyStatus;
@@ -42,7 +43,10 @@ public final class TerminationRights {
             blocked.add(fault.finalBreachingRole());
         }
         if (milestones.stream().anyMatch(m -> m.fundingStatus() == FundingStatus.FUNDING_FAILED
-                && "INSUFFICIENT_BALANCE".equals(m.lastFundingFailureReason()))) {
+                && FundingCure.INSUFFICIENT_BALANCE.equals(m.lastFundingFailureReason())
+                && faults.stream().noneMatch(f -> f.status() == RemedyStatus.FINALIZED
+                        && f.breachReasonCode() == BreachReasonCode.FUNDING_FAILURE
+                        && m.milestoneId().equals(f.milestoneId())))) {
             blocked.add(SignerRole.BUYER);
         }
     }

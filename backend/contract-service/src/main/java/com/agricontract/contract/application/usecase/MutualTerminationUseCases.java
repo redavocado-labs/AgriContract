@@ -105,7 +105,7 @@ public class MutualTerminationUseCases {
                     new TerminationCalculator.Deposits(
                             remedyDecisions.depositForfeited(command.contractId(), RemedyFundType.BUYER_DEPOSIT),
                             remedyDecisions.depositForfeited(command.contractId(), RemedyFundType.SELLER_DEPOSIT)),
-                    all, role, now, remedyDecisions.adjudicatedMilestones(command.contractId()));
+                    all, role, now);
             recorder.record(contract, plan, now);
             log.info("event=mutual_termination_confirmed contractId={} party={} proposalId={}", command.contractId(),
                     role, proposal.proposalId());
