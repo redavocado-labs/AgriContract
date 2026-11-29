@@ -45,6 +45,7 @@ echo "Evidence directory: $round"
 
 export GATEWAY_INTERNAL_SECRET=${GATEWAY_INTERNAL_SECRET:-changeme}
 export SERVICE_INTERNAL_SECRET=${SERVICE_INTERNAL_SECRET:-local-dev}
+export AUDIT_EXTERNAL_VERIFIER_API_KEY=${AUDIT_EXTERNAL_VERIFIER_API_KEY:-$(python3 -c 'import secrets; print(secrets.token_hex(24))')}
 export AUDIT_VERIFY_ADMIN_EMAILS=${AUDIT_VERIFY_ADMIN_EMAILS:-audit-admin@agricontract.test}
 export AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS=${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS:-software-buyer@agricontract.test}
 export KEYCLOAK_USER_SERVICE_SECRET=${KEYCLOAK_USER_SERVICE_SECRET:-bruno-local-user-service}
