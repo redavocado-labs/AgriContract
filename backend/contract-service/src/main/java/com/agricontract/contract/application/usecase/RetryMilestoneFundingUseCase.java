@@ -46,7 +46,9 @@ public class RetryMilestoneFundingUseCase {
                 throw new IdempotencyKeyReusedException();
             }
             if (contract.getStatus() != ContractStatus.ACTIVE || contract.getPendingTerminalDecisionId() != null
-                    || milestone.fundingStatus() != FundingStatus.FUNDING_FAILED) {
+                    || milestone.fundingStatus() != FundingStatus.FUNDING_FAILED
+                    // D127: a milestone a force majeure approval ended needs no lock.
+                    || milestone.status() == com.agricontract.contract.domain.model.milestone.MilestoneStatus.SETTLED) {
                 throw new ContractConflictException("MILESTONE_FUNDING_NOT_RETRYABLE",
                         "Only failed funding on a running contract can be retried.");
             }

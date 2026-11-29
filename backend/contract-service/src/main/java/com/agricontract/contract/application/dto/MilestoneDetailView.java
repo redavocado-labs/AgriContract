@@ -22,6 +22,8 @@ import java.util.List;
  * @param buyerReceipt       null until the buyer recorded receipt
  * @param disputeExit        D92: the positions and what the parties may do, null outside an exit moment
  * @param breachCaseId       D125: the milestone's latest breach case, whoever opened it, null when none
+ * @param forceMajeure       D127: the milestone's latest force majeure claim, null when none
+ * @param forceMajeureClaimsLeft D127: claims the seller may still file on the milestone
  */
 public record MilestoneDetailView(String contractId, Milestone milestone, VndAmount effectiveUnitPrice,
                                   LocalDate effectiveDeliveryDeadline,
@@ -30,7 +32,8 @@ public record MilestoneDetailView(String contractId, Milestone milestone, VndAmo
                                   BuyerReceiptBlock buyerReceipt, FlagBlock flag,
                                   List<MilestoneEvidenceFile> evidence, DisputeExitBlock disputeExit,
                                   com.agricontract.contract.domain.model.remedy.RemedyDecision remedyDecision,
-                                  String breachCaseId) {
+                                  String breachCaseId, ForceMajeureCommands.ClaimView forceMajeure,
+                                  int forceMajeureClaimsLeft) {
 
     /**
      * D92 (MilestoneDisputeExitView): openProposal is null when no settlement proposal is open. D99: each refund is the

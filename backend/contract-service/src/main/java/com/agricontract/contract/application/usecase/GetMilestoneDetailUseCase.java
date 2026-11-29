@@ -47,6 +47,7 @@ public class GetMilestoneDetailUseCase {
     private final RemedyDecisionRepository remedyDecisions;
     private final MilestoneSummaries summaries;
     private final com.agricontract.contract.application.port.MilestoneNotificationSettings notifications;
+    private final com.agricontract.contract.domain.repository.ForceMajeureClaimRepository forceMajeureClaims;
     private final TransactionRunner transactions;
 
     public MilestoneDetailView execute(String contractId, String milestoneId, String actorId, Set<String> roles) {
@@ -54,13 +55,27 @@ public class GetMilestoneDetailUseCase {
             MilestoneReadAccess.Readable readable = access.require(contractId, milestoneId, actorId, roles, STAFF);
             Milestone milestone = readable.milestone();
             MilestoneSummary summary = summaries.of(readable.contract(), milestone);
+            var claims = forceMajeureClaims.findByMilestoneId(milestoneId);
             return new MilestoneDetailView(contractId, milestone, summary.effectiveUnitPrice(),
                     summary.effectiveDeliveryDeadline(), summary.fundingCure(), sellerDeclaration(milestone),
                     buyerReceipt(milestone, readable.contract()), flag(milestone),
                     evidence.findByMilestoneId(milestoneId), disputeExit(readable.contract(), milestone),
                     remedyDecisions.findCurrentByMilestoneId(milestoneId).orElse(null),
-                    breachCases.findByMilestoneId(milestoneId).map(c -> c.breachCaseId()).orElse(null));
+                    breachCases.findByMilestoneId(milestoneId).map(c -> c.breachCaseId()).orElse(null),
+                    latestClaim(claims), com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim
+                            .claimsLeft(claims));
         });
+    }
+
+    /** D127: the latest claim with its case, null when the milestone has none. */
+    private com.agricontract.contract.application.dto.ForceMajeureCommands.ClaimView latestClaim(
+            List<com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim> claims) {
+        if (claims.isEmpty()) {
+            return null;
+        }
+        var latest = claims.get(claims.size() - 1);
+        return new com.agricontract.contract.application.dto.ForceMajeureCommands.ClaimView(latest,
+                breachCases.findById(latest.forceMajeureClaimId()).orElseThrow());
     }
 
     /** D92: null outside the moments where a concession or a settlement can end the dispute. */

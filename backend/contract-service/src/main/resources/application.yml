@@ -93,6 +93,9 @@ contract:
       CONFIRM_CLEAN_RECEIPT: "1.0"
       FLAG_MILESTONE_ISSUE: "1.1"
       CONTEST_MILESTONE_FLAG: "1.0"
+      # D127 (#244): force majeure claim (seller) and decision (ARBITRATOR).
+      CLAIM_FORCE_MAJEURE: "1.0"
+      RESOLVE_FORCE_MAJEURE: "1.0"
     # D57, D92: ending a milestone dispute, high-risk tier (checkbox + fresh login + OTP).
     dispute-exit-versions:
       CONCEDE_DISPUTE: "1.0"
@@ -112,6 +115,8 @@ contract:
   breach:
     # GB-50: how often OPEN contest windows that have passed with no contest are closed and their remedy finalized.
     contest-expiry-poll-interval: PT5M
+    # D127: how often final force majeure decisions held back by a funding lock in flight are applied.
+    force-majeure-apply-poll-interval: PT5M
   signature:
     # signatureAuthMaxAgeSeconds (signature design §4): the password must have been entered this recently.
     auth-max-age-seconds: 300

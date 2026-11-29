@@ -59,7 +59,8 @@ public class ExpireFundingCuresUseCase {
             return;
         }
         var milestone = milestones.findByIdForUpdate(candidate.milestoneId()).orElse(null);
-        if (milestone == null || milestone.fundingStatus() != FundingStatus.FUNDING_FAILED
+        if (milestone == null || milestone.status() == MilestoneStatus.SETTLED
+                || milestone.fundingStatus() != FundingStatus.FUNDING_FAILED
                 || !FundingCure.INSUFFICIENT_BALANCE.equals(milestone.lastFundingFailureReason())) {
             return;
         }

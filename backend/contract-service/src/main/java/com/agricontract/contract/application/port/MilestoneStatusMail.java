@@ -15,6 +15,8 @@ public enum MilestoneStatusMail {
     CONFIRMED(List.of(SignerRole.BUYER, SignerRole.SELLER)),
     /** The buyer flagged the milestone: the seller must respond before the deadline (D82). */
     FLAGGED(List.of(SignerRole.SELLER)),
+    /** D127: a force majeure claim was filed, or its decision became final. Both parties. */
+    FORCE_MAJEURE(List.of(SignerRole.BUYER, SignerRole.SELLER)),
     /** buyerReceiveWindowDays passed since the seller weighed and the buyer has not received (design §3.2). */
     BUYER_RECEIVE_REMINDER(List.of(SignerRole.BUYER));
 

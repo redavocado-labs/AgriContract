@@ -35,6 +35,8 @@ public class ExpireContestWindowsUseCase {
     private final ContractRepository contracts;
     private final RemedyDecisionRepository remedyDecisions;
     private final FinalizeRemedyDecisionUseCase finalizeRemedy;
+    private final com.agricontract.contract.domain.repository.ForceMajeureClaimRepository forceMajeureClaims;
+    private final com.agricontract.contract.application.service.ForceMajeureOutcome forceMajeure;
     private final TransactionRunner transactions;
     private final Clock clock;
 
@@ -67,6 +69,15 @@ public class ExpireContestWindowsUseCase {
         if (contract == null || breachCase == null || breachCase.contestStatus() != ContestStatus.OPEN
                 || breachCase.contestDeadline() == null || now.isBefore(breachCase.contestDeadline())) {
             return false;
+        }
+        if (breachCase.forceMajeure()) {
+            // D127: no RemedyDecision waits; the force majeure decision itself becomes final.
+            BreachCase expired = breachCase.expireContestWindow(now);
+            breachCases.update(expired);
+            forceMajeure.makeFinal(contract, expired, forceMajeureClaims.findById(breachCaseId).orElseThrow(), now);
+            log.info("event=contest_window_expired breachCaseId={} contractId={} forceMajeure=true", breachCaseId,
+                    peek.contractId());
+            return true;
         }
         RemedyDecision decision = remedyDecisions.findByBreachCaseId(breachCaseId).orElseThrow(
                 () -> new IllegalStateException("Breach case " + breachCaseId
