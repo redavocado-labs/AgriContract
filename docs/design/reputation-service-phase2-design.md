@@ -334,6 +334,12 @@ Thiết kế:
 
 ## 8. AML / Anti-fraud
 
+> **D116 + #270 (30/11/2026, Cường chốt):**
+> - **Maker-checker target:** `UNLOCK_EARLY` nhắm đúng 1 `lockEntryId`; `CLEAR_ELEVATED_RISK` nhắm cặp `{buyerId, sellerId}` (`ReputationActionProposalRequest`). Approve/reject bắt buộc `note`. Danh sách cho staff: `listReputationActions`, `listActiveReputationLocks`, `listElevatedRiskPairs` (OPERATOR, ARBITRATOR; cờ AML không bao giờ lộ cho BUYER/SELLER).
+> - **Audit mỗi bước:** event mới `reputation.governance_action_recorded` (stage `PROPOSED`/`APPROVED`/`REJECTED`) → audit-service `source_type = REPUTATION_GOVERNANCE_ACTION`. **Giữ nguyên payload `reputation.unlocked`** (user-service parse khớp đúng key set) — thay câu "payload thêm `proposedByOperatorId` + `approvedByArbitratorId`" ở §7.
+> - **Gỡ cờ:** `reputation.elevated_risk_cleared` thêm `clearReason`: `GOVERNANCE_APPROVED` (3 id người) hoặc `EXPIRED_NO_RECURRENCE` (tự gỡ, 3 id `null`).
+> - **#270:** `ELEVATED_RISK` chỉ projection, không chặn giao dịch (GB-47). Phát hiện mới cho cặp đang bị cờ: giữ `firstDetectedAt`, cập nhật `lastDetectedAt`, hạn tự gỡ = `lastDetectedAt + elevatedRiskReviewMonths`. `eventId` đã xử lý → bỏ; event mới sau khi đã gỡ → gắn cờ lại (D106 chỉ báo khi có hợp đồng mới). #269 làm quy trình maker-checker, #270 làm consumer + pair state + tự gỡ.
+
 **Bối cảnh:** Doc2 §5.2 Rủi ro 4 (nền tảng bị lợi dụng tạo giao dịch khống để rửa tiền) đã có biện pháp — KYC + INSPECTOR xác nhận hàng hoá thực tế. Nhưng biện pháp này **chỉ kích hoạt khi có tranh chấp** (`FLAG_ISSUE` → `CONTESTED`, milestone-escrow §3.2). Giao dịch thông đồng (2 bên hợp tác, không ai dispute) không bao giờ chạm INSPECTOR — lỗ hổng cấu trúc, không phải thiếu sót nhỏ. Credit export (§6.3) làm rủi ro này nặng hơn — hợp đồng giả không chỉ làm đẹp reputation mà còn hợp thức hoá dòng tiền bẩn thành lịch sử "sạch" dùng xin vay thật.
 
 **Chốt (04/07/2026):**

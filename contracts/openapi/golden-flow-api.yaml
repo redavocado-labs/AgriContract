@@ -287,12 +287,25 @@ paths:
         a contest only asks for a re-inspection. evidenceFileIds are READY files the caller
         uploaded; more can be added with contestBreachDecisionEvidence. Source milestone-escrow
         design 6.4, SRS v1.6 GB-50.
+        D114 (30/11/2026): when the contested decision was approved from a confirmed Level 1.5
+        report (decisionSource INSPECTOR_L1_5), the contesting party chooses the tier: LEVEL_1_5
+        (second Level 1.5, as above) or LEVEL_2, which is allowed only when the signed terms carry
+        level2InspectorOrg and requires level2CostAcknowledged = true (the party accepts that the
+        inspection fee is borne by the losing party, LOSER_PAYS). LEVEL_2 publishes
+        inspection.level2_requested instead of inspection.level1_5_requested; the confirmed Level 2
+        report gives computedResolution with decisionSource INSPECTOR_L2, the Arbitrator approves
+        it as D81, and that result is final. A decision not based on a report (Arbitrator only)
+        contests to Level 1.5 only. Nothing routes to Level 2 automatically. If no Level 2 report
+        is confirmed within level2BufferWindowDays + level2BufferTerminalDays (milestone-escrow
+        3.2), the contested Level 1.5 decision becomes final (approved as D81). 409
+        LEVEL2_NOT_AVAILABLE: tier LEVEL_2 without level2InspectorOrg, or for a decision not based
+        on a Level 1.5 report. 400 when LEVEL_2 comes without level2CostAcknowledged = true.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: breachCaseId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BreachContestRequest'}}}}
-      responses: {'204': {description: Contest recorded; sanctions stay unpublished until the Level 1.5 decision.}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
+      responses: {'204': {description: Contest recorded; sanctions stay unpublished until the decision on the chosen tier's report.}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
   /api/v1/contracts/{contractId}/breach-cases/{breachCaseId}/contest/evidence:
     x-service-owner: contract-service
     post:
@@ -992,6 +1005,12 @@ paths:
     post:
       operationId: proposeReputationAction
       x-roles: [OPERATOR]
+      description: >-
+        D116 (30/11/2026). OPERATOR proposes; reputation-service publishes
+        reputation.governance_action_recorded (stage PROPOSED) for the audit chain in the same
+        transaction. 409 when the target already has a PROPOSED action, the lock is no longer
+        active, or the pair is not ELEVATED_RISK; 404 for an unknown lock or pair.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReputationActionProposalRequest'}}}}
       responses: {'201': {description: Governance action proposed, content: {application/json: {schema: {$ref: '#/components/schemas/ReputationAction'}}}}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
   /api/v1/admin/reputation/actions/{actionId}/approve:
@@ -999,15 +1018,56 @@ paths:
     post:
       operationId: approveReputationAction
       x-roles: [ARBITRATOR]
+      description: >-
+        D116. Applies the action (UNLOCK_EARLY: lock_override_event + reputation.unlocked, payload
+        unchanged; CLEAR_ELEVATED_RISK: pair back to NORMAL + reputation.elevated_risk_cleared with
+        clearReason GOVERNANCE_APPROVED) and publishes reputation.governance_action_recorded
+        (stage APPROVED). 403 when the caller proposed it; 409 when it is no longer PROPOSED.
       parameters: [{name: actionId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReputationActionDecisionRequest'}}}}
       responses: {'204': {description: Action approved and applied; proposer and approver must differ.}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
   /api/v1/admin/reputation/actions/{actionId}/reject:
     x-service-owner: reputation-service
     post:
       operationId: rejectReputationAction
       x-roles: [ARBITRATOR]
+      description: D116. Publishes reputation.governance_action_recorded (stage REJECTED). 403 when the caller proposed it; 409 when it is no longer PROPOSED.
       parameters: [{name: actionId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReputationActionDecisionRequest'}}}}
       responses: {'204': {description: Action rejected.}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/v1/admin/reputation/actions:
+    x-service-owner: reputation-service
+    get:
+      operationId: listReputationActions
+      x-roles: [OPERATOR, ARBITRATOR]
+      description: "D116. Newest first. status filters; mine=true returns the caller's own proposals (OPERATOR). The ARBITRATOR queue is status=PROPOSED."
+      parameters:
+        - {name: status, in: query, required: false, schema: {enum: [PROPOSED, APPROVED, REJECTED]}}
+        - {name: mine, in: query, required: false, schema: {type: boolean, default: false}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses: {'200': {description: One page of actions, content: {application/json: {schema: {$ref: '#/components/schemas/ReputationActionPage'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/admin/reputation/locks:
+    x-service-owner: reputation-service
+    get:
+      operationId: listActiveReputationLocks
+      x-roles: [OPERATOR, ARBITRATOR]
+      description: "D116. Lock entries still in force (not expired, no override), newest first; userId filters."
+      parameters:
+        - {name: userId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses: {'200': {description: One page of active locks, content: {application/json: {schema: {$ref: '#/components/schemas/ReputationActiveLockPage'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/admin/reputation/elevated-risk-pairs:
+    x-service-owner: reputation-service
+    get:
+      operationId: listElevatedRiskPairs
+      x-roles: [OPERATOR, ARBITRATOR]
+      description: "D116, reputation design 8. Pairs currently ELEVATED_RISK, newest detection first. Staff only: never exposed to BUYER or SELLER (AML tipping-off); the flag never blocks a transaction (GB-47)."
+      parameters:
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses: {'200': {description: One page of pairs, content: {application/json: {schema: {$ref: '#/components/schemas/ElevatedRiskPairPage'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '403': {$ref: '#/components/responses/Forbidden'}}
   /api/v1/admin/users:
     x-service-owner: user-service
     get:
@@ -1333,7 +1393,7 @@ components:
         buyerDepositRate: {type: number, minimum: 0, maximum: 1, description: "Locked once at SIGNED against nominal totalContractValue and never recomputed from milestone price adjustments. Signed legacy snapshots outside the current negotiation band remain readable and operable."}
         disputeFloorReleaseRate: {type: number, minimum: 0.50, maximum: 1, description: Must not exceed 1 - level2SafetyBufferRate; service validates the cross-field guardrail.}
         sellerDepositRate: {type: number, minimum: 0, maximum: 1}
-        level2InspectorOrg: {type: [string, 'null']}
+        level2InspectorOrg: {type: [string, 'null'], description: "D115 (30/11/2026): the name of an ACTIVE organisation of the Level 2 allowlist (inspection-service, listLevel2Organisations), checked when the terms are proposed and again at sign; anything else is 400 LEVEL2_ORG_NOT_ALLOWED. Free text is no longer accepted. Snapshot at sign: a later deactivation does not change signed contracts."}
         legalProfile: {$ref: '#/components/schemas/LegalProfile'}
     ContractTermsInput:
       description: Negotiated terms accepted by create/PATCH. goodsTerms and totalContractValue are server-derived and rejected if supplied.
@@ -1682,6 +1742,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: resolvedAt + 2 business days (ICT); null unless contestStatus has been OPEN.
+        contestTier:
+          oneOf: [{enum: [LEVEL_1_5, LEVEL_2]}, {type: 'null'}]
+          description: "D114. The tier chosen when the case was contested; null until contested. Optional until contract-service returns it."
         computedResolution:
           oneOf: [{$ref: '#/components/schemas/BreachCaseComputedResolution'}, {type: 'null'}]
           description: D81. Deterministic result computed from the confirmed Level 1.5 report of a contested milestone; null until the report is confirmed and for cases without a report.
@@ -1728,6 +1791,8 @@ components:
       additionalProperties: false
       properties:
         reason: {type: string, minLength: 1, maxLength: 1000, description: Why the contesting party disagrees (D91).}
+        tier: {enum: [LEVEL_1_5, LEVEL_2], default: LEVEL_1_5, description: "D114. LEVEL_2 only when the signed terms carry level2InspectorOrg and the contested decision came from a Level 1.5 report."}
+        level2CostAcknowledged: {type: boolean, description: "D114. Required and true when tier is LEVEL_2: the party accepts the Level 2 organisation, the expected duration and that the losing party bears the fee."}
         evidenceFileIds:
           type: array
           maxItems: 10
@@ -1826,23 +1891,98 @@ components:
               penalizedRole: {enum: [BUYER, SELLER]}
               status: {enum: [ACTIVE, EXPIRED, UNLOCKED_EARLY]}
     ReputationActionProposalRequest:
+      description: "D116 (30/11/2026): the target depends on the action. UNLOCK_EARLY names exactly one lock (lockEntryId; a user may have several). CLEAR_ELEVATED_RISK names the pair (buyerId + sellerId)."
+      oneOf:
+        - type: object
+          required: [actionType, lockEntryId, reason]
+          additionalProperties: false
+          properties:
+            actionType: {const: UNLOCK_EARLY}
+            lockEntryId: {type: string, format: uuid}
+            reason: {type: string, minLength: 1, maxLength: 1000}
+        - type: object
+          required: [actionType, buyerId, sellerId, reason]
+          additionalProperties: false
+          properties:
+            actionType: {const: CLEAR_ELEVATED_RISK}
+            buyerId: {type: string, format: uuid}
+            sellerId: {type: string, format: uuid}
+            reason: {type: string, minLength: 1, maxLength: 1000}
+    ReputationActionDecisionRequest:
       type: object
-      required: [actionType, targetUserId, reason]
+      required: [note]
       additionalProperties: false
       properties:
-        actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}
-        targetUserId: {type: string, format: uuid}
-        reason: {type: string, minLength: 1}
+        note: {type: string, minLength: 1, maxLength: 1000, description: The ARBITRATOR's reason for the decision (D116).}
     ReputationAction:
       type: object
-      required: [actionId, actionType, targetUserId, proposedBy, status]
+      required: [actionId, actionType, lockEntryId, targetUserId, buyerId, sellerId, reason, proposedBy, proposedAt, status, decidedBy, decidedAt, decisionNote]
       additionalProperties: false
       properties:
         actionId: {type: string, format: uuid}
         actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}
-        targetUserId: {type: string, format: uuid}
+        lockEntryId: {type: [string, 'null'], format: uuid, description: UNLOCK_EARLY only.}
+        targetUserId: {type: [string, 'null'], format: uuid, description: "UNLOCK_EARLY: the locked user."}
+        buyerId: {type: [string, 'null'], format: uuid, description: CLEAR_ELEVATED_RISK only.}
+        sellerId: {type: [string, 'null'], format: uuid, description: CLEAR_ELEVATED_RISK only.}
+        reason: {type: string}
         proposedBy: {type: string, format: uuid}
+        proposedAt: {type: string, format: date-time}
         status: {enum: [PROPOSED, APPROVED, REJECTED]}
+        decidedBy: {type: [string, 'null'], format: uuid}
+        decidedAt: {type: [string, 'null'], format: date-time}
+        decisionNote: {type: [string, 'null']}
+    ReputationActionPage:
+      type: object
+      required: [content, page, size, totalElements]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/ReputationAction'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+    ReputationActiveLock:
+      type: object
+      required: [lockEntryId, userId, penalizedRole, lockedAt, lockedUntil, remedyDecisionId, pendingActionId]
+      additionalProperties: false
+      properties:
+        lockEntryId: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        penalizedRole: {enum: [BUYER, SELLER]}
+        lockedAt: {type: string, format: date-time}
+        lockedUntil: {type: string, format: date-time}
+        remedyDecisionId: {type: [string, 'null'], format: uuid}
+        pendingActionId: {type: [string, 'null'], format: uuid, description: A PROPOSED action on this lock, if any.}
+    ReputationActiveLockPage:
+      type: object
+      required: [content, page, size, totalElements]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/ReputationActiveLock'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+    ElevatedRiskPair:
+      type: object
+      required: [buyerId, sellerId, firstDetectedAt, lastDetectedAt, reviewDueAt, contractCount, pendingActionId]
+      additionalProperties: false
+      properties:
+        buyerId: {type: string, format: uuid}
+        sellerId: {type: string, format: uuid}
+        firstDetectedAt: {type: string, format: date-time}
+        lastDetectedAt: {type: string, format: date-time}
+        reviewDueAt: {type: string, format: date-time, description: "lastDetectedAt + elevatedRiskReviewMonths (6); the pair is cleared automatically then if nothing new was detected (D116)."}
+        contractCount: {type: integer, minimum: 1, description: Contracts in the latest detected pattern.}
+        pendingActionId: {type: [string, 'null'], format: uuid, description: A PROPOSED CLEAR_ELEVATED_RISK action for this pair, if any.}
+    ElevatedRiskPairPage:
+      type: object
+      required: [content, page, size, totalElements]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/ElevatedRiskPair'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
     AttributionDecision:
       type: object
       required: [attributionDecisionId, breachCaseId, decisionSource, finalBreachingRole, breachReasonCode, qualityDisposition, evidenceRefs]
