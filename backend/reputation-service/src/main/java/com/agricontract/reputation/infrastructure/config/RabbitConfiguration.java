@@ -20,19 +20,24 @@ import com.agricontract.reputation.infrastructure.messaging.DlqMonitor;
 @EnableScheduling
 public class RabbitConfiguration {
     public static final String DLX = "agricontract.reputation.dlx";
-    public static final List<String> EVENT_KEYS = List.of("contract.settled", "milestone.dispute_resolved", "remedy.finalized");
+    public static final String STRUCTURING_DETECTED = "analytics.structuring_pattern_detected";
+    public static final String STRUCTURING_QUEUE = "reputation-svc." + STRUCTURING_DETECTED;
+    public static final List<String> EVENT_KEYS = List.of(
+            "contract.settled", "milestone.dispute_resolved", "remedy.finalized", STRUCTURING_DETECTED);
     public static final List<String> DLQS = EVENT_KEYS.stream().map(key -> "reputation-svc." + key + ".dlq").toList();
     @Bean
     Declarables reputationBindings() {
         var exchange = new TopicExchange("agricontract.contracts", true, false);
+        var analytics = new TopicExchange("agricontract.analytics", true, false);
         var dlx = new DirectExchange(DLX, true, false);
-        List<Declarable> declarations = new ArrayList<>(List.of(exchange, dlx,
+        List<Declarable> declarations = new ArrayList<>(List.of(exchange, analytics, dlx,
                 new TopicExchange("agricontract.reputation", true, false)));
         for (String key : EVENT_KEYS) {
             String queueName = "reputation-svc." + key;
             var queue = QueueBuilder.durable(queueName).deadLetterExchange(dlx.getName()).build();
             var dlq = QueueBuilder.durable(queue.getName() + ".dlq").build();
-            declarations.addAll(List.of(queue, dlq, BindingBuilder.bind(queue).to(exchange).with(key),
+            var source = STRUCTURING_DETECTED.equals(key) ? analytics : exchange;
+            declarations.addAll(List.of(queue, dlq, BindingBuilder.bind(queue).to(source).with(key),
                     BindingBuilder.bind(dlq).to(dlx).with(key)));
         }
         return new Declarables(declarations);
