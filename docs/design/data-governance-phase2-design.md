@@ -101,6 +101,7 @@ Muốn gian phải mua **hai người khác nhau đúng cặp**, cả 2 để v�
 | Moderate category/product/listing; giá manual | ❌ | ✅ | ❌ | ❌ |
 | `RetryDepositLock` / `RetryMilestoneFunding` | ❌ | ✅ | ❌ | ❌ |
 | Xem hàng đợi đợt khoá tiền thất bại (`listMilestoneFundingFailures`, #239) | ❌ | ✅ | ❌ | ❌ |
+| Xem hàng đợi bất khả kháng chờ xét (`listForceMajeureClaimsForArbitration`, #244) | ❌ | ❌ | ✅ | ❌ |
 | Yêu cầu huỷ / rút yêu cầu huỷ khi khoá cọc thất bại (`ActivationCancel`, D42 08/11/2026) | ✅ (bên của hợp đồng; checkbox + step-up + OTP) | ❌ | ❌ | ❌ |
 | Báo vi phạm / claim force majeure | ✅ | ❌ | ❌ | ❌ |
 | Quyết định `BreachCase` (attribution + remedy), quyết định force majeure | ❌ | ❌ | ✅ | ❌ |
