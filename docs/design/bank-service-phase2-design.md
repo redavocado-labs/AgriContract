@@ -270,6 +270,11 @@ Buyer/Seller tải bảng kê bút toán liên quan tới mình (cọc khoá, re
 
 - Mặt tiền là **escrow-service**: `GET /api/v1/escrows/statements?from&to` (nằm dưới route `/api/v1/escrows/**` sẵn có, ownership check theo participant) → Feign nội bộ `GET /internal/v1/bank/ledger?participantId&from&to` (read-only, service secret, không route Gateway — bổ sung vào nhóm internal APIs sẵn có) → render file. Bank-service giữ nguyên không có external route (gateway §3.5).
 - Read-only, số liệu luôn theo ledger → không dual-write, không state/event mới.
+- **Dòng nào thuộc sao kê của mình (D121, 30/11/2026):**
+  - Mọi dòng ledger có `user_id` = người đăng nhập, chiều **VÀO** (`IN`) nếu là tiền mình nhận về (`RELEASE_TO_SELLER`, `REFUND_TO_BUYER`, `DEPOSIT_FORFEITURE`/`CONTRACTUAL_PENALTY`/`DAMAGES_COMPENSATION` mình là bên nhận), chiều **KHOÁ** (`LOCKED`) nếu là `LOCK_*`.
+  - Thêm các dòng chế tài (`DEPOSIT_FORFEITURE`, `CONTRACTUAL_PENALTY`, `DAMAGES_COMPENSATION`) của hợp đồng mình là một bên nhưng mang `user_id` của bên kia (D86: `userId` của lệnh seize là bên nhận), chiều **RA** (`OUT`). Không có các dòng này thì bên bị trừ chỉ thấy "khoá cọc 50 triệu" mà không thấy 50 triệu đó đã chuyển cho bên kia.
+  - Cách lấy: escrow biết buyer/seller của từng hợp đồng (`escrow_accounts`, từ `contract.signed`) và hợp đồng nào có `remedy_decision` ACCEPTED. Với mỗi hợp đồng đó, escrow gọi `GET /internal/v1/bank/ledger?contractId&from&to` có sẵn rồi giữ các dòng chế tài có `user_id` ≠ người đăng nhập. Không đổi bank, không đổi API nội bộ.
+- **Định dạng:** một lần tải tối đa 366 ngày (`from` ≤ `created_at` < `to`); đây không phải hạn lưu, ledger giữ đủ lịch sử. CSV (UTF-8 có BOM, CRLF) cột `created_at,contract_id,milestone_id,entry_type,fund_type,direction,amount,remedy_decision_id`, `direction` ∈ `LOCKED`/`IN`/`OUT`. PDF (`Accept: application/pdf`) cùng các dòng và cột, nhãn tiếng Việt, font tiếng Việt nhúng trong file, cuối bảng có tổng VÀO và tổng RA. PDF chỉ là bản dễ đọc của cùng số liệu, không có chữ ký số hay giá trị chứng từ pháp lý (văn bản hợp đồng ký là #235).
 
 ## 6. Database
 
