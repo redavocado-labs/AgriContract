@@ -237,6 +237,15 @@ paths:
     post:
       operationId: reportBreachCase
       x-roles: [BUYER, SELLER, SYSTEM]
+      description: >-
+        Opens a breach case for the ARBITRATOR (REPORTED). D125 (#240, Basket A): two reports are decided at once by
+        the system instead, returned RESOLVED with decisionSource SYSTEM and the contest window of any milestone-level
+        fault decision. (1) The buyer reports NON_DELIVERY against the SELLER on a milestone still IN_PROGRESS after
+        its effectiveDeliveryDeadline; 409 FORCE_MAJEURE_PENDING while a force majeure claim on that milestone is under
+        review. (2) The seller reports FAILURE_TO_RECEIVE against the BUYER on a milestone still SELLER_WEIGHED after
+        buyerReceiveWindowClosesAt, and the declaration in force carries a deliveryCertificateFileId; without one the
+        case stays REPORTED for the ARBITRATOR (D118). Any other report, including one made before the deadline, opens
+        a REPORTED case as before. The reporter is never inferred as the breaching party.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -1832,7 +1841,8 @@ components:
         finalBreachingRole:
           oneOf: [{enum: [BUYER, SELLER]}, {type: 'null'}]
         decisionSource:
-          oneOf: [{enum: [ARBITRATOR, INSPECTOR_L1_5, INSPECTOR_L2, MUTUAL]}, {type: 'null'}]
+          oneOf: [{enum: [SYSTEM, ARBITRATOR, INSPECTOR_L1_5, INSPECTOR_L2, MUTUAL]}, {type: 'null'}]
+          description: SYSTEM for a Basket A decision made at report time (D125, see reportBreachCase).
         status: {enum: [REPORTED, UNDER_REVIEW, RESOLVED]}
         reportedAt: {type: string, format: date-time, description: D84; the Arbitrator queue sorts by it.}
         resolvedAt: {type: [string, 'null'], format: date-time}
@@ -2404,6 +2414,7 @@ components:
         deliveryCertificateFileId: {type: [string, 'null'], format: uuid}
         declaredAt: {type: string, format: date-time, description: Time of this declaration.}
         correctionWindowClosesAt: {type: string, format: date-time, description: "First declaration + the correction window (D75); a correction never moves it. Correction is also closed once buyerReceipt exists."}
+        buyerReceiveWindowClosesAt: {type: string, format: date-time, description: "D125 (#240). First declaration + buyerReceiveWindowDays business days; from then the seller may report FAILURE_TO_RECEIVE. Optional in the schema so earlier clients stay compatible; contract-service always sends it from #240."}
     MilestoneBuyerReceiptView:
       type: object
       required: [buyerReceivedWeight, buyerEvidenceFileId, deliveryCertificateFileId, receivedAt, confirmWindowClosesAt]
