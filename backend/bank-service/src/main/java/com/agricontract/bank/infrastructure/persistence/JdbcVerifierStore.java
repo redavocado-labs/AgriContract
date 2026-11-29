@@ -22,6 +22,12 @@ public class JdbcVerifierStore implements SystemLockStore {
     }
 
     @Override
+    public void lockForLedger() {
+        // Multiple ledger commands can proceed together, but a lock transition waits for them to commit.
+        jdbc.queryForObject("SELECT id FROM system_lock WHERE id = 1 FOR SHARE", Long.class);
+    }
+
+    @Override
     public boolean isActive() {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM system_lock WHERE active_flag = 1)", Boolean.class));

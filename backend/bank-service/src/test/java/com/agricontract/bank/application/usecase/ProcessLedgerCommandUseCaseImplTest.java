@@ -1,5 +1,6 @@
 package com.agricontract.bank.application.usecase;
 
+import com.agricontract.bank.application.port.SystemLockStore;
 import com.agricontract.bank.application.port.TransactionRunner;
 import com.agricontract.bank.application.dto.LedgerCommand;
 import com.agricontract.bank.application.port.LedgerResultPublisher;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class ProcessLedgerCommandUseCaseImplTest {
 
@@ -32,7 +34,7 @@ class ProcessLedgerCommandUseCaseImplTest {
     private final RecordingResults results = new RecordingResults();
     private final ProcessLedgerCommandUseCaseImpl useCase = new ProcessLedgerCommandUseCaseImpl(ledger, results,
             new DirectTransactionRunner(),
-            Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneOffset.UTC), mock(SystemLockStore.class));
 
     @Test
     void firstRequestRecordsOneEntryAndConfirmsIt() {
