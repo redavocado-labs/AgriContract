@@ -5,6 +5,7 @@ import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
@@ -31,7 +32,12 @@ class PlotReviewRaiser {
     private final TransactionRunner transactionRunner;
     private final Clock clock;
 
-    void raise(RegistryEntryId registryEntryId, PlotReviewFindings findings) {
+    /**
+     * @param checked the shape the findings were computed on (D113: hash, and the declared area of a POINT). When the
+     *                plot no longer has that shape under the lock, the findings are stale and change nothing: they
+     *                neither open nor extend a review.
+     */
+    void raise(RegistryEntryId registryEntryId, PlotShape checked, PlotReviewFindings findings) {
         if (findings.isEmpty()) {
             return;
         }
@@ -41,6 +47,12 @@ class PlotReviewRaiser {
             if (plot.isDeleted()) {
                 // deleted after its check started: a deleted plot is no longer compared or reviewed (D113)
                 log.info("event=plot_review_skipped_deleted plotId={} reasons={}", registryEntryId.value(),
+                        findings.reasons());
+                return;
+            }
+            if (!plot.shape().equals(checked)) {
+                // the plot was edited after its check started: the findings belong to a shape it no longer has
+                log.info("event=plot_review_skipped_stale plotId={} reasons={}", registryEntryId.value(),
                         findings.reasons());
                 return;
             }

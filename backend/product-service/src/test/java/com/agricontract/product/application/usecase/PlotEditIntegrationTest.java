@@ -181,6 +181,16 @@ class PlotEditIntegrationTest {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM plot_write_key", Integer.class);
     }
 
+    private void raiseForestRisk(String id) {
+        raiser.raise(new RegistryEntryId(id), load(id).shape(), PlotReviewFindings.forestRisk());
+    }
+
+    // committed, with its overlap check not run yet
+    private PlotRegistryEntry registerUnchecked(String seller, String label, PlotGeometry geometry) {
+        return transactionRunner.inTransaction(() -> registrar.create(seller, label, geometry,
+                PlotSource.KML_IMPORT, null, Province.DAK_LAK));
+    }
+
     private void decide(String id, PlotReviewDecisionType decision) {
         PlotReview review = reviews.findOpenFor(new RegistryEntryId(id)).orElseThrow();
         review.decide(decision, "checked on site", "operator-1", Instant.now());
@@ -373,7 +383,7 @@ class PlotEditIntegrationTest {
     @Test
     void editUnderAnOpenReview_is409_andChangesNothing() {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
-        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        raiseForestRisk(mine);
         Map<String, Object> before = row(mine);
 
         assertThatThrownBy(() -> updatePlot.withKml(SELLER, mine, key(),
@@ -443,7 +453,7 @@ class PlotEditIntegrationTest {
     @Test
     void shapeEditAfterRiskConfirmed_hidesTheDecisionFromThePlot_butTheListingCopyKeepsIt() {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
-        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        raiseForestRisk(mine);
         decide(mine, PlotReviewDecisionType.CONFIRM_RISK);
         PlotShape copied = load(mine).shape();
         assertThat(myPlot(mine).review().status()).isEqualTo(PlotReviewStatus.RISK_CONFIRMED);
@@ -462,7 +472,7 @@ class PlotEditIntegrationTest {
     @Test
     void provinceOnlyEdit_keepsTheDecision() {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
-        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        raiseForestRisk(mine);
         decide(mine, PlotReviewDecisionType.ACCEPT);
 
         PlotRegistryItem edited = updatePlot.withKml(SELLER, mine, key(),
@@ -475,7 +485,7 @@ class PlotEditIntegrationTest {
     @Test
     void pinAreaOnlyEdit_isANewShape_forTheDecisionToo() {
         String mine = addPin.execute(SELLER, key(), newPin("Ho A", 108.1, 12.6, "1.5")).registryEntryId();
-        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        raiseForestRisk(mine);
         decide(mine, PlotReviewDecisionType.CONFIRM_RISK);
 
         PlotRegistryItem edited = updatePlot.withPin(SELLER, mine, key(), pin(null, 108.1, 12.6, "2.5",
@@ -490,12 +500,45 @@ class PlotEditIntegrationTest {
     void polygonReview_storesNoArea() {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
 
-        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        raiseForestRisk(mine);
 
         assertThat(jdbcTemplate.queryForMap("SELECT geometry_hash, area_hectares FROM plot_review "
                 + "WHERE registry_entry_id = ?", mine))
                 .containsEntry("geometry_hash", load(mine).getGeometry().geometryHash())
                 .containsEntry("area_hectares", null);
+    }
+
+    // ---------- a finding belongs to the shape it was computed on (D113) ----------
+
+    @Test
+    void lateOverlapCheck_ofAShapeThePlotNoLongerHas_opensNoReview() {
+        register(OTHER_SELLER, "Ho N", square(108.00, 12.60, 0.01));
+        // on the neighbour; its overlap check has not locked the row yet
+        PlotRegistryEntry atA = registerUnchecked(SELLER, "Ho A", square(108.00, 12.60, 0.01));
+        String mine = atA.getRegistryEntryId().value();
+        // the seller moves it clear of the neighbour first
+        updatePlot.withKml(SELLER, mine, key(), kml(squarePlacemark("Ho A", 108.30, 12.60, 0.01)), Province.DAK_LAK);
+
+        registrar.checkOverlaps(atA);
+
+        assertThat(openReviews(mine)).isZero();
+        assertThat(updatePlot.withKml(SELLER, mine, key(), kml(squarePlacemark("Ho A", 108.40, 12.60, 0.01)),
+                Province.DAK_LAK).review()).isNull();
+    }
+
+    @Test
+    void lateFinding_ofAnEarlierShape_doesNotExtendTheReviewOfTheNewOne() {
+        register(OTHER_SELLER, "Ho N", square(108.00, 12.60, 0.01));
+        PlotRegistryEntry atA = registerUnchecked(SELLER, "Ho A", square(108.20, 12.60, 0.01));
+        String mine = atA.getRegistryEntryId().value();
+        // moved onto half of the neighbour: an overlap review opens on the new shape
+        updatePlot.withKml(SELLER, mine, key(), kml(squarePlacemark("Ho A", 108.005, 12.60, 0.01)),
+                Province.DAK_LAK);
+
+        raiser.raise(new RegistryEntryId(mine), atA.shape(), PlotReviewFindings.forestRisk());
+
+        assertThat(reviews.findOpenFor(new RegistryEntryId(mine))).hasValueSatisfying(review ->
+                assertThat(review.getReasons()).containsExactly(PlotReviewReason.OVERLAP));
     }
 
     // ---------- deletePlot (D113) ----------
@@ -541,7 +584,7 @@ class PlotEditIntegrationTest {
     @Test
     void deleteUnderAnOpenReview_is409_andThePlotStays() {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
-        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        raiseForestRisk(mine);
 
         assertThatThrownBy(() -> deletePlot.execute(SELLER, mine)).isInstanceOf(PlotUnderReviewException.class);
 
@@ -553,7 +596,7 @@ class PlotEditIntegrationTest {
         String mine = register(SELLER, "Ho A", square(108.10, 12.60, 0.01));
         deletePlot.execute(SELLER, mine);
 
-        raiser.raise(new RegistryEntryId(mine), PlotReviewFindings.forestRisk());
+        raiseForestRisk(mine);
 
         assertThat(openReviews(mine)).isZero();
     }

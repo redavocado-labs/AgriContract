@@ -65,7 +65,7 @@ public class CheckPlotForestBaselineUseCaseImpl implements CheckPlotForestBaseli
                 return false;
             }
             if (check.riskLevel() == GeoRiskLevel.HIGH_RISK || check.riskLevel() == GeoRiskLevel.INCONCLUSIVE) {
-                reviewRaiser.raise(check.registryEntryId(), PlotReviewFindings.forestRisk());
+                reviewRaiser.raise(check.registryEntryId(), check.shape(), PlotReviewFindings.forestRisk());
             }
             return true;
         });

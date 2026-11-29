@@ -122,7 +122,15 @@ public class UpdatePlotUseCaseImpl implements UpdatePlotUseCase {
     private PlotRegistryItem edit(String sellerId, String idempotencyKey, Request key, Change change) {
         RegistryEntryId id = key.target();
         Edited edited = transactionRunner.inTransaction(() -> {
-            PlotRegistryEntry plot = plotRegistryRepository.lockById(id)
+            Optional<PlotRegistryEntry> locked = plotRegistryRepository.lockById(id);
+            // the same request may have committed while this one waited for the lock: its answer, before any
+            // refusal that depends on the plot as that request left it (an overlap review it opened, D113)
+            Optional<PlotRegistryItem> committed = writeKeys.replay(sellerId, idempotencyKey, key,
+                    PlotRegistryItem.class);
+            if (committed.isPresent()) {
+                return new Edited(null, PlotEdit.NONE, committed.get());
+            }
+            PlotRegistryEntry plot = locked
                     .filter(p -> p.isOwnedBy(sellerId) && !p.isDeleted())
                     .orElseThrow(() -> new PlotNotFoundException(id.value()));
             if (plotReviewRepository.findOpenFor(id).isPresent()) {

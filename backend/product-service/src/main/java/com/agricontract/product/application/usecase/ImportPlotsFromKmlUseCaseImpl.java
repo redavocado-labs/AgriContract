@@ -123,11 +123,14 @@ public class ImportPlotsFromKmlUseCaseImpl implements ImportPlotsFromKmlUseCase 
                 if (placemark.error() != null) {
                     throw new IllegalArgumentException(placemark.error());
                 }
+                // a placemark claims its label only once its geometry is valid, so a broken one never blocks a
+                // valid placemark of the same household later in the file
+                PlotGeometry geometry = geometry(placemark);
                 // two placemarks of the same household in one file: the second would be refused anyway
                 if (!seenLabels.add(PlotRegistryEntry.normalizeLabel(placemark.name()))) {
                     throw new IllegalArgumentException("Household label appears more than once in this file");
                 }
-                candidates.add(new Candidate(placemark.name(), geometry(placemark), null));
+                candidates.add(new Candidate(placemark.name(), geometry, null));
             } catch (IllegalArgumentException e) {
                 candidates.add(new Candidate(placemark.name(), null, e.getMessage()));
             }
