@@ -20,6 +20,9 @@ import {
   LEVEL15_WAITING_REASONS,
   LEVEL15_INSPECTOR_STAGES,
   LEVEL15_WAITING_STAGES,
+  LEVEL2_COMMODITIES,
+  LEVEL2_CONTESTING_ROLES,
+  LEVEL2_ISSUE_TYPES,
   LOCK_ACTIONS,
   MUTUAL_TERMINATION_MAX_PROPOSALS,
   MUTUAL_TERMINATION_PROPOSERS,
@@ -52,6 +55,7 @@ import {
   type VerifierKeyAnchorRequestedCommand,
   type Level15AssignmentWaitingRequestedCommand,
   type Level15InspectorAssignmentRequestedCommand,
+  type Level2CommissionRequestedCommand,
   type MilestoneFundingStatusRequestedCommand,
   type MilestoneStatusRequestedCommand,
   type BreachNoticeRequestedCommand,
@@ -167,11 +171,30 @@ const ENVELOPE_PROPERTIES = [
 ] as const;
 
 class CommandReader {
+  /**
+   * `within` names the nested object this reader reads, for its errors: a
+   * reader over `payload.contractContext` reports `in contractContext: ...`.
+   */
   constructor(
     private readonly eventType: string,
     private readonly eventId: string,
     private readonly payload: Record<string, unknown>,
+    private readonly within: string | null = null,
   ) {}
+
+  /**
+   * A required closed object (`additionalProperties: false`) of exactly
+   * `fields`, read with the same rules as the payload itself.
+   */
+  closedObject(field: string, fields: readonly string[]): CommandReader {
+    const nested = new CommandReader(
+      this.eventType,
+      this.eventId,
+      this.object(field),
+      this.within === null ? field : `${this.within}.${field}`,
+    );
+    return nested.only(fields);
+  }
 
   /** Rejects any payload property the command does not declare (additionalProperties: false). */
   only(fields: readonly string[]): this {
@@ -528,7 +551,8 @@ class CommandReader {
   }
 
   error(reason: string): NonRetryableError {
-    return malformed(this.eventType, this.eventId, reason);
+    const where = this.within === null ? '' : `in ${this.within}: `;
+    return malformed(this.eventType, this.eventId, `${where}${reason}`);
   }
 }
 
@@ -1386,6 +1410,124 @@ export function parseLevel15InspectorAssignmentRequested(
     reportDueAt: payload.dateTime('reportDueAt'),
     freeCancelUntil: payload.dateTime('freeCancelUntil'),
     stage: payload.enumValue('stage', LEVEL15_INSPECTOR_STAGES),
+  };
+}
+
+export const LEVEL2_COMMISSION_REQUESTED =
+  'notification.level2_commission_requested';
+
+/** Payload properties of `level2CommissionRequested`, all required. */
+export const LEVEL2_COMMISSION_FIELDS = [
+  'commissionId',
+  'contractId',
+  'milestoneId',
+  'recipients',
+  'org',
+  'intakeAddress',
+  'requestedAt',
+  'reportDueAt',
+  'contractContext',
+] as const;
+
+/** Properties of its closed `contractContext`, all required. */
+export const LEVEL2_CONTRACT_CONTEXT_FIELDS = [
+  'commodity',
+  'issueType',
+  'contestedByRole',
+] as const;
+
+/** The one role each of the three recipients has, in the errors' order. */
+const LEVEL2_RECIPIENT_ROLES = ['INSPECTOR', 'BUYER', 'SELLER'] as const;
+
+/**
+ * inspection-service's Level 2 commission (D114/D115). The contract fixes
+ * `recipients` at three; its description, which this parser enforces, makes
+ * them one INSPECTOR without a platform id (the organisation) and one BUYER
+ * and one SELLER with theirs. Any other set is not a mail this template may
+ * send, so it is dead-lettered like any malformed command. `reportDueAt`
+ * must come after `requestedAt`: the organisation is asked for a date.
+ */
+export function parseLevel2CommissionRequested(
+  body: Buffer,
+): Level2CommissionRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    LEVEL2_COMMISSION_REQUESTED,
+    'inspection-service',
+  );
+  payload.only(LEVEL2_COMMISSION_FIELDS);
+
+  const commissionId = payload.uuid('commissionId');
+  const contractId = payload.uuid('contractId');
+  const milestoneId = payload.uuid('milestoneId');
+  const recipients = payload.recipients();
+  if (recipients.length !== LEVEL2_RECIPIENT_ROLES.length) {
+    throw payload.error(
+      `field "recipients" must hold exactly ${LEVEL2_RECIPIENT_ROLES.length} entries, got ${recipients.length}`,
+    );
+  }
+  recipients.forEach((recipient, i) => {
+    const role = recipient.role;
+    if (!(LEVEL2_RECIPIENT_ROLES as readonly string[]).includes(role)) {
+      throw payload.error(
+        `recipients[${i}].role must be one of ${LEVEL2_RECIPIENT_ROLES.join(', ')}`,
+      );
+    }
+    if (recipients.findIndex((r) => r.role === role) !== i) {
+      throw payload.error(`recipients[${i}] repeats the role ${role}`);
+    }
+    if (role === 'INSPECTOR' && recipient.userId !== null) {
+      throw payload.error(
+        `recipients[${i}].userId must be null for the INSPECTOR`,
+      );
+    }
+    if (role !== 'INSPECTOR' && recipient.userId === null) {
+      throw payload.error(
+        `recipients[${i}].userId must be a UUID for the ${role}`,
+      );
+    }
+  });
+  // Three entries, three distinct roles out of three: each is found, and the
+  // userId checks above hold for it.
+  const byRole = (role: (typeof LEVEL2_RECIPIENT_ROLES)[number]) =>
+    recipients.find((r) => r.role === role) as NotificationRecipient;
+  const inspector = byRole('INSPECTOR');
+  const buyer = byRole('BUYER');
+  const seller = byRole('SELLER');
+
+  const org = payload.nonEmptyText('org');
+  const intakeAddress = payload.email('intakeAddress');
+  const requestedAt = payload.dateTime('requestedAt');
+  const reportDueAt = payload.dateTime('reportDueAt');
+  if (!(Date.parse(reportDueAt) > Date.parse(requestedAt))) {
+    throw payload.error('field "reportDueAt" must be after "requestedAt"');
+  }
+  const context = payload.closedObject(
+    'contractContext',
+    LEVEL2_CONTRACT_CONTEXT_FIELDS,
+  );
+
+  return {
+    eventId: envelope.eventId,
+    commissionId,
+    contractId,
+    milestoneId,
+    recipients,
+    inspector: { ...inspector, role: 'INSPECTOR', userId: null },
+    buyer: { ...buyer, role: 'BUYER', userId: buyer.userId as string },
+    seller: { ...seller, role: 'SELLER', userId: seller.userId as string },
+    org,
+    intakeAddress,
+    requestedAt,
+    reportDueAt,
+    contractContext: {
+      commodity: context.enumValue('commodity', LEVEL2_COMMODITIES),
+      issueType: context.enumValue('issueType', LEVEL2_ISSUE_TYPES),
+      contestedByRole: context.enumValue(
+        'contestedByRole',
+        LEVEL2_CONTESTING_ROLES,
+      ),
+    },
   };
 }
 

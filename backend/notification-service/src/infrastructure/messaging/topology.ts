@@ -55,6 +55,7 @@ export const TOPOLOGY = [
     routingKeys: [
       'notification.level1_5_assignment_waiting_requested',
       'notification.level1_5_inspector_assignment_requested',
+      'notification.level2_commission_requested',
     ],
   },
   {
@@ -179,6 +180,12 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * that it was cancelled. Same exchange, same row, same DLX; inspection-service
  * declares this queue ahead too, with these exact names and options.
  *
+ * `notification.level2_commission_requested` (D114/D115) mails the Level 2
+ * request to the organisation the signed contract names and a neutral notice
+ * to the buyer and the seller. Same exchange, same row, same DLX; should
+ * inspection-service declare it ahead, it must copy these names and options
+ * byte for byte.
+ *
  * `notification.escrow_leg_alert_requested` (D68) tells the Operator a
  * deposit leg has waited on the bank too long, got its result after all, or
  * ran out of return resends (milestone-escrow design §3.1b). It rides
@@ -228,6 +235,7 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.user_lock_changed_requested',
   'notification.level1_5_assignment_waiting_requested',
   'notification.level1_5_inspector_assignment_requested',
+  'notification.level2_commission_requested',
   'notification.escrow_leg_alert_requested',
   'notification.escrow_remedy_leg_alert_requested',
   'notification.escrow_remedy_rejected_requested',

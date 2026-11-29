@@ -206,6 +206,20 @@ export const COMMAND_KINDS = {
     notificationType: 'LEVEL1_5_INSPECTOR_CANCELLED',
     templateVersion: 'level1-5-inspector-cancelled/v1',
   },
+  // notification.level2_commission_requested (D114/D115): one command, two
+  // texts. The request goes to the organisation (the INSPECTOR recipient),
+  // the neutral notice to the buyer and the seller. Their own types keep the
+  // dedup key (event, recipient, type) of each apart.
+  level2CommissionRequest: {
+    eventType: 'notification.level2_commission_requested',
+    notificationType: 'LEVEL2_COMMISSION_REQUEST',
+    templateVersion: 'level2-commission-request/v1',
+  },
+  level2CommissionNotice: {
+    eventType: 'notification.level2_commission_requested',
+    notificationType: 'LEVEL2_COMMISSION_NOTICE',
+    templateVersion: 'level2-commission-notice/v1',
+  },
   // notification.escrow_leg_alert_requested (D68): one kind per stage, each
   // its own template, all to the configured operator address.
   escrowLegStuck: {

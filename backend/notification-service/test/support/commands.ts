@@ -15,6 +15,7 @@ import type {
   EscrowRemedyRejectedRequestedCommand,
   Level15AssignmentWaitingRequestedCommand,
   Level15InspectorAssignmentRequestedCommand,
+  Level2CommissionRequestedCommand,
   MilestoneAnchorRequestedCommand,
   MilestoneFundingStatusRequestedCommand,
   MilestoneStatusRequestedCommand,
@@ -1585,5 +1586,105 @@ export function proposalCommand(): MutualTerminationProposedRequestedCommand {
     proposedAt: '2026-12-01T03:00:00Z',
     expiresAt: '2026-12-04T03:00:00Z',
     proposalNumber: 1,
+  };
+}
+
+/*
+ * `notification.level2_commission_requested` (D114/D115), as
+ * inspection-service is to write it when it creates a Level 2 commission:
+ * the seller contested a quality decision. 2026-12-01 10:00 Vietnam time (a
+ * Tuesday) plus 10 Vietnam business days is Tuesday 2026-12-15.
+ */
+export const LEVEL2_COMMISSION_ID = '6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+export const LEVEL2_CONTRACT_ID = '7b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e';
+export const LEVEL2_MILESTONE_ID = '8c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f';
+export const LEVEL2_ORG = 'SGS Vietnam Ltd.';
+export const LEVEL2_INTAKE = 'level2-intake@agricontract.test';
+export const LEVEL2_ORG_RECIPIENT = {
+  userId: null,
+  email: 'requests@sgs.test',
+  role: 'INSPECTOR',
+} as const satisfies NotificationRecipient;
+export const LEVEL2_BUYER = {
+  userId: '9d4e5f6a-7b8c-4d9e-9f0a-2b3c4d5e6f7a',
+  email: 'buyer@level2.test',
+  role: 'BUYER',
+} as const satisfies NotificationRecipient;
+export const LEVEL2_SELLER = {
+  userId: '0e5f6a7b-8c9d-4e0f-8a1b-3c4d5e6f7a8b',
+  email: 'seller@level2.test',
+  role: 'SELLER',
+} as const satisfies NotificationRecipient;
+const LEVEL2_EVENT_ID = '1f6a7b8c-9d0e-4f1a-9b2c-4d5e6f7a8b9c';
+
+export function level2Envelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: LEVEL2_EVENT_ID,
+    eventType: 'notification.level2_commission_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-01T03:00:00.250Z',
+    producer: 'inspection-service',
+    aggregateId: LEVEL2_COMMISSION_ID,
+    correlationId: '2a7b8c9d-0e1f-4a2b-8c3d-5e6f7a8b9c0d',
+    causationId: '3b8c9d0e-1f2a-4b3c-9d4e-6f7a8b9c0d1e',
+    payload: level2Payload(),
+    ...overrides,
+  };
+}
+
+export function level2Payload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    commissionId: LEVEL2_COMMISSION_ID,
+    contractId: LEVEL2_CONTRACT_ID,
+    milestoneId: LEVEL2_MILESTONE_ID,
+    org: LEVEL2_ORG,
+    intakeAddress: LEVEL2_INTAKE,
+    requestedAt: '2026-12-01T03:00:00Z',
+    reportDueAt: '2026-12-15T03:00:00Z',
+    contractContext: {
+      commodity: 'COFFEE',
+      issueType: 'QUALITY',
+      contestedByRole: 'SELLER',
+    },
+    recipients: [
+      { ...LEVEL2_ORG_RECIPIENT },
+      { ...LEVEL2_BUYER },
+      { ...LEVEL2_SELLER },
+    ],
+    ...overrides,
+  };
+}
+
+export const level2Body = (overrides: Record<string, unknown> = {}): Buffer =>
+  Buffer.from(JSON.stringify(level2Envelope(overrides)));
+
+/** The command the parser is expected to produce from `level2Envelope()`. */
+export function level2Command(): Level2CommissionRequestedCommand {
+  return {
+    eventId: LEVEL2_EVENT_ID,
+    commissionId: LEVEL2_COMMISSION_ID,
+    contractId: LEVEL2_CONTRACT_ID,
+    milestoneId: LEVEL2_MILESTONE_ID,
+    recipients: [
+      { ...LEVEL2_ORG_RECIPIENT },
+      { ...LEVEL2_BUYER },
+      { ...LEVEL2_SELLER },
+    ],
+    inspector: { ...LEVEL2_ORG_RECIPIENT },
+    buyer: { ...LEVEL2_BUYER },
+    seller: { ...LEVEL2_SELLER },
+    org: LEVEL2_ORG,
+    intakeAddress: LEVEL2_INTAKE,
+    requestedAt: '2026-12-01T03:00:00Z',
+    reportDueAt: '2026-12-15T03:00:00Z',
+    contractContext: {
+      commodity: 'COFFEE',
+      issueType: 'QUALITY',
+      contestedByRole: 'SELLER',
+    },
   };
 }

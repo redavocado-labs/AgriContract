@@ -40,6 +40,13 @@ import {
   inspectorBody,
   inspectorCommand,
   inspectorPayload,
+  LEVEL2_BUYER,
+  LEVEL2_INTAKE,
+  LEVEL2_ORG_RECIPIENT,
+  LEVEL2_SELLER,
+  level2Body,
+  level2Command,
+  level2Payload,
   legAlertBody,
   legAlertCommand,
   legAlertPayload,
@@ -102,6 +109,8 @@ import {
   parseLevel15AssignmentWaitingRequested,
   LEVEL15_INSPECTOR_ASSIGNMENT_FIELDS,
   parseLevel15InspectorAssignmentRequested,
+  LEVEL2_COMMISSION_FIELDS,
+  parseLevel2CommissionRequested,
   ESCROW_LEG_ALERT_FIELDS,
   parseEscrowLegAlertRequested,
   ESCROW_REMEDY_LEG_ALERT_FIELDS,
@@ -1017,6 +1026,253 @@ describe('parseLevel15InspectorAssignmentRequested', () => {
   it('rejects the waiting alert, whose eventType is not this queue’s', () => {
     expect(
       message(() => parseLevel15InspectorAssignmentRequested(waitingBody())),
+    ).toContain("is not this queue's command");
+  });
+});
+
+describe('parseLevel2CommissionRequested', () => {
+  const parseLevel2 = (payload: Record<string, unknown> = level2Payload()) =>
+    parseLevel2CommissionRequested(level2Body({ payload }));
+  const ADDRESSES = [
+    LEVEL2_ORG_RECIPIENT.email,
+    LEVEL2_BUYER.email,
+    LEVEL2_SELLER.email,
+    LEVEL2_INTAKE,
+  ];
+
+  it('reads the envelope eventId, the three recipients and every payload field', () => {
+    expect(parseLevel2()).toEqual(level2Command());
+  });
+
+  it('keeps the recipients in the command order, and names each by role', () => {
+    const recipients = [
+      { ...LEVEL2_SELLER },
+      { ...LEVEL2_ORG_RECIPIENT },
+      { ...LEVEL2_BUYER },
+    ];
+    const command = parseLevel2(level2Payload({ recipients }));
+
+    expect(command.recipients).toEqual(recipients);
+    expect(command.inspector).toEqual(LEVEL2_ORG_RECIPIENT);
+    expect(command.buyer).toEqual(LEVEL2_BUYER);
+    expect(command.seller).toEqual(LEVEL2_SELLER);
+  });
+
+  it.each([
+    [
+      'a quantity dispute contested by the buyer',
+      {
+        contractContext: {
+          commodity: 'COFFEE',
+          issueType: 'QUANTITY',
+          contestedByRole: 'BUYER',
+        },
+      },
+    ],
+    [
+      'instants with an offset',
+      {
+        requestedAt: '2026-12-01T10:00:00+07:00',
+        reportDueAt: '2026-12-15T10:00:00+07:00',
+      },
+    ],
+  ])('accepts %s, as the contract does', (_case, patch) => {
+    expect(parseLevel2(level2Payload(patch))).toMatchObject(patch);
+  });
+
+  /*
+   * The contract fixes three recipients; its description makes them one
+   * INSPECTOR without a userId, one BUYER and one SELLER with theirs (#773).
+   */
+  it.each([
+    [
+      'two recipients',
+      [{ ...LEVEL2_ORG_RECIPIENT }, { ...LEVEL2_BUYER }],
+      'field "recipients" must hold exactly 3 entries, got 2',
+    ],
+    [
+      'a fourth recipient',
+      [
+        { ...LEVEL2_ORG_RECIPIENT },
+        { ...LEVEL2_BUYER },
+        { ...LEVEL2_SELLER },
+        { ...LEVEL2_BUYER, role: 'OPERATOR' },
+      ],
+      'field "recipients" must hold exactly 3 entries, got 4',
+    ],
+    [
+      'two buyers and no seller',
+      [
+        { ...LEVEL2_ORG_RECIPIENT },
+        { ...LEVEL2_BUYER },
+        { ...LEVEL2_SELLER, role: 'BUYER' },
+      ],
+      'recipients[2] repeats the role BUYER',
+    ],
+    [
+      'two organisations',
+      [
+        { ...LEVEL2_ORG_RECIPIENT },
+        { ...LEVEL2_ORG_RECIPIENT, email: 'other@bv.test' },
+        { ...LEVEL2_SELLER },
+      ],
+      'recipients[1] repeats the role INSPECTOR',
+    ],
+    [
+      'an OPERATOR in place of the organisation',
+      [
+        { ...LEVEL2_ORG_RECIPIENT, role: 'OPERATOR' },
+        { ...LEVEL2_BUYER },
+        { ...LEVEL2_SELLER },
+      ],
+      'recipients[0].role must be one of INSPECTOR, BUYER, SELLER',
+    ],
+    [
+      'an organisation with a platform id',
+      [
+        { ...LEVEL2_ORG_RECIPIENT, userId: LEVEL2_BUYER.userId },
+        { ...LEVEL2_BUYER },
+        { ...LEVEL2_SELLER },
+      ],
+      'recipients[0].userId must be null for the INSPECTOR',
+    ],
+    [
+      'a buyer without a platform id',
+      [
+        { ...LEVEL2_ORG_RECIPIENT },
+        { ...LEVEL2_BUYER, userId: null },
+        { ...LEVEL2_SELLER },
+      ],
+      'recipients[1].userId must be a UUID for the BUYER',
+    ],
+    [
+      'a seller without a platform id',
+      [
+        { ...LEVEL2_ORG_RECIPIENT },
+        { ...LEVEL2_BUYER },
+        { ...LEVEL2_SELLER, userId: null },
+      ],
+      'recipients[2].userId must be a UUID for the SELLER',
+    ],
+    ['no recipient', [], 'field "recipients" must be a non-empty array'],
+  ])(
+    'rejects %s, without retrying and without an address',
+    (_case, recipients, reason) => {
+      const text = message(() => parseLevel2(level2Payload({ recipients })));
+
+      expect(text).toContain(
+        'Malformed notification.level2_commission_requested',
+      );
+      expect(text).toContain(reason);
+      for (const address of [...ADDRESSES, 'other@bv.test']) {
+        expect(text).not.toContain(address);
+      }
+    },
+  );
+
+  it.each([
+    ['commissionId', 'commission-1', 'field "commissionId" must be a UUID'],
+    ['contractId', 'contract-1', 'field "contractId" must be a UUID'],
+    ['milestoneId', 42, 'field "milestoneId" must be a non-empty string'],
+    ['org', '', 'field "org" must be a non-empty string'],
+    ['org', null, 'field "org" must be a non-empty string'],
+    ['intakeAddress', 'intake', 'field "intakeAddress" must be an email'],
+    ['requestedAt', '2026-12-01', 'RFC 3339'],
+    ['reportDueAt', null, '"reportDueAt"'],
+    [
+      'reportDueAt',
+      '2026-12-01T03:00:00Z',
+      'field "reportDueAt" must be after "requestedAt"',
+    ],
+    [
+      'reportDueAt',
+      '2026-11-30T03:00:00Z',
+      'field "reportDueAt" must be after "requestedAt"',
+    ],
+    [
+      'contractContext',
+      'COFFEE',
+      'field "contractContext" must be a JSON object',
+    ],
+    ['contractContext', null, 'field "contractContext" must be a JSON object'],
+    [
+      'contractContext',
+      { commodity: 'COFFEE', issueType: 'QUALITY' },
+      'in contractContext: field "contestedByRole" must be one of BUYER, SELLER',
+    ],
+    [
+      'contractContext',
+      { commodity: 'COCOA', issueType: 'QUALITY', contestedByRole: 'SELLER' },
+      'in contractContext: field "commodity" must be one of COFFEE',
+    ],
+    [
+      'contractContext',
+      { commodity: 'COFFEE', issueType: 'quality', contestedByRole: 'SELLER' },
+      'in contractContext: field "issueType" must be one of QUANTITY, QUALITY',
+    ],
+    [
+      'contractContext',
+      {
+        commodity: 'COFFEE',
+        issueType: 'QUALITY',
+        contestedByRole: 'INSPECTOR',
+      },
+      'in contractContext: field "contestedByRole" must be one of BUYER, SELLER',
+    ],
+    [
+      'contractContext',
+      {
+        commodity: 'COFFEE',
+        issueType: 'QUALITY',
+        contestedByRole: 'SELLER',
+        faultyRole: 'SELLER',
+      },
+      'in contractContext: unknown payload property "faultyRole"',
+    ],
+    ['cost', 'LOSER_PAYS', 'unknown payload property "cost"'],
+  ])(
+    'rejects %s = %p as an invalid payload, without retrying',
+    (field, value, reason) => {
+      const text = message(() =>
+        parseLevel2(level2Payload({ [field]: value })),
+      );
+
+      expect(text).toContain(
+        'Malformed notification.level2_commission_requested',
+      );
+      expect(text).toContain(reason);
+    },
+  );
+
+  it('never quotes the intake address it rejects', () => {
+    const text = message(() =>
+      parseLevel2(level2Payload({ intakeAddress: `${LEVEL2_INTAKE} x` })),
+    );
+
+    expect(text).toContain('field "intakeAddress" must be an email address');
+    expect(text).not.toContain(LEVEL2_INTAKE);
+  });
+
+  it.each(LEVEL2_COMMISSION_FIELDS)('rejects a missing %s', (field) => {
+    const payload = level2Payload();
+    delete payload[field];
+
+    expect(message(() => parseLevel2(payload))).toContain(`"${field}"`);
+  });
+
+  it('rejects a command from another producer', () => {
+    expect(
+      message(() =>
+        parseLevel2CommissionRequested(
+          level2Body({ producer: 'contract-service' }),
+        ),
+      ),
+    ).toContain('producer must be "inspection-service"');
+  });
+
+  it('rejects the Level 1.5 inspector command, whose eventType is not this queue’s', () => {
+    expect(
+      message(() => parseLevel2CommissionRequested(inspectorBody())),
     ).toContain("is not this queue's command");
   });
 });

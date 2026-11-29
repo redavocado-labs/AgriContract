@@ -52,6 +52,16 @@ export {
   type Level15InspectorStage,
 } from './level15-inspector-assignment-requested.command';
 export {
+  LEVEL2_COMMODITIES,
+  LEVEL2_CONTESTING_ROLES,
+  LEVEL2_ISSUE_TYPES,
+  type Level2CommissionRequestedCommand,
+  type Level2Commodity,
+  type Level2ContestingRole,
+  type Level2ContractContext,
+  type Level2IssueType,
+} from './level2-commission-requested.command';
+export {
   ESCROW_LEG_ALERT_STAGES,
   ESCROW_LEG_KINDS,
   ESCROW_LEG_STATUSES,

@@ -18,6 +18,7 @@ import {
   type NotifyEscrowRemedyRejectedUseCase,
   type NotifyLevel15AssignmentWaitingUseCase,
   type NotifyLevel15InspectorAssignmentUseCase,
+  type NotifyLevel2CommissionRequestedUseCase,
   type NotifyMilestoneFundingStatusUseCase,
   type NotifyMilestoneStatusUseCase,
   type NotifyBreachNoticeUseCase,
@@ -45,6 +46,7 @@ import {
   parseEscrowRemedyRejectedRequested,
   parseLevel15AssignmentWaitingRequested,
   parseLevel15InspectorAssignmentRequested,
+  parseLevel2CommissionRequested,
   parseMilestoneFundingStatusRequested,
   parseMilestoneStatusRequested,
   parseBreachNoticeRequested,
@@ -80,6 +82,7 @@ export interface CommandUseCases {
   userLockChanged: NotifyUserLockChangedUseCase;
   level15AssignmentWaiting: NotifyLevel15AssignmentWaitingUseCase;
   level15InspectorAssignment: NotifyLevel15InspectorAssignmentUseCase;
+  level2CommissionRequested: NotifyLevel2CommissionRequestedUseCase;
   escrowLegAlert: NotifyEscrowLegAlertUseCase;
   escrowRemedyLegAlert: NotifyEscrowRemedyLegAlertUseCase;
   escrowRemedyRejected: NotifyEscrowRemedyRejectedUseCase;
@@ -156,6 +159,8 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       u.level15InspectorAssignment.execute(
         parseLevel15InspectorAssignmentRequested(b),
       ),
+    'notification.level2_commission_requested': (b) =>
+      u.level2CommissionRequested.execute(parseLevel2CommissionRequested(b)),
     'notification.escrow_leg_alert_requested': (b) =>
       operatorAlert(() =>
         u.escrowLegAlert.execute(parseEscrowLegAlertRequested(b)),

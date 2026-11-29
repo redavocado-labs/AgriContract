@@ -34,6 +34,7 @@ import {
   NotifyReconciliationMismatchUseCase,
   NotifyVerifierKeyAnchorUseCase,
   NotifyMutualTerminationProposedUseCase,
+  NotifyLevel2CommissionRequestedUseCase,
   NotifyContractAnchorUseCase,
   NotifyCategoryApprovedUseCase,
   NotifyCategoryRejectedUseCase,
@@ -65,6 +66,8 @@ import {
   REMEDY_REJECTED_REASON,
   inspectorEnvelope,
   inspectorPayload,
+  level2Envelope,
+  level2Payload,
 } from '../../../test/support/commands';
 import { commandRoutes } from './command-routes';
 import { legacyRoutes } from './legacy-routes';
@@ -138,6 +141,9 @@ async function harness(
       operatorEmail,
     ),
     level15InspectorAssignment: new NotifyLevel15InspectorAssignmentUseCase(
+      sender,
+    ),
+    level2CommissionRequested: new NotifyLevel2CommissionRequestedUseCase(
       sender,
     ),
     escrowLegAlert: new NotifyEscrowLegAlertUseCase(sender, operatorEmail),
@@ -394,6 +400,66 @@ describe('no personal data in the logs', () => {
     expect(log).not.toContain(SELLER);
     expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
   });
+
+  it.each([
+    [
+      'two buyers',
+      {
+        recipients: [
+          { userId: null, email: SELLER, role: 'INSPECTOR' },
+          {
+            userId: '9d4e5f6a-7b8c-4d9e-9f0a-2b3c4d5e6f7a',
+            email: BUYER,
+            role: 'BUYER',
+          },
+          {
+            userId: '0e5f6a7b-8c9d-4e0f-8a1b-3c4d5e6f7a8b',
+            email: BUYER,
+            role: 'BUYER',
+          },
+        ],
+      },
+      'repeats the role BUYER',
+    ],
+    [
+      'an address as contestedByRole',
+      {
+        contractContext: {
+          commodity: 'COFFEE',
+          issueType: 'QUALITY',
+          contestedByRole: BUYER,
+        },
+      },
+      'in contractContext: field',
+    ],
+    [
+      'a bad intake address',
+      { intakeAddress: `${BUYER} ${SELLER}` },
+      'intakeAddress',
+    ],
+  ])(
+    'a rejected Level 2 commission (%s): the dead-letter log shows no address',
+    async (_case, patch, reason) => {
+      const lines = captureLogs();
+      const { deliver, nacks } = await harness(jest.fn());
+
+      deliver(
+        'notification-svc.notification.level2_commission_requested',
+        JSON.stringify(level2Envelope({ payload: level2Payload(patch) })),
+      );
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(nacks).toEqual([false]); // dead-lettered at once, no retry
+      const log = lines.join('\n');
+      expect(log).toContain(
+        'Malformed notification.level2_commission_requested command',
+      );
+      expect(log).toContain(reason);
+      expect(log).not.toContain(BUYER);
+      expect(log).not.toContain(SELLER);
+      expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    },
+  );
 
   it('a rejected activation-failed command: the dead-letter log quotes no address, even one in a bad enum item', async () => {
     const lines = captureLogs();
