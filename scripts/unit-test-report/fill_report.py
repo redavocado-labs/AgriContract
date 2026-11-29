@@ -7,22 +7,21 @@
 #   python3 fill_report.py template/Report-5.1_Unit_Test_template.xlsx \
 #       ../../docs/reports/Report-5.1_Unit_Test.xlsx ../../backend <jest json dir>
 #
-# A sheet whose test class did not run, or failed, stops the run (except FAILED_ROWS).
+# A sheet whose test class did not run stops the run; a failing test shows as Failed on its traced row.
 # api-gateway, product-service and user-service come from data_nhl.py / data_nhl_new.py instead: each row names its
 # test methods and Round 3 is read per test from results/unit-round3 (surefire_cases.py collect). Without LibreOffice,
 # update_51_nhl.py rebuilds just those sheets in the existing workbook through Excel.
 #
 # Since #521 the other nine services are traced too, on the committed workbook, by Excel scripts this file does not
-# run yet: update_51_traced.py with each trace_<svc>.py and its results/unit-round3-*/ run, then update_51_rounds.py
-# (round classification, what changed since Round 2). A workbook rebuilt by this script alone loses them and shows
-# its default Round 1/2 Passed again for AnalyticsTopology UTC004 (DEF-01). After a rebuild run those scripts on the
-# output, or teach this script to read the trace files; that LibreOffice path has not been run since #521.
+# run: update_51_traced.py with each trace_<svc>.py and its results/unit-round3-*/ run, then update_51_rounds.py
+# (round classification, what changed since Round 2). This script used to give their rows a default Round 1/2
+# Passed (and AnalyticsTopology UTC004 lost its DEF-01 history); it now stops before LibreOffice is touched while
+# any sheet is untraced (report_guard.py). Update the committed workbook in place with those scripts, or teach this
+# one to read the trace files.
 import glob, json, os, re, sys, time
-import uno
-from com.sun.star.beans import PropertyValue
 from all_modules import MODULES as ROUND1_MODULES
 import data_r2_changes, data_r2_contract, data_r2_core, data_r2_team, data_r2_node
-import data_nhl, data_nhl_new, surefire_cases
+import data_nhl, data_nhl_new, report_guard, surefire_cases
 
 ROUND1_DATE, ROUND2_DATE = "31/10/2026", "07/11/2026"
 CREATOR = "Nguyen Minh Cuong"
@@ -38,9 +37,6 @@ PROJECT_CODE = "AGC"
 SRC, OUT, BACKEND, JEST_DIR = (os.path.abspath(p) for p in sys.argv[1:5])
 
 
-def day(d):
-    return tuple(reversed([int(x) for x in d.split("/")]))
-
 
 MODULES = (data_r2_changes.apply(ROUND1_MODULES) + data_r2_changes.NEW_MODULES + data_r2_contract.MODULES
            + data_r2_core.MODULES + data_r2_team.MODULES + data_r2_node.MODULES)
@@ -54,6 +50,14 @@ ROUND3, ROUND3_CASES = surefire_cases.load(os.path.join(os.path.dirname(os.path.
 MODULES.sort(key=lambda m: m["module"])  # stable: services together, round 1 sheets first
 assert len({m["sheet"] for m in MODULES}) == len(MODULES), "duplicate sheet name"
 assert all(len(m["sheet"]) <= 31 for m in MODULES)
+
+# #521: no row may get a default Passed; refuse before any run is read or LibreOffice is needed
+REFUSAL = report_guard.refusal(MODULES)
+if REFUSAL:
+    sys.exit(REFUSAL)
+
+import uno  # noqa: E402  (only past the guard, so the refusal needs no LibreOffice)
+from com.sun.star.beans import PropertyValue  # noqa: E402
 
 
 def surefire_results():
@@ -94,10 +98,6 @@ for m in MODULES:
         if failed and not m.get("traced"):  # a traced row shows its own Failed instead
             sys.exit(f"{m['sheet']}: {failed} failing tests")
         EXECUTED["java"] += tests
-
-# rows whose test failed in this run: (sheet, input text) -> defect note
-FAILED_ROWS = {("AnalyticsTopology", "Code contract-service"):
-               "Bắt nhầm: regex khớp comment trong ConsumerQueuesDeclaredAhead.java (khai báo queue bất đồng bộ)"}
 
 
 def prop(name, value):
@@ -242,16 +242,8 @@ for i, m in enumerate(MODULES):
                 write_case(sh, row, values)
                 row += 1
                 continue
-            date = case[5] if len(case) > 5 else m.get("date", ROUND1_DATE)
-            defect = FAILED_ROWS.get((m["sheet"], inp), "")
-            r1 = ["Failed" if defect else "Passed", date, tester]
-            # round 2 re-ran the 31/10 sheets; a case added before 07/11 to such a sheet was in it too
-            r2 = ["Passed", ROUND2_DATE, tester] if m.get("old") and day(date) < day(ROUND2_DATE) else ["", "", ""]
-            values = [f"UTC{n:03d}", pre, inp,
-                      f"Return: {ret}\nException: {exc}\nLog message: N/A",
-                      typ] + r1 + r2 + ["", "", "", "", defect]
-            write_case(sh, row, values)
-            row += 1
+            # unreachable past report_guard: an untraced row would get a default Passed (#521)
+            raise AssertionError(f"{m['sheet']}: untraced row {inp!r}")
     # leftover sample rows below the data
     if row <= 24:
         sh.getCellRangeByPosition(0, row - 1, 15, 23).clearContents(1 | 2 | 4 | 16)
