@@ -44,11 +44,13 @@ class BreachCaseEndpointTest {
     private final ContestBreachDecisionUseCase contest = mock(ContestBreachDecisionUseCase.class);
     private final GetBreachCaseUseCase get = mock(GetBreachCaseUseCase.class);
     private final ListBreachCasesForArbitrationUseCase list = mock(ListBreachCasesForArbitrationUseCase.class);
+    private final com.agricontract.contract.application.usecase.ReportBreachCaseUseCase report =
+            mock(com.agricontract.contract.application.usecase.ReportBreachCaseUseCase.class);
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        BreachCaseController controller = new BreachCaseController(review, resolve, contest, get, list, new ObjectMapper());
+        BreachCaseController controller = new BreachCaseController(review, resolve, contest, get, list, report, new ObjectMapper());
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
