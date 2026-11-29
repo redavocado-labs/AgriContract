@@ -472,13 +472,14 @@ public class Contract {
 
     /**
      * D93: the final remedy decision is made; the contract stays ACTIVE until escrow confirms that every leg of it
-     * completed and the contract lock is 0.00 ({@link #commitTerminal}). Only SETTLED for now (TERMINATED is BF-05).
-     * The same decision again is a no-op; another decision while one is pending is a bug of the caller.
+     * completed and the contract lock is 0.00 ({@link #commitTerminal}). SETTLED (normal completion, #238) or
+     * TERMINATED (a termination decision, D105). The same decision again is a no-op; another decision while one is
+     * pending is a bug of the caller.
      */
     public void awaitTerminal(String remedyDecisionId, ContractStatus target) {
         Objects.requireNonNull(remedyDecisionId, "remedyDecisionId");
-        if (target != ContractStatus.SETTLED) {
-            throw new IllegalArgumentException("Only SETTLED can wait for a cleared lock, not " + target);
+        if (target != ContractStatus.SETTLED && target != ContractStatus.TERMINATED) {
+            throw new IllegalArgumentException("Only SETTLED or TERMINATED can wait for a cleared lock, not " + target);
         }
         if (remedyDecisionId.equalsIgnoreCase(this.pendingTerminalDecisionId) && target == this.pendingTerminalStatus) {
             return;

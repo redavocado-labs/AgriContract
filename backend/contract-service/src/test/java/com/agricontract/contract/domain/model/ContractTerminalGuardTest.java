@@ -45,9 +45,20 @@ class ContractTerminalGuardTest {
         assertThat(contract.getPendingTerminalDecisionId()).isEqualTo(D);
     }
 
+    @Test
+    void awaitTerminal_acceptsTerminated_andCommitsIt() {
+        Contract contract = contract(ContractStatus.ACTIVE, null, null);
+
+        contract.awaitTerminal(D, ContractStatus.TERMINATED);
+
+        assertThat(contract.getStatus()).as("ACTIVE while the money moves").isEqualTo(ContractStatus.ACTIVE);
+        assertThat(contract.commitTerminal(List.of(D), NOW)).isEqualTo(TerminalCommitResult.COMMITTED);
+        assertThat(contract.getStatus()).isEqualTo(ContractStatus.TERMINATED);
+    }
+
     @ParameterizedTest
-    @EnumSource(value = ContractStatus.class, names = "SETTLED", mode = EnumSource.Mode.EXCLUDE)
-    void awaitTerminal_acceptsOnlySettledForNow(ContractStatus target) {
+    @EnumSource(value = ContractStatus.class, names = {"SETTLED", "TERMINATED"}, mode = EnumSource.Mode.EXCLUDE)
+    void awaitTerminal_acceptsOnlySettledOrTerminated(ContractStatus target) {
         Contract contract = contract(ContractStatus.ACTIVE, null, null);
 
         assertThatThrownBy(() -> contract.awaitTerminal(D, target)).isInstanceOf(IllegalArgumentException.class);

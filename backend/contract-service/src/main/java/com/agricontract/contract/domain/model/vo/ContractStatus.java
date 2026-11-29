@@ -7,5 +7,10 @@ public enum ContractStatus {
     /** Terminal: every deposit returned to its owner, no penalty, no reputation effect. */
     ACTIVATION_FAILED,
     /** Terminal (#233, WITHDRAW_OFFER): a party ended the offer before the second signature. Nothing was locked. */
-    WITHDRAWN
+    WITHDRAWN,
+    /**
+     * Terminal (D105): ended by mutual termination or termination for breach, committed only once escrow cleared the
+     * lock of its decision (D93).
+     */
+    TERMINATED
 }

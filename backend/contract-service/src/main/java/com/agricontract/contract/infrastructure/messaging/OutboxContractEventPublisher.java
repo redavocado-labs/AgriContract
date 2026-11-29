@@ -18,6 +18,7 @@ import com.agricontract.contract.domain.model.milestone.SellerWeight;
 import com.agricontract.contract.domain.model.remedy.RemedyDecision;
 import com.agricontract.contract.domain.model.remedy.RemedyLeg;
 import com.agricontract.contract.domain.model.remedy.RemedyStatus;
+import com.agricontract.contract.domain.model.termination.ContractTermination;
 import com.agricontract.contract.domain.model.terms.ContractTermsSnapshot;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.eventing.EventEnvelope;
@@ -259,6 +260,82 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         payload.put("sellerId", uuid(contract.getSellerId(), "sellerId"));
         outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_SETTLED, 1, settledAt, PRODUCER, contractId,
                 correlationId, causationId, null, payload));
+    }
+
+    /** golden-flow-events.yaml contractTerminated for a decided termination (D105), after the lock cleared (D93). */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void contractTerminated(Contract contract, ContractTermination termination, RemedyDecision decision,
+                                   Instant terminatedAt, String correlationId, String causationId) {
+        requireTerminated(contract, termination, decision, CONTRACT_TERMINATED);
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED, 1, terminatedAt, PRODUCER,
+                contractId, correlationId, causationId, null, decidedTermination(contractId, termination, decision)));
+    }
+
+    /** notification-commands.yaml contractTerminatedRequested for a decided termination (D105): both parties. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void contractTerminatedNoticeRequested(Contract contract, ContractTermination termination,
+                                                  RemedyDecision decision, Instant terminatedAt, String correlationId,
+                                                  String causationId) {
+        requireTerminated(contract, termination, decision, CONTRACT_TERMINATED_REQUESTED);
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        Map<String, Object> fields = decidedTermination(contractId, termination, decision);
+        fields.remove("contractId");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("recipients", List.of(recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER"),
+                recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER")));
+        payload.putAll(fields);
+        payload.put("remedyLegs", legs(decision));
+        outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED_REQUESTED, 1, terminatedAt, PRODUCER,
+                contractId, correlationId, causationId, null, payload));
+    }
+
+    private static Map<String, Object> decidedTermination(String contractId, ContractTermination termination,
+                                                          RemedyDecision decision) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("terminationType", termination.terminationType().name());
+        payload.put("requestedBy", termination.requestedBy().name());
+        payload.put("finalBreachingRole",
+                decision.finalBreachingRole() == null ? null : decision.finalBreachingRole().name());
+        payload.put("breachReasonCode", decision.finalBreachingRole() == null || decision.breachReasonCode() == null
+                ? null : decision.breachReasonCode().name());
+        payload.put("remedyDecisionId", uuid(decision.remedyDecisionId(), "remedyDecisionId"));
+        payload.put("breachCaseId",
+                termination.breachCaseId() == null ? null : uuid(termination.breachCaseId(), "breachCaseId"));
+        payload.put("affectedMilestoneIds",
+                termination.affectedMilestoneIds().stream().map(id -> uuid(id, "affectedMilestoneId")).toList());
+        payload.put("supersededByContractId", null);
+        payload.put("replacesContractId", null);
+        return payload;
+    }
+
+    private static void requireTerminated(Contract contract, ContractTermination termination, RemedyDecision decision,
+                                          String eventType) {
+        String contractId = contract.getContractId().value();
+        if (contract.getStatus() != ContractStatus.TERMINATED
+                || !decision.remedyDecisionId().equalsIgnoreCase(termination.remedyDecisionId())
+                || !decision.contractId().equals(contractId) || !termination.contractId().equals(contractId)) {
+            throw new IllegalStateException(eventType + " for contract " + contractId + " in status "
+                    + contract.getStatus() + " with decision " + decision.remedyDecisionId());
+        }
+    }
+
+    private static List<Map<String, Object>> legs(RemedyDecision decision) {
+        List<Map<String, Object>> legs = new java.util.ArrayList<>();
+        for (RemedyLeg leg : decision.legs()) {
+            Map<String, Object> l = new LinkedHashMap<>();
+            l.put("remedyLegId", uuid(leg.remedyLegId(), "remedyLegId"));
+            l.put("remedyType", leg.remedyType().name());
+            l.put("fundType", leg.fundType().name());
+            l.put("role", leg.role().name());
+            l.put("amount", leg.amount().wire());
+            legs.add(l);
+        }
+        return legs;
     }
 
     /** golden-flow-events.yaml contractActivationRefundRequested, to escrow-service. */
@@ -670,16 +747,7 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         String contractId = uuid(contract.getContractId().value(), "contractId");
         String decisionId = uuid(decision.remedyDecisionId(), "remedyDecisionId");
         String breachCaseId = decision.breachCaseId() == null ? null : uuid(decision.breachCaseId(), "breachCaseId");
-        List<Map<String, Object>> legs = new java.util.ArrayList<>();
-        for (RemedyLeg leg : decision.legs()) {
-            Map<String, Object> l = new LinkedHashMap<>();
-            l.put("remedyLegId", uuid(leg.remedyLegId(), "remedyLegId"));
-            l.put("remedyType", leg.remedyType().name());
-            l.put("fundType", leg.fundType().name());
-            l.put("role", leg.role().name());
-            l.put("amount", leg.amount().wire());
-            legs.add(l);
-        }
+        List<Map<String, Object>> legs = legs(decision);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("remedyDecisionId", decisionId);
         payload.put("attributionDecisionId", uuid(decision.attributionDecisionId(), "attributionDecisionId"));
