@@ -1359,6 +1359,34 @@ paths:
       responses:
         '200': {description: Read-only ledger entries, content: {application/json: {schema: {$ref: '#/components/schemas/LedgerEntryList'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /internal/v1/bank/demo/insufficient-funds/{userId}:
+    x-service-owner: bank-service
+    put:
+      x-internal: true
+      operationId: setDemoInsufficientFunds
+      security: [{serviceAuth: []}]
+      description: >-
+        Demo/dev only (D122, bank design 3.6). Exists only when bank.demo-controls.enabled=true, otherwise 404.
+        While insufficient is true, every bank.lock_requested for this userId fails with failureReason
+        INSUFFICIENT_BALANCE and writes no ledger entry; an already recorded sourceEventId is still confirmed.
+        Setting the current value again is a no-op.
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [insufficient]
+              additionalProperties: false
+              properties:
+                insufficient: {type: boolean}
+      responses:
+        '204': {description: Switch set.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
