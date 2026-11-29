@@ -36,6 +36,7 @@ public class GetMilestoneDetailUseCase {
     static final Set<String> STAFF = Set.of("ARBITRATOR", "OPERATOR");
 
     private final MilestoneReadAccess access;
+    private final com.agricontract.contract.domain.repository.BreachCaseRepository breachCases;
     private final SellerWeighDeclarationRepository declarations;
     private final MilestoneEvidenceRepository evidence;
     private final MilestoneDeliverySettings settings;
@@ -57,7 +58,8 @@ public class GetMilestoneDetailUseCase {
                     summary.effectiveDeliveryDeadline(), summary.fundingCure(), sellerDeclaration(milestone),
                     buyerReceipt(milestone, readable.contract()), flag(milestone),
                     evidence.findByMilestoneId(milestoneId), disputeExit(readable.contract(), milestone),
-                    remedyDecisions.findCurrentByMilestoneId(milestoneId).orElse(null));
+                    remedyDecisions.findCurrentByMilestoneId(milestoneId).orElse(null),
+                    breachCases.findByMilestoneId(milestoneId).map(c -> c.breachCaseId()).orElse(null));
         });
     }
 
