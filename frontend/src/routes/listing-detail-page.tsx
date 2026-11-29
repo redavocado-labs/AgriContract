@@ -3,9 +3,10 @@ import { Link, useParams } from "react-router-dom"
 import { z } from "zod"
 
 import { capabilities } from "@/features/contracts/api/capabilities"
-import { getPublicListing, type Listing } from "@/features/listings/api/listings"
+import { getPublicListing, type Listing, type ListingPlot } from "@/features/listings/api/listings"
 import { canReserveListing, listingPriceUnit, listingQuantity, listingStatusLabel } from "@/features/listings/presentation"
 import { useOrganizationPermissions } from "@/features/organization"
+import { formatHectares, geoRiskLabel, verificationLevelLabel } from "@/features/plots/lib/presentation"
 import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Banner } from "@/shared/ui/banner"
@@ -58,6 +59,54 @@ function OfferAction({ listing }: { listing: Listing }) {
 
 const unknown = "Chưa có thông tin"
 
+const reviewOutcomeLabel: Record<NonNullable<ListingPlot["reviewOutcome"]>, { text: string; variant: "warning" | "success" | "danger" }> = {
+  UNDER_REVIEW: { text: "Đang được Operator xem xét", variant: "warning" },
+  ACCEPTED: { text: "Operator đã xem xét", variant: "success" },
+  RISK_CONFIRMED: { text: "Operator đã xác nhận rủi ro", variant: "danger" },
+}
+
+/**
+ * D104: the declared area of each plot sits next to the offered quantity, so the buyer judges the yield; the labels
+ * are information only and never block an offer.
+ */
+function ListingPlots({ plots }: { plots: ListingPlot[] }) {
+  if (!plots.length) return <p className="text-sm text-text-secondary">Nguồn hàng này chưa khai báo vùng trồng.</p>
+  const total = plots.reduce((sum, plot) => sum + (plot.areaHectares ?? 0), 0)
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-text-secondary">
+        {plots.length} lô, tổng diện tích khai báo {formatHectares(total)}.
+      </p>
+      <ul className="divide-y divide-border rounded-md border border-border">
+        {plots.map((plot) => (
+          <li key={plot.registryEntryId} className="space-y-2 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="break-words font-medium">{plot.householdLabel}</span>
+              <span className="text-sm text-text-secondary">
+                {formatHectares(plot.areaHectares)} · {plot.geometryType === "POLYGON" ? "Ranh giới lô" : "Điểm định vị"}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge variant={plot.verificationLevel === "CADASTRAL_BACKED" ? "success" : "neutral"}>
+                {verificationLevelLabel[plot.verificationLevel]}
+              </StatusBadge>
+              <StatusBadge variant={plot.geoRiskLevel === "HIGH_RISK" ? "danger" : plot.geoRiskLevel === "LOW_RISK" ? "success" : "neutral"}>
+                {plot.geoRiskLevel ? geoRiskLabel[plot.geoRiskLevel] : "Chưa đánh giá rủi ro rừng"}
+              </StatusBadge>
+              {plot.fieldPhotoVerified && <StatusBadge variant="success">Đã xác minh bằng ảnh thực địa</StatusBadge>}
+              {plot.reviewOutcome && (
+                <StatusBadge variant={reviewOutcomeLabel[plot.reviewOutcome].variant}>
+                  {reviewOutcomeLabel[plot.reviewOutcome].text}
+                </StatusBadge>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function ListingDetails({ listing }: { listing: Listing }) {
   const spec = listing.declaredQualitySpec
   return (
@@ -94,10 +143,7 @@ function ListingDetails({ listing }: { listing: Listing }) {
           </p>
         )}
         <h2 className="text-lg font-medium">Vùng trồng</h2>
-        <p className="text-sm text-text-secondary">
-          {listing.registryEntryIds?.length ? `${listing.registryEntryIds.length} vùng trồng đã được khai báo. ` : ""}
-          Bản đồ và kết quả đánh giá rủi ro vùng trồng chưa có trên trang này.
-        </p>
+        <ListingPlots plots={listing.plots ?? []} />
       </section>
       <aside className="space-y-5">
         <section className="space-y-3 rounded-xl border border-border bg-surface p-5">

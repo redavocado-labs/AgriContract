@@ -37,7 +37,8 @@ console.log(JSON.stringify(summary, null, 2))
 // Limits are measured against the first split production bundle.
 const initialLimit = 205_000
 const deferredLimit = 30_000
-const totalLimit = 350_000
+// 350 KB → 360 KB for the UC12 Operator plot review page (#142, lazy-loaded, about 5 KB gzip).
+const totalLimit = 360_000
 if (
   summary.initial.gzip > initialLimit ||
   summary.largestDeferredGzip > deferredLimit ||

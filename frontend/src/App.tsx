@@ -15,6 +15,9 @@ import { RequireOrganizationProfile } from "@/features/organization/components/o
 const RemedyRetryPage = lazy(() =>
   import("@/routes/remedy-retry-page").then((module) => ({ default: module.RemedyRetryPage }))
 )
+const PlotReviewsPage = lazy(() =>
+  import("@/routes/plot-reviews-page").then((module) => ({ default: module.PlotReviewsPage }))
+)
 
 const EscrowPage = lazy(() =>
   import("@/routes/escrow-page").then((module) => ({ default: module.EscrowPage }))
@@ -104,6 +107,8 @@ function RouteContent() {
             </Route>
             <Route element={<RequireRole roles={["OPERATOR"]} />}>
               <Route path="/operations/remedy" element={<RemedyRetryPage />} />
+              <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
+              <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />
             </Route>
             <Route element={<RequireRole roles={["ADMIN"]} />}>
               <Route path="/admin/audit" element={<AdminAuditPage />} />
