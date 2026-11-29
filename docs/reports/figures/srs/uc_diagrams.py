@@ -15,9 +15,9 @@ OUT = Path(__file__).resolve().parent
 def guest():
     d = UseCaseDiagram("uc_guest", 440, 270, (100, 15, 420, 255))
     d.actor("guest", 45, 145, "Guest")
-    d.usecase("uc01", 260, 85, "UC01 Register Account")
-    d.usecase("uc16", 260, 145, "UC16 Browse Listings")
-    d.usecase("uc18", 260, 210, "UC18 View Reference\nPrices")
+    d.usecase("uc01", 260, 85, "Register Account")
+    d.usecase("uc16", 260, 145, "Browse Listings")
+    d.usecase("uc18", 260, 210, "View Reference\nPrices")
     for u in ("uc01", "uc16", "uc18"):
         d.assoc("guest", u)
     return d
@@ -33,13 +33,13 @@ def cy(d, id):
 def buyer():
     d = UseCaseDiagram("uc_buyer", 730, 635, (100, 15, 600, 620))
     d.actor("buyer", 45, 310, "Buyer")
-    d.stack(L1, 45, [("uc02", "UC02 Log In and Log Out"), ("uc03", "UC03 Manage Profile\nand KYC"),
-                     ("uc18", "UC18 View Reference\nPrices"), ("uc16", "UC16 Browse Listings")])
-    d.stack(L2, 190, [("uc04", "UC04 View Partner\nProfile"), ("uc20", "UC20 Create Contract\nOffer")])
-    d.stack(L1, 363, [("uc33", "UC33 Record Buyer\nReceipt")])
-    d.stack(L2, 330, [("uc34", "UC34 Confirm\nMilestone Delivery"), ("uc35", "UC35 Flag Delivery\nIssue")])
-    d.stack(L2, 492, [("uc38", "UC38 Upload\nEvidence File")])
-    d.stack(L1, 565, [("uc30", "UC30 Fund Milestone")])
+    d.stack(L1, 45, [("uc02", "Log In and Log Out"), ("uc03", "Manage Profile\nand KYC"),
+                     ("uc18", "View Reference\nPrices"), ("uc16", "Browse Listings")])
+    d.stack(L2, 190, [("uc04", "View Partner\nProfile"), ("uc20", "Create Contract\nOffer")])
+    d.stack(L1, 363, [("uc33", "Record Buyer\nReceipt")])
+    d.stack(L2, 330, [("uc34", "Confirm\nMilestone Delivery"), ("uc35", "Flag Delivery\nIssue")])
+    d.stack(L2, 492, [("uc38", "Upload\nEvidence File")])
+    d.stack(L1, 565, [("uc30", "Fund Milestone")])
     d.system("bank", 668, cy(d, "uc30"), "Custodian\nBank")
     for u in ("uc02", "uc03", "uc18", "uc16", "uc33", "uc30"):
         d.assoc("buyer", u)
@@ -55,16 +55,16 @@ def buyer():
 def seller():
     d = UseCaseDiagram("uc_seller", 730, 765, (100, 15, 610, 750))
     d.actor("seller", 45, 390, "Seller")
-    d.stack(L1, 45, [("uc02", "UC02 Log In and Log Out"), ("uc03", "UC03 Manage Profile\nand KYC"),
-                     ("uc18", "UC18 View Reference\nPrices"), ("uc16", "UC16 Browse Listings")])
-    d.stack(L2, 222, [("uc04", "UC04 View Partner\nProfile")])
-    d.stack(L2, 292, [("uc10", "UC10 Upload\nCadastral Extract"), ("uc11", "UC11 Request Geo-risk\nRe-evaluation")])
-    d.stack(L1, (cy(d, "uc10") + cy(d, "uc11")) / 2 - 18.5, [("uc09", "UC09 Register Plots")])
+    d.stack(L1, 45, [("uc02", "Log In and Log Out"), ("uc03", "Manage Profile\nand KYC"),
+                     ("uc18", "View Reference\nPrices"), ("uc16", "Browse Listings")])
+    d.stack(L2, 222, [("uc04", "View Partner\nProfile")])
+    d.stack(L2, 292, [("uc10", "Upload\nCadastral Extract"), ("uc11", "Request Geo-risk\nRe-evaluation")])
+    d.stack(L1, (cy(d, "uc10") + cy(d, "uc11")) / 2 - 18.5, [("uc09", "Register Plots")])
     d.stack(L1, d.els["uc09"].cy + 18.5 + 14, [
-        ("uc13", "UC13 Manage Products"), ("uc14", "UC14 Create Listing"), ("uc15", "UC15 Pause or Close\nListing"),
-        ("uc32", "UC32 Record Seller\nWeighing"), ("uc36", "UC36 Respond to\nDelivery Issue"),
-        ("uc37", "UC37 Submit Force\nMajeure Claim")])
-    d.stack(L2, (cy(d, "uc32") + cy(d, "uc37")) / 2 - 26, [("uc38", "UC38 Upload\nEvidence File")])
+        ("uc13", "Manage Products"), ("uc14", "Create Listing"), ("uc15", "Pause or Close\nListing"),
+        ("uc32", "Record Seller\nWeighing"), ("uc36", "Respond to\nDelivery Issue"),
+        ("uc37", "Submit Force\nMajeure Claim")])
+    d.stack(L2, (cy(d, "uc32") + cy(d, "uc37")) / 2 - 26, [("uc38", "Upload\nEvidence File")])
     d.system("geo", 675, cy(d, "uc11"), "Geo Datasets")
     for u in ("uc02", "uc03", "uc18", "uc16", "uc09", "uc13", "uc14", "uc15", "uc32", "uc36", "uc37"):
         d.assoc("seller", u)
@@ -83,18 +83,18 @@ def parties():
     d.actor("buyer", 60, 225, "Buyer")
     d.actor("seller", 60, 620, "Seller")
     a1, a2 = 215, 465
-    d.stack(a1, 45, [("uc21", "UC21 Negotiate\nContract Terms"), ("uc22", "UC22 Sign Contract")])
-    d.stack(a2, cy(d, "uc22") + 40, [("uc23", "UC23 Activate\nContract")])
-    d.stack(a2, d.els["uc23"].cy + 46, [("uc24", "UC24 Withdraw\nOffer"), ("uc26", "UC26 Propose\nMutual Termination"),
-                                        ("uc27", "UC27 Propose\nContract Replacement"),
-                                        ("uc28", "UC28 Export Escrow\nStatement")], gap=20)
-    d.stack(a1, (cy(d, "uc26") + cy(d, "uc27")) / 2 - 18.5, [("uc25", "UC25 View Contracts")])
+    d.stack(a1, 45, [("uc21", "Negotiate\nContract Terms"), ("uc22", "Sign Contract")])
+    d.stack(a2, cy(d, "uc22") + 40, [("uc23", "Activate\nContract")])
+    d.stack(a2, d.els["uc23"].cy + 46, [("uc24", "Withdraw\nOffer"), ("uc26", "Propose\nMutual Termination"),
+                                        ("uc27", "Propose\nContract Replacement"),
+                                        ("uc28", "Export Escrow\nStatement")], gap=20)
+    d.stack(a1, (cy(d, "uc26") + cy(d, "uc27")) / 2 - 18.5, [("uc25", "View Contracts")])
     d.stack(a1, max(d.els["uc25"].cy + 18.5, d.els["uc27"].cy) + 14, [
-        ("uc29", "UC29 Handle\nActivation Failure"), ("uc31", "UC31 Adjust\nMilestone Price"),
-        ("uc40", "UC40 Report Breach"), ("uc56", "UC56 Concede\nMilestone Dispute"),
-        ("uc57", "UC57 Propose or Accept\nDispute Settlement"), ("uc58", "UC58 Withdraw or Refuse\nSettlement Proposal"),
-        ("uc54", "UC54 Terminate\nContract")])
-    d.stack(a2, cy(d, "uc40") - 26, [("uc38", "UC38 Upload\nEvidence File")])
+        ("uc29", "Handle\nActivation Failure"), ("uc31", "Adjust\nMilestone Price"),
+        ("uc40", "Report Breach"), ("uc56", "Concede\nMilestone Dispute"),
+        ("uc57", "Propose or Accept\nDispute Settlement"), ("uc58", "Withdraw or Refuse\nSettlement Proposal"),
+        ("uc54", "Terminate\nContract")])
+    d.stack(a2, cy(d, "uc40") - 26, [("uc38", "Upload\nEvidence File")])
     d.system("email", 718, cy(d, "uc22") - 30, "Email\nService")
     d.system("bank", 718, cy(d, "uc23") + 10, "Custodian\nBank")
     d.generalize("buyer", "party")
@@ -113,10 +113,10 @@ def parties():
 def inspector():
     d = UseCaseDiagram("uc_inspector", 730, 400, (130, 15, 600, 385))
     d.actor("insp", 55, 150, "Inspector\n(Level 1.5)")
-    d.stack(175, 45, [("uc02", "UC02 Log In and Log Out"), ("uc03", "UC03 Manage Profile\nand KYC"),
-                      ("uc43", "UC43 View Assigned\nCases")])
-    d.stack(L2, 210, [("uc44", "UC44 Submit\nInspection Result")])
-    d.stack(L2, 290, [("uc46", "UC46 Send External\nInspection Report")])
+    d.stack(175, 45, [("uc02", "Log In and Log Out"), ("uc03", "Manage Profile\nand KYC"),
+                      ("uc43", "View Assigned\nCases")])
+    d.stack(L2, 210, [("uc44", "Submit\nInspection Result")])
+    d.stack(L2, 290, [("uc46", "Send External\nInspection Report")])
     d.system("email", 668, 215, "Email\nService")
     d.actor("l2", 668, 335, "Level 2\nInspection\nOrganization")
     for u in ("uc02", "uc03", "uc43"):
@@ -130,11 +130,11 @@ def inspector():
 def operator():
     d = UseCaseDiagram("uc_operator", 730, 625, (100, 15, 600, 610))
     d.actor("op", 45, 310, "Operator")
-    items = [("uc02", "UC02 Log In and Log Out"), ("uc05", "UC05 Review KYC\nApplication"),
-             ("uc12", "UC12 Review Plot Risk"), ("uc17", "UC17 Moderate\nCategories and Listings"),
-             ("uc19", "UC19 Enter Manual Prices"), ("uc06", "UC06 Propose\nReputation Action"),
-             ("uc29", "UC29 Handle Activation\nFailure (retry the lock)"), ("uc39", "UC39 Retry\nMilestone Funding"),
-             ("uc47", "UC47 Review External\nInspection Report")]
+    items = [("uc02", "Log In and Log Out"), ("uc05", "Review KYC\nApplication"),
+             ("uc12", "Review Plot Risk"), ("uc17", "Moderate\nCategories and Listings"),
+             ("uc19", "Enter Manual Prices"), ("uc06", "Propose\nReputation Action"),
+             ("uc29", "Handle Activation\nFailure (retry the lock)"), ("uc39", "Retry\nMilestone Funding"),
+             ("uc47", "Review External\nInspection Report")]
     d.stack(L1, 45, items)
     for id, _ in items:
         d.assoc("op", id)
@@ -149,9 +149,9 @@ def operator():
 def admin():
     d = UseCaseDiagram("uc_admin", 400, 440, (100, 15, 380, 425))
     d.actor("admin", 45, 225, "Admin")
-    items = [("uc02", "UC02 Log In and Log Out"), ("uc08", "UC08 Manage Accounts\nand Roles"),
-             ("uc48", "UC48 Export Contract\nEvidence"), ("uc49", "UC49 Monitor Audit\nIntegrity"),
-             ("uc50", "UC50 View Security\nLock Status"), ("uc53", "UC53 View Analytics\nReports")]
+    items = [("uc02", "Log In and Log Out"), ("uc08", "Manage Accounts\nand Roles"),
+             ("uc48", "Export Contract\nEvidence"), ("uc49", "Monitor Audit\nIntegrity"),
+             ("uc50", "View Security\nLock Status"), ("uc53", "View Analytics\nReports")]
     d.stack(L1, 45, items)
     for id, _ in items:
         d.assoc("admin", id)
@@ -161,10 +161,10 @@ def admin():
 def arbitrator():
     d = UseCaseDiagram("uc_arbitrator", 730, 375, (100, 15, 600, 360))
     d.actor("arb", 45, 200, "Arbitrator")
-    d.stack(L1, 45, [("uc02", "UC02 Log In and Log Out"), ("uc07", "UC07 Approve\nReputation Action"),
-                     ("uc41", "UC41 Review and\nResolve Breach Case"), ("uc42", "UC42 Decide Force\nMajeure Claim"),
-                     ("uc54", "UC54 Terminate\nContract")])
-    d.stack(L2, 80, [("uc45", "UC45 Commission\nExternal Inspection")])
+    d.stack(L1, 45, [("uc02", "Log In and Log Out"), ("uc07", "Approve\nReputation Action"),
+                     ("uc41", "Review and\nResolve Breach Case"), ("uc42", "Decide Force\nMajeure Claim"),
+                     ("uc54", "Terminate\nContract")])
+    d.stack(L2, 80, [("uc45", "Commission\nExternal Inspection")])
     d.actor("l2", 668, cy(d, "uc45") + 12, "Level 2\nInspection Org")
     d.system("bank", 668, (cy(d, "uc41") + cy(d, "uc54")) / 2 + 20, "Custodian\nBank")
     for u in ("uc02", "uc07", "uc41", "uc42", "uc54"):
@@ -179,8 +179,8 @@ def arbitrator():
 def verifier():
     d = UseCaseDiagram("uc_verifier", 640, 210, (120, 15, 470, 195))
     d.actor("ver", 55, 110, "External\nVerifier")
-    d.usecase("uc51", 290, 75, "UC51 Query Audit Hash")
-    d.usecase("uc52", 290, 145, "UC52 Lock or Unlock\nMonetary Operations")
+    d.usecase("uc51", 290, 75, "Query Audit Hash")
+    d.usecase("uc52", 290, 145, "Lock or Unlock\nMonetary Operations")
     d.system("bank", 560, 145, "Custodian\nBank")
     d.assoc("ver", "uc51")
     d.assoc("ver", "uc52")
