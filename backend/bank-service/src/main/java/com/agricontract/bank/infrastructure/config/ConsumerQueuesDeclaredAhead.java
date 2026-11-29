@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Queues of escrow-service consumers not built yet, for the release, refund and seize results bank-service now writes.
+ * Durable queues for bank events whose consumers may start later or have yet to be implemented.
  *
  * <p>The outbox poller publishes with mandatory=true and stops its whole batch on an event no queue receives (D23):
  * an unbound bank.release_completed would block every later result, the bank.lock_completed of other contracts
@@ -33,17 +33,27 @@ public class ConsumerQueuesDeclaredAhead {
             "bank.seize_completed", "bank.seize_failed");
 
     @Bean
-    Declarables escrowResultQueues() {
+    Declarables bankEventQueuesDeclaredAhead() {
         TopicExchange bank = new TopicExchange(RabbitConfiguration.BANK_EXCHANGE, true, false);
-        DirectExchange dlx = new DirectExchange(ESCROW_DLX, true, false);
-        List<Declarable> declarables = new ArrayList<>(List.of(bank, dlx));
-        for (String key : RESULT_KEYS) {
-            Queue queue = QueueBuilder.durable("escrow-svc." + key).deadLetterExchange(ESCROW_DLX).build();
-            Queue dlq = QueueBuilder.durable("escrow-svc." + key + ".dlq").build();
+        List<Declarable> declarables = new ArrayList<>(List.of(bank));
+        addQueues(declarables, bank, "escrow-svc.", ESCROW_DLX, RESULT_KEYS);
+        addQueues(declarables, bank, "audit-svc.", "agricontract.audit.dlx",
+                List.of("bank.large_transaction_flagged"));
+        addQueues(declarables, bank, "reputation-svc.", "agricontract.reputation.dlx",
+                List.of("bank.large_transaction_flagged"));
+        return new Declarables(declarables);
+    }
+
+    private static void addQueues(List<Declarable> declarables, TopicExchange bank,
+                                  String queuePrefix, String dlxName, List<String> keys) {
+        DirectExchange dlx = new DirectExchange(dlxName, true, false);
+        declarables.add(dlx);
+        for (String key : keys) {
+            Queue queue = QueueBuilder.durable(queuePrefix + key).deadLetterExchange(dlxName).build();
+            Queue dlq = QueueBuilder.durable(queue.getName() + ".dlq").build();
             Binding binding = BindingBuilder.bind(queue).to(bank).with(key);
             Binding dlqBinding = BindingBuilder.bind(dlq).to(dlx).with(key);
             declarables.addAll(List.of(queue, dlq, binding, dlqBinding));
         }
-        return new Declarables(declarables);
     }
 }

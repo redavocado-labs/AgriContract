@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Message;
@@ -134,6 +136,51 @@ class LedgerCommandFlowIntegrationTest {
             assertThat(result.at("/payload/sourceEventId").asText()).isEqualTo(requestId);
             assertThat(result.at("/payload/ledgerEntryId").asText()).isEqualTo(entryId);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"500000000.00, 1", "499999999.99, 0"})
+    void flagsTransfersAtTheThresholdAndCompletesBothAmounts(String amount, int expectedFlags) throws Exception {
+        Map<String, Object> request = transferRequest(amount);
+        send(request);
+
+        List<JsonNode> results = receive(1 + expectedFlags);
+        JsonNode completed = results.stream()
+                .filter(result -> "bank.lock_completed".equals(result.get("eventType").asText()))
+                .findFirst().orElseThrow();
+        FrozenSchemas.assertEvent("bankLockCompleted", completed);
+        List<JsonNode> flags = outboxEvents("bank.large_transaction_flagged", request.get("eventId"));
+        assertThat(flags).hasSize(expectedFlags);
+        if (expectedFlags == 1) {
+            JsonNode flag = flags.getFirst();
+            FrozenSchemas.assertEvent("bankLargeTransactionFlagged", flag);
+            JsonNode payload = flag.get("payload");
+            String entryId = jdbc.queryForObject("SELECT entry_id FROM ledger_entry WHERE source_event_id = ?",
+                    String.class, request.get("eventId"));
+            JsonNode requestPayload = JSON.valueToTree(request.get("payload"));
+            assertThat(payload.get("transferId").asText()).isEqualTo(entryId);
+            assertThat(payload.get("relatedEntryId").asText()).isEqualTo(entryId);
+            assertThat(payload.get("contractId")).isEqualTo(requestPayload.get("contractId"));
+            assertThat(payload.get("userId")).isEqualTo(requestPayload.get("userId"));
+            assertThat(payload.get("transferType")).isEqualTo(requestPayload.get("entryType"));
+            assertThat(payload.get("amount").asText()).isEqualTo(amount);
+            assertThat(payload.get("occurredAt")).isEqualTo(flag.get("occurredAt"));
+        }
+    }
+
+    @Test
+    void repeatedLargeTransferWritesOneEntryAndOneFlag() throws Exception {
+        Map<String, Object> request = transferRequest("500000000.00");
+        send(request);
+        send(request);
+
+        List<JsonNode> results = receive(3);
+        assertThat(results).extracting(result -> result.get("eventType").asText())
+                .containsExactlyInAnyOrder("bank.lock_completed", "bank.large_transaction_flagged",
+                        "bank.lock_completed");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entry WHERE source_event_id = ?",
+                Integer.class, request.get("eventId"))).isEqualTo(1);
+        assertThat(outboxEvents("bank.large_transaction_flagged", request.get("eventId"))).hasSize(1);
     }
 
     @Test
@@ -271,6 +318,24 @@ class LedgerCommandFlowIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entry WHERE source_event_id = ?",
                 Integer.class, eventId)).isZero();
+    }
+
+    private static Map<String, Object> transferRequest(String amount) {
+        Map<String, Object> request = LedgerCommandConsumerTest.validRequest();
+        @SuppressWarnings("unchecked") Map<String, Object> payload = (Map<String, Object>) request.get("payload");
+        payload.put("amount", amount);
+        return request;
+    }
+
+    private List<JsonNode> outboxEvents(String eventType, Object causeId) throws Exception {
+        var events = new ArrayList<JsonNode>();
+        for (String envelope : jdbc.queryForList("""
+                SELECT envelope FROM event_outbox WHERE event_type = ?
+                    AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.causationId')) = ?
+                """, String.class, eventType, causeId)) {
+            events.add(JSON.readTree(envelope));
+        }
+        return events;
     }
 
     private void send(Map<String, Object> event) throws Exception {
