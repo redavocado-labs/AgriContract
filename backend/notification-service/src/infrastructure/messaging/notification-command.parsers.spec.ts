@@ -1178,6 +1178,16 @@ describe('parseLevel2CommissionRequested', () => {
     ['org', null, 'field "org" must be a non-empty string'],
     ['intakeAddress', 'intake', 'field "intakeAddress" must be an email'],
     ['requestedAt', '2026-12-01', 'RFC 3339'],
+    [
+      'requestedAt',
+      '2026-02-30T03:00:00Z',
+      'field "requestedAt" must be an RFC 3339 date-time',
+    ],
+    [
+      'reportDueAt',
+      '2026-12-32T03:00:00Z',
+      'field "reportDueAt" must be an RFC 3339 date-time',
+    ],
     ['reportDueAt', null, '"reportDueAt"'],
     [
       'reportDueAt',

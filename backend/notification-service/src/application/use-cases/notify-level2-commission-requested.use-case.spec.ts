@@ -156,11 +156,17 @@ describe('level2CommissionRequestBody (level2-commission-request/v1)', () => {
         'Commodity:  coffee',
         'Issue type: quality',
         '',
-        'Please reply to level2-intake@agricontract.test to acknowledge, and include',
-        'your own case or job number in the subject.',
+        'Please acknowledge by replying to the address below, with your own case',
+        'or job number in the subject:',
+        'level2-intake@agricontract.test',
         '',
-        'Send the final report at the same time to: level2-intake@agricontract.test,',
-        'the buyer (buyer@level2.test), the seller (seller@level2.test).',
+        'Send the final report at the same time to all three addresses below:',
+        'AgriContract:',
+        'level2-intake@agricontract.test',
+        'The buyer:',
+        'buyer@level2.test',
+        'The seller:',
+        'seller@level2.test',
         '',
         'Requested report date:',
         '2026-12-15 10:00:00 Vietnam time (2026-12-15T03:00:00.000Z UTC)',
@@ -257,6 +263,37 @@ describe('both texts', () => {
       }
     },
   );
+
+  /*
+   * An address is never cut, so that it can be copied: alone on its line,
+   * with no punctuation, it makes a line longer than 76 only when it is
+   * itself longer, and that line holds nothing but the address.
+   */
+  it('puts each address alone on its line, and only an address over 76 characters exceeds the limit', () => {
+    const intakeAddress = `${'level2-inspection-reports'.repeat(3)}@agricontract.example.test`;
+    const buyerEmail = `${'procurement'.repeat(6)}@coffee-roaster.example.test`;
+    const command: Level2CommissionRequestedCommand = {
+      ...LONG,
+      intakeAddress,
+      buyer: { ...LONG.buyer, email: buyerEmail },
+    };
+    const addresses = [intakeAddress, buyerEmail, LONG.seller.email];
+
+    const lines = level2CommissionRequestBody(command).split('\n');
+
+    expect(lines.filter((line) => line === intakeAddress)).toHaveLength(2);
+    expect(lines).toContain(buyerEmail);
+    expect(lines).toContain(LONG.seller.email);
+    for (const line of lines) {
+      if (line.includes('@')) {
+        expect(addresses).toContain(line);
+      } else {
+        expect(line.length).toBeLessThanOrEqual(76);
+      }
+    }
+    expect(intakeAddress.length).toBeGreaterThan(76);
+    expect(buyerEmail.length).toBeGreaterThan(76);
+  });
 
   it('wrap a long organisation name, never cut it', () => {
     const body = level2CommissionNoticeBody(LONG);
