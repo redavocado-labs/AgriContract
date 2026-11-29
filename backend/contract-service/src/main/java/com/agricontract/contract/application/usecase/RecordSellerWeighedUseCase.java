@@ -65,6 +65,7 @@ public class RecordSellerWeighedUseCase {
     private final ContractEventPublisher events;
     private final EvidenceAttachment attachment;
     private final MilestoneDeliverySettings settings;
+    private final com.agricontract.contract.application.service.MilestoneBreachGuard breachGuard;
     private final TransactionRunner transactions;
     private final Clock clock;
 
@@ -111,6 +112,8 @@ public class RecordSellerWeighedUseCase {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "The contract is " + contract.getStatus() + "; the weight can only be declared while it is ACTIVE.");
         }
+        breachGuard.requireNoUndecided(milestone.milestoneId(),
+                com.agricontract.contract.domain.model.breach.BreachReasonCode.NON_DELIVERY, "weighing");
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
         int number = milestone.declareSellerWeight(command.sellerDeclaredWeight(), command.sellerEvidenceFileId(),
                 command.deliveryCertificateFileId(), now, settings.weighCorrectionWindow());

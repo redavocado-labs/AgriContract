@@ -32,6 +32,7 @@ public class MilestoneCleanSettlement {
     private final ContractEventPublisher events;
     private final TransactionRunner transactions;
     private final ContractCompletion completion;
+    private final MilestoneBreachGuard breachGuard;
 
     /** True when the contract requires an inspection report before the milestones settle (D77). */
     public static boolean requiresInspection(Contract contract) {
@@ -64,6 +65,8 @@ public class MilestoneCleanSettlement {
         log.info("event=milestone_settled contractId={} milestoneId={} path={} sellerAmount={} buyerRefundAmount={}",
                 contract.getContractId().value(), milestone.milestoneId(), path, settlement.sellerAmount().wire(),
                 settlement.buyerRefundAmount().wire());
+        // #240: a shortfall over the threshold opens its case first, so the completion below waits for it.
+        breachGuard.openShortfallIfDue(contract, milestone, now);
         completion.afterSettled(contract, now);
         return settlement;
     }

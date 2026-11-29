@@ -48,6 +48,7 @@ public record MilestoneDetailView(String contractId, Milestone milestone, VndAmo
     }
 
     /** correctionWindowClosesAt = first declaration + the window (D75); a correction never moves it. */
-    public record SellerDeclaration(SellerWeighDeclaration declaration, Instant correctionWindowClosesAt) {
+    public record SellerDeclaration(SellerWeighDeclaration declaration, Instant correctionWindowClosesAt,
+                                    Instant buyerReceiveWindowClosesAt) {
     }
 }

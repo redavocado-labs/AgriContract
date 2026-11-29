@@ -37,6 +37,42 @@ public final class BreachContestRequest {
         }
     }
 
+    /**
+     * BreachCaseReportRequest (reportBreachCase, D125): every key required; milestoneId a uuid (Phase 2 takes reports
+     * per milestone, so null is refused by the use case), the enums by name, evidenceFileIds 0..10 unique uuids.
+     */
+    public record Report(String milestoneId, String allegedBreachingRole, String breachReasonCode, String severity,
+                         List<String> evidenceFileIds) {
+        public static Report parse(ObjectMapper mapper, String body) {
+            JsonNode root = object(mapper, body, Set.of("milestoneId", "allegedBreachingRole", "breachReasonCode",
+                    "severity", "evidenceFileIds"));
+            for (String key : List.of("milestoneId", "allegedBreachingRole", "breachReasonCode", "severity",
+                    "evidenceFileIds")) {
+                if (!root.has(key)) {
+                    throw new IllegalArgumentException(key + " is required");
+                }
+            }
+            String milestoneId = null;
+            if (!root.get("milestoneId").isNull()) {
+                try {
+                    milestoneId = UUID.fromString(root.get("milestoneId").asText()).toString();
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("milestoneId must be a uuid");
+                }
+            }
+            return new Report(milestoneId, text(root, "allegedBreachingRole"), text(root, "breachReasonCode"),
+                    text(root, "severity"), readFileIds(root.get("evidenceFileIds"), "evidenceFileIds", 0));
+        }
+
+        private static String text(JsonNode root, String key) {
+            JsonNode node = root.get(key);
+            if (node == null || !node.isTextual()) {
+                throw new IllegalArgumentException(key + " must be a string");
+            }
+            return node.asText();
+        }
+    }
+
     /** fileIds, 1..10. */
     public record Evidence(List<String> fileIds) {
         public static Evidence parse(ObjectMapper mapper, String body) {

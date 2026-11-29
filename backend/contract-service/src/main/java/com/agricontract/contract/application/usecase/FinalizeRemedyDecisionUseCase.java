@@ -36,6 +36,7 @@ public class FinalizeRemedyDecisionUseCase {
     private final MilestoneRepository milestones;
     private final RemedyDecisionRepository remedyDecisions;
     private final RemedySettlement settlement;
+    private final com.agricontract.contract.application.service.DeliveryBreachSettlement deliveryBreachSettlement;
     private final TransactionRunner transactions;
     private final Clock clock;
 
@@ -59,10 +60,17 @@ public class FinalizeRemedyDecisionUseCase {
         if (decision.status() != RemedyStatus.PENDING_CONTEST) {
             return;
         }
+        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        if (breachCase.decidedOnRecord()) {
+            // D125 (#240): decided on the record, no computed resolution.
+            RemedyDecision finalized = decision.finalizedAt(now);
+            remedyDecisions.markFinalized(finalized);
+            deliveryBreachSettlement.settleAndPublish(contract, finalized, milestone, now);
+            return;
+        }
         if (breachCase.computedResolution() == null) {
             throw new IllegalStateException("Breach case " + breachCase.breachCaseId() + " has no computed resolution");
         }
-        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
         RemedyDecision finalized = decision.finalizedAt(now);
         remedyDecisions.markFinalized(finalized);
         settlement.settleAndPublish(contract, finalized, milestone, breachCase.computedResolution(), now);

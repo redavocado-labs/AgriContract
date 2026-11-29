@@ -13,6 +13,9 @@ import com.agricontract.contract.infrastructure.web.dto.BreachCaseResponse;
 import com.agricontract.contract.infrastructure.web.dto.BreachContestRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
+import com.agricontract.contract.domain.model.consent.SignerRole;
+import com.agricontract.contract.domain.model.breach.BreachReasonCode;
+import com.agricontract.contract.domain.model.breach.BreachSeverity;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -43,17 +46,44 @@ public class BreachCaseController {
     private final ContestBreachDecisionUseCase contest;
     private final GetBreachCaseUseCase get;
     private final ListBreachCasesForArbitrationUseCase list;
+    private final com.agricontract.contract.application.usecase.ReportBreachCaseUseCase report;
     private final ObjectMapper objectMapper;
 
     public BreachCaseController(ReviewBreachCaseUseCase review, ResolveBreachCaseUseCase resolve,
                                 ContestBreachDecisionUseCase contest, GetBreachCaseUseCase get,
-                                ListBreachCasesForArbitrationUseCase list, ObjectMapper objectMapper) {
+                                ListBreachCasesForArbitrationUseCase list,
+                                com.agricontract.contract.application.usecase.ReportBreachCaseUseCase report,
+                                ObjectMapper objectMapper) {
+        this.report = report;
         this.review = review;
         this.resolve = resolve;
         this.contest = contest;
         this.get = get;
         this.list = list;
         this.objectMapper = objectMapper;
+    }
+
+    @PostMapping(path = "/contracts/{contractId}/breach-cases", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "reportBreachCase", summary = "BUYER or SELLER: report a breach on a milestone (D125)")
+    public ResponseEntity<BreachCaseResponse> reportBreachCase(@PathVariable UUID contractId,
+                                                               @RequestHeader("Idempotency-Key") UUID idempotencyKey,
+                                                               @RequestBody String body, Authentication auth) {
+        requireParty(auth, "Only the BUYER or the SELLER can report a breach.");
+        BreachContestRequest.Report request = BreachContestRequest.Report.parse(objectMapper, body);
+        var created = report.execute(new BreachCaseCommands.Report(contractId.toString(), auth.getName(),
+                idempotencyKey, request.milestoneId(), enumOf(SignerRole.class, request.allegedBreachingRole(),
+                "allegedBreachingRole"), enumOf(BreachReasonCode.class, request.breachReasonCode(),
+                "breachReasonCode"), enumOf(BreachSeverity.class, request.severity(), "severity"),
+                request.evidenceFileIds()));
+        return ResponseEntity.status(201).body(BreachCaseResponse.from(created));
+    }
+
+    private static <E extends Enum<E>> E enumOf(Class<E> type, String value, String field) {
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(field + " has an unknown value " + value);
+        }
     }
 
     @PostMapping("/contracts/{contractId}/breach-cases/{breachCaseId}/review")

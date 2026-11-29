@@ -38,6 +38,7 @@ public class ContractCompletion {
     private final ContractRepository contracts;
     private final MilestoneRepository milestones;
     private final RemedyDecisionRepository remedyDecisions;
+    private final com.agricontract.contract.domain.repository.BreachCaseRepository breachCases;
     private final ContractEventPublisher events;
     private final TransactionRunner transactions;
 
@@ -53,6 +54,11 @@ public class ContractCompletion {
         }
         List<Milestone> all = milestones.findByContractId(contractId);
         if (all.isEmpty() || all.stream().anyMatch(m -> m.status() != MilestoneStatus.SETTLED)) {
+            return null;
+        }
+        // #240: a SHORTFALL penalty comes out of the seller deposit, so the deposits wait for its decision.
+        if (breachCases.existsUndecidedShortfall(contractId)) {
+            log.info("event=contract_completion_held contractId={} reason=undecided_shortfall", contractId);
             return null;
         }
         RemedyDecision decision = new RemedyCalculator(() -> UUID.randomUUID().toString()).normalCompletion(
