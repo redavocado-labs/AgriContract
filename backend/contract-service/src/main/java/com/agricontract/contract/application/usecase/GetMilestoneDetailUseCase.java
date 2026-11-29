@@ -53,7 +53,7 @@ public class GetMilestoneDetailUseCase {
             Milestone milestone = readable.milestone();
             MilestoneSummary summary = summaries.of(readable.contract(), milestone);
             return new MilestoneDetailView(contractId, milestone, summary.effectiveUnitPrice(),
-                    summary.effectiveDeliveryDeadline(), sellerDeclaration(milestone),
+                    summary.effectiveDeliveryDeadline(), summary.fundingCure(), sellerDeclaration(milestone),
                     buyerReceipt(milestone, readable.contract()), flag(milestone),
                     evidence.findByMilestoneId(milestoneId), disputeExit(readable.contract(), milestone),
                     remedyDecisions.findCurrentByMilestoneId(milestoneId).orElse(null));

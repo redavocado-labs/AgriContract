@@ -28,13 +28,14 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
                 m.fundingStatus().name(), m.fundingScheduledDate().toString(), kg(m.committedQuantity()),
                 m.batchAmount() == null ? null : m.batchAmount().wire(), s.effectiveUnitPrice().wire(), null,
                 m.expectedDeliveryDate().toString(), m.graceDays(), m.fundingDelayBusinessDays(),
-                s.effectiveDeliveryDeadline().toString());
+                s.effectiveDeliveryDeadline().toString(), m.lastFundingFailureReason(),
+                FundingCureView.from(s.fundingCure()));
     }
 
     public static MilestoneDetailResponse from(MilestoneDetailView view) {
         Milestone m = view.milestone();
         MilestoneResponse summary = summary(new MilestoneSummary(m, view.effectiveUnitPrice(),
-                view.effectiveDeliveryDeadline()));
+                view.effectiveDeliveryDeadline(), view.fundingCure()));
         SellerDeclarationView declaration = null;
         if (view.sellerDeclaration() != null) {
             SellerWeighDeclaration d = view.sellerDeclaration().declaration();
@@ -93,7 +94,20 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
                                     String fundingScheduledDate, BigDecimal committedQuantity, String batchAmount,
                                     String effectiveUnitPrice, Object acceptedPriceAdjustment,
                                     String expectedDeliveryDate, int graceDays, int fundingDelayBusinessDays,
-                                    String effectiveDeliveryDeadline) {
+                                    String effectiveDeliveryDeadline, String fundingFailureReason,
+                                    FundingCureView fundingCure) {
+    }
+
+    /** FundingCureView (#239, D117): deadline is null while PAUSED. */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record FundingCureView(String status, String deadline) {
+        public static FundingCureView from(com.agricontract.contract.domain.model.milestone.FundingCure cure) {
+            if (cure == null) {
+                return null;
+            }
+            return new FundingCureView(cure.status().name(),
+                    cure.shownDeadline() == null ? null : cure.shownDeadline().toString());
+        }
     }
 
     /** The billable quantity is exact (up to four decimals), a JSON number with no trailing zeros. */

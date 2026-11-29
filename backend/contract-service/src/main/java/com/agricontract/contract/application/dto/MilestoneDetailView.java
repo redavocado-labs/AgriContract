@@ -17,12 +17,15 @@ import java.util.List;
  * The settlement and the breach case id are read from the milestone itself (null until SETTLED / contested).
  *
  * @param effectiveUnitPrice the milestone's own price once funding was requested, the signed price before
+ * @param fundingCure        the buyer's cure window when one is shown (#239), else null
  * @param sellerDeclaration  the declaration in force, null before the seller weighed
  * @param buyerReceipt       null until the buyer recorded receipt
  * @param disputeExit        D92: the positions and what the parties may do, null outside an exit moment
  */
 public record MilestoneDetailView(String contractId, Milestone milestone, VndAmount effectiveUnitPrice,
-                                  LocalDate effectiveDeliveryDeadline, SellerDeclaration sellerDeclaration,
+                                  LocalDate effectiveDeliveryDeadline,
+                                  com.agricontract.contract.domain.model.milestone.FundingCure fundingCure,
+                                  SellerDeclaration sellerDeclaration,
                                   BuyerReceiptBlock buyerReceipt, FlagBlock flag,
                                   List<MilestoneEvidenceFile> evidence, DisputeExitBlock disputeExit,
                                   com.agricontract.contract.domain.model.remedy.RemedyDecision remedyDecision) {
