@@ -169,11 +169,12 @@ class ScaffoldBoundaryTest {
     }
 
     @Test
-    void onlyApprovedReportControllersAreExposed() {
+    void onlyApprovedInspectionControllersAreExposed() {
         assertThat(mappings.getHandlerMethods().values())
                 .filteredOn(handler -> handler.getBeanType().getPackageName().startsWith("com.agricontract.inspection"))
                 .extracting(handler -> handler.getBeanType().getSimpleName())
-                .containsExactlyInAnyOrder("ReportFileUploadController", "ReportSubmissionController");
+                .containsExactlyInAnyOrder("ReportFileUploadController", "ReportSubmissionController",
+                        "InspectorAssignmentController");
     }
 
     @Test

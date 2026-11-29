@@ -90,7 +90,7 @@ class InspectorAssignmentListIntegrationTest {
                 "SELECT report_due_at FROM level1_5_inspection_assignment WHERE commission_id=?",
                 Timestamp.class, commission).toInstant());
         assertThat(item.endedAt()).isNull();
-        assertThat(item.reportStatus()).isEqualTo(InspectorAssignment.ReportStatus.PENDING);
+        assertThat(item.status()).isEqualTo(InspectorAssignment.Status.PENDING);
     }
 
     @Test void confirmedReportMakesOnlyItsCommissionSubmitted() {
@@ -101,8 +101,8 @@ class InspectorAssignmentListIntegrationTest {
         report(first, contract, milestone, inspector);
         assertThat(list.list()).extracting(InspectorAssignment::commissionId)
                 .containsExactly(second, first);
-        assertThat(list.list()).extracting(InspectorAssignment::reportStatus)
-                .containsExactly(InspectorAssignment.ReportStatus.PENDING, InspectorAssignment.ReportStatus.SUBMITTED);
+        assertThat(list.list()).extracting(InspectorAssignment::status)
+                .containsExactly(InspectorAssignment.Status.PENDING, InspectorAssignment.Status.SUBMITTED);
     }
 
     @Test void anotherInspectorsAssignmentsAndReportsNeverAppear() {
@@ -112,7 +112,7 @@ class InspectorAssignmentListIntegrationTest {
         report(first, contract, milestone, otherInspector);
         String own = assignment(inspector, contract, milestone, NOW.plusSeconds(1), null);
         assertThat(list.list()).extracting(InspectorAssignment::commissionId).containsExactly(own);
-        assertThat(list.list().getFirst().reportStatus()).isEqualTo(InspectorAssignment.ReportStatus.PENDING);
+        assertThat(list.list().getFirst().status()).isEqualTo(InspectorAssignment.Status.PENDING);
     }
 
     @Test void spoofedInspectorHeaderCannotChangePrincipalScopedQuery() {
@@ -124,12 +124,32 @@ class InspectorAssignmentListIntegrationTest {
         assertThat(list.list()).extracting(InspectorAssignment::commissionId).containsExactly(own);
     }
 
-    @Test void endedAssignmentWithoutReportStaysPendingAndRetainsEndTime() {
+    @Test void endedBeforeDeadlineWithoutReportIsCancelledAndRetainsEndTime() {
         String commission = assignment(inspector, id(), id(), NOW.minusSeconds(3600), NOW);
         var item = list.list().getFirst();
         assertThat(item.commissionId()).isEqualTo(commission);
         assertThat(item.endedAt()).isEqualTo(NOW);
-        assertThat(item.reportStatus()).isEqualTo(InspectorAssignment.ReportStatus.PENDING);
+        assertThat(item.status()).isEqualTo(InspectorAssignment.Status.CANCELLED);
+    }
+
+    @Test void endedExactlyAtDeadlineIsExpired() {
+        String commission = id();
+        assignment(commission, inspector, id(), id(), NOW, NOW.plusSeconds(86400), NOW.plusSeconds(86400));
+        assertThat(list.list().getFirst().status()).isEqualTo(InspectorAssignment.Status.EXPIRED);
+    }
+
+    @Test void endedAfterDeadlineIsExpired() {
+        String commission = id();
+        assignment(commission, inspector, id(), id(), NOW, NOW.plusSeconds(86400), NOW.plusSeconds(86401));
+        assertThat(list.list().getFirst().status()).isEqualTo(InspectorAssignment.Status.EXPIRED);
+    }
+
+    @Test void activeConfirmedReportIsSubmitted() {
+        String contract = id();
+        String milestone = id();
+        String commission = assignment(inspector, contract, milestone, NOW.minusSeconds(3600), null);
+        report(commission, contract, milestone, inspector);
+        assertThat(list.list().getFirst().status()).isEqualTo(InspectorAssignment.Status.SUBMITTED);
     }
 
     @Test void multipleAssignmentsHaveDeterministicTieBreakingAndQueryDoesNotWrite() {
@@ -177,13 +197,18 @@ class InspectorAssignmentListIntegrationTest {
 
     private void assignment(String commission, String owner, String contract, String milestone,
                             Instant assigned, Instant ended) {
+        assignment(commission, owner, contract, milestone, assigned, assigned.plusSeconds(86400), ended);
+    }
+
+    private void assignment(String commission, String owner, String contract, String milestone,
+                            Instant assigned, Instant due, Instant ended) {
         jdbc.update("""
                 INSERT INTO level1_5_inspection_assignment
                 (commission_id,contract_id,milestone_id,inspector_id,assigned_at,ended_at,
                  assigned_by_service,report_due_business_days,report_due_at,free_cancel_until)
                 VALUES (?,?,?,?,?,?,'test',1,?,?)
                 """, commission, contract, milestone, owner, Timestamp.from(assigned),
-                ended == null ? null : Timestamp.from(ended), Timestamp.from(assigned.plusSeconds(86400)),
+                ended == null ? null : Timestamp.from(ended), Timestamp.from(due),
                 Timestamp.from(assigned.plusSeconds(3600)));
     }
 

@@ -4,6 +4,6 @@ import java.time.Instant;
 
 public record InspectorAssignment(String commissionId, String contractId, String milestoneId,
                                   Instant assignedAt, Instant reportDueAt, Instant endedAt,
-                                  ReportStatus reportStatus) {
-    public enum ReportStatus { PENDING, SUBMITTED }
+                                  Status status) {
+    public enum Status { PENDING, SUBMITTED, CANCELLED, EXPIRED }
 }
