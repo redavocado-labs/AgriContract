@@ -61,13 +61,7 @@ public final class TerminationCalculator {
 
     public Plan mutual(String contractId, ContractTermsSnapshot terms, Deposits deposits, List<Milestone> milestones,
                        SignerRole confirmedBy, Instant now) {
-        return mutual(contractId, terms, deposits, milestones, confirmedBy, now, Set.of());
-    }
-
-    public Plan mutual(String contractId, ContractTermsSnapshot terms, Deposits deposits, List<Milestone> milestones,
-                       SignerRole confirmedBy, Instant now, Set<String> adjudicated) {
-        List<Milestone> abandoned = abandoned(milestones, adjudicated);
-        List<RemedyDecision> refunds = refunds(contractId, abandoned, DecisionSource.MUTUAL,
+        List<RemedyDecision> refunds = refunds(contractId, milestones, DecisionSource.MUTUAL,
                 BreachReasonCode.MUTUAL_EXIT, now);
         VndAmount buyerLeft = left(terms.buyerDepositAmount(), deposits.buyerForfeited(), "buyer");
         VndAmount sellerLeft = left(terms.sellerDepositAmount(), deposits.sellerForfeited(), "seller");
@@ -78,7 +72,7 @@ public final class TerminationCalculator {
                 BreachReasonCode.MUTUAL_EXIT, null, DecisionSource.MUTUAL, zero(), zero(), settled(milestones), legs,
                 now, now, null);
         return new Plan(decision, refunds, new ContractTermination(decision.remedyDecisionId(), contractId,
-                TerminationType.MUTUAL_TERMINATION, confirmedBy, null, null, ids(abandoned), now));
+                TerminationType.MUTUAL_TERMINATION, confirmedBy, null, null, ids(unterminated(milestones)), now));
     }
 
     /**
@@ -99,7 +93,7 @@ public final class TerminationCalculator {
             throw new IllegalArgumentException("the breaching party never terminates for its own breach");
         }
         List<Milestone> abandoned = abandoned(milestones, adjudicated);
-        List<RemedyDecision> refunds = refunds(contractId, abandoned, DecisionSource.SYSTEM, null, now);
+        List<RemedyDecision> refunds = refunds(contractId, milestones, DecisionSource.SYSTEM, null, now);
         VndAmount buyerLeft = left(terms.buyerDepositAmount(), deposits.buyerForfeited(), "buyer");
         VndAmount sellerLeft = left(terms.sellerDepositAmount(), deposits.sellerForfeited(), "seller");
         VndAmount penalty = VndAmount.ofDong(rate(terms, breaching).multiply(value(abandoned, terms.negotiated().agreedPrice())));
@@ -127,14 +121,14 @@ public final class TerminationCalculator {
                 settled(milestones), legs, now, now, null);
         return new Plan(decision, refunds, new ContractTermination(decision.remedyDecisionId(), contractId,
                 TerminationType.TERMINATION_FOR_BREACH, requestedBy, basis.attributionDecisionId(), basisCaseId,
-                ids(abandoned), now));
+                ids(unterminated(milestones)), now));
     }
 
-    private List<RemedyDecision> refunds(String contractId, List<Milestone> abandoned, DecisionSource source,
+    private List<RemedyDecision> refunds(String contractId, List<Milestone> milestones, DecisionSource source,
                                          BreachReasonCode reason, Instant now) {
         List<RemedyDecision> refunds = new ArrayList<>();
-        for (Milestone m : abandoned) {
-            if (m.fundingStatus() != FundingStatus.LOCKED) {
+        for (Milestone m : milestones) {
+            if (m.status() == MilestoneStatus.SETTLED || m.fundingStatus() != FundingStatus.LOCKED) {
                 continue;
             }
             if (m.status() != MilestoneStatus.IN_PROGRESS) {
@@ -150,8 +144,11 @@ public final class TerminationCalculator {
     }
 
     private static List<Milestone> abandoned(List<Milestone> milestones, Set<String> adjudicated) {
-        return milestones.stream().filter(m -> m.status() != MilestoneStatus.SETTLED)
-                .filter(m -> !adjudicated.contains(m.milestoneId())).toList();
+        return unterminated(milestones).stream().filter(m -> !adjudicated.contains(m.milestoneId())).toList();
+    }
+
+    private static List<Milestone> unterminated(List<Milestone> milestones) {
+        return milestones.stream().filter(m -> m.status() != MilestoneStatus.SETTLED).toList();
     }
 
     private static List<String> ids(List<Milestone> milestones) {
