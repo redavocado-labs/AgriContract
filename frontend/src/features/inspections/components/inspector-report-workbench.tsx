@@ -46,7 +46,7 @@ export function InspectorReportWorkbench({
   const [blackBroken, setBlackBroken] = useState("2.0")
   const [inconclusiveText, setInconclusiveText] = useState("")
   const [determinedAt, setDeterminedAt] = useState(() =>
-    new Date().toISOString().slice(0, 16)
+    new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 16)
   )
 
   const [submitting, setSubmitting] = useState(false)

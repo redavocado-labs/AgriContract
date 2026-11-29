@@ -616,8 +616,11 @@ export function SellerListingsWorkbench() {
                         "vi-VN"
                       )}{" "}
                       / {item.offeredQuantity.toLocaleString("vi-VN")} kg ·{" "}
-                      <MoneyDisplay amount={item.askingUnitPrice} />/kg ·{" "}
-                      {item.registryEntryIds.length} lô đất
+                      <MoneyDisplay
+                        amount={item.askingUnitPrice}
+                        className="text-xs font-medium"
+                      />
+                      /kg · {item.registryEntryIds.length} lô đất
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
