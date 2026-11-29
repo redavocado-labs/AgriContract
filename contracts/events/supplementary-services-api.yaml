@@ -39,18 +39,20 @@ paths:
         still registered (400 NO_PLACEMARK_IMPORTED when none could be). Another seller's
         plot with the same label is unrelated. To change a plot, use updatePlot. A deleted
         plot (deletePlot) no longer holds its label.
-        D113 (29/11/2026): Idempotency-Key is stored with the first answer; a repeat with the
-        same key and the same body returns that answer again (same status and body), never a
-        PLOT_LABEL_EXISTS for the plot the first request created. The same key with another
-        body is 409 IDEMPOTENCY_KEY_REUSED.
+        D113: The first successful answer is stored with the Idempotency-Key. Replaying
+        the same request returns the original status and body, even if the plots changed
+        afterward. Failed requests do not reserve the key. Keys are scoped to the seller
+        and shared by registerPlot and updatePlot. Reusing a stored key with a different
+        request, operation or target plot returns 409 IDEMPOTENCY_KEY_REUSED.
+        The gateway accepts up to 5 MiB for KML registration and editing.
       x-owner: product-service
       x-auth: SELLER
       parameters:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
       responses:
-        "201": { description: Plot registry entry created (geo-risk PENDING) }
+        "201": { description: "Manual pin created, or at least one KML placemark created. KML results contain created and rejected entries. New plots start with geo-risk PENDING." }
         "400": { description: "Validation failure, or NO_PLACEMARK_IMPORTED: no placemark of the KML could be registered (reasons per placemark, PLOT_LABEL_EXISTS among them)" }
-        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another body (D113)" }
+        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another request (D113)" }
         "403": { description: Role/ownership denied }
         "503": { description: Dependency (user eligibility) unavailable }
     get:
@@ -94,7 +96,7 @@ paths:
         seller's plot answers 404, so its existence is not revealed.
         D113 (29/11/2026):
         - The household label is never changed here. A KML placemark name, or a label in the
-          JSON pin, that differs from the plot's label is 400 VALIDATION_ERROR (a file of
+          JSON pin, that differs from the plot's label is 400 VALIDATION_FAILED (a file of
           another household picked by mistake). To fix a mistyped label, delete the plot and
           register it again.
         - POLYGON to POINT and POINT to POLYGON are both allowed; every check runs again.
@@ -103,9 +105,11 @@ paths:
           equal too (D109 circle). Unchanged shape with another declaredProvince: only the
           province cross-check runs again; geo-risk and overlap results stay. Nothing changed:
           200 with the plot as it is, nothing written.
-        - A geo-risk result computed for the previous shape is discarded when it arrives.
-        - Idempotency-Key as in registerPlot: a repeat returns the first answer; the same key
-          with another body is 409 IDEMPOTENCY_KEY_REUSED.
+        - A geo-risk result for a different shape is discarded when it arrives. For a
+          POINT this includes a change to the declared area alone.
+        - Idempotency-Key follows the successful-response replay and shared seller key
+          rules of registerPlot.
+        The gateway accepts up to 5 MiB on this route.
         A deleted plot answers 404.
       x-owner: product-service
       x-auth: SELLER
@@ -119,10 +123,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlotRegistryItem' }
-        "400": { description: "Validation failure, a KML with more or fewer than one placemark, a placemark name or pin label other than the plot's household label (D113), or an invalid geometry" }
+        "400": { description: "VALIDATION_FAILED: a KML with more or fewer than one placemark, a placemark name or pin label other than the plot's household label (D113), or an invalid geometry" }
         "403": { description: Caller is not a SELLER }
         "404": { description: "PLOT_NOT_FOUND: no plot with this id belongs to the caller, or it was deleted" }
-        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another body (D113)" }
+        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another request (D113)" }
+        "413": { description: The request exceeds the gateway body limit of 5 MiB }
     delete:
       operationId: deletePlot
       summary: SELLER deletes one of their plots (D113)
@@ -692,6 +697,8 @@ paths:
         but this successful command initializes quantityAvailable from offeredQuantity in the same
         transaction. The request never accepts quantityAvailable; the service validates the quality
         variant and does not reopen seller-close/PAUSED rows as a side effect of reservation release.
+        Newly selecting a deleted plot returns the same error as an unknown plot ID.
+        An existing copy kept on the listing remains readable and can be retained.
       x-owner: product-service
       x-auth: SELLER
       parameters:
@@ -709,7 +716,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ListingResponse' }
         "400": { description: Validation or commodity/quality mismatch }
-        "403": { description: Not the listing seller }
+        "403": { description: "Not the listing seller, or PLOT_NOT_OWNED for a newly selected plot that is unknown, deleted or belongs to another seller" }
         "409": { description: Listing state/version conflict }
 
   /internal/v1/listing-reservations:
@@ -1351,7 +1358,7 @@ components:
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED], description: UC10; CADASTRAL_BACKED once an extract passed the scan. }
         cadastralExtractStatus: { type: ['string', 'null'], enum: [PENDING_SCAN, ACCEPTED, REJECTED, null], description: "UC10, status of the latest extract upload; null when none. REJECTED shows MSG23." }
         fieldPhotoVerifiedAt: { type: ['string', 'null'], format: date-time, description: "UC11, when an in-plot field photo passed the scan; null when none." }
-        review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review opened on the plot's current shape (D113: a review keeps the geometry hash it was opened on, which cannot change while it is open); null when the current shape never had one. After a shape change the earlier decision is no longer shown here; it stays in the review history." }
+        review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review opened on the plot's current shape (D113: a review keeps the geometry hash it was opened on, plus the declared area for a POINT, neither of which can change while it is open; a POINT matches on both, a POLYGON on the hash); null when the current shape never had one. After a shape change the earlier decision is no longer shown here; it stays in the review history." }
         provinceMismatch: { type: boolean, description: "Province cross-check (design 2.2.2, D107): true when the plot's coordinates touch no part of declaredProvince. False also when no boundary data could answer. A warning for the seller, never a block." }
     PlotReviewStatus: { enum: [OPEN, NEEDS_EVIDENCE, ACCEPTED, RISK_CONFIRMED] }
     InspectorAssignment:
@@ -1475,7 +1482,7 @@ components:
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
         geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
         fieldPhotoVerified: { type: boolean }
-        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "Of the latest review opened on the shape this listing copied (D113: same geometry hash), so a decision is never shown next to a shape the Operator did not see. UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when that shape never had a review." }
+        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "Of the latest review opened on the shape this listing copied (D113: same geometry hash, and same declared area for a POINT), so a decision is never shown next to a shape the Operator did not see. UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when that shape never had a review." }
     PlotRegistryPage:
       type: object
       additionalProperties: false
