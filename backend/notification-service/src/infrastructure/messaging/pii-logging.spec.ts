@@ -272,9 +272,9 @@ describe('no personal data in the logs', () => {
       'one without a template yet',
       {
         recipients: [{ userId: null, email: BUYER, role: 'BUYER' }],
-        terminationType: 'MUTUAL_TERMINATION',
+        terminationType: 'TERMINATION_FOR_FORCE_MAJEURE',
       },
-      'Unsupported notification.contract_terminated_requested command: terminationType MUTUAL_TERMINATION has no email template yet (#278)',
+      'Unsupported notification.contract_terminated_requested command: terminationType TERMINATION_FOR_FORCE_MAJEURE has no email template yet (#278)',
     ],
   ])(
     'a contract-terminated command, %s: dead-lettered at once, the log shows no address',

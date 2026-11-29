@@ -390,7 +390,7 @@ describe('NotificationEventConsumer', () => {
   it.each([
     [
       'a termination type without a template yet',
-      { terminationType: 'TERMINATION_FOR_BREACH' },
+      { terminationType: 'TERMINATION_FOR_FORCE_MAJEURE' },
     ],
     ['a withdrawal requested by SYSTEM', { requestedBy: 'SYSTEM' }],
   ])(
