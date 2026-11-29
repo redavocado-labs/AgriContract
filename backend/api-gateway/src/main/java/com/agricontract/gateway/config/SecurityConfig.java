@@ -108,6 +108,10 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/v1/arbitration/breach-cases").hasRole("ARBITRATOR")
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/contracts/*/milestones/*/force-majeure/resolve").hasRole("ARBITRATOR")
+                        // D127 (#244): the force majeure queue is ARBITRATOR only; only the seller claims.
+                        .pathMatchers(HttpMethod.GET, "/api/v1/arbitration/force-majeure").hasRole("ARBITRATOR")
+                        .pathMatchers(HttpMethod.POST,
+                                "/api/v1/contracts/*/milestones/*/force-majeure").hasRole("SELLER")
                         // #239: the failed milestone funding queue is OPERATOR only (listMilestoneFundingFailures).
                         .pathMatchers(HttpMethod.GET, "/api/v1/contracts/milestone-funding-failures").hasRole("OPERATOR")
                         .pathMatchers(HttpMethod.POST,
