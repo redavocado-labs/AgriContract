@@ -1,0 +1,30 @@
+meta {
+  name: Demo switch - buyer1 topped up (D122)
+  type: http
+  seq: 2
+}
+
+docs {
+  Turns the D122 switch off for buyer1: the next lock command (an OPERATOR retry of the milestone funding) records
+  normally.
+}
+
+put {
+  url: {{bank_service_url}}/internal/v1/bank/demo/insufficient-funds/{{buyer1_sub}}
+  body: json
+  auth: none
+}
+
+headers {
+  X-Internal-Secret: {{service_internal_secret}}
+}
+
+body:json {
+  {"insufficient": false}
+}
+
+tests {
+  test("switch cleared", () => {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

@@ -1,0 +1,30 @@
+meta {
+  name: Demo switch - buyer1 out of money (D122)
+  type: http
+  seq: 1
+}
+
+docs {
+  Demo stack only (compose.demo.yml sets BANK_DEMO_CONTROLS_ENABLED=true). From now on every lock command for buyer1
+  (deposit or milestone) is answered bank.lock_failed INSUFFICIENT_BALANCE. Run 02 to top buyer1 up again.
+}
+
+put {
+  url: {{bank_service_url}}/internal/v1/bank/demo/insufficient-funds/{{buyer1_sub}}
+  body: json
+  auth: none
+}
+
+headers {
+  X-Internal-Secret: {{service_internal_secret}}
+}
+
+body:json {
+  {"insufficient": true}
+}
+
+tests {
+  test("switch set", () => {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

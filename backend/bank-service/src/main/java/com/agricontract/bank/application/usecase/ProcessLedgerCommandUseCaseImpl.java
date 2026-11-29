@@ -1,6 +1,8 @@
 package com.agricontract.bank.application.usecase;
 
 import com.agricontract.bank.application.dto.LedgerCommand;
+import com.agricontract.bank.application.dto.LedgerOperation;
+import com.agricontract.bank.application.port.DemoFundsSwitch;
 import com.agricontract.bank.application.port.LedgerResultPublisher;
 import com.agricontract.bank.application.port.SystemLockStore;
 import com.agricontract.bank.application.port.TransactionRunner;
@@ -21,7 +23,8 @@ import java.util.Optional;
 /**
  * A bank command (lock, release, refund or seize) → one ledger entry → its _completed result, or its _failed result when the
  * command breaks a ledger rule (bank design §3, §4). The bank is a "dumb writer": escrow validated conservation before
- * sending a release or refund (bank design §2b.5), so no balance is checked here. sourceEventId is the idempotency key: a repeated command writes nothing and re-sends the
+ * sending a release or refund (bank design §2b.5), so no balance is checked here; a lock fails with INSUFFICIENT_BALANCE only
+ * through the D122 demo switch. sourceEventId is the idempotency key: a repeated command writes nothing and re-sends the
  * confirmation of the entry already recorded, because the repeat may mean the first confirmation was lost.
  */
 @Slf4j
@@ -31,12 +34,14 @@ public class ProcessLedgerCommandUseCaseImpl implements ProcessLedgerCommandUseC
 
     // Circular 27/2025/TT-NHNN, Article 9: domestic electronic transfers in VND.
     private static final BigDecimal LARGE_TRANSFER_THRESHOLD = new BigDecimal("500000000.00");
+    static final String INSUFFICIENT_BALANCE = "INSUFFICIENT_BALANCE";
 
     private final LedgerEntryRepository ledger;
     private final LedgerResultPublisher results;
     private final TransactionRunner transactions;
     private final Clock clock;
     private final SystemLockStore locks;
+    private final DemoFundsSwitch demoFunds;
 
     @Override
     public void execute(LedgerCommand command) {
@@ -77,6 +82,14 @@ public class ProcessLedgerCommandUseCaseImpl implements ProcessLedgerCommandUseC
         }
         if (locks.isActive()) {
             results.failed(command, "SYSTEM_LOCKED");
+            return null;
+        }
+        // D122 demo switch: the mock keeps no account balance, so "not enough money" is simulated per user. Only money
+        // coming in from the buyer's/seller's own account can be short; release/refund/seize move pooled money.
+        if (command.operation() == LedgerOperation.LOCK && demoFunds.isInsufficient(command.userId())) {
+            log.info("event=bank_lock_insufficient_funds sourceEventId={} contractId={} userId={} entryType={}",
+                    command.sourceEventId(), command.contractId(), command.userId(), command.entryType());
+            results.failed(command, INSUFFICIENT_BALANCE);
             return null;
         }
 

@@ -43,6 +43,9 @@ bank:
     admin-emails: ${BANK_RECONCILIATION_ADMIN_EMAILS:}
   dlq-monitor:
     interval-ms: 300000
+  demo-controls:
+    # D122: PUT /internal/v1/bank/demo/insufficient-funds/{userId}. Demo/dev stacks only; off = the path is a 404.
+    enabled: ${BANK_DEMO_CONTROLS_ENABLED:false}
 service:
   # No default: startup fails without it, and InternalSecretFilter rejects a blank value.
   internal-secret: ${SERVICE_INTERNAL_SECRET}
