@@ -642,6 +642,6 @@ $defs:
               householdLabel: {type: string, minLength: 1}
               userId: {$ref: "#/$defs/uuid"}
               recipientEmail: {type: string, format: email}
-              reasons: {type: array, minItems: 1, items: {enum: [OVERLAP, DUPLICATE, FOREST_RISK]}}
+              reasons: {type: array, minItems: 1, items: {enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH]}, description: "PROVINCE_MISMATCH added by D107; the mail asks for a cadastral extract for it."}
               operatorNote: {type: string, minLength: 1, maxLength: 1000}
               requestedAt: {type: string, format: date-time}
