@@ -84,6 +84,9 @@ jobs:
           EXTERNAL_VERIFIER_CONTACT_EMAIL=
           EXTERNAL_VERIFIER_ADMIN_EMAIL=
           OPERATOR_EMAIL=operator@agricontract.test
+          AUDIT_SERVICE_URL=http://audit-service:8092
+          BANK_RECONCILIATION_ADMIN_EMAILS=admin@agricontract.test
+          BANK_RECONCILIATION_CRON=-
           INSPECTION_FILE_DOWNLOAD_ENABLED=true
           EOF
 
