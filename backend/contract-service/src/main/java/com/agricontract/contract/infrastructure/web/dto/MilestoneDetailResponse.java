@@ -20,7 +20,8 @@ import java.util.List;
 public record MilestoneDetailResponse(String contractId, MilestoneResponse milestone,
                                       SellerDeclarationView sellerDeclaration, BuyerReceiptView buyerReceipt, FlagView flag,
                                       List<EvidenceView> evidence, SettlementView settlement, String breachCaseId,
-                                      DisputeExitView disputeExit, RemedyDecisionResponse remedyDecision) {
+                                      DisputeExitView disputeExit, RemedyDecisionResponse remedyDecision,
+                                      ForceMajeureClaimResponse forceMajeure, int forceMajeureClaimsLeft) {
 
     /** MilestoneResponse, shared with the contract detail (D99). */
     public static MilestoneResponse summary(MilestoneSummary s) {
@@ -78,7 +79,9 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
         }
         return new MilestoneDetailResponse(view.contractId(), summary, declaration, receipt, flag, evidence,
                 settlement, view.breachCaseId(), exit,
-                view.remedyDecision() == null ? null : RemedyDecisionResponse.from(view.remedyDecision()));
+                view.remedyDecision() == null ? null : RemedyDecisionResponse.from(view.remedyDecision()),
+                view.forceMajeure() == null ? null : ForceMajeureClaimResponse.from(view.forceMajeure()),
+                view.forceMajeureClaimsLeft());
     }
 
     private static EvidenceView evidence(MilestoneEvidenceFile f) {
