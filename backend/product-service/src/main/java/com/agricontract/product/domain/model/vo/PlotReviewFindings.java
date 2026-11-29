@@ -12,6 +12,11 @@ public record PlotReviewFindings(Set<PlotReviewReason> reasons, List<PlotOverlap
         overlaps = List.copyOf(overlaps);
     }
 
+    /** D107: the plot's coordinates touch no part of the province its seller declared. */
+    public static PlotReviewFindings provinceMismatch() {
+        return new PlotReviewFindings(EnumSet.of(PlotReviewReason.PROVINCE_MISMATCH), List.of());
+    }
+
     public static PlotReviewFindings forestRisk() {
         return new PlotReviewFindings(EnumSet.of(PlotReviewReason.FOREST_RISK), List.of());
     }

@@ -1,5 +1,9 @@
 package com.agricontract.product.domain.model;
 
+import java.util.Set;
+import java.util.EnumSet;
+import com.agricontract.product.domain.model.vo.ProvinceCheck;
+import com.agricontract.product.domain.model.vo.ProvinceAssessment;
 import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.ForestBaselineAssessment;
 import com.agricontract.product.domain.model.vo.ForestClass;
@@ -34,7 +38,7 @@ class PlotRegistryEntryTest {
 
     private static PlotRegistryEntry checked() {
         return PlotRegistryEntry.reconstruct(new RegistryEntryId("plot-1"), "seller-1", "Ho A", PlotFixtures.point(),
-                PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK,
+                PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK, false,
                 GeoVerificationStatus.CHECKED, GeoRiskLevel.LOW_RISK, T0, null);
     }
 
@@ -186,7 +190,7 @@ class PlotRegistryEntryTest {
         assertThat(checked().canBackListing()).isTrue();
         PlotRegistryEntry unverified = PlotRegistryEntry.reconstruct(new RegistryEntryId("plot-2"), "seller-1",
                 "Ho B", PlotFixtures.point(), PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED,
-                Province.DAK_LAK, GeoVerificationStatus.UNVERIFIED, null, T0, null);
+                Province.DAK_LAK, false, GeoVerificationStatus.UNVERIFIED, null, T0, null);
         assertThat(unverified.canBackListing()).isTrue();
     }
 
@@ -217,5 +221,60 @@ class PlotRegistryEntryTest {
     void ownership() {
         assertThat(checked().isOwnedBy("seller-1")).isTrue();
         assertThat(checked().isOwnedBy("seller-2")).isFalse();
+    }
+
+    // ---------- province cross-check (design §2.2.2, D107) ----------
+
+    @Test
+    void provinceCheck_flagsCoordinatesOutsideTheDeclaredProvince_andReturnsItsAuditRecord() {
+        PlotRegistryEntry entry = checked();
+
+        ProvinceCheck check = entry.recordProvinceCheck(
+                new ProvinceAssessment("free-gis-data-34-2025-07", EnumSet.of(Province.LAM_DONG)), T1);
+
+        assertThat(entry.isProvinceMismatch()).isTrue();
+        assertThat(check.mismatch()).isTrue();
+        assertThat(check.registryEntryId().value()).isEqualTo("plot-1");
+        assertThat(check.shape()).isEqualTo(PlotShape.of(PlotFixtures.point()));
+        assertThat(check.declaredProvince()).isEqualTo(Province.DAK_LAK);
+        assertThat(check.matchedProvinces()).containsExactly(Province.LAM_DONG);
+        assertThat(check.datasetVersion()).isEqualTo("free-gis-data-34-2025-07");
+        assertThat(check.checkedAt()).isEqualTo(T1);
+        // a review signal only: the geo check and listing eligibility are untouched
+        assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.CHECKED);
+        assertThat(entry.canBackListing()).isTrue();
+    }
+
+    @Test
+    void provinceCheck_matchesWhenTheDeclaredProvinceIsOneOfThoseTouched() {
+        PlotRegistryEntry entry = checked();
+
+        ProvinceCheck check = entry.recordProvinceCheck(new ProvinceAssessment("v1",
+                EnumSet.of(Province.DAK_LAK, Province.LAM_DONG)), T1);
+
+        assertThat(check.mismatch()).isFalse();
+        assertThat(entry.isProvinceMismatch()).isFalse();
+    }
+
+    @Test
+    void provinceOnlyEdit_orNewShape_clearsTheFlagOfThePreviousInput() {
+        PlotRegistryEntry provinceOnly = checked();
+        provinceOnly.recordProvinceCheck(new ProvinceAssessment("v1", EnumSet.of(Province.LAM_DONG)), T0);
+        PlotRegistryEntry reshaped = checked();
+        reshaped.recordProvinceCheck(new ProvinceAssessment("v1", EnumSet.of(Province.LAM_DONG)), T0);
+
+        provinceOnly.edit(PlotFixtures.point(), PlotSource.KML_IMPORT, null, Province.LAM_DONG, T1);
+        reshaped.edit(polygon(), PlotSource.KML_IMPORT, null, Province.DAK_LAK, T1);
+
+        assertThat(provinceOnly.isProvinceMismatch()).isFalse();
+        assertThat(reshaped.isProvinceMismatch()).isFalse();
+    }
+
+    @Test
+    void provinceAssessment_needsAtLeastOneProvince_soMissingDataIsNeverAMismatch() {
+        assertThatThrownBy(() -> new ProvinceAssessment("v1", Set.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ProvinceAssessment(" ", Set.of(Province.DAK_LAK)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

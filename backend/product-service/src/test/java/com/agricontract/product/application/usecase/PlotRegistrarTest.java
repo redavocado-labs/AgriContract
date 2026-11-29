@@ -1,5 +1,11 @@
 package com.agricontract.product.application.usecase;
 
+import java.util.EnumSet;
+import org.mockito.InOrder;
+import com.agricontract.product.testsupport.InlineTransactionRunner;
+import com.agricontract.product.domain.repository.ProvinceBoundaryRepository;
+import com.agricontract.product.domain.model.vo.ProvinceCheck;
+import com.agricontract.product.domain.model.vo.ProvinceAssessment;
 import com.agricontract.product.common.exception.DuplicatePlotHouseholdException;
 import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
@@ -41,19 +47,21 @@ class PlotRegistrarTest {
     private static final Instant NOW = Instant.parse("2026-10-24T03:00:00Z");
 
     @Mock private PlotRegistryRepository plotRegistryRepository;
+    @Mock private ProvinceBoundaryRepository provinceBoundaryRepository;
     @Mock private PlotReviewRaiser reviewRaiser;
 
     private PlotRegistrar registrar;
 
     @BeforeEach
     void setUp() {
-        registrar = new PlotRegistrar(plotRegistryRepository,
-                new PlotOverlapDetector(10), reviewRaiser, Clock.fixed(NOW, ZoneOffset.UTC));
+        registrar = new PlotRegistrar(plotRegistryRepository, provinceBoundaryRepository,
+                new PlotOverlapDetector(10), reviewRaiser, new InlineTransactionRunner(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static PlotRegistryEntry existing() {
         return PlotRegistryEntry.reconstruct(new RegistryEntryId("plot-1"), "seller-1", "Hộ Lê Văn A",
-                PlotFixtures.point(), PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK,
+                PlotFixtures.point(), PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK, false,
                 GeoVerificationStatus.UNVERIFIED, null, Instant.parse("2026-10-01T00:00:00Z"), null);
     }
 
@@ -151,5 +159,90 @@ class PlotRegistrarTest {
 
         assertThatCode(() -> registrar.checkOverlaps(existing())).doesNotThrowAnyException();
         verifyNoInteractions(reviewRaiser);
+    }
+
+    // ---------- province cross-check (design §2.2.2, D107) ----------
+
+    private static ProvinceAssessment boundaries(Province first, Province... rest) {
+        return new ProvinceAssessment("free-gis-data-34-2025-07", EnumSet.of(first, rest));
+    }
+
+    @Test
+    void coordinatesInAnotherProvince_areFlaggedAudited_andReviewedTogether() {
+        PlotRegistryEntry plot = existing();
+        when(provinceBoundaryRepository.assess(any())).thenReturn(Optional.of(boundaries(Province.LAM_DONG)));
+        when(plotRegistryRepository.recordProvinceCheck(any())).thenReturn(true);
+
+        registrar.checkProvince(plot);
+
+        ArgumentCaptor<ProvinceCheck> check = ArgumentCaptor.forClass(ProvinceCheck.class);
+        InOrder order = inOrder(plotRegistryRepository, reviewRaiser);
+        order.verify(plotRegistryRepository).recordProvinceCheck(check.capture());
+        // D107: the mismatch opens (or extends) the plot's UC12 review, on the shape that was compared
+        order.verify(reviewRaiser).raise(new RegistryEntryId("plot-1"), plot.shape(),
+                PlotReviewFindings.provinceMismatch());
+        assertThat(check.getValue().mismatch()).isTrue();
+        assertThat(check.getValue().declaredProvince()).isEqualTo(Province.DAK_LAK);
+        assertThat(check.getValue().matchedProvinces()).containsExactly(Province.LAM_DONG);
+        assertThat(check.getValue().shape()).isEqualTo(plot.shape());
+        assertThat(check.getValue().checkedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void plotOnAProvincialBorder_touchingTheDeclaredProvince_isNotFlagged() {
+        when(provinceBoundaryRepository.assess(any()))
+                .thenReturn(Optional.of(boundaries(Province.LAM_DONG, Province.DAK_LAK)));
+        when(plotRegistryRepository.recordProvinceCheck(any())).thenReturn(true);
+
+        registrar.checkProvince(existing());
+
+        ArgumentCaptor<ProvinceCheck> check = ArgumentCaptor.forClass(ProvinceCheck.class);
+        verify(plotRegistryRepository).recordProvinceCheck(check.capture());
+        assertThat(check.getValue().mismatch()).isFalse();
+        assertThat(check.getValue().matchedProvinces()).containsExactly(Province.LAM_DONG, Province.DAK_LAK);
+        verifyNoInteractions(reviewRaiser);
+    }
+
+    @Test
+    void noBoundaryData_recordsNoCheck_andNeverReadsAsAMismatch() {
+        when(provinceBoundaryRepository.assess(any())).thenReturn(Optional.empty());
+
+        registrar.checkProvince(existing());
+
+        verify(plotRegistryRepository, never()).recordProvinceCheck(any());
+        verifyNoInteractions(reviewRaiser);
+    }
+
+    // the plot changed (or was deleted) since the check read it: the result and its review are both dropped
+    @Test
+    void resultOvertakenByAnEdit_raisesNoReview() {
+        when(provinceBoundaryRepository.assess(any())).thenReturn(Optional.of(boundaries(Province.LAM_DONG)));
+        when(plotRegistryRepository.recordProvinceCheck(any())).thenReturn(false);
+
+        registrar.checkProvince(existing());
+
+        verifyNoInteractions(reviewRaiser);
+    }
+
+    @Test
+    void failingCheckOrReview_doesNotFailTheWrite() {
+        when(provinceBoundaryRepository.assess(any())).thenReturn(Optional.of(boundaries(Province.LAM_DONG)));
+        when(plotRegistryRepository.recordProvinceCheck(any())).thenReturn(true);
+        doThrow(new IllegalStateException("review store down")).when(reviewRaiser).raise(any(), any(), any());
+
+        assertThatCode(() -> registrar.checkProvince(existing())).doesNotThrowAnyException();
+
+        when(provinceBoundaryRepository.assess(any())).thenThrow(new IllegalStateException("bad boundary load"));
+        assertThatCode(() -> registrar.checkProvince(existing())).doesNotThrowAnyException();
+    }
+
+    @Test
+    void newShape_runsTheProvinceAndTheOverlapCheck() {
+        when(provinceBoundaryRepository.assess(any())).thenReturn(Optional.empty());
+
+        registrar.checkNewShape(existing());
+
+        verify(provinceBoundaryRepository).assess(any());
+        verify(plotRegistryRepository).findOtherSellersNear(eq("seller-1"), any());
     }
 }

@@ -124,7 +124,7 @@ class PlotRegistryPersistenceTest {
         // reconstruct skips the domain length check, so the column limit itself is hit
         PlotRegistryEntry tooLong = PlotRegistryEntry.reconstruct(new RegistryEntryId("plot-1"), "seller-1",
                 "a".repeat(256), PlotFixtures.point(), PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED,
-                Province.DAK_LAK, GeoVerificationStatus.PENDING, null, NOW, null);
+                Province.DAK_LAK, false, GeoVerificationStatus.PENDING, null, NOW, null);
 
         assertThatThrownBy(() -> plotRegistryRepository.create(tooLong))
                 .isInstanceOf(DataIntegrityViolationException.class)

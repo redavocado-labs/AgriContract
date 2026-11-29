@@ -9,6 +9,8 @@ import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
+import com.agricontract.product.domain.model.vo.ProvinceAssessment;
+import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.model.vo.VerificationLevel;
 import lombok.Getter;
@@ -20,6 +22,7 @@ import java.time.Instant;
 // Aggregate Root — one plot of one member household, owned by the seller, reused across listings (design §2.1).
 // The household label is fixed at registration; the shape and declared province change only through an edit (D111).
 // Geo check: PENDING → CHECKED | UNVERIFIED; a shape change starts it again at PENDING.
+// Province cross-check: a review signal after every registration and edit, never a block (design §2.2.2).
 @Getter
 public class PlotRegistryEntry {
 
@@ -35,6 +38,8 @@ public class PlotRegistryEntry {
     private BigDecimal accuracyMeters;
     private VerificationLevel verificationLevel;
     private Province declaredProvince;
+    // the coordinates fall outside declaredProvince; FALSE also while no boundary data could answer
+    private boolean provinceMismatch;
     private GeoVerificationStatus geoVerificationStatus;
     // set only when geoVerificationStatus = CHECKED
     private GeoRiskLevel geoRiskLevel;
@@ -67,8 +72,8 @@ public class PlotRegistryEntry {
     public static PlotRegistryEntry reconstruct(RegistryEntryId registryEntryId, String sellerId, String householdLabel,
                                                 PlotGeometry geometry, PlotSource source, BigDecimal accuracyMeters,
                                                 VerificationLevel verificationLevel, Province declaredProvince,
-                                                GeoVerificationStatus geoVerificationStatus, GeoRiskLevel geoRiskLevel,
-                                                Instant importedAt, Instant deletedAt) {
+                                                boolean provinceMismatch, GeoVerificationStatus geoVerificationStatus,
+                                                GeoRiskLevel geoRiskLevel, Instant importedAt, Instant deletedAt) {
         PlotRegistryEntry entry = new PlotRegistryEntry();
         entry.registryEntryId = registryEntryId;
         entry.sellerId = sellerId;
@@ -78,6 +83,7 @@ public class PlotRegistryEntry {
         entry.accuracyMeters = accuracyMeters;
         entry.verificationLevel = verificationLevel;
         entry.declaredProvince = declaredProvince;
+        entry.provinceMismatch = provinceMismatch;
         entry.geoVerificationStatus = geoVerificationStatus;
         entry.geoRiskLevel = geoRiskLevel;
         entry.importedAt = importedAt;
@@ -108,6 +114,8 @@ public class PlotRegistryEntry {
         }
         if (provinceChanged) {
             this.declaredProvince = declaredProvince;
+            // the previous answer was for the previous province; the province check runs again for this one
+            this.provinceMismatch = false;
             return PlotEdit.PROVINCE_ONLY;
         }
         return PlotEdit.NONE;
@@ -154,6 +162,21 @@ public class PlotRegistryEntry {
                 assessment.matchedBaselineAreaIds(), checkedAt);
     }
 
+    /**
+     * Applies the province cross-check for the current shape and declared province (design §2.2.2): flags the entry
+     * when the coordinates intersect no part of the declared province. Non-blocking and per entry only; a listing
+     * keeps the copy it took (design §2.4).
+     *
+     * @return the audit record of this check
+     */
+    public ProvinceCheck recordProvinceCheck(ProvinceAssessment assessment, Instant checkedAt) {
+        if (assessment == null) throw new IllegalArgumentException("assessment must not be null");
+        if (checkedAt == null) throw new IllegalArgumentException("checkedAt must not be null");
+        this.provinceMismatch = assessment.mismatches(declaredProvince);
+        return new ProvinceCheck(registryEntryId, shape(), assessment.datasetVersion(), declaredProvince,
+                assessment.sortedProvinces(), provinceMismatch, checkedAt);
+    }
+
     // A PENDING plot cannot back a listing yet: the listing would go live before its forest risk is known (§2.2.4).
     // Any outcome may, HIGH_RISK included: the risk level never rejects on its own.
     public boolean canBackListing() {
@@ -193,6 +216,8 @@ public class PlotRegistryEntry {
         this.source = source;
         this.accuracyMeters = accuracyMeters;
         this.declaredProvince = declaredProvince;
+        // the previous answer was for the previous input; the province check runs again for the new one
+        this.provinceMismatch = false;
         this.importedAt = now;
     }
 }

@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.infrastructure.persistence.repository.ProvinceBoundaryRepositoryImpl;
 import com.agricontract.product.application.dto.AddPlotRequest;
 import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotRegistryItem;
@@ -76,7 +77,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PlotRegistryRepositoryImpl.class, PlotReviewRepositoryImpl.class, PlotWriteKeyRepositoryImpl.class,
+@Import({PlotRegistryRepositoryImpl.class, ProvinceBoundaryRepositoryImpl.class, PlotReviewRepositoryImpl.class,
+        PlotWriteKeyRepositoryImpl.class,
         PlotRegistryMapperImpl.class, ClockConfig.class, PlotReviewConfig.class, SpringTransactionRunner.class,
         JacksonAutoConfiguration.class, JacksonJsonCodec.class, PlotWriteKeys.class, PlotRegistrar.class,
         PlotReviewRaiser.class, AddPlotManuallyUseCaseImpl.class, ImportPlotsFromKmlUseCaseImpl.class,
@@ -109,6 +111,21 @@ class PlotEditIntegrationTest {
     @BeforeEach
     void setUp() {
         PlotFixtures.deletePlotsAndListings(jdbcTemplate);
+        jdbcTemplate.update("DELETE FROM province_boundary");
+    }
+
+    // DAK_LAK covers 107.9..108.3 x 12.5..12.9; nothing else is loaded
+    private void dakLakBoundary() {
+        jdbcTemplate.update("INSERT INTO province_boundary (dataset_version, province, geom) VALUES "
+                + "('free-gis-data-34-2025-07', 'DAK_LAK', ST_GeomFromText(?, 4326, 'axis-order=long-lat'))",
+                String.format(Locale.ROOT, "POLYGON((%f %f, %f %f, %f %f, %f %f, %f %f))", 107.9, 12.5, 108.3, 12.5,
+                        108.3, 12.9, 107.9, 12.9, 107.9, 12.5));
+    }
+
+    private Map<String, Object> provinceState(String id) {
+        return jdbcTemplate.queryForMap("SELECT province_mismatch_flag, (SELECT COUNT(*) FROM plot_province_check c "
+                + "WHERE c.registry_entry_id = p.registry_entry_id) AS checks FROM plot_registry_entry p "
+                + "WHERE registry_entry_id = ?", id);
     }
 
     private static String key() {
@@ -599,5 +616,72 @@ class PlotEditIntegrationTest {
         raiseForestRisk(mine);
 
         assertThat(openReviews(mine)).isZero();
+    }
+
+    // ---------- province cross-check on updatePlot (#141, D107) ----------
+
+    @Test
+    void provinceOnlyEdit_runsTheProvinceCheck_andAMismatchOpensItsReview() {
+        dakLakBoundary();
+        String mine = addPin.execute(SELLER, key(), newPin("Ho A", 108.1, 12.6, "1.5")).registryEntryId();
+        assertThat(provinceState(mine)).containsEntry("province_mismatch_flag", false).containsEntry("checks", 1L);
+        jdbcTemplate.update("UPDATE plot_registry_entry SET geo_verification_status = 'CHECKED', "
+                + "geo_risk_level = 'LOW_RISK' WHERE registry_entry_id = ?", mine);
+
+        updatePlot.withPin(SELLER, mine, key(), pin(null, 108.1, 12.6, "1.5", Province.LAM_DONG));
+
+        assertThat(provinceState(mine)).containsEntry("province_mismatch_flag", true).containsEntry("checks", 2L);
+        assertThat(myPlot(mine).provinceMismatch()).isTrue();
+        // only the province check ran: geo-risk stays and no overlap finding is added
+        assertThat(row(mine)).containsEntry("geo_verification_status", "CHECKED");
+        assertThat(reviews.findOpenFor(new RegistryEntryId(mine))).hasValueSatisfying(review ->
+                assertThat(review.getReasons()).containsExactly(PlotReviewReason.PROVINCE_MISMATCH));
+    }
+
+    @Test
+    void newShapeIntoTheDeclaredProvince_clearsTheMismatch() {
+        dakLakBoundary();
+        PlotRegistryEntry outside = registerUnchecked(SELLER, "Ho A", square(108.50, 12.60, 0.01));
+        String mine = outside.getRegistryEntryId().value();
+        jdbcTemplate.update("UPDATE plot_registry_entry SET province_mismatch_flag = TRUE WHERE registry_entry_id = ?",
+                mine);
+
+        PlotRegistryItem edited = updatePlot.withKml(SELLER, mine, key(),
+                kml(squarePlacemark("Ho A", 108.10, 12.60, 0.01)), Province.DAK_LAK);
+
+        assertThat(edited.provinceMismatch()).isFalse();
+        assertThat(provinceState(mine)).containsEntry("province_mismatch_flag", false).containsEntry("checks", 1L);
+        assertThat(openReviews(mine)).isZero();
+    }
+
+    // the result, its audit row and the review commit together on the version that was compared (#733 review)
+    @Test
+    void provinceResultOfAnEarlierShape_isDropped_withNoReview() {
+        dakLakBoundary();
+        PlotRegistryEntry atA = registerUnchecked(SELLER, "Ho A", square(108.10, 12.60, 0.01));
+        String mine = atA.getRegistryEntryId().value();
+        // declared LAM_DONG first, then the seller fixes the province before the check of A runs
+        jdbcTemplate.update("UPDATE plot_registry_entry SET declared_province = 'LAM_DONG' WHERE registry_entry_id = ?",
+                mine);
+        PlotRegistryEntry declaredLamDong = load(mine);
+        updatePlot.withKml(SELLER, mine, key(), kml(squarePlacemark("Ho A", 108.10, 12.60, 0.01)), Province.DAK_LAK);
+        assertThat(provinceState(mine)).containsEntry("checks", 1L);
+
+        registrar.checkProvince(declaredLamDong);
+
+        assertThat(provinceState(mine)).containsEntry("province_mismatch_flag", false).containsEntry("checks", 1L);
+        assertThat(openReviews(mine)).isZero();
+    }
+
+    @Test
+    void deletedPlot_getsNoProvinceResult() {
+        dakLakBoundary();
+        PlotRegistryEntry entry = registerUnchecked(SELLER, "Ho A", square(108.50, 12.60, 0.01));
+        deletePlot.execute(SELLER, entry.getRegistryEntryId().value());
+
+        registrar.checkProvince(entry);
+
+        assertThat(provinceState(entry.getRegistryEntryId().value()))
+                .containsEntry("province_mismatch_flag", false).containsEntry("checks", 0L);
     }
 }

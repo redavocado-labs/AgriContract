@@ -92,9 +92,9 @@ class ImportPlotsFromKmlUseCaseImplTest {
         assertThat(result.rejected().get(2).reason()).contains("POLYGON");
         assertThat(result.rejected().get(4).reason()).contains("more than once");
         verify(plotRegistrar, times(2)).create(any(), any(), any(), any(), any(), any());
-        // the plots and the key commit together, the overlap check runs after the commit (D113)
+        // the plots and the key commit together, the province and overlap checks run after the commit (D113)
         verify(writeKeys).record(eq(SELLER), eq(KEY), any(), eq(201), eq(result));
-        verify(plotRegistrar).checkOverlaps(argThat(e -> e.getHouseholdLabel().equals("Ho A")));
+        verify(plotRegistrar).checkNewShape(argThat(e -> e.getHouseholdLabel().equals("Ho A")));
     }
 
     @Test
@@ -167,7 +167,7 @@ class ImportPlotsFromKmlUseCaseImplTest {
                 .hasMessageContaining("Ho A: PLOT_LABEL_EXISTS")
                 .hasMessageContaining("No area");
         verify(writeKeys, never()).record(any(), any(), any(), anyInt(), any());
-        verify(plotRegistrar, never()).checkOverlaps(any());
+        verify(plotRegistrar, never()).checkNewShape(any());
     }
 
     // D113: a repeat of the request gets the first answer, nothing is registered again

@@ -2,6 +2,7 @@ package com.agricontract.product.infrastructure.persistence.repository;
 
 import com.agricontract.product.domain.model.vo.GeoRiskLevel;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
+import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.infrastructure.persistence.entity.PlotRegistryEntryJpaEntity;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -75,6 +76,22 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
                      @Param("target") GeoVerificationStatus target,
                      @Param("riskLevel") GeoRiskLevel riskLevel);
 
+    // a row whose shape or declared province changed since the check, or that was deleted, keeps its own answer
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE PlotRegistryEntryJpaEntity p
+            SET p.provinceMismatch = :mismatch
+            WHERE p.registryEntryId = :registryEntryId
+              AND p.geometryHash = :geometryHash
+              AND (:pointArea IS NULL OR p.areaHectares = :pointArea)
+              AND p.declaredProvince = :declaredProvince
+              AND p.deletedAt IS NULL
+            """)
+    int applyProvinceCheck(@Param("registryEntryId") String registryEntryId,
+                           @Param("geometryHash") String geometryHash,
+                           @Param("pointArea") BigDecimal pointArea,
+                           @Param("declaredProvince") Province declaredProvince,
+                           @Param("mismatch") boolean mismatch);
 
     // spatial-index pre-filter for UC12: other sellers' live plots touching a long-lat WKT shape
     @Query(value = """

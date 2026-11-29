@@ -34,8 +34,8 @@ import java.util.function.Supplier;
  * updatePlot (design §2.3c, D111/D113). The plot row is locked while the edit is decided, so it never races a review
  * being opened on the plot: with an open review the edit is refused and nothing changes. The edit and its
  * Idempotency-Key commit together; a repeat of the request gets the first answer back, even if the plot changed
- * since. A new shape is compared with other sellers' plots again after the commit, as for a new plot; the forest
- * check picks it up as PENDING.
+ * since. After the commit a new shape runs every check of a new plot (province, other sellers' plots; the forest
+ * check picks it up as PENDING), and another declared province alone runs the province check.
  */
 @Slf4j
 @Service
@@ -151,8 +151,11 @@ public class UpdatePlotUseCaseImpl implements UpdatePlotUseCase {
         if (edited.edit() != PlotEdit.NONE) {
             log.info("event=plot_edited plotId={} change={}", id.value(), edited.edit());
         }
-        if (edited.edit() == PlotEdit.SHAPE) {
-            plotRegistrar.checkOverlaps(edited.plot());
+        // a new shape runs every check of a new plot; another declared province only the province check (D113)
+        switch (edited.edit()) {
+            case SHAPE -> plotRegistrar.checkNewShape(edited.plot());
+            case PROVINCE_ONLY -> plotRegistrar.checkProvince(edited.plot());
+            case NONE -> { }
         }
         return edited.body();
     }

@@ -43,7 +43,7 @@ class ListingPlotPickerTest {
 
     private static PlotRegistryEntry plot(String id, Instant deletedAt) {
         return PlotRegistryEntry.reconstruct(new RegistryEntryId(id), "seller-1", "Ho " + id, PlotFixtures.point(),
-                PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK,
+                PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK, false,
                 GeoVerificationStatus.CHECKED, GeoRiskLevel.LOW_RISK, T0, deletedAt);
     }
 
