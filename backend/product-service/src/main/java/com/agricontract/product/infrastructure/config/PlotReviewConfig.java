@@ -10,9 +10,7 @@ import org.springframework.context.annotation.Configuration;
 public class PlotReviewConfig {
 
     @Bean
-    PlotOverlapDetector plotOverlapDetector(@Value("${plot.review.min-overlap-percent}") double minOverlapPercent,
-                                            @Value("${plot.review.min-point-distance-meters}")
-                                            double minPointDistanceMeters) {
-        return new PlotOverlapDetector(minOverlapPercent, minPointDistanceMeters);
+    PlotOverlapDetector plotOverlapDetector(@Value("${plot.review.min-overlap-percent}") double minOverlapPercent) {
+        return new PlotOverlapDetector(minOverlapPercent);
     }
 }

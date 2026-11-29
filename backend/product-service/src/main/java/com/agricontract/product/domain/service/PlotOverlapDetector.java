@@ -1,7 +1,6 @@
 package com.agricontract.product.domain.service;
 
 import com.agricontract.product.domain.model.PlotRegistryEntry;
-import com.agricontract.product.domain.model.vo.GeometryType;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.PlotOverlap;
 import com.agricontract.product.domain.model.vo.PlotReviewFindings;
@@ -20,30 +19,20 @@ import java.util.Set;
  * Insights):
  * <ul>
  *   <li>the same geometry hash as another seller's plot → DUPLICATE;</li>
- *   <li>two polygons: intersection ÷ area of the smaller plot ≥ {@code minOverlapPercent} → OVERLAP, below is GPS
- *   noise;</li>
- *   <li>two points closer than {@code minPointDistanceMeters} → OVERLAP.</li>
+ *   <li>otherwise intersection ÷ area of the smaller plot ≥ {@code minOverlapPercent} → OVERLAP, below is GPS
+ *   noise. A POINT plot is a circle of its declared area (D109, after Satelligence / Fairtrade Plot Insights), so
+ *   points and polygons are compared the same way, in any combination.</li>
  * </ul>
- * A point and a polygon are not compared (the rule defines no share for them). Nothing here rejects a plot.
+ * Nothing here rejects a plot.
  */
 public final class PlotOverlapDetector {
 
     private final BigDecimal minOverlapPercent;
-    private final double minPointDistanceMeters;
-
-    public PlotOverlapDetector(double minOverlapPercent, double minPointDistanceMeters) {
+    public PlotOverlapDetector(double minOverlapPercent) {
         if (minOverlapPercent <= 0 || minOverlapPercent > 100) {
             throw new IllegalArgumentException("minOverlapPercent must be in (0, 100]");
         }
-        if (minPointDistanceMeters <= 0) {
-            throw new IllegalArgumentException("minPointDistanceMeters must be positive");
-        }
         this.minOverlapPercent = BigDecimal.valueOf(minOverlapPercent);
-        this.minPointDistanceMeters = minPointDistanceMeters;
-    }
-
-    public double minPointDistanceMeters() {
-        return minPointDistanceMeters;
     }
 
     /**
@@ -62,19 +51,13 @@ public final class PlotOverlapDetector {
             if (otherGeometry.geometryHash().equals(geometry.geometryHash())) {
                 reasons.add(PlotReviewReason.DUPLICATE);
                 overlaps.add(new PlotOverlap(other.getRegistryEntryId(), PlotOverlap.FULL));
-            } else if (geometry.type() == GeometryType.POLYGON && otherGeometry.type() == GeometryType.POLYGON) {
+            } else {
                 // compared as stored (2 decimals), so exactly 10% is not lost to floating-point noise
                 BigDecimal percent = BigDecimal.valueOf(PlotGeometries.overlapPercent(geometry, otherGeometry))
                         .setScale(2, RoundingMode.HALF_UP);
                 if (percent.compareTo(minOverlapPercent) >= 0) {
                     reasons.add(PlotReviewReason.OVERLAP);
                     overlaps.add(new PlotOverlap(other.getRegistryEntryId(), percent));
-                }
-            } else if (geometry.type() == GeometryType.POINT && otherGeometry.type() == GeometryType.POINT) {
-                if (PlotGeometries.distanceMeters(geometry, otherGeometry) < minPointDistanceMeters) {
-                    reasons.add(PlotReviewReason.OVERLAP);
-                    // two pins on practically the same spot: the whole of the smaller plot is in question
-                    overlaps.add(new PlotOverlap(other.getRegistryEntryId(), PlotOverlap.FULL));
                 }
             }
         }

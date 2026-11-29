@@ -48,10 +48,8 @@ plot:
     dataset-version: ${PLOT_PROVINCE_BOUNDARY_DATASET_VERSION:free-gis-data-34-2025-07}
   review:
     # UC12 cross-seller overlap (design §2.3c, D104; WCF Active DRA Cocoa §5.2.5, Fairtrade Plot Insights):
-    # intersection / smaller plot below this share is GPS noise
+    # intersection / smaller plot below this share is GPS noise; a POINT plot is a circle of its declared area (D109)
     min-overlap-percent: ${PLOT_REVIEW_MIN_OVERLAP_PERCENT:10}
-    # two point plots of different sellers closer than this are treated as the same spot
-    min-point-distance-meters: ${PLOT_REVIEW_MIN_POINT_DISTANCE_METERS:10}
 
 reservation:
   # a RESERVED reservation with no contract.created after this is an orphan and gets released (design §8b.2)

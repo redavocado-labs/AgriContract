@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.util.Map;
 
-/** One plot on the Operator's map: GeoJSON geometry in long-lat order (RFC 7946). No area for a POINT entry. */
+/** One plot on the Operator's map: GeoJSON geometry in long-lat order (RFC 7946); a POINT's declared area (D110). */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record PlotGeometryView(
         String registryEntryId,
@@ -22,6 +22,6 @@ public record PlotGeometryView(
         GeometryType type = entry.getGeometry().type();
         return new PlotGeometryView(entry.getRegistryEntryId().value(), entry.getSellerId(),
                 entry.getHouseholdLabel(), type, PlotGeometries.toGeoJson(entry.getGeometry()),
-                type == GeometryType.POINT ? null : entry.getGeometry().areaHectares());
+                entry.getGeometry().areaHectares());
     }
 }

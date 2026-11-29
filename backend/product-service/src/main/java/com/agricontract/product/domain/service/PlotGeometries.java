@@ -102,21 +102,61 @@ public final class PlotGeometries {
         }
     }
 
+    /** Radius of the largest POINT plot (4 ha) when drawn as a circle of its declared area, in metres. */
+    public static final double MAX_POINT_RADIUS_M = Math.sqrt(POINT_MAX_HECTARES.doubleValue() * 10_000d / Math.PI);
+
     /**
-     * Intersection area of two POLYGON plots as a share of the smaller one, in percent (UC12, D104). Computed on the
-     * planar long-lat geometry: both plots lie in the same small area, so the degree-to-metre scale cancels out of the
-     * ratio.
+     * Intersection area of two plots as a share of the smaller one, in percent (UC12). A POINT plot is a circle of its
+     * declared area centred on the pin (D109). Both shapes are projected onto one local metric plane (longitude scaled
+     * by cos(latitude)), accurate to well under a percent at plot scale.
      */
     public static double overlapPercent(PlotGeometry a, PlotGeometry b) {
-        requireType(a, GeometryType.POLYGON);
-        requireType(b, GeometryType.POLYGON);
-        Geometry first = read(a.wkt());
-        Geometry second = read(b.wkt());
+        Coordinate origin = read(a.wkt()).getCoordinate();
+        Geometry first = metric(a, origin);
+        Geometry second = metric(b, origin);
         double smaller = Math.min(first.getArea(), second.getArea());
         if (smaller <= 0) {
             return 0;
         }
         return Math.min(100d, first.intersection(second).getArea() / smaller * 100d);
+    }
+
+    /** Radius in metres of the circle a POINT plot stands for: the circle of its declared area (D109). */
+    public static double pointRadiusMeters(PlotGeometry point) {
+        requireType(point, GeometryType.POINT);
+        return Math.sqrt(point.areaHectares().doubleValue() * 10_000d / Math.PI);
+    }
+
+    /**
+     * Long-lat WKT rectangle that holds every other plot that could overlap {@code geometry}: its own extent (a POINT
+     * as its circle) grown by the largest POINT circle, for the spatial-index pre-filter.
+     */
+    public static String searchEnvelopeWkt(PlotGeometry geometry) {
+        Geometry g = read(geometry.wkt());
+        double margin = MAX_POINT_RADIUS_M + (geometry.type() == GeometryType.POINT ? pointRadiusMeters(geometry) : 0);
+        org.locationtech.jts.geom.Envelope e = g.getEnvelopeInternal();
+        double dLat = Math.toDegrees(margin / EARTH_RADIUS_M);
+        double dLng = dLat / Math.max(Math.cos(Math.toRadians(e.centre().y)), 0.01);
+        double minX = e.getMinX() - dLng;
+        double maxX = e.getMaxX() + dLng;
+        double minY = e.getMinY() - dLat;
+        double maxY = e.getMaxY() + dLat;
+        return String.format(Locale.ROOT, "POLYGON((%.7f %.7f, %.7f %.7f, %.7f %.7f, %.7f %.7f, %.7f %.7f))",
+                minX, minY, maxX, minY, maxX, maxY, minX, maxY, minX, minY);
+    }
+
+    // the plot on a local plane in metres around origin; a POINT becomes the circle of its declared area
+    private static Geometry metric(PlotGeometry plot, Coordinate origin) {
+        double metersPerDegree = EARTH_RADIUS_M * Math.PI / 180;
+        double kx = Math.cos(Math.toRadians(origin.y)) * metersPerDegree;
+        Geometry local = read(plot.wkt()).copy();
+        local.apply((org.locationtech.jts.geom.CoordinateFilter) c -> {
+            c.x = (c.x - origin.x) * kx;
+            c.y = (c.y - origin.y) * metersPerDegree;
+        });
+        local.geometryChanged();
+        Geometry planar = new GeometryFactory().createGeometry(local);
+        return plot.type() == GeometryType.POINT ? planar.buffer(pointRadiusMeters(plot), 32) : planar;
     }
 
     /** Great-circle distance between two POINT plots, in metres (haversine on the same sphere as the areas). */
@@ -130,20 +170,6 @@ public final class PlotGeometries {
         double h = Math.pow(Math.sin(dLat / 2), 2)
                 + Math.cos(Math.toRadians(p.y)) * Math.cos(Math.toRadians(q.y)) * Math.pow(Math.sin(dLng / 2), 2);
         return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1d, Math.sqrt(h)));
-    }
-
-    /** Long-lat WKT square around a POINT plot that contains every point within {@code meters} of it. */
-    public static String envelopeWkt(PlotGeometry point, double meters) {
-        requireType(point, GeometryType.POINT);
-        Coordinate c = read(point.wkt()).getCoordinate();
-        double dLat = Math.toDegrees(meters / EARTH_RADIUS_M);
-        double dLng = dLat / Math.max(Math.cos(Math.toRadians(c.y)), 0.01);
-        double minX = c.x - dLng;
-        double maxX = c.x + dLng;
-        double minY = c.y - dLat;
-        double maxY = c.y + dLat;
-        return String.format(Locale.ROOT, "POLYGON((%.7f %.7f, %.7f %.7f, %.7f %.7f, %.7f %.7f, %.7f %.7f))",
-                minX, minY, maxX, minY, maxX, maxY, minX, maxY, minX, minY);
     }
 
     /** RFC 7946 GeoJSON geometry of a stored plot, longitude-latitude order. */

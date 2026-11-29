@@ -82,16 +82,13 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
                            @Param("declaredProvince") Province declaredProvince,
                            @Param("mismatch") boolean mismatch);
 
-    // spatial-index pre-filter for UC12: other sellers' plots of one geometry type touching a long-lat WKT shape
+    // spatial-index pre-filter for UC12: other sellers' plots touching a long-lat WKT shape
     @Query(value = """
             SELECT registry_entry_id FROM plot_registry_entry
             WHERE seller_id <> :sellerId
-              AND geometry_type = :geometryType
               AND ST_Intersects(geo_json, ST_GeomFromText(:wkt, 4326, 'axis-order=long-lat'))
             """, nativeQuery = true)
-    List<String> findOtherSellersIdsIntersecting(@Param("sellerId") String sellerId,
-                                                 @Param("geometryType") String geometryType,
-                                                 @Param("wkt") String wkt);
+    List<String> findOtherSellersIdsIntersecting(@Param("sellerId") String sellerId, @Param("wkt") String wkt);
 
     @Query(value = "SELECT registry_entry_id FROM plot_registry_entry WHERE registry_entry_id = :id FOR UPDATE",
             nativeQuery = true)

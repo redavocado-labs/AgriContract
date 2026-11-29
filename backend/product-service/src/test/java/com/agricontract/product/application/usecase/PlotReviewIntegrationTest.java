@@ -32,7 +32,6 @@ import com.agricontract.product.testsupport.PlotFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,8 +77,7 @@ import static org.mockito.Mockito.when;
 @TestPropertySource(properties = {
         "plot.forest-baseline.dataset-version=" + PlotReviewIntegrationTest.FOREST,
         "plot.province-boundary.dataset-version=free-gis-data-34-2025-07",
-        "plot.review.min-overlap-percent=10",
-        "plot.review.min-point-distance-meters=10"})
+        "plot.review.min-overlap-percent=10"})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)
 class PlotReviewIntegrationTest {
@@ -167,21 +165,8 @@ class PlotReviewIntegrationTest {
             assertThat(o.registryEntryId()).isEqualTo(theirs);
             assertThat(o.sellerId()).isEqualTo(OTHER_SELLER);
         });
-        // PlotReviewDetail is allOf PlotReviewItem (additionalProperties: false) + more properties, which no instance
-        // can satisfy as frozen; each part is checked against its own schema instead
         JsonNode json = objectMapper.valueToTree(review);
-        ObjectNode item = ((ObjectNode) json)
-                .deepCopy();
-        item.retain("reviewId", "registryEntryId", "sellerId", "householdLabel", "status", "reasons",
-                "overlapPercent", "openedAt");
-        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotReviewItem", item);
-        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotGeometryView", json.path("plot"));
-        ObjectNode other =
-                ((ObjectNode) json.path("overlappingPlots").get(0)).deepCopy();
-        other.remove("overlapPercent");
-        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotGeometryView", other);
-        assertThat(json.fieldNames()).toIterable().contains("plot", "overlappingPlots", "geoRiskLevel",
-                "verificationLevel", "cadastralExtractFileId", "fieldPhotoVerifiedAt", "history");
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotReviewDetail", json);
         assertThat(json.path("plot").path("geometry").path("type").asText()).isEqualTo("Polygon");
         FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotReviewPage", objectMapper.valueToTree(
                 listReviews.execute(EnumSet.of(PlotReviewStatus.OPEN), PageQuery.of(0, 20))));

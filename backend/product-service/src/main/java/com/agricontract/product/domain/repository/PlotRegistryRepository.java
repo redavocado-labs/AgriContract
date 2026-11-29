@@ -66,11 +66,10 @@ public interface PlotRegistryRepository {
     boolean recordProvinceCheck(ProvinceCheck check);
 
     /**
-     * Other sellers' plots that may overlap {@code geometry} (UC12): polygons whose shape intersects it, or, for a
-     * point, points within {@code pointRadiusMeters}. A pre-filter on the spatial index; the overlap rule itself
-     * decides.
+     * Other sellers' plots of any type that may overlap {@code geometry} (UC12): those touching its extent grown by the
+     * largest POINT circle. A pre-filter on the spatial index; the overlap rule itself decides.
      */
-    List<PlotRegistryEntry> findOtherSellersNear(String sellerId, PlotGeometry geometry, double pointRadiusMeters);
+    List<PlotRegistryEntry> findOtherSellersNear(String sellerId, PlotGeometry geometry);
 
     /**
      * Holds a write lock on the plot until the transaction ends. Taken before a review of the plot is opened or
