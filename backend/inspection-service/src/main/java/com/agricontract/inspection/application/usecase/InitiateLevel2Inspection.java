@@ -14,7 +14,7 @@ public final class InitiateLevel2Inspection {
     public record Commission(String id, Request request, Instant reportDueAt, String requestEmail) { }
     public record Recipient(String userId, String email, String role) { }
     public interface VerifiedEmails { String get(String userId); }
-    public interface OrganizationDirectory { String activeContact(String org); }
+    public interface OrganizationDirectory { String commissionContact(String org); }
     public interface Commissions {
         boolean hasOpen(String contractId, String milestoneId);
         boolean insertIfAbsent(Commission commission);
@@ -41,7 +41,7 @@ public final class InitiateLevel2Inspection {
 
     private void commission(Request request) {
         if (commissions.hasOpen(request.contractId(), request.milestoneId())) return;
-        String contact = email(organizations.activeContact(request.org()));
+        String contact = email(organizations.commissionContact(request.org()));
         var recipients = List.of(new Recipient(null, contact, "INSPECTOR"),
                 new Recipient(request.buyerId(), email(emails.get(request.buyerId())), "BUYER"),
                 new Recipient(request.sellerId(), email(emails.get(request.sellerId())), "SELLER"));

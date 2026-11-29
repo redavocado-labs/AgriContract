@@ -29,7 +29,8 @@ import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest(properties={"SERVICE_INTERNAL_SECRET=test-service-secret","GATEWAY_INTERNAL_SECRET=test-gateway-secret",
         "VIETNAM_HOLIDAYS=2026-01-01","spring.rabbitmq.listener.simple.auto-startup=false","management.health.rabbit.enabled=false",
-        "inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false"})
+        "inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false",
+        "inspection.level2.intake-address=intake@example.org","agricontract.eventing.outbox.enabled=false"})
 @AutoConfigureMockMvc @Testcontainers @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class Level2HttpIntegrationTest {
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42");
@@ -37,12 +38,16 @@ class Level2HttpIntegrationTest {
         p.add("spring.datasource.url",MYSQL::getJdbcUrl);p.add("spring.datasource.username",MYSQL::getUsername);p.add("spring.datasource.password",MYSQL::getPassword);
     }
     @Autowired MockMvc mvc; @Autowired JdbcTemplate jdbc;
+    @Autowired com.agricontract.inspection.infrastructure.messaging.Level2RequestedHandler handler;
+    @Autowired com.agricontract.inspection.application.usecase.ManageLevel2Organisations manage;
+    @Autowired com.agricontract.inspection.application.usecase.ReadLevel2Commissions reads;
     @MockBean InternalUserEligibilityClient users; @MockBean FileServiceClient files;
     private final ObjectMapper json = new ObjectMapper();
     private static final String ORGS="/api/v1/inspections/level2-organisations";
     private static final String ADMIN=Level2Fixtures.uuid();
     private static final String BODY="{\"name\":\" Signed Org \" ,\"requestEmail\":\"org@example.org\",\"certificateNumber\":\"cert-1\",\"lookupSource\":\"ILAC\",\"note\":\"checked\"}";
     @BeforeEach void reset() {
+        jdbc.update("DELETE FROM event_outbox"); jdbc.update("DELETE FROM processed_event");
         jdbc.update("DELETE FROM level2_inspection_commission");jdbc.update("DELETE FROM level2_allowlist_idempotency");jdbc.update("DELETE FROM level2_inspector_allowlist");
     }
     private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder request,String role,String actor) {
@@ -131,6 +136,107 @@ class Level2HttpIntegrationTest {
         validate(json.readTree(result.getResponse().getContentAsString()).get(0),"Level2Commission");
         mvc.perform(auth(get(listing).param("status","INVALID"),"OPERATOR",Level2Fixtures.uuid())).andExpect(status().isBadRequest());
         mvc.perform(auth(get(path.replace(r.milestoneId(),Level2Fixtures.uuid())),"OPERATOR",Level2Fixtures.uuid())).andExpect(status().isNotFound());
+    }
+    @Test void adminDeactivationPreservesSignedContractCommissioningButPreventsNewSelection() throws Exception {
+        var organisation = create();
+        var signed = Level2Fixtures.request();
+        org.mockito.Mockito.when(users.get(signed.buyerId())).thenReturn("buyer@example.org");
+        org.mockito.Mockito.when(users.get(signed.sellerId())).thenReturn("seller@example.org");
+        mvc.perform(auth(patch(ORGS+"/"+organisation.path("organisationId").asText()),"ADMIN",ADMIN)
+                .header("Idempotency-Key","deactivate").contentType("application/json").content("{\"active\":false}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/internal/v1/inspections/level2-organisations/active").param("name",signed.org())
+                .header("X-Internal-Secret","test-service-secret")).andExpect(status().isNotFound());
+        mvc.perform(auth(get(ORGS),"BUYER",signed.buyerId())).andExpect(content().json("[]"));
+        var event = Level2Fixtures.event(signed);
+        handler.accept(event); handler.accept(event);
+        assertThat(jdbc.queryForMap("SELECT org,request_email,breach_case_id,buyer_id,seller_id,initiated_by_actor_id FROM level2_inspection_commission"))
+                .containsEntry("org",signed.org()).containsEntry("request_email","org@example.org")
+                .containsEntry("breach_case_id",signed.breachCaseId()).containsEntry("buyer_id",signed.buyerId())
+                .containsEntry("seller_id",signed.sellerId()).containsEntry("initiated_by_actor_id",signed.initiatedByActorId());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event",Integer.class)).isEqualTo(1);
+        var notification=json.readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox WHERE event_type='notification.level2_commission_requested'",String.class));
+        var recipients=notification.at("/payload/recipients");
+        assertThat(recipients).hasSize(3);
+        assertThat(recipients.get(0).path("role").asText()).isEqualTo("INSPECTOR");
+        assertThat(recipients.get(0).path("email").asText()).isEqualTo("org@example.org");
+        assertThat(recipients.get(0).path("userId").isNull()).isTrue();
+        assertThat(notification.path("causationId").asText()).isEqualTo(signed.eventId());
+    }
+    @Test void durableIdempotencyPreservesPublishedFingerprintAndPatchPresenceSemantics() throws Exception {
+        var created=create(); String path=ORGS+"/"+created.path("organisationId").asText();
+        var oldMapper=new ObjectMapper();
+        var sorted=oldMapper.readValue(BODY,new com.fasterxml.jackson.core.type.TypeReference<TreeMap<String,Object>>(){});
+        String oldHash=HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(
+                ("create\n"+oldMapper.writeValueAsString(sorted)).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThat(jdbc.queryForObject("SELECT request_hash FROM level2_allowlist_idempotency WHERE actor_id=? AND idempotency_key='create'",String.class,ADMIN)).isEqualTo(oldHash);
+        // Simulate an existing pre-refactor durable response and retry after restoring the application adapter.
+        jdbc.update("INSERT INTO level2_allowlist_idempotency (actor_id,idempotency_key,request_hash,response_json) VALUES (?,?,?,?)",ADMIN,"legacy",oldHash,created.toString());
+        mvc.perform(auth(post(ORGS),"ADMIN",ADMIN).header("Idempotency-Key","legacy").contentType("application/json").content(BODY))
+                .andExpect(status().isCreated()).andExpect(content().json(created.toString()));
+        String patch="{\"note\":null}";
+        var first=mvc.perform(auth(patch(path),"ADMIN",ADMIN).header("Idempotency-Key","same-patch").contentType("application/json").content(patch))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mvc.perform(auth(patch(path),"ADMIN",ADMIN).header("Idempotency-Key","later").contentType("application/json").content("{\"note\":\"later\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(auth(patch(path),"ADMIN",ADMIN).header("Idempotency-Key","same-patch").contentType("application/json").content(patch))
+                .andExpect(status().isOk()).andExpect(content().json(first));
+        mvc.perform(auth(patch(path),"ADMIN",ADMIN).header("Idempotency-Key","same-patch").contentType("application/json").content("{\"active\":true}"))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT note FROM level2_inspector_allowlist",String.class)).isEqualTo("later");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspector_allowlist",Integer.class)).isEqualTo(1);
+    }
+    @Test void directApplicationCallsUseTrustedSecurityContextWithoutControllerGuards() {
+        var context=org.springframework.security.core.context.SecurityContextHolder.getContext();
+        try {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            assertThatThrownBy(() -> manage.list()).hasMessage("UNAUTHORIZED");
+            var c=Level2Fixtures.commission();new JdbcLevel2Commissions(jdbc).insertIfAbsent(c);
+            String buyer=c.request().buyerId();
+            var admin=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(ADMIN,null,
+                    List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN")));
+            org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(admin);
+            assertThatThrownBy(() -> manage.active("Signed Org")).hasMessage("FORBIDDEN");
+            var party=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(buyer,null,
+                    List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_BUYER")));
+            org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(party);
+            assertThat(reads.status(c.request().contractId(),c.request().milestoneId()).commissionId()).isEqualTo(c.id());
+            assertThatThrownBy(() -> reads.list(null)).hasMessage("FORBIDDEN");
+            assertThatThrownBy(() -> manage.create("key",new com.agricontract.inspection.application.dto.Level2Operations.Create(
+                    "Signed Org","org@example.org","cert","ILAC",null))).hasMessage("FORBIDDEN");
+            var wrongRole=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(buyer,null,
+                    List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_SELLER")));
+            org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(wrongRole);
+            assertThatThrownBy(() -> reads.status(c.request().contractId(),c.request().milestoneId())).hasMessage("FORBIDDEN");
+        } finally { org.springframework.security.core.context.SecurityContextHolder.setContext(context); }
+    }
+    @ParameterizedTest @ValueSource(strings={"{\"active\":\"false\"}","{\"requestEmail\":123}","{\"active\":null}","{\"requestEmail\":null}"})
+    void typedPatchRejectsScalarCoercionAndDisallowedNulls(String body) throws Exception {
+        var created=create();
+        mvc.perform(auth(patch(ORGS+"/"+created.path("organisationId").asText()),"ADMIN",ADMIN)
+                .header("Idempotency-Key","invalid-types").contentType("application/json").content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+    @Test void applicationErrorMappingKeepsFrozenCodes() throws Exception {
+        mvc.perform(auth(patch(ORGS+"/"+Level2Fixtures.uuid()),"ADMIN",ADMIN).header("Idempotency-Key","missing")
+                .contentType("application/json").content("{\"active\":false}"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("LEVEL2_ORG_NOT_FOUND"));
+        create();
+        mvc.perform(auth(post(ORGS),"ADMIN",ADMIN).header("Idempotency-Key","duplicate")
+                .contentType("application/json").content(BODY))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LEVEL2_ORG_EXISTS"));
+        mvc.perform(auth(post(ORGS),"ADMIN",ADMIN).header("Idempotency-Key","create")
+                .contentType("application/json").content(BODY.replace("cert-1","other-cert")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+    }
+    @Test void unreadableJsonKeepsMalformedRequestCode() throws Exception {
+        mvc.perform(auth(post(ORGS),"ADMIN",ADMIN).header("Idempotency-Key","syntax")
+                .contentType("application/json").content("{\"name\":"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+        mvc.perform(auth(post(ORGS),"ADMIN",ADMIN).header("Idempotency-Key","array")
+                .contentType("application/json").content("[]"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
     private void schema(MvcResult result,String name) throws Exception { validate(json.readTree(result.getResponse().getContentAsString()),name); }
     private void validate(JsonNode response,String name) throws Exception {

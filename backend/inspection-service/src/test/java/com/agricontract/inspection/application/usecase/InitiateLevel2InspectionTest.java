@@ -22,7 +22,7 @@ class InitiateLevel2InspectionTest {
     }
     @Test void preservesCommandIdentitiesAndUsesTenVietnamBusinessDays() {
         var request = Level2Fixtures.request();
-        when(directory.activeContact(request.org())).thenReturn("org@example.org");
+        when(directory.commissionContact(request.org())).thenReturn("org@example.org");
         when(emails.get(request.buyerId())).thenReturn("buyer@example.org");
         when(emails.get(request.sellerId())).thenReturn("seller@example.org");
         when(repository.insertIfAbsent(any())).thenReturn(true);
@@ -41,13 +41,13 @@ class InitiateLevel2InspectionTest {
         verify(repository, never()).insertIfAbsent(any());
     }
     @Test void concurrentLoserDoesNotPublishEvents() {
-        when(directory.activeContact(any())).thenReturn("org@example.org");
+        when(directory.commissionContact(any())).thenReturn("org@example.org");
         when(emails.get(any())).thenReturn("party@example.org");
         service().requested(Level2Fixtures.request());
         verify(repository).insertIfAbsent(any()); verifyNoInteractions(events);
     }
     @Test void malformedAuthoritativeEmailFailsClosed() {
-        when(directory.activeContact(any())).thenReturn("invalid");
+        when(directory.commissionContact(any())).thenReturn("invalid");
         assertThatThrownBy(() -> service().requested(Level2Fixtures.request())).isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(events); verify(repository, never()).insertIfAbsent(any());
     }

@@ -64,13 +64,31 @@ class Level2TransactionIntegrationTest {
         reset(writer); handler().accept(event);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(2);
     }
-    @Test void missingAndInactiveOrganisationDeadLetterWithoutEffects() {
+    @Test void inactiveSignedOrganisationStillCommissions() {
         jdbc.update("UPDATE level2_inspector_allowlist SET active=FALSE");
-        assertThatThrownBy(() -> handler().accept(Level2Fixtures.event(Level2Fixtures.request())))
-                .isInstanceOf(com.agricontract.inspection.application.exception.InvalidEventPayloadException.class); assertEmpty();
+        var event = Level2Fixtures.event(Level2Fixtures.request());
+        handler().accept(event); handler().accept(event);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspection_commission",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event",Integer.class)).isEqualTo(1);
+    }
+    @Test void unknownOrganisationIsDataInconsistencyAndRollsBackWithoutEffects() {
         jdbc.update("DELETE FROM level2_inspector_allowlist");
         assertThatThrownBy(() -> handler().accept(Level2Fixtures.event(Level2Fixtures.request())))
-                .isInstanceOf(com.agricontract.inspection.application.exception.InvalidEventPayloadException.class); assertEmpty();
+                .isInstanceOf(com.agricontract.inspection.application.exception.UnknownLevel2OrganisationException.class)
+                .isNotInstanceOf(com.agricontract.inspection.application.exception.InvalidEventPayloadException.class);
+        assertEmpty();
+    }
+    @Test void transientDatabaseFailureRemainsRetryableAndRollsBackInbox() {
+        var directory = org.mockito.Mockito.mock(InitiateLevel2Inspection.OrganizationDirectory.class);
+        when(directory.commissionContact(any())).thenThrow(new org.springframework.dao.TransientDataAccessResourceException("temporary"));
+        var service = new InitiateLevel2Inspection(id -> "party@example.org",directory,new JdbcLevel2Commissions(jdbc),
+                new Level2CommissionOutbox(writer),start -> start,"intake@example.org",tx);
+        var handler = new Level2RequestedHandler(service,new ProcessedEventStore(jdbc),tx);
+        assertThatThrownBy(() -> handler.accept(Level2Fixtures.event(Level2Fixtures.request())))
+                .isInstanceOf(org.springframework.dao.TransientDataAccessResourceException.class)
+                .isNotInstanceOf(com.agricontract.inspection.application.exception.InvalidEventPayloadException.class);
+        assertEmpty();
     }
     private void assertEmpty() {
         for (String table : java.util.List.of("level2_inspection_commission","event_outbox","processed_event"))

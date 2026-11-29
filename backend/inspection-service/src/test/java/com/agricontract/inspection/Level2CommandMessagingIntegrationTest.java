@@ -48,7 +48,7 @@ class Level2CommandMessagingIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspection_commission",Integer.class)).isEqualTo(1);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(2);
         });
-        jdbc.update("UPDATE level2_inspector_allowlist SET active=FALSE");
+        jdbc.update("DELETE FROM level2_inspector_allowlist");
         var invalid=Level2Fixtures.event(Level2Fixtures.request());
         rabbit.send("agricontract.contracts",AssignmentRabbitConfiguration.LEVEL2_KEY,new Message(codec.toJson(invalid).getBytes(StandardCharsets.UTF_8)));
         var dead=rabbit.receive(AssignmentRabbitConfiguration.DLQ,15000);
