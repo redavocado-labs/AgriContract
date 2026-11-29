@@ -418,7 +418,10 @@ class GatewayBoundaryTest {
             new StaffAction("GET", "/api/v1/analytics/escrow-effectiveness?month=2026-10", "ADMIN"),
             new StaffAction("GET", "/api/v1/admin/analytics/overview", "ADMIN"),
             new StaffAction("GET", "/api/v1/admin/security/system-locks", "ADMIN"),
-            new StaffAction("GET", "/api/v1/admin/audit/contracts/" + LISTING_ID + "/export", "ADMIN")
+            new StaffAction("GET", "/api/v1/admin/audit/contracts/" + LISTING_ID + "/export", "ADMIN"),
+            // D97 (#630): a contract's evidence log, parties only, no staff fallback
+            new StaffAction("GET", "/api/v1/audit/contracts/" + LISTING_ID + "/records", "BUYER", "SELLER"),
+            new StaffAction("GET", "/api/v1/audit/contracts/" + LISTING_ID + "/verification", "BUYER", "SELLER")
     );
 
     private record StaffAction(String method, String path, String... allowedRoles) {
@@ -533,6 +536,35 @@ class GatewayBoundaryTest {
         assertThat(received.getHeaders().values("X-Api-Key")).containsExactly("verifier-key");
         assertThat(received.getHeader("X-User-Role")).isNull();
         assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+    }
+
+    // #630: the party evidence log carries the usual identity, and audit-service decides whether the caller is a party
+    @Test
+    void partyAuditTrail_isForwardedWithTheGatewaySecretAndJwtIdentity() throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(200));
+
+        client.get().uri("/api/v1/audit/contracts/" + LISTING_ID + "/records")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor("SELLER"))
+                .header("X-Gateway-Secret", "forged")
+                .header("X-User-Id", "someone-else")
+                .exchange()
+                .expectStatus().isOk();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getPath()).isEqualTo("/api/v1/audit/contracts/" + LISTING_ID + "/records");
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+        assertThat(received.getHeaders().values("X-User-Id")).containsExactly("user-123");
+        assertThat(received.getHeaders().values("X-User-Role")).containsExactly("SELLER");
+    }
+
+    @Test
+    void partyAuditTrail_withoutToken_is401AndNeverForwarded() throws InterruptedException {
+        client.get().uri("/api/v1/audit/contracts/" + LISTING_ID + "/verification")
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        assertNotForwarded();
     }
 
     @Test
