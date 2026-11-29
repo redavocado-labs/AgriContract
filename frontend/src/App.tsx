@@ -27,6 +27,9 @@ const SellerPlotsPage = lazy(() =>
 const SellerListingsPage = lazy(() =>
   import("@/routes/seller-listings-page").then((module) => ({ default: module.SellerListingsPage }))
 )
+const InspectorReportPage = lazy(() =>
+  import("@/routes/inspector-report-page").then((module) => ({ default: module.InspectorReportPage }))
+)
 
 const EscrowPage = lazy(() =>
   import("@/routes/escrow-page").then((module) => ({ default: module.EscrowPage }))
@@ -129,6 +132,13 @@ function RouteContent() {
               <Route
                 path="/disputes/:breachCaseId"
                 element={<DisputesPage />}
+              />
+            </Route>
+            <Route element={<RequireRole roles={["INSPECTOR"]} />}>
+              <Route path="/inspections" element={<InspectorReportPage />} />
+              <Route
+                path="/inspections/:contractId/:milestoneId"
+                element={<InspectorReportPage />}
               />
             </Route>
             <Route element={<RequireOrganizationProfile />}>

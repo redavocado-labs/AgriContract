@@ -38,6 +38,7 @@ import {
   initialDetails,
 } from "./bf04-fixtures"
 import { handleAuditMock } from "./bf04-audit"
+import { handleInspectorMock } from "./bf04-inspector"
 import { handleKycMock } from "./bf04-kyc"
 import { handleSellerCatalogMock } from "./bf04-seller-catalog"
 
@@ -308,6 +309,9 @@ async function route(
     viewer
   )
   if (sellerCatalogReply) return new Reply(sellerCatalogReply.status, sellerCatalogReply.data)
+
+  const inspectorReply = handleInspectorMock(method, path, body, viewer)
+  if (inspectorReply) return new Reply(inspectorReply.status, inspectorReply.data)
 
   let m: RegExpMatchArray | null
   if (method === "get" && path === "/api/v1/contracts")

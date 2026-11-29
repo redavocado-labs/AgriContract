@@ -66,6 +66,16 @@ export function ContractsLayout({
           },
         ]
       : []),
+    ...(roles.includes("INSPECTOR")
+      ? [
+          {
+            label: "Nộp biên bản giám định",
+            icon: "assignment",
+            href: "/inspections",
+            active: pathname.startsWith("/inspections"),
+          },
+        ]
+      : []),
     ...(roles.includes("OPERATOR")
       ? [{
           label: "Duyệt hồ sơ KYC",

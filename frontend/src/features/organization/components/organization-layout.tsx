@@ -61,6 +61,16 @@ export function OrganizationLayout({
           },
         ]
       : []),
+    ...(roles.includes("INSPECTOR")
+      ? [
+          {
+            label: "Nộp biên bản giám định",
+            icon: "assignment",
+            href: "/inspections",
+            active: pathname.startsWith("/inspections"),
+          },
+        ]
+      : []),
     ...(roles.includes("OPERATOR")
       ? [
           {
