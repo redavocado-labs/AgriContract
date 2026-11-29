@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * getPlotReview / decidePlotReview response, the contract's PlotReviewDetail (PlotReviewItem plus the plots and the
- * evidence). cadastralExtractFileId and fieldPhotoVerifiedAt stay null until UC10/UC11 store them.
+ * evidence: the cadastral extract in force (UC10) and the field photo check (UC11), null when there is none).
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record PlotReviewDetail(

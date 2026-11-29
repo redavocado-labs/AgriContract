@@ -14,6 +14,7 @@ import com.agricontract.product.application.usecase.DeletePlotUseCase;
 import com.agricontract.product.application.usecase.ImportPlotsFromKmlUseCase;
 import com.agricontract.product.application.usecase.ListMyPlotsUseCase;
 import com.agricontract.product.application.usecase.UpdatePlotUseCase;
+import com.agricontract.product.application.usecase.SubmitFieldPhotoUseCase;
 import com.agricontract.product.application.usecase.UploadCadastralExtractUseCase;
 import com.agricontract.product.domain.model.vo.Province;
 import jakarta.servlet.http.HttpServletRequest;
@@ -51,6 +52,7 @@ public class PlotController {
     private final UpdatePlotUseCase updatePlotUseCase;
     private final DeletePlotUseCase deletePlotUseCase;
     private final UploadCadastralExtractUseCase uploadCadastralExtractUseCase;
+    private final SubmitFieldPhotoUseCase submitFieldPhotoUseCase;
 
     /** listMyPlots: the caller's own entries only; there is no parameter that names another seller. */
     @GetMapping
@@ -125,6 +127,22 @@ public class PlotController {
             HttpServletRequest request,
             @AuthenticationPrincipal String sellerId) throws IOException {
         PlotFileAccepted accepted = uploadCadastralExtractUseCase.execute(new PlotFileUpload(registryEntryId, sellerId,
+                idempotencyKey, contentType, request.getContentLengthLong(), request.getInputStream()));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(accepted);
+    }
+
+    /**
+     * submitFieldPhoto (UC11, D104): a raw JPEG taken at a HIGH_RISK or INCONCLUSIVE plot. Its EXIF is checked
+     * before anything is stored; a refused photo is 422 with the reason and is recorded, not stored.
+     */
+    @PostMapping("/{registryEntryId}/field-photos")
+    public ResponseEntity<PlotFileAccepted> submitFieldPhoto(
+            @PathVariable String registryEntryId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = HttpHeaders.CONTENT_TYPE, required = false) String contentType,
+            HttpServletRequest request,
+            @AuthenticationPrincipal String sellerId) throws IOException {
+        PlotFileAccepted accepted = submitFieldPhotoUseCase.execute(new PlotFileUpload(registryEntryId, sellerId,
                 idempotencyKey, contentType, request.getContentLengthLong(), request.getInputStream()));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(accepted);
     }

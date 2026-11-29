@@ -52,7 +52,8 @@ class PlotReviewViews {
         PlotReviewItem item = item(review, plot);
         return new PlotReviewDetail(item.reviewId(), item.registryEntryId(), item.sellerId(), item.householdLabel(),
                 item.status(), item.reasons(), item.overlapPercent(), item.openedAt(), PlotGeometryView.from(plot),
-                overlapping, plot.getGeoRiskLevel(), plot.getVerificationLevel(), null, null,
+                overlapping, plot.getGeoRiskLevel(), plot.getVerificationLevel(), plot.getCadastralExtractFileId(),
+                plot.getFieldPhotoVerifiedAt(),
                 review.getDecisions().stream().map(PlotReviewDecisionView::from).toList());
     }
 

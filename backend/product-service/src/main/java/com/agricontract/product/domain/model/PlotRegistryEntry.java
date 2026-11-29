@@ -52,6 +52,8 @@ public class PlotRegistryEntry {
     // first upload. Only a READY extract makes the plot CADASTRAL_BACKED.
     private String cadastralExtractFileId;
     private CadastralExtractStatus cadastralExtractStatus;
+    // UC11: when an in-plot field photo passed the scan; shown next to, never instead of, the risk label
+    private Instant fieldPhotoVerifiedAt;
 
     private PlotRegistryEntry() {
     }
@@ -102,13 +104,26 @@ public class PlotRegistryEntry {
                                                 boolean provinceMismatch, GeoVerificationStatus geoVerificationStatus,
                                                 GeoRiskLevel geoRiskLevel, Instant importedAt, Instant deletedAt,
                                                 String cadastralExtractFileId,
-                                                CadastralExtractStatus cadastralExtractStatus) {
+                                                CadastralExtractStatus cadastralExtractStatus,
+                                                Instant fieldPhotoVerifiedAt) {
         PlotRegistryEntry entry = reconstruct(registryEntryId, sellerId, householdLabel, geometry, source,
                 accuracyMeters, verificationLevel, declaredProvince, provinceMismatch, geoVerificationStatus,
                 geoRiskLevel, importedAt, deletedAt);
         entry.cadastralExtractFileId = cadastralExtractFileId;
         entry.cadastralExtractStatus = cadastralExtractStatus;
+        entry.fieldPhotoVerifiedAt = fieldPhotoVerifiedAt;
         return entry;
+    }
+
+    /** UC11: only a plot the forest baseline labelled HIGH_RISK or INCONCLUSIVE may ask for a re-evaluation. */
+    public boolean acceptsFieldPhoto() {
+        return geoRiskLevel == GeoRiskLevel.HIGH_RISK || geoRiskLevel == GeoRiskLevel.INCONCLUSIVE;
+    }
+
+    /** UC11: an accepted field photo passed file-service's scan. The risk label stays as it is. */
+    public void fieldPhotoVerified(Instant at) {
+        if (at == null) throw new IllegalArgumentException("at must not be null");
+        this.fieldPhotoVerifiedAt = at;
     }
 
     /** UC10: a new extract was stored and waits for file-service's scan; the extract in force does not change. */

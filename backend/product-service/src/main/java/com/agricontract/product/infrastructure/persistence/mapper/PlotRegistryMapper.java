@@ -42,6 +42,8 @@ public interface PlotRegistryMapper {
         entity.setDeletedAt(domain.getDeletedAt() == null ? null : toUtc(domain.getDeletedAt()));
         entity.setCadastralExtractFileId(domain.getCadastralExtractFileId());
         entity.setCadastralExtractStatus(domain.getCadastralExtractStatus());
+        entity.setFieldPhotoVerifiedAt(domain.getFieldPhotoVerifiedAt() == null ? null
+                : toUtc(domain.getFieldPhotoVerifiedAt()));
     }
 
     default PlotRegistryEntry toDomain(PlotRegistryEntryJpaEntity entity) {
@@ -61,7 +63,9 @@ public interface PlotRegistryMapper {
                 entity.getImportedAt().toInstant(ZoneOffset.UTC),
                 entity.getDeletedAt() == null ? null : entity.getDeletedAt().toInstant(ZoneOffset.UTC),
                 entity.getCadastralExtractFileId(),
-                entity.getCadastralExtractStatus()
+                entity.getCadastralExtractStatus(),
+                entity.getFieldPhotoVerifiedAt() == null ? null
+                        : entity.getFieldPhotoVerifiedAt().toInstant(ZoneOffset.UTC)
         );
     }
 

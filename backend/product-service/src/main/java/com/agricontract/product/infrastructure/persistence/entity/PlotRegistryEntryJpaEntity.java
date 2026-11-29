@@ -86,6 +86,10 @@ public class PlotRegistryEntryJpaEntity {
     @Column(name = "cadastral_extract_status", length = 20)
     private CadastralExtractStatus cadastralExtractStatus;
 
+    // UTC
+    @Column(name = "field_photo_verified_at")
+    private LocalDateTime fieldPhotoVerifiedAt;
+
     // UTC; last time the forest baseline check picked this plot up. Scheduling state only, not part of the domain:
     // set by PlotRegistryRepository.markGeoCheckAttempted, never written by the mapper.
     @Column(name = "geo_check_attempted_at")
