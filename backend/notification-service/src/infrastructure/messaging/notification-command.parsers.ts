@@ -113,7 +113,38 @@ const REMEDY_LEG_FIELDS = [
 
 /** RFC 3339, the shape every producer's Instant serialises to. */
 const DATE_TIME =
-  /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-](\d{2}):(\d{2}))$/;
+
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/**
+ * An RFC 3339 date-time that names a real instant. The shape alone lets
+ * February 30 or hour 25 through, and `Date` would then roll it over into
+ * another day. Second 60 is refused too: no producer's Instant writes a leap
+ * second, and `Date` cannot read one.
+ */
+function isDateTime(value: string): boolean {
+  const match = DATE_TIME.exec(value);
+  if (match === null) return false;
+  const [year, month, day, hour, minute, second] = match
+    .slice(1, 7)
+    .map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const lastDay = month === 2 && !leap ? 28 : DAYS_IN_MONTH[month - 1];
+  const offsetHour = match[7] === undefined ? 0 : Number(match[7]);
+  const offsetMinute = match[8] === undefined ? 0 : Number(match[8]);
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= lastDay &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    offsetHour <= 23 &&
+    offsetMinute <= 59
+  );
+}
 
 /**
  * An address the contract's `format: email` can accept. Deliberately not
@@ -168,7 +199,7 @@ class CommandReader {
 
   dateTime(field: string): string {
     const value = this.string(field);
-    if (!DATE_TIME.test(value)) {
+    if (!isDateTime(value)) {
       throw this.error(`field "${field}" must be an RFC 3339 date-time`);
     }
     return value;

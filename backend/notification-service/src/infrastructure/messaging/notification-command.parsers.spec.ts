@@ -171,6 +171,15 @@ describe('parseContractAnchorRequested', () => {
     expect(parsePayload({ recipients }).recipients).toEqual(recipients);
   });
 
+  it.each([
+    '2028-02-29T09:30:00Z',
+    '2000-02-29T09:30:00.123456Z',
+    '2026-12-31T23:59:59+07:00',
+    '2026-01-01T00:00:00-23:59',
+  ])('accepts the real instant %s as it is sent', (signedAt) => {
+    expect(parsePayload({ signedAt }).signedAt).toBe(signedAt);
+  });
+
   describe('rejects, without retrying, a message that', () => {
     it('is not JSON', () => {
       expect(() =>
@@ -218,6 +227,29 @@ describe('parseContractAnchorRequested', () => {
       ['signedAt', { signedAt: 'yesterday' }],
     ])('has a bad %s', (_field, overrides) => {
       expect(() => parsePayload(overrides)).toThrow(NonRetryableError);
+    });
+
+    /*
+     * Every date-time field goes through the same check: the RFC 3339 shape
+     * is not enough, since `Date` rolls February 30 over into March 2.
+     */
+    it.each([
+      ['February 30', '2026-02-30T09:30:00Z'],
+      ['February 29 of a common year', '2026-02-29T09:30:00Z'],
+      ['February 29 of 2100, not a leap year', '2100-02-29T09:30:00Z'],
+      ['April 31', '2026-04-31T09:30:00Z'],
+      ['day 0', '2026-11-00T09:30:00Z'],
+      ['month 0', '2026-00-08T09:30:00Z'],
+      ['month 13', '2026-13-08T09:30:00Z'],
+      ['hour 24', '2026-11-08T24:00:00Z'],
+      ['minute 60', '2026-11-08T09:60:00Z'],
+      ['second 60', '2026-11-08T23:59:60Z'],
+      ['offset hour 24', '2026-11-08T09:30:00+24:00'],
+      ['offset minute 60', '2026-11-08T09:30:00+07:60'],
+    ])('has an impossible signedAt (%s)', (_case, signedAt) => {
+      expect(message(() => parsePayload({ signedAt }))).toContain(
+        'field "signedAt" must be an RFC 3339 date-time',
+      );
     });
 
     it('adds a payload property the command does not declare', () => {
@@ -2173,6 +2205,16 @@ describe('parsePlotEvidenceRequested', () => {
     ['userId', 'user-1', 'field "userId" must be a UUID'],
     ['registryEntryId', 'plot-1', 'field "registryEntryId" must be a UUID'],
     ['requestedAt', '2026-11-29', 'RFC 3339'],
+    [
+      'requestedAt',
+      '2026-02-30T10:00:00Z',
+      'field "requestedAt" must be an RFC 3339 date-time',
+    ],
+    [
+      'requestedAt',
+      '2026-11-29T24:00:00+07:00',
+      'field "requestedAt" must be an RFC 3339 date-time',
+    ],
     ['recipients', [], 'unknown payload property "recipients"'],
   ])(
     'rejects %s = %p as an invalid payload, without retrying',
