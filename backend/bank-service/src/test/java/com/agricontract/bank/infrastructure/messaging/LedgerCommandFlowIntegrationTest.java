@@ -192,6 +192,9 @@ class LedgerCommandFlowIntegrationTest {
             admin.declareBinding(BindingBuilder.bind(results).to(exchange).with(operation.completed()));
             admin.declareBinding(BindingBuilder.bind(results).to(exchange).with(operation.failed()));
         }
+        for (String amlEvent : List.of("bank.large_transaction_flagged", "bank.suspicious_report_created")) {
+            admin.declareBinding(BindingBuilder.bind(results).to(exchange).with(amlEvent));
+        }
         admin.purgeQueue(RESULTS, false);
         admin.purgeQueue(RabbitConfiguration.LOCK_REQUEST_DLQ, false);
         admin.purgeQueue(RabbitConfiguration.SEIZE_REQUEST_QUEUE + ".dlq", false);
