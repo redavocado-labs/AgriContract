@@ -186,7 +186,7 @@ public final class RemedyCalculator {
             throw new IllegalStateException("sellerPenaltyRate " + rate + " is above the legal cap " + cap);
         }
         return VndAmount.ofDong(rate.multiply(milestone.effectiveUnitPrice().value())
-                .multiply(milestone.committedQuantity()));
+                .multiply(milestone.deliverableQuantity()));
     }
 
     private RemedyLeg leg(RemedyType type, RemedyFundType fund, SignerRole payee, VndAmount amount) {

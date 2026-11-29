@@ -43,6 +43,10 @@ public final class Milestone {
     private BuyerReceipt buyerReceipt;
     private MilestoneSettlement settlement;
     private MilestoneFlag flag;
+    /** D127: business days the force majeure reviews paused the delivery deadline for, added to it. */
+    private int forceMajeureDelayBusinessDays;
+    /** D127: what the seller still owes after an approved partial force majeure claim, null when none. */
+    private BigDecimal forceMajeureCommittedQuantity;
 
     private Milestone(String milestoneId, String contractId, int milestoneIndex, BigDecimal committedQuantity,
                       LocalDate expectedDeliveryDate, int graceDays, LocalDate fundingScheduledDate,
@@ -118,9 +122,117 @@ public final class Milestone {
                 sellerWeighing, buyerReceipt, settlement, flag);
     }
 
-    /** True from fundingScheduledDate on (ICT date), while funding has not been requested. */
+    /**
+     * D127: the force majeure state a repository reads back with the row (the delay the reviews added to the delivery
+     * deadline and the committed quantity an approved partial claim set). Not a transition.
+     */
+    public Milestone withForceMajeureState(int delayBusinessDays, BigDecimal committedAfterForceMajeure) {
+        if (delayBusinessDays < 0) {
+            throw new IllegalArgumentException("delayBusinessDays must not be negative");
+        }
+        this.forceMajeureDelayBusinessDays = delayBusinessDays;
+        this.forceMajeureCommittedQuantity = committedAfterForceMajeure == null ? null
+                : committedAfterForceMajeure.stripTrailingZeros();
+        return this;
+    }
+
+    /**
+     * True from fundingScheduledDate on (ICT date), while funding has not been requested. D127: a milestone a force
+     * majeure decision already ended is never funded.
+     */
     public boolean isFundingDue(LocalDate today) {
-        return fundingStatus == FundingStatus.NOT_REQUESTED && !today.isBefore(fundingScheduledDate);
+        return status != MilestoneStatus.SETTLED && fundingStatus == FundingStatus.NOT_REQUESTED
+                && !today.isBefore(fundingScheduledDate);
+    }
+
+    /**
+     * D127 (#244): the seller files a force majeure claim. Allowed on a CREATED, IN_PROGRESS or SELLER_WEIGHED
+     * milestone (409 MILESTONE_ACTION_NOT_ALLOWED from BUYER_RECEIVED on: the goods were delivered, BF-04 applies).
+     * The milestone waits in FORCE_MAJEURE_PENDING_REVIEW; the state it had is returned for the claim to keep. Funding
+     * stays on its schedule (D127 point 6).
+     */
+    public MilestoneStatus claimForceMajeure() {
+        if (status != MilestoneStatus.CREATED && status != MilestoneStatus.IN_PROGRESS
+                && status != MilestoneStatus.SELLER_WEIGHED) {
+            throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
+                    "Force majeure is claimed on a CREATED, IN_PROGRESS or SELLER_WEIGHED milestone (" + status
+                            + ").");
+        }
+        MilestoneStatus previous = status;
+        this.status = MilestoneStatus.FORCE_MAJEURE_PENDING_REVIEW;
+        return previous;
+    }
+
+    /**
+     * D127: a final rejection, or a final approval with something left to deliver. FORCE_MAJEURE_PENDING_REVIEW goes
+     * back to the state the milestone had (IN_PROGRESS for one that was CREATED and got its lock meanwhile), the review
+     * time is added to the delivery deadline, and an approval with {@code newCommittedQuantity} sets what the seller
+     * still owes (null keeps it).
+     */
+    public void resumeAfterForceMajeure(MilestoneStatus previous, int pausedBusinessDays,
+                                        BigDecimal newCommittedQuantity) {
+        Objects.requireNonNull(previous, "previous");
+        requireForceMajeurePending();
+        if (pausedBusinessDays < 0) {
+            throw new IllegalArgumentException("pausedBusinessDays must not be negative");
+        }
+        if (newCommittedQuantity != null && (newCommittedQuantity.signum() <= 0
+                || newCommittedQuantity.compareTo(committedQuantity) > 0)) {
+            throw new IllegalArgumentException("the new committed quantity must be above 0 and at most the original");
+        }
+        this.status = previous == MilestoneStatus.CREATED && fundingStatus == FundingStatus.LOCKED
+                ? MilestoneStatus.IN_PROGRESS : previous;
+        this.forceMajeureDelayBusinessDays += pausedBusinessDays;
+        if (newCommittedQuantity != null) {
+            this.forceMajeureCommittedQuantity = newCommittedQuantity.stripTrailingZeros();
+        }
+    }
+
+    /**
+     * D127: a final approval with nothing left to deliver. The milestone is SETTLED with nothing paid to the seller:
+     * the locked batch, if any, goes back to the buyer. A lock still in flight (FUNDING_PENDING) cannot be settled yet.
+     */
+    public MilestoneSettlement settleByForceMajeure(Instant settledAt) {
+        Objects.requireNonNull(settledAt, "settledAt");
+        requireForceMajeurePending();
+        if (fundingStatus == FundingStatus.FUNDING_PENDING) {
+            throw new InvalidMilestoneTransitionException("Milestone " + milestoneId
+                    + " has a funding lock in flight; it settles once escrow answers");
+        }
+        VndAmount zero = new VndAmount(BigDecimal.ZERO);
+        VndAmount refund = fundingStatus == FundingStatus.LOCKED ? batchAmount : zero;
+        this.settlement = new MilestoneSettlement(SettlementPath.DISPUTE_RESOLVED, BigDecimal.ZERO, zero, refund,
+                settledAt);
+        this.status = MilestoneStatus.SETTLED;
+        return settlement;
+    }
+
+    private void requireForceMajeurePending() {
+        if (status != MilestoneStatus.FORCE_MAJEURE_PENDING_REVIEW) {
+            throw new InvalidMilestoneTransitionException("Milestone " + milestoneId
+                    + " has no force majeure claim under review (" + status + ")");
+        }
+    }
+
+    /**
+     * D123 rounding, reused by D127: every Vietnam business day the review touched is given back to the seller.
+     */
+    public static int businessDaysTouched(Instant from, Instant to,
+                                          com.agricontract.calendar.VietnamBusinessDays calendar) {
+        return FundingCure.businessDaysTouched(from, to.isBefore(from) ? from : to, calendar);
+    }
+
+    /** D127: what the seller owes for this milestone: the committed quantity, or less after a partial approval. */
+    public BigDecimal deliverableQuantity() {
+        return forceMajeureCommittedQuantity != null ? forceMajeureCommittedQuantity : committedQuantity;
+    }
+
+    public BigDecimal forceMajeureCommittedQuantity() {
+        return forceMajeureCommittedQuantity;
+    }
+
+    public int forceMajeureDelayBusinessDays() {
+        return forceMajeureDelayBusinessDays;
     }
 
     /**
@@ -207,8 +319,12 @@ public final class Milestone {
     public void requireEvidenceUploadTurn(SignerRole role, Instant now, Duration correctionWindow) {
         // D125 (#240): either party may also add files a breach report or a contest names: the buyer while the
         // delivery is due, both once the milestone is SETTLED (a late delivery, a shortfall, a wrongful rejection).
-        boolean allowed = status == MilestoneStatus.SETTLED || (role == SignerRole.SELLER
-                ? status == MilestoneStatus.IN_PROGRESS || isCorrectable(now, correctionWindow)
+        // D127 (#244): the seller's force majeure evidence on any milestone a claim can be filed on, and either
+        // party's contest evidence while a claim is under review.
+        boolean allowed = status == MilestoneStatus.SETTLED || status == MilestoneStatus.FORCE_MAJEURE_PENDING_REVIEW
+                || (role == SignerRole.SELLER
+                ? status == MilestoneStatus.CREATED || status == MilestoneStatus.IN_PROGRESS
+                        || status == MilestoneStatus.SELLER_WEIGHED
                 : status == MilestoneStatus.SELLER_WEIGHED || status == MilestoneStatus.IN_PROGRESS);
         if (!allowed) {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,

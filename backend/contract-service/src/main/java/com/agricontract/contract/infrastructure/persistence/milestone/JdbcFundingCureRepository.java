@@ -47,7 +47,7 @@ public class JdbcFundingCureRepository implements FundingCureRepository {
                 JOIN milestone m ON m.milestone_id = f.milestone_id
                 JOIN contracts c ON c.contract_id = m.contract_id
                 WHERE f.paused_at IS NULL AND f.decided_at IS NULL AND f.deadline <= ?
-                    AND m.funding_status = 'FUNDING_FAILED' AND c.status = 'ACTIVE'
+                    AND m.funding_status = 'FUNDING_FAILED' AND m.status <> 'SETTLED' AND c.status = 'ACTIVE'
                     AND c.pending_terminal_decision_id IS NULL
                 ORDER BY f.deadline, m.milestone_id LIMIT ?
                 """, (row, i) -> new Candidate(row.getString("contract_id"), row.getString("milestone_id")),
@@ -60,7 +60,7 @@ public class JdbcFundingCureRepository implements FundingCureRepository {
                 FROM milestone m
                 JOIN contracts c ON c.contract_id = m.contract_id
                 LEFT JOIN milestone_funding_cure f ON f.milestone_id = m.milestone_id
-                WHERE m.funding_status = 'FUNDING_FAILED' AND c.status = 'ACTIVE'
+                WHERE m.funding_status = 'FUNDING_FAILED' AND m.status <> 'SETTLED' AND c.status = 'ACTIVE'
                 """;
         Long total = jdbc.queryForObject("SELECT COUNT(*) " + from, Long.class);
         List<Failure> content = jdbc.query("""
