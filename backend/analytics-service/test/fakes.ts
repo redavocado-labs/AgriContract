@@ -7,12 +7,17 @@ import type {
   TransactionRunner,
 } from '@agricontract/eventing';
 import type {
+  AmlClusterReader,
   ContractDimensionRepository,
   ContractOutcomeFactRepository,
+  EventOutbox,
   IngestEventCommand,
   IngestedEventStore,
   MilestoneFactRepository,
+  ReportedPattern,
+  ReportedPatternStore,
 } from '../src/application/port';
+import { AML_SCAN, type NearThresholdCluster, type ScanWindow } from '../src/domain/amlPattern';
 import type {
   ContractDimension,
   ContractSettlementFact,
@@ -155,6 +160,8 @@ export interface DbState {
   pendingForceMajeure: Array<{ milestoneId: string; flaggedAt: Date }>;
   contractTerminations: ContractTerminationFact[];
   contractSettlements: ContractSettlementFact[];
+  reportedPatterns: ReportedPattern[];
+  outbox: EventEnvelope[];
 }
 export type FakeTx = { state: DbState };
 
@@ -167,6 +174,8 @@ export class InMemoryDb implements TransactionRunner<FakeTx>, ProcessedEventStor
     pendingForceMajeure: [],
     contractTerminations: [],
     contractSettlements: [],
+    reportedPatterns: [],
+    outbox: [],
   };
   private lock: Promise<void> = Promise.resolve();
 
@@ -292,4 +301,46 @@ export function event(eventType: string, aggregateId: string, payload: Record<st
 
 export function publishEvent(broker: FakeBroker, exchange: string, env: EventEnvelope): boolean {
   return broker.publish(exchange, env.eventType, Buffer.from(JSON.stringify(env)), env.eventId);
+}
+
+/**
+ * The design §3.5 query over the in-memory dim_contract + fact_contract_settlement: same band, window and
+ * minimum count as mysqlAmlPatterns.ts (whose SQL is checked on real MySQL in mysql-aml.spec.ts).
+ */
+export class InMemoryAmlClusters implements AmlClusterReader<FakeTx> {
+  async findNearThresholdClusters(tx: FakeTx, window: ScanWindow): Promise<NearThresholdCluster[]> {
+    const cents = (amount: string) => BigInt(amount.replace('.', ''));
+    const pairs = new Map<string, NearThresholdCluster & { contractIds: string[] }>();
+    for (const settlement of tx.state.contractSettlements) {
+      if (settlement.settledAt < window.start || settlement.settledAt >= window.end) continue;
+      const contract = tx.state.dimContract.find((c) => c.contractId === settlement.contractId);
+      if (!contract) continue;
+      const amount = cents(contract.totalAmount);
+      if (amount < cents(AML_SCAN.bandFrom) || amount >= cents(AML_SCAN.bandTo)) continue;
+      const key = `${contract.buyerId}|${contract.sellerId}`;
+      const pair = pairs.get(key) ?? { buyerId: contract.buyerId, sellerId: contract.sellerId, contractIds: [] };
+      pair.contractIds.push(contract.contractId);
+      pairs.set(key, pair);
+    }
+    return [...pairs.values()].filter((p) => p.contractIds.length >= AML_SCAN.minCount);
+  }
+}
+
+/** aml_reported_pattern fake: UNIQUE (buyer_id, seller_id, pattern_key). */
+export class InMemoryReportedPatterns implements ReportedPatternStore<FakeTx> {
+  async recordIfNew(tx: FakeTx, pattern: ReportedPattern): Promise<boolean> {
+    const rows = tx.state.reportedPatterns;
+    if (rows.some((r) => r.buyerId === pattern.buyerId && r.sellerId === pattern.sellerId && r.patternKey === pattern.patternKey)) {
+      return false;
+    }
+    rows.push(pattern);
+    return true;
+  }
+}
+
+/** event_outbox fake: the envelopes enqueued by committed transactions. */
+export class InMemoryOutbox implements EventOutbox<FakeTx> {
+  async enqueue(tx: FakeTx, envelope: EventEnvelope): Promise<void> {
+    tx.state.outbox.push(envelope);
+  }
 }

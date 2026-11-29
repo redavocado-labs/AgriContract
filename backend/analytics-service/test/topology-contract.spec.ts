@@ -219,6 +219,7 @@ describe('persistence and config', () => {
       'V2__create_analytics_ingested_event.sql',
       'V3__create_signed_and_milestone_facts.sql',
       'V4__create_contract_outcome_facts.sql',
+      'V5__create_aml_pattern_scan.sql',
     ]);
   });
 

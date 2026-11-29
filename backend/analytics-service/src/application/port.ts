@@ -1,3 +1,5 @@
+import type { EventEnvelope } from '@agricontract/eventing';
+import type { NearThresholdCluster, ScanWindow } from '../domain/amlPattern';
 import type {
   ContractDimension,
   ContractSettlementFact,
@@ -84,4 +86,33 @@ export interface ReportReader {
   terminationCounts(from: Date, to: Date): Promise<TerminationCount[]>;
   milestoneTotals(from: Date, to: Date): Promise<MilestoneTotals>;
   forceMajeureCounts(from: Date, to: Date): Promise<ForceMajeureCount[]>;
+}
+
+/** Reads dim_contract + fact_contract_settlement for AmlPatternScanJob (design §3.5). */
+export interface AmlClusterReader<Tx> {
+  /** Pairs with at least `minCount` contracts in [bandFrom, bandTo) settled in [window.start, window.end). */
+  findNearThresholdClusters(tx: Tx, window: ScanWindow): Promise<NearThresholdCluster[]>;
+}
+
+/** A pattern AmlPatternScanJob reported, as kept in aml_reported_pattern. */
+export interface ReportedPattern {
+  patternId: string;
+  buyerId: string;
+  sellerId: string;
+  patternKey: string;
+  nearThresholdCount: number;
+  window: ScanWindow;
+  eventId: string;
+  detectedAt: Date;
+}
+
+/** aml_reported_pattern: remembers which patterns were already published. */
+export interface ReportedPatternStore<Tx> {
+  /** Insert unless the pair already has a row with this pattern key. Returns true when a row was written. */
+  recordIfNew(tx: Tx, pattern: ReportedPattern): Promise<boolean>;
+}
+
+/** The transactional outbox: the event is published by the poller after the transaction commits. */
+export interface EventOutbox<Tx> {
+  enqueue(tx: Tx, envelope: EventEnvelope): Promise<void>;
 }
