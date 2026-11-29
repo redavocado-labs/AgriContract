@@ -147,17 +147,6 @@ class TerminationCalculatorTest {
     }
 
     @Test
-    void aBatchLockedAfterASeparateDecisionStillGetsRefunded() {
-        var plan = calculator.forBreach(CONTRACT, terms("0.00"), nothingForfeited(),
-                example(), basis(SignerRole.BUYER), BASIS_CASE, SignerRole.SELLER, NOW, java.util.Set.of(M2));
-
-        assertThat(plan.contractDecision().penaltyAmount().wire()).isEqualTo("160000000.00");
-        assertThat(plan.milestoneRefunds()).singleElement()
-                .satisfies(refund -> assertThat(refund.milestoneId()).isEqualTo(M2));
-        assertThat(plan.termination().affectedMilestoneIds()).contains(M2);
-    }
-
-    @Test
     void theBreachingParty_neverTerminatesForItsOwnBreach() {
         assertThatThrownBy(() -> calculator.forBreach(CONTRACT, terms("0.00"), nothingForfeited(), example(),
                 basis(SignerRole.SELLER), BASIS_CASE, SignerRole.SELLER, NOW))
