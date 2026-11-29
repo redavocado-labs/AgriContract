@@ -18,6 +18,13 @@ class RabbitTopologyTest {
                                 .doesNotContainKey("x-dead-letter-routing-key");
                     });
             assertThat(topology.getDeclarablesByType(Binding.class))
+                    .filteredOn(binding -> binding.getDestination().equals(queueName)).singleElement()
+                    .satisfies(binding -> {
+                        assertThat(binding.getExchange()).isEqualTo(key.equals(RabbitConfiguration.STRUCTURING_DETECTED)
+                                ? "agricontract.analytics" : "agricontract.contracts");
+                        assertThat(binding.getRoutingKey()).isEqualTo(key);
+                    });
+            assertThat(topology.getDeclarablesByType(Binding.class))
                     .filteredOn(binding -> binding.getDestination().equals(queueName + ".dlq")).singleElement()
                     .satisfies(binding -> {
                         assertThat(binding.getExchange()).isEqualTo("agricontract.reputation.dlx");

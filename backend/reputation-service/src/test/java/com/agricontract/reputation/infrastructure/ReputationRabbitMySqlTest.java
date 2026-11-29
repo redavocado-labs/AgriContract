@@ -5,6 +5,7 @@ import com.agricontract.reputation.domain.model.DisputeOutcomeFact;
 import com.agricontract.reputation.infrastructure.contract.FrozenSchemas;
 import com.agricontract.reputation.infrastructure.messaging.ReputationFactConsumerTest;
 import com.agricontract.reputation.infrastructure.persistence.JdbcFactRepository;
+import com.agricontract.reputation.infrastructure.persistence.JdbcPairRiskStore;
 import com.agricontract.reputation.infrastructure.messaging.DlqMonitor;
 import com.agricontract.reputation.infrastructure.persistence.RemedyDeliveryReceipt;
 import com.agricontract.reputation.infrastructure.persistence.JdbcRemedyDecisionLedger;
@@ -18,6 +19,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -50,6 +52,7 @@ class ReputationRabbitMySqlTest {
     static final String COMPLETED = "reputation-svc.contract.settled";
     static final String DISPUTE = "reputation-svc.milestone.dispute_resolved";
     static final String REMEDY = "reputation-svc.remedy.finalized";
+    static final String STRUCTURING = "reputation-svc.analytics.structuring_pattern_detected";
     static final String BROKER_USER = "reputation_test";
     static final String BROKER_PASSWORD = "test-only-broker-password";
     static final GenericContainer<?> RABBIT = new GenericContainer<>("rabbitmq:3.13.7-management")
@@ -78,20 +81,108 @@ class ReputationRabbitMySqlTest {
     @SpyBean(proxyTargetAware = true) RemedyDeliveryReceipt remedyReceipts;
     @SpyBean(proxyTargetAware = true) JdbcRemedyDecisionLedger decisionLedger;
     @SpyBean(proxyTargetAware = true) OutboxLockEventPublisher lockPublisher;
+    @SpyBean(proxyTargetAware = true) JdbcPairRiskStore pairStore;
     final HttpClient management = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @BeforeEach void resetFixtures() {
-        reset(facts, remedyReceipts, lockPublisher);
-        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY)) {
+        reset(facts, remedyReceipts, lockPublisher, pairStore);
+        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY, STRUCTURING)) {
             brokerAdmin.purgeQueue(queue, false);
             brokerAdmin.purgeQueue(queue + ".dlq", false);
         }
         ReputationDatabaseFixture.ADMIN.update("DELETE FROM completed_contract_fact");
         ReputationDatabaseFixture.ADMIN.update("DELETE FROM dispute_outcome_fact");
-        for (String table : List.of("remedy_delivery_fingerprint", "processed_event", "lock_event_receipt", "event_outbox",
+        for (String table : List.of("pair_risk_detection_receipt", "pair_risk_state",
+                "remedy_delivery_fingerprint", "processed_event", "lock_event_receipt", "event_outbox",
                 "user_lock_state", "lock_override_event", "remedy_event_identity", "remedy_lock_evidence", "lock_entry")) {
             ReputationDatabaseFixture.ADMIN.update("DELETE FROM " + table);
         }
+    }
+
+    @Test void structuringCommitsBeforeAckAndTransientDatabaseFailureIsRetried() throws Exception {
+        var event = structuring();
+        FrozenSchemas.assertEvent("analyticsStructuringPatternDetected", event);
+        var write = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var attempts = new AtomicInteger();
+        doAnswer(call -> {
+            call.callRealMethod();
+            if (attempts.incrementAndGet() == 1) {
+                write.countDown();
+                requireSignal(release);
+                throw new DataAccessResourceFailureException("simulated write failure");
+            }
+            return null;
+        }).when(AopTestUtils.<JdbcPairRiskStore>getUltimateTargetObject(pairStore)).elevate(any(), any());
+
+        long before = acknowledgments(STRUCTURING);
+        try {
+            publishStructuring(event);
+            requireSignal(write);
+            awaitUnacknowledged(STRUCTURING);
+            assertThat(acknowledgments(STRUCTURING)).isEqualTo(before);
+            assertThat(count("pair_risk_detection_receipt")).isZero();
+            assertThat(count("pair_risk_state")).isZero();
+        } finally {
+            release.countDown();
+        }
+        awaitAcknowledgments(STRUCTURING, before + 1);
+        publishStructuring(event);
+        awaitAcknowledgments(STRUCTURING, before + 2);
+        assertThat(attempts).hasValue(2);
+        assertThat(count("pair_risk_detection_receipt")).isEqualTo(1);
+        assertThat(count("pair_risk_state")).isEqualTo(1);
+        assertThat(runtime.queryForObject("SELECT contract_count FROM pair_risk_state", Integer.class)).isEqualTo(5);
+        assertThat(count("lock_entry")).isZero();
+        assertThat(count("event_outbox")).isZero();
+    }
+
+    @Test void structuringInvalidAndExhaustedDatabaseDeliveriesGoToTheRestrictedDlq() throws Exception {
+        var invalid = structuring();
+        ((ObjectNode) invalid.path("payload")).put("nearThresholdCount", "5");
+        publishStructuring(invalid);
+        assertDeadLetter(STRUCTURING, invalid);
+        verifyNoInteractions(AopTestUtils.<JdbcPairRiskStore>getUltimateTargetObject(pairStore));
+
+        var valid = structuring();
+        var target = AopTestUtils.<JdbcPairRiskStore>getUltimateTargetObject(pairStore);
+        doThrow(new DataAccessResourceFailureException("simulated database failure")).when(target).elevate(any(), any());
+        publishStructuring(valid);
+        assertDeadLetter(STRUCTURING, valid);
+        verify(target, times(3)).elevate(any(), any());
+        assertThat(count("pair_risk_detection_receipt")).isZero();
+        assertThat(count("pair_risk_state")).isZero();
+
+        reset(target);
+        long before = acknowledgments(STRUCTURING);
+        publishStructuring(valid);
+        awaitAcknowledgments(STRUCTURING, before + 1);
+        assertThat(count("pair_risk_detection_receipt")).isEqualTo(1);
+        assertThat(count("pair_risk_state")).isEqualTo(1);
+    }
+
+    private ObjectNode structuring() {
+        var event = json.createObjectNode();
+        event.put("eventId", UUID.randomUUID().toString());
+        event.put("eventType", "analytics.structuring_pattern_detected");
+        event.put("producer", "analytics-service");
+        event.put("aggregateId", UUID.randomUUID().toString());
+        event.put("eventVersion", 1);
+        event.put("occurredAt", "2025-03-01T00:00:00Z");
+        var payload = event.putObject("payload");
+        payload.put("buyerId", UUID.randomUUID().toString());
+        payload.put("sellerId", UUID.randomUUID().toString());
+        var contracts = payload.putArray("contractIds");
+        for (int i = 0; i < 5; i++) contracts.add(UUID.randomUUID().toString());
+        payload.put("nearThresholdCount", 5);
+        payload.put("windowStart", "2024-12-01T00:00:00Z");
+        payload.put("windowEnd", "2025-03-01T00:00:00Z");
+        payload.put("detectedAt", "2025-03-01T00:00:00Z");
+        return event;
+    }
+
+    private void publishStructuring(ObjectNode event) {
+        rabbit.send("agricontract.analytics", event.path("eventType").asText(), ReputationFactConsumerTest.message(event));
     }
 
     ObjectNode remedy(String role, boolean eligible, String reason, java.time.Instant decided) {
@@ -610,8 +701,8 @@ class ReputationRabbitMySqlTest {
         assertThat(exchange.path("type").asText()).isEqualTo("direct");
         assertThat(exchange.path("durable").asBoolean()).isTrue();
         var bindings = managementGet("/api/exchanges/%2F/agricontract.reputation.dlx/bindings/source");
-        assertThat(bindings.size()).isEqualTo(3);
-        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY)) {
+        assertThat(bindings.size()).isEqualTo(4);
+        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY, STRUCTURING)) {
             var arguments = queueStats(queue).path("arguments");
             assertThat(arguments.path("x-dead-letter-exchange").asText()).isEqualTo("agricontract.reputation.dlx");
             assertThat(arguments.has("x-dead-letter-routing-key")).isFalse();
