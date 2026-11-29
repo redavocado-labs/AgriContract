@@ -28,6 +28,7 @@ import {
   type NotifySecurityLockChangedUseCase,
   type NotifyReconciliationMismatchUseCase,
   type NotifyVerifierKeyAnchorUseCase,
+  type NotifyMutualTerminationProposedUseCase,
   type NotifyUserKycResultUseCase,
   type NotifyUserLockChangedUseCase,
 } from '../../application/use-cases';
@@ -53,6 +54,7 @@ import {
   parseSecurityLockChangedRequested,
   parseReconciliationMismatchRequested,
   parseVerifierKeyAnchorRequested,
+  parseMutualTerminationProposedRequested,
   parseUserKycResultRequested,
   parseUserLockChangedRequested,
   unsupportedCommand,
@@ -90,6 +92,7 @@ export interface CommandUseCases {
   securityLockChanged: NotifySecurityLockChangedUseCase;
   reconciliationMismatch: NotifyReconciliationMismatchUseCase;
   verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase;
+  mutualTerminationProposed: NotifyMutualTerminationProposedUseCase;
 }
 
 /**
@@ -178,6 +181,10 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       ),
     'notification.verifier_key_anchor_requested': (b) =>
       u.verifierKeyAnchor.execute(parseVerifierKeyAnchorRequested(b)),
+    'notification.mutual_termination_proposed_requested': (b) =>
+      u.mutualTerminationProposed.execute(
+        parseMutualTerminationProposedRequested(b),
+      ),
   };
 }
 

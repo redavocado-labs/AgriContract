@@ -18,6 +18,8 @@ import {
   anchorCommand,
   anchorEnvelope,
   cancelCommand,
+  proposalCommand,
+  proposalEnvelope,
   activationFailedCommand,
   activationFailedEnvelope,
   cancelEnvelope,
@@ -126,6 +128,7 @@ const HANDLERS = [
   'securityLockChanged',
   'reconciliationMismatch',
   'verifierKeyAnchor',
+  'mutualTerminationProposed',
   'categoryApproved',
   'categoryRejected',
 ] as const;
@@ -622,6 +625,12 @@ describe('NotificationEventConsumer', () => {
       remedyRejectedEnvelope,
       remedyRejectedCommand,
     ],
+    [
+      'mutualTerminationProposed',
+      'notification-svc.notification.mutual_termination_proposed_requested',
+      proposalEnvelope,
+      proposalCommand,
+    ],
   ] as const)(
     'runs the %s use case on its own queue, and acks',
     async (handler, queue, envelope, command) => {
@@ -658,6 +667,16 @@ describe('NotificationEventConsumer', () => {
       'a remedy rejected alert on the deposit leg alert queue',
       'notification-svc.notification.escrow_leg_alert_requested',
       remedyRejectedEnvelope,
+    ],
+    [
+      'an activation-cancel command on the termination proposal queue',
+      'notification-svc.notification.mutual_termination_proposed_requested',
+      cancelEnvelope,
+    ],
+    [
+      'a termination proposal on the activation-cancel queue',
+      'notification-svc.notification.activation_cancel_requested',
+      proposalEnvelope,
     ],
   ] as const)('dead-letters %s', async (_case, queue, envelope) => {
     const { consumer, service, open } = setup();

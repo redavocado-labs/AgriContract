@@ -18,6 +18,7 @@ import type {
   MilestoneAnchorRequestedCommand,
   MilestoneFundingStatusRequestedCommand,
   MilestoneStatusRequestedCommand,
+  MutualTerminationProposedRequestedCommand,
   RemedyFinalizedRequestedCommand,
   NotificationRecipient,
   UserKycResultRequestedCommand,
@@ -1461,5 +1462,64 @@ export function verifierKeyCommand(): VerifierKeyAnchorRequestedCommand {
     eventId: VERIFIER_KEY_EVENT_ID,
     recipientEmail: VERIFIER_EMAIL,
     publicKeyFingerprint: VERIFIER_KEY_FINGERPRINT,
+  };
+}
+
+/*
+ * `notification.mutual_termination_proposed_requested` (D105), as
+ * contract-service is to write it: the buyer proposed for the first time, so
+ * the one recipient is the seller. 2026-12-01 10:00 Vietnam time (a Tuesday)
+ * plus 3 Vietnam business days is Friday 2026-12-04.
+ */
+export const PROPOSAL_RECIPIENT: NotificationRecipient = {
+  userId: '9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b',
+  email: 'seller@proposal.test',
+  role: 'SELLER',
+};
+
+export function proposalEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: '1d2c3b4a-5f6e-4d7c-8b9a-0f1e2d3c4b5a',
+    eventType: 'notification.mutual_termination_proposed_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-01T03:00:00Z',
+    producer: 'contract-service',
+    aggregateId: CONTRACT_ID,
+    correlationId: CONTRACT_ID,
+    causationId: null,
+    payload: proposalPayload(),
+    ...overrides,
+  };
+}
+
+export function proposalPayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    contractId: CONTRACT_ID,
+    recipients: [{ ...PROPOSAL_RECIPIENT }],
+    proposedBy: 'BUYER',
+    proposedAt: '2026-12-01T03:00:00Z',
+    expiresAt: '2026-12-04T03:00:00Z',
+    proposalNumber: 1,
+    ...overrides,
+  };
+}
+
+export const proposalBody = (overrides: Record<string, unknown> = {}): Buffer =>
+  Buffer.from(JSON.stringify(proposalEnvelope(overrides)));
+
+/** The command the parser is expected to produce from `proposalEnvelope()`. */
+export function proposalCommand(): MutualTerminationProposedRequestedCommand {
+  return {
+    eventId: proposalEnvelope().eventId as string,
+    contractId: CONTRACT_ID,
+    recipients: [{ ...PROPOSAL_RECIPIENT }],
+    proposedBy: 'BUYER',
+    proposedAt: '2026-12-01T03:00:00Z',
+    expiresAt: '2026-12-04T03:00:00Z',
+    proposalNumber: 1,
   };
 }
