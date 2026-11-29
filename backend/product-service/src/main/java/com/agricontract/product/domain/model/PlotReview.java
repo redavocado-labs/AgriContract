@@ -7,6 +7,7 @@ import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
 import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import lombok.Getter;
 
@@ -26,6 +27,7 @@ import java.util.Set;
  * Aggregate Root — the UC12 review of one plot (design §2.3c, D104).
  * OPEN ⇄ NEEDS_EVIDENCE while open; ACCEPTED and RISK_CONFIRMED are final. A plot has at most one open review: new
  * findings are added to it. The outcome is a label for buyers only; it never blocks the plot or a listing.
+ * A review belongs to the shape of the plot it was opened on (D113); the plot cannot change while it is open.
  */
 @Getter
 public class PlotReview {
@@ -35,6 +37,8 @@ public class PlotReview {
     private PlotReviewId reviewId;
     private RegistryEntryId registryEntryId;
     private PlotReviewStatus status;
+    // the plot's shape when the review opened (D113)
+    private PlotShape shape;
     private Set<PlotReviewReason> reasons;
     // keyed by the other plot; a later check of the same pair replaces the percentage
     private Map<RegistryEntryId, PlotOverlap> overlaps;
@@ -46,16 +50,18 @@ public class PlotReview {
     private PlotReview() {
     }
 
-    public static PlotReview open(PlotReviewId reviewId, RegistryEntryId registryEntryId, PlotReviewFindings findings,
-                                  Instant now) {
+    public static PlotReview open(PlotReviewId reviewId, RegistryEntryId registryEntryId, PlotShape shape,
+                                  PlotReviewFindings findings, Instant now) {
         if (reviewId == null) throw new IllegalArgumentException("reviewId must not be null");
         if (registryEntryId == null) throw new IllegalArgumentException("registryEntryId must not be null");
+        if (shape == null) throw new IllegalArgumentException("shape must not be null");
         if (findings == null || findings.isEmpty()) throw new IllegalArgumentException("A review needs a reason");
         if (now == null) throw new IllegalArgumentException("now must not be null");
         PlotReview review = new PlotReview();
         review.reviewId = reviewId;
         review.registryEntryId = registryEntryId;
         review.status = PlotReviewStatus.OPEN;
+        review.shape = shape;
         review.reasons = EnumSet.noneOf(PlotReviewReason.class);
         review.overlaps = new LinkedHashMap<>();
         review.decisions = new ArrayList<>();
@@ -65,13 +71,14 @@ public class PlotReview {
     }
 
     public static PlotReview reconstruct(PlotReviewId reviewId, RegistryEntryId registryEntryId,
-                                         PlotReviewStatus status, Set<PlotReviewReason> reasons,
+                                         PlotReviewStatus status, PlotShape shape, Set<PlotReviewReason> reasons,
                                          List<PlotOverlap> overlaps, List<PlotReviewDecision> decisions,
                                          Instant openedAt, long version) {
         PlotReview review = new PlotReview();
         review.reviewId = reviewId;
         review.registryEntryId = registryEntryId;
         review.status = status;
+        review.shape = shape;
         review.reasons = reasons.isEmpty() ? EnumSet.noneOf(PlotReviewReason.class) : EnumSet.copyOf(reasons);
         review.overlaps = new LinkedHashMap<>();
         overlaps.forEach(o -> review.overlaps.put(o.otherRegistryEntryId(), o));
@@ -129,6 +136,11 @@ public class PlotReview {
         }
         status = PlotReviewStatus.OPEN;
         return true;
+    }
+
+    /** Whether this review was opened on {@code shape}: its decision is shown only next to that shape (D113). */
+    public boolean isOn(PlotShape shape) {
+        return this.shape.equals(shape);
     }
 
     public Set<PlotReviewReason> getReasons() {

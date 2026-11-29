@@ -6,6 +6,7 @@ import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
 import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import org.junit.jupiter.api.Test;
 
@@ -27,9 +28,12 @@ class PlotReviewTest {
                 List.of(new PlotOverlap(new RegistryEntryId(other), new BigDecimal(percent))));
     }
 
+    // a POINT of 1.5 ha
+    private static final PlotShape SHAPE = new PlotShape("a".repeat(64), new BigDecimal("1.5"));
+
     private static PlotReview open() {
-        return PlotReview.open(new PlotReviewId("review-1"), new RegistryEntryId("plot-1"), overlap("plot-9", "12.5"),
-                T0);
+        return PlotReview.open(new PlotReviewId("review-1"), new RegistryEntryId("plot-1"), SHAPE,
+                overlap("plot-9", "12.5"), T0);
     }
 
     @Test
@@ -115,8 +119,19 @@ class PlotReviewTest {
 
     @Test
     void aReviewNeedsAReason() {
-        assertThatThrownBy(() -> PlotReview.open(new PlotReviewId("r"), new RegistryEntryId("p"),
+        assertThatThrownBy(() -> PlotReview.open(new PlotReviewId("r"), new RegistryEntryId("p"), SHAPE,
                 new PlotReviewFindings(EnumSet.noneOf(PlotReviewReason.class), List.of()), T0))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // D113: a decision belongs to the shape it was made on; for a POINT the declared area is part of it
+    @Test
+    void belongsToTheShapeItWasOpenedOn() {
+        PlotReview review = open();
+
+        assertThat(review.isOn(new PlotShape("a".repeat(64), new BigDecimal("1.5000")))).isTrue();
+        assertThat(review.isOn(new PlotShape("a".repeat(64), new BigDecimal("2.5")))).isFalse();
+        assertThat(review.isOn(new PlotShape("b".repeat(64), new BigDecimal("1.5")))).isFalse();
+        assertThat(review.isOn(new PlotShape("a".repeat(64), null))).isFalse();
     }
 }

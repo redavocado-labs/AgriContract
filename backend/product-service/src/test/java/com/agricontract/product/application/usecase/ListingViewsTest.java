@@ -1,5 +1,8 @@
 package com.agricontract.product.application.usecase;
 
+import java.util.Set;
+import com.agricontract.product.domain.service.PlotGeometries;
+import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.application.dto.ListingPlotSummary;
 import com.agricontract.product.application.dto.ListingPlotSummary.ReviewOutcome;
 import com.agricontract.product.application.dto.ListingResponse;
@@ -19,6 +22,8 @@ import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
+import com.agricontract.product.domain.model.vo.PlotShape;
+import com.agricontract.product.domain.repository.PlotReviewRepository.PlotOnShape;
 import com.agricontract.product.domain.model.vo.VerificationLevel;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
@@ -64,9 +69,13 @@ class ListingViewsTest {
         return entry;
     }
 
+    private static PlotOnShape onCopiedShape(String plotId) {
+        return new PlotOnShape(new RegistryEntryId(plotId), PlotShape.of(PlotFixtures.point()));
+    }
+
     private static PlotReview review(String plotId, PlotReviewDecisionType decision) {
         PlotReview review = PlotReview.open(new PlotReviewId("r-" + plotId), new RegistryEntryId(plotId),
-                PlotReviewFindings.forestRisk(), NOW);
+                PlotShape.of(PlotFixtures.point()), PlotReviewFindings.forestRisk(), NOW);
         if (decision != null) {
             review.decide(decision, "note", "operator-1", NOW);
         }
@@ -79,9 +88,9 @@ class ListingViewsTest {
         when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
                 live("p-a", "Ho A renamed", GeoRiskLevel.HIGH_RISK), live("p-b", "Ho B", GeoRiskLevel.LOW_RISK),
                 live("p-c", "Ho C", null)));
-        when(plotReviewRepository.findLatestFor(any())).thenReturn(Map.of(
-                new RegistryEntryId("p-a"), review("p-a", PlotReviewDecisionType.CONFIRM_RISK),
-                new RegistryEntryId("p-b"), review("p-b", PlotReviewDecisionType.REQUEST_EVIDENCE)));
+        when(plotReviewRepository.findLatestOn(any())).thenReturn(Map.of(
+                onCopiedShape("p-a"), review("p-a", PlotReviewDecisionType.CONFIRM_RISK),
+                onCopiedShape("p-b"), review("p-b", PlotReviewDecisionType.REQUEST_EVIDENCE)));
 
         List<ListingPlotSummary> plots = views.of(listing).plots();
 
@@ -104,7 +113,7 @@ class ListingViewsTest {
 
         assertThat(responses).hasSize(2);
         verify(plotRegistryRepository, times(1)).findAllById(any());
-        verify(plotReviewRepository, times(1)).findLatestFor(any());
+        verify(plotReviewRepository, times(1)).findLatestOn(any());
     }
 
     @Test
@@ -115,5 +124,18 @@ class ListingViewsTest {
         ListingPlotSummary summary = views.of(listing("l-1", List.of(plot))).plots().get(0);
 
         assertThat(summary.verificationLevel()).isEqualTo(VerificationLevel.CADASTRAL_BACKED);
+    }
+
+    // D113: the outcome shown with a listing is the one decided on the shape it copied, whatever the plot is now
+    @Test
+    void theReviewIsLookedUpOnTheShapeTheListingCopied() {
+        PlotGeometry movedPin = PlotGeometries.point(108.06, 12.67, new BigDecimal("1.5"));
+        PlotRegistryEntry moved = PlotRegistryEntry.register(new RegistryEntryId("p-a"), "seller-1", "Ho A",
+                movedPin, PlotSource.MANUAL_PIN, null, Province.DAK_LAK, NOW);
+        when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(moved));
+
+        views.of(listing("l-1", List.of(copy("p-a", "Ho A"))));
+
+        verify(plotReviewRepository).findLatestOn(Set.of(onCopiedShape("p-a")));
     }
 }

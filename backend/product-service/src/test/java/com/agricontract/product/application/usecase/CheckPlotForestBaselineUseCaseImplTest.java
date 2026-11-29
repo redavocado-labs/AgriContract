@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.*;
 import com.agricontract.product.domain.repository.ForestBaselineRepository;
@@ -52,7 +53,7 @@ class CheckPlotForestBaselineUseCaseImplTest {
         ArgumentCaptor<GeoRiskCheck> check = ArgumentCaptor.forClass(GeoRiskCheck.class);
         verify(plotRegistryRepository).recordGeoCheck(check.capture());
         assertThat(check.getValue()).isEqualTo(new GeoRiskCheck(new RegistryEntryId("plot-1"),
-                PlotFixtures.point().geometryHash(), "nf-2020-v1", GeoRiskLevel.HIGH_RISK, List.of("area-7"), NOW));
+                PlotShape.of(PlotFixtures.point()), "nf-2020-v1", GeoRiskLevel.HIGH_RISK, List.of("area-7"), NOW));
     }
 
     @Test

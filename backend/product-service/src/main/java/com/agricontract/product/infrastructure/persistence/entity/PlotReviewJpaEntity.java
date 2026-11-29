@@ -29,6 +29,13 @@ public class PlotReviewJpaEntity {
     @Column(nullable = false, length = 20)
     private PlotReviewStatus status;
 
+    @Column(name = "geometry_hash", nullable = false, updatable = false, length = 64, columnDefinition = "char(64)")
+    private String geometryHash;
+
+    // POINT only (D113); null for a POLYGON
+    @Column(name = "area_hectares", updatable = false, precision = 10, scale = 4)
+    private BigDecimal areaHectares;
+
     // UTC
     @Column(name = "opened_at", nullable = false, updatable = false)
     private LocalDateTime openedAt;

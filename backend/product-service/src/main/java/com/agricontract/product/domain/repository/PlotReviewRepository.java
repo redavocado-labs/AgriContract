@@ -4,6 +4,7 @@ import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.PlotReviewDecision;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 
 import java.util.Collection;
@@ -15,6 +16,10 @@ public interface PlotReviewRepository {
 
     /** The Idempotency-Key of an applied decision: which review it was for and what the request was. */
     record DecisionKey(PlotReviewId reviewId, String requestFingerprint) {
+    }
+
+    /** A plot and one of its shapes: the plot's current shape, or the one a listing copied (D113). */
+    record PlotOnShape(RegistryEntryId registryEntryId, PlotShape shape) {
     }
 
     Optional<PlotReview> findById(PlotReviewId reviewId);
@@ -47,8 +52,9 @@ public interface PlotReviewRepository {
                         String requestFingerprint);
 
     /**
-     * The latest review of each plot that ever had one (the open one if any, else the last opened); plots that never
-     * had a review are absent from the map.
+     * The latest review opened on each given shape of a plot (the open one if any, else the last opened), D113. A
+     * review opened on another shape of the same plot is never returned; a shape that never had a review is absent
+     * from the map.
      */
-    Map<RegistryEntryId, PlotReview> findLatestFor(Collection<RegistryEntryId> registryEntryIds);
+    Map<PlotOnShape, PlotReview> findLatestOn(Collection<PlotOnShape> shapes);
 }

@@ -6,6 +6,7 @@ import com.agricontract.product.domain.model.vo.GeoRiskLevel;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
 import com.agricontract.product.domain.model.vo.GeometryType;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
@@ -97,8 +98,7 @@ public class PlotRegistryEntry {
         requireLive();
         if (geometry == null) throw new IllegalArgumentException("geometry must not be null");
         if (declaredProvince == null) throw new IllegalArgumentException("declaredProvince must not be null");
-        boolean shapeChanged = !geometry.geometryHash().equals(this.geometry.geometryHash())
-                || geometry.areaHectares().compareTo(this.geometry.areaHectares()) != 0;
+        boolean shapeChanged = !PlotShape.of(geometry).equals(shape());
         boolean provinceChanged = declaredProvince != this.declaredProvince;
         if (shapeChanged) {
             apply(geometry, source, accuracyMeters, declaredProvince, now);
@@ -111,6 +111,11 @@ public class PlotRegistryEntry {
             return PlotEdit.PROVINCE_ONLY;
         }
         return PlotEdit.NONE;
+    }
+
+    /** The current shape (D113): its reviews and its forest-baseline result belong to it. */
+    public PlotShape shape() {
+        return PlotShape.of(geometry);
     }
 
     /** Soft delete (deletePlot, D113): the row and its history stay. Callers refuse it while a review is open. */
@@ -145,7 +150,7 @@ public class PlotRegistryEntry {
         }
         this.geoVerificationStatus = GeoVerificationStatus.CHECKED;
         this.geoRiskLevel = assessment.riskLevel();
-        return new GeoRiskCheck(registryEntryId, geometry.geometryHash(), assessment.datasetVersion(), geoRiskLevel,
+        return new GeoRiskCheck(registryEntryId, shape(), assessment.datasetVersion(), geoRiskLevel,
                 assessment.matchedBaselineAreaIds(), checkedAt);
     }
 

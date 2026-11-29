@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * updateListing (contract, product design §4 UpdateListing, §8b.1, D48): the owning seller edits or republishes a
@@ -85,7 +86,8 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
                     "A legacy listing without a coffee quality spec stays readable but cannot be edited");
         }
         ListingRequests.requireSameProductName(listing.getProductName(), request);
-        List<ListingPlot> plots = plotPicker.pick(sellerId, request.registryEntryIds());
+        List<ListingPlot> plots = plotPicker.pick(sellerId, request.registryEntryIds(), listing.getPlots().stream()
+                .map(ListingPlot::sourceRegistryEntryId).collect(Collectors.toSet()));
 
         BigDecimal reserved = reservationRepository.sumUnreleasedQuantity(id);
         if (request.offeredQuantity().compareTo(reserved) < 0) {
