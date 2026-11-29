@@ -1,8 +1,11 @@
 package com.agricontract.escrow.application.port;
 
+import com.agricontract.escrow.application.dto.StatementLedgerEntry;
 import com.agricontract.escrow.domain.model.LedgerEntryView;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 public interface BankLedgerReader {
 
@@ -11,4 +14,7 @@ public interface BankLedgerReader {
      * BankLedgerUnavailableException when the bank cannot answer: the caller must not dispatch without it.
      */
     List<LedgerEntryView> entriesOf(String contractId);
+
+    /** Reads ledger entries owned by the participant within the given date-time bounds. */
+    List<StatementLedgerEntry> entriesOfParticipant(UUID participantId, Instant from, Instant to);
 }
