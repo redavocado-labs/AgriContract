@@ -244,8 +244,12 @@ paths:
         its effectiveDeliveryDeadline; 409 FORCE_MAJEURE_PENDING while a force majeure claim on that milestone is under
         review. (2) The seller reports FAILURE_TO_RECEIVE against the BUYER on a milestone still SELLER_WEIGHED after
         buyerReceiveWindowClosesAt, and the declaration in force carries a deliveryCertificateFileId; without one the
-        case stays REPORTED for the ARBITRATOR (D118). Any other report, including one made before the deadline, opens
-        a REPORTED case as before. The reporter is never inferred as the breaching party.
+        case stays REPORTED for the ARBITRATOR (D118). Either report made before its deadline is 409
+        BREACH_REPORT_TOO_EARLY, the message naming the first date it may be made. Other reports (D125 option C) are
+        only LATE_DELIVERY or SIDE_SELLING by the buyer against the SELLER and WRONGFUL_REJECTION by the seller
+        against the BUYER, on a milestone of an ACTIVE contract: they open a REPORTED case whose decision attributes
+        fault and reputation only, never money (money claims go to VIAC or court, the case is kept as evidence). Any
+        other reason or alleged role is 400. The reporter is never inferred as the breaching party.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -277,13 +281,17 @@ paths:
         - {name: breachCaseId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BreachCaseResolutionRequest'}}}}
-      responses: {'204': {description: 'AttributionDecision persisted. remedy.finalized is published immediately for no-fault or refund/release-only remedies and for contract-level cases (milestoneId null, never contestable); a milestone-level fault decision with sanctions waits for contestDeadline (milestone-escrow 6.4 and GB-50). Terminal lifecycle waits for reconciliation. D81 (22/11/2026): when the case carries computedResolution (a contested milestone with a confirmed Level 1.5 report), the request must equal it (finalBreachingRole, decisionSource INSPECTOR_L1_5) and the Arbitrator only approves; a mismatch is 409 RESOLUTION_MISMATCH, a contested milestone whose report is not confirmed yet is 409 INSPECTION_REPORT_PENDING.'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
+      responses: {'204': {description: 'AttributionDecision persisted. remedy.finalized is published immediately for no-fault or refund/release-only remedies and for contract-level cases (milestoneId null, never contestable); a milestone-level fault decision with sanctions waits for contestDeadline (milestone-escrow 6.4 and GB-50). Terminal lifecycle waits for reconciliation. D81 (22/11/2026): when the case carries computedResolution (a contested milestone with a confirmed Level 1.5 report), the request must equal it (finalBreachingRole, decisionSource INSPECTOR_L1_5) and the Arbitrator only approves; a mismatch is 409 RESOLUTION_MISMATCH, a contested milestone whose report is not confirmed yet is 409 INSPECTION_REPORT_PENDING. D125 (#240): a contested case of NON_DELIVERY, FAILURE_TO_RECEIVE, SHORTFALL, LATE_DELIVERY, SIDE_SELLING or WRONGFUL_REJECTION is decided again by an ARBITRATOR other than the one who decided it (409 SAME_ARBITRATOR otherwise; any ARBITRATOR for a SYSTEM decision), and that decision is final on the platform.'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
   /api/v1/contracts/{contractId}/breach-cases/{breachCaseId}/contest:
     x-service-owner: contract-service
     post:
       operationId: contestBreachDecision
       x-roles: [BUYER, SELLER]
       description: >-
+        D125 (#240): for NON_DELIVERY, FAILURE_TO_RECEIVE, SHORTFALL, LATE_DELIVERY, SIDE_SELLING and
+        WRONGFUL_REJECTION there is nothing to inspect, so the contest does not go to Level 1.5 and tier is ignored:
+        the case returns to UNDER_REVIEW (contestStatus CONTESTED) for an ARBITRATOR other than the one who decided
+        it; that decision is final on the platform. Every other case follows the text below.
         One-time contest by the participant whose role equals finalBreachingRole,
         before contestDeadline. Routes the case to Level 1.5
         (inspection.level1_5_requested, reason DECISION_CONTESTED); the Level 1.5
@@ -1846,6 +1854,10 @@ components:
         status: {enum: [REPORTED, UNDER_REVIEW, RESOLVED]}
         reportedAt: {type: string, format: date-time, description: D84; the Arbitrator queue sorts by it.}
         resolvedAt: {type: [string, 'null'], format: date-time}
+        resolvedBy:
+          type: [string, 'null']
+          format: uuid
+          description: "D125 (#240). The ARBITRATOR who made the decision in force; null until RESOLVED and for SYSTEM or MUTUAL decisions. A contested #240 case must be decided again by someone else. Optional in the schema so earlier clients stay compatible."
         contestStatus:
           enum: [NOT_APPLICABLE, OPEN, CONTESTED, EXPIRED]
           description: NOT_APPLICABLE before RESOLVED, for no-fault or refund/release-only decisions, and for contract-level cases (milestoneId null); OPEN until contestDeadline. Milestone-escrow design 6.4.

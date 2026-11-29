@@ -66,6 +66,8 @@ Current explicit `409` codes occupy these slots:
 | `EVIDENCE_NOT_READY` | `*_STATE_CONFLICT` (the file is still being scanned; the client may submit again once it is READY) |
 | `EVIDENCE_REJECTED` | `*_STATE_CONFLICT` |
 | `INSPECTION_REPORT_PENDING` | `*_STATE_CONFLICT` (mandatory or contested inspection has no confirmed report yet) |
+| `BREACH_REPORT_TOO_EARLY` | `*_STATE_CONFLICT` (NON_DELIVERY before the delivery deadline or FAILURE_TO_RECEIVE before the receive window closes; the message names the first date, D125) |
+| `SAME_ARBITRATOR` | `*_STATE_CONFLICT` (a contested #240 case must be decided by an ARBITRATOR other than the one who decided it, D125) |
 | `RESOLUTION_MISMATCH` | `*_STATE_CONFLICT` (Arbitrator decision differs from the result computed from the report, D81) |
 | `DISPUTE_EXIT_NOT_ALLOWED` | `*_STATE_CONFLICT` (concede or settlement outside the moments of milestone-escrow §3.4 D92: no open flag/dispute, a COMPLETE report already decides it, or the case came from mandatory inspection) |
 | `REMEDY_RETRY_NOT_ALLOWED` | `*_STATE_CONFLICT` (OPERATOR retryRemedyLegs on a contract that is not ACTIVE, milestone-escrow §6.8 D93) |
