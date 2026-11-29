@@ -122,6 +122,7 @@ class Level2IntakeIntegrationTest {
         assertThat(jdbc.queryForMap("SELECT commission_id,report_file_hash FROM inspection_report WHERE report_id=?",earlyReport)).isEqualTo(evidence);
         String matched=ingest("Report (EXT-42)");
         assertThat(jdbc.queryForObject("SELECT commission_id FROM inspection_report WHERE report_id=?",String.class,matched)).isEqualTo(c);
+        assertThat(jdbc.queryForObject("SELECT status FROM level2_inspection_commission WHERE commission_id=?",String.class,c)).isEqualTo("REPORT_UNDER_REVIEW");
         var listing=mvc.perform(auth(get(BASE+"/commissions"),"OPERATOR")).andExpect(status().isOk()).andReturn();
         schema(json.readTree(listing.getResponse().getContentAsString()).get(0),"Level2Commission");
         mvc.perform(command("/reports/"+earlyReport+"/review",review("REJECT",c),"reject")).andExpect(status().isNoContent());
@@ -140,6 +141,13 @@ class Level2IntakeIntegrationTest {
         assertThat(pending.path("receivedAt").asText()).isEqualTo(RECEIVED);
         assertThat(pending.path("reportFileHash").asText()).isEqualTo(com.agricontract.inspection.domain.service.InspectionHashes.calculateFileHash(new byte[]{1,2,3}));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isZero();
+    }
+    @Test void rejectionRestoresConfirmedCaseLifecycle() {
+        String c=commission("CASE_ID_CONFIRMED","CASE-42"), r=ingest("Report (CASE-42)");
+        directActor("OPERATOR");
+        localReview().review(r,"reject",new Level2ReviewRequestParser().review(review("REJECT",c)));
+        assertThat(jdbc.queryForObject("SELECT status FROM level2_inspection_commission WHERE commission_id=?",String.class,c))
+                .isEqualTo("CASE_ID_CONFIRMED");
     }
     @Test void differentEventIdsForSameFileCannotChangeMetadataHashOrAssociation() {
         String c=commission("CASE_ID_CONFIRMED","JOB-123"),file=Level2Fixtures.uuid();var first=event("file.ready",ready(file,"Report JOB-123"));consumer.accept(message(first));
