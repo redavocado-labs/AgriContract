@@ -13,21 +13,21 @@
 <text x="370.041015625" y="147.0" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«extend»</text>
 <line x1="576.1" y1="106.0" x2="654.0" y2="106.0" stroke="black" stroke-width="1.1"/>
 <line x1="310.1" y1="188.0" x2="632.0" y2="274.0" stroke="black" stroke-width="1.1"/>
-<line x1="280.5" y1="320.0" x2="632.0" y2="274.0" stroke="black" stroke-width="1.1"/>
+<line x1="246.7" y1="320.0" x2="632.0" y2="274.0" stroke="black" stroke-width="1.1"/>
 <circle cx="45" cy="177.5" r="7" fill="white" stroke="black" stroke-width="1.2"/><line x1="45" y1="184.5" x2="45" y2="198.5" stroke="black" stroke-width="1.2"/><line x1="34" y1="189.5" x2="56" y2="189.5" stroke="black" stroke-width="1.2"/><line x1="45" y1="198.5" x2="36" y2="209.5" stroke="black" stroke-width="1.2"/><line x1="45" y1="198.5" x2="54" y2="209.5" stroke="black" stroke-width="1.2"/>
 <text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="45" y="222.0">Arbitrator</tspan></text>
-<ellipse cx="240.404296875" cy="63.5" rx="90.404296875" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="240.404296875" y="63.5">UC02 Log In and Log Out</tspan></text>
+<ellipse cx="223.392578125" cy="63.5" rx="73.392578125" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="223.392578125" y="63.5">Log In and Log Out</tspan></text>
 <ellipse cx="219.048828125" cy="122.0" rx="69.048828125" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="219.048828125" y="114.5">UC07 Approve</tspan><tspan x="219.048828125" y="129.5">Reputation Action</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="219.048828125" y="114.5">Approve</tspan><tspan x="219.048828125" y="129.5">Reputation Action</tspan></text>
 <ellipse cx="230.041015625" cy="188.0" rx="80.041015625" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="230.041015625" y="180.5">UC41 Review and</tspan><tspan x="230.041015625" y="195.5">Resolve Breach Case</tspan></text>
-<ellipse cx="224.701171875" cy="254.0" rx="74.701171875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="224.701171875" y="246.5">UC42 Decide Force</tspan><tspan x="224.701171875" y="261.5">Majeure Claim</tspan></text>
-<ellipse cx="215.255859375" cy="320.0" rx="65.255859375" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="215.255859375" y="312.5">UC54 Terminate</tspan><tspan x="215.255859375" y="327.5">Contract</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="230.041015625" y="180.5">Review and</tspan><tspan x="230.041015625" y="195.5">Resolve Breach Case</tspan></text>
+<ellipse cx="210.6875" cy="254.0" rx="60.6875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="210.6875" y="246.5">Decide Force</tspan><tspan x="210.6875" y="261.5">Majeure Claim</tspan></text>
+<ellipse cx="198.3515625" cy="320.0" rx="48.3515625" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="198.3515625" y="312.5">Terminate</tspan><tspan x="198.3515625" y="327.5">Contract</tspan></text>
 <ellipse cx="503.04296875" cy="106.0" rx="73.04296875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="503.04296875" y="98.5">UC45 Commission</tspan><tspan x="503.04296875" y="113.5">External Inspection</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="503.04296875" y="98.5">Commission</tspan><tspan x="503.04296875" y="113.5">External Inspection</tspan></text>
 <circle cx="668" cy="88.0" r="7" fill="white" stroke="black" stroke-width="1.2"/><line x1="668" y1="95.0" x2="668" y2="109.0" stroke="black" stroke-width="1.2"/><line x1="657" y1="100.0" x2="679" y2="100.0" stroke="black" stroke-width="1.2"/><line x1="668" y1="109.0" x2="659" y2="120.0" stroke="black" stroke-width="1.2"/><line x1="668" y1="109.0" x2="677" y2="120.0" stroke="black" stroke-width="1.2"/>
 <text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="668" y="132.5">Level 2</tspan><tspan x="668" y="147.5">Inspection Org</tspan></text>
 <rect x="631.974609375" y="245.5" width="72.05078125" height="57" fill="white" stroke="black" stroke-width="1.2"/>

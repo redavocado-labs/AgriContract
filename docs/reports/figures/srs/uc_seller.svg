@@ -14,54 +14,54 @@
 <line x1="59.0" y1="378.0" x2="150.0" y2="577.5" stroke="black" stroke-width="1.1"/>
 <line x1="59.0" y1="378.0" x2="150.0" y2="643.5" stroke="black" stroke-width="1.1"/>
 <line x1="59.0" y1="378.0" x2="150.0" y2="709.5" stroke="black" stroke-width="1.1"/>
-<line x1="430.0" y1="248.0" x2="312.1" y2="246.5" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
-<rect x="346.41015625" y="240.25" width="49.2578125" height="14.0" fill="white"/>
-<text x="371.0390625" y="247.25" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«extend»</text>
-<line x1="430.0" y1="318.0" x2="302.7" y2="351.0" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
-<rect x="341.740234375" y="327.5" width="49.2578125" height="14.0" fill="white"/>
-<text x="366.369140625" y="334.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«extend»</text>
-<line x1="430.0" y1="384.0" x2="302.7" y2="351.0" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
-<rect x="341.740234375" y="360.5" width="49.2578125" height="14.0" fill="white"/>
-<text x="366.369140625" y="367.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«extend»</text>
-<line x1="600.5" y1="384.0" x2="629.3" y2="384.0" stroke="black" stroke-width="1.1"/>
-<line x1="300.7" y1="577.5" x2="430.0" y2="643.5" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
-<rect x="339.822265625" y="603.5" width="51.09375" height="14.0" fill="white"/>
-<text x="365.369140625" y="610.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«include»</text>
-<line x1="299.4" y1="709.5" x2="430.0" y2="643.5" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
-<rect x="339.150390625" y="669.5" width="51.09375" height="14.0" fill="white"/>
-<text x="364.697265625" y="676.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«include»</text>
+<line x1="430.0" y1="248.0" x2="278.1" y2="246.5" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<rect x="329.3984375" y="240.25" width="49.2578125" height="14.0" fill="white"/>
+<text x="354.02734375" y="247.25" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«extend»</text>
+<line x1="430.0" y1="318.0" x2="268.7" y2="351.0" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<rect x="324.728515625" y="327.5" width="49.2578125" height="14.0" fill="white"/>
+<text x="349.357421875" y="334.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«extend»</text>
+<line x1="430.0" y1="384.0" x2="268.7" y2="351.0" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<rect x="324.728515625" y="360.5" width="49.2578125" height="14.0" fill="white"/>
+<text x="349.357421875" y="367.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«extend»</text>
+<line x1="567.4" y1="384.0" x2="629.3" y2="384.0" stroke="black" stroke-width="1.1"/>
+<line x1="266.7" y1="577.5" x2="430.0" y2="643.5" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<rect x="322.810546875" y="603.5" width="51.09375" height="14.0" fill="white"/>
+<text x="348.357421875" y="610.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«include»</text>
+<line x1="271.4" y1="709.5" x2="430.0" y2="643.5" stroke="black" stroke-width="1.1" stroke-dasharray="5,4" marker-end="url(#open)"/>
+<rect x="325.140625" y="669.5" width="51.09375" height="14.0" fill="white"/>
+<text x="350.6875" y="676.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«include»</text>
 <circle cx="45" cy="367.5" r="7" fill="white" stroke="black" stroke-width="1.2"/><line x1="45" y1="374.5" x2="45" y2="388.5" stroke="black" stroke-width="1.2"/><line x1="34" y1="379.5" x2="56" y2="379.5" stroke="black" stroke-width="1.2"/><line x1="45" y1="388.5" x2="36" y2="399.5" stroke="black" stroke-width="1.2"/><line x1="45" y1="388.5" x2="54" y2="399.5" stroke="black" stroke-width="1.2"/>
 <text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="45" y="412.0">Seller</tspan></text>
-<ellipse cx="240.404296875" cy="63.5" rx="90.404296875" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="240.404296875" y="63.5">UC02 Log In and Log Out</tspan></text>
-<ellipse cx="229.37890625" cy="122.0" rx="79.37890625" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="229.37890625" y="114.5">UC03 Manage Profile</tspan><tspan x="229.37890625" y="129.5">and KYC</tspan></text>
-<ellipse cx="231.26953125" cy="188.0" rx="81.26953125" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="231.26953125" y="180.5">UC18 View Reference</tspan><tspan x="231.26953125" y="195.5">Prices</tspan></text>
-<ellipse cx="231.0390625" cy="246.5" rx="81.0390625" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="231.0390625" y="246.5">UC16 Browse Listings</tspan></text>
-<ellipse cx="503.259765625" cy="248.0" rx="73.259765625" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="503.259765625" y="240.5">UC04 View Partner</tspan><tspan x="503.259765625" y="255.5">Profile</tspan></text>
+<ellipse cx="223.392578125" cy="63.5" rx="73.392578125" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="223.392578125" y="63.5">Log In and Log Out</tspan></text>
+<ellipse cx="212.3671875" cy="122.0" rx="62.3671875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="212.3671875" y="114.5">Manage Profile</tspan><tspan x="212.3671875" y="129.5">and KYC</tspan></text>
+<ellipse cx="214.2578125" cy="188.0" rx="64.2578125" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="214.2578125" y="180.5">View Reference</tspan><tspan x="214.2578125" y="195.5">Prices</tspan></text>
+<ellipse cx="214.02734375" cy="246.5" rx="64.02734375" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="214.02734375" y="246.5">Browse Listings</tspan></text>
+<ellipse cx="486.248046875" cy="248.0" rx="56.248046875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="486.248046875" y="240.5">View Partner</tspan><tspan x="486.248046875" y="255.5">Profile</tspan></text>
 <ellipse cx="498.02734375" cy="318.0" rx="68.02734375" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="498.02734375" y="310.5">UC10 Upload</tspan><tspan x="498.02734375" y="325.5">Cadastral Extract</tspan></text>
-<ellipse cx="515.26171875" cy="384.0" rx="85.26171875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="515.26171875" y="376.5">UC11 Request Geo-risk</tspan><tspan x="515.26171875" y="391.5">Re-evaluation</tspan></text>
-<ellipse cx="226.369140625" cy="351.0" rx="76.369140625" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="226.369140625" y="351.0">UC09 Register Plots</tspan></text>
-<ellipse cx="236.048828125" cy="402.0" rx="86.048828125" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="236.048828125" y="402.0">UC13 Manage Products</tspan></text>
-<ellipse cx="226.04296875" cy="453.0" rx="76.04296875" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="226.04296875" y="453.0">UC14 Create Listing</tspan></text>
-<ellipse cx="230.04296875" cy="511.5" rx="80.04296875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="230.04296875" y="504.0">UC15 Pause or Close</tspan><tspan x="230.04296875" y="519.0">Listing</tspan></text>
-<ellipse cx="225.369140625" cy="577.5" rx="75.369140625" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="225.369140625" y="570.0">UC32 Record Seller</tspan><tspan x="225.369140625" y="585.0">Weighing</tspan></text>
-<ellipse cx="219.708984375" cy="643.5" rx="69.708984375" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="219.708984375" y="636.0">UC36 Respond to</tspan><tspan x="219.708984375" y="651.0">Delivery Issue</tspan></text>
-<ellipse cx="224.697265625" cy="709.5" rx="74.697265625" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="224.697265625" y="702.0">UC37 Submit Force</tspan><tspan x="224.697265625" y="717.0">Majeure Claim</tspan></text>
-<ellipse cx="488.03125" cy="643.5" rx="58.03125" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
-<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="488.03125" y="636.0">UC38 Upload</tspan><tspan x="488.03125" y="651.0">Evidence File</tspan></text>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="498.02734375" y="310.5">Upload</tspan><tspan x="498.02734375" y="325.5">Cadastral Extract</tspan></text>
+<ellipse cx="498.6953125" cy="384.0" rx="68.6953125" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="498.6953125" y="376.5">Request Geo-risk</tspan><tspan x="498.6953125" y="391.5">Re-evaluation</tspan></text>
+<ellipse cx="209.357421875" cy="351.0" rx="59.357421875" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="209.357421875" y="351.0">Register Plots</tspan></text>
+<ellipse cx="219.037109375" cy="402.0" rx="69.037109375" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="219.037109375" y="402.0">Manage Products</tspan></text>
+<ellipse cx="209.03125" cy="453.0" rx="59.03125" ry="18.5" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="209.03125" y="453.0">Create Listing</tspan></text>
+<ellipse cx="213.03125" cy="511.5" rx="63.03125" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="213.03125" y="504.0">Pause or Close</tspan><tspan x="213.03125" y="519.0">Listing</tspan></text>
+<ellipse cx="208.357421875" cy="577.5" rx="58.357421875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="208.357421875" y="570.0">Record Seller</tspan><tspan x="208.357421875" y="585.0">Weighing</tspan></text>
+<ellipse cx="209.6875" cy="643.5" rx="59.6875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="209.6875" y="636.0">Respond to</tspan><tspan x="209.6875" y="651.0">Delivery Issue</tspan></text>
+<ellipse cx="210.6875" cy="709.5" rx="60.6875" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="210.6875" y="702.0">Submit Force</tspan><tspan x="210.6875" y="717.0">Majeure Claim</tspan></text>
+<ellipse cx="488.02734375" cy="643.5" rx="58.02734375" ry="26.0" fill="white" stroke="black" stroke-width="1.2"/>
+<text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="488.02734375" y="636.0">Upload</tspan><tspan x="488.02734375" y="651.0">Evidence File</tspan></text>
 <rect x="629.3046875" y="363.0" width="91.390625" height="42" fill="white" stroke="black" stroke-width="1.2"/>
 <text x="675" y="376.5" text-anchor="middle" dominant-baseline="central" font-size="11" font-style="italic">«system»</text>
 <text text-anchor="middle" dominant-baseline="central" font-size="12"><tspan x="675" y="391.5">Geo Datasets</tspan></text>
