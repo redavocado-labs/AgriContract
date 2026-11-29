@@ -66,6 +66,7 @@ class LedgerDuplicateCommandMySqlTest {
         assertThat(runtime.queryForObject("SELECT CURRENT_USER()", String.class)).isEqualTo("bank_runtime@%");
         var clock = Clock.systemUTC();
         var publisher = new OutboxLedgerResultPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()), clock);
+        var locks = new JdbcVerifierStore(runtime);
         var transactions = new SpringTransactionRunner(new DataSourceTransactionManager(runtimeDataSource));
 
         try (var workers = Executors.newFixedThreadPool(2)) {
@@ -76,7 +77,7 @@ class LedgerDuplicateCommandMySqlTest {
                         EntryType.LOCK_BUYER_DEPOSIT, FundType.BUYER_DEPOSIT, null, null,
                         new BigDecimal("40000000.00"), eventId);
                 var ledger = new RacingLedger(runtime);
-                var useCase = new ProcessLedgerCommandUseCaseImpl(ledger, publisher, transactions, clock);
+                var useCase = new ProcessLedgerCommandUseCaseImpl(ledger, publisher, transactions, clock, locks);
 
                 var first = workers.submit(() -> useCase.execute(command));
                 var second = workers.submit(() -> useCase.execute(command));

@@ -9,6 +9,8 @@ import java.util.UUID;
 public interface SystemLockStore {
     void lockExclusively();
 
+    void lockForLedger();
+
     boolean isActive();
 
     boolean recordNonce(UUID nonce, Action action, Instant receivedAt);
