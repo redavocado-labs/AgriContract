@@ -109,6 +109,87 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
                 null, ContestStatus.OPEN, contestDeadline, null, null, List.of(), null, null);
     }
 
+    /**
+     * D127 (#244): the seller's force majeure claim, a REPORTED case with reason FORCE_MAJEURE (its id is the
+     * forceMajeureClaimId). It alleges nothing against anyone: allegedBreachingRole is null and no decision on it ever
+     * finds fault.
+     */
+    public static BreachCase claimedForceMajeure(String claimId, String contractId, String milestoneId,
+                                                 List<String> evidenceFileIds, Instant now) {
+        Objects.requireNonNull(milestoneId, "milestoneId");
+        return new BreachCase(claimId, contractId, milestoneId, BreachRequester.SELLER, null,
+                BreachReasonCode.FORCE_MAJEURE, BreachSeverity.MINOR, BreachCaseStatus.REPORTED, evidenceFileIds, now,
+                null, null, List.of(), null, null, ContestStatus.NOT_APPLICABLE, null, null, null, List.of(), null,
+                null);
+    }
+
+    /** D127: the case is a force majeure claim. */
+    public boolean forceMajeure() {
+        return breachReasonCode == BreachReasonCode.FORCE_MAJEURE;
+    }
+
+    /**
+     * D127: an ARBITRATOR approves or rejects the claim, from REPORTED or UNDER_REVIEW. No fault either way
+     * (finalBreachingRole null); evidenceRefs record the decision. A first decision opens the contest window for the
+     * party it goes against; a contested claim is decided again by another ARBITRATOR (409 SAME_ARBITRATOR) and that
+     * decision is final, with no new window.
+     */
+    public BreachCase decideForceMajeure(List<String> evidenceRefs, Instant now, String actorId,
+                                         Instant contestDeadline) {
+        Objects.requireNonNull(now, "now");
+        Objects.requireNonNull(actorId, "actorId");
+        if (!forceMajeure()) {
+            throw new IllegalStateException("Case " + breachCaseId + " is not a force majeure claim");
+        }
+        if (status == BreachCaseStatus.RESOLVED) {
+            throw notAllowed("This force majeure claim is already decided.");
+        }
+        boolean contested = contestStatus == ContestStatus.CONTESTED;
+        if (contested && actorId.equals(resolvedByActorId)) {
+            throw new ContractConflictException(ContractConflictException.SAME_ARBITRATOR,
+                    "This decision was contested; another ARBITRATOR must decide it again.");
+        }
+        return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,
+                breachReasonCode, severity, BreachCaseStatus.RESOLVED, evidenceFileIds, reportedAt, null,
+                DecisionSource.ARBITRATOR, evidenceRefs == null ? List.of() : evidenceRefs, now, actorId,
+                contested ? ContestStatus.CONTESTED : ContestStatus.OPEN,
+                contested ? this.contestDeadline : Objects.requireNonNull(contestDeadline, "contestDeadline"),
+                computedResolution, contestReason, contestEvidenceFileIds, contestedAt, contestedByActorId);
+    }
+
+    /**
+     * D127: an approved force majeure claim cancels the #240 decision it held. The case ends with no fault
+     * (decisionSource ARBITRATOR, the claim's ARBITRATOR; evidenceRefs name the claim) and no contest window; a
+     * contested case keeps contestStatus CONTESTED.
+     */
+    public BreachCase supersedeByForceMajeure(String forceMajeureClaimId, Instant now, String actorId) {
+        Objects.requireNonNull(forceMajeureClaimId, "forceMajeureClaimId");
+        Objects.requireNonNull(now, "now");
+        Objects.requireNonNull(actorId, "actorId");
+        boolean contested = contestStatus == ContestStatus.CONTESTED;
+        return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,
+                breachReasonCode, severity, BreachCaseStatus.RESOLVED, evidenceFileIds, reportedAt, null,
+                DecisionSource.ARBITRATOR, List.of("supersededByForceMajeureClaimId=" + forceMajeureClaimId), now,
+                actorId, contested ? ContestStatus.CONTESTED : ContestStatus.NOT_APPLICABLE,
+                contested ? contestDeadline : null, computedResolution, contestReason, contestEvidenceFileIds,
+                contestedAt, contestedByActorId);
+    }
+
+    /**
+     * D127: a rejected force majeure claim lets the #240 decision it held run on. An OPEN contest window starts again
+     * for 2 business days from the rejection ({@code deadline}); any other state is returned unchanged.
+     */
+    public BreachCase reopenContestWindow(Instant deadline) {
+        Objects.requireNonNull(deadline, "deadline");
+        if (contestStatus != ContestStatus.OPEN) {
+            return this;
+        }
+        return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,
+                breachReasonCode, severity, status, evidenceFileIds, reportedAt, finalBreachingRole, decisionSource,
+                decisionEvidenceRefs, resolvedAt, resolvedByActorId, contestStatus, deadline, computedResolution,
+                contestReason, contestEvidenceFileIds, contestedAt, contestedByActorId);
+    }
+
     /** An Arbitrator takes the case: REPORTED becomes UNDER_REVIEW. Nothing else changes. */
     public BreachCase review() {
         if (status != BreachCaseStatus.REPORTED) {
@@ -143,6 +224,9 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
         Objects.requireNonNull(actorId, "actorId");
         if (source == DecisionSource.SYSTEM) {
             throw new IllegalArgumentException("SYSTEM never resolves a breach case");
+        }
+        if (forceMajeure()) {
+            throw notAllowed("A force majeure claim is decided through resolveForceMajeure (D127).");
         }
         if (status != BreachCaseStatus.UNDER_REVIEW) {
             throw notAllowed("A breach case can only be resolved while UNDER_REVIEW (" + status + ").");
@@ -332,6 +416,22 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
     public BreachCase contest(SignerRole callerRole, String reason, List<String> evidenceIds, Instant now,
                               String actorId) {
         requireContester(callerRole);
+        return contestChecked(reason, evidenceIds, now, actorId);
+    }
+
+    /**
+     * D127: the contest of a force majeure decision, by the party it goes against (the caller checks the role: the
+     * buyer on an approval, the seller on a rejection). Same rules as {@link #contest}: back to UNDER_REVIEW for
+     * another ARBITRATOR.
+     */
+    public BreachCase contestForceMajeure(String reason, List<String> evidenceIds, Instant now, String actorId) {
+        if (!forceMajeure()) {
+            throw new IllegalStateException("Case " + breachCaseId + " is not a force majeure claim");
+        }
+        return contestChecked(reason, evidenceIds, now, actorId);
+    }
+
+    private BreachCase contestChecked(String reason, List<String> evidenceIds, Instant now, String actorId) {
         Objects.requireNonNull(reason, "reason");
         Objects.requireNonNull(now, "now");
         Objects.requireNonNull(actorId, "actorId");
@@ -344,7 +444,7 @@ public record BreachCase(String breachCaseId, String contractId, String mileston
         if (!now.isBefore(contestDeadline)) {
             throw notAllowed("The contest window closed at " + contestDeadline + ".");
         }
-        if (decidedOnRecord()) {
+        if (decidedOnRecord() || forceMajeure()) {
             // D125: nothing to inspect. The decision is cleared and the case goes back to the ARBITRATOR queue;
             // resolvedByActorId stays so that someone else decides it again.
             return new BreachCase(breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole,

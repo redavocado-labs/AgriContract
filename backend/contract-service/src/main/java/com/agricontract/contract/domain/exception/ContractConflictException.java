@@ -49,6 +49,8 @@ public class ContractConflictException extends RuntimeException {
     public static final String SAME_ARBITRATOR = "SAME_ARBITRATOR";
     /** D125: NON_DELIVERY while a force majeure claim on the milestone is under review. */
     public static final String FORCE_MAJEURE_PENDING = "FORCE_MAJEURE_PENDING";
+    /** D127: a milestone takes at most two force majeure claims, the second only after a rejection. */
+    public static final String FORCE_MAJEURE_CLAIM_LIMIT = "FORCE_MAJEURE_CLAIM_LIMIT";
     public static final String RESOLUTION_MISMATCH = "RESOLUTION_MISMATCH";
 
     /** D57, D92: the milestone is not at a moment where a concession or a settlement can end its dispute. */

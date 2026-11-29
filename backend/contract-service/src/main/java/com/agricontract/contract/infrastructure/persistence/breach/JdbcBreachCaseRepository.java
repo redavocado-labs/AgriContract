@@ -111,14 +111,18 @@ public class JdbcBreachCaseRepository implements BreachCaseRepository {
 
     @Override
     public List<String> findIdsWithExpiredContestWindow(Instant now, int limit) {
-        return jdbc.queryForList("SELECT breach_case_id FROM breach_case WHERE contest_status = 'OPEN'"
-                + " AND contest_deadline <= ? ORDER BY contest_deadline, breach_case_id LIMIT ?", String.class,
+        // D127: a #240 decision a force majeure claim holds waits for the claim, whatever its deadline says.
+        return jdbc.queryForList("SELECT b.breach_case_id FROM breach_case b WHERE b.contest_status = 'OPEN'"
+                + " AND b.contest_deadline <= ? AND NOT EXISTS (SELECT 1 FROM force_majeure_claim f"
+                + " WHERE f.held_breach_case_id = b.breach_case_id AND f.applied_at IS NULL)"
+                + " ORDER BY b.contest_deadline, b.breach_case_id LIMIT ?", String.class,
                 Timestamp.from(now), limit);
     }
 
     @Override
     public Page findPage(BreachCaseStatus status, boolean awaitingApproval, int page, int size) {
-        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+        // D127: force majeure claims have their own queue (listForceMajeureClaimsForArbitration).
+        StringBuilder where = new StringBuilder(" WHERE breach_reason_code <> 'FORCE_MAJEURE'");
         List<Object> args = new ArrayList<>();
         if (status != null) {
             where.append(" AND status = ?");

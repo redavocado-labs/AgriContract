@@ -54,7 +54,8 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
             sellerWeighing(rs),
             buyerReceipt(rs),
             settlement(rs),
-            flag(rs));
+            flag(rs)).withForceMajeureState(rs.getInt("force_majeure_delay_business_days"),
+            rs.getBigDecimal("force_majeure_committed_quantity"));
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -93,7 +94,8 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
                         + " buyer_certificate_file_id = ?, buyer_received_at = ?, settlement_path = ?,"
                         + " billable_quantity_kg = ?, seller_amount = ?, buyer_refund_amount = ?, settled_at = ?,"
                         + " flag_issue_type = ?, flagged_at = ?, contested_at = ?, contested_by = ?,"
-                        + " breach_case_id = ? WHERE milestone_id = ?",
+                        + " breach_case_id = ?, force_majeure_delay_business_days = ?,"
+                        + " force_majeure_committed_quantity = ? WHERE milestone_id = ?",
                 m.status().name(), m.fundingStatus().name(), value(m.effectiveUnitPrice()), value(m.batchAmount()),
                 timestamp(m.fundingRequestedAt()), timestamp(m.fundingLockedAt()), m.fundingDelayBusinessDays(),
                 m.lastFundingFailureReason(), w == null ? null : w.declaredWeight(),
@@ -106,7 +108,8 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
                 s == null ? null : timestamp(s.settledAt()), f == null ? null : f.issueType().name(),
                 f == null ? null : timestamp(f.flaggedAt()), f == null ? null : timestamp(f.contestedAt()),
                 f == null || f.contestedBy() == null ? null : f.contestedBy().name(),
-                f == null ? null : f.breachCaseId(), m.milestoneId());
+                f == null ? null : f.breachCaseId(), m.forceMajeureDelayBusinessDays(),
+                m.forceMajeureCommittedQuantity(), m.milestoneId());
         if (updated != 1) {
             throw new IllegalStateException("Milestone " + m.milestoneId() + " does not exist");
         }
@@ -138,7 +141,8 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
     @Override
     public List<String> findIdsDueForFunding(LocalDate today, int limit) {
         return jdbc.queryForList("SELECT m.milestone_id FROM milestone m JOIN contracts c ON c.contract_id ="
-                        + " m.contract_id WHERE m.funding_status = 'NOT_REQUESTED' AND m.funding_scheduled_date <= ?"
+                        + " m.contract_id WHERE m.funding_status = 'NOT_REQUESTED' AND m.status <> 'SETTLED'"
+                        + " AND m.funding_scheduled_date <= ?"
                         + " AND c.status = 'ACTIVE' AND c.pending_terminal_decision_id IS NULL ORDER BY m.funding_scheduled_date, m.contract_id,"
                         + " m.milestone_index LIMIT ?",
                 String.class, today, limit);
@@ -171,7 +175,8 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
     @Override
     public List<String> findIdsNotFundingRemindedOfActiveContracts(LocalDate scheduledUpTo, int limit) {
         return jdbc.queryForList("SELECT m.milestone_id FROM milestone m JOIN contracts c ON c.contract_id ="
-                        + " m.contract_id WHERE m.funding_status = 'NOT_REQUESTED' AND m.funding_reminded_at IS NULL"
+                        + " m.contract_id WHERE m.funding_status = 'NOT_REQUESTED' AND m.status <> 'SETTLED'"
+                        + " AND m.funding_reminded_at IS NULL"
                         + " AND m.funding_scheduled_date <= ? AND c.status = 'ACTIVE' AND c.pending_terminal_decision_id IS NULL ORDER BY m.funding_scheduled_date,"
                         + " m.milestone_id LIMIT ?",
                 String.class, scheduledUpTo, limit);

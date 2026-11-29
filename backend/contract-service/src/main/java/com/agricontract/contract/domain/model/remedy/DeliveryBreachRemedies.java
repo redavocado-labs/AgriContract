@@ -111,7 +111,7 @@ public final class DeliveryBreachRemedies {
         if (milestone.sellerWeighing() == null || milestone.effectiveUnitPrice() == null) {
             throw new IllegalStateException("Milestone " + milestone.milestoneId() + " has no weighing or price");
         }
-        BigDecimal missing = milestone.committedQuantity().subtract(milestone.sellerWeighing().declaredWeight());
+        BigDecimal missing = milestone.deliverableQuantity().subtract(milestone.sellerWeighing().declaredWeight());
         if (missing.signum() <= 0) {
             return zero();
         }

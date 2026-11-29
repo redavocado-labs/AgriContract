@@ -15,6 +15,10 @@ public enum ConsentActionType {
     FLAG_MILESTONE_ISSUE,
     /** D80: the seller contests the buyer's flag and asks for an independent inspection. Operational tier, no OTP. */
     CONTEST_MILESTONE_FLAG,
+    /** D127: the seller claims force majeure on a milestone. Operational tier, no OTP. */
+    CLAIM_FORCE_MAJEURE,
+    /** D127: an ARBITRATOR approves or rejects a force majeure claim. Kept with the decision, not in consent_evidence. */
+    RESOLVE_FORCE_MAJEURE,
     /** D57, D92: a party accepts the other party's position in a milestone dispute. High-risk tier: fresh login + OTP. */
     CONCEDE_DISPUTE,
     /** D57, D92: a party proposes or accepts an agreed seller entitlement for a disputed milestone. Fresh login + OTP. */
