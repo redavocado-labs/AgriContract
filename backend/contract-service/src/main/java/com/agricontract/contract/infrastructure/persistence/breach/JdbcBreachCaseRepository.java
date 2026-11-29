@@ -97,6 +97,13 @@ public class JdbcBreachCaseRepository implements BreachCaseRepository {
     }
 
     @Override
+    public List<BreachReasonCode> undecidedReasons(String contractId) {
+        return jdbc.queryForList("SELECT breach_reason_code FROM breach_case WHERE contract_id = ?"
+                        + " AND (status <> 'RESOLVED' OR contest_status = 'OPEN') ORDER BY reported_at", String.class,
+                contractId).stream().map(BreachReasonCode::valueOf).toList();
+    }
+
+    @Override
     public Optional<BreachCase> findById(String breachCaseId) {
         return jdbc.query("SELECT * FROM breach_case WHERE breach_case_id = ?", row(), breachCaseId).stream()
                 .findFirst();

@@ -11,6 +11,8 @@ import com.agricontract.contract.application.exception.OtpEmailNotSentException;
 import com.agricontract.contract.application.port.IdempotencyStore;
 import com.agricontract.contract.application.port.OtpEmailPort;
 import com.agricontract.contract.application.service.OtpChallengeIssuer;
+import com.agricontract.contract.application.service.ReplacementSigning;
+import com.agricontract.contract.domain.repository.ReplacementProposalRepository;
 import com.agricontract.contract.application.service.SignerEligibility;
 import com.agricontract.contract.application.service.SigningConsentRecorder;
 import com.agricontract.contract.domain.exception.ContractConflictException;
@@ -49,6 +51,7 @@ public class InitiateSignUseCase {
     public static final String CHALLENGE_NOT_ACTIVE = "OTP_CHALLENGE_NOT_ACTIVE";
 
     private final SignerEligibility eligibility;
+    private final ReplacementProposalRepository replacementProposals;
     private final IdempotencyStore idempotencyStore;
     private final ContractRepository contractRepository;
     private final SigningConsentRecorder consentRecorder;
@@ -96,6 +99,7 @@ public class InitiateSignUseCase {
 
         Contract contract = contractRepository.findById(new ContractId(command.contractId()))
                 .orElseThrow(() -> new ContractNotFoundException(command.contractId()));
+        ReplacementSigning.requireSignable(replacementProposals, contract, clock.instant()); // D128
         ConsentEvidence consent = consentRecorder.record(contract, command.actorId(), command.signerRole(),
                 command.consentStatementVersion(), command.presentedContentHash(),
                 command.idempotencyKey().toString());

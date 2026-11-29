@@ -11,6 +11,7 @@ import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.terms.CanonicalTerms;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.repository.ContractRepository;
+import com.agricontract.contract.domain.repository.ReplacementProposalRepository;
 import com.agricontract.contract.domain.repository.OtpChallengeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +42,7 @@ public class WithdrawOfferUseCase {
     private final IdempotencyStore idempotencyStore;
     private final OtpChallengeRepository challenges;
     private final ContractEventPublisher events;
+    private final ReplacementProposalRepository replacements;
     private final TransactionRunner transactions;
     private final Clock clock;
 
@@ -63,6 +65,9 @@ public class WithdrawOfferUseCase {
             SignerRole requestedBy = contract.withdraw(command.actorId());
             contracts.save(contract);
             int killed = challenges.expireAllUsable(command.contractId(), now);
+            if (contract.isReplacementDraft()) {
+                replacements.close(command.contractId(), now); // D128: the old contract stays ACTIVE as it is.
+            }
             events.contractWithdrawn(contract, now);
             events.offerWithdrawnTerminated(contract, requestedBy, now);
             events.offerWithdrawnNoticeRequested(contract, requestedBy, now);

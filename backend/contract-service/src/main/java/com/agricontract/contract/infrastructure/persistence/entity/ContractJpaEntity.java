@@ -103,6 +103,12 @@ public class ContractJpaEntity {
     @Column(name = "settled_at")
     private Instant settledAt;
 
+    @Column(name = "replaces_contract_id")
+    private String replacesContractId;
+
+    @Column(name = "superseded_by_contract_id")
+    private String supersededByContractId;
+
     /** Phase 1 only, kept for old rows and never written: signatures live in the signature table (#97). */
     @Column(columnDefinition = "TEXT", insertable = false, updatable = false)
     private String signatories;

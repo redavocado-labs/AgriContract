@@ -1,5 +1,21 @@
 package com.agricontract.contract.infrastructure.signing;
 
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcContractTerminationRepository;
+
+import com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository;
+
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcMutualTerminationProposalRepository;
+
+import com.agricontract.contract.infrastructure.persistence.breach.JdbcBreachCaseRepository;
+
+import com.agricontract.contract.infrastructure.persistence.milestone.JdbcMilestoneRepository;
+
+import com.agricontract.contract.application.service.ReplacementGuard;
+
+import com.agricontract.contract.application.service.ReplacementSigning;
+
+import com.agricontract.contract.infrastructure.persistence.replacement.JdbcReplacementProposalRepository;
+
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,7 +118,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({BusinessCalendarConfiguration.class, SpringTransactionRunner.class, VerifyOtpAndSignUseCase.class, InitiateSignUseCase.class, SignerEligibility.class, OtpChallengeIssuer.class,
+@Import({JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, JdbcMilestoneRepository.class, JdbcBreachCaseRepository.class, JdbcMutualTerminationProposalRepository.class, JdbcRemedyDecisionRepository.class, JdbcContractTerminationRepository.class, BusinessCalendarConfiguration.class, SpringTransactionRunner.class, VerifyOtpAndSignUseCase.class, InitiateSignUseCase.class, SignerEligibility.class, OtpChallengeIssuer.class,
         JdbcOtpChallengeRepository.class, JdbcSignatureRepository.class, OtpConfiguration.class,
         SigningConsentRecorder.class, JdbcConsentEvidenceRepository.class, ConsentConfiguration.class,
         JdbcIdempotencyStore.class, ContractRepositoryImpl.class, ContractMapper.class, JcsTermsCanonicalizer.class,

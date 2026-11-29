@@ -121,7 +121,9 @@ public class SecurityConfig {
                                 "/api/v1/contracts/*/remedy/retry-legs").hasRole("OPERATOR")
                         .pathMatchers(HttpMethod.POST, "/api/v1/contracts/*/termination/execute",
                                 "/api/v1/contracts/*/termination/mutual/propose",
-                                "/api/v1/contracts/*/termination/mutual/confirm").hasAnyRole("BUYER", "SELLER")
+                                "/api/v1/contracts/*/termination/mutual/confirm",
+                                "/api/v1/contracts/*/replacement/propose",
+                                "/api/v1/contracts/*/replacement/confirm").hasAnyRole("BUYER", "SELLER")
                         // D125 (#240): only a party reports a breach (reportBreachCase).
                         .pathMatchers(HttpMethod.POST, "/api/v1/contracts/*/breach-cases").hasAnyRole("BUYER", "SELLER")
                         // #233: only a party withdraws an offer before the second signature.

@@ -23,6 +23,7 @@ import com.agricontract.contract.domain.model.remedy.RemedyLeg;
 import com.agricontract.contract.domain.model.remedy.RemedyStatus;
 import com.agricontract.contract.domain.model.remedy.RemedyType;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
+import com.agricontract.contract.domain.model.termination.TerminationType;
 import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
 import com.agricontract.contract.domain.model.terms.ContractTermsSnapshot;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
@@ -279,7 +280,7 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         requireTerminated(contract, termination, decision, CONTRACT_TERMINATED);
         String contractId = uuid(contract.getContractId().value(), "contractId");
         outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED, 1, terminatedAt, PRODUCER,
-                contractId, correlationId, causationId, null, decidedTermination(contractId, termination, decision)));
+                contractId, correlationId, causationId, null, decidedTermination(contract, contractId, termination, decision)));
     }
 
     /** notification-commands.yaml contractTerminatedRequested for a decided termination (D105): both parties. */
@@ -290,7 +291,7 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
                                                   String causationId) {
         requireTerminated(contract, termination, decision, CONTRACT_TERMINATED_REQUESTED);
         String contractId = uuid(contract.getContractId().value(), "contractId");
-        Map<String, Object> fields = decidedTermination(contractId, termination, decision);
+        Map<String, Object> fields = decidedTermination(contract, contractId, termination, decision);
         fields.remove("contractId");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", contractId);
@@ -323,8 +324,8 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
                 proposal.proposedAt(), PRODUCER, contractId, contractId, null, null, payload));
     }
 
-    private static Map<String, Object> decidedTermination(String contractId, ContractTermination termination,
-                                                          RemedyDecision decision) {
+    private static Map<String, Object> decidedTermination(Contract contract, String contractId,
+                                                          ContractTermination termination, RemedyDecision decision) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", contractId);
         payload.put("terminationType", termination.terminationType().name());
@@ -338,15 +339,20 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
                 termination.breachCaseId() == null ? null : uuid(termination.breachCaseId(), "breachCaseId"));
         payload.put("affectedMilestoneIds",
                 termination.affectedMilestoneIds().stream().map(id -> uuid(id, "affectedMilestoneId")).toList());
-        payload.put("supersededByContractId", null);
-        payload.put("replacesContractId", null);
+        boolean replaced = termination.terminationType() == TerminationType.MUTUAL_REPLACEMENT;
+        payload.put("supersededByContractId", replaced
+                ? uuid(contract.getSupersededByContractId(), "supersededByContractId") : null);
+        payload.put("replacesContractId", replaced && contract.getReplacesContractId() != null
+                ? uuid(contract.getReplacesContractId(), "replacesContractId") : null);
         return payload;
     }
 
     private static void requireTerminated(Contract contract, ContractTermination termination, RemedyDecision decision,
                                           String eventType) {
         String contractId = contract.getContractId().value();
-        if (contract.getStatus() != ContractStatus.TERMINATED
+        ContractStatus ended = termination.terminationType() == TerminationType.MUTUAL_REPLACEMENT
+                ? ContractStatus.SUPERSEDED : ContractStatus.TERMINATED;
+        if (contract.getStatus() != ended
                 || !decision.remedyDecisionId().equalsIgnoreCase(termination.remedyDecisionId())
                 || !decision.contractId().equals(contractId) || !termination.contractId().equals(contractId)) {
             throw new IllegalStateException(eventType + " for contract " + contractId + " in status "
@@ -470,7 +476,8 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", contractId);
         payload.put("terminationType", WITHDRAW_OFFER);
-        payload.put("requestedBy", requestedBy.name());
+        // null: a replacement draft that lapsed (D128), withdrawn by the system.
+        payload.put("requestedBy", requestedBy == null ? "SYSTEM" : requestedBy.name());
         payload.put("finalBreachingRole", null);
         payload.put("breachReasonCode", null);
         payload.put("remedyDecisionId", null);

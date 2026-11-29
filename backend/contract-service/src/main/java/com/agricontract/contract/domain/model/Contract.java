@@ -70,6 +70,10 @@ public class Contract {
     private ContractStatus pendingTerminalStatus;
     /** When the contract became SETTLED (D93: escrow.contract_lock_cleared); null before. */
     private Instant settledAt;
+    /** D128: on a replacement draft, the ACTIVE contract it supersedes once SIGNED; null on an ordinary contract. */
+    private String replacesContractId;
+    /** D128: on the old contract, its replacement; set from REPLACEMENT_PENDING on. */
+    private String supersededByContractId;
     /** Optimistic-lock version as loaded; null for a contract not stored yet. */
     private Long version;
     /** signedContentHash per party that has signed, loaded from the signature table (the only source). */
@@ -145,6 +149,31 @@ public class Contract {
         return contract;
     }
 
+    /** D128 links, as stored; called by the persistence mapper right after reconstitute. */
+    public Contract withReplacementLinks(String replacesContractId, String supersededByContractId) {
+        this.replacesContractId = replacesContractId;
+        this.supersededByContractId = supersededByContractId;
+        return this;
+    }
+
+    /**
+     * D128: a replacement draft of {@code replaced}, same parties and listing, the proposer's new terms. It is an
+     * ordinary offer except that its terms are not negotiated: the other party confirms or lets it lapse.
+     */
+    public static Contract offerReplacement(ContractId contractId, Contract replaced, String buyerOrgName,
+                                            String sellerOrgName, String buyerEmail, String sellerEmail,
+                                            CanonicalTerms coffeeTerms) {
+        Contract draft = offerCoffee(contractId, replaced.listingId, replaced.buyerId, replaced.sellerId,
+                buyerOrgName, sellerOrgName, buyerEmail, sellerEmail, coffeeTerms);
+        draft.replacesContractId = replaced.contractId.value();
+        return draft;
+    }
+
+    /** D128: a draft that replaces another contract once SIGNED. */
+    public boolean isReplacementDraft() {
+        return replacesContractId != null;
+    }
+
     public static Contract offer(ContractId contractId, String listingId,
                                  String buyerId, String sellerId,
                                  String productName, String buyerOrgName, String sellerOrgName,
@@ -216,6 +245,10 @@ public class Contract {
         if (this.coffeeTerms == null) {
             throw new ContractConflictException(ContractConflictException.LEGACY_TERMS,
                     "This contract has no coffee terms; create a new offer instead.");
+        }
+        if (isReplacementDraft()) {
+            throw new ContractConflictException(ContractConflictException.NOT_NEGOTIABLE,
+                    "A replacement draft is not negotiated; propose a new replacement to change its terms.");
         }
         if (this.status != ContractStatus.OFFERED && this.status != ContractStatus.NEGOTIATING) {
             throw new ContractConflictException(ContractConflictException.NOT_NEGOTIABLE,
@@ -330,6 +363,10 @@ public class Contract {
         if (this.status != ContractStatus.OFFERED && this.status != ContractStatus.NEGOTIATING) {
             throw new IllegalArgumentException("This contract can't be update.");
         }
+        if (isReplacementDraft()) {
+            throw new ContractConflictException(ContractConflictException.NOT_NEGOTIABLE,
+                    "A replacement draft is not negotiated; propose a new replacement to change its terms.");
+        }
 
         //Mutate
         this.status = ContractStatus.NEGOTIATING;
@@ -429,6 +466,21 @@ public class Contract {
         return role;
     }
 
+    /**
+     * D128: the replacement draft's proposal lapsed before the second signature. OFFERED/NEGOTIATING → WITHDRAWN, like
+     * a withdraw by the system; nothing was locked.
+     */
+    public void expireReplacementDraft() {
+        if (!isReplacementDraft()) {
+            throw new IllegalStateException("Contract " + this.contractId.value() + " is not a replacement draft");
+        }
+        if (this.status != ContractStatus.OFFERED && this.status != ContractStatus.NEGOTIATING) {
+            throw new ContractConflictException(ContractConflictException.NOT_WITHDRAWABLE,
+                    "Only an unsigned replacement draft lapses; this one is " + this.status + ".");
+        }
+        this.status = ContractStatus.WITHDRAWN;
+    }
+
     /** Parties that have signed, BUYER and/or SELLER. */
     public Set<SignerRole> getSignedRoles() {
         return Set.copyOf(signedHashes.keySet());
@@ -505,7 +557,9 @@ public class Contract {
     public TerminalCommitResult commitTerminal(Collection<String> clearedDecisionIds, Instant now) {
         Objects.requireNonNull(clearedDecisionIds, "clearedDecisionIds");
         Objects.requireNonNull(now, "now");
-        if (this.status != ContractStatus.ACTIVE) {
+        boolean superseding = this.status == ContractStatus.SUPERSEDE_REFUND_PENDING
+                && this.pendingTerminalStatus == ContractStatus.SUPERSEDED;
+        if (this.status != ContractStatus.ACTIVE && !superseding) {
             return TerminalCommitResult.NOT_ACTIVE;
         }
         if (this.pendingTerminalDecisionId == null) {
@@ -517,6 +571,37 @@ public class Contract {
         this.status = this.pendingTerminalStatus;
         this.settledAt = now;
         return TerminalCommitResult.COMMITTED;
+    }
+
+    /**
+     * D128 commit point: the replacement draft just reached SIGNED, so this ACTIVE contract stops operating
+     * (ACTIVE → REPLACEMENT_PENDING) and remembers its replacement. The caller then issues the refund
+     * ({@link #awaitSupersedeRefund}) in the same transaction.
+     */
+    public void beginReplacement(String replacementContractId) {
+        Objects.requireNonNull(replacementContractId, "replacementContractId");
+        if (this.status != ContractStatus.ACTIVE || this.pendingTerminalDecisionId != null) {
+            throw new ContractConflictException(ContractConflictException.NOT_TERMINABLE,
+                    "The contract to replace is " + this.status
+                            + (this.pendingTerminalDecisionId == null ? "" : " and ending") + "; it must be ACTIVE.");
+        }
+        this.status = ContractStatus.REPLACEMENT_PENDING;
+        this.supersededByContractId = replacementContractId;
+    }
+
+    /**
+     * D128: the no-fault refund of every lock is issued (REPLACEMENT_PENDING → SUPERSEDE_REFUND_PENDING); SUPERSEDED
+     * comes only once escrow.contract_lock_cleared names {@code remedyDecisionId} ({@link #commitTerminal}).
+     */
+    public void awaitSupersedeRefund(String remedyDecisionId) {
+        Objects.requireNonNull(remedyDecisionId, "remedyDecisionId");
+        if (this.status != ContractStatus.REPLACEMENT_PENDING) {
+            throw new IllegalStateException("Contract " + this.contractId.value() + " is " + this.status
+                    + "; only a REPLACEMENT_PENDING contract waits for its supersede refund");
+        }
+        this.status = ContractStatus.SUPERSEDE_REFUND_PENDING;
+        this.pendingTerminalDecisionId = remedyDecisionId.toLowerCase(Locale.ROOT);
+        this.pendingTerminalStatus = ContractStatus.SUPERSEDED;
     }
 
     public List<DomainEvent> pullDomainEvents() {

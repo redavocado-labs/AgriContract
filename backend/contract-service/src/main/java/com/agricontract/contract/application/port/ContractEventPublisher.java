@@ -94,6 +94,7 @@ public interface ContractEventPublisher {
      * money. Published at once, unlike other terminations: nothing is locked before SIGNED, so lock = 0 by
      * construction.
      */
+    /** requestedBy null: the system withdrew a lapsed replacement draft (D128). */
     void offerWithdrawnTerminated(Contract contract, SignerRole requestedBy, Instant withdrawnAt);
 
     /** notification.contract_terminated_requested, WITHDRAW_OFFER (#233): emails the other party. */

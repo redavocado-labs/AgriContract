@@ -1,5 +1,13 @@
 package com.agricontract.contract.infrastructure.messaging;
 
+import com.agricontract.contract.infrastructure.persistence.breach.JdbcBreachCaseRepository;
+
+import com.agricontract.contract.application.service.ReplacementGuard;
+
+import com.agricontract.contract.application.service.ReplacementSigning;
+
+import com.agricontract.contract.infrastructure.persistence.replacement.JdbcReplacementProposalRepository;
+
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,7 +104,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({SpringTransactionRunner.class, ContractLockClearedConsumer.class,
+@Import({JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, JdbcBreachCaseRepository.class, SpringTransactionRunner.class, ContractLockClearedConsumer.class,
         CommitTerminalAfterLockClearedUseCase.class, RetryRemedyLegsUseCase.class, OutboxContractEventPublisher.class,
         JdbcIdempotencyStore.class, BusinessCalendarConfiguration.class, ContractRepositoryImpl.class,
         JdbcSignatureRepository.class, ContractMapper.class, JcsTermsCanonicalizer.class,

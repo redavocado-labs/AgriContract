@@ -23,6 +23,8 @@ import java.util.List;
 import java.time.Clock;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.dto.TerminationView;
+import com.agricontract.contract.application.dto.ReplacementView;
+import com.agricontract.contract.domain.repository.ReplacementProposalRepository;
 import com.agricontract.contract.domain.model.termination.TerminationRights;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.contract.domain.repository.MutualTerminationProposalRepository;
@@ -38,6 +40,7 @@ public class GetContractUseCase {
     private final RemedyDecisionRepository remedyDecisions;
     private final MilestoneSummaries summaries;
     private final MutualTerminationProposalRepository proposals;
+    private final ReplacementProposalRepository replacementProposals;
     private final VietnamBusinessDays calendar;
     private final Clock clock;
 
@@ -72,6 +75,8 @@ public class GetContractUseCase {
         var rights = operating ? new TerminationRights(remedyDecisions.findCurrentFaults(contractId), all, calendar, now)
                 .open() : List.<TerminationRights.Right>of();
         var termination = TerminationView.of(proposals.findByContractId(contractId), rights, operating, now);
-        return new ContractDetail(view.withExecution(summary, terminal, termination), null);
+        var replacement = ReplacementView.of(contract, replacementProposals.findByContractId(contractId), now);
+        return new ContractDetail(view.withExecution(summary, terminal, termination).withReplacement(replacement),
+                null);
     }
 }

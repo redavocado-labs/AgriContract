@@ -1,5 +1,6 @@
 package com.agricontract.contract.infrastructure.web.dto;
 
+import com.agricontract.contract.application.dto.ReplacementView;
 import com.agricontract.contract.application.dto.ActivationRecoveryView;
 import com.agricontract.contract.application.dto.CoffeeContractView;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -30,7 +31,21 @@ public record CoffeeContractResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) TerminalDecision terminalDecision,
         @JsonInclude(JsonInclude.Include.NON_NULL) Proposal mutualTerminationProposal,
         @JsonInclude(JsonInclude.Include.NON_NULL) Map<SignerRole, Long> mutualTerminationProposalsUsed,
-        @JsonInclude(JsonInclude.Include.NON_NULL) List<TerminationRight> terminationRights) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<TerminationRight> terminationRights,
+        String replacesContractId,
+        String supersededByContractId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) ReplacementProposal replacementProposal,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Map<SignerRole, Long> replacementProposalsUsed) {
+
+    /** D128: the open replacement draft; confirmedAt null until the other party confirms. */
+    public record ReplacementProposal(String replacementContractId, SignerRole proposedBy, String proposedAt,
+                                      String expiresAt, @JsonInclude(JsonInclude.Include.ALWAYS) String confirmedAt) {
+        static ReplacementProposal from(ReplacementView.Proposal p) {
+            return p == null ? null : new ReplacementProposal(p.replacementContractId(), p.proposedBy(),
+                    p.proposedAt().toString(), p.expiresAt().toString(),
+                    p.confirmedAt() == null ? null : p.confirmedAt().toString());
+        }
+    }
 
     public record Proposal(SignerRole proposedBy, String proposedAt, String expiresAt) {
         static Proposal from(TerminationView.Proposal p) {
@@ -70,6 +85,10 @@ public record CoffeeContractResponse(
                         RemedyDecisionResponse.from(view.terminalDecision().remedyDecision())),
                 view.termination() == null ? null : Proposal.from(view.termination().proposal()),
                 view.termination() == null ? null : view.termination().proposalsUsed(),
-                view.termination() == null ? null : view.termination().rights().stream().map(TerminationRight::from).toList());
+                view.termination() == null ? null : view.termination().rights().stream().map(TerminationRight::from).toList(),
+                view.replacement() == null ? null : view.replacement().replacesContractId(),
+                view.replacement() == null ? null : view.replacement().supersededByContractId(),
+                view.replacement() == null ? null : ReplacementProposal.from(view.replacement().proposal()),
+                view.replacement() == null ? null : view.replacement().proposalsUsed());
     }
 }

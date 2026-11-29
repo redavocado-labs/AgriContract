@@ -66,6 +66,24 @@ public final class TerminationCalculator {
 
     public Plan mutual(String contractId, ContractTermsSnapshot terms, Deposits deposits, List<Milestone> milestones,
                        SignerRole confirmedBy, Instant now, Set<String> adjudicated) {
+        return noFault(contractId, terms, deposits, milestones, confirmedBy, now, adjudicated,
+                TerminationType.MUTUAL_TERMINATION);
+    }
+
+    /**
+     * D128: the money of a contract superseded by its signed replacement, the same no-fault plan as a mutual
+     * termination (deposits back, funded but not weighed batches back to the buyer, no penalty, no reputation).
+     *
+     * @param signedBy the party whose signature completed the replacement
+     */
+    public Plan replacement(String contractId, ContractTermsSnapshot terms, Deposits deposits,
+                            List<Milestone> milestones, SignerRole signedBy, Instant now, Set<String> adjudicated) {
+        return noFault(contractId, terms, deposits, milestones, signedBy, now, adjudicated,
+                TerminationType.MUTUAL_REPLACEMENT);
+    }
+
+    private Plan noFault(String contractId, ContractTermsSnapshot terms, Deposits deposits, List<Milestone> milestones,
+                         SignerRole confirmedBy, Instant now, Set<String> adjudicated, TerminationType type) {
         List<Milestone> abandoned = abandoned(milestones, adjudicated);
         List<RemedyDecision> refunds = refunds(contractId, abandoned, DecisionSource.MUTUAL,
                 BreachReasonCode.MUTUAL_EXIT, now);
@@ -78,7 +96,7 @@ public final class TerminationCalculator {
                 BreachReasonCode.MUTUAL_EXIT, null, DecisionSource.MUTUAL, zero(), zero(), settled(milestones), legs,
                 now, now, null);
         return new Plan(decision, refunds, new ContractTermination(decision.remedyDecisionId(), contractId,
-                TerminationType.MUTUAL_TERMINATION, confirmedBy, null, null, ids(abandoned), now));
+                type, confirmedBy, null, null, ids(abandoned), now));
     }
 
     /**

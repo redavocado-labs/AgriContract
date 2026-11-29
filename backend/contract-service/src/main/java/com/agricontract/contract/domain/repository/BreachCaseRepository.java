@@ -28,6 +28,9 @@ public interface BreachCaseRepository {
     /** #240: a SHORTFALL case of the contract still waits for a decision or for its contest window. */
     boolean existsUndecidedShortfall(String contractId);
 
+    /** D128: the reasons of the contract's cases still undecided (not RESOLVED, or inside their contest window). */
+    java.util.List<com.agricontract.contract.domain.model.breach.BreachReasonCode> undecidedReasons(String contractId);
+
     /** Plain read, no lock. */
     Optional<BreachCase> findById(String breachCaseId);
 

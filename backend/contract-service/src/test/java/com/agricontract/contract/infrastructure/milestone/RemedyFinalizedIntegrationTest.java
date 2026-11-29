@@ -1,5 +1,11 @@
 package com.agricontract.contract.infrastructure.milestone;
 
+import com.agricontract.contract.application.service.ReplacementGuard;
+
+import com.agricontract.contract.application.service.ReplacementSigning;
+
+import com.agricontract.contract.infrastructure.persistence.replacement.JdbcReplacementProposalRepository;
+
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.inputMandatoryInspection;
@@ -124,7 +130,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({com.agricontract.contract.application.service.MilestoneBreachGuard.class, com.agricontract.contract.application.service.DeliveryBreachSettlement.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class,
+@Import({JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, com.agricontract.contract.application.service.MilestoneBreachGuard.class, com.agricontract.contract.application.service.DeliveryBreachSettlement.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class,
         JdbcMutualTerminationProposalRepository.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.application.service.ContractCompletion.class, com.agricontract.contract.infrastructure.persistence.forcemajeure.JdbcForceMajeureClaimRepository.class, com.agricontract.contract.application.service.ForceMajeureOutcome.class,
         com.agricontract.contract.application.usecase.SendMilestoneRemindersUseCase.class,
         com.agricontract.contract.application.usecase.RecordMilestoneFundingResultUseCase.class,
