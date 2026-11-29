@@ -46,6 +46,8 @@ echo "Evidence directory: $round"
 export GATEWAY_INTERNAL_SECRET=${GATEWAY_INTERNAL_SECRET:-changeme}
 export BANK_RUNTIME_DB_PASSWORD=${BANK_RUNTIME_DB_PASSWORD:-$(openssl rand -hex 32)}
 export SERVICE_INTERNAL_SECRET=${SERVICE_INTERNAL_SECRET:-local-dev}
+export AUDIT_VERIFY_ADMIN_EMAILS=${AUDIT_VERIFY_ADMIN_EMAILS:-audit-admin@agricontract.test}
+export AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS=${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS:-software-buyer@agricontract.test}
 export KEYCLOAK_USER_SERVICE_SECRET=${KEYCLOAK_USER_SERVICE_SECRET:-bruno-local-user-service}
 export OTP_PEPPER=${OTP_PEPPER:-bruno-local-otp-pepper}
 export EMAIL_VERIFICATION_PEPPER=${EMAIL_VERIFICATION_PEPPER:-bruno-local-email-verification-pepper}
