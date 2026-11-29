@@ -120,10 +120,21 @@ public class PlotRegistryEntry {
         return geoRiskLevel == GeoRiskLevel.HIGH_RISK || geoRiskLevel == GeoRiskLevel.INCONCLUSIVE;
     }
 
-    /** UC11: an accepted field photo passed file-service's scan. The risk label stays as it is. */
-    public void fieldPhotoVerified(Instant at) {
+    /**
+     * UC11: an accepted field photo passed file-service's scan. The risk label stays as it is. A photo checked against
+     * an earlier shape verifies nothing (D113), like a forest-baseline answer for an old hash.
+     *
+     * @param checkedShape the shape the photo was checked against
+     * @return whether the plot is now marked verified
+     */
+    public boolean fieldPhotoVerified(PlotShape checkedShape, Instant at) {
+        if (checkedShape == null) throw new IllegalArgumentException("checkedShape must not be null");
         if (at == null) throw new IllegalArgumentException("at must not be null");
+        if (!checkedShape.equals(shape())) {
+            return false;
+        }
         this.fieldPhotoVerifiedAt = at;
+        return true;
     }
 
     /** UC10: a new extract was stored and waits for file-service's scan; the extract in force does not change. */
@@ -153,7 +164,8 @@ public class PlotRegistryEntry {
     /**
      * Seller's edit of the shape or declared province (updatePlot, D111/D113). The label never changes. The shape is
      * unchanged when the geometry hash and the area are equal (for a POINT the area is its D109 circle; for a
-     * polygon it follows from the geometry). A new shape starts the geo check again; a province-only edit keeps it.
+     * polygon it follows from the geometry). A new shape starts the geo check again and drops the field photo, which
+     * was checked against the old shape; a province-only edit keeps both.
      * Listings keep the copy they took (design §2.4). Callers refuse the edit while the plot has an open review.
      *
      * @return what changed; {@link PlotEdit#NONE} leaves the entry untouched
@@ -169,6 +181,7 @@ public class PlotRegistryEntry {
             apply(geometry, source, accuracyMeters, declaredProvince, now);
             this.geoVerificationStatus = GeoVerificationStatus.PENDING;
             this.geoRiskLevel = null;
+            this.fieldPhotoVerifiedAt = null;
             return PlotEdit.SHAPE;
         }
         if (provinceChanged) {

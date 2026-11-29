@@ -270,6 +270,39 @@ class PlotRegistryEntryTest {
         assertThat(reshaped.isProvinceMismatch()).isFalse();
     }
 
+    // ---------- UC11 field photo and D113: the photo belongs to the shape it was checked against ----------
+
+    @Test
+    void fieldPhoto_thenNewShape_isNoLongerVerified() {
+        PlotRegistryEntry entry = checked();
+        assertThat(entry.fieldPhotoVerified(entry.shape(), T0)).isTrue();
+
+        entry.edit(polygon(), PlotSource.KML_IMPORT, null, Province.DAK_LAK, T1);
+
+        assertThat(entry.getFieldPhotoVerifiedAt()).isNull();
+    }
+
+    @Test
+    void fieldPhoto_thenProvinceOnlyEdit_staysVerified() {
+        PlotRegistryEntry entry = checked();
+        entry.fieldPhotoVerified(entry.shape(), T0);
+
+        entry.edit(PlotFixtures.point(), PlotSource.KML_IMPORT, null, Province.LAM_DONG, T1);
+
+        assertThat(entry.getFieldPhotoVerifiedAt()).isEqualTo(T0);
+    }
+
+    @Test
+    void fieldPhotoCheckedAgainstAnOldShape_verifiesNothing() {
+        PlotRegistryEntry entry = checked();
+        PlotShape photographed = entry.shape();
+        entry.edit(polygon(), PlotSource.KML_IMPORT, null, Province.DAK_LAK, T1);
+
+        assertThat(entry.fieldPhotoVerified(photographed, T1)).isFalse();
+
+        assertThat(entry.getFieldPhotoVerifiedAt()).isNull();
+    }
+
     @Test
     void provinceAssessment_needsAtLeastOneProvince_soMissingDataIsNeverAMismatch() {
         assertThatThrownBy(() -> new ProvinceAssessment("v1", Set.of()))
