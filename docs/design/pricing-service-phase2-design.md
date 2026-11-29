@@ -67,6 +67,8 @@ VNSAT publish theo batch không đều, không phải daily thật dù giao di�
 
 ### 3.1 VNSAT scraping (`COFFEE`)
 
+**Cập nhật (29/11/2026, #716/#731) — nguồn đổi sang API dữ liệu ngành hàng:** `nguonwmy.aspx` không còn form lọc giá nên postback bên dưới hết chạy. Cùng dữ liệu giá cà phê Tây Nguyên theo ngày giờ được trang `vn/data.aspx?n=caphe` lấy từ `thitruongnongsan.gov.vn/vn/api_nganhhang.ashx?ma=CAPHE` (JSON, 1 lần GET, bảng `gia-ca-phe-tai-tay-nguyen`, đơn vị `VND/kg`, giá có thể có số lẻ vì là giá bình quân). Đọc 60 ngày tính lùi từ kỳ mới nhất của bảng (không phải từ hôm nay — nguồn có thể chậm, giá cũ hơn 14 ngày vẫn hiện `stale`). Ngày không có giá (`null`) bỏ qua; mọi thay đổi shape khác → `VnsatLayoutChangedError`, giữ giá cũ. Bảng không có cột mặt hàng → giữ tên `Cà phê Robusta nhân xô` để slug khớp giá đã lưu. Mô tả postback bên dưới giữ làm lịch sử.
+
 **Nguồn kỹ thuật:** `thitruongnongsan.gov.vn/vn/nguonwmy.aspx` — ASP.NET WebForms, không có REST API JSON. Cùng 1 URL vừa serve HTML vừa nhận lại chính request POST (postback pattern).
 
 **Cơ chế 2 bước, dùng Jsoup `Connection` (không phải RestTemplate/WebClient — Jsoup gộp sẵn cookie-jar + HTML parser trong 1 object, đúng việc cho kiểu postback này):**
