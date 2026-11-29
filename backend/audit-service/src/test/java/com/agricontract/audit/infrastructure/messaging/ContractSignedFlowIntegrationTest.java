@@ -1,6 +1,16 @@
 package com.agricontract.audit.infrastructure.messaging;
 
 import com.agricontract.audit.infrastructure.config.RabbitConfiguration;
+import com.agricontract.audit.application.dto.AuditIngestCommand;
+import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
+import com.agricontract.audit.domain.model.SubjectType;
+import com.agricontract.audit.infrastructure.contract.FrozenSchemas;
+import com.agricontract.audit.infrastructure.web.AuditExceptionHandler;
+import com.agricontract.audit.infrastructure.web.AuditHashController;
+import com.agricontract.audit.infrastructure.web.GatewayIdentityFilter;
+import com.agricontract.audit.infrastructure.web.InternalAuditRecordsController;
+import com.agricontract.audit.infrastructure.web.InternalSecretFilter;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,12 +32,18 @@ import org.testcontainers.containers.RabbitMQContainer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The whole service on real MySQL (production migration and grants) and RabbitMQ. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
@@ -72,16 +88,161 @@ class ContractSignedFlowIntegrationTest {
         registry.add("spring.rabbitmq.username", RABBIT::getAdminUsername);
         registry.add("spring.rabbitmq.password", RABBIT::getAdminPassword);
         registry.add("audit.dlq-monitor.enabled", () -> "false");
+        registry.add("agricontract.eventing.outbox.enabled", () -> "false");
+        registry.add("audit.verify.cron", () -> "-");
+        registry.add("audit.verify.admin-emails", () -> "admin@example.com");
+        registry.add("audit.verify.software-buyer-emails", () -> "buyer1@example.com,buyer2@example.com");
         registry.add("gateway.internal-secret", () -> "test-only-gateway-secret");
+        registry.add("audit.external-verifier.api-key", () -> "test-only-verifier-key");
+        registry.add("service.internal-secret", () -> "test-only-service-secret");
     }
 
     @Autowired RabbitTemplate rabbit;
     @Autowired AmqpAdmin admin;
+    @Autowired VerifyChainJob verifyChainJob;
+    @Autowired IngestAuditEventUseCase ingest;
+    @Autowired AuditHashController hashController;
+    @Autowired GatewayIdentityFilter gatewayIdentityFilter;
+    @Autowired InternalAuditRecordsController internalAuditRecordsController;
+    @Autowired InternalSecretFilter internalSecretFilter;
     @Autowired JdbcTemplate jdbc;
     @Autowired com.agricontract.audit.application.usecase.ReadAuditTrailUseCase trails;
 
     static JdbcTemplate root() {
         return new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword()));
+    }
+
+    @Test
+    void intactChainEnqueuesOnlyADigestForSoftwareBuyers() throws Exception {
+        root().update("DELETE FROM event_outbox");
+        signedContractWithEvents();
+        String head = jdbc.queryForObject("SELECT record_hash FROM audit_record ORDER BY global_seq DESC LIMIT 1",
+                String.class);
+
+        verifyChainJob.verify();
+
+        JsonNode command = onlyAuditCommand("notification.audit_digest_requested");
+        assertThat(command.at("/payload/recordHash").asText()).isEqualTo(head);
+        assertThat(command.at("/payload/recipients")).isEqualTo(JSON.readTree("""
+                [{"userId":null,"email":"buyer1@example.com","role":"SOFTWARE_BUYER"},
+                 {"userId":null,"email":"buyer2@example.com","role":"SOFTWARE_BUYER"}]
+                """));
+    }
+
+    @Test
+    void tamperedChainEnqueuesOnlyOneAlertForAdminAndAllSoftwareBuyers() throws Exception {
+        root().update("DELETE FROM event_outbox");
+        String contractId = (String) signedContractWithEvents().get("contractId");
+        String target = jdbc.queryForObject("SELECT record_id FROM audit_record WHERE subject_id = ?"
+                + " ORDER BY global_seq LIMIT 1", String.class, contractId);
+        String original = jdbc.queryForObject("SELECT content FROM audit_record WHERE record_id = ?", String.class,
+                target);
+        root().update("UPDATE audit_record SET content = JSON_SET(content, '$.testValue', 'tampered')"
+                + " WHERE record_id = ?", target);
+        try {
+            verifyChainJob.verify();
+
+            JsonNode command = onlyAuditCommand("notification.audit_failure_requested");
+            assertThat(command.at("/payload/failureSummary/recordId").asText()).isEqualTo(target);
+            assertThat(command.at("/payload/failureSummary/reason").asText()).isEqualTo("HASH_MISMATCH");
+            assertThat(command.at("/payload/recipients")).isEqualTo(JSON.readTree("""
+                    [{"userId":null,"email":"admin@example.com","role":"ADMIN"},
+                     {"userId":null,"email":"buyer1@example.com","role":"SOFTWARE_BUYER"},
+                     {"userId":null,"email":"buyer2@example.com","role":"SOFTWARE_BUYER"}]
+                    """));
+        } finally {
+            root().update("UPDATE audit_record SET content = ? WHERE record_id = ?", original, target);
+        }
+    }
+
+    private JsonNode onlyAuditCommand(String eventType) throws Exception {
+        List<String> envelopes = jdbc.queryForList("SELECT envelope FROM event_outbox", String.class);
+        assertThat(envelopes).hasSize(1);
+        JsonNode command = JSON.readTree(envelopes.getFirst());
+        assertThat(command.path("eventType").asText()).isEqualTo(eventType);
+        FrozenSchemas.assertNotification(command);
+        return command;
+    }
+
+    @Test
+    void verifierKeyIsRequiredAndReturnsTheContractsLatestHash() throws Exception {
+        String contractId = UUID.randomUUID().toString();
+        ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.seller_weighed", Map.of("contractId", contractId));
+        String headEvent = ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.buyer_received",
+                Map.of("contractId", contractId));
+        ingestTestRecord(UUID.randomUUID().toString(), "MILESTONE_EVENT", "milestone.seller_weighed", Map.of("test", "decoy"));
+        String expected = jdbc.queryForObject("SELECT record_hash FROM audit_record WHERE source_event_id = ?",
+                String.class, headEvent);
+
+        var mvc = MockMvcBuilders.standaloneSetup(hashController).setControllerAdvice(new AuditExceptionHandler())
+                .addFilters(gatewayIdentityFilter).build();
+        var path = "/api/v1/security/audit-hash";
+        mvc.perform(get(path).param("contractId", contractId).header("X-Gateway-Secret", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mvc.perform(get(path).param("contractId", contractId).header("X-Api-Key", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        var response = mvc.perform(get(path).param("contractId", contractId).header("X-Api-Key", "test-only-verifier-key"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.contractId").value(contractId))
+                .andExpect(jsonPath("$.recordHash").value(expected)).andReturn().getResponse();
+        FrozenSchemas.assertApiSchema("AuditHashResponse", JSON.readTree(response.getContentAsString()));
+        mvc.perform(get(path).param("contractId", UUID.randomUUID().toString())
+                        .header("X-Api-Key", "test-only-verifier-key"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("AUDIT_TRAIL_NOT_FOUND"));
+    }
+
+    @Test
+    void internalRecordsRequireServiceSecretAndProjectOnlyTheMatchingRecords() throws Exception {
+        String contractId = UUID.randomUUID().toString();
+        String milestoneId = UUID.randomUUID().toString();
+        String decisionId = UUID.randomUUID().toString();
+        ingestTestRecord(contractId, "CONTRACT_SIGNED", "contract.signed", Map.of("contractId", contractId));
+        String settlement = ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.settled",
+                Map.of("contractId", contractId, "milestoneId", milestoneId, "lockedAmount", "150.00",
+                        "actualAmount", "100.00"));
+        String penalty = ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.cancelled_with_penalty",
+                Map.of("contractId", contractId, "milestoneId", milestoneId, "remedyDecisionId", decisionId,
+                        "penaltyAmount", "25.00"));
+        ingestTestRecord(UUID.randomUUID().toString(), "MILESTONE_EVENT", "milestone.seller_weighed",
+                Map.of("milestoneId", milestoneId));
+
+        var mvc = MockMvcBuilders.standaloneSetup(internalAuditRecordsController)
+                .setControllerAdvice(new AuditExceptionHandler()).addFilters(gatewayIdentityFilter, internalSecretFilter)
+                .build();
+        String path = "/internal/v1/audit/records";
+        mvc.perform(get(path).param("contractId", contractId).header("X-Gateway-Secret", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mvc.perform(get(path).param("contractId", contractId).header("X-Internal-Secret", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized());
+
+        var response = mvc.perform(get(path).param("contractId", contractId).param("sourceType", "MILESTONE_EVENT")
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].sourceEventId").value(settlement))
+                .andExpect(jsonPath("$[0].content.settledAmount").value("100.00"))
+                .andExpect(jsonPath("$[0].content.releaseLegs[0].amount").value("100.00"))
+                .andExpect(jsonPath("$[0].content.refundLegs[0].amount").value("50.00"))
+                .andExpect(jsonPath("$[1].sourceEventId").value(penalty))
+                .andExpect(jsonPath("$[1].content.seizedAmount").value("25.00"))
+                .andExpect(jsonPath("$[1].content.releaseLegs[0].remedyDecisionId").value(decisionId))
+                .andReturn().getResponse();
+        JsonNode records = JSON.readTree(response.getContentAsString());
+        FrozenSchemas.assertApiSchema("AuditRecordList", records);
+        Instant firstCreated = Instant.parse(records.get(0).path("createdAt").asText());
+        String from = firstCreated.minusSeconds(1).toString();
+        mvc.perform(get(path).param("contractId", contractId).param("sourceType", "MILESTONE_EVENT")
+                        .param("from", from).param("to", firstCreated.toString())
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(path).param("contractId", contractId).param("from", from)
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private String ingestTestRecord(String contractId, String sourceType, String eventType, Map<String, Object> content) {
+        String eventId = UUID.randomUUID().toString();
+        ingest.execute(new AuditIngestCommand(SubjectType.CONTRACT, contractId, sourceType, eventType, eventId,
+                null, null, null, Instant.now(), content));
+        return eventId;
     }
 
     // ---- D97: the evidence log ----

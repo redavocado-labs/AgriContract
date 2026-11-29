@@ -256,10 +256,12 @@ services:
       - "3314:3306"
     volumes:
       - bank_db_data:/var/lib/mysql
+      # MySQL skips subdirectories during init. The grants job reads this same file after Flyway.
+      - ./bank-service/ops/grants.sql:/docker-entrypoint-initdb.d/bank/grants.sql:ro
     networks:
       - agricontract-net
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      test: [ "CMD", "mysqladmin", "ping", "--protocol=TCP", "-h", "127.0.0.1" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -613,6 +615,38 @@ services:
       retries: 5
       start_period: 120s
 
+  bank-db-migrate:
+    # Match the Flyway version managed by Spring Boot for bank-service.
+    image: flyway/flyway:10.10.0
+    command: ["migrate"]
+    environment:
+      FLYWAY_URL: jdbc:mysql://bank-db:3306/bank_db?allowPublicKeyRetrieval=true
+      FLYWAY_USER: ${DB_USERNAME:-root}
+      FLYWAY_PASSWORD: ${DB_PASSWORD:-password}
+      FLYWAY_CLEAN_DISABLED: "true"
+    volumes:
+      - ./bank-service/src/main/resources/db/migration:/flyway/sql:ro
+    depends_on:
+      bank-db:
+        condition: service_healthy
+    networks:
+      - agricontract-net
+
+  bank-db-grants:
+    image: mysql:8.0
+    entrypoint: ["bash", "/opt/bank/provision-runtime.sh"]
+    environment:
+      MYSQL_HOST: bank-db
+      MYSQL_PWD: ${DB_ROOT_PASSWORD:-password}
+      BANK_RUNTIME_DB_PASSWORD: ${BANK_RUNTIME_DB_PASSWORD:?BANK_RUNTIME_DB_PASSWORD must be set in .env}
+    volumes:
+      - ./bank-service/ops:/opt/bank:ro
+    depends_on:
+      bank-db-migrate:
+        condition: service_completed_successfully
+    networks:
+      - agricontract-net
+
   bank-service:
     build:
       context: .
@@ -620,19 +654,24 @@ services:
     container_name: bank-service
     environment:
       BANK_DB_URL: jdbc:mysql://bank-db:3306/bank_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
-      # Dev only: one root account for Flyway and runtime. Production uses a migration account
-      # and bank_runtime with the append-only grants of bank-service/ops/grants.sql.
-      BANK_DB_USERNAME: ${DB_USERNAME:-root}
-      BANK_DB_PASSWORD: ${DB_PASSWORD:-password}
-      BANK_MIGRATION_USERNAME: ${DB_USERNAME:-root}
-      BANK_MIGRATION_PASSWORD: ${DB_PASSWORD:-password}
+      # The migration job uses the privileged account. The app gets the restricted login only.
+      SPRING_FLYWAY_ENABLED: "false"
+      BANK_DB_USERNAME: bank_runtime
+      BANK_DB_PASSWORD: ${BANK_RUNTIME_DB_PASSWORD:?BANK_RUNTIME_DB_PASSWORD must be set in .env}
+      EXTERNAL_VERIFIER_PUBLIC_KEY: ${EXTERNAL_VERIFIER_PUBLIC_KEY:-}
+      EXTERNAL_VERIFIER_ORG_ID: ${EXTERNAL_VERIFIER_ORG_ID:-}
+      EXTERNAL_VERIFIER_CONTACT_EMAIL: ${EXTERNAL_VERIFIER_CONTACT_EMAIL:-}
+      EXTERNAL_VERIFIER_ADMIN_EMAIL: ${EXTERNAL_VERIFIER_ADMIN_EMAIL:-}
       SERVICE_INTERNAL_SECRET: ${SERVICE_INTERNAL_SECRET:?SERVICE_INTERNAL_SECRET must be set in .env}
+      AUDIT_SERVICE_URL: ${AUDIT_SERVICE_URL:-http://audit-service:8092}
+      BANK_RECONCILIATION_ADMIN_EMAILS: ${BANK_RECONCILIATION_ADMIN_EMAILS:-}
+      BANK_RECONCILIATION_CRON: "${BANK_RECONCILIATION_CRON:-0 0 5 * * *}"
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-guest}
     depends_on:
-      bank-db:
-        condition: service_healthy
+      bank-db-grants:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     networks:
@@ -655,6 +694,11 @@ services:
       RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-guest}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
+      SERVICE_INTERNAL_SECRET: ${SERVICE_INTERNAL_SECRET:?SERVICE_INTERNAL_SECRET must be set in .env}
+      AUDIT_EXTERNAL_VERIFIER_API_KEY: ${AUDIT_EXTERNAL_VERIFIER_API_KEY:?AUDIT_EXTERNAL_VERIFIER_API_KEY must be set in .env}
+      AUDIT_VERIFY_CRON: ${AUDIT_VERIFY_CRON:-0 0 2 * * SUN}
+      AUDIT_VERIFY_ADMIN_EMAILS: ${AUDIT_VERIFY_ADMIN_EMAILS:?AUDIT_VERIFY_ADMIN_EMAILS must be set in .env}
+      AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS: ${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS:?AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS must be set in .env}
     depends_on:
       audit-db:
         condition: service_healthy

@@ -1,5 +1,10 @@
 import { NonRetryableError } from '@agricontract/eventing';
 import {
+  PLOT_LABEL,
+  PLOT_SELLER_EMAIL,
+  plotEvidenceBody,
+  plotEvidenceCommand,
+  plotEvidencePayload,
   activationFailedBody,
   activationFailedCommand,
   activationFailedPayload,
@@ -125,6 +130,8 @@ import {
   parseReconciliationMismatchRequested,
   VERIFIER_KEY_ANCHOR_FIELDS,
   parseVerifierKeyAnchorRequested,
+  PLOT_EVIDENCE_FIELDS,
+  parsePlotEvidenceRequested,
 } from './notification-command.parsers';
 
 /** Delivers a message built from `overrides` on the envelope. */
@@ -162,6 +169,15 @@ describe('parseContractAnchorRequested', () => {
     ];
 
     expect(parsePayload({ recipients }).recipients).toEqual(recipients);
+  });
+
+  it.each([
+    '2028-02-29T09:30:00Z',
+    '2000-02-29T09:30:00.123456Z',
+    '2026-12-31T23:59:59+07:00',
+    '2026-01-01T00:00:00-23:59',
+  ])('accepts the real instant %s as it is sent', (signedAt) => {
+    expect(parsePayload({ signedAt }).signedAt).toBe(signedAt);
   });
 
   describe('rejects, without retrying, a message that', () => {
@@ -211,6 +227,29 @@ describe('parseContractAnchorRequested', () => {
       ['signedAt', { signedAt: 'yesterday' }],
     ])('has a bad %s', (_field, overrides) => {
       expect(() => parsePayload(overrides)).toThrow(NonRetryableError);
+    });
+
+    /*
+     * Every date-time field goes through the same check: the RFC 3339 shape
+     * is not enough, since `Date` rolls February 30 over into March 2.
+     */
+    it.each([
+      ['February 30', '2026-02-30T09:30:00Z'],
+      ['February 29 of a common year', '2026-02-29T09:30:00Z'],
+      ['February 29 of 2100, not a leap year', '2100-02-29T09:30:00Z'],
+      ['April 31', '2026-04-31T09:30:00Z'],
+      ['day 0', '2026-11-00T09:30:00Z'],
+      ['month 0', '2026-00-08T09:30:00Z'],
+      ['month 13', '2026-13-08T09:30:00Z'],
+      ['hour 24', '2026-11-08T24:00:00Z'],
+      ['minute 60', '2026-11-08T09:60:00Z'],
+      ['second 60', '2026-11-08T23:59:60Z'],
+      ['offset hour 24', '2026-11-08T09:30:00+24:00'],
+      ['offset minute 60', '2026-11-08T09:30:00+07:60'],
+    ])('has an impossible signedAt (%s)', (_case, signedAt) => {
+      expect(message(() => parsePayload({ signedAt }))).toContain(
+        'field "signedAt" must be an RFC 3339 date-time',
+      );
     });
 
     it('adds a payload property the command does not declare', () => {
@@ -2104,5 +2143,132 @@ describe('parseVerifierKeyAnchorRequested', () => {
         ),
       ),
     ).toContain('producer must be "bank-service"');
+  });
+});
+
+describe('parsePlotEvidenceRequested', () => {
+  const parsePlot = (
+    payload: Record<string, unknown> = plotEvidencePayload(),
+  ) => parsePlotEvidenceRequested(plotEvidenceBody({ payload }));
+
+  it('reads the envelope eventId and every payload field', () => {
+    expect(parsePlot()).toEqual(plotEvidenceCommand());
+  });
+
+  it.each([
+    ['each reason alone: OVERLAP', { reasons: ['OVERLAP'] }],
+    ['each reason alone: DUPLICATE', { reasons: ['DUPLICATE'] }],
+    ['each reason alone: FOREST_RISK', { reasons: ['FOREST_RISK'] }],
+    [
+      'each reason alone: PROVINCE_MISMATCH',
+      { reasons: ['PROVINCE_MISMATCH'] },
+    ],
+    [
+      'PROVINCE_MISMATCH with the other reasons',
+      { reasons: ['DUPLICATE', 'FOREST_RISK', 'OVERLAP', 'PROVINCE_MISMATCH'] },
+    ],
+    ['a reason twice', { reasons: ['OVERLAP', 'OVERLAP'] }],
+    ['a one-character note', { operatorNote: 'x' }],
+    ['a 1000-character note', { operatorNote: 'n'.repeat(1000) }],
+    // JSON Schema counts code points: these 1000 are 2000 UTF-16 units.
+    [
+      '1000 characters outside the BMP',
+      { operatorNote: '\u{1F33F}'.repeat(1000) },
+    ],
+    ['an instant with an offset', { requestedAt: '2026-11-29T10:00:00+07:00' }],
+  ])('accepts %s, as the contract does', (_case, patch) => {
+    expect(parsePlot(plotEvidencePayload(patch))).toMatchObject(patch);
+  });
+
+  it.each([
+    ['reasons', [], 'field "reasons" must hold at least one value'],
+    [
+      'reasons',
+      ['YIELD'],
+      'reasons[0] must be one of OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH',
+    ],
+    ['reasons', 'OVERLAP', 'field "reasons" must be an array'],
+    [
+      'operatorNote',
+      '',
+      'field "operatorNote" must be 1 to 1000 characters, got 0',
+    ],
+    [
+      'operatorNote',
+      'n'.repeat(1001),
+      'field "operatorNote" must be 1 to 1000 characters, got 1001',
+    ],
+    ['operatorNote', null, 'field "operatorNote" must be a string, got null'],
+    ['householdLabel', '', 'field "householdLabel" must be a non-empty string'],
+    ['householdLabel', 7, 'field "householdLabel" must be a non-empty string'],
+    ['recipientEmail', 'seller.plot.test', 'must be an email address'],
+    ['userId', 'user-1', 'field "userId" must be a UUID'],
+    ['registryEntryId', 'plot-1', 'field "registryEntryId" must be a UUID'],
+    ['requestedAt', '2026-11-29', 'RFC 3339'],
+    [
+      'requestedAt',
+      '2026-02-30T10:00:00Z',
+      'field "requestedAt" must be an RFC 3339 date-time',
+    ],
+    [
+      'requestedAt',
+      '2026-11-29T24:00:00+07:00',
+      'field "requestedAt" must be an RFC 3339 date-time',
+    ],
+    ['recipients', [], 'unknown payload property "recipients"'],
+  ])(
+    'rejects %s = %p as an invalid payload, without retrying',
+    (field, value, reason) => {
+      const text = message(() =>
+        parsePlot(plotEvidencePayload({ [field]: value })),
+      );
+
+      expect(text).toContain('Malformed notification.plot_evidence_requested');
+      expect(text).toContain(reason);
+    },
+  );
+
+  it.each(PLOT_EVIDENCE_FIELDS)('rejects a missing %s', (field) => {
+    const payload = plotEvidencePayload();
+    delete payload[field];
+
+    expect(message(() => parsePlot(payload))).toContain(`"${field}"`);
+  });
+
+  it('never quotes the note, the label or the address it rejects', () => {
+    const note = 'secret words '.repeat(80);
+    const text = [
+      message(() => parsePlot(plotEvidencePayload({ operatorNote: note }))),
+      message(() =>
+        parsePlot(
+          plotEvidencePayload({ householdLabel: PLOT_LABEL, reasons: [] }),
+        ),
+      ),
+      message(() =>
+        parsePlot(
+          plotEvidencePayload({ recipientEmail: `${PLOT_SELLER_EMAIL} ` }),
+        ),
+      ),
+    ].join('\n');
+
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain(PLOT_LABEL);
+    expect(text).not.toContain(PLOT_SELLER_EMAIL);
+  });
+
+  it('rejects the command from another producer', () => {
+    expect(
+      message(() =>
+        parsePlotEvidenceRequested(
+          plotEvidenceBody({ producer: 'contract-service' }),
+        ),
+      ),
+    ).toContain('producer must be "product-service"');
+  });
+
+  it('rejects the KYC-result command, whose eventType is not this queue’s', () => {
+    expect(message(() => parsePlotEvidenceRequested(kycBody()))).toContain(
+      "is not this queue's command",
+    );
   });
 });

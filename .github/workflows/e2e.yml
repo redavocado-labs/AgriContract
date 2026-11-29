@@ -60,6 +60,7 @@ jobs:
           DB_ROOT_PASSWORD=password
           DB_USERNAME=root
           DB_PASSWORD=password
+          BANK_RUNTIME_DB_PASSWORD=$(secret)
           KEYCLOAK_ADMIN=admin
           KEYCLOAK_ADMIN_PASSWORD=$(secret)
           KEYCLOAK_JWK_URI=http://keycloak:8080/realms/agricontract/protocol/openid-connect/certs
@@ -69,13 +70,23 @@ jobs:
           RABBITMQ_DEFAULT_PASS=guest
           GATEWAY_INTERNAL_SECRET=$(secret)
           SERVICE_INTERNAL_SECRET=$(secret)
+          AUDIT_EXTERNAL_VERIFIER_API_KEY=$(secret)
+          AUDIT_VERIFY_ADMIN_EMAILS=audit-admin@agricontract.test
+          AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS=software-buyer@agricontract.test
           OTP_PEPPER=$(secret)
           EMAIL_VERIFICATION_PEPPER=$(secret)
           INTAKE_IMAP_USERNAME=intake
           INTAKE_IMAP_PASSWORD=$(secret)
           MAIL_HOST=mailhog
           MAIL_PORT=1025
+          EXTERNAL_VERIFIER_PUBLIC_KEY=
+          EXTERNAL_VERIFIER_ORG_ID=
+          EXTERNAL_VERIFIER_CONTACT_EMAIL=
+          EXTERNAL_VERIFIER_ADMIN_EMAIL=
           OPERATOR_EMAIL=operator@agricontract.test
+          AUDIT_SERVICE_URL=http://audit-service:8092
+          BANK_RECONCILIATION_ADMIN_EMAILS=admin@example.com
+          BANK_RECONCILIATION_CRON=-
           INSPECTION_FILE_DOWNLOAD_ENABLED=true
           EOF
 

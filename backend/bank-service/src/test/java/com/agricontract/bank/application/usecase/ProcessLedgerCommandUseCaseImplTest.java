@@ -1,5 +1,6 @@
 package com.agricontract.bank.application.usecase;
 
+import com.agricontract.bank.application.port.SystemLockStore;
 import com.agricontract.bank.application.port.TransactionRunner;
 import com.agricontract.bank.application.dto.LedgerCommand;
 import com.agricontract.bank.application.port.LedgerResultPublisher;
@@ -7,6 +8,7 @@ import com.agricontract.bank.domain.exception.DuplicateLedgerEntryException;
 import com.agricontract.bank.domain.model.EntryType;
 import com.agricontract.bank.domain.model.FundType;
 import com.agricontract.bank.domain.model.LedgerEntry;
+import com.agricontract.bank.domain.model.NegativeLedgerPool;
 import com.agricontract.bank.domain.model.Money;
 import com.agricontract.bank.domain.repository.LedgerEntryRepository;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class ProcessLedgerCommandUseCaseImplTest {
 
@@ -31,7 +34,7 @@ class ProcessLedgerCommandUseCaseImplTest {
     private final RecordingResults results = new RecordingResults();
     private final ProcessLedgerCommandUseCaseImpl useCase = new ProcessLedgerCommandUseCaseImpl(ledger, results,
             new DirectTransactionRunner(),
-            Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneOffset.UTC), mock(SystemLockStore.class));
 
     @Test
     void firstRequestRecordsOneEntryAndConfirmsIt() {
@@ -212,6 +215,11 @@ class ProcessLedgerCommandUseCaseImplTest {
         }
 
         @Override
+        public List<NegativeLedgerPool> findNegativePools() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<LedgerEntry> search(com.agricontract.bank.domain.repository.LedgerEntryFilter filter) {
             throw new UnsupportedOperationException();
         }
@@ -234,6 +242,11 @@ class ProcessLedgerCommandUseCaseImplTest {
         @Override
         public void completed(LedgerCommand command, LedgerEntry entry) {
             completed.add(entry.getEntryId());
+        }
+
+        @Override
+        public void largeTransferFlagged(LedgerCommand command, LedgerEntry transfer) {
+            throw new AssertionError("This fixture only applies transfers below the reporting threshold");
         }
 
         @Override

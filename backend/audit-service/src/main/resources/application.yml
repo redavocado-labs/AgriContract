@@ -13,6 +13,8 @@ spring:
     password: ${AUDIT_MIGRATION_PASSWORD}
     clean-disabled: true
   rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME}
@@ -20,14 +22,22 @@ spring:
 agricontract:
   eventing:
     outbox:
-      # audit-service publishes nothing in this scope.
-      enabled: false
+      enabled: true
+      exchange: agricontract.audit
 audit:
+  external-verifier:
+    api-key: ${AUDIT_EXTERNAL_VERIFIER_API_KEY}
+  verify:
+    cron: ${AUDIT_VERIFY_CRON:0 0 2 * * SUN}
+    admin-emails: ${AUDIT_VERIFY_ADMIN_EMAILS}
+    software-buyer-emails: ${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS}
   dlq-monitor:
     interval-ms: 300000
 gateway:
-  # D97: /api/** is reached only through the gateway, which sends this secret with the user identity.
+  # The gateway sends this secret with the user identity on the D97 evidence log routes.
   internal-secret: ${GATEWAY_INTERNAL_SECRET}
+service:
+  internal-secret: ${SERVICE_INTERNAL_SECRET}
 server:
   port: ${SERVER_PORT:8092}
 management:

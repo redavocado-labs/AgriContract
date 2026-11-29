@@ -28,6 +28,8 @@ import {
   MILESTONE_STATUS_TYPES,
   QUALITY_DISPOSITIONS,
   PARTY_ROLES,
+  PLOT_EVIDENCE_NOTE_MAX_LENGTH,
+  PLOT_EVIDENCE_REASONS,
   RECIPIENT_ROLES,
   REMEDY_TYPES,
   TERMINATION_REQUESTERS,
@@ -55,6 +57,7 @@ import {
   type BreachNoticeRequestedCommand,
   type RemedyFinalizedRequestedCommand,
   type NotificationRecipient,
+  type PlotEvidenceRequestedCommand,
   type RecipientRole,
   type UserKycResultRequestedCommand,
   type UserLockChangedRequestedCommand,
@@ -110,7 +113,38 @@ const REMEDY_LEG_FIELDS = [
 
 /** RFC 3339, the shape every producer's Instant serialises to. */
 const DATE_TIME =
-  /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-](\d{2}):(\d{2}))$/;
+
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/**
+ * An RFC 3339 date-time that names a real instant. The shape alone lets
+ * February 30 or hour 25 through, and `Date` would then roll it over into
+ * another day. Second 60 is refused too: no producer's Instant writes a leap
+ * second, and `Date` cannot read one.
+ */
+function isDateTime(value: string): boolean {
+  const match = DATE_TIME.exec(value);
+  if (match === null) return false;
+  const [year, month, day, hour, minute, second] = match
+    .slice(1, 7)
+    .map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const lastDay = month === 2 && !leap ? 28 : DAYS_IN_MONTH[month - 1];
+  const offsetHour = match[7] === undefined ? 0 : Number(match[7]);
+  const offsetMinute = match[8] === undefined ? 0 : Number(match[8]);
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= lastDay &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    offsetHour <= 23 &&
+    offsetMinute <= 59
+  );
+}
 
 /**
  * An address the contract's `format: email` can accept. Deliberately not
@@ -165,7 +199,7 @@ class CommandReader {
 
   dateTime(field: string): string {
     const value = this.string(field);
-    if (!DATE_TIME.test(value)) {
+    if (!isDateTime(value)) {
       throw this.error(`field "${field}" must be an RFC 3339 date-time`);
     }
     return value;
@@ -275,6 +309,18 @@ class CommandReader {
       }
     });
     return (value as unknown[]).slice() as T[];
+  }
+
+  /** An enumArray with `minItems: 1`. */
+  nonEmptyEnumArray<T extends string>(
+    field: string,
+    values: readonly T[],
+  ): T[] {
+    const items = this.enumArray(field, values);
+    if (items.length === 0) {
+      throw this.error(`field "${field}" must hold at least one value`);
+    }
+    return items;
   }
 
   /** A UUID or null; the property itself is required (absent is not null). */
@@ -1160,6 +1206,50 @@ export function parseUserKycResultRequested(
     result: payload.enumValue('result', KYC_RESULTS),
     reason: payload.optionalText('reason'),
     decidedAt: payload.dateTime('decidedAt'),
+  };
+}
+
+export const PLOT_EVIDENCE_REQUESTED = 'notification.plot_evidence_requested';
+
+/** Payload properties of `plotEvidenceRequested`, all required. */
+export const PLOT_EVIDENCE_FIELDS = [
+  'registryEntryId',
+  'householdLabel',
+  'userId',
+  'recipientEmail',
+  'reasons',
+  'operatorNote',
+  'requestedAt',
+] as const;
+
+/**
+ * product-service's command (D104): one seller, one address, no
+ * `payload.recipients`. `operatorNote` is the Operator's free text, 1 to 1000
+ * characters, and `householdLabel` the seller's: an error names a field or a
+ * length, never their words.
+ */
+export function parsePlotEvidenceRequested(
+  body: Buffer,
+): PlotEvidenceRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    PLOT_EVIDENCE_REQUESTED,
+    'product-service',
+  );
+  payload.only(PLOT_EVIDENCE_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    registryEntryId: payload.uuid('registryEntryId'),
+    householdLabel: payload.nonEmptyText('householdLabel'),
+    userId: payload.uuid('userId'),
+    recipientEmail: payload.email('recipientEmail'),
+    reasons: payload.nonEmptyEnumArray('reasons', PLOT_EVIDENCE_REASONS),
+    operatorNote: payload.boundedText(
+      'operatorNote',
+      PLOT_EVIDENCE_NOTE_MAX_LENGTH,
+    ),
+    requestedAt: payload.dateTime('requestedAt'),
   };
 }
 

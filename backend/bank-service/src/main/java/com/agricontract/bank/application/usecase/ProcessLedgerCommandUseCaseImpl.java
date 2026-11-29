@@ -2,6 +2,7 @@ package com.agricontract.bank.application.usecase;
 
 import com.agricontract.bank.application.dto.LedgerCommand;
 import com.agricontract.bank.application.port.LedgerResultPublisher;
+import com.agricontract.bank.application.port.SystemLockStore;
 import com.agricontract.bank.application.port.TransactionRunner;
 import com.agricontract.bank.domain.exception.DuplicateLedgerEntryException;
 import com.agricontract.bank.domain.exception.InvalidLedgerEntryException;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,24 +29,55 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ProcessLedgerCommandUseCaseImpl implements ProcessLedgerCommandUseCase {
 
+    // Circular 27/2025/TT-NHNN, Article 9: domestic electronic transfers in VND.
+    private static final BigDecimal LARGE_TRANSFER_THRESHOLD = new BigDecimal("500000000.00");
+
     private final LedgerEntryRepository ledger;
     private final LedgerResultPublisher results;
     private final TransactionRunner transactions;
     private final Clock clock;
+    private final SystemLockStore locks;
 
     @Override
     public void execute(LedgerCommand command) {
+        try {
+            LedgerEntry entry = transactions.inTransaction(() -> process(command));
+            if (entry != null) {
+                log.info("event=bank_entry_recorded sourceEventId={} contractId={} entryType={} ledgerEntryId={}",
+                        command.sourceEventId(), command.contractId(), command.entryType(), entry.getEntryId());
+            }
+        } catch (DuplicateLedgerEntryException e) {
+            // A concurrent delivery committed first. Read its entry after rolling back the old snapshot.
+            var bySource = ledger.findBySourceEventId(command.sourceEventId());
+            if (bySource.isPresent()) {
+                transactions.inTransaction(() -> replay(command, bySource.get()));
+                return;
+            }
+            var byLeg = command.remedyLegId() == null ? Optional.<LedgerEntry>empty()
+                    : ledger.findByRemedyLegId(command.remedyLegId());
+            legAlreadyApplied(command, byLeg.orElseThrow(() -> e));
+        }
+    }
+
+    private LedgerEntry process(LedgerCommand command) {
+        // Acquire the shared lock before the first snapshot read. If a transition just committed,
+        // the replay checks and the gate must both see its preceding ledger writes.
+        locks.lockForLedger();
         var recorded = ledger.findBySourceEventId(command.sourceEventId());
         if (recorded.isPresent()) {
             replay(command, recorded.get());
-            return;
+            return null;
         }
         if (command.remedyLegId() != null) {
             var leg = ledger.findByRemedyLegId(command.remedyLegId());
             if (leg.isPresent()) {
                 legAlreadyApplied(command, leg.get());
-                return;
+                return null;
             }
+        }
+        if (locks.isActive()) {
+            results.failed(command, "SYSTEM_LOCKED");
+            return null;
         }
 
         LedgerEntry entry;
@@ -55,28 +88,17 @@ public class ProcessLedgerCommandUseCaseImpl implements ProcessLedgerCommandUseC
         } catch (InvalidLedgerEntryException e) {
             log.warn("event=bank_command_rejected operation={} sourceEventId={} contractId={} reason={}",
                     command.operation(), command.sourceEventId(), command.contractId(), e.getMessage());
-            transactions.inTransaction(() -> results.failed(command, e.getMessage()));
-            return;
+            results.failed(command, e.getMessage());
+            return null;
         }
 
-        try {
-            transactions.inTransaction(() -> {
-                ledger.append(entry);
-                results.completed(command, entry);
-            });
-            log.info("event=bank_entry_recorded sourceEventId={} contractId={} entryType={} ledgerEntryId={}",
-                    command.sourceEventId(), command.contractId(), command.entryType(), entry.getEntryId());
-        } catch (DuplicateLedgerEntryException e) {
-            // A concurrent delivery committed first; its entry is the answer for this one too.
-            var bySource = ledger.findBySourceEventId(command.sourceEventId());
-            if (bySource.isPresent()) {
-                replay(command, bySource.get());
-                return;
-            }
-            var byLeg = command.remedyLegId() == null ? Optional.<LedgerEntry>empty()
-                    : ledger.findByRemedyLegId(command.remedyLegId());
-            legAlreadyApplied(command, byLeg.orElseThrow(() -> e));
+        ledger.append(entry);
+        results.completed(command, entry);
+        // The mock rail executes one transfer when a new command is applied.
+        if (entry.getAmount().amount().compareTo(LARGE_TRANSFER_THRESHOLD) >= 0) {
+            results.largeTransferFlagged(command, entry);
         }
+        return entry;
     }
 
     // The leg was recorded under another sourceEventId. Answering _failed would say the money did not move when it did,
@@ -96,7 +118,7 @@ public class ProcessLedgerCommandUseCaseImpl implements ProcessLedgerCommandUseC
         }
         log.info("event=bank_command_replayed sourceEventId={} ledgerEntryId={}",
                 command.sourceEventId(), recorded.getEntryId());
-        transactions.inTransaction(() -> results.completed(command, recorded));
+        results.completed(command, recorded);
     }
 
     private static boolean sameCommand(LedgerCommand command, LedgerEntry recorded) {

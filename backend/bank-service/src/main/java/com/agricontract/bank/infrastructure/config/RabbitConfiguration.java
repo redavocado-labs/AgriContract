@@ -35,6 +35,7 @@ import java.util.Map;
 public class RabbitConfiguration {
 
     public static final String ESCROW_EXCHANGE = "agricontract.escrow";
+    public static final String ANALYTICS_EXCHANGE = "agricontract.analytics";
     public static final String BANK_EXCHANGE = "agricontract.bank";
     public static final String DLX = "agricontract.bank.dlx";
     public static final String LOCK_REQUEST_KEY = "bank.lock_requested";
@@ -46,29 +47,34 @@ public class RabbitConfiguration {
     public static final String REFUND_REQUEST_QUEUE = "bank-svc." + REFUND_REQUEST_KEY;
     public static final String SEIZE_REQUEST_KEY = "bank.seize_requested";
     public static final String SEIZE_REQUEST_QUEUE = "bank-svc." + SEIZE_REQUEST_KEY;
+    public static final String STRUCTURING_PATTERN_KEY = "analytics.structuring_pattern_detected";
+    public static final String STRUCTURING_PATTERN_QUEUE = "bank-svc." + STRUCTURING_PATTERN_KEY;
+    public static final String STRUCTURING_PATTERN_DLQ = STRUCTURING_PATTERN_QUEUE + ".dlq";
     public static final List<String> DLQS = List.of(LOCK_REQUEST_DLQ, RELEASE_REQUEST_QUEUE + ".dlq",
-            REFUND_REQUEST_QUEUE + ".dlq", SEIZE_REQUEST_QUEUE + ".dlq");
+            REFUND_REQUEST_QUEUE + ".dlq", SEIZE_REQUEST_QUEUE + ".dlq", STRUCTURING_PATTERN_DLQ);
 
     @Bean
     Declarables bankTopology() {
         TopicExchange escrow = new TopicExchange(ESCROW_EXCHANGE, true, false);
+        TopicExchange analytics = new TopicExchange(ANALYTICS_EXCHANGE, true, false);
         TopicExchange bank = new TopicExchange(BANK_EXCHANGE, true, false);
         DirectExchange dlx = new DirectExchange(DLX, true, false);
-        List<Declarable> declarables = new ArrayList<>(List.of(escrow, bank, dlx));
+        List<Declarable> declarables = new ArrayList<>(List.of(escrow, analytics, bank, dlx));
         commandQueue(declarables, LOCK_REQUEST_QUEUE, LOCK_REQUEST_KEY, escrow, dlx);
         commandQueue(declarables, RELEASE_REQUEST_QUEUE, RELEASE_REQUEST_KEY, escrow, dlx);
         commandQueue(declarables, REFUND_REQUEST_QUEUE, REFUND_REQUEST_KEY, escrow, dlx);
         commandQueue(declarables, SEIZE_REQUEST_QUEUE, SEIZE_REQUEST_KEY, escrow, dlx);
+        commandQueue(declarables, STRUCTURING_PATTERN_QUEUE, STRUCTURING_PATTERN_KEY, analytics, dlx);
         return new Declarables(declarables);
     }
 
     private static void commandQueue(List<Declarable> declarables, String queueName, String routingKey,
-                                     TopicExchange escrow, DirectExchange dlx) {
+                                     TopicExchange source, DirectExchange dlx) {
         Queue queue = QueueBuilder.durable(queueName).deadLetterExchange(DLX).build();
         Queue dlq = QueueBuilder.durable(queueName + ".dlq").build();
         declarables.add(queue);
         declarables.add(dlq);
-        declarables.add(BindingBuilder.bind(queue).to(escrow).with(routingKey));
+        declarables.add(BindingBuilder.bind(queue).to(source).with(routingKey));
         // Dead-lettered messages keep their original routing key.
         declarables.add(BindingBuilder.bind(dlq).to(dlx).with(routingKey));
     }

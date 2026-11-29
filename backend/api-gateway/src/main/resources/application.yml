@@ -97,6 +97,17 @@ spring:
           metadata:
             request-body-limit-bytes: 5242880
 
+        # #766 (D113): updatePlot takes a one-placemark KML under the same 5 MiB cap (PlotController.MAX_KML_BYTES).
+        # Its own route, so POST /api/v1/plots/* and PATCH /api/v1/plots keep the 1 MiB default.
+        - id: product-plot-kml-update
+          uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+          order: 0
+          predicates:
+            - Path=/api/v1/plots/*
+            - Method=PATCH
+          metadata:
+            request-body-limit-bytes: 5242880
+
         # #746: an inspection report file is a raw body of up to 10 MiB, streamed through inspection-service to
         # file-service storeOnBehalfOf like the milestone evidence above.
         - id: inspection-report-file-upload

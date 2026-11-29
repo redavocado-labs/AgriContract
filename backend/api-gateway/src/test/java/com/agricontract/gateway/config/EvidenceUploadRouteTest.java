@@ -16,7 +16,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * The routes of application.yml (D71, #746): POST .../milestones/{mid}/evidence and inspection report files lift the
- * body cap to 10 MiB, the KML plot import to 5 MiB; every other route keeps the 1 MiB default.
+ * body cap to 10 MiB, the KML plot import and the plot update to 5 MiB; every other route keeps the 1 MiB default.
  */
 @SpringBootTest
 class EvidenceUploadRouteTest {
@@ -42,7 +42,7 @@ class EvidenceUploadRouteTest {
                         .containsKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA))
                 .map(Route::getId).collectList().block())
                 .containsExactlyInAnyOrder("contract-milestone-evidence-upload", "product-plot-kml-import",
-                        "inspection-report-file-upload");
+                        "product-plot-kml-update", "inspection-report-file-upload");
     }
 
     // #746: the KML plot import gets 5 MiB, the inspection report file upload 10 MiB; their GET siblings keep 1 MiB
@@ -62,6 +62,28 @@ class EvidenceUploadRouteTest {
         assertThat(match(HttpMethod.POST, "/api/v1/plots/p1/other").getId()).isEqualTo("product-service");
         assertThat(match(HttpMethod.POST, "/api/v1/inspections/c1/milestones/m1/reports").getId())
                 .isEqualTo("inspection-service");
+    }
+
+    // #766 (D113): updatePlot with a KML gets the 5 MiB of the import; only POST /plots and PATCH /plots/{id} do
+    @Test
+    void plotUpdate_gets5MiB_onlyForPatchOfOnePlot() {
+        Route update = match(HttpMethod.PATCH, "/api/v1/plots/p1");
+        assertThat(update.getId()).isEqualTo("product-plot-kml-update");
+        assertThat(update.getUri().getPort()).isEqualTo(8082);
+        assertThat(limit(update)).isEqualTo(5_242_880L);
+        assertThat(limit(match(HttpMethod.POST, "/api/v1/plots"))).isEqualTo(5_242_880L);
+
+        for (Route other : new Route[] {
+                match(HttpMethod.PATCH, "/api/v1/plots"),
+                match(HttpMethod.POST, "/api/v1/plots/p1"),
+                match(HttpMethod.DELETE, "/api/v1/plots/p1"),
+                match(HttpMethod.GET, "/api/v1/plots/p1"),
+                match(HttpMethod.PATCH, "/api/v1/plots/p1/other"),
+                match(HttpMethod.PATCH, "/api/v1/listings/l1")}) {
+            assertThat(other.getId()).isEqualTo("product-service");
+            assertThat(other.getMetadata())
+                    .doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
+        }
     }
 
     private static long limit(Route route) {

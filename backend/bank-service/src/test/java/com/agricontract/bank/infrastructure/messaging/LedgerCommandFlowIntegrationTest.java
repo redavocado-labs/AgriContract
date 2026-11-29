@@ -1,6 +1,8 @@
 package com.agricontract.bank.infrastructure.messaging;
 
+import com.agricontract.bank.BankServiceApplication;
 import com.agricontract.bank.application.dto.LedgerCommand;
+import com.agricontract.bank.application.dto.LedgerOperation;
 import com.agricontract.bank.application.usecase.ProcessLedgerCommandUseCase;
 import com.agricontract.bank.domain.model.EntryType;
 import com.agricontract.bank.domain.model.FundType;
@@ -8,9 +10,13 @@ import com.agricontract.bank.infrastructure.config.RabbitConfiguration;
 import com.agricontract.bank.infrastructure.contract.FrozenSchemas;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Message;
@@ -18,24 +24,46 @@ import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.containers.RabbitMQContainer;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,13 +71,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * The whole service on real MySQL (production migrations and grants) and RabbitMQ: verification matrix 1 and 6,
  * results checked against the frozen bank.lock_* schemas.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest
+@AutoConfigureMockMvc
 class LedgerCommandFlowIntegrationTest {
 
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42")
@@ -58,11 +93,30 @@ class LedgerCommandFlowIntegrationTest {
     static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.13-management");
     static final String RESULTS = "test.bank-lock-results";
     static final ObjectMapper JSON = new ObjectMapper();
+    private static final String SECURITY = "test.bank-security";
+    private static final String LOCK_CHANGED = "bank.security_lock_changed";
+    private static final String KEY_REGISTERED = "bank.verifier_key_registered";
+    private static final String LOCK_NOTICE = "notification.security_lock_changed_requested";
+    private static final String KEY_ANCHOR = "notification.verifier_key_anchor_requested";
+    private static final String ORG_ID = "test-verifier";
+    private static final String VERIFIER_EMAIL = "verifier@example.com";
+    private static final String ADMIN_EMAIL = "admin@example.com";
+    private static final KeyPair VERIFIER_KEY;
+    private static final String FINGERPRINT;
+    private static final String PUBLIC_KEY_PEM;
 
     static {
         MYSQL.start();
         RABBIT.start();
         try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+            generator.initialize(new ECGenParameterSpec("secp256r1"));
+            VERIFIER_KEY = generator.generateKeyPair();
+            byte[] publicKey = VERIFIER_KEY.getPublic().getEncoded();
+            FINGERPRINT = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(publicKey));
+            PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\n" + Base64.getEncoder().encodeToString(publicKey)
+                    + "\n-----END PUBLIC KEY-----";
+            bindSecuritySink();
             // Production order: Flyway as the migration account, then ops/grants.sql for the runtime account.
             Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
                     .locations("classpath:db/migration").load().migrate();
@@ -80,32 +134,67 @@ class LedgerCommandFlowIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        registry.add("spring.datasource.username", () -> "bank_runtime");
-        registry.add("spring.datasource.password", () -> "test-only-runtime-password");
-        registry.add("spring.flyway.user", MYSQL::getUsername);
-        registry.add("spring.flyway.password", MYSQL::getPassword);
-        registry.add("spring.rabbitmq.host", RABBIT::getHost);
-        registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
-        registry.add("spring.rabbitmq.username", RABBIT::getAdminUsername);
-        registry.add("spring.rabbitmq.password", RABBIT::getAdminPassword);
-        registry.add("agricontract.eventing.outbox.poll-interval", () -> "PT0.2S");
-        registry.add("bank.dlq-monitor.enabled", () -> "false");
-        registry.add("service.internal-secret", () -> "test-only-internal-secret");
+        properties().forEach((name, value) -> registry.add(name, () -> value));
+    }
+
+    private static Map<String, Object> properties() {
+        return Map.ofEntries(
+                Map.entry("spring.datasource.url", MYSQL.getJdbcUrl()),
+                Map.entry("spring.datasource.username", "bank_runtime"),
+                Map.entry("spring.datasource.password", "test-only-runtime-password"),
+                Map.entry("spring.flyway.user", MYSQL.getUsername()),
+                Map.entry("spring.flyway.password", MYSQL.getPassword()),
+                Map.entry("spring.rabbitmq.host", RABBIT.getHost()),
+                Map.entry("spring.rabbitmq.port", RABBIT.getAmqpPort()),
+                Map.entry("spring.rabbitmq.username", RABBIT.getAdminUsername()),
+                Map.entry("spring.rabbitmq.password", RABBIT.getAdminPassword()),
+                Map.entry("agricontract.eventing.outbox.poll-interval", "PT0.2S"),
+                Map.entry("bank.dlq-monitor.enabled", "false"),
+                Map.entry("service.internal-secret", "test-only-internal-secret"),
+                Map.entry("bank.external-verifier.genesis-public-key", PUBLIC_KEY_PEM),
+                Map.entry("bank.external-verifier.org-id", ORG_ID),
+                Map.entry("bank.external-verifier.contact-email", VERIFIER_EMAIL),
+                Map.entry("bank.external-verifier.admin-email", ADMIN_EMAIL));
+    }
+
+    private static void bindSecuritySink() {
+        CachingConnectionFactory connection = new CachingConnectionFactory(RABBIT.getHost(), RABBIT.getAmqpPort());
+        connection.setUsername(RABBIT.getAdminUsername());
+        connection.setPassword(RABBIT.getAdminPassword());
+        try {
+            RabbitAdmin admin = new RabbitAdmin(connection);
+            TopicExchange exchange = new TopicExchange(RabbitConfiguration.BANK_EXCHANGE);
+            Queue sink = new Queue(SECURITY);
+            admin.declareExchange(exchange);
+            admin.declareQueue(sink);
+            for (String routingKey : List.of(KEY_REGISTERED, KEY_ANCHOR, LOCK_CHANGED, LOCK_NOTICE)) {
+                admin.declareBinding(BindingBuilder.bind(sink).to(exchange).with(routingKey));
+            }
+        } finally {
+            connection.destroy();
+        }
     }
 
     @Autowired RabbitTemplate rabbit;
     @Autowired AmqpAdmin admin;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MockMvc mvc;
     @Autowired ProcessLedgerCommandUseCase useCase;
     @SpyBean OutboxLedgerResultPublisher publisher;
+    @SpyBean StructuringPatternConsumer structuringConsumer;
 
     @BeforeEach
     void bindResultQueue() {
         Queue results = new Queue(RESULTS, false, false, false);
         admin.declareQueue(results);
-        admin.declareBinding(BindingBuilder.bind(results)
-                .to(new TopicExchange(RabbitConfiguration.BANK_EXCHANGE)).with("bank.#"));
+        TopicExchange exchange = new TopicExchange(RabbitConfiguration.BANK_EXCHANGE);
+        for (LedgerOperation operation : LedgerOperation.values()) {
+            admin.declareBinding(BindingBuilder.bind(results).to(exchange).with(operation.completed()));
+            admin.declareBinding(BindingBuilder.bind(results).to(exchange).with(operation.failed()));
+        }
+        for (String amlEvent : List.of("bank.large_transaction_flagged", "bank.suspicious_report_created")) {
+            admin.declareBinding(BindingBuilder.bind(results).to(exchange).with(amlEvent));
+        }
         admin.purgeQueue(RESULTS, false);
         admin.purgeQueue(RabbitConfiguration.LOCK_REQUEST_DLQ, false);
         admin.purgeQueue(RabbitConfiguration.SEIZE_REQUEST_QUEUE + ".dlq", false);
@@ -134,6 +223,51 @@ class LedgerCommandFlowIntegrationTest {
             assertThat(result.at("/payload/sourceEventId").asText()).isEqualTo(requestId);
             assertThat(result.at("/payload/ledgerEntryId").asText()).isEqualTo(entryId);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"500000000.00, 1", "499999999.99, 0"})
+    void flagsTransfersAtTheThresholdAndCompletesBothAmounts(String amount, int expectedFlags) throws Exception {
+        Map<String, Object> request = transferRequest(amount);
+        send(request);
+
+        List<JsonNode> results = receive(1 + expectedFlags);
+        JsonNode completed = results.stream()
+                .filter(result -> "bank.lock_completed".equals(result.get("eventType").asText()))
+                .findFirst().orElseThrow();
+        FrozenSchemas.assertEvent("bankLockCompleted", completed);
+        List<JsonNode> flags = outboxEvents("bank.large_transaction_flagged", request.get("eventId"));
+        assertThat(flags).hasSize(expectedFlags);
+        if (expectedFlags == 1) {
+            JsonNode flag = flags.getFirst();
+            FrozenSchemas.assertEvent("bankLargeTransactionFlagged", flag);
+            JsonNode payload = flag.get("payload");
+            String entryId = jdbc.queryForObject("SELECT entry_id FROM ledger_entry WHERE source_event_id = ?",
+                    String.class, request.get("eventId"));
+            JsonNode requestPayload = JSON.valueToTree(request.get("payload"));
+            assertThat(payload.get("transferId").asText()).isEqualTo(entryId);
+            assertThat(payload.get("relatedEntryId").asText()).isEqualTo(entryId);
+            assertThat(payload.get("contractId")).isEqualTo(requestPayload.get("contractId"));
+            assertThat(payload.get("userId")).isEqualTo(requestPayload.get("userId"));
+            assertThat(payload.get("transferType")).isEqualTo(requestPayload.get("entryType"));
+            assertThat(payload.get("amount").asText()).isEqualTo(amount);
+            assertThat(payload.get("occurredAt")).isEqualTo(flag.get("occurredAt"));
+        }
+    }
+
+    @Test
+    void repeatedLargeTransferWritesOneEntryAndOneFlag() throws Exception {
+        Map<String, Object> request = transferRequest("500000000.00");
+        send(request);
+        send(request);
+
+        List<JsonNode> results = receive(3);
+        assertThat(results).extracting(result -> result.get("eventType").asText())
+                .containsExactlyInAnyOrder("bank.lock_completed", "bank.large_transaction_flagged",
+                        "bank.lock_completed");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entry WHERE source_event_id = ?",
+                Integer.class, request.get("eventId"))).isEqualTo(1);
+        assertThat(outboxEvents("bank.large_transaction_flagged", request.get("eventId"))).hasSize(1);
     }
 
     @Test
@@ -273,10 +407,390 @@ class LedgerCommandFlowIntegrationTest {
                 Integer.class, eventId)).isZero();
     }
 
+    @Test
+    void structuringPatternCreatesAnAppendOnlyReportAndPublishesItsHash() throws Exception {
+        String auditQueue = "audit-svc.bank.suspicious_report_created";
+        admin.purgeQueue(auditQueue, false);
+        Map<String, Object> event = structuringPattern();
+        FrozenSchemas.assertEvent("analyticsStructuringPatternDetected", JSON.valueToTree(event));
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, event);
+
+        JsonNode published = receive(1).getFirst();
+        FrozenSchemas.assertEvent("bankSuspiciousReportCreated", published);
+        Message auditMessage = rabbit.receive(auditQueue, 5_000);
+        assertThat(auditMessage).isNotNull();
+        assertThat(JSON.readTree(auditMessage.getBody())).isEqualTo(published);
+
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT * FROM suspicious_transaction_report WHERE source_event_id = ?
+                """, event.get("eventId"));
+        JsonNode input = JSON.valueToTree(event.get("payload"));
+        JsonNode output = published.get("payload");
+        assertThat(output.get("buyerId")).isEqualTo(input.get("buyerId"));
+        assertThat(output.get("sellerId")).isEqualTo(input.get("sellerId"));
+        assertThat(output.get("windowEnd")).isEqualTo(input.get("windowEnd"));
+        assertThat(published.get("causationId").asText()).isEqualTo(event.get("eventId"));
+        assertThat(published.get("correlationId").asText()).isEqualTo(event.get("correlationId"));
+        assertThat(published.get("aggregateId").asText()).isEqualTo(row.get("report_id"));
+        assertThat(row).containsEntry("buyer_id", input.get("buyerId").asText())
+                .containsEntry("seller_id", input.get("sellerId").asText())
+                .containsEntry("near_threshold_count", 3L);
+        JsonNode storedIds = JSON.readTree((String) row.get("contract_ids"));
+        assertThat(storedIds).extracting(JsonNode::asText)
+                .containsExactly(input.at("/contractIds/1").asText(), input.at("/contractIds/0").asText());
+        assertThat(utc(row, "window_start")).isEqualTo(input.get("windowStart").asText());
+        assertThat(utc(row, "window_end")).isEqualTo(input.get("windowEnd").asText());
+        assertThat(utc(row, "detected_at")).isEqualTo("2026-11-29T12:00:00.123456Z");
+
+        // Recompute independently with the stored values, not the incoming message or production hash helper.
+        var canonical = new TreeMap<>(Map.of(
+                "reportId", row.get("report_id"),
+                "sourceEventId", row.get("source_event_id"),
+                "buyerId", row.get("buyer_id"),
+                "sellerId", row.get("seller_id"),
+                "contractIds", storedIds,
+                "nearThresholdCount", row.get("near_threshold_count"),
+                "windowStart", utc(row, "window_start"),
+                "windowEnd", utc(row, "window_end"),
+                "detectedAt", utc(row, "detected_at"),
+                "createdAt", utc(row, "created_at")));
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(JSON.writeValueAsBytes(canonical));
+        String expectedHash = HexFormat.of().formatHex(digest);
+        assertThat(row.get("report_hash")).isEqualTo(expectedHash);
+        assertThat(output.get("reportHash").asText()).isEqualTo(expectedHash);
+        assertThat(outboxTypesCausedBy(event.get("eventId"))).containsExactly("bank.suspicious_report_created");
+    }
+
+    @Test
+    void repeatedStructuringEventAndRepeatedPairWindowProduceOneReport() throws Exception {
+        Map<String, Object> original = structuringPattern();
+        Map<String, Object> samePairWindow = new HashMap<>(original);
+        samePairWindow.put("eventId", UUID.randomUUID().toString());
+        // Reuse the source event ID with a different window to exercise the other unique key independently.
+        Map<String, Object> sameSource = new HashMap<>(original);
+        Map<String, Object> differentWindow = structuringPayload(sameSource);
+        differentWindow.put("windowEnd", "2026-11-28T00:00:00Z");
+        sameSource.put("payload", differentWindow);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, original);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, original);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, samePairWindow);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, sameSource);
+
+        assertThat(receive(1).getFirst().get("causationId").asText()).isEqualTo(original.get("eventId"));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                verify(structuringConsumer, times(4)).onStructuringPatternDetected(any(Message.class)));
+        assertThat(rabbit.receive(RESULTS, 1_000)).isNull();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM suspicious_transaction_report WHERE buyer_id = ? AND seller_id = ?
+                """, Integer.class, structuringPayload(original).get("buyerId"),
+                structuringPayload(original).get("sellerId"))).isEqualTo(1);
+        assertThat(outboxTypesCausedBy(original.get("eventId"))).containsExactly("bank.suspicious_report_created");
+        assertThat(outboxTypesCausedBy(samePairWindow.get("eventId"))).isEmpty();
+    }
+
+    @Test
+    void malformedStructuringPayloadGoesStraightToItsDlq() throws Exception {
+        admin.purgeQueue(RabbitConfiguration.STRUCTURING_PATTERN_DLQ, false);
+        Map<String, Object> event = structuringPattern();
+        Map<String, Object> payload = structuringPayload(event);
+        payload.put("nearThresholdCount", "3");
+        event.put("payload", payload);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, event);
+
+        Message dead = rabbit.receive(RabbitConfiguration.STRUCTURING_PATTERN_DLQ, 10_000);
+        assertThat(dead).isNotNull();
+        assertThat(JSON.readTree(dead.getBody()).get("eventId").asText()).isEqualTo(event.get("eventId"));
+        verify(structuringConsumer).onStructuringPatternDetected(any(Message.class));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM suspicious_transaction_report WHERE source_event_id = ?",
+                Integer.class, event.get("eventId"))).isZero();
+        assertThat(outboxTypesCausedBy(event.get("eventId"))).isEmpty();
+    }
+
+    private static Map<String, Object> structuringPattern() {
+        return new HashMap<>(Map.of(
+                "eventId", UUID.randomUUID().toString(),
+                "eventType", RabbitConfiguration.STRUCTURING_PATTERN_KEY,
+                "eventVersion", 1,
+                "occurredAt", "2026-11-29T12:00:00Z",
+                "correlationId", UUID.randomUUID().toString(),
+                "producer", "analytics-service",
+                "aggregateId", UUID.randomUUID().toString(),
+                "payload", Map.of(
+                        "buyerId", UUID.randomUUID().toString(),
+                        "sellerId", UUID.randomUUID().toString(),
+                        "contractIds", List.of("f0000000-0000-4000-8000-000000000001",
+                                "a0000000-0000-4000-8000-000000000001"),
+                        "nearThresholdCount", 3,
+                        "windowStart", "2026-09-01T00:00:00Z",
+                        "windowEnd", "2026-11-29T00:00:00Z",
+                        "detectedAt", "2026-11-29T19:00:00.123456789+07:00")));
+    }
+
+    private static Map<String, Object> structuringPayload(Map<String, Object> event) {
+        @SuppressWarnings("unchecked") Map<String, Object> payload = (Map<String, Object>) event.get("payload");
+        return new HashMap<>(payload);
+    }
+
+    private static String utc(Map<String, Object> row, String column) {
+        return ((LocalDateTime) row.get(column)).toInstant(ZoneOffset.UTC).toString();
+    }
+
+    private List<String> outboxTypesCausedBy(Object causeId) {
+        return jdbc.queryForList("""
+                SELECT event_type FROM event_outbox
+                WHERE JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.causationId')) = ?
+                """, String.class, causeId);
+    }
+
+    private static Map<String, Object> transferRequest(String amount) {
+        Map<String, Object> request = LedgerCommandConsumerTest.validRequest();
+        @SuppressWarnings("unchecked") Map<String, Object> payload = (Map<String, Object>) request.get("payload");
+        payload.put("amount", amount);
+        return request;
+    }
+
+    private List<JsonNode> outboxEvents(String eventType, Object causeId) throws Exception {
+        var events = new ArrayList<JsonNode>();
+        for (String envelope : jdbc.queryForList("""
+                SELECT envelope FROM event_outbox WHERE event_type = ?
+                    AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.causationId')) = ?
+                """, String.class, eventType, causeId)) {
+            events.add(JSON.readTree(envelope));
+        }
+        return events;
+    }
+
+    @ParameterizedTest
+    @EnumSource(VerifierRejection.class)
+    void emergencyEndpointReturnsExactVerifierError(VerifierRejection rejection) throws Exception {
+        String nonce = UUID.randomUUID().toString();
+        String lock = signedRequest("LOCK", Instant.now(), nonce);
+        String endpoint = "lock";
+        boolean prelocked = rejection == VerifierRejection.REPLAY || rejection == VerifierRejection.ALREADY_LOCKED;
+        if (prelocked) {
+            emergency("lock", lock).andExpect(status().isNoContent());
+        }
+        try {
+            String body = switch (rejection) {
+                case UNKNOWN_KEY -> lock.replace(FINGERPRINT, "unknown");
+                case BAD_SIGNATURE -> {
+                    var request = (ObjectNode) JSON.readTree(lock);
+                    request.put("signature", Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[64]));
+                    yield request.toString();
+                }
+                case ACTION_MISMATCH, NOT_LOCKED -> signedRequest("UNLOCK", Instant.now(), nonce);
+                case OLD_TIMESTAMP -> signedRequest("LOCK", Instant.now().minusSeconds(301), nonce);
+                case REPLAY -> lock;
+                case ALREADY_LOCKED -> signedRequest("LOCK");
+                case TOO_LARGE -> " ".repeat(65_537);
+                case MALFORMED_JSON -> "{\"signedPayload\":";
+                case NON_STRING -> lock.replace("\"test reason\"", "42");
+            };
+            if (rejection == VerifierRejection.NOT_LOCKED) {
+                endpoint = "unlock";
+            }
+            var request = emergencyRequest(endpoint, body);
+            if (rejection == VerifierRejection.BAD_SIGNATURE) {
+                request.header("X-Gateway-Secret", "test-gateway-secret");
+            }
+            var result = mvc.perform(request)
+                    .andExpect(status().is(rejection.status))
+                    .andExpect(jsonPath("$.code").value(rejection.code))
+                    .andReturn();
+            FrozenSchemas.assertApiSchema("ErrorEnvelope", JSON.readTree(result.getResponse().getContentAsByteArray()));
+        } finally {
+            if (prelocked) {
+                emergency("unlock", signedRequest("UNLOCK")).andExpect(status().isNoContent());
+            }
+        }
+    }
+
+    @Test
+    void canonicalSignatureWithUnsortedKeysAndEscapedUnicodeReasonPublishesEachTransitionOnce() throws Exception {
+        String nonce = UUID.randomUUID().toString();
+        String timestamp = Instant.now().toString();
+        String reason = "Verifier said \"lock\" at C:\\bank\013 café 🌾";
+        Map<String, String> payload = new LinkedHashMap<>();
+        payload.put("timestamp", timestamp);
+        payload.put("reason", reason);
+        payload.put("nonce", nonce);
+        payload.put("action", "LOCK");
+        String canonical = ("{\"action\":\"LOCK\",\"nonce\":\"%s\","
+                + "\"reason\":\"Verifier said \\\"lock\\\" at C:\\\\bank\\u000b café 🌾\",\"timestamp\":\"%s\"}")
+                .formatted(nonce, timestamp);
+        String lock = signedRequest(payload, canonical);
+        FrozenSchemas.assertApiSchema("ExternalVerifierRequest", JSON.readTree(lock));
+
+        emergency("lock", lock).andExpect(status().isNoContent());
+        String unlockNonce = UUID.randomUUID().toString();
+        String unlock = signedRequest("UNLOCK", Instant.now(), unlockNonce);
+        try {
+            emergency("lock", lock).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NONCE_REPLAYED"));
+        } finally {
+            emergency("unlock", unlock).andExpect(status().isNoContent());
+        }
+        emergency("unlock", unlock).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NONCE_REPLAYED"));
+
+        assertTransition(nonce, "LOCKED", JSON.readTree(lock).get("signedPayload"));
+        assertTransition(unlockNonce, "UNLOCKED", JSON.readTree(unlock).get("signedPayload"));
+    }
+
+    @Test
+    void ledgerFreezesAllNewRequestsAndPreservesReplayConfirmationThenResumes() throws Exception {
+        Map<String, Object> before = LedgerCommandConsumerTest.validRequest();
+        send(before);
+        JsonNode recorded = receive(1).getFirst();
+        FrozenSchemas.assertEvent("bankLockCompleted", recorded);
+
+        emergency("lock", signedRequest("LOCK")).andExpect(status().isNoContent());
+        try {
+            send(before);
+            JsonNode replay = receive(1).getFirst();
+            FrozenSchemas.assertEvent("bankLockCompleted", replay);
+            assertThat(replay.at("/payload/ledgerEntryId")).isEqualTo(recorded.at("/payload/ledgerEntryId"));
+
+            assertFrozen(LedgerCommandConsumerTest.validRequest(), "bankLockFailed");
+            assertFrozen(LedgerCommandConsumerTest.request("bank.release_requested", "RELEASE_TO_SELLER", "SELLER_DEPOSIT"),
+                    "bankReleaseFailed");
+            assertFrozen(LedgerCommandConsumerTest.request("bank.refund_requested", "REFUND_TO_BUYER", "BUYER_DEPOSIT"),
+                    "bankRefundFailed");
+            assertFrozen(LedgerCommandConsumerTest.seizeRequest("CONTRACTUAL_PENALTY", "MILESTONE_PAYMENT"),
+                    "bankSeizeFailed");
+        } finally {
+            emergency("unlock", signedRequest("UNLOCK")).andExpect(status().isNoContent());
+        }
+
+        Map<String, Object> after = LedgerCommandConsumerTest.validRequest();
+        send(after);
+        FrozenSchemas.assertEvent("bankLockCompleted", receive(1).getFirst());
+        assertThat(ledgerEntryCount(after)).isEqualTo(1);
+    }
+
+    @Test
+    void genesisRegistrationPublishesFrozenEventsOnlyOnFirstStartup() throws Exception {
+        assertThat(jdbc.queryForList("SELECT key_id FROM verifier_public_key", String.class)).containsExactly(FINGERPRINT);
+        JsonNode registered = publishedOnce(KEY_REGISTERED, null);
+        JsonNode anchor = publishedOnce(KEY_ANCHOR, null);
+        FrozenSchemas.assertEvent("bankVerifierKeyRegistered", registered);
+        FrozenSchemas.assertNotification("verifierKeyAnchorRequested", anchor);
+        assertThat(registered.at("/payload/publicKeyFingerprint").asText()).isEqualTo(FINGERPRINT);
+        assertThat(registered.at("/payload/rotationSignedByOldKey").isNull()).isTrue();
+        assertThat(anchor.at("/payload/publicKeyFingerprint").asText()).isEqualTo(FINGERPRINT);
+        assertThat(anchor.at("/payload/recipientEmail").asText()).isEqualTo(VERIFIER_EMAIL);
+
+        String[] arguments = properties().entrySet().stream()
+                .map(e -> "--" + e.getKey() + "=" + e.getValue()).toArray(String[]::new);
+        try (var restarted = new SpringApplicationBuilder(BankServiceApplication.class).web(WebApplicationType.NONE)
+                .run(arguments)) {
+            assertThat(restarted.isActive()).isTrue();
+            assertThat(publishedOnce(KEY_REGISTERED, null)).isEqualTo(registered);
+            assertThat(publishedOnce(KEY_ANCHOR, null)).isEqualTo(anchor);
+        }
+    }
+
+    private void assertTransition(String nonce, String action, JsonNode signedPayload) throws Exception {
+        JsonNode event = publishedOnce(LOCK_CHANGED, nonce);
+        JsonNode notice = publishedOnce(LOCK_NOTICE, nonce);
+        FrozenSchemas.assertEvent("bankSecurityLockChanged", event);
+        FrozenSchemas.assertNotification("securityLockChangedRequested", notice);
+        assertThat(event.at("/payload/action").asText()).isEqualTo(action);
+        assertThat(event.at("/payload/reason")).isEqualTo(signedPayload.get("reason"));
+        assertThat(event.at("/payload/verifierOrgId").asText()).isEqualTo(ORG_ID);
+        assertThat(event.at("/payload/signedPayload")).isEqualTo(signedPayload);
+        assertThat(notice.at("/payload/action").asText()).isEqualTo(action);
+        assertThat(notice.at("/payload/recipients")).hasSize(2);
+        assertThat(notice.at("/payload/recipients/0/email").asText()).isEqualTo(ADMIN_EMAIL);
+        assertThat(notice.at("/payload/recipients/0/role").asText()).isEqualTo("ADMIN");
+        assertThat(notice.at("/payload/recipients/1/email").asText()).isEqualTo(VERIFIER_EMAIL);
+        assertThat(notice.at("/payload/recipients/1/role").asText()).isEqualTo("SOFTWARE_BUYER");
+    }
+
+    private JsonNode publishedOnce(String eventType, String cause) throws Exception {
+        String sql = "SELECT envelope FROM event_outbox WHERE event_type = ?";
+        List<Object> args = new ArrayList<>(List.of(eventType));
+        if (cause != null) {
+            sql += " AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.causationId')) = ?";
+            args.add(cause);
+        }
+        String where = sql;
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(
+                jdbc.queryForList(where + " AND status = 'PUBLISHED'", String.class, args.toArray())).hasSize(1));
+        List<String> envelopes = jdbc.queryForList(where, String.class, args.toArray());
+        assertThat(envelopes).hasSize(1);
+        return JSON.readTree(envelopes.getFirst());
+    }
+
+    private void assertFrozen(Map<String, Object> request, String schema) throws Exception {
+        send(request);
+        JsonNode result = receive(1).getFirst();
+        FrozenSchemas.assertEvent(schema, result);
+        assertThat(result.at("/payload/failureReason").asText()).isEqualTo("SYSTEM_LOCKED");
+        assertThat(result.at("/payload/sourceEventId").asText()).isEqualTo(request.get("eventId"));
+        assertThat(ledgerEntryCount(request)).isZero();
+    }
+
+    private int ledgerEntryCount(Map<String, Object> request) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entry WHERE source_event_id = ?",
+                Integer.class, request.get("eventId"));
+    }
+
+    private ResultActions emergency(String action, String body) throws Exception {
+        return mvc.perform(emergencyRequest(action, body));
+    }
+
+    private static MockHttpServletRequestBuilder emergencyRequest(String action, String body) {
+        return post("/api/v1/security/emergency-" + action).contentType(APPLICATION_JSON)
+                .content(body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String signedRequest(String action) throws Exception {
+        return signedRequest(action, Instant.now(), UUID.randomUUID().toString());
+    }
+
+    private static String signedRequest(String action, Instant timestamp, String nonce) throws Exception {
+        Map<String, String> payload = new TreeMap<>(Map.of(
+                "action", action, "reason", "test reason", "timestamp", timestamp.toString(), "nonce", nonce));
+        return signedRequest(payload, JSON.writeValueAsString(payload));
+    }
+
+    private static String signedRequest(Map<String, String> payload, String canonical) throws Exception {
+        Signature signer = Signature.getInstance("SHA256withECDSAinP1363Format");
+        signer.initSign(VERIFIER_KEY.getPrivate());
+        signer.update(canonical.getBytes(StandardCharsets.UTF_8));
+        String signature = Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign());
+        return JSON.writeValueAsString(Map.of("keyId", FINGERPRINT, "signedPayload", payload, "signature", signature));
+    }
+
+    private enum VerifierRejection {
+        UNKNOWN_KEY(401, "EXTERNAL_KEY_UNKNOWN"),
+        BAD_SIGNATURE(401, "EXTERNAL_SIGNATURE_INVALID"),
+        ACTION_MISMATCH(401, "EXTERNAL_SIGNATURE_INVALID"),
+        OLD_TIMESTAMP(401, "SIGNATURE_TIMESTAMP_OUT_OF_WINDOW"),
+        REPLAY(409, "NONCE_REPLAYED"),
+        ALREADY_LOCKED(409, "SYSTEM_ALREADY_LOCKED"),
+        NOT_LOCKED(409, "SYSTEM_NOT_LOCKED"),
+        TOO_LARGE(413, "PAYLOAD_TOO_LARGE"),
+        MALFORMED_JSON(400, "VALIDATION_ERROR"),
+        NON_STRING(400, "VALIDATION_ERROR");
+
+        private final int status;
+        private final String code;
+
+        VerifierRejection(int status, String code) {
+            this.status = status;
+            this.code = code;
+        }
+    }
+
+
     private void send(Map<String, Object> event) throws Exception {
+        send(RabbitConfiguration.ESCROW_EXCHANGE, event);
+    }
+
+    private void send(String exchange, Map<String, Object> event) throws Exception {
         Message message = MessageBuilder.withBody(JSON.writeValueAsBytes(event))
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON).build();
-        rabbit.send(RabbitConfiguration.ESCROW_EXCHANGE, (String) event.get("eventType"), message);
+        rabbit.send(exchange, (String) event.get("eventType"), message);
     }
 
     private List<JsonNode> receive(int count) {

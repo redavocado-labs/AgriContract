@@ -44,13 +44,23 @@ mkdir "$round/logs"
 echo "Evidence directory: $round"
 
 export GATEWAY_INTERNAL_SECRET=${GATEWAY_INTERNAL_SECRET:-changeme}
+export BANK_RUNTIME_DB_PASSWORD=${BANK_RUNTIME_DB_PASSWORD:-$(openssl rand -hex 32)}
 export SERVICE_INTERNAL_SECRET=${SERVICE_INTERNAL_SECRET:-local-dev}
+export AUDIT_EXTERNAL_VERIFIER_API_KEY=${AUDIT_EXTERNAL_VERIFIER_API_KEY:-$(python3 -c 'import secrets; print(secrets.token_hex(24))')}
+export AUDIT_VERIFY_ADMIN_EMAILS=${AUDIT_VERIFY_ADMIN_EMAILS:-audit-admin@agricontract.test}
+export AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS=${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS:-software-buyer@agricontract.test}
+export AUDIT_SERVICE_URL=${AUDIT_SERVICE_URL:-http://audit-service:8092}
+export BANK_RECONCILIATION_ADMIN_EMAILS=${BANK_RECONCILIATION_ADMIN_EMAILS:-admin@example.com}
+export BANK_RECONCILIATION_CRON=${BANK_RECONCILIATION_CRON:--}
 export KEYCLOAK_USER_SERVICE_SECRET=${KEYCLOAK_USER_SERVICE_SECRET:-bruno-local-user-service}
 export OTP_PEPPER=${OTP_PEPPER:-bruno-local-otp-pepper}
 export EMAIL_VERIFICATION_PEPPER=${EMAIL_VERIFICATION_PEPPER:-bruno-local-email-verification-pepper}
 export INTAKE_IMAP_USERNAME=${INTAKE_IMAP_USERNAME:-intake}
 export INTAKE_IMAP_PASSWORD=${INTAKE_IMAP_PASSWORD:-bruno-local-intake}
 export INSPECTION_FILE_DOWNLOAD_ENABLED=${INSPECTION_FILE_DOWNLOAD_ENABLED:-true}
+# Preserve the compose .env values when the runner does not supply verifier settings.
+export EXTERNAL_VERIFIER_PUBLIC_KEY EXTERNAL_VERIFIER_ORG_ID
+export EXTERNAL_VERIFIER_CONTACT_EMAIL EXTERNAL_VERIFIER_ADMIN_EMAIL
 rabbit_user=${RABBITMQ_DEFAULT_USER:-guest}
 rabbit_password=${RABBITMQ_DEFAULT_PASS:-guest}
 db_password=${DB_ROOT_PASSWORD:-password}

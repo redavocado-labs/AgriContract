@@ -30,6 +30,7 @@ import {
   type NotifyVerifierKeyAnchorUseCase,
   type NotifyMutualTerminationProposedUseCase,
   type NotifyUserKycResultUseCase,
+  type NotifyPlotEvidenceRequestedUseCase,
   type NotifyUserLockChangedUseCase,
 } from '../../application/use-cases';
 import {
@@ -56,6 +57,7 @@ import {
   parseVerifierKeyAnchorRequested,
   parseMutualTerminationProposedRequested,
   parseUserKycResultRequested,
+  parsePlotEvidenceRequested,
   parseUserLockChangedRequested,
   unsupportedCommand,
 } from './notification-command.parsers';
@@ -93,6 +95,7 @@ export interface CommandUseCases {
   reconciliationMismatch: NotifyReconciliationMismatchUseCase;
   verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase;
   mutualTerminationProposed: NotifyMutualTerminationProposedUseCase;
+  plotEvidenceRequested: NotifyPlotEvidenceRequestedUseCase;
 }
 
 /**
@@ -185,6 +188,8 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       u.mutualTerminationProposed.execute(
         parseMutualTerminationProposedRequested(b),
       ),
+    'notification.plot_evidence_requested': (b) =>
+      u.plotEvidenceRequested.execute(parsePlotEvidenceRequested(b)),
   };
 }
 

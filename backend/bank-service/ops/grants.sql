@@ -1,7 +1,12 @@
--- Run as a provisioning administrator AFTER Flyway, against a fresh runtime
--- account named bank_runtime. Create its password through secret tooling.
+-- Applied by provision-runtime.sh as a provisioning administrator after Flyway.
 -- No global/schema grants or inherited roles may be attached to this account.
 -- The ledger is append-only: no UPDATE or DELETE, ever.
 GRANT SELECT, INSERT ON bank_db.ledger_entry TO 'bank_runtime'@'%';
+-- Suspicious transaction reports are append-only too.
+GRANT SELECT, INSERT ON bank_db.suspicious_transaction_report TO 'bank_runtime'@'%';
 -- The outbox poller marks rows PUBLISHED and records failed attempts; nothing ever deletes them.
 GRANT SELECT, INSERT, UPDATE ON bank_db.event_outbox TO 'bank_runtime'@'%';
+-- Verifier keys and nonces are append-only. Only release fields can change in the lock history.
+GRANT SELECT, INSERT ON bank_db.verifier_public_key TO 'bank_runtime'@'%';
+GRANT SELECT, INSERT ON bank_db.verifier_nonce TO 'bank_runtime'@'%';
+GRANT SELECT, INSERT, UPDATE (status, released_at, unlock_nonce) ON bank_db.system_lock TO 'bank_runtime'@'%';

@@ -9,9 +9,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.RequestPath;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +36,8 @@ import java.util.stream.Collectors;
 public class GatewayIdentityFilter extends OncePerRequestFilter {
 
     public static final String VIEWER = "auditViewer";
+    private static final PathPattern API = PathPatternParser.defaultInstance.parse("/api/**");
+    private static final PathPattern EXTERNAL_VERIFIER = PathPatternParser.defaultInstance.parse(AuditHashController.PATH);
     private static final Set<String> ROLES = Set.of("BUYER", "SELLER", "INSPECTOR", "OPERATOR", "ARBITRATOR", "ADMIN");
     private static final Pattern UUID_TEXT =
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
@@ -57,7 +62,8 @@ public class GatewayIdentityFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        var path = RequestPath.parse(request.getRequestURI(), request.getContextPath()).pathWithinApplication();
+        return !API.matches(path) || EXTERNAL_VERIFIER.matches(path);
     }
 
     @Override
@@ -75,16 +81,21 @@ public class GatewayIdentityFilter extends OncePerRequestFilter {
                 return;
             }
         }
+        reject(request, response, json, "Missing or invalid gateway identity");
+    }
+
+    static void reject(HttpServletRequest request, HttpServletResponse response, ObjectMapper json, String message)
+            throws IOException {
         String correlation = request.getHeader("X-Correlation-Id");
         HttpStatus status = HttpStatus.UNAUTHORIZED;
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         json.writeValue(response.getOutputStream(), new ErrorEnvelope(Instant.now(), status.value(),
-                status.getReasonPhrase(), "UNAUTHORIZED", "Missing or invalid gateway identity",
-                request.getRequestURI(), StringUtils.hasText(correlation) ? correlation : UUID.randomUUID().toString()));
+                status.getReasonPhrase(), "UNAUTHORIZED", message, request.getRequestURI(),
+                StringUtils.hasText(correlation) ? correlation : UUID.randomUUID().toString()));
     }
 
-    private static String single(HttpServletRequest request, String name) {
+    static String single(HttpServletRequest request, String name) {
         var values = Collections.list(request.getHeaders(name));
         return values.size() == 1 ? values.getFirst() : null;
     }

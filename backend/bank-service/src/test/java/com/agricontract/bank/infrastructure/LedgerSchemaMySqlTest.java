@@ -11,12 +11,12 @@ import com.agricontract.bank.domain.model.LedgerEntry;
 import com.agricontract.bank.domain.model.Money;
 import com.agricontract.bank.infrastructure.persistence.JdbcLedgerEntryRepository;
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
@@ -24,12 +24,17 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.utility.MountableFile;
 
 /** Ledger invariants enforced by the real database: production migration plus the actual runtime grants. */
 class LedgerSchemaMySqlTest {
+    private static final String RUNTIME_PASSWORD = "test-only-runtime-password-'\\";
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42")
-            .withDatabaseName("bank_db").withUsername("bank_migration")
-            .withPassword("test-only-migration-password").withEnv("MYSQL_ROOT_HOST", "%");
+            .withDatabaseName("bank_db").withUsername("root").withPassword("test-only-migration-password")
+            .withEnv("MYSQL_ROOT_HOST", "%")
+            .withEnv("BANK_RUNTIME_DB_PASSWORD", RUNTIME_PASSWORD)
+            .withCopyFileToContainer(MountableFile.forHostPath("ops/grants.sql"), "/opt/bank/grants.sql")
+            .withCopyFileToContainer(MountableFile.forHostPath("ops/provision-runtime.sh"), "/opt/bank/provision-runtime.sh");
     static JdbcTemplate runtime;
 
     @BeforeAll
@@ -37,11 +42,15 @@ class LedgerSchemaMySqlTest {
         MYSQL.start(); // No disabled-without-Docker condition: missing integration infrastructure is a failure.
         Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
                 .locations("classpath:db/migration").load().migrate();
-        JdbcTemplate admin = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword()));
-        admin.execute("CREATE USER 'bank_runtime'@'%' IDENTIFIED BY 'test-only-runtime-password'");
-        String sql = Files.readString(Path.of("ops/grants.sql")).replaceAll("(?m)--[^\\r\\n]*", "");
-        for (String statement : sql.split(";")) if (!statement.isBlank()) admin.execute(statement);
-        runtime = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), "bank_runtime", "test-only-runtime-password"));
+        var provision = MYSQL.execInContainer("bash", "-c",
+                "MYSQL_HOST=127.0.0.1 MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" bash /opt/bank/provision-runtime.sh");
+        assertThat(provision.getExitCode()).as(provision.getStderr()).isZero();
+        runtime = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), "bank_runtime", RUNTIME_PASSWORD));
+    }
+
+    @AfterAll
+    static void stopMySql() {
+        MYSQL.stop();
     }
 
     @Test
@@ -174,11 +183,26 @@ class LedgerSchemaMySqlTest {
     void deniesUpdateAndDeleteToTheRuntimeAccount() {
         String entryId = insert(UUID.randomUUID().toString(), "LOCK_BUYER_DEPOSIT", "BUYER_DEPOSIT", null, null, null, "100.00");
         assertThatThrownBy(() -> runtime.update("UPDATE ledger_entry SET amount = 1.00 WHERE entry_id = ?", entryId))
-                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("UPDATE command denied");
+                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("UPDATE command denied")
+                .isInstanceOfSatisfying(SQLException.class, error -> assertThat(error.getErrorCode()).isEqualTo(1142));
         assertThatThrownBy(() -> runtime.update("DELETE FROM ledger_entry WHERE entry_id = ?", entryId))
-                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("DELETE command denied");
+                .isInstanceOf(DataAccessException.class).rootCause().hasMessageContaining("DELETE command denied")
+                .isInstanceOfSatisfying(SQLException.class, error -> assertThat(error.getErrorCode()).isEqualTo(1142));
         assertThat(runtime.queryForObject("SELECT amount FROM ledger_entry WHERE entry_id = ?", BigDecimal.class, entryId))
                 .isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void marksAnOutboxEventPublishedAsTheRuntimeAccount() {
+        String eventId = UUID.randomUUID().toString();
+        runtime.update("""
+                INSERT INTO event_outbox (event_id, event_type, aggregate_id, envelope)
+                VALUES (?, 'bank.lock_completed', ?, '{}')
+                """, eventId, UUID.randomUUID().toString());
+        assertThat(runtime.update("UPDATE event_outbox SET status = 'PUBLISHED' WHERE event_id = ?", eventId))
+                .isEqualTo(1);
+        assertThat(runtime.queryForObject("SELECT status FROM event_outbox WHERE event_id = ?", String.class, eventId))
+                .isEqualTo("PUBLISHED");
     }
 
     @Test

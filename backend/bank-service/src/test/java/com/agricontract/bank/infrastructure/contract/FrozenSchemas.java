@@ -37,6 +37,13 @@ public final class FrozenSchemas {
         assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(definition).isEmpty();
     }
 
+    public static void assertNotification(String definition, JsonNode instance) throws IOException {
+        ObjectNode schema = read("events/notification-commands.yaml");
+        schema.remove("oneOf");
+        schema.put("$ref", "#/$defs/" + definition);
+        assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(definition).isEmpty();
+    }
+
     /** Validates an instance against components.schemas.{component} of the frozen REST contract. */
     public static void assertApiSchema(String component, JsonNode instance) throws IOException {
         ObjectNode api = read("openapi/golden-flow-api.yaml");

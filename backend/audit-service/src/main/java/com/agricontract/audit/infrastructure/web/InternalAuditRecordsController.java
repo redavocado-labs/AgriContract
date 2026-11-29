@@ -1,0 +1,47 @@
+package com.agricontract.audit.infrastructure.web;
+
+import com.agricontract.audit.domain.repository.AuditRecordRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+
+@RestController
+@RequiredArgsConstructor
+public class InternalAuditRecordsController {
+
+    private final AuditRecordRepository records;
+
+    @GetMapping("/internal/v1/audit/records")
+    public List<ReconciliationAuditRecord> findRecords(@RequestParam String contractId,
+            @RequestParam(required = false) String sourceType, @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        String id = AuditTrailController.uuid(contractId);
+        if ((from == null) != (to == null)) {
+            throw AuditApiException.invalid("from and to must be supplied together");
+        }
+        Instant start = parseDateTime(from);
+        Instant end = parseDateTime(to);
+        if (start != null && !start.isBefore(end)) {
+            throw AuditApiException.invalid("from must be before to");
+        }
+        return records.findContractRecords(id, sourceType, start, end).stream()
+                .map(ReconciliationAuditRecord::from).toList();
+    }
+
+    private static Instant parseDateTime(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(value).toInstant();
+        } catch (DateTimeParseException e) {
+            throw AuditApiException.invalid("from and to must be ISO-8601 date-times with an offset");
+        }
+    }
+}
