@@ -9,12 +9,14 @@ import com.agricontract.product.common.exception.PlotReviewClosedException;
 import com.agricontract.product.domain.model.vo.ForestClass;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.PlotReviewDecisionType;
+import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.PlotReviewRepository;
 import com.agricontract.product.domain.service.PlotGeometries;
 import com.agricontract.product.infrastructure.config.ClockConfig;
 import com.agricontract.product.infrastructure.config.PlotReviewConfig;
@@ -106,6 +108,7 @@ class PlotReviewIntegrationTest {
     @Autowired private ListPlotReviewsUseCase listReviews;
     @Autowired private GetPlotReviewUseCase getReview;
     @Autowired private DecidePlotReviewUseCase decide;
+    @Autowired private PlotReviewRepository reviews;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private ObjectMapper objectMapper;
 
@@ -299,5 +302,21 @@ class PlotReviewIntegrationTest {
                 + "opened_at) VALUES (?, ?, 'OPEN', UTC_TIMESTAMP(6))", UUID.randomUUID().toString(), mine))
                 .hasMessageContaining("uk_plot_review_open_entry");
         assertThat(new BigDecimal(count("plot_review"))).isEqualByComparingTo("1");
+    }
+
+    @Test
+    void latestReview_isTheOpenOne_elseTheLastClosed() {
+        register(OTHER_SELLER, "Ho B", square(108.00, 12.60, 0.01));
+        String mine = register(SELLER, "Ho A", square(108.005, 12.60, 0.01));
+        RegistryEntryId plot = new RegistryEntryId(mine);
+        String first = onlyOpenReview().reviewId();
+        decide.execute(first, OPERATOR, "k-1", new DecidePlotReviewRequest(PlotReviewDecisionType.ACCEPT, "ok"));
+
+        assertThat(reviews.findLatestFor(List.of(plot)).get(plot).getStatus()).isEqualTo(PlotReviewStatus.ACCEPTED);
+
+        raiser.raise(plot, PlotReviewFindings.forestRisk());
+
+        assertThat(reviews.findLatestFor(List.of(plot)).get(plot).getStatus()).isEqualTo(PlotReviewStatus.OPEN);
+        assertThat(count("plot_review")).isEqualTo(2);
     }
 }

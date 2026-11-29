@@ -21,7 +21,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -125,6 +127,32 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
         } catch (DataIntegrityViolationException e) {
             throw new WriteConflictException("Idempotency-Key " + idempotencyKey + " was already used", e);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<RegistryEntryId, PlotReview> findLatestFor(Collection<RegistryEntryId> registryEntryIds) {
+        if (registryEntryIds.isEmpty()) {
+            return Map.of();
+        }
+        List<PlotReviewJpaEntity> rows = reviewJpaRepository.findByRegistryEntryIdIn(
+                registryEntryIds.stream().map(RegistryEntryId::value).distinct().toList());
+        // the open review wins, then the most recently opened one
+        Comparator<PlotReviewJpaEntity> latestFirst = Comparator
+                .comparing((PlotReviewJpaEntity r) -> !OPEN.contains(r.getStatus()))
+                .thenComparing(PlotReviewJpaEntity::getOpenedAt, Comparator.reverseOrder())
+                .thenComparing(PlotReviewJpaEntity::getReviewId);
+        Map<String, PlotReviewJpaEntity> latest = new HashMap<>();
+        rows.stream().sorted(latestFirst).forEach(r -> latest.putIfAbsent(r.getRegistryEntryId(), r));
+        if (latest.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<PlotReviewDecision>> decisions = decisionsOf(
+                latest.values().stream().map(PlotReviewJpaEntity::getReviewId).toList());
+        Map<RegistryEntryId, PlotReview> result = new HashMap<>();
+        latest.forEach((entryId, row) -> result.put(new RegistryEntryId(entryId),
+                toDomain(row, decisions.getOrDefault(row.getReviewId(), List.of()))));
+        return result;
     }
 
     private PlotReview toDomain(PlotReviewJpaEntity entity) {

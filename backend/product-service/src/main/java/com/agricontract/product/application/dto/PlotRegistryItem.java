@@ -1,6 +1,7 @@
 package com.agricontract.product.application.dto;
 
 import com.agricontract.product.domain.model.PlotRegistryEntry;
+import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.GeoRiskLevel;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
 import com.agricontract.product.domain.model.vo.GeometryType;
@@ -25,9 +26,11 @@ public record PlotRegistryItem(
         Province declaredProvince,
         GeoVerificationStatus geoVerificationStatus,
         GeoRiskLevel geoRiskLevel,
-        Instant importedAt
+        Instant importedAt,
+        // UC12: the plot's latest review; null when it never had one
+        PlotReviewSummary review
 ) {
-    public static PlotRegistryItem from(PlotRegistryEntry entry) {
+    public static PlotRegistryItem from(PlotRegistryEntry entry, PlotReview review) {
         GeometryType type = entry.getGeometry().type();
         return new PlotRegistryItem(
                 entry.getRegistryEntryId().value(),
@@ -38,7 +41,8 @@ public record PlotRegistryItem(
                 entry.getDeclaredProvince(),
                 entry.getGeoVerificationStatus(),
                 entry.getGeoRiskLevel(),
-                entry.getImportedAt()
+                entry.getImportedAt(),
+                review == null ? null : PlotReviewSummary.from(review)
         );
     }
 }

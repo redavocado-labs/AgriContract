@@ -33,6 +33,7 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
     private final CategoryRepository categoryRepository;
     private final ListingPlotPicker plotPicker;
     private final SellerTradingGate tradingGate;
+    private final ListingViews listingViews;
 
     @Override
     public CreatedListing execute(String sellerId, String idempotencyKey, CreateListingRequest request) {
@@ -77,7 +78,7 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
             return new CreatedListing(replayOf(sellerId, idempotencyKey, request).orElseThrow(() -> e), false);
         }
 
-        return new CreatedListing(ListingResponse.from(saved), true);
+        return new CreatedListing(listingViews.of(saved), true);
     }
 
     /**
@@ -91,7 +92,7 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
             return Optional.empty();
         }
         if (sameRequest(existing, request)) {
-            return Optional.of(ListingResponse.from(existing));
+            return Optional.of(listingViews.of(existing));
         }
         throw new IdempotencyKeyReusedException();
     }

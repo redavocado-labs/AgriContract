@@ -32,6 +32,7 @@ import com.agricontract.product.domain.model.vo.VerificationLevel;
 import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
+import com.agricontract.product.domain.repository.PlotReviewRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +64,7 @@ class CreateListingUseCaseImplTest {
     @Mock private ListingRepository listingRepository;
     @Mock private ProductRepository productRepository;
     @Mock private PlotRegistryRepository plotRegistryRepository;
+    @Mock private PlotReviewRepository plotReviewRepository;
     @Mock private CategoryRepository categoryRepository;
     @Mock private UserEligibilityPort userEligibilityPort;
 
@@ -77,7 +79,8 @@ class CreateListingUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new CreateListingUseCaseImpl(listingRepository, productRepository, categoryRepository,
-                new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, clock));
+                new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, clock),
+                new ListingViews(plotRegistryRepository, plotReviewRepository));
         lenient().when(userEligibilityPort.load(SELLER)).thenReturn(Optional.of(
                 new UserEligibility(SELLER, "VERIFIED", null, null)));
     }

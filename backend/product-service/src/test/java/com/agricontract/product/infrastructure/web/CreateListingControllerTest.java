@@ -2,6 +2,7 @@ package com.agricontract.product.infrastructure.web;
 
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
+import com.agricontract.product.application.dto.ListingPlotSummary;
 import com.agricontract.product.application.dto.ListingResponse;
 import com.agricontract.product.application.usecase.CreateListingUseCase;
 import com.agricontract.product.application.usecase.GetListingUseCase;
@@ -114,7 +115,8 @@ class CreateListingControllerTest {
                 "Ca phe Robusta", "https://cdn.test/cover.jpg", new BigDecimal("50000.000"),
                 new BigDecimal("30000.000"), new BigDecimal("1000.000"), new BigDecimal("90000.00"),
                 ListingStatus.PARTIALLY_COMMITTED, null, Instant.parse("2026-11-14T08:00:00.123456Z"),
-                List.of(PlotFixtures.listingPlot(PLOT)), withUuidCategory));
+                List.of(PlotFixtures.listingPlot(PLOT)), withUuidCategory),
+                List.of(ListingPlotSummary.of(PlotFixtures.listingPlot(PLOT), null, null)));
     }
 
     // ---------- frozen contract ----------

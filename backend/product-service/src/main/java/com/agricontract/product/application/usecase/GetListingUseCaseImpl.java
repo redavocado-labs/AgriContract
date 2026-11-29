@@ -12,11 +12,12 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class GetListingUseCaseImpl implements GetListingUseCase {
     private final ListingRepository listingRepository;
+    private final ListingViews listingViews;
 
     @Override
     public ListingResponse execute(String listingId) {
         Listing listing = listingRepository.findById(new ListingId(listingId))
                 .orElseThrow(() -> new ListingNotFoundException(listingId));
-        return ListingResponse.from(listing);
+        return listingViews.of(listing);
     }
 }
