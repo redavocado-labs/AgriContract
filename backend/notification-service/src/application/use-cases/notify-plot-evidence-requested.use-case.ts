@@ -14,6 +14,10 @@ import { wrap } from '../wrap';
  * review, the Operator's note, and what to upload on "Lô đất của tôi" (a
  * cadastral extract, UC10, or a field photo, UC11). The text is Vietnamese,
  * as the seller reads it (#727).
+ *
+ * A province mismatch (D107, #758: the plot's coordinates touch no part of
+ * the declared province) asks for the cadastral extract only, as it states
+ * the parcel's province; the field photo is for forest-risk plots (§2.3c).
  */
 
 const KIND = COMMAND_KINDS.plotEvidenceRequested;
@@ -28,7 +32,27 @@ const REASON_LINES: Record<PlotEvidenceReason, string> = {
   OVERLAP: 'Trùng lô với người bán khác (lô chồng lên lô của người khác)',
   DUPLICATE: 'Khai trùng (ranh giới giống hệt một lô đã được khai)',
   FOREST_RISK: 'Rủi ro rừng (lô có thể nằm trong vùng rừng)',
+  PROVINCE_MISMATCH: 'Lệch tỉnh (toạ độ lô không nằm trong tỉnh bạn đã khai)',
 };
+
+/** What to upload when no reason is a province mismatch: either evidence. */
+const EITHER_EVIDENCE = [
+  'Vào trang "Lô đất của tôi" trên AgriContract và tải lên cho lô này một',
+  'trong hai loại bằng chứng:',
+  '  - trích lục địa chính (JPG, PNG hoặc PDF), hoặc',
+  '  - ảnh thực địa: ảnh JPG chụp tại lô bằng điện thoại, có vị trí GPS,',
+  '    chụp trong vòng 7 ngày (chỉ dùng được khi lô có nhãn rủi ro rừng).',
+];
+
+/**
+ * What to upload when a reason is a province mismatch, alone or with others:
+ * the cadastral extract, which also answers the other reasons.
+ */
+const CADASTRAL_EXTRACT_ONLY = [
+  'Vào trang "Lô đất của tôi" trên AgriContract và tải lên cho lô này trích',
+  'lục địa chính (JPG, PNG hoặc PDF) ghi rõ tỉnh của thửa đất. Ảnh thực địa',
+  'không thay được trích lục khi lô lệch tỉnh.',
+];
 
 export class NotifyPlotEvidenceRequestedUseCase {
   constructor(private readonly sender: NotificationSender) {}
@@ -82,11 +106,9 @@ export function plotEvidenceRequestedBody(
     ),
     '',
     'Việc cần làm:',
-    'Vào trang "Lô đất của tôi" trên AgriContract và tải lên cho lô này một',
-    'trong hai loại bằng chứng:',
-    '  - trích lục địa chính (JPG, PNG hoặc PDF), hoặc',
-    '  - ảnh thực địa: ảnh JPG chụp tại lô bằng điện thoại, có vị trí GPS,',
-    '    chụp trong vòng 7 ngày (chỉ dùng được khi lô có nhãn rủi ro rừng).',
+    ...(reasons.includes('PROVINCE_MISMATCH')
+      ? CADASTRAL_EXTRACT_ONLY
+      : EITHER_EVIDENCE),
     'Sau khi bạn nộp, Operator sẽ xem xét lại lô.',
     '',
     'Yêu cầu lúc:',
