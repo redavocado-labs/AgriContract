@@ -29,6 +29,7 @@ oneOf:
   - {$ref: "#/$defs/level15InspectorAssignmentRequested"}
   - {$ref: "#/$defs/escrowLegAlertRequested"}
   - {$ref: "#/$defs/plotEvidenceRequested"}
+  - {$ref: "#/$defs/mutualTerminationProposedRequested"}
   - {$ref: "#/$defs/escrowRemedyLegAlertRequested"}
   - {$ref: "#/$defs/escrowRemedyRejectedRequested"}
 $defs:
@@ -645,3 +646,28 @@ $defs:
               reasons: {type: array, minItems: 1, items: {enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH]}, description: "PROVINCE_MISMATCH added by D107; the mail asks for a cadastral extract for it."}
               operatorNote: {type: string, minLength: 1, maxLength: 1000}
               requestedAt: {type: string, format: date-time}
+  mutualTerminationProposedRequested:
+    x-publisher: contract-service
+    x-consumers: [notification-service]
+    x-deduplication-key: eventId + recipient.email + MUTUAL_TERMINATION_PROPOSED
+    x-semantics: >-
+      D105 (milestone-escrow 6.5): one party proposed to end the contract by mutual agreement. Sent once per new
+      proposal, to the other party only. The proposal lapses at expiresAt (3 Vietnam business days) unless the
+      recipient confirms; no penalty and no reputation consequence either way.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.mutual_termination_proposed_requested}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, recipients, proposedBy, proposedAt, expiresAt, proposalNumber]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              recipients: {$ref: "#/$defs/recipients"}
+              proposedBy: {enum: [BUYER, SELLER]}
+              proposedAt: {type: string, format: date-time}
+              expiresAt: {type: string, format: date-time}
+              proposalNumber: {type: integer, minimum: 1, maximum: 3, description: Which of the proposer's 3 proposals this is.}
