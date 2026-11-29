@@ -78,8 +78,22 @@ public class JdbcBreachCaseRepository implements BreachCaseRepository {
 
     @Override
     public Optional<BreachCase> findByMilestoneId(String milestoneId) {
-        return jdbc.query("SELECT * FROM breach_case WHERE milestone_id = ?", row(), milestoneId).stream()
-                .findFirst();
+        return jdbc.query("SELECT * FROM breach_case WHERE milestone_id = ? ORDER BY reported_at DESC,"
+                + " breach_case_id DESC LIMIT 1", row(), milestoneId).stream().findFirst();
+    }
+
+    @Override
+    public List<BreachCase> findAllByMilestoneId(String milestoneId) {
+        return jdbc.query("SELECT * FROM breach_case WHERE milestone_id = ? ORDER BY reported_at, breach_case_id",
+                row(), milestoneId);
+    }
+
+    @Override
+    public boolean existsUndecidedShortfall(String contractId) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM breach_case WHERE contract_id = ?"
+                + " AND breach_reason_code = 'SHORTFALL' AND (status <> 'RESOLVED' OR contest_status = 'OPEN')",
+                Integer.class, contractId);
+        return n != null && n > 0;
     }
 
     @Override
