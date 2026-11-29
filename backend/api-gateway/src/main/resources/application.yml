@@ -131,7 +131,8 @@ spring:
           uri: ${AUDIT_SERVICE_URL:http://localhost:8092}
           order: 1
           predicates:
-            - Path=/api/v1/admin/audit/**
+            # D97: /api/v1/audit/** is a contract party's evidence log; audit-service checks the party itself
+            - Path=/api/v1/audit/**, /api/v1/admin/audit/**
         - id: analytics-service
           uri: ${ANALYTICS_SERVICE_URL:http://localhost:8093}
           order: 1

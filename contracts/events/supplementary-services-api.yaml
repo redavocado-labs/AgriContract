@@ -32,13 +32,20 @@ paths:
         geoVerificationStatus=PENDING cannot back a listing. Once the check has an
         outcome (CHECKED or UNVERIFIED) the plot can back a listing, subject to the
         geo-risk guards of product-service design §2.2.4.
+        D111 (29/11/2026): registering never updates an existing plot. A household label
+        the caller already has (compared after the service's label normalisation) is
+        refused: a manual pin gets 409 PLOT_LABEL_EXISTS; in a KML import that placemark
+        is listed as rejected with reason PLOT_LABEL_EXISTS and the other placemarks are
+        still registered (400 NO_PLACEMARK_IMPORTED when none could be). Another seller's
+        plot with the same label is unrelated. To change a plot, use updatePlot.
       x-owner: product-service
       x-auth: SELLER
       parameters:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
       responses:
         "201": { description: Plot registry entry created (geo-risk PENDING) }
-        "400": { description: Validation failure }
+        "400": { description: "Validation failure, or NO_PLACEMARK_IMPORTED: no placemark of the KML could be registered (reasons per placemark, PLOT_LABEL_EXISTS among them)" }
+        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111)" }
         "403": { description: Role/ownership denied }
         "503": { description: Dependency (user eligibility) unavailable }
     get:
@@ -64,6 +71,62 @@ paths:
         "400": { description: "Validation failure: page or size out of range" }
         "403": { description: Caller is not a SELLER }
 
+  /api/v1/plots/{registryEntryId}:
+    patch:
+      operationId: updatePlot
+      summary: SELLER changes the shape or declared province of one of their plots (D111)
+      description: >-
+        Source product-service design §2.3c (D111, 29/11/2026). The only way to change a
+        registered plot; registerPlot never updates one. Same two inputs as registerPlot,
+        told apart by Content-Type: a KML file with exactly one placemark (the
+        declaredProvince query parameter as in registerPlot), or the JSON manual pin
+        (POINT, with its declared areaHectares). The household label is not editable.
+        A new shape starts the checks again as for a new plot: geo-risk back to PENDING,
+        province cross-check, cross-seller overlap (§2.3c). Listings already created keep
+        their own copy of the plot (§2.4). While the plot has an open UC12 review (OPEN or
+        NEEDS_EVIDENCE) the shape and province cannot change: 409 PLOT_UNDER_REVIEW; the
+        seller waits for the Operator's decision or sends the evidence asked for. Another
+        seller's plot answers 404, so its existence is not revealed.
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+        - { name: declaredProvince, in: query, required: false, schema: { type: string }, description: "Required with a KML body, as in registerPlot." }
+      responses:
+        "200":
+          description: The plot after the change (geo-risk PENDING again when the shape changed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlotRegistryItem' }
+        "400": { description: "Validation failure, a KML with more or fewer than one placemark, or an invalid geometry" }
+        "403": { description: Caller is not a SELLER }
+        "404": { description: "PLOT_NOT_FOUND: no plot with this id belongs to the caller" }
+        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111)" }
+  /api/v1/inspector/assignments:
+    get:
+      operationId: listMyInspectionAssignments
+      summary: INSPECTOR lists their own Level 1.5 assignments, active and ended (D112)
+      description: >-
+        Source inspection-service design §2.5 (D112, 29/11/2026). Gateway group
+        /api/v1/inspector/** (INSPECTOR only); the service checks the role again and takes
+        the inspector from the token. There is no parameter naming an inspector. Returns
+        every assignment of the caller, newest first, not paged. status is derived, no
+        column stored: SUBMITTED when the assignment has a confirmed report (Level 1.5 is
+        confirmed on a valid submit); otherwise PENDING while not ended, CANCELLED when it
+        ended before reportDueAt (the dispute ended early), EXPIRED when it ended at or
+        after reportDueAt (missed deadline, reassigned). An ended assignment is read only:
+        it never authorises a report upload or submit.
+      x-owner: inspection-service
+      x-auth: INSPECTOR
+      responses:
+        "200":
+          description: The caller's assignments
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/InspectorAssignment' } }
+        "401": { description: No valid token }
+        "403": { description: Caller is not an INSPECTOR }
   /api/v1/plots/{registryEntryId}/cadastral-extract:
     post:
       operationId: uploadCadastralExtract
@@ -838,7 +901,7 @@ components:
         registryEntryId: { type: string, format: uuid }
         householdLabel: { type: string, minLength: 1 }
         geometryType: { enum: [POINT, POLYGON] }
-        areaHectares: { type: ['number', 'null'], minimum: 0, description: Null for a POINT entry. }
+        areaHectares: { type: ['number', 'null'], minimum: 0, description: "Computed from the polygon for a POLYGON entry; the seller's declared area for a POINT entry (D110), which UC12 also uses as the circle's area (D109). The FE labels a POINT area as declared." }
         source: { enum: [KML_IMPORT, MANUAL_PIN] }
         declaredProvince: { type: ['string', 'null'], description: Province the seller declared; null when not declared. }
         geoVerificationStatus: { enum: [PENDING, CHECKED, UNVERIFIED], description: PENDING cannot back a listing. }
@@ -848,8 +911,22 @@ components:
         cadastralExtractStatus: { type: ['string', 'null'], enum: [PENDING_SCAN, ACCEPTED, REJECTED, null], description: "UC10, status of the latest extract upload; null when none. REJECTED shows MSG23." }
         fieldPhotoVerifiedAt: { type: ['string', 'null'], format: date-time, description: "UC11, when an in-plot field photo passed the scan; null when none." }
         review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review of the plot; null when it never had one." }
+        provinceMismatch: { type: boolean, description: "Province cross-check (design 2.2.2, D107): true when the plot's coordinates touch no part of declaredProvince. False also when no boundary data could answer. A warning for the seller, never a block." }
     PlotReviewStatus: { enum: [OPEN, NEEDS_EVIDENCE, ACCEPTED, RISK_CONFIRMED] }
-    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK] }
+    InspectorAssignment:
+      description: One Level 1.5 assignment of the calling inspector (D112).
+      type: object
+      additionalProperties: false
+      required: [commissionId, contractId, milestoneId, assignedAt, reportDueAt, endedAt, status]
+      properties:
+        commissionId: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        milestoneId: { type: string, format: uuid }
+        assignedAt: { type: string, format: date-time }
+        reportDueAt: { type: string, format: date-time }
+        endedAt: { type: ['string', 'null'], format: date-time, description: "When the assignment ended; null while active." }
+        status: { enum: [PENDING, SUBMITTED, CANCELLED, EXPIRED], description: "Derived, see listMyInspectionAssignments." }
+    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH], description: "PROVINCE_MISMATCH added by D107: the coordinates touch no part of the declared province." }
     PlotReviewSummary:
       type: object
       additionalProperties: false
@@ -868,9 +945,9 @@ components:
         registryEntryId: { type: string, format: uuid }
         fileId: { type: string, format: uuid }
         status: { enum: [PROCESSING, READY, FAILED] }
-    PlotReviewItem:
+    PlotReviewItemFields:
+      description: Fields of PlotReviewItem without the closed-object rule, so PlotReviewDetail can extend it (unevaluatedProperties, JSON Schema 2020-12).
       type: object
-      additionalProperties: false
       required: [reviewId, registryEntryId, sellerId, householdLabel, status, reasons, overlapPercent, openedAt]
       properties:
         reviewId: { type: string, format: uuid }
@@ -881,6 +958,10 @@ components:
         reasons: { type: array, minItems: 1, items: { $ref: '#/components/schemas/PlotReviewReason' } }
         overlapPercent: { type: ['number', 'null'], minimum: 0, maximum: 100, description: Largest overlap with another seller's plot as a share of the smaller plot; null without OVERLAP/DUPLICATE. }
         openedAt: { type: string, format: date-time }
+    PlotReviewItem:
+      allOf:
+        - { $ref: '#/components/schemas/PlotReviewItemFields' }
+      unevaluatedProperties: false
     PlotReviewPage:
       type: object
       additionalProperties: false
@@ -891,9 +972,9 @@ components:
         size: { type: integer, minimum: 1 }
         totalElements: { type: integer, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
-    PlotGeometryView:
+    PlotGeometryViewFields:
+      description: Fields of PlotGeometryView without the closed-object rule, so an overlapping plot can add overlapPercent.
       type: object
-      additionalProperties: false
       required: [registryEntryId, sellerId, householdLabel, geometryType, geometry, areaHectares]
       properties:
         registryEntryId: { type: string, format: uuid }
@@ -901,10 +982,16 @@ components:
         householdLabel: { type: string }
         geometryType: { enum: [POINT, POLYGON] }
         geometry: { type: object, description: "GeoJSON geometry, longitude-latitude order (RFC 7946)." }
-        areaHectares: { type: ['number', 'null'], minimum: 0 }
-    PlotReviewDetail:
+        areaHectares: { type: ['number', 'null'], minimum: 0, description: "Declared area for a POINT plot (D110)." }
+    PlotGeometryView:
       allOf:
-        - { $ref: '#/components/schemas/PlotReviewItem' }
+        - { $ref: '#/components/schemas/PlotGeometryViewFields' }
+      unevaluatedProperties: false
+    PlotReviewDetail:
+      description: "PlotReviewItem plus the plots and evidence. Built on the *Fields schemas: PlotReviewItem and PlotGeometryView are closed objects, and allOf over a closed object rejects every extra property."
+      unevaluatedProperties: false
+      allOf:
+        - { $ref: '#/components/schemas/PlotReviewItemFields' }
         - type: object
           required: [plot, overlappingPlots, geoRiskLevel, verificationLevel, cadastralExtractFileId, fieldPhotoVerifiedAt, history]
           properties:
@@ -913,10 +1000,11 @@ components:
               type: array
               items:
                 allOf:
-                  - { $ref: '#/components/schemas/PlotGeometryView' }
+                  - { $ref: '#/components/schemas/PlotGeometryViewFields' }
                   - type: object
                     required: [overlapPercent]
-                    properties: { overlapPercent: { type: number, minimum: 0, maximum: 100 } }
+                    properties: { overlapPercent: { type: number, minimum: 0, maximum: 100, description: "Intersection over the smaller plot's area; a POINT plot is a circle of its declared area (D109)." } }
+                unevaluatedProperties: false
             geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
             verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
             cadastralExtractFileId: { type: ['string', 'null'], format: uuid }
@@ -942,7 +1030,7 @@ components:
         registryEntryId: { type: string, format: uuid }
         householdLabel: { type: string }
         geometryType: { enum: [POINT, POLYGON] }
-        areaHectares: { type: ['number', 'null'], minimum: 0 }
+        areaHectares: { type: ['number', 'null'], minimum: 0, description: "Polygon area, or the declared area for a POINT plot (D110); the FE labels the latter as declared." }
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
         geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
         fieldPhotoVerified: { type: boolean }

@@ -105,6 +105,36 @@ describe("organization profile API", () => {
     expect(result.profile.emailVerified).toBe(false)
     expect(result.verificationEmailSent).toBe(true)
   })
+  it("sends the form's email in the body and no X-User-Email header (#343)", async () => {
+    http.post.mockResolvedValue({ data: { ...data, email: "lien-he@example.test" } })
+    await registerOrganization(values, userId, ["BUYER"])
+    const [, body, config] = http.post.mock.calls[0]
+    expect(body.email).toBe("lien-he@example.test")
+    // the email travels in RegisterUserRequest only; user-service no longer reads a header (#314)
+    expect(config).toBeUndefined()
+  })
+  it("treats a retry for an existing profile as success, without claiming a new code was sent", async () => {
+    // registerUser is idempotent: an existing profile comes back as stored, without the verification fields
+    http.post.mockResolvedValue({
+      data: { ...data, email: "lien-he@example.test", emailVerified: true },
+    })
+    const result = await registerOrganization(values, userId, ["BUYER"])
+    expect(result.profile.userId).toBe(userId)
+    expect(result.profile.emailVerified).toBe(true)
+    expect(result.verificationEmailSent).toBeUndefined()
+    expect(result.verificationCodeExpiresAt).toBeUndefined()
+  })
+  it.each([
+    envelope(400, "VALIDATION_FAILED"),
+    envelope(400, "SOME_OTHER_400"),
+  ])("shows a 400 from registerUser as a validation error ($code)", async (body) => {
+    const error = failure(400, body, "/api/v1/users/register")
+    http.post.mockRejectedValue(error)
+    await expect(registerOrganization(values, userId, ["BUYER"])).rejects.toBe(error)
+    const message = organizationErrorMessage(error)
+    expect(message).toMatch(/hợp lệ|kiểm tra/)
+    expect(message).not.toContain("detail")
+  })
   it("requires a well-formed contact email", () => {
     expect(
       organizationFormSchema.safeParse({ ...values, email: "" }).success

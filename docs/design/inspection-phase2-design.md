@@ -160,6 +160,8 @@ Phí giám định không tính ở inspection-service — contract-service quy�
 
 **Binding report ↔ assignment:** report `LEVEL_1_5` lưu `l15_commission_id` trỏ tới assignment đã cho phép nộp (§5) — trả lời được "report này nộp theo lần giao nào" khi 1 milestone bị giám định nhiều lần (FM contest rồi dispute số lượng). Không dùng chung cột `commission_id` của Level 2. **DB enforce (28/10/2026):** mỗi assignment có tối đa 1 report (`UNIQUE(l15_commission_id)`), và composite FK chặn report trỏ lệch contract/milestone/inspector của assignment (§5).
 
+**Danh sách việc của inspector (D112, 29/11/2026, #749):** `GET /api/v1/inspector/assignments` — nhóm gateway `/api/v1/inspector/**` đã chặn INSPECTOR sẵn; service kiểm role lần nữa, inspector lấy từ token, không có tham số chỉ định inspector. Trả mọi assignment Level 1.5 của chính người gọi (đang làm lẫn đã kết thúc), mới nhất trước, không phân trang: `commissionId, contractId, milestoneId, assignedAt, reportDueAt, endedAt, status`. `status` suy ra, không thêm cột: có report đã chốt → `SUBMITTED` (Level 1.5 chốt lúc submit hợp lệ); chưa kết thúc → `PENDING`; kết thúc trước `reportDueAt` → `CANCELLED` (tranh chấp kết thúc sớm); kết thúc từ `reportDueAt` trở đi → `EXPIRED` (quá hạn, giao người khác). Assignment đã kết thúc chỉ để xem, không mở quyền upload/submit. Không trả `freeCancelUntil`: mốc đó không lưu, tính lại từ cấu hình có thể lệch với mail đã gửi.
+
 ## 3. Level 2 — External Inspector (Admin-mediated → Auto-intake + Human-confirm)
 
 ### 3.1 Không Signature, không RBAC

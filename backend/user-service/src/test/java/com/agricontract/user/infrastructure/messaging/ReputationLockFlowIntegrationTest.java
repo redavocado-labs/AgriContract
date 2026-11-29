@@ -100,7 +100,10 @@ class ReputationLockFlowIntegrationTest {
 
         publish(locked);
         publish(locked);
-        // A later event on the same queue proves the duplicate before it was already consumed.
+        // Each send may take another cached channel, and RabbitMQ only orders within one channel: without this wait
+        // revision 2 can land first and make revision 1 stale instead of applied (#472). The duplicate is dropped
+        // whether it lands before or after revision 2, so the commands below hold either way.
+        awaitRevision(userId, 1);
         publish(ReputationLockEvents.unlocked(userId, null, 2));
 
         awaitRevision(userId, 2);
@@ -116,6 +119,8 @@ class ReputationLockFlowIntegrationTest {
         Instant shorter = now.plus(30, ChronoUnit.DAYS);
 
         publish(ReputationLockEvents.locked(userId, longer, 1));
+        // every revision must be applied, not overtaken: publish order is not delivery order (#472)
+        awaitRevision(userId, 1);
         // The shorter second lock arrives as the effective lock over both, which is still the longer one (D53).
         publish(ReputationLockEvents.locked(userId, longer, 2));
         awaitRevision(userId, 2);
@@ -168,7 +173,8 @@ class ReputationLockFlowIntegrationTest {
 
         publish(ReputationLockEvents.locked(userId, until, 4));
         publish(ReputationLockEvents.locked(userId, until, 5));
-        // Fence: revision 6 applying proves 4 and 5 were consumed before it.
+        // No wait needed: 4 and 5 are stale against the persisted 5 in any delivery order, and so write no command
+        // whether they land before or after 6.
         publish(ReputationLockEvents.unlocked(userId, null, 6));
 
         awaitRevision(userId, 6);
@@ -180,6 +186,8 @@ class ReputationLockFlowIntegrationTest {
     void fullUnlock_clearsTheLock() throws Exception {
         String userId = register();
         publish(ReputationLockEvents.locked(userId, now.plus(30, ChronoUnit.DAYS), 1));
+        // the lock must be applied before the unlock is sent, or the unlock can overtake it (#472)
+        awaitRevision(userId, 1);
         publish(ReputationLockEvents.unlocked(userId, null, 2));
 
         awaitRevision(userId, 2);
