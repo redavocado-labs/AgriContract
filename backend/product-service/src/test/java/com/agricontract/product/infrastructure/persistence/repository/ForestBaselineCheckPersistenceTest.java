@@ -218,7 +218,7 @@ class ForestBaselineCheckPersistenceTest {
         current.edit(plot(108.05, 12.66), PlotSource.KML_IMPORT, null, Province.DAK_LAK, NOW);
         plotRegistryRepository.update(current);
         // the timeout job wins the race
-        plotRegistryRepository.markUnverifiedImportedBefore(NOW.minusSeconds(1));
+        plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.minusSeconds(1));
 
         assertThat(plotRegistryRepository.recordGeoCheck(staleCheck)).isFalse();
         assertThat(plotRegistryRepository.recordGeoCheck(lateCheck)).isFalse();

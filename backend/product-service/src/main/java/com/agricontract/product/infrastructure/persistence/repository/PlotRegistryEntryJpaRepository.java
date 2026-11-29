@@ -33,11 +33,11 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
             UPDATE PlotRegistryEntryJpaEntity p
             SET p.geoVerificationStatus = :target
             WHERE p.geoVerificationStatus = :expected
-              AND p.importedAt < :cutoff
+              AND p.geoCheckStartedAt < :cutoff
             """)
-    int transitionImportedBefore(@Param("expected") GeoVerificationStatus expected,
-                                 @Param("target") GeoVerificationStatus target,
-                                 @Param("cutoff") LocalDateTime cutoff);
+    int transitionGeoCheckStartedBefore(@Param("expected") GeoVerificationStatus expected,
+                                        @Param("target") GeoVerificationStatus target,
+                                        @Param("cutoff") LocalDateTime cutoff);
 
     // never attempted first, then least recently attempted, then oldest import; a deleted plot is not checked
     @Query("""
