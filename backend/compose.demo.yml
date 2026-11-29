@@ -1,7 +1,7 @@
 # Demo stack override (#725). DEMO DATA: the forest baseline it selects is made up, not ForTy / Natural Forests.
 #   cd backend
 #   docker compose -f docker-compose.yml -f compose.demo.yml up -d
-#   bash scripts/demo/load-demo-forest-baseline.sh --recheck
+#   bash scripts/demo/load-demo-forest-baseline.sh      # before creating the demo plots
 # A plot drawn on a demo forest block near Buôn Ma Thuột is then HIGH_RISK, on the ambiguous block INCONCLUSIVE,
 # elsewhere in the demo coverage LOW_RISK (scripts/demo/README.md).
 services:

@@ -12,14 +12,14 @@ UC12 (Operator review) cannot be shown. This loads a small baseline so a plot dr
 ```bash
 cd backend
 docker compose -f docker-compose.yml -f compose.demo.yml up -d   # product-service reads demo-daklak-v1
-bash scripts/demo/load-demo-forest-baseline.sh --recheck
+bash scripts/demo/load-demo-forest-baseline.sh
 ```
 
 - `compose.demo.yml` sets `PLOT_FOREST_BASELINE_DATASET_VERSION=demo-daklak-v1` for product-service.
 - The script runs `forest-baseline-demo-daklak.sql` in `product-db`. It is not a Flyway migration, and running it
   again replaces only the demo rows.
-- `--recheck` puts plots that already timed out to `UNVERIFIED` inside the demo coverage back to `PENDING`, so the
-  forest check (every 60 s) labels them.
+- Load it **before** creating the demo plots. A new plot is then checked against it as normal (the forest check
+  runs every 60 s). A plot created before the load has already timed out to `UNVERIFIED` and keeps that label.
 
 ## What a plot gets
 
