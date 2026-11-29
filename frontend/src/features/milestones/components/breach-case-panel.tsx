@@ -1,6 +1,8 @@
 import { useState } from "react"
 import {
+  breachReasonLabel,
   contractError,
+  decisionSourceLabels,
   type ParticipantRole,
 } from "@/features/contracts"
 import { Level2StatusCard } from "@/features/level2-inspection"
@@ -106,6 +108,22 @@ function BreachDetail({
       title="Hồ sơ tranh chấp"
       description={breachStatusLabel[breach.status]}
     >
+      <KeyValueList
+        items={[
+          {
+            label: "Lý do hồ sơ",
+            value: breachReasonLabel(breach.breachReasonCode),
+          },
+          ...(breach.decisionSource
+            ? [
+                {
+                  label: "Nguồn quyết định",
+                  value: decisionSourceLabels[breach.decisionSource],
+                },
+              ]
+            : []),
+        ]}
+      />
       {report && (
         <KeyValueList
           items={[

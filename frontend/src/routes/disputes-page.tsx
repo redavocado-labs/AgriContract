@@ -2,7 +2,10 @@ import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
-import { contractError } from "@/features/contracts/types/presentation"
+import {
+  breachReasonLabel,
+  contractError,
+} from "@/features/contracts/types/presentation"
 import { ResolutionReview } from "@/features/arbitration/components/resolution-review"
 import {
   getBreachCase,
@@ -26,9 +29,7 @@ import { StatusBadge } from "@/shared/ui/status-badge"
 const caseTitle = (item: BreachCase) =>
   item.computedResolution
     ? issueTypeLabel[item.computedResolution.issueType]
-    : item.breachReasonCode === "SHORTFALL"
-      ? issueTypeLabel.QUANTITY
-      : issueTypeLabel.QUALITY
+    : breachReasonLabel(item.breachReasonCode)
 const caseSubtitle = (item: BreachCase) =>
   `HĐ ${item.contractId.slice(0, 8)} · ${vietnamTime(item.reportedAt).replace(" (giờ Việt Nam)", "")}`
 

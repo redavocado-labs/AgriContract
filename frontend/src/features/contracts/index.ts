@@ -7,4 +7,9 @@ export type {
   MilestoneStatus,
   ParticipantRole,
 } from "./types/contract"
-export { contractError } from "./types/presentation"
+export {
+  breachReasonLabel,
+  breachReasonLabels,
+  contractError,
+  decisionSourceLabels,
+} from "./types/presentation"

@@ -288,6 +288,22 @@ export function initialDetails(): Detail[] {
       settlement: null,
       breachCaseId: "bc000000-0000-4000-8000-000000000069",
     },
+    {
+      contractId: CONTRACT_2_ID,
+      milestone: summary(2, "SETTLED"),
+      sellerDeclaration: null,
+      buyerReceipt: null,
+      flag: null,
+      evidence: [],
+      settlement: {
+        path: "DISPUTE_RESOLVED",
+        billableQuantityKg: 0,
+        sellerAmount: "0.00",
+        buyerRefundAmount: "950000000.00",
+        settledAt: at(-60 * 24 * 1),
+      },
+      breachCaseId: null,
+    },
   ]
   const rows: Detail[] = base.map((row) => ({
     ...row,
@@ -337,6 +353,18 @@ export function initialDetails(): Detail[] {
     "33250000.00",
     false
   )
+  const systemNonDelivery = rows.find(
+    (row) => row.contractId === CONTRACT_2_ID && row.milestone.milestoneIndex === 2
+  )
+  if (systemNonDelivery) {
+    systemNonDelivery.remedyDecision = {
+      ...inspectionRemedy("FINALIZED", "0.00", "950000000.00", true),
+      decisionSource: "SYSTEM",
+      breachReasonCode: "NON_DELIVERY",
+      qualityDisposition: null,
+      inspectionFeeParty: null,
+    }
+  }
   return structuredClone(rows)
 }
 
