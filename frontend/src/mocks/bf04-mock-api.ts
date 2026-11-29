@@ -44,7 +44,11 @@ import { handleKycMock } from "./bf04-kyc"
 import { handleLevel2Mock, registerLevel2CommissionMock } from "./bf04-level2"
 import { handleReputationMock } from "./bf04-reputation"
 import { handleSellerCatalogMock } from "./bf04-seller-catalog"
-import { handleTerminationMock, terminationReadFields } from "./bf05-mock"
+import {
+  handleFundingMock,
+  handleTerminationMock,
+  terminationReadFields,
+} from "./bf05-mock"
 
 const params = new URLSearchParams(window.location.search)
 for (const key of ["as", "mock"]) {
@@ -350,6 +354,20 @@ async function route(
     return terminationReply.status >= 400
       ? fail(terminationReply.status, terminationReply.code ?? "ERROR", path)
       : new Reply(terminationReply.status, terminationReply.data)
+  }
+
+  const fundingReply = handleFundingMock(
+    method,
+    path,
+    viewer,
+    mode,
+    (config.params as Record<string, unknown> | undefined) ?? {},
+    details
+  )
+  if (fundingReply) {
+    return fundingReply.status >= 400
+      ? fail(fundingReply.status, fundingReply.code ?? "ERROR", path)
+      : new Reply(fundingReply.status, fundingReply.data)
   }
 
   let m: RegExpMatchArray | null

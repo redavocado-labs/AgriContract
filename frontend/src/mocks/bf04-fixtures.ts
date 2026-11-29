@@ -132,6 +132,7 @@ export type Detail = {
   breachCaseId: string | null
   disputeExit: MilestoneDetail["disputeExit"]
   remedyDecision: MilestoneDetail["remedyDecision"]
+  fundingCure?: MilestoneDetail["fundingCure"]
 }
 
 /** One contract, one milestone per BF-04 state. */
@@ -306,6 +307,21 @@ export function initialDetails(): Detail[] {
       breachCaseId: null,
     },
     {
+      contractId: CONTRACT_2_ID,
+      milestone: summary(3, "CREATED", {
+        batchAmount: "950000000.00",
+        fundingScheduledDate: day(-2),
+        expectedDeliveryDate: day(10),
+        effectiveDeliveryDeadline: day(12),
+      }),
+      sellerDeclaration: null,
+      buyerReceipt: null,
+      flag: null,
+      evidence: [],
+      settlement: null,
+      breachCaseId: null,
+    },
+    {
       contractId: TERMINATION_CONTRACT_ID,
       milestone: summary(1, "SETTLED"),
       sellerDeclaration: declaration(14, 10000, -60 * 24 * 8),
@@ -393,6 +409,28 @@ export function initialDetails(): Detail[] {
       breachReasonCode: "NON_DELIVERY",
       qualityDisposition: null,
       inspectionFeeParty: null,
+    }
+  }
+  const failedBuyerBalance = rows.find(
+    (row) => row.contractId === CONTRACT_ID && row.milestone.milestoneIndex === 8
+  )
+  if (failedBuyerBalance) {
+    failedBuyerBalance.fundingCure = {
+      failedAt: at(-60 * 12),
+      cureDeadline: at(60 * 24 * 2),
+      curePaused: false,
+      failureReason: "INSUFFICIENT_BALANCE",
+    }
+  }
+  const failedBank = rows.find(
+    (row) => row.contractId === CONTRACT_2_ID && row.milestone.milestoneIndex === 3
+  )
+  if (failedBank) {
+    failedBank.fundingCure = {
+      failedAt: at(-60 * 8),
+      cureDeadline: at(60 * 24 * 3),
+      curePaused: true,
+      failureReason: "BANK_UNAVAILABLE",
     }
   }
   return structuredClone(rows)

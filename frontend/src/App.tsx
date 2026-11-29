@@ -27,6 +27,9 @@ const OperatorLevel2Page = lazy(() =>
 const OperatorReputationPage = lazy(() =>
   import("@/routes/operator-reputation-page").then((module) => ({ default: module.OperatorReputationPage }))
 )
+const OperatorMilestoneFundingPage = lazy(() =>
+  import("@/routes/operator-milestone-funding-page").then((module) => ({ default: module.OperatorMilestoneFundingPage }))
+)
 const SellerPlotsPage = lazy(() =>
   import("@/routes/seller-plots-page").then((module) => ({ default: module.SellerPlotsPage }))
 )
@@ -133,6 +136,7 @@ function RouteContent() {
               <Route path="/operations/kyc" element={<OperatorKycPage />} />
               <Route path="/operations/level2" element={<OperatorLevel2Page />} />
               <Route path="/operations/reputation" element={<OperatorReputationPage />} />
+              <Route path="/operations/milestone-funding" element={<OperatorMilestoneFundingPage />} />
               <Route path="/operations/remedy" element={<RemedyRetryPage />} />
               <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
               <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />

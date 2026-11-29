@@ -39,6 +39,17 @@ export const fundingLabel: Record<Milestone["fundingStatus"], string> = {
   FUNDING_FAILED: "Khoá tiền đợt thất bại",
 }
 
+const fundingFailureReasonLabels: Record<string, string> = {
+  INSUFFICIENT_BALANCE: "Tài khoản bên mua không đủ số dư",
+  BANK_UNAVAILABLE: "Kết nối ngân hàng đang gián đoạn",
+  SYSTEM_LOCK_ACTIVE: "Hệ thống thanh toán đang tạm khoá an toàn",
+}
+
+export function fundingFailureReasonLabel(reason: string | null | undefined) {
+  if (!reason) return "Chưa rõ nguyên nhân từ ngân hàng"
+  return fundingFailureReasonLabels[reason] ?? reason
+}
+
 export const settlementPathLabel: Record<SettlementPath, string> = {
   CLEAN_CONFIRMED: "Bên mua xác nhận đúng",
   CLEAN_AUTO_CONFIRMED: "Tự xác nhận khi hết hạn",

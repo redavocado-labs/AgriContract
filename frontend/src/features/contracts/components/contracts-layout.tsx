@@ -102,6 +102,11 @@ export function ContractsLayout({
           href: "/operations/reputation",
           active: pathname.startsWith("/operations/reputation"),
         }, {
+          label: "Khoá tiền đợt lỗi",
+          icon: "payments",
+          href: "/operations/milestone-funding",
+          active: pathname.startsWith("/operations/milestone-funding"),
+        }, {
           label: "Gửi lại lệnh tiền",
           icon: "restart_alt",
           href: "/operations/remedy",

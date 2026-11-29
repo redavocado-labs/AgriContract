@@ -74,6 +74,12 @@ const disputeExit = z.object({
     })
     .nullable(),
 })
+const fundingCure = z.object({
+  failedAt: instant,
+  cureDeadline: instant,
+  curePaused: z.boolean(),
+  failureReason: z.string().min(1),
+})
 export const milestoneDetailSchema = z.object({
   contractId: z.string().min(1),
   milestone: milestoneSchema,
@@ -85,6 +91,7 @@ export const milestoneDetailSchema = z.object({
   breachCaseId: z.string().nullable(),
   disputeExit: disputeExit.nullish(),
   remedyDecision: remedyDecisionSchema.nullish(),
+  fundingCure: fundingCure.nullish(),
 })
 export type MilestoneDetail = z.infer<typeof milestoneDetailSchema>
 export type EvidenceView = z.infer<typeof evidence>
@@ -255,6 +262,42 @@ export function respondToMilestoneFlag(
   key: string
 ) {
   return command(`${base(contractId, milestoneId)}/respond`, consent, key)
+}
+
+export const failedFundingItemSchema = z.object({
+  contractId: z.string().min(1),
+  milestoneId: z.string().min(1),
+  milestoneIndex: z.number().int().min(1),
+  batchAmount: z.string().nullable(),
+  fundingScheduledDate: z.string().min(1),
+  failedAt: instant,
+  cureDeadline: instant,
+  curePaused: z.boolean(),
+  failureReason: z.string().min(1),
+})
+export type FailedFundingItem = z.infer<typeof failedFundingItemSchema>
+
+/** OPERATOR: list milestones whose fundingStatus is FUNDING_FAILED (proposed #239 queue). */
+export async function listFailedMilestoneFundings(
+  page: number,
+  signal?: AbortSignal
+) {
+  const { data } = await apiClient.get(
+    "/api/v1/operations/milestones/funding-failed",
+    {
+      params: { page, size: 20 },
+      signal,
+    }
+  )
+  return z
+    .object({
+      content: z.array(failedFundingItemSchema),
+      page: z.number().int().nonnegative(),
+      size: z.number().int().positive(),
+      totalElements: z.number().int().nonnegative(),
+      totalPages: z.number().int().nonnegative(),
+    })
+    .parse(data)
 }
 
 /** OPERATOR: retry a FUNDING_FAILED milestone lock. */

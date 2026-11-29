@@ -12,6 +12,7 @@ import { retryMilestoneFunding, type MilestoneDetail } from "../api/milestones"
 import { displayKg } from "../lib/milestone-consent"
 import {
   canReadMilestoneCase,
+  fundingFailureReasonLabel,
   fundingLabel,
   issueTypeLabel,
   settlementPathLabel,
@@ -80,6 +81,7 @@ export function FundingPanel({
   operator: boolean
 }) {
   const m = detail.milestone
+  const cure = detail.fundingCure
   const toast = useToast()
   const command = useMilestoneCommand(detail, "funding")
   const failed = m.fundingStatus === "FUNDING_FAILED"
@@ -106,16 +108,37 @@ export function FundingPanel({
               "Chốt khi yêu cầu khoá"
             ),
           },
+          ...(failed && cure
+            ? [
+                {
+                  label: "Lý do khoá thất bại",
+                  value: fundingFailureReasonLabel(cure.failureReason),
+                },
+              ]
+            : []),
         ]}
       />
+      {failed && cure && !cure.curePaused && (
+        <ServerDeadline
+          label="Hạn bên mua khắc phục nộp tiền"
+          closesAt={cure.cureDeadline}
+        />
+      )}
+      {failed && cure?.curePaused && (
+        <Banner variant="info">
+          Thời hạn khắc phục đang tạm dừng do lỗi kỹ thuật/ngân hàng; không tính vào thời gian vi phạm của bên mua.
+        </Banner>
+      )}
       {failed && (
         <Banner variant="danger">
-          Khoá tiền đợt chưa thành công sau các lần thử tự động. Hạn giao của
-          bên bán tạm dừng cho tới khi khoá được.
+          Khoá tiền đợt chưa thành công sau các lần thử tự động. Thời hạn giao của bên bán đang tạm dừng. Nếu hết hạn khắc phục mà tiền đợt vẫn chưa khoá được, hệ thống tự động quy lỗi bên mua (không nạp tiền đúng hạn) và bên bán có quyền chấm dứt hợp đồng.
         </Banner>
       )}
       {failed && operator && (
         <div className="space-y-3">
+          <p className="text-xs text-text-secondary">
+            Thử khoá lại chỉ gửi lại yêu cầu tới ngân hàng và giữ nguyên số ngày khắc phục còn lại nếu bên mua vẫn thiếu tiền.
+          </p>
           {command.error && (
             <Banner role="alert" variant="danger">
               {command.error}
