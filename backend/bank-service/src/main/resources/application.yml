@@ -34,6 +34,13 @@ bank:
     org-id: ${EXTERNAL_VERIFIER_ORG_ID:}
     contact-email: ${EXTERNAL_VERIFIER_CONTACT_EMAIL:}
     admin-email: ${EXTERNAL_VERIFIER_ADMIN_EMAIL:}
+  reconciliation:
+    # UTC, daily. Spring's "-" cron value disables the job.
+    cron: "${BANK_RECONCILIATION_CRON:0 0 5 * * *}"
+    window: PT48H
+    audit-service-url: ${AUDIT_SERVICE_URL:http://localhost:8092}
+    audit-timeout: PT5S
+    admin-emails: ${BANK_RECONCILIATION_ADMIN_EMAILS:}
   dlq-monitor:
     interval-ms: 300000
 service:
