@@ -5,6 +5,7 @@ import com.agricontract.bank.domain.model.EntryType;
 import com.agricontract.bank.domain.model.FundType;
 import com.agricontract.bank.domain.model.LedgerEntry;
 import com.agricontract.bank.domain.model.Money;
+import com.agricontract.bank.domain.model.NegativeLedgerPool;
 import com.agricontract.bank.domain.repository.LedgerEntryFilter;
 import com.agricontract.bank.domain.repository.LedgerEntryRepository;
 import org.springframework.dao.DuplicateKeyException;
@@ -14,8 +15,10 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 // Plain JDBC on purpose: the runtime account only has SELECT, INSERT, so there is no ORM that could try an UPDATE.
 @Repository
@@ -36,6 +39,18 @@ public class JdbcLedgerEntryRepository implements LedgerEntryRepository {
                    remedy_decision_id, remedy_leg_id, amount, created_at
             FROM ledger_entry WHERE remedy_leg_id = ?
             """;
+    // Generate the SQL CASE from EntryType so the domain and query use the same signs.
+    private static final String NEGATIVE_POOLS = """
+            SELECT contract_id, fund_type, milestone_id,
+                   SUM(amount * CASE entry_type %s END) AS balance
+            FROM ledger_entry
+            GROUP BY contract_id, fund_type, milestone_id
+            HAVING balance < 0
+            ORDER BY contract_id, fund_type, milestone_id
+            """.formatted(Arrays.stream(EntryType.values())
+            .map(type -> "WHEN '%s' THEN %s".formatted(type.name(), type.signum()))
+            .collect(Collectors.joining(" ")));
+
     private static final String REMEDY_LEG_KEY = "uk_ledger_remedy_leg";
     private static final String SOURCE_EVENT_KEY = "uk_ledger_source_event";
 
@@ -93,6 +108,13 @@ public class JdbcLedgerEntryRepository implements LedgerEntryRepository {
     @Override
     public Optional<LedgerEntry> findByRemedyLegId(String remedyLegId) {
         return jdbc.query(SELECT_BY_REMEDY_LEG, ROW, remedyLegId).stream().findFirst();
+    }
+
+    @Override
+    public List<NegativeLedgerPool> findNegativePools() {
+        return jdbc.query(NEGATIVE_POOLS, (rs, rowNum) -> new NegativeLedgerPool(
+                rs.getString("contract_id"), FundType.valueOf(rs.getString("fund_type")),
+                rs.getString("milestone_id"), rs.getBigDecimal("balance")));
     }
 
     @Override

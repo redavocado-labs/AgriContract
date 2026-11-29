@@ -21,6 +21,15 @@ public enum EntryType {
     CONTRACTUAL_PENALTY(EnumSet.of(MILESTONE_PAYMENT), RemedyLink.REQUIRED),
     DAMAGES_COMPENSATION(EnumSet.of(MILESTONE_PAYMENT), RemedyLink.REQUIRED);
 
+    /** Signed amount in the escrow pool balance (bank-service-phase2-design.md §2b.3). */
+    public int signum() {
+        return switch (this) {
+            case LOCK_BUYER_DEPOSIT, LOCK_SELLER_DEPOSIT, LOCK_MILESTONE -> 1;
+            case RELEASE_TO_SELLER, REFUND_TO_BUYER, DEPOSIT_FORFEITURE,
+                    CONTRACTUAL_PENALTY, DAMAGES_COMPENSATION -> -1;
+        };
+    }
+
     public enum RemedyLink { FORBIDDEN, OPTIONAL, REQUIRED }
 
     private final Set<FundType> allowedFunds;

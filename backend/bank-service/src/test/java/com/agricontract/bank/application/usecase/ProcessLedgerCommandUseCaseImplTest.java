@@ -7,6 +7,7 @@ import com.agricontract.bank.domain.exception.DuplicateLedgerEntryException;
 import com.agricontract.bank.domain.model.EntryType;
 import com.agricontract.bank.domain.model.FundType;
 import com.agricontract.bank.domain.model.LedgerEntry;
+import com.agricontract.bank.domain.model.NegativeLedgerPool;
 import com.agricontract.bank.domain.model.Money;
 import com.agricontract.bank.domain.repository.LedgerEntryRepository;
 import org.junit.jupiter.api.Test;
@@ -209,6 +210,11 @@ class ProcessLedgerCommandUseCaseImplTest {
             }
             appends++;
             entries.put(entry.getSourceEventId(), entry);
+        }
+
+        @Override
+        public List<NegativeLedgerPool> findNegativePools() {
+            throw new UnsupportedOperationException();
         }
 
         @Override

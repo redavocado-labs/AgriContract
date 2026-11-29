@@ -1,6 +1,7 @@
 package com.agricontract.bank.domain.repository;
 
 import com.agricontract.bank.domain.model.LedgerEntry;
+import com.agricontract.bank.domain.model.NegativeLedgerPool;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,4 +18,7 @@ public interface LedgerEntryRepository {
 
     /** Read-only; ordered by createdAt, entryId. No pagination (the frozen contract has none). */
     List<LedgerEntry> search(LedgerEntryFilter filter);
+
+    /** Returns pools with a signed balance below zero. Deposits have a null milestoneId. */
+    List<NegativeLedgerPool> findNegativePools();
 }
