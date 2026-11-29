@@ -77,7 +77,8 @@ class LedgerDuplicateCommandMySqlTest {
                         EntryType.LOCK_BUYER_DEPOSIT, FundType.BUYER_DEPOSIT, null, null,
                         new BigDecimal("40000000.00"), eventId);
                 var ledger = new RacingLedger(runtime);
-                var useCase = new ProcessLedgerCommandUseCaseImpl(ledger, publisher, transactions, clock, locks);
+                var useCase = new ProcessLedgerCommandUseCaseImpl(ledger, publisher, transactions, clock, locks,
+                        new DisabledDemoFundsSwitch());
 
                 var first = workers.submit(() -> useCase.execute(command));
                 var second = workers.submit(() -> useCase.execute(command));
