@@ -5,6 +5,7 @@ import type {
   TerminationRight,
 } from "@/features/contracts/types/contract"
 import type { TerminalDecision } from "@/features/contracts/api/remedy"
+import type { BreachCase } from "@/features/milestones/api/milestones"
 import {
   consentContent,
   sha256Hex,
@@ -486,4 +487,129 @@ export async function handleForceMajeureMock(
       detail.milestone.fundingStatus === "LOCKED" ? "IN_PROGRESS" : "CREATED"
   }
   return { status: 204 }
+}
+
+/** #240 dev mock for reporting overdue delivery / overdue receipt breach cases. */
+export function handleOverdueBreachMock(
+  method: string,
+  path: string,
+  viewer: string,
+  contractIds: string[],
+  body: unknown,
+  details: Detail[],
+  breachCases: BreachCase[]
+): { status: number; code?: string; data?: BreachCase } | null {
+  const m = path.match(/^\/api\/v1\/contracts\/([^/]+)\/breach-cases$/)
+  if (!m || method !== "post") return null
+
+  const contractId = decodeURIComponent(m[1]!)
+  if (!contractIds.includes(contractId)) {
+    return { status: 404, code: "CONTRACT_NOT_FOUND" }
+  }
+  if (viewer !== "BUYER" && viewer !== "SELLER") {
+    return { status: 403, code: "FORBIDDEN" }
+  }
+
+  const payload = (body ?? {}) as {
+    milestoneId?: string
+    allegedBreachingRole?: "BUYER" | "SELLER"
+    breachReasonCode?: string
+    severity?: string
+    evidenceFileIds?: string[]
+  }
+  const detail = details.find(
+    (d) =>
+      d.contractId === contractId &&
+      d.milestone.milestoneId === payload.milestoneId
+  )
+  if (!detail) return { status: 404, code: "MILESTONE_NOT_FOUND" }
+
+  if (
+    detail.milestone.status === "FORCE_MAJEURE_PENDING_REVIEW" ||
+    (detail.forceMajeure && detail.forceMajeure.resolvedAt === null)
+  ) {
+    return { status: 409, code: "FORCE_MAJEURE_PENDING" }
+  }
+
+  const now = new Date().toISOString()
+  const contestDeadline = new Date(Date.now() + 2 * 86_400_000).toISOString()
+
+  if (payload.breachReasonCode === "NON_DELIVERY") {
+    if (viewer !== "BUYER") return { status: 403, code: "FORBIDDEN" }
+    if (detail.milestone.status !== "IN_PROGRESS") {
+      return { status: 409, code: "BREACH_CASE_ACTION_NOT_ALLOWED" }
+    }
+    const created: BreachCase = {
+      breachCaseId: crypto.randomUUID(),
+      contractId,
+      milestoneId: detail.milestone.milestoneId,
+      requestedBy: "BUYER",
+      allegedBreachingRole: "SELLER",
+      breachReasonCode: "NON_DELIVERY",
+      severity: "MATERIAL",
+      evidenceFileIds: [],
+      status: "RESOLVED",
+      reportedAt: now,
+      resolvedAt: now,
+      finalBreachingRole: "SELLER",
+      decisionSource: "SYSTEM",
+      contestStatus: "OPEN",
+      contestDeadline,
+      computedResolution: null,
+    }
+    breachCases.push(created)
+    detail.breachCaseId = created.breachCaseId
+    detail.remedyDecision = {
+      ...inspectionRemedy("PENDING_CONTEST", "0.00", "950000000.00", true),
+      decisionSource: "SYSTEM",
+      breachReasonCode: "NON_DELIVERY",
+      qualityDisposition: null,
+      inspectionFeeParty: null,
+    }
+    return { status: 201, data: created }
+  }
+
+  if (payload.breachReasonCode === "FAILURE_TO_RECEIVE") {
+    if (viewer !== "SELLER") return { status: 403, code: "FORBIDDEN" }
+    if (detail.milestone.status !== "SELLER_WEIGHED") {
+      return { status: 409, code: "BREACH_CASE_ACTION_NOT_ALLOWED" }
+    }
+    const certId = detail.sellerDeclaration?.deliveryCertificateFileId ?? null
+    const systemResolved = Boolean(certId)
+    const created: BreachCase = {
+      breachCaseId: crypto.randomUUID(),
+      contractId,
+      milestoneId: detail.milestone.milestoneId,
+      requestedBy: "SELLER",
+      allegedBreachingRole: "BUYER",
+      breachReasonCode: "FAILURE_TO_RECEIVE",
+      severity: "MATERIAL",
+      evidenceFileIds: certId
+        ? [certId]
+        : (payload.evidenceFileIds ?? []),
+      status: systemResolved ? "RESOLVED" : "REPORTED",
+      reportedAt: now,
+      resolvedAt: systemResolved ? now : null,
+      finalBreachingRole: systemResolved ? "BUYER" : null,
+      decisionSource: systemResolved ? "SYSTEM" : null,
+      contestStatus: systemResolved ? "OPEN" : "NOT_APPLICABLE",
+      contestDeadline: systemResolved ? contestDeadline : null,
+      computedResolution: null,
+    }
+    breachCases.push(created)
+    detail.breachCaseId = created.breachCaseId
+    if (systemResolved) {
+      detail.remedyDecision = {
+        ...inspectionRemedy("PENDING_CONTEST", "950000000.00", "0.00", false),
+        decisionSource: "SYSTEM",
+        finalBreachingRole: "BUYER",
+        breachReasonCode: "FAILURE_TO_RECEIVE",
+        qualityDisposition: null,
+        inspectionFeeParty: null,
+      }
+    }
+    return { status: 201, data: created }
+  }
+
+  return { status: 400, code: "VALIDATION_FAILED" }
 }

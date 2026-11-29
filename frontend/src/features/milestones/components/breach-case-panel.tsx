@@ -124,6 +124,37 @@ function BreachDetail({
             : []),
         ]}
       />
+      {breach.breachReasonCode === "SHORTFALL" && (
+        <Banner variant="info">
+          Hệ thống tự mở hồ sơ do giao thiếu vượt 5% so với cam kết. Tiền theo số thực giao đã tất toán; nếu Trọng tài viên kết luận bên bán có lỗi, mức phạt chỉ tính trên giá trị phần thiếu.
+        </Banner>
+      )}
+      {breach.decisionSource === "SYSTEM" && breach.contestStatus === "OPEN" && (
+        <Banner variant="warning">
+          Quyết định do hệ thống tự kết luận (quá hạn). Bên bị quy lỗi có 2 ngày làm việc để phản đối nếu có lý do chính đáng.
+        </Banner>
+      )}
+      {breach.breachReasonCode === "FAILURE_TO_RECEIVE" &&
+        detail.sellerDeclaration && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">
+              Ảnh cân và chứng từ giao hàng bên bán đã nộp
+            </h3>
+            <EvidenceGallery
+              detail={detail}
+              role="SELLER"
+              fileIds={[
+                detail.sellerDeclaration.sellerEvidenceFileId,
+                detail.sellerDeclaration.deliveryCertificateFileId,
+              ]}
+            />
+            {!detail.sellerDeclaration.deliveryCertificateFileId && (
+              <p className="text-xs text-text-secondary">
+                Bên bán chưa nộp chứng từ giao hàng (chỉ có ảnh phiếu cân).
+              </p>
+            )}
+          </div>
+        )}
       {report && (
         <KeyValueList
           items={[

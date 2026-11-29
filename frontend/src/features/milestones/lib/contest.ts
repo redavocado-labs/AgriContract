@@ -21,7 +21,8 @@ export function contestAction(
   now = Date.now()
 ) {
   if (
-    milestoneStatus !== "CONTESTED" ||
+    milestoneStatus === "SETTLED" ||
+    (milestoneStatus !== "CONTESTED" && breach.decisionSource !== "SYSTEM") ||
     !breach.milestoneId ||
     breach.status !== "RESOLVED" ||
     breach.finalBreachingRole !== role ||

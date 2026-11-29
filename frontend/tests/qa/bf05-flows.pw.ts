@@ -132,7 +132,7 @@ test("BF-05 #242 party proposes mutual termination and injured party executes te
   await page.getByRole("button", { name: "Thực hiện chấm dứt" }).click()
 
   await expect(page.getByText(/Đang chấm dứt hợp đồng — chờ hoàn cọc\/tiền về/)).toBeVisible()
-  await expect(page.getByText("Hệ thống tự động xử lý")).toBeVisible()
+  await expect(page.getByText("Hệ thống tự kết luận (quá hạn)")).toBeVisible()
   await expect(page.getByText("Không nạp tiền đợt đúng hạn", { exact: true })).toBeVisible()
   assert.deepEqual(executedBody, {
     terminationType: "TERMINATION_FOR_BREACH",
@@ -294,4 +294,240 @@ test("BF-05 #244 ARBITRATOR reviews force majeure queue and resolves claim", asy
 
   await expect(page.getByText("Đã chấp nhận").first()).toBeVisible()
   assert.equal(resolvedDecision, "APPROVED")
+})
+
+test("BF-05 #240 BUYER reports overdue Seller non-delivery with SYSTEM attribution", async ({
+  scenario,
+  load,
+}) => {
+  const breachId = "bc000000-0000-4000-8000-000000000248"
+  let reportedBody: Record<string, unknown> | null = null
+  const page = await scenario(
+    (request, path) => {
+      if (path === milestonePath && request.method() === "GET") {
+        const base = milestoneDto()
+        return json(200, {
+          ...base,
+          milestone: {
+            ...base.milestone,
+            status: "IN_PROGRESS",
+            expectedDeliveryDate: "2026-11-20",
+            effectiveDeliveryDeadline: "2026-11-22",
+          },
+          breachCaseId: reportedBody ? breachId : null,
+        })
+      }
+      if (path === `${contractPath}/breach-cases` && request.method() === "POST") {
+        reportedBody = request.postDataJSON() as Record<string, unknown>
+        return json(201, {
+          breachCaseId: breachId,
+          contractId,
+          milestoneId,
+          requestedBy: "BUYER",
+          allegedBreachingRole: "SELLER",
+          breachReasonCode: "NON_DELIVERY",
+          severity: "MATERIAL",
+          evidenceFileIds: [],
+          status: "RESOLVED",
+          reportedAt: "2026-11-30T01:00:00Z",
+          resolvedAt: "2026-11-30T01:00:00Z",
+          finalBreachingRole: "SELLER",
+          decisionSource: "SYSTEM",
+          contestStatus: "OPEN",
+          contestDeadline: "2099-12-03T01:00:00Z",
+          computedResolution: null,
+        })
+      }
+      if (path === `${contractPath}/breach-cases/${breachId}` && request.method() === "GET") {
+        return json(200, {
+          breachCaseId: breachId,
+          contractId,
+          milestoneId,
+          requestedBy: "BUYER",
+          allegedBreachingRole: "SELLER",
+          breachReasonCode: "NON_DELIVERY",
+          severity: "MATERIAL",
+          evidenceFileIds: [],
+          status: "RESOLVED",
+          reportedAt: "2026-11-30T01:00:00Z",
+          resolvedAt: "2026-11-30T01:00:00Z",
+          finalBreachingRole: "SELLER",
+          decisionSource: "SYSTEM",
+          contestStatus: "OPEN",
+          contestDeadline: "2099-12-03T01:00:00Z",
+          computedResolution: null,
+        })
+      }
+      if (path === contractPath && request.method() === "GET") {
+        return json(200, activeCoffeeContract({ buyerId, sellerId }))
+      }
+    },
+    { actor: "BUYER" }
+  )
+
+  await load(page, `/contracts/${contractId}/milestones/${milestoneId}`)
+  await page.getByRole("button", { name: "Seller không giao hàng" }).click()
+  await expect(page.getByText(/Hệ thống sẽ kết luận seller vi phạm thời hạn giao/)).toBeVisible()
+  await page.getByRole("button", { name: "Xác nhận báo vi phạm" }).click()
+
+  await expect(page.getByText("Hệ thống tự kết luận (quá hạn)").first()).toBeVisible()
+  await expect(page.getByText("Không giao hàng").first()).toBeVisible()
+  assert.deepEqual(reportedBody, {
+    milestoneId,
+    allegedBreachingRole: "SELLER",
+    breachReasonCode: "NON_DELIVERY",
+    severity: "MATERIAL",
+    evidenceFileIds: [],
+  })
+})
+
+test("BF-05 #240 SELLER reports overdue Buyer failure to receive and BUYER sees contest + delivery cert", async ({
+  scenario,
+  load,
+}) => {
+  const breachId = "bc000000-0000-4000-8000-000000000249"
+  const deliveryCertId = "f11e0000-0000-4000-8000-000000000249"
+  const scaleId = fileId
+  let breachCreated = false
+  const makeBreach = () => ({
+    breachCaseId: breachId,
+    contractId,
+    milestoneId,
+    requestedBy: "SELLER",
+    allegedBreachingRole: "BUYER",
+    breachReasonCode: "FAILURE_TO_RECEIVE",
+    severity: "MATERIAL",
+    evidenceFileIds: [scaleId, deliveryCertId],
+    status: "RESOLVED",
+    reportedAt: "2026-11-30T01:00:00Z",
+    resolvedAt: "2026-11-30T01:00:00Z",
+    finalBreachingRole: "BUYER",
+    decisionSource: "SYSTEM",
+    contestStatus: "OPEN",
+    contestDeadline: "2099-12-03T01:00:00Z",
+    computedResolution: null,
+  })
+  const makeDetail = () => {
+    const base = milestoneDto([
+      evidenceDto(scaleId, "READY"),
+      evidenceDto(deliveryCertId, "READY"),
+    ])
+    return {
+      ...base,
+      milestone: {
+        ...base.milestone,
+        status: "SELLER_WEIGHED",
+      },
+      sellerDeclaration: {
+        declarationNumber: 1,
+        sellerDeclaredWeight: 9950,
+        sellerEvidenceFileId: scaleId,
+        deliveryCertificateFileId: deliveryCertId,
+        declaredAt: "2026-11-20T01:00:00Z",
+        correctionWindowClosesAt: "2026-11-20T02:00:00Z",
+        buyerReceiveWindowClosesAt: "2026-11-23T01:00:00Z",
+      },
+      breachCaseId: breachCreated ? breachId : null,
+    }
+  }
+  const routeHandler = (request: { method: () => string }, path: string) => {
+    if (path === milestonePath && request.method() === "GET") {
+      return json(200, makeDetail())
+    }
+    if (path.startsWith(`${milestonePath}/evidence/`) && request.method() === "GET") {
+      return {
+        status: 200,
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+      }
+    }
+    if (path === `${contractPath}/breach-cases` && request.method() === "POST") {
+      breachCreated = true
+      return json(201, makeBreach())
+    }
+    if (path === `${contractPath}/breach-cases/${breachId}` && request.method() === "GET") {
+      return json(200, makeBreach())
+    }
+    if (path === contractPath && request.method() === "GET") {
+      return json(200, activeCoffeeContract({ buyerId, sellerId }))
+    }
+  }
+
+  const sellerPage = await scenario(routeHandler, { actor: "SELLER" })
+  await load(sellerPage, `/contracts/${contractId}/milestones/${milestoneId}`)
+  await sellerPage.getByRole("button", { name: "Buyer không nhận hàng" }).click()
+  await sellerPage.getByRole("button", { name: "Xác nhận báo vi phạm" }).click()
+  await expect(sellerPage.getByText("Hệ thống tự kết luận (quá hạn)").first()).toBeVisible()
+})
+
+test("BF-05 #240 BUYER sees SYSTEM FAILURE_TO_RECEIVE contest button and delivery cert", async ({
+  scenario,
+  load,
+}) => {
+  const breachId = "bc000000-0000-4000-8000-000000000249"
+  const deliveryCertId = "f11e0000-0000-4000-8000-000000000249"
+  const scaleId = fileId
+  const breach = {
+    breachCaseId: breachId,
+    contractId,
+    milestoneId,
+    requestedBy: "SELLER",
+    allegedBreachingRole: "BUYER",
+    breachReasonCode: "FAILURE_TO_RECEIVE",
+    severity: "MATERIAL",
+    evidenceFileIds: [scaleId, deliveryCertId],
+    status: "RESOLVED",
+    reportedAt: "2026-11-30T01:00:00Z",
+    resolvedAt: "2026-11-30T01:00:00Z",
+    finalBreachingRole: "BUYER",
+    decisionSource: "SYSTEM",
+    contestStatus: "OPEN",
+    contestDeadline: "2099-12-03T01:00:00Z",
+    computedResolution: null,
+  }
+  const page = await scenario(
+    (request, path) => {
+      if (path === milestonePath && request.method() === "GET") {
+        const base = milestoneDto([
+          evidenceDto(scaleId, "READY"),
+          evidenceDto(deliveryCertId, "READY"),
+        ])
+        return json(200, {
+          ...base,
+          milestone: {
+            ...base.milestone,
+            status: "SELLER_WEIGHED",
+          },
+          sellerDeclaration: {
+            declarationNumber: 1,
+            sellerDeclaredWeight: 9950,
+            sellerEvidenceFileId: scaleId,
+            deliveryCertificateFileId: deliveryCertId,
+            declaredAt: "2026-11-20T01:00:00Z",
+            correctionWindowClosesAt: "2026-11-20T02:00:00Z",
+            buyerReceiveWindowClosesAt: "2026-11-23T01:00:00Z",
+          },
+          breachCaseId: breachId,
+        })
+      }
+      if (path.startsWith(`${milestonePath}/evidence/`) && request.method() === "GET") {
+        return {
+          status: 200,
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+        }
+      }
+      if (path === `${contractPath}/breach-cases/${breachId}` && request.method() === "GET") {
+        return json(200, breach)
+      }
+      if (path === contractPath && request.method() === "GET") {
+        return json(200, activeCoffeeContract({ buyerId, sellerId }))
+      }
+    },
+    { actor: "BUYER" }
+  )
+
+  await load(page, `/contracts/${contractId}/milestones/${milestoneId}`)
+  await expect(page.getByText("Ảnh cân và chứng từ giao hàng bên bán đã nộp")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Gửi phản đối" })).toBeVisible()
 })

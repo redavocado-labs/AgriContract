@@ -142,6 +142,11 @@ export function daysLeft(deadline: string, now = Date.now()) {
 export function secondsLeft(deadline: string, now = Date.now()) {
   return Math.max(0, Math.floor((Date.parse(deadline) - now) / 1000))
 }
+/** A date-only deadline (YYYY-MM-DD) expires at 23:59:59.999 Asia/Ho_Chi_Minh. */
+export function isVietnamDayPassed(dateYmd: string, now = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd)) return false
+  return now > Date.parse(`${dateYmd}T23:59:59.999+07:00`)
+}
 
 export const breachStatusLabel = {
   REPORTED: "Mới nhận",

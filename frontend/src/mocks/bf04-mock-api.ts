@@ -47,6 +47,7 @@ import { handleSellerCatalogMock } from "./bf04-seller-catalog"
 import {
   handleForceMajeureMock,
   handleFundingMock,
+  handleOverdueBreachMock,
   handleTerminationMock,
   terminationReadFields,
 } from "./bf05-mock"
@@ -386,6 +387,21 @@ async function route(
       : new Reply(fmReply.status, fmReply.data)
   }
 
+  const overdueReply = handleOverdueBreachMock(
+    method,
+    path,
+    viewer,
+    contractIds,
+    body,
+    details,
+    breachCases
+  )
+  if (overdueReply) {
+    return overdueReply.status >= 400
+      ? fail(overdueReply.status, overdueReply.code ?? "ERROR", path)
+      : new Reply(overdueReply.status, overdueReply.data)
+  }
+
   let m: RegExpMatchArray | null
   if (method === "get" && path === "/api/v1/contracts")
     return new Reply(200, {
@@ -405,11 +421,16 @@ async function route(
   }
   if (method === "get" && path === "/api/v1/arbitration/breach-cases") {
     if (viewer !== "ARBITRATOR") return fail(403, "FORBIDDEN", path)
+    const awaitingOnly =
+      config.params?.awaitingApproval === true ||
+      config.params?.awaitingApproval === "true"
     const filtered =
       mode === "empty"
         ? []
         : breachCases.filter(
-            (b) => b.status !== "RESOLVED" && b.computedResolution
+            (b) =>
+              b.status !== "RESOLVED" &&
+              (!awaitingOnly || Boolean(b.computedResolution))
           )
     const page = Number(config.params?.page ?? 0)
     const size = Number(config.params?.size ?? 20)
@@ -449,7 +470,8 @@ async function route(
           : (body.fileIds ?? [])
       if (
         !detail ||
-        detail.milestone.status !== "CONTESTED" ||
+        (detail.milestone.status !== "CONTESTED" &&
+          breach.decisionSource !== "SYSTEM") ||
         breach.status !== "RESOLVED" ||
         (m[3] === "/contest"
           ? breach.contestStatus !== "OPEN" ||
@@ -499,10 +521,49 @@ async function route(
       breach.status = "UNDER_REVIEW"
       return new Reply(204)
     }
-    if (m[3] !== "/resolve" || breach.status !== "UNDER_REVIEW")
+    if (m[3] !== "/resolve")
       return fail(409, "BREACH_CASE_ACTION_NOT_ALLOWED", path)
     const resolution = breach.computedResolution
-    if (!resolution) return fail(409, "INSPECTION_REPORT_PENDING", path)
+    if (!resolution) {
+      if (
+        (breach.status !== "REPORTED" && breach.status !== "UNDER_REVIEW") ||
+        detail?.milestone.status === "CONTESTED"
+      ) {
+        return fail(409, "INSPECTION_REPORT_PENDING", path)
+      }
+      if (body.decisionSource !== "ARBITRATOR") {
+        return fail(409, "RESOLUTION_MISMATCH", path)
+      }
+      const breachingRole = body.finalBreachingRole ?? null
+      breach.status = "RESOLVED"
+      breach.resolvedAt = new Date().toISOString()
+      breach.decisionSource = "ARBITRATOR"
+      breach.finalBreachingRole = breachingRole
+      if (breachingRole) {
+        breach.contestStatus = "OPEN"
+        breach.contestDeadline = new Date(
+          Date.now() + 2 * 86400000
+        ).toISOString()
+      }
+      if (detail) {
+        detail.remedyDecision = {
+          ...inspectionRemedy(
+            breachingRole ? "PENDING_CONTEST" : "FINALIZED",
+            detail.settlement?.sellerAmount ?? "0.00",
+            detail.settlement?.buyerRefundAmount ?? "0.00",
+            Boolean(breachingRole)
+          ),
+          decisionSource: "ARBITRATOR",
+          finalBreachingRole: breachingRole,
+          breachReasonCode: breach.breachReasonCode,
+          qualityDisposition: null,
+          inspectionFeeParty: null,
+        }
+      }
+      return new Reply(204)
+    }
+    if (breach.status !== "UNDER_REVIEW")
+      return fail(409, "BREACH_CASE_ACTION_NOT_ALLOWED", path)
     if (
       body.finalBreachingRole !== resolution.finalBreachingRole ||
       body.decisionSource !== "INSPECTOR_L1_5"

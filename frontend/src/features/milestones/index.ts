@@ -3,6 +3,7 @@ export {
   getMilestoneDetail,
   listFailedMilestoneFundings,
   listForceMajeureQueue,
+  resolveBreachCase,
   reviewBreachCase,
   type BreachCase,
   type FailedFundingItem,

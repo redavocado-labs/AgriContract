@@ -22,6 +22,7 @@ const sellerDeclaration = z.object({
   deliveryCertificateFileId: z.string().nullable(),
   declaredAt: instant,
   correctionWindowClosesAt: instant,
+  buyerReceiveWindowClosesAt: instant.nullish(),
 })
 const buyerReceipt = z.object({
   buyerReceivedWeight: weight,
@@ -128,7 +129,7 @@ export const breachCaseSchema = z.object({
   evidenceFileIds: z.array(z.string()),
   finalBreachingRole: z.enum(["BUYER", "SELLER"]).nullable(),
   decisionSource: z
-    .enum(["ARBITRATOR", "INSPECTOR_L1_5", "INSPECTOR_L2", "MUTUAL"])
+    .enum(["SYSTEM", "ARBITRATOR", "INSPECTOR_L1_5", "INSPECTOR_L2", "MUTUAL"])
     .nullable(),
   status: z.enum(["REPORTED", "UNDER_REVIEW", "RESOLVED"]),
   reportedAt: instant,
@@ -409,7 +410,7 @@ export async function getBreachCase(
 
 export async function listArbitrationQueue(page: number, signal?: AbortSignal) {
   const { data } = await apiClient.get("/api/v1/arbitration/breach-cases", {
-    params: { awaitingApproval: true, page, size: 20 },
+    params: { page, size: 20 },
     signal,
   })
   return z
@@ -421,6 +422,41 @@ export async function listArbitrationQueue(page: number, signal?: AbortSignal) {
       totalPages: z.number().int().nonnegative(),
     })
     .parse(data)
+}
+
+export async function reportBreachCase(
+  contractId: string,
+  body: {
+    milestoneId: string
+    allegedBreachingRole: "BUYER" | "SELLER"
+    breachReasonCode: "NON_DELIVERY" | "FAILURE_TO_RECEIVE"
+    severity: "MATERIAL"
+    evidenceFileIds: string[]
+  },
+  key: string
+) {
+  const { data } = await apiClient.post(
+    `/api/v1/contracts/${encodeURIComponent(contractId)}/breach-cases`,
+    body,
+    { headers: { "Idempotency-Key": key } }
+  )
+  return breachCaseSchema.parse(data)
+}
+
+export function resolveBreachCase(
+  breachCase: BreachCase,
+  body: {
+    finalBreachingRole: "BUYER" | "SELLER" | null
+    decisionSource: "ARBITRATOR"
+    evidenceRefs: string[]
+  },
+  key: string
+) {
+  return command(
+    `${breachPath(breachCase.contractId, breachCase.breachCaseId)}/resolve`,
+    body,
+    key
+  )
 }
 
 export function reviewBreachCase(

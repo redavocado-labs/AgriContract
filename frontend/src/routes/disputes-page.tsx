@@ -125,8 +125,7 @@ export function DisputesPage() {
       }
     >
       <p className="text-sm text-text-secondary">
-        Các vụ đã có báo cáo giám định Level 1.5 được xác nhận. Hệ thống đã tính
-        kết quả; bạn kiểm tra bằng chứng và duyệt.
+        Các vụ đã có báo cáo giám định Level 1.5 và hồ sơ vi phạm quá hạn hoặc giao thiếu cần Trọng tài viên xem xét, duyệt kết quả.
       </p>
       {queue.isPending ? (
         <div

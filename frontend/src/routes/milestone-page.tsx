@@ -10,6 +10,7 @@ import {
   ForceMajeureClaimPanel,
   ForceMajeureReviewPanel,
 } from "@/features/milestones/components/force-majeure-panel"
+import { OverdueBreachPanel } from "@/features/milestones/components/overdue-breach-panel"
 import { Banner } from "@/shared/ui/banner"
 import { displayKg } from "@/features/milestones"
 import type { MilestoneDetail } from "@/features/milestones/api/milestones"
@@ -402,6 +403,9 @@ function Action({
       />
       {acting && viewer === "SELLER" && (
         <ForceMajeureClaimPanel detail={detail} />
+      )}
+      {acting && (viewer === "BUYER" || viewer === "SELLER") && (
+        <OverdueBreachPanel detail={detail} role={viewer} />
       )}
       {detail.remedyDecision && (
         <RemedyDecisionDetails decision={detail.remedyDecision} />

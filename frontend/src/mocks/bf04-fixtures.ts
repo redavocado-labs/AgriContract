@@ -29,6 +29,8 @@ export const BREACH_WAITING = "bc000000-0000-4000-8000-000000000092"
 export const BREACH_PROPOSAL = "bc000000-0000-4000-8000-000000000093"
 export const CONTRACT_2_ID = "c0ffee38-2026-4138-8000-000000000138"
 export const TERMINATION_CONTRACT_ID = "c0ffee05-2026-4142-8000-000000000242"
+export const BREACH_SHORTFALL = "bc000000-0000-4000-8000-000000000240"
+export const BREACH_FAILURE_TO_RECEIVE = "bc000000-0000-4000-8000-000000000241"
 
 const mid = (n: number) =>
   `a1100000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`
@@ -92,14 +94,21 @@ const declaration = (
   photo: number,
   weight: number,
   minutes: number,
-  number = 1
+  number = 1,
+  extra: {
+    deliveryCertificateFileId?: string | null
+    buyerReceiveWindowClosesAt?: string | null
+  } = {}
 ) => ({
   declarationNumber: number,
   sellerDeclaredWeight: weight,
   sellerEvidenceFileId: file(photo),
-  deliveryCertificateFileId: null,
+  deliveryCertificateFileId: extra.deliveryCertificateFileId ?? null,
   declaredAt: at(minutes),
   correctionWindowClosesAt: at(minutes + 60),
+  ...(extra.buyerReceiveWindowClosesAt !== undefined
+    ? { buyerReceiveWindowClosesAt: extra.buyerReceiveWindowClosesAt }
+    : {}),
 })
 const receipt = (
   photo: number,
@@ -329,6 +338,7 @@ export function initialDetails(): Detail[] {
     {
       contractId: CONTRACT_2_ID,
       milestone: summary(4, "FORCE_MAJEURE_PENDING_REVIEW", {
+        milestoneId: "a1200000-0000-4000-8000-000000000244",
         fundingStatus: "NOT_REQUESTED",
         batchAmount: null,
         fundingScheduledDate: day(5),
@@ -341,6 +351,87 @@ export function initialDetails(): Detail[] {
       evidence: [evidence(16, "SELLER", -60 * 5)],
       settlement: null,
       breachCaseId: null,
+    },
+    {
+      contractId: CONTRACT_2_ID,
+      milestone: summary(5, "IN_PROGRESS", {
+        milestoneId: "a1200000-0000-4000-8000-000000000245",
+        fundingScheduledDate: day(-6),
+        expectedDeliveryDate: day(-3),
+        effectiveDeliveryDeadline: day(-1),
+      }),
+      sellerDeclaration: null,
+      buyerReceipt: null,
+      flag: null,
+      evidence: [],
+      settlement: null,
+      breachCaseId: null,
+    },
+    {
+      contractId: CONTRACT_2_ID,
+      milestone: summary(6, "SELLER_WEIGHED", {
+        milestoneId: "a1200000-0000-4000-8000-000000000246",
+        fundingScheduledDate: day(-9),
+        expectedDeliveryDate: day(-6),
+        effectiveDeliveryDeadline: day(-4),
+      }),
+      sellerDeclaration: declaration(17, 9950, -60 * 24 * 5, 1, {
+        deliveryCertificateFileId: file(18),
+        buyerReceiveWindowClosesAt: at(-60 * 4),
+      }),
+      buyerReceipt: null,
+      flag: null,
+      evidence: [
+        evidence(17, "SELLER", -60 * 24 * 5),
+        evidence(18, "SELLER", -60 * 24 * 5),
+      ],
+      settlement: null,
+      breachCaseId: null,
+    },
+    {
+      contractId: CONTRACT_2_ID,
+      milestone: summary(7, "SETTLED", {
+        milestoneId: "a1200000-0000-4000-8000-000000000247",
+        fundingScheduledDate: day(-12),
+        expectedDeliveryDate: day(-9),
+        effectiveDeliveryDeadline: day(-7),
+      }),
+      sellerDeclaration: declaration(19, 9200, -60 * 24 * 4),
+      buyerReceipt: receipt(20, 9200, -60 * 24 * 3, -60 * 24 * 1),
+      flag: null,
+      evidence: [
+        evidence(19, "SELLER", -60 * 24 * 4),
+        evidence(20, "BUYER", -60 * 24 * 3),
+      ],
+      settlement: {
+        path: "CLEAN_CONFIRMED",
+        billableQuantityKg: 9200,
+        sellerAmount: "874000000.00",
+        buyerRefundAmount: "76000000.00",
+        settledAt: at(-60 * 24 * 1),
+      },
+      breachCaseId: BREACH_SHORTFALL,
+    },
+    {
+      contractId: CONTRACT_2_ID,
+      milestone: summary(8, "SELLER_WEIGHED", {
+        milestoneId: "a1200000-0000-4000-8000-000000000248",
+        fundingScheduledDate: day(-10),
+        expectedDeliveryDate: day(-7),
+        effectiveDeliveryDeadline: day(-5),
+      }),
+      sellerDeclaration: declaration(17, 9950, -60 * 24 * 6, 1, {
+        deliveryCertificateFileId: file(18),
+        buyerReceiveWindowClosesAt: at(-60 * 24 * 1),
+      }),
+      buyerReceipt: null,
+      flag: null,
+      evidence: [
+        evidence(17, "SELLER", -60 * 24 * 6),
+        evidence(18, "SELLER", -60 * 24 * 6),
+      ],
+      settlement: null,
+      breachCaseId: BREACH_FAILURE_TO_RECEIVE,
     },
     {
       contractId: TERMINATION_CONTRACT_ID,
@@ -593,7 +684,40 @@ export function initialBreachCases(): BreachCase[] {
       evidenceFileIds: [file(8)],
       reportedAt: at(-30),
       computedResolution: null,
-    }))
+    })),
+    {
+      ...base,
+      breachCaseId: BREACH_SHORTFALL,
+      contractId: CONTRACT_2_ID,
+      milestoneId: "a1200000-0000-4000-8000-000000000247",
+      requestedBy: "SYSTEM",
+      allegedBreachingRole: "SELLER",
+      breachReasonCode: "SHORTFALL",
+      severity: "MATERIAL",
+      evidenceFileIds: [],
+      status: "REPORTED",
+      reportedAt: at(-60 * 12),
+      computedResolution: null,
+    },
+    {
+      ...base,
+      breachCaseId: BREACH_FAILURE_TO_RECEIVE,
+      contractId: CONTRACT_2_ID,
+      milestoneId: "a1200000-0000-4000-8000-000000000248",
+      requestedBy: "SELLER",
+      allegedBreachingRole: "BUYER",
+      breachReasonCode: "FAILURE_TO_RECEIVE",
+      severity: "MATERIAL",
+      evidenceFileIds: [file(17), file(18)],
+      status: "RESOLVED",
+      reportedAt: at(-60 * 6),
+      resolvedAt: at(-60 * 6),
+      finalBreachingRole: "BUYER",
+      decisionSource: "SYSTEM",
+      contestStatus: "OPEN",
+      contestDeadline: at(60 * 24 * 2),
+      computedResolution: null,
+    }
   )
   return cases
 }

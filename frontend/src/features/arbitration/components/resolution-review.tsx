@@ -12,7 +12,11 @@ import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
-import { contractError } from "@/features/contracts"
+import {
+  breachReasonLabel,
+  contractError,
+  decisionSourceLabels,
+} from "@/features/contracts"
 import { Level2StatusCard } from "@/features/level2-inspection"
 import {
   approveComputedResolution,
@@ -22,9 +26,11 @@ import {
   getMilestoneDetail,
   issueTypeLabel,
   MilestoneDeltas,
+  resolveBreachCase,
   reviewBreachCase,
   type BreachCase,
 } from "@/features/milestones"
+import { RadioButton, RadioGroup } from "@/shared/ui/radio-group"
 
 const dispositionLabel = {
   CONFORMING: "Đạt chất lượng",
@@ -32,6 +38,11 @@ const dispositionLabel = {
   NON_CONFORMING: "Không đạt",
 } as const
 const roleLabel = { BUYER: "Bên mua", SELLER: "Bên bán" } as const
+const requestedByLabel = {
+  BUYER: "Bên mua",
+  SELLER: "Bên bán",
+  SYSTEM: "Hệ thống tự động mở",
+} as const
 
 /**
  * D81: the Arbitrator approves the result computed from the confirmed Level 1.5
@@ -47,6 +58,10 @@ export function ResolutionReview({
   const toast = useToast()
   const cache = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [directOpen, setDirectOpen] = useState(false)
+  const [directFault, setDirectFault] = useState<"SELLER" | "BUYER" | "NONE">(
+    breachCase.allegedBreachingRole ?? "SELLER"
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const lock = useRef(false)
@@ -106,7 +121,56 @@ export function ResolutionReview({
       setBusy(false)
     }
   }
+  async function resolveDirect() {
+    if (lock.current || breachCase.status === "RESOLVED") return
+    lock.current = true
+    keys.current ??= {
+      review: newIdempotencyKey(),
+      resolve: newIdempotencyKey(),
+    }
+    setBusy(true)
+    setError("")
+    try {
+      if (breachCase.status === "REPORTED") {
+        await reviewBreachCase(
+          breachCase.contractId,
+          breachCase.breachCaseId,
+          keys.current.review
+        )
+      }
+      await resolveBreachCase(
+        breachCase,
+        {
+          finalBreachingRole: directFault === "NONE" ? null : directFault,
+          decisionSource: "ARBITRATOR",
+          evidenceRefs: breachCase.evidenceFileIds,
+        },
+        keys.current.resolve
+      )
+      keys.current = null
+      setDirectOpen(false)
+      toast.add({ title: "Đã ghi nhận quyết định vi phạm", type: "success" })
+      onApproved?.()
+    } catch (failure) {
+      setError(contractError(failure))
+      const { status } = parseApiError(failure)
+      if (status >= 400 && status < 500) keys.current = null
+    } finally {
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ["arbitration"] }),
+        cache.invalidateQueries({ queryKey: ["breach-case", breachCase.contractId] }),
+        cache.invalidateQueries({ queryKey: ["milestone"] }),
+      ])
+      lock.current = false
+      setBusy(false)
+    }
+  }
   const d = milestone.data
+  const directArbitrable =
+    !resolution &&
+    breachCase.status !== "RESOLVED" &&
+    d != null &&
+    d.milestone.status !== "CONTESTED"
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -114,7 +178,7 @@ export function ResolutionReview({
           <h2 className="text-lg">
             {resolution
               ? issueTypeLabel[resolution.issueType]
-              : "Tranh chấp đợt giao"}
+              : breachReasonLabel(breachCase.breachReasonCode)}
             {d && ` · Đợt ${d.milestone.milestoneIndex}`}
           </h2>
           <p className="text-sm text-text-secondary">
@@ -131,6 +195,37 @@ export function ResolutionReview({
           {breachStatusLabel[breachCase.status]}
         </StatusBadge>
       </div>
+      <KeyValueList
+        items={[
+          {
+            label: "Lý do vi phạm",
+            value: breachReasonLabel(breachCase.breachReasonCode),
+          },
+          {
+            label: "Khởi tạo bởi",
+            value: requestedByLabel[breachCase.requestedBy],
+          },
+          ...(breachCase.decisionSource
+            ? [
+                {
+                  label: "Nguồn quyết định",
+                  value: decisionSourceLabels[breachCase.decisionSource],
+                },
+              ]
+            : []),
+        ]}
+      />
+      {breachCase.breachReasonCode === "SHORTFALL" && (
+        <Banner variant="info">
+          Đợt giao đã tất toán tiền theo số thực giao. Hồ sơ tự mở do giao thiếu vượt 5% so với cam kết; nếu kết luận bên bán có lỗi, mức phạt chỉ tính trên giá trị phần thiếu (trừ vào cọc bên bán).
+        </Banner>
+      )}
+      {breachCase.breachReasonCode === "FAILURE_TO_RECEIVE" &&
+        !breachCase.decisionSource && (
+          <Banner variant="info">
+            Bên bán báo bên mua không nhận hàng nhưng chưa nộp chứng từ giao hàng (chỉ có phiếu cân). Trọng tài viên xem xét bằng chứng bổ sung trước khi kết luận.
+          </Banner>
+        )}
 
       {breachCase.contestStatus === "CONTESTED" && (
         <div className="space-y-3">
@@ -150,10 +245,12 @@ export function ResolutionReview({
       )}
 
       {!resolution ? (
-        <Banner variant="info">
-          Chưa có báo cáo giám định được xác nhận. Kết quả sẽ hiện ở đây khi đơn
-          vị giám định gửi báo cáo.
-        </Banner>
+        directArbitrable ? null : (
+          <Banner variant="info">
+            Chưa có báo cáo giám định được xác nhận. Kết quả sẽ hiện ở đây khi đơn
+            vị giám định gửi báo cáo.
+          </Banner>
+        )
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -250,6 +347,88 @@ export function ResolutionReview({
         </div>
       ) : null}
 
+      {directArbitrable && (
+        <div className="space-y-4 border-t border-border pt-4">
+          <RadioGroup
+            value={directFault}
+            onValueChange={(value) =>
+              setDirectFault(
+                value === "BUYER" || value === "NONE" ? value : "SELLER"
+              )
+            }
+            className="grid gap-3 sm:grid-cols-3"
+          >
+            <div className="rounded-md border border-border bg-page-bg p-3">
+              <RadioButton
+                value="SELLER"
+                disabled={busy}
+                label={<span className="font-medium">Bên bán vi phạm</span>}
+              />
+            </div>
+            <div className="rounded-md border border-border bg-page-bg p-3">
+              <RadioButton
+                value="BUYER"
+                disabled={busy}
+                label={<span className="font-medium">Bên mua vi phạm</span>}
+              />
+            </div>
+            <div className="rounded-md border border-border bg-page-bg p-3">
+              <RadioButton
+                value="NONE"
+                disabled={busy}
+                label={<span className="font-medium">Không bên nào vi phạm</span>}
+              />
+            </div>
+          </RadioGroup>
+          {error && !directOpen && (
+            <Banner role="alert" variant="danger">
+              {error}
+            </Banner>
+          )}
+          <Button
+            className="w-full sm:w-auto"
+            onClick={() => setDirectOpen(true)}
+          >
+            <span className="ms text-[18px]">gavel</span> Phán quyết hồ sơ
+          </Button>
+          <Modal
+            open={directOpen}
+            onOpenChange={(next) => !busy && setDirectOpen(next)}
+            title="Xác nhận phán quyết hồ sơ vi phạm?"
+            footer={
+              <>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setDirectOpen(false)}
+                >
+                  Xem lại
+                </Button>
+                <Button disabled={busy} onClick={() => void resolveDirect()}>
+                  {busy ? "Đang gửi…" : "Xác nhận phán quyết"}
+                </Button>
+              </>
+            }
+          >
+            <div className="space-y-2">
+              <p>
+                Kết luận:{" "}
+                <strong className="text-text-primary">
+                  {directFault === "NONE"
+                    ? "Không bên nào vi phạm"
+                    : `${roleLabel[directFault]} vi phạm`}
+                </strong>
+                . Bên bị kết luận có lỗi có 2 ngày làm việc để phản đối (nếu là quyết định có chế tài).
+              </p>
+              {error && (
+                <Banner role="alert" variant="danger">
+                  {error}
+                </Banner>
+              )}
+            </div>
+          </Modal>
+        </div>
+      )}
       {resolution && breachCase.status !== "RESOLVED" && (
         <div className="space-y-3 border-t border-border pt-4">
           <p className="text-sm text-text-secondary">

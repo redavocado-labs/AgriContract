@@ -42,16 +42,20 @@ function renderWithQuery(node: React.ReactNode) {
 
 describe("#240 breachReasonCode and SYSTEM decisionSource views", () => {
   it.each([
-    ["NON_DELIVERY", "Không giao hàng quá hạn"],
+    ["NON_DELIVERY", "Không giao hàng"],
     ["LATE_DELIVERY", "Giao hàng trễ hạn"],
-    ["SHORTFALL", "Giao thiếu khối lượng"],
+    ["SHORTFALL", "Giao thiếu"],
+    ["FAILURE_TO_RECEIVE", "Không nhận hàng"],
     ["FUNDING_FAILURE", "Không nạp tiền đợt đúng hạn"],
   ] as const)("shows %s and SYSTEM decisionSource in RemedyDecisionDetails", (code, label) => {
     const decision: RemedyDecision = {
       remedyDecisionId: "87b8f263-c01b-480f-8df2-f04a829cea47",
       status: "FINALIZED",
       decisionSource: "SYSTEM",
-      finalBreachingRole: code === "FUNDING_FAILURE" ? "BUYER" : "SELLER",
+      finalBreachingRole:
+        code === "FUNDING_FAILURE" || code === "FAILURE_TO_RECEIVE"
+          ? "BUYER"
+          : "SELLER",
       breachReasonCode: code,
       qualityDisposition: null,
       penaltyAmount: "57000000.00",
@@ -63,9 +67,9 @@ describe("#240 breachReasonCode and SYSTEM decisionSource views", () => {
       remedyLegs: [],
     }
     renderWithQuery(<RemedyDecisionDetails decision={decision} />)
-    expect(screen.getByText("Hệ thống tự động xử lý")).toBeDefined()
+    expect(screen.getByText("Hệ thống tự kết luận (quá hạn)")).toBeDefined()
     expect(screen.getByText(label)).toBeDefined()
-    expect(screen.getByText(new RegExp(`Quyết định quy lỗi tự động.*${label}`))).toBeDefined()
+    expect(new RegExp(`Quyết định quy lỗi tự động.*${label}`).test(document.body.textContent ?? "")).toBe(true)
   })
 
   it("shows breachReasonCode label in BreachCasePanel without mislabeling as quality", async () => {

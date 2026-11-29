@@ -5,15 +5,15 @@ import type { RemedyDecision } from "../api/remedy"
 import type { Contract, ContractStatus, ParticipantRole } from "./contract"
 
 export const breachReasonLabels: Record<string, string> = {
-  NON_DELIVERY: "Không giao hàng quá hạn",
-  SHORTFALL: "Giao thiếu khối lượng",
+  NON_DELIVERY: "Không giao hàng",
+  SHORTFALL: "Giao thiếu",
   LATE_DELIVERY: "Giao hàng trễ hạn",
   QUALITY_BELOW_COMMITTED: "Chất lượng không đạt cam kết",
   SIDE_SELLING: "Bán ra ngoài hợp đồng",
   PRODUCTION_SHOCK_NON_FM: "Sụt giảm sản lượng không thuộc bất khả kháng",
   FUNDING_FAILURE: "Không nạp tiền đợt đúng hạn",
   LATE_PAYMENT: "Thanh toán chậm hạn",
-  FAILURE_TO_RECEIVE: "Không nhận hàng đúng hạn",
+  FAILURE_TO_RECEIVE: "Không nhận hàng",
   WRONGFUL_REJECTION: "Từ chối nhận hàng sai quy định",
   FORCE_MAJEURE: "Bất khả kháng",
   MUTUAL_EXIT: "Hai bên thoả thuận chấm dứt",
@@ -29,7 +29,7 @@ export const decisionSourceLabels: Record<
   RemedyDecision["decisionSource"],
   string
 > = {
-  SYSTEM: "Hệ thống tự động xử lý",
+  SYSTEM: "Hệ thống tự kết luận (quá hạn)",
   ARBITRATOR: "Trọng tài viên",
   INSPECTOR_L1_5: "Giám định cấp 1.5",
   INSPECTOR_L2: "Giám định cấp 2",
