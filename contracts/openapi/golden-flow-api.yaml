@@ -1292,7 +1292,7 @@ paths:
       description: External Verifier ES256 signed request. No JWT, API key, Admin bypass or Gateway retry; request cap 64 KB.
       security: []
       x-signed-action: LOCK
-      x-error-codes: [EXTERNAL_SIGNATURE_INVALID, EXTERNAL_KEY_UNKNOWN, SIGNATURE_TIMESTAMP_OUT_OF_WINDOW, NONCE_REPLAYED, SYSTEM_ALREADY_LOCKED]
+      x-error-codes: [EXTERNAL_SIGNATURE_INVALID, EXTERNAL_KEY_UNKNOWN, SIGNATURE_TIMESTAMP_OUT_OF_WINDOW, NONCE_REPLAYED, SYSTEM_ALREADY_LOCKED, PAYLOAD_TOO_LARGE]
       x-max-body-bytes: 65536
       x-gateway-retry: false
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExternalVerifierRequest'}}}}
@@ -1300,6 +1300,7 @@ paths:
         '204': {description: System lock activated.}
         '401': {$ref: '#/components/responses/ExternalSignatureInvalid'}
         '409': {$ref: '#/components/responses/SystemAlreadyLocked'}
+        '413': {$ref: '#/components/responses/ExternalPayloadTooLarge'}
   /api/v1/security/emergency-unlock:
     x-service-owner: bank-service
     post:
@@ -1307,7 +1308,7 @@ paths:
       description: External Verifier ES256 signed request. The signed action must be UNLOCK.
       security: []
       x-signed-action: UNLOCK
-      x-error-codes: [EXTERNAL_SIGNATURE_INVALID, EXTERNAL_KEY_UNKNOWN, SIGNATURE_TIMESTAMP_OUT_OF_WINDOW, NONCE_REPLAYED, SYSTEM_NOT_LOCKED]
+      x-error-codes: [EXTERNAL_SIGNATURE_INVALID, EXTERNAL_KEY_UNKNOWN, SIGNATURE_TIMESTAMP_OUT_OF_WINDOW, NONCE_REPLAYED, SYSTEM_NOT_LOCKED, PAYLOAD_TOO_LARGE]
       x-max-body-bytes: 65536
       x-gateway-retry: false
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExternalVerifierRequest'}}}}
@@ -1315,6 +1316,7 @@ paths:
         '204': {description: System lock released.}
         '401': {$ref: '#/components/responses/ExternalSignatureInvalid'}
         '409': {$ref: '#/components/responses/SystemNotLocked'}
+        '413': {$ref: '#/components/responses/ExternalPayloadTooLarge'}
   /api/v1/escrows/statements:
     x-service-owner: escrow-service
     get:
@@ -2603,6 +2605,9 @@ components:
       content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
     SystemNotLocked:
       description: Code is NONCE_REPLAYED or SYSTEM_NOT_LOCKED.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
+    ExternalPayloadTooLarge:
+      description: Code is PAYLOAD_TOO_LARGE. Request body over 65536 bytes (x-max-body-bytes), checked before signature verification.
       content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
   parameters:
     IdempotencyKey:
