@@ -3,6 +3,7 @@ package com.agricontract.reputation.infrastructure;
 import com.agricontract.reputation.domain.model.CompletedContractFact;
 import com.agricontract.reputation.domain.model.DisputeOutcomeFact;
 import com.agricontract.reputation.infrastructure.contract.FrozenSchemas;
+import static com.agricontract.reputation.infrastructure.config.ConsumerQueuesDeclaredAhead.*;
 import com.agricontract.reputation.infrastructure.messaging.ReputationFactConsumerTest;
 import com.agricontract.reputation.infrastructure.persistence.JdbcFactRepository;
 import com.agricontract.reputation.infrastructure.persistence.JdbcPairRiskStore;
@@ -86,6 +87,8 @@ class ReputationRabbitMySqlTest {
 
     @BeforeEach void resetFixtures() {
         reset(facts, remedyReceipts, lockPublisher, pairStore);
+        brokerAdmin.purgeQueue(AUDIT_QUEUE, false);
+        brokerAdmin.purgeQueue(AUDIT_DLQ, false);
         for (String queue : List.of(COMPLETED, DISPUTE, REMEDY, STRUCTURING)) {
             brokerAdmin.purgeQueue(queue, false);
             brokerAdmin.purgeQueue(queue + ".dlq", false);
@@ -103,7 +106,7 @@ class ReputationRabbitMySqlTest {
     @Autowired com.agricontract.reputation.application.usecase.ManageGovernanceActions governance;
     @Autowired com.agricontract.reputation.application.usecase.ManagePairRisk risk;
 
-    @Test void governanceAndManualClearOutboxRetryUnroutableThenPublishOnceAfterBinding() throws Exception {
+    @Test void governanceOutboxRoutesToDurableDeclaredAheadAuditQueueWithoutConsumer() throws Exception {
         var pair = new com.agricontract.reputation.application.port.PairRiskStore.PairId(UUID.randomUUID(), UUID.randomUUID());
         UUID action = UUID.randomUUID(), key = UUID.randomUUID();
         var maker = new com.agricontract.reputation.application.usecase.ManageGovernanceActions.Actor(UUID.randomUUID(), List.of("OPERATOR"));
@@ -127,29 +130,73 @@ class ReputationRabbitMySqlTest {
         String queueName = "test.governance." + UUID.randomUUID();
         var queue = new org.springframework.amqp.core.Queue(queueName, false, false, false);
         try {
-            // No Audit binding in this isolated broker: mandatory publication must retain the whole batch.
-            poller.poll();
-            assertThat(runtime.queryForList("SELECT status FROM event_outbox", String.class)).containsOnly("PENDING");
-            assertThat(runtime.queryForList("SELECT attempts FROM event_outbox ORDER BY id", Integer.class)).containsExactly(1, 0, 0);
+            // Only Reputation is running. Audit's durable backlog must exist before its ingestion rollout.
+            var main = queueStats(AUDIT_QUEUE);
+            assertThat(main.path("durable").asBoolean()).isTrue();
+            assertThat(main.path("auto_delete").asBoolean()).isFalse();
+            assertThat(main.path("exclusive").asBoolean()).isFalse();
+            assertThat(main.path("consumers").asInt()).isZero();
+            assertThat(main.path("arguments")).isEqualTo(json.valueToTree(java.util.Map.of("x-dead-letter-exchange", AUDIT_DLX)));
+            var dead = queueStats(AUDIT_DLQ);
+            assertThat(dead.path("durable").asBoolean()).isTrue();
+            assertThat(dead.path("auto_delete").asBoolean()).isFalse();
+            assertThat(dead.path("exclusive").asBoolean()).isFalse();
+            assertThat(dead.path("arguments").size()).isZero();
+            assertThat(managementGet("/api/exchanges/%2F/" + AUDIT_DLX).path("type").asText()).isEqualTo("direct");
+            assertThat(managementGet("/api/exchanges/%2F/" + REPUTATION_EXCHANGE + "/bindings/source"))
+                    .anySatisfy(binding -> {
+                        assertThat(binding.path("destination").asText()).isEqualTo(AUDIT_QUEUE);
+                        assertThat(binding.path("routing_key").asText()).isEqualTo(GOVERNANCE_RECORDED);
+                    });
+            assertThat(managementGet("/api/exchanges/%2F/" + AUDIT_DLX + "/bindings/source"))
+                    .anySatisfy(binding -> {
+                        assertThat(binding.path("destination").asText()).isEqualTo(AUDIT_DLQ);
+                        assertThat(binding.path("routing_key").asText()).isEqualTo(GOVERNANCE_RECORDED);
+                    });
+            // Restart-style re-declaration and an independent Audit-convention declaration must both be no-ops.
+            ((org.springframework.amqp.rabbit.core.RabbitAdmin) brokerAdmin).initialize();
+            ((org.springframework.amqp.rabbit.core.RabbitAdmin) brokerAdmin).initialize();
+            var auditAdmin = new org.springframework.amqp.rabbit.core.RabbitAdmin(factory);
+            auditAdmin.declareQueue(org.springframework.amqp.core.QueueBuilder.durable(AUDIT_QUEUE).deadLetterExchange(AUDIT_DLX).build());
+            auditAdmin.declareQueue(org.springframework.amqp.core.QueueBuilder.durable(AUDIT_DLQ).build());
+            // Existing clearance consumer stand-in, without an Audit consumer for governance.
             brokerAdmin.declareQueue(queue);
-            var exchange = new org.springframework.amqp.core.TopicExchange("agricontract.reputation");
-            brokerAdmin.declareBinding(org.springframework.amqp.core.BindingBuilder.bind(queue).to(exchange).with("reputation.governance_action_recorded"));
+            var exchange = new org.springframework.amqp.core.TopicExchange(REPUTATION_EXCHANGE);
             brokerAdmin.declareBinding(org.springframework.amqp.core.BindingBuilder.bind(queue).to(exchange).with("reputation.elevated_risk_cleared"));
             poller.poll();
             poller.poll();
-            assertThat(runtime.queryForList("SELECT status FROM event_outbox", String.class)).containsOnly("PUBLISHED");
-            var stages = new java.util.ArrayList<String>();
-            for (int i = 0; i < 3; i++) {
-                var message = rabbit.receive(queueName, 5000);
-                assertThat(message).isNotNull();
-                var envelope = json.readTree(message.getBody());
-                String type = envelope.path("eventType").asText();
-                FrozenSchemas.assertEvent(type.equals("reputation.governance_action_recorded") ? "reputationGovernanceActionRecorded" : "reputationElevatedRiskCleared", envelope);
-                stages.add(type.equals("reputation.governance_action_recorded") ? envelope.path("payload").path("stage").asText()
-                        : envelope.path("payload").path("clearReason").asText());
-            }
-            assertThat(stages).containsExactly("PROPOSED", "GOVERNANCE_APPROVED", "APPROVED");
+            assertThat(runtime.queryForList("SELECT status FROM event_outbox", String.class)).hasSize(3).containsOnly("PUBLISHED");
+            assertThat(runtime.queryForList("SELECT attempts FROM event_outbox ORDER BY id", Integer.class)).containsExactly(0, 0, 0);
+            assertThat(brokerAdmin.getQueueInfo(AUDIT_QUEUE).getMessageCount()).isEqualTo(2);
+            assertThat(queueStats(AUDIT_QUEUE).path("consumers").asInt()).isZero();
+            var clearance = rabbit.receive(queueName, 5000);
+            assertThat(clearance).isNotNull();
+            FrozenSchemas.assertEvent("reputationElevatedRiskCleared", json.readTree(clearance.getBody()));
+            assertThat(json.readTree(clearance.getBody()).path("payload").path("clearReason").asText()).isEqualTo("GOVERNANCE_APPROVED");
             assertThat(rabbit.receive(queueName, 200)).isNull();
+            // A manual basic.get/reject verifies Audit DLX routing while no listener consumes its queue.
+            byte[] proposed = rabbit.execute(channel -> {
+                var message = channel.basicGet(AUDIT_QUEUE, false);
+                assertThat(message).isNotNull();
+                channel.basicReject(message.getEnvelope().getDeliveryTag(), false);
+                return message.getBody();
+            });
+            var event = json.readTree(proposed);
+            FrozenSchemas.assertEvent("reputationGovernanceActionRecorded", event);
+            assertThat(event.path("payload").path("stage").asText()).isEqualTo("PROPOSED");
+            var rejected = rabbit.receive(AUDIT_DLQ, 5000);
+            assertThat(rejected).isNotNull();
+            assertThat(rejected.getBody()).isEqualTo(proposed);
+            assertThat(rejected.getMessageProperties().getReceivedExchange()).isEqualTo(AUDIT_DLX);
+            assertThat(rejected.getMessageProperties().getReceivedRoutingKey()).isEqualTo(GOVERNANCE_RECORDED);
+            assertThat(rejected.getMessageProperties().getXDeathHeader().getFirst().get("queue")).isEqualTo(AUDIT_QUEUE);
+            assertThat(rejected.getMessageProperties().getXDeathHeader().getFirst().get("reason")).isEqualTo("rejected");
+            var approved = rabbit.receive(AUDIT_QUEUE, 5000);
+            assertThat(approved).isNotNull();
+            var approvedEvent = json.readTree(approved.getBody());
+            FrozenSchemas.assertEvent("reputationGovernanceActionRecorded", approvedEvent);
+            assertThat(approvedEvent.path("payload").path("stage").asText()).isEqualTo("APPROVED");
+            assertThat(rabbit.receive(AUDIT_QUEUE, 200)).isNull();
         } finally {
             brokerAdmin.deleteQueue(queueName);
             factory.destroy();

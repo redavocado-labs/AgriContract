@@ -204,16 +204,19 @@ Existing terminal actions without receipts continue to return 409. Apply the upd
 
 ## D116 rollout dependency
 
-Deploy Audit Service support **before enabling this Reputation Service producer**. At inspected main
-`3a933c6f`, clearance parsing supports `clearReason` and nullable expiry actor IDs (`ba34d315`), but the
-catalog does not include `reputation.governance_action_recorded`, so its generated topology has no queue
-binding or consumer for that event and no `REPUTATION_GOVERNANCE_ACTION` mapping. Audit's owner must
-add the D116 payload parser, USER/USER_PAIR subject handling, source-type mapping and durable queue/DLQ
-binding on `agricontract.reputation`, deploy them, and verify the binding before this rollout. A deployment
-of that follow-up has not been verified. Mandatory publication remains enabled: an unroutable governance
-event stays pending and stops the batch, delaying later unlock/clearance events.
+D23: Reputation declares the durable `audit-svc.reputation.governance_action_recorded` queue ahead,
+bound to `agricontract.reputation` with routing key `reputation.governance_action_recorded`. Its only
+argument is `x-dead-letter-exchange: agricontract.audit.dlx`. The durable `.dlq` is bound to that direct
+DLX with the same key and has no arguments. These declarations match Audit catalog conventions, so
+later Audit declarations are idempotent. Mandatory governance publication routes and retains the backlog
+without an Audit consumer; it no longer blocks subsequent outbox records awaiting Audit ingestion rollout.
+
+Audit ingestion is separately owned: its owner must add the D116 parser, USER/USER_PAIR subject handling,
+`REPUTATION_GOVERNANCE_ACTION` mapping and consumer, and deploy them to drain the retained backlog.
+Clearance parsing already supports `clearReason` and nullable expiry actor IDs (`ba34d315`). Audit owns
+monitoring of its queues and DLQs. No Audit ingestion deployment has been verified here.
 
 Provision schema V1 ? V2 ? V3 ? V4 ? V5 ? V6 ? V7 ? V8 ? V9 before starting runtime. Do not deploy
-standalone #785's V8 ahead of governance V6/V7. This branch temporarily includes #270's original commits;
-coordinate the overlapping PRs with their owners before rebase-merge so the feature commits are not
-independently reapplied. There is one pair store, one detection consumer and one automatic expiry publisher.
+standalone #785's V8 ahead of governance V6/V7. Per the leader's decision, #781 incorporates #270 and
+is the PR to merge; #785 stays open until #781 merges, then is closed as folded in, with #270 closed manually.
+There is one pair store, one detection consumer and one automatic expiry publisher.

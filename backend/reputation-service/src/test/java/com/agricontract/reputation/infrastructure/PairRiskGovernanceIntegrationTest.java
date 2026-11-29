@@ -18,6 +18,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -68,7 +70,9 @@ class PairRiskGovernanceIntegrationTest {
     @Autowired LockEventLifecycle locks;
     @Autowired GovernanceEventPublisher publisher;
 
-    @AfterEach void clean() {
+    @BeforeEach
+    @AfterEach
+    void clean() {
         var admin = ReputationDatabaseFixture.ADMIN;
         admin.update("DELETE FROM pair_risk_detection_receipt");
         admin.update("DELETE FROM pair_risk_state");
@@ -77,7 +81,12 @@ class PairRiskGovernanceIntegrationTest {
         admin.update("DELETE FROM event_outbox");
     }
 
-    @Test void authorizedStaffSeeFrozenProjectionAndMakerCheckerPersistsItsOwnClearance() throws Exception {
+    @RepeatedTest(3)
+    void authorizedStaffSeeFrozenProjectionAndMakerCheckerPersistsItsOwnClearance() throws Exception {
+        // Reproduce the CI interference without removing or suppressing a valid unrelated expiry event.
+        var unrelated = new PairId(UUID.randomUUID(), UUID.randomUUID());
+        risk.detect(new Detection(UUID.randomUUID(), unrelated, DETECTED, 5));
+        risk.expire(unrelated, Instant.parse("2025-07-01T00:00:00Z"), "unrelated-expiry");
         risk.detect(new Detection(UUID.randomUUID(), pair, DETECTED, 5));
         var first = mvc.perform(auth(get(LIST), operator, "OPERATOR"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].buyerId").value(pair.buyerId().toString()))
@@ -98,8 +107,11 @@ class PairRiskGovernanceIntegrationTest {
         mvc.perform(auth(get(LIST), operator, "OPERATOR")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
 
-        var events = jdbc.queryForList("SELECT envelope FROM event_outbox WHERE event_type = 'reputation.elevated_risk_cleared'",
-                String.class);
+        var events = jdbc.queryForList("""
+                SELECT envelope FROM event_outbox WHERE event_type = 'reputation.elevated_risk_cleared'
+                AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.payload.buyerId')) = ?
+                AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.payload.sellerId')) = ?
+                """, String.class, pair.buyerId().toString(), pair.sellerId().toString());
         assertThat(events).hasSize(1);
         var event = json.readTree(events.getFirst());
         FrozenSchemas.assertEvent("reputationElevatedRiskCleared", event);
@@ -108,6 +120,13 @@ class PairRiskGovernanceIntegrationTest {
         assertThat(payload.path("proposedByOperatorId").asText()).isEqualTo(operator.toString());
         assertThat(payload.path("approvedByArbitratorId").asText()).isEqualTo(arbitrator.toString());
         assertThat(payload.path("clearedByArbitratorId").asText()).isEqualTo(arbitrator.toString());
+        var expired = json.readTree(jdbc.queryForObject("""
+                SELECT envelope FROM event_outbox WHERE event_type = 'reputation.elevated_risk_cleared'
+                AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.payload.buyerId')) = ?
+                AND JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.payload.sellerId')) = ?
+                """, String.class, unrelated.buyerId().toString(), unrelated.sellerId().toString()));
+        FrozenSchemas.assertEvent("reputationElevatedRiskCleared", expired);
+        assertThat(expired.path("payload").path("clearReason").asText()).isEqualTo("EXPIRED_NO_RECURRENCE");
     }
 
     @Test void expiryWinningBeforeApprovalDoesNotAllowASecondClearance() throws Exception {
