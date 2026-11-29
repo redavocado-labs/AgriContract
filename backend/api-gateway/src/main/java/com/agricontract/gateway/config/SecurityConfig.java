@@ -131,6 +131,9 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/admin/prices/**").hasRole("OPERATOR")
                         .pathMatchers("/api/v1/analytics/**", "/api/v1/admin/analytics/**").hasRole("ADMIN")
                         .pathMatchers("/api/v1/admin/security/**", "/api/v1/admin/audit/**").hasRole("ADMIN")
+                        // D97: a contract's evidence log for its parties only; staff read it under /admin/audit, no
+                        // fallback here. audit-service checks the caller is the contract's BUYER or SELLER.
+                        .pathMatchers("/api/v1/audit/**").hasAnyRole("BUYER", "SELLER")
                         .anyExchange().authenticated()
                 )
                 .oauth2ResourceServer(
