@@ -34,10 +34,16 @@ import org.testcontainers.containers.RabbitMQContainer;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +51,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.awaitility.Awaitility.await;
 
 /**
@@ -101,6 +109,7 @@ class LedgerCommandFlowIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ProcessLedgerCommandUseCase useCase;
     @SpyBean OutboxLedgerResultPublisher publisher;
+    @SpyBean StructuringPatternConsumer structuringConsumer;
 
     @BeforeEach
     void bindResultQueue() {
@@ -320,6 +329,141 @@ class LedgerCommandFlowIntegrationTest {
                 Integer.class, eventId)).isZero();
     }
 
+    @Test
+    void structuringPatternCreatesAnAppendOnlyReportAndPublishesItsHash() throws Exception {
+        String auditQueue = "audit-svc.bank.suspicious_report_created";
+        admin.purgeQueue(auditQueue, false);
+        Map<String, Object> event = structuringPattern();
+        FrozenSchemas.assertEvent("analyticsStructuringPatternDetected", JSON.valueToTree(event));
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, event);
+
+        JsonNode published = receive(1).getFirst();
+        FrozenSchemas.assertEvent("bankSuspiciousReportCreated", published);
+        Message auditMessage = rabbit.receive(auditQueue, 5_000);
+        assertThat(auditMessage).isNotNull();
+        assertThat(JSON.readTree(auditMessage.getBody())).isEqualTo(published);
+
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT * FROM suspicious_transaction_report WHERE source_event_id = ?
+                """, event.get("eventId"));
+        JsonNode input = JSON.valueToTree(event.get("payload"));
+        JsonNode output = published.get("payload");
+        assertThat(output.get("buyerId")).isEqualTo(input.get("buyerId"));
+        assertThat(output.get("sellerId")).isEqualTo(input.get("sellerId"));
+        assertThat(output.get("windowEnd")).isEqualTo(input.get("windowEnd"));
+        assertThat(published.get("causationId").asText()).isEqualTo(event.get("eventId"));
+        assertThat(published.get("correlationId").asText()).isEqualTo(event.get("correlationId"));
+        assertThat(published.get("aggregateId").asText()).isEqualTo(row.get("report_id"));
+        assertThat(row).containsEntry("buyer_id", input.get("buyerId").asText())
+                .containsEntry("seller_id", input.get("sellerId").asText())
+                .containsEntry("near_threshold_count", 3L);
+        JsonNode storedIds = JSON.readTree((String) row.get("contract_ids"));
+        assertThat(storedIds).extracting(JsonNode::asText)
+                .containsExactly(input.at("/contractIds/1").asText(), input.at("/contractIds/0").asText());
+        assertThat(utc(row, "window_start")).isEqualTo(input.get("windowStart").asText());
+        assertThat(utc(row, "window_end")).isEqualTo(input.get("windowEnd").asText());
+        assertThat(utc(row, "detected_at")).isEqualTo("2026-11-29T12:00:00.123456Z");
+
+        // Recompute independently with the stored values, not the incoming message or production hash helper.
+        var canonical = new TreeMap<>(Map.of(
+                "reportId", row.get("report_id"),
+                "sourceEventId", row.get("source_event_id"),
+                "buyerId", row.get("buyer_id"),
+                "sellerId", row.get("seller_id"),
+                "contractIds", storedIds,
+                "nearThresholdCount", row.get("near_threshold_count"),
+                "windowStart", utc(row, "window_start"),
+                "windowEnd", utc(row, "window_end"),
+                "detectedAt", utc(row, "detected_at"),
+                "createdAt", utc(row, "created_at")));
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(JSON.writeValueAsBytes(canonical));
+        String expectedHash = HexFormat.of().formatHex(digest);
+        assertThat(row.get("report_hash")).isEqualTo(expectedHash);
+        assertThat(output.get("reportHash").asText()).isEqualTo(expectedHash);
+        assertThat(outboxTypesCausedBy(event.get("eventId"))).containsExactly("bank.suspicious_report_created");
+    }
+
+    @Test
+    void repeatedStructuringEventAndRepeatedPairWindowProduceOneReport() throws Exception {
+        Map<String, Object> original = structuringPattern();
+        Map<String, Object> samePairWindow = new HashMap<>(original);
+        samePairWindow.put("eventId", UUID.randomUUID().toString());
+        // Reuse the source event ID with a different window to exercise the other unique key independently.
+        Map<String, Object> sameSource = new HashMap<>(original);
+        Map<String, Object> differentWindow = structuringPayload(sameSource);
+        differentWindow.put("windowEnd", "2026-11-28T00:00:00Z");
+        sameSource.put("payload", differentWindow);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, original);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, original);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, samePairWindow);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, sameSource);
+
+        assertThat(receive(1).getFirst().get("causationId").asText()).isEqualTo(original.get("eventId"));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                verify(structuringConsumer, times(4)).onStructuringPatternDetected(any(Message.class)));
+        assertThat(rabbit.receive(RESULTS, 1_000)).isNull();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM suspicious_transaction_report WHERE buyer_id = ? AND seller_id = ?
+                """, Integer.class, structuringPayload(original).get("buyerId"),
+                structuringPayload(original).get("sellerId"))).isEqualTo(1);
+        assertThat(outboxTypesCausedBy(original.get("eventId"))).containsExactly("bank.suspicious_report_created");
+        assertThat(outboxTypesCausedBy(samePairWindow.get("eventId"))).isEmpty();
+    }
+
+    @Test
+    void malformedStructuringPayloadGoesStraightToItsDlq() throws Exception {
+        admin.purgeQueue(RabbitConfiguration.STRUCTURING_PATTERN_DLQ, false);
+        Map<String, Object> event = structuringPattern();
+        Map<String, Object> payload = structuringPayload(event);
+        payload.put("nearThresholdCount", "3");
+        event.put("payload", payload);
+        send(RabbitConfiguration.ANALYTICS_EXCHANGE, event);
+
+        Message dead = rabbit.receive(RabbitConfiguration.STRUCTURING_PATTERN_DLQ, 10_000);
+        assertThat(dead).isNotNull();
+        assertThat(JSON.readTree(dead.getBody()).get("eventId").asText()).isEqualTo(event.get("eventId"));
+        verify(structuringConsumer).onStructuringPatternDetected(any(Message.class));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM suspicious_transaction_report WHERE source_event_id = ?",
+                Integer.class, event.get("eventId"))).isZero();
+        assertThat(outboxTypesCausedBy(event.get("eventId"))).isEmpty();
+    }
+
+    private static Map<String, Object> structuringPattern() {
+        return new HashMap<>(Map.of(
+                "eventId", UUID.randomUUID().toString(),
+                "eventType", RabbitConfiguration.STRUCTURING_PATTERN_KEY,
+                "eventVersion", 1,
+                "occurredAt", "2026-11-29T12:00:00Z",
+                "correlationId", UUID.randomUUID().toString(),
+                "producer", "analytics-service",
+                "aggregateId", UUID.randomUUID().toString(),
+                "payload", Map.of(
+                        "buyerId", UUID.randomUUID().toString(),
+                        "sellerId", UUID.randomUUID().toString(),
+                        "contractIds", List.of("f0000000-0000-4000-8000-000000000001",
+                                "a0000000-0000-4000-8000-000000000001"),
+                        "nearThresholdCount", 3,
+                        "windowStart", "2026-09-01T00:00:00Z",
+                        "windowEnd", "2026-11-29T00:00:00Z",
+                        "detectedAt", "2026-11-29T19:00:00.123456789+07:00")));
+    }
+
+    private static Map<String, Object> structuringPayload(Map<String, Object> event) {
+        @SuppressWarnings("unchecked") Map<String, Object> payload = (Map<String, Object>) event.get("payload");
+        return new HashMap<>(payload);
+    }
+
+    private static String utc(Map<String, Object> row, String column) {
+        return ((LocalDateTime) row.get(column)).toInstant(ZoneOffset.UTC).toString();
+    }
+
+    private List<String> outboxTypesCausedBy(Object causeId) {
+        return jdbc.queryForList("""
+                SELECT event_type FROM event_outbox
+                WHERE JSON_UNQUOTE(JSON_EXTRACT(envelope, '$.causationId')) = ?
+                """, String.class, causeId);
+    }
+
     private static Map<String, Object> transferRequest(String amount) {
         Map<String, Object> request = LedgerCommandConsumerTest.validRequest();
         @SuppressWarnings("unchecked") Map<String, Object> payload = (Map<String, Object>) request.get("payload");
@@ -339,9 +483,13 @@ class LedgerCommandFlowIntegrationTest {
     }
 
     private void send(Map<String, Object> event) throws Exception {
+        send(RabbitConfiguration.ESCROW_EXCHANGE, event);
+    }
+
+    private void send(String exchange, Map<String, Object> event) throws Exception {
         Message message = MessageBuilder.withBody(JSON.writeValueAsBytes(event))
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON).build();
-        rabbit.send(RabbitConfiguration.ESCROW_EXCHANGE, (String) event.get("eventType"), message);
+        rabbit.send(exchange, (String) event.get("eventType"), message);
     }
 
     private List<JsonNode> receive(int count) {
