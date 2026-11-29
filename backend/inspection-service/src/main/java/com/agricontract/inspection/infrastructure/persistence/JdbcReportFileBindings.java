@@ -44,6 +44,10 @@ public class JdbcReportFileBindings implements com.agricontract.inspection.appli
                     SELECT f.file_id,r.received_at FROM level2_file_receipt f
                     JOIN inspection_report r ON r.report_file_id=f.file_id AND r.tier='LEVEL_2'
                     WHERE f.attached_confirmed_at IS NULL
+                    UNION ALL
+                    SELECT f.file_id,f.uploaded_at AS received_at FROM level2_manual_report_file f
+                    JOIN inspection_report r ON r.report_file_id=f.file_id AND r.commission_id=f.commission_id AND r.tier='LEVEL_2'
+                    WHERE f.attached_confirmed_at IS NULL AND r.status='CONFIRMED'
                 ) pending ORDER BY received_at,file_id LIMIT ?
                 """, String.class, limit);
     }
@@ -54,10 +58,15 @@ public class JdbcReportFileBindings implements com.agricontract.inspection.appli
                 JOIN inspection_report r ON r.report_file_id=f.file_id AND r.l15_commission_id=f.commission_id
                 WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
                 """, String.class, fileId).isEmpty();
-        return level15 || !jdbc.queryForList("""
+        boolean email = !jdbc.queryForList("""
                 SELECT f.file_id FROM level2_file_receipt f
                 JOIN inspection_report r ON r.report_file_id=f.file_id AND r.tier='LEVEL_2'
                 WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
+                """, String.class, fileId).isEmpty();
+        return level15 || email || !jdbc.queryForList("""
+                SELECT f.file_id FROM level2_manual_report_file f
+                JOIN inspection_report r ON r.report_file_id=f.file_id AND r.commission_id=f.commission_id AND r.tier='LEVEL_2'
+                WHERE f.file_id=? AND f.attached_confirmed_at IS NULL AND r.status='CONFIRMED'
                 """, String.class, fileId).isEmpty();
     }
 
@@ -74,6 +83,12 @@ public class JdbcReportFileBindings implements com.agricontract.inspection.appli
                 WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
                   AND EXISTS (SELECT 1 FROM inspection_report r WHERE r.report_file_id=f.file_id AND r.tier='LEVEL_2')
                 """, Timestamp.from(confirmedAt), fileId);
-        return level15 + level2 > 0;
+        int manual = jdbc.update("""
+                UPDATE level2_manual_report_file f SET attached_confirmed_at=?
+                WHERE f.file_id=? AND f.attached_confirmed_at IS NULL
+                  AND EXISTS (SELECT 1 FROM inspection_report r WHERE r.report_file_id=f.file_id
+                              AND r.commission_id=f.commission_id AND r.tier='LEVEL_2' AND r.status='CONFIRMED')
+                """, Timestamp.from(confirmedAt), fileId);
+        return level15 + level2 + manual > 0;
     }
 }

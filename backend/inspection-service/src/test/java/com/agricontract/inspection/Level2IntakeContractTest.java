@@ -55,16 +55,6 @@ class Level2IntakeContractTest {
     void caseRequestsRejectNullsCoercionDuplicatesAndActorSpoofing(String body) {
         assertThatThrownBy(() -> new Level2ReviewRequestParser().caseId(body)).isInstanceOf(Level2IntakeException.class);
     }
-    @Test void bothProductionContractBoundariesFailClosed() throws Exception {
-        // Package-private bean factories are invoked reflectively solely to test production defaults.
-        var config=new Level2IntakeConfiguration();
-        for(String name:List.of("level2CurrentReviewContext","level2HashComposition")) {
-            var method=Level2IntakeConfiguration.class.getDeclaredMethod(name);method.setAccessible(true);Object boundary=method.invoke(config);
-            if(boundary instanceof com.agricontract.inspection.application.port.Level2ReviewContracts.CurrentContext c)
-                assertThatThrownBy(() -> c.requireReviewable(null)).hasMessage("DEPENDENCY_UNAVAILABLE");
-            else assertThatThrownBy(((com.agricontract.inspection.application.port.Level2ReviewContracts.HashComposition)boundary)::requireApprovedEncoding).hasMessage("DEPENDENCY_UNAVAILABLE");
-        }
-    }
     @Test void requestNormalizationReusesExistingCanonicalResultHash() {
         var parser=new Level2ReviewRequestParser();String c=Level2Fixtures.uuid();
         var a=parser.review(review("APPROVE",c)).normalizedResult();

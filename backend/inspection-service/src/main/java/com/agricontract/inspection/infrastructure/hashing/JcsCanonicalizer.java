@@ -41,7 +41,10 @@ public class JcsCanonicalizer implements InspectionCanonicalizer {
         if (report == null) {
             throw new IllegalArgumentException("Report commitment required");
         }
-        JsonNode tree = mapper.valueToTree(report);
+        ObjectNode tree = mapper.valueToTree(report);
+        if (report.actorOrSourceIdentity() instanceof ReportCommitment.InspectorIdentity inspector) {
+            tree.put("actorOrSourceIdentity", inspector.inspectorId());
+        } // ExternalIdentity is a nested object, canonicalized together with the seven other keys.
         return canonicalizeJson(tree.toString());
     }
 
