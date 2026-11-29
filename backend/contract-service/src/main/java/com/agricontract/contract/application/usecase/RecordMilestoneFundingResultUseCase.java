@@ -7,10 +7,12 @@ import com.agricontract.contract.application.port.ContractEventPublisher;
 import com.agricontract.contract.application.port.FundingStatusMail;
 import com.agricontract.contract.application.port.MilestoneNotificationSettings;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.milestone.FundingCure;
 import com.agricontract.contract.domain.model.milestone.InvalidMilestoneTransitionException;
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.repository.ContractRepository;
+import com.agricontract.contract.domain.repository.FundingCureRepository;
 import com.agricontract.contract.domain.repository.MilestoneRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,12 +24,12 @@ import java.time.temporal.ChronoUnit;
 
 /**
  * escrow.milestone_funded / escrow.milestone_funding_failed (D64). Runs in the consumer's transaction, under the
- * milestone row lock.
+ * contract lock and then the milestone lock.
  * <ul>
  *   <li>Funded: LOCKED, the milestone moves CREATED → IN_PROGRESS and fundingDelayBusinessDays is counted from the
  *       request to the lock on the Vietnam calendar, for every milestone (the delivery deadline moves by it).</li>
  *   <li>Failed: FUNDING_FAILED with the reason, and the FUNDING_FAILED mail to buyer, seller and operator (D96). The
- *       cure window and the buyer breach are #239.</li>
+ *       cure window only starts when the bank explicitly reports insufficient balance (#239).</li>
  *   <li>The same result again: nothing to do.</li>
  *   <li>Unknown milestone, another contract's milestone, or a state that does not allow it: refused to the DLQ.</li>
  * </ul>
@@ -42,8 +44,10 @@ public class RecordMilestoneFundingResultUseCase {
     private final MilestoneNotificationSettings notifications;
     private final VietnamBusinessDays calendar;
     private final Clock clock;
+    private final FundingCureRepository cures;
 
     public void funded(MilestoneFundingResultCommand command) {
+        lockContract(command);
         Milestone milestone = load(command);
         try {
             int delay = milestone.fundingRequestedAt() == null ? 0
@@ -63,6 +67,7 @@ public class RecordMilestoneFundingResultUseCase {
     }
 
     public void failed(MilestoneFundingResultCommand command) {
+        Contract contract = lockContract(command);
         Milestone milestone = load(command);
         try {
             if (!milestone.recordFundingFailed(command.reason())) {
@@ -71,19 +76,32 @@ public class RecordMilestoneFundingResultUseCase {
                 return;
             }
             milestones.update(milestone);
-            // D96: buyer, seller and the operator are told, once (a duplicate returned above).
-            Contract contract = contracts.findById(new ContractId(milestone.contractId()))
-                    .orElseThrow(() -> new MilestoneFundingRefusedException("Funding result " + command.eventId()
-                            + " for a milestone of an unknown contract " + milestone.contractId()));
-            events.milestoneFundingStatusRequested(contract, milestone, FundingStatusMail.FUNDING_FAILED, null,
-                    command.reason(), notifications.operatorEmail(),
-                    Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
+            Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            FundingCure current = cures.find(milestone.milestoneId()).orElse(null);
+            FundingCure cure = current == null
+                    ? FundingCure.INSUFFICIENT_BALANCE.equals(command.reason())
+                            ? new FundingCure(calendar.deadline(now, notifications.fundingCureBusinessDays()), null, null)
+                            : null
+                    : current.accountForFailure(command.reason(), now, calendar);
+            if (cure != null) {
+                cures.save(milestone.milestoneId(), cure);
+            }
+            Instant deadline = cure != null && cure.pausedAt() == null && cure.decidedAt() == null
+                    ? cure.deadline() : null;
+            events.milestoneFundingStatusRequested(contract, milestone, FundingStatusMail.FUNDING_FAILED, deadline,
+                    command.reason(), notifications.operatorEmail(), now);
             log.warn("event=milestone_funding_failed contractId={} milestoneId={}", command.contractId(),
                     command.milestoneId());
         } catch (InvalidMilestoneTransitionException e) {
             throw new MilestoneFundingRefusedException("escrow.milestone_funding_failed " + command.eventId() + ": "
                     + e.getMessage(), e);
         }
+    }
+
+    private Contract lockContract(MilestoneFundingResultCommand command) {
+        return contracts.findByIdForUpdate(new ContractId(command.contractId()))
+                .orElseThrow(() -> new MilestoneFundingRefusedException("Funding result " + command.eventId()
+                        + " for unknown contract " + command.contractId()));
     }
 
     private Milestone load(MilestoneFundingResultCommand command) {

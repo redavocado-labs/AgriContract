@@ -29,7 +29,9 @@ public class MilestoneDeliveryConfiguration {
     MilestoneNotificationSettings milestoneNotificationSettings(
             @Value("${contract.milestone.buyer-receive-window-days:2}") int buyerReceiveWindowDays,
             @Value("${contract.milestone.funding-reminder-business-days:2}") int fundingReminderBusinessDays,
-            @Value("${contract.notification.operator-email:}") String operatorEmail) {
-        return new MilestoneNotificationSettings(buyerReceiveWindowDays, fundingReminderBusinessDays, operatorEmail);
+            @Value("${contract.notification.operator-email:}") String operatorEmail,
+            @Value("${contract.milestone.funding-cure-window-days:3}") int fundingCureBusinessDays) {
+        return new MilestoneNotificationSettings(buyerReceiveWindowDays, fundingReminderBusinessDays, operatorEmail,
+                fundingCureBusinessDays);
     }
 }

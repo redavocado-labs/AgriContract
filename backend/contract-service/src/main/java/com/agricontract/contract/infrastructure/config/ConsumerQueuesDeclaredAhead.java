@@ -71,6 +71,8 @@ public class ConsumerQueuesDeclaredAhead {
     static final String ESCROW_DLX = "agricontract.contracts.dlx";
     static final String FUNDING_REQUESTED_KEY = "milestone.funding_requested";
     static final String FUNDING_REQUESTED_QUEUE = "escrow-svc." + FUNDING_REQUESTED_KEY;
+    static final String FUNDING_RETRY_KEY = "contract.milestone_funding_retry_requested";
+    static final String FUNDING_RETRY_QUEUE = "escrow-svc." + FUNDING_RETRY_KEY;
 
     static final String WITHDRAWN_KEY = "contract.withdrawn";
     static final String WITHDRAWN_QUEUE = "product-svc." + WITHDRAWN_KEY;
@@ -347,6 +349,26 @@ public class ConsumerQueuesDeclaredAhead {
     @Bean
     Binding fundingRequestedDlqBinding() {
         return BindingBuilder.bind(fundingRequestedDlq()).to(escrowContractsDlx()).with(FUNDING_REQUESTED_KEY);
+    }
+
+    @Bean
+    Queue fundingRetryQueue() {
+        return QueueBuilder.durable(FUNDING_RETRY_QUEUE).deadLetterExchange(ESCROW_DLX).build();
+    }
+
+    @Bean
+    Queue fundingRetryDlq() {
+        return QueueBuilder.durable(FUNDING_RETRY_QUEUE + ".dlq").build();
+    }
+
+    @Bean
+    Binding fundingRetryBinding() {
+        return BindingBuilder.bind(fundingRetryQueue()).to(CONTRACTS).with(FUNDING_RETRY_KEY);
+    }
+
+    @Bean
+    Binding fundingRetryDlqBinding() {
+        return BindingBuilder.bind(fundingRetryDlq()).to(escrowContractsDlx()).with(FUNDING_RETRY_KEY);
     }
 
     // #233 withdraw: product-service (#126) releases the reservation, notification-service (#278) emails the other
