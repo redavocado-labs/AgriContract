@@ -21,6 +21,12 @@ const PlotReviewsPage = lazy(() =>
 const OperatorKycPage = lazy(() =>
   import("@/routes/operator-kyc-page").then((module) => ({ default: module.OperatorKycPage }))
 )
+const SellerPlotsPage = lazy(() =>
+  import("@/routes/seller-plots-page").then((module) => ({ default: module.SellerPlotsPage }))
+)
+const SellerListingsPage = lazy(() =>
+  import("@/routes/seller-listings-page").then((module) => ({ default: module.SellerListingsPage }))
+)
 
 const EscrowPage = lazy(() =>
   import("@/routes/escrow-page").then((module) => ({ default: module.EscrowPage }))
@@ -130,6 +136,10 @@ function RouteContent() {
                 <Route path="/contracts" element={<ContractsPage />} />
                 <Route path="/contracts/new" element={<CreateContractPage />} />
                 <Route path="/contracts/:id" element={<ContractDetailPage />} />
+              </Route>
+              <Route element={<RequireRole roles={["SELLER"]} />}>
+                <Route path="/seller/plots" element={<SellerPlotsPage />} />
+                <Route path="/seller/listings" element={<SellerListingsPage />} />
               </Route>
               <Route path="/account" element={<AccountPage />} />
               <Route element={<RequireRole roles={APP_ROLES} />}>

@@ -45,6 +45,22 @@ export function OrganizationLayout({
           { label: "Sàn nguồn hàng", icon: "storefront", href: "/listing" },
         ]
       : []),
+    ...(roles.includes("SELLER")
+      ? [
+          {
+            label: "Lô đất của tôi",
+            icon: "map",
+            href: "/seller/plots",
+            active: pathname.startsWith("/seller/plots"),
+          },
+          {
+            label: "Đăng bán nguồn hàng",
+            icon: "inventory_2",
+            href: "/seller/listings",
+            active: pathname.startsWith("/seller/listings"),
+          },
+        ]
+      : []),
     ...(roles.includes("OPERATOR")
       ? [
           {

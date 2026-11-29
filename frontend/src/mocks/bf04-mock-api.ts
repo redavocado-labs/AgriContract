@@ -39,6 +39,7 @@ import {
 } from "./bf04-fixtures"
 import { handleAuditMock } from "./bf04-audit"
 import { handleKycMock } from "./bf04-kyc"
+import { handleSellerCatalogMock } from "./bf04-seller-catalog"
 
 const params = new URLSearchParams(window.location.search)
 for (const key of ["as", "mock"]) {
@@ -296,6 +297,17 @@ async function route(
     viewer
   )
   if (kycReply) return new Reply(kycReply.status, kycReply.data)
+
+  const contentType = String(config.headers.get("Content-Type") ?? "")
+  const sellerCatalogReply = handleSellerCatalogMock(
+    method,
+    path,
+    (config.params as Record<string, unknown> | undefined) ?? {},
+    body,
+    contentType,
+    viewer
+  )
+  if (sellerCatalogReply) return new Reply(sellerCatalogReply.status, sellerCatalogReply.data)
 
   let m: RegExpMatchArray | null
   if (method === "get" && path === "/api/v1/contracts")

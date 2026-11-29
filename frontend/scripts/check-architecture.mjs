@@ -11,6 +11,7 @@ const featureDependencies = new Map([
   ["contracts", ["auth", "organization"]],
   ["kyc", []],
   ["milestones", ["auth", "contracts"]],
+  ["seller-catalog", []],
 ])
 
 const root = process.cwd()

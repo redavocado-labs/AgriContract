@@ -47,6 +47,12 @@ export function AccountPage() {
             <Link className="text-sm text-primary underline" to="/admin/audit">Nhật ký bằng chứng</Link>
             <Link className="text-sm text-primary underline" to="/admin/analytics">Báo cáo phân tích</Link>
           </div>
+        ) : roles.includes("SELLER") ? (
+          <div className="flex flex-wrap gap-4">
+            <Link className="text-sm text-primary underline" to="/seller/plots">Quản lý lô đất</Link>
+            <Link className="text-sm text-primary underline" to="/seller/listings">Đăng bán sản phẩm & nguồn hàng</Link>
+            <Link className="text-sm text-primary underline" to="/contracts">Hợp đồng của tôi</Link>
+          </div>
         ) : (
           <p className="text-sm text-text-secondary">
             Các chức năng nghiệp vụ sẽ được bổ sung ở giai đoạn tiếp theo.
