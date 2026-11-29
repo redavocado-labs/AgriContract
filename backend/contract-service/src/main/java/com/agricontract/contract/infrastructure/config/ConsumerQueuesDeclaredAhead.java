@@ -19,7 +19,8 @@ import org.springframework.context.annotation.Configuration;
  * owner's own declaration later is a no-op and the messages kept here are consumed then:
  * <ul>
  *   <li>notification-service (#278, and #234 for {@code notification.contract_activation_failed_requested}; D96 for
- *       the BF-04 milestone status, breach notice, remedy finalized and funding status commands):
+ *       the BF-04 milestone status, breach notice, remedy finalized and funding status commands; #734 for the
+ *       D105 mutual termination proposal):
  *       {@code notification-svc.<routingKey>}, DLX {@code notification-svc.contracts.dlx} (topology.ts);</li>
  *   <li>product-service: {@code product-svc.<routingKey>}, DLX {@code agricontract.product.dlx} (RabbitMQConfig);</li>
  *   <li>analytics-service (not in compose yet): {@code analytics-svc.<eventType>}, DLX {@code agricontract.analytics.dlx}
@@ -51,6 +52,8 @@ public class ConsumerQueuesDeclaredAhead {
     static final String BREACH_NOTICE_KEY = "notification.breach_notice_requested";
     static final String REMEDY_FINALIZED_REQUESTED_KEY = "notification.remedy_finalized_requested";
     static final String FUNDING_STATUS_KEY = "notification.milestone_funding_status_requested";
+    /** D105: notification-service consumes it in #734. */
+    static final String MUTUAL_PROPOSED_KEY = "notification.mutual_termination_proposed_requested";
 
     static final String ACTIVATED_KEY = "contract.activated";
     static final String ACTIVATED_QUEUE = "product-svc." + ACTIVATED_KEY;
@@ -112,6 +115,27 @@ public class ConsumerQueuesDeclaredAhead {
     @Bean
     Binding anchorRequestedDlqBinding() {
         return BindingBuilder.bind(anchorRequestedDlq()).to(notificationContractsDlx()).with(ANCHOR_REQUESTED_KEY);
+    }
+
+    @Bean
+    Queue mutualProposedQueue() {
+        return QueueBuilder.durable("notification-svc." + MUTUAL_PROPOSED_KEY).deadLetterExchange(NOTIFICATION_DLX)
+                .build();
+    }
+
+    @Bean
+    Queue mutualProposedDlq() {
+        return QueueBuilder.durable("notification-svc." + MUTUAL_PROPOSED_KEY + ".dlq").build();
+    }
+
+    @Bean
+    Binding mutualProposedBinding() {
+        return BindingBuilder.bind(mutualProposedQueue()).to(CONTRACTS).with(MUTUAL_PROPOSED_KEY);
+    }
+
+    @Bean
+    Binding mutualProposedDlqBinding() {
+        return BindingBuilder.bind(mutualProposedDlq()).to(notificationContractsDlx()).with(MUTUAL_PROPOSED_KEY);
     }
 
     @Bean

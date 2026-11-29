@@ -147,6 +147,24 @@ class RemedyFinalizedEventTest {
         assertThatThrownBy(() -> publisher.remedyFinalized(contract, d, AT)).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void terminationBatchRefundWithoutABreachCase_isValid() throws Exception {
+        String id = UUID.randomUUID().toString();
+        String milestoneId = UUID.randomUUID().toString();
+        RemedyDecision refund = new RemedyDecision(id, contract.getContractId().value(), null, milestoneId,
+                RemedyStatus.FINALIZED, null, null, null, DecisionSource.SYSTEM, VndAmount.parse("0.00"),
+                VndAmount.parse("0.00"), 0, List.of(
+                        leg(RemedyType.PAYMENT_REFUND, RemedyFundType.MILESTONE_PAYMENT, SignerRole.BUYER,
+                                "150000000.00")), AT, AT);
+
+        JsonNode event = publish(refund);
+
+        assertThat(event.at("/payload/attributionDecisionId").asText()).isEqualTo(id);
+        assertThat(event.at("/payload/breachCaseId").isNull()).isTrue();
+        assertThat(event.at("/payload/affectedMilestoneIds/0").asText()).isEqualTo(milestoneId);
+        assertThat(event.at("/payload/remedyLegs/0/amount").asText()).isEqualTo("150000000.00");
+    }
+
     // ---- the schema's if/then rules do reject what they should (the payload is built to be inside them) ----
 
     @Test
