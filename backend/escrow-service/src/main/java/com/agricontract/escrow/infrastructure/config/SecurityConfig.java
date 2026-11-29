@@ -1,8 +1,7 @@
 package com.agricontract.escrow.infrastructure.config;
 
-import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
-import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import com.agricontract.escrow.infrastructure.web.EscrowStatementController;
+import com.agricontract.escrow.infrastructure.web.EscrowStatementErrors;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -14,7 +13,12 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher;
 
 @Configuration
 @EnableWebSecurity
@@ -33,7 +37,10 @@ public class SecurityConfig {
     private String gatewaySecret;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, EscrowStatementErrors statementErrors)
+            throws Exception {
+        var statement = new AntPathRequestMatcher(EscrowStatementController.PATH);
+
         http
                 .csrf(CsrfConfigurer::disable)
                 .sessionManagement(session ->
@@ -46,8 +53,12 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(statement).hasAnyRole("BUYER", "SELLER")
                         .anyRequest().authenticated()
                 )
+                .exceptionHandling(exceptions -> exceptions
+                        .defaultAccessDeniedHandlerFor(statementErrors, statement)
+                        .defaultAccessDeniedHandlerFor(new AccessDeniedHandlerImpl(), AnyRequestMatcher.INSTANCE))
                 .addFilterBefore(new HeaderAuthenticationFilter(gatewaySecret), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
