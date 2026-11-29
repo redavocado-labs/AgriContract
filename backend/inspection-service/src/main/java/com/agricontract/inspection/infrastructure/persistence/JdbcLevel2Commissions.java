@@ -1,12 +1,18 @@
 package com.agricontract.inspection.infrastructure.persistence;
 
+import com.agricontract.inspection.application.port.Level2CommissionQuery;
+import com.agricontract.inspection.application.dto.Level2Operations.CommissionDetails;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Optional;
+import java.util.List;
 import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection.Commission;
 import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection.Commissions;
 import java.sql.Timestamp;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-public class JdbcLevel2Commissions implements Commissions {
+public class JdbcLevel2Commissions implements Commissions, Level2CommissionQuery {
     private final JdbcTemplate jdbc;
     public JdbcLevel2Commissions(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     @Override public boolean hasOpen(String contract, String milestone) {
@@ -30,5 +36,24 @@ public class JdbcLevel2Commissions implements Commissions {
             if (hasOpen(r.contractId(), r.milestoneId())) return false;
             throw duplicate;
         }
+    }
+
+    @Override public Optional<CommissionDetails> latest(String contract, String milestone) {
+        return jdbc.query("""
+                SELECT * FROM level2_inspection_commission WHERE contract_id=? AND milestone_id=?
+                ORDER BY requested_at DESC,commission_id DESC LIMIT 1
+                """, this::details, contract, milestone).stream().findFirst();
+    }
+    @Override public List<CommissionDetails> list(String status) {
+        return status == null
+                ? jdbc.query("SELECT * FROM level2_inspection_commission ORDER BY requested_at DESC,commission_id DESC", this::details)
+                : jdbc.query("SELECT * FROM level2_inspection_commission WHERE status=? ORDER BY requested_at DESC,commission_id DESC", this::details, status);
+    }
+    private CommissionDetails details(ResultSet row, int index) throws SQLException {
+        var confirmed = row.getTimestamp("confirmed_at");
+        return new CommissionDetails(row.getString("commission_id"), row.getString("contract_id"),
+                row.getString("milestone_id"), row.getString("buyer_id"), row.getString("seller_id"), row.getString("org"), row.getString("status"),
+                row.getTimestamp("requested_at").toInstant(), row.getTimestamp("report_due_at").toInstant(), row.getString("intake_case_id"),
+                confirmed == null ? null : confirmed.toInstant());
     }
 }

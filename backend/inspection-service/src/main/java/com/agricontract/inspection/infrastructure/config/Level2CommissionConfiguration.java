@@ -1,5 +1,10 @@
 package com.agricontract.inspection.infrastructure.config;
 
+import com.agricontract.inspection.application.usecase.ManageLevel2Organisations;
+import com.agricontract.inspection.application.usecase.ReadLevel2Commissions;
+import com.agricontract.inspection.application.port.Level2Identity;
+import com.agricontract.inspection.infrastructure.persistence.JdbcLevel2OrganisationIdempotency;
+import java.time.Clock;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection;
@@ -26,5 +31,15 @@ public class Level2CommissionConfiguration {
         }, new JdbcLevel2OrganizationDirectory(jdbc),
                 new JdbcLevel2Commissions(jdbc), new Level2CommissionOutbox(outbox),
                 requestedAt -> calendar.deadline(requestedAt, 10), intakeAddress, transactions);
+    }
+
+    @Bean ManageLevel2Organisations level2Organisations(
+            JdbcTemplate jdbc, Level2Identity identity, TransactionRunner transactions, Clock clock) {
+        return new ManageLevel2Organisations(new JdbcLevel2OrganizationDirectory(jdbc),
+                new JdbcLevel2OrganisationIdempotency(jdbc),identity,transactions,clock);
+    }
+    @Bean ReadLevel2Commissions level2CommissionReads(
+            JdbcTemplate jdbc, Level2Identity identity, TransactionRunner transactions) {
+        return new ReadLevel2Commissions(new JdbcLevel2Commissions(jdbc),identity,transactions);
     }
 }

@@ -4,6 +4,7 @@ import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import java.util.Map;
 import java.util.List;
 import com.agricontract.inspection.application.exception.InvalidEventPayloadException;
+import com.agricontract.inspection.application.exception.UnknownLevel2OrganisationException;
 import com.agricontract.inspection.infrastructure.messaging.DlqMonitor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -60,11 +61,14 @@ public class AssignmentRabbitConfiguration {
         configurer.configure(factory, connection);
         factory.setDefaultRequeueRejected(false);
         factory.setAdviceChain(RetryInterceptorBuilder.stateless()
-                .retryPolicy(new SimpleRetryPolicy(3, Map.of(AmqpRejectAndDontRequeueException.class, false,
-                        InvalidEventPayloadException.class, false), true, true))
+                .retryPolicy(deliveryRetryPolicy())
                 .backOffOptions(1000, 2, 4000).recoverer((message, cause) -> {
                     throw new AmqpRejectAndDontRequeueException("Assignment delivery rejected; inspect the restricted DLQ");
                 }).build());
         return factory;
+    }
+    public static SimpleRetryPolicy deliveryRetryPolicy() {
+        return new SimpleRetryPolicy(3, Map.of(AmqpRejectAndDontRequeueException.class, false,
+                InvalidEventPayloadException.class, false, UnknownLevel2OrganisationException.class, false), true, true);
     }
 }

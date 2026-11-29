@@ -3,6 +3,7 @@ package com.agricontract.inspection.infrastructure.messaging;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.inspection.application.exception.InvalidEventPayloadException;
+import com.agricontract.inspection.application.exception.UnknownLevel2OrganisationException;
 import com.agricontract.inspection.application.port.TransactionRunner;
 import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection;
 import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection.Request;
@@ -46,9 +47,9 @@ public class Level2RequestedHandler {
             transactions.inReadCommittedTransaction(() -> {
                 if (processed.markProcessed("inspection.level2_requested", event)) commissions.requested(request);
             });
-        } catch (InvalidEventPayloadException unavailableOrganisation) {
+        } catch (UnknownLevel2OrganisationException unavailableOrganisation) {
             org.slf4j.LoggerFactory.getLogger(getClass()).error(
-                    "level2_command_rejected eventId={} contractId={} milestoneId={} reason=organisation_not_active",
+                    "level2_command_rejected eventId={} contractId={} milestoneId={} reason=organisation_unknown",
                     event.eventId(), request.contractId(), request.milestoneId());
             throw unavailableOrganisation;
         }

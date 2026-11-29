@@ -1,5 +1,9 @@
 package com.agricontract.inspection.infrastructure.security;
 
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import java.util.List;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,6 +28,12 @@ public final class InternalServiceAuthenticationFilter extends OncePerRequestFil
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
-        chain.doFilter(request, response);
+        var previous = SecurityContextHolder.getContext();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new UsernamePasswordAuthenticationToken(
+                "internal-service", null, List.of(new SimpleGrantedAuthority("ROLE_INTERNAL_LEVEL2_LOOKUP"))));
+        SecurityContextHolder.setContext(context);
+        try { chain.doFilter(request, response); }
+        finally { SecurityContextHolder.setContext(previous); }
     }
 }
