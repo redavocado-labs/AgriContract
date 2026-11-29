@@ -1,5 +1,6 @@
 package com.agricontract.bank.infrastructure.config;
 
+import com.agricontract.bank.infrastructure.messaging.OutboxReconciliationAlertPublisher;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarable;
@@ -31,6 +32,19 @@ public class ConsumerQueuesDeclaredAhead {
     static final List<String> RESULT_KEYS = List.of(
             "bank.release_completed", "bank.release_failed", "bank.refund_completed", "bank.refund_failed",
             "bank.seize_completed", "bank.seize_failed");
+
+    // Match notification-service's topology so a queued alert cannot stall bank results if notification is offline.
+    @Bean
+    Declarables reconciliationNotificationQueue() {
+        String key = OutboxReconciliationAlertPublisher.EVENT_TYPE;
+        String dlxName = "notification-svc.bank.dlx";
+        TopicExchange bank = new TopicExchange(RabbitConfiguration.BANK_EXCHANGE, true, false);
+        DirectExchange dlx = new DirectExchange(dlxName, true, false);
+        Queue queue = QueueBuilder.durable("notification-svc." + key).deadLetterExchange(dlxName).build();
+        Queue dlq = QueueBuilder.durable(queue.getName() + ".dlq").build();
+        return new Declarables(bank, dlx, queue, dlq, BindingBuilder.bind(queue).to(bank).with(key),
+                BindingBuilder.bind(dlq).to(dlx).with(key));
+    }
 
     @Bean
     Declarables bankEventQueuesDeclaredAhead() {
