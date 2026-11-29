@@ -273,6 +273,9 @@ class PlotRegistrarTest {
                 PlotSource.KML_IMPORT, null, Province.DAK_LAK);
 
         verify(plotRegistryRepository).findOtherSellersNear(eq("seller-1"), any(), eq(10d));
+        // the open review follows the new shape rather than keeping the old shape's overlaps
+        verify(reviewRaiser).plotReshaped(eq(new RegistryEntryId("plot-1")), any());
+        verify(reviewRaiser, never()).raise(any(), any());
     }
 
     @Test

@@ -91,6 +91,31 @@ public class PlotReview {
     }
 
     /**
+     * The plot's shape changed (re-import with a new geometry): the overlaps of the old shape no longer exist, so the
+     * open review takes the cross-seller findings of the new shape instead (decided by Cường, 29/11).
+     * <ul>
+     *   <li>new overlaps → they replace the old ones, and OVERLAP/DUPLICATE are the new shape's;</li>
+     *   <li>no overlap any more → the overlap list is emptied but the reasons stay, since a review always has at least
+     *   one (contract minItems 1); the Operator sees there is no current overlap and concludes;</li>
+     *   <li>FOREST_RISK is not a cross-seller finding and stays as it is.</li>
+     * </ul>
+     *
+     * @param current the OVERLAP/DUPLICATE findings of the new shape (possibly none)
+     */
+    public void plotReshaped(PlotReviewFindings current) {
+        if (current == null) throw new IllegalArgumentException("current must not be null");
+        if (!status.isOpen()) {
+            throw new IllegalStateException("Review " + reviewId.value() + " is " + status + "; open a new one");
+        }
+        overlaps.clear();
+        current.overlaps().forEach(o -> overlaps.put(o.otherRegistryEntryId(), o));
+        if (!current.isEmpty()) {
+            reasons.removeAll(EnumSet.of(PlotReviewReason.OVERLAP, PlotReviewReason.DUPLICATE));
+            reasons.addAll(current.reasons());
+        }
+    }
+
+    /**
      * The Operator's decision; {@code note} is required for every decision. REQUEST_EVIDENCE keeps the review open
      * as NEEDS_EVIDENCE and may be repeated; ACCEPT and CONFIRM_RISK close it.
      *
