@@ -46,10 +46,13 @@ import { handleLevel2Mock, registerLevel2CommissionMock } from "./bf04-level2"
 import { handleReputationMock } from "./bf04-reputation"
 import { handleSellerCatalogMock } from "./bf04-seller-catalog"
 import {
+  getReplacementDraftResponse,
   handleForceMajeureMock,
   handleFundingMock,
   handleOverdueBreachMock,
+  handleReplacementMock,
   handleTerminationMock,
+  replacementReadFields,
   terminationReadFields,
 } from "./bf05-mock"
 
@@ -137,6 +140,10 @@ const fail = (status: number, code: string, path: string, message?: string) =>
   new Reply(status, envelope(status, code, message ?? `${code} (mock)`, path))
 
 function contractResponse(contractId: string) {
+  const replacement = replacementReadFields(mode, contractIds, contractId)
+  const draft = getReplacementDraftResponse(contractId)
+  if (draft) return draft
+
   const milestones = details
     .filter((d) => d.contractId === contractId)
     .map((d) => d.milestone)
@@ -147,6 +154,7 @@ function contractResponse(contractId: string) {
       milestones.length > 0 &&
       milestones.every((item) => item.status === "SETTLED"))
   const terms = contractTerms()
+  const { statusOverride, ...replacementFields } = replacement
   return {
     contractId,
     listingId: "1157e000-0000-4000-8000-000000000001",
@@ -156,7 +164,7 @@ function contractResponse(contractId: string) {
     ),
     buyerId: BUYER_ID,
     sellerId: SELLER_ID,
-    status: complete ? "SETTLED" : "ACTIVE",
+    status: statusOverride ?? (complete ? "SETTLED" : "ACTIVE"),
     terms:
       mode === "mandatory"
         ? {
@@ -169,6 +177,7 @@ function contractResponse(contractId: string) {
     signedContentHash,
     milestones,
     ...terminationReadFields(contractId),
+    ...replacementFields,
     ...(complete || pending
       ? { terminalDecision: terminalDecision(complete) }
       : {}),
@@ -359,6 +368,27 @@ async function route(
       : new Reply(terminationReply.status, terminationReply.data)
   }
 
+  const replacementReply = await handleReplacementMock(
+    method,
+    path,
+    body,
+    viewer,
+    mode,
+    contractIds,
+    details,
+    breachCases
+  )
+  if (replacementReply) {
+    return replacementReply.status >= 400
+      ? fail(
+          replacementReply.status,
+          replacementReply.code ?? "ERROR",
+          path,
+          replacementReply.message
+        )
+      : new Reply(replacementReply.status, replacementReply.data)
+  }
+
   const fundingReply = handleFundingMock(
     method,
     path,
@@ -380,7 +410,9 @@ async function route(
     mode,
     (config.params as Record<string, unknown> | undefined) ?? {},
     body,
-    details
+    details,
+    breachCases,
+    useAuthStore.getState().userId ?? ARBITRATOR_ID
   )
   if (fmReply) {
     return fmReply.status >= 400
@@ -404,17 +436,27 @@ async function route(
   }
 
   let m: RegExpMatchArray | null
-  if (method === "get" && path === "/api/v1/contracts")
+  if (method === "get" && path === "/api/v1/contracts") {
+    replacementReadFields(mode, contractIds, CONTRACT_ID)
+    const statusFilter =
+      typeof config.params?.status === "string" ? config.params.status : ""
+    const rows =
+      party && mode !== "empty"
+        ? contractIds
+            .map(contractResponse)
+            .filter((item) => !statusFilter || item.status === statusFilter)
+        : []
     return new Reply(200, {
-      content:
-        party && mode !== "empty" ? contractIds.map(contractResponse) : [],
+      content: rows,
       page: 0,
       size: 20,
-      totalElements: party && mode !== "empty" ? contractIds.length : 0,
-      totalPages: party && mode !== "empty" ? 1 : 0,
+      totalElements: rows.length,
+      totalPages: rows.length > 0 ? 1 : 0,
     })
+  }
   if (method === "get" && (m = path.match(/^\/api\/v1\/contracts\/([^/]+)$/))) {
     if (!party) return fail(403, "FORBIDDEN", path)
+    replacementReadFields(mode, contractIds, CONTRACT_ID)
     const id = decodeURIComponent(m[1]!)
     return contractIds.includes(id)
       ? new Reply(200, contractResponse(id))
@@ -431,6 +473,7 @@ async function route(
         : breachCases.filter(
             (b) =>
               b.status !== "RESOLVED" &&
+              b.breachReasonCode !== "FORCE_MAJEURE" &&
               (!awaitingOnly || Boolean(b.computedResolution))
           )
     const page = Number(config.params?.page ?? 0)
@@ -461,9 +504,21 @@ async function route(
       return party || viewer === "ARBITRATOR"
         ? new Reply(200, breach)
         : fail(403, "FORBIDDEN", path)
-    const detail = details.find((d) => d.breachCaseId === breach.breachCaseId)
+    const detail = details.find(
+      (d) =>
+        d.breachCaseId === breach.breachCaseId ||
+        d.milestone.milestoneId === breach.milestoneId
+    )
     if (method === "post" && m[3]?.startsWith("/contest")) {
-      if (!party || breach.finalBreachingRole !== viewer)
+      const fmContestant =
+        breach.breachReasonCode === "FORCE_MAJEURE"
+          ? detail?.forceMajeure?.decision === "APPROVED"
+            ? "BUYER"
+            : detail?.forceMajeure?.decision === "REJECTED"
+              ? "SELLER"
+              : null
+          : breach.finalBreachingRole
+      if (!party || fmContestant !== viewer)
         return fail(403, "FORBIDDEN", path)
       const ids: string[] =
         m[3] === "/contest"
@@ -518,6 +573,14 @@ async function route(
         } else {
           breach.status = "UNDER_REVIEW"
           breach.contestStatus = "CONTESTED"
+          if (
+            breach.breachReasonCode === "FORCE_MAJEURE" &&
+            detail.forceMajeure
+          ) {
+            detail.forceMajeure.status = "UNDER_REVIEW"
+            detail.forceMajeure.contestStatus = "CONTESTED"
+            detail.milestone.status = "FORCE_MAJEURE_PENDING_REVIEW"
+          }
         }
       }
       const evidence = new Set([
@@ -735,9 +798,16 @@ async function route(
       const breach = breachCases.find(
         (item) => item.breachCaseId === detail.breachCaseId
       )
+      const isFmContestant =
+        breach?.breachReasonCode === "FORCE_MAJEURE" &&
+        (detail.forceMajeure?.decision === "APPROVED"
+          ? role === "BUYER"
+          : detail.forceMajeure?.decision === "REJECTED"
+            ? role === "SELLER"
+            : false)
       const contest =
         breach?.status === "RESOLVED" &&
-        breach.finalBreachingRole === role &&
+        (breach.finalBreachingRole === role || isFmContestant) &&
         (ms.status === "CONTESTED" ||
           breach.decisionSource === "SYSTEM" ||
           breach.decisionSource === "ARBITRATOR") &&

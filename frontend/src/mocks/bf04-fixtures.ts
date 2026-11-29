@@ -147,6 +147,7 @@ export type Detail = {
   disputeExit: MilestoneDetail["disputeExit"]
   remedyDecision: MilestoneDetail["remedyDecision"]
   forceMajeure?: MilestoneDetail["forceMajeure"]
+  forceMajeureClaimsLeft?: number
 }
 
 /** One contract, one milestone per BF-04 state. */
@@ -573,11 +574,28 @@ export function initialDetails(): Detail[] {
   if (fmPending) {
     fmPending.forceMajeure = {
       forceMajeureClaimId: "fa000000-0000-4000-8000-000000000244",
-      evidenceFileId: file(16),
+      contractId: CONTRACT_2_ID,
+      milestoneId: fmPending.milestone.milestoneId,
+      milestoneIndex: 4,
+      claimNumber: 1,
+      eventKnownOn: day(-6),
+      reportDeadline: day(-2),
+      late: true,
+      lateReason:
+        "Mất điện và mất sóng tại khu vực rẫy trong 4 ngày do bão lớn.",
+      remainingQuantityKg: 4000,
+      committedQuantity: 10000,
+      evidenceFileIds: [file(16)],
       claimedAt: at(-60 * 5),
+      status: "REPORTED",
       decision: null,
       resolvedAt: null,
+      contestStatus: "NOT_APPLICABLE",
+      contestDeadline: null,
+      heldBreachCaseId: null,
     }
+    fmPending.forceMajeureClaimsLeft = 1
+    fmPending.breachCaseId = "fa000000-0000-4000-8000-000000000244"
   }
   return structuredClone(rows)
 }
@@ -717,6 +735,21 @@ export function initialBreachCases(): BreachCase[] {
       contestStatus: "OPEN",
       contestDeadline: at(60 * 24 * 2),
       computedResolution: null,
+    },
+    {
+      ...base,
+      breachCaseId: "fa000000-0000-4000-8000-000000000244",
+      contractId: CONTRACT_2_ID,
+      milestoneId: "a1200000-0000-4000-8000-000000000244",
+      requestedBy: "SELLER",
+      allegedBreachingRole: null,
+      breachReasonCode: "FORCE_MAJEURE",
+      severity: "MATERIAL",
+      evidenceFileIds: [file(16)],
+      status: "REPORTED",
+      reportedAt: at(-60 * 5),
+      resolvedBy: null,
+      computedResolution: null,
     }
   )
   return cases
@@ -824,6 +857,7 @@ export function contractTerms() {
     toleranceRate: 0.01,
     shortfallPenaltyThreshold: 0.05,
     buyerConfirmWindowDays: 3,
+    forceMajeureReportWindowDays: 3,
     contractTemplateCode: "VN_COFFEE_B2B",
     contractTemplateVersion: "1.0",
     totalContractValue: "7600000000.00",

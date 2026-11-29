@@ -78,13 +78,32 @@ const disputeExit = z.object({
     })
     .nullable(),
 })
-const forceMajeureView = z.object({
+export const forceMajeureClaimViewSchema = z.object({
   forceMajeureClaimId: z.string().min(1),
-  evidenceFileId: z.string().min(1),
+  contractId: z.string().min(1),
+  milestoneId: z.string().min(1),
+  milestoneIndex: z.number().int().min(1),
+  claimNumber: z.number().int().min(1).max(2),
+  eventKnownOn: z.string().min(1),
+  reportDeadline: z.string().min(1),
+  late: z.boolean(),
+  lateReason: z.string().nullable(),
+  remainingQuantityKg: z.number().min(0),
+  committedQuantity: z.number().positive(),
+  evidenceFileIds: z.array(z.string().min(1)),
   claimedAt: instant,
+  status: z.enum(["REPORTED", "UNDER_REVIEW", "RESOLVED"]),
   decision: z.enum(["APPROVED", "REJECTED"]).nullable(),
   resolvedAt: instant.nullable(),
+  contestStatus: z.enum(["NOT_APPLICABLE", "OPEN", "CONTESTED", "EXPIRED"]),
+  contestDeadline: instant.nullable(),
+  heldBreachCaseId: z.string().nullable(),
 })
+export type ForceMajeureClaimView = z.infer<
+  typeof forceMajeureClaimViewSchema
+>
+export type ForceMajeureQueueItem = ForceMajeureClaimView
+
 export const milestoneDetailSchema = z.object({
   contractId: z.string().min(1),
   milestone: milestoneSchema,
@@ -96,7 +115,8 @@ export const milestoneDetailSchema = z.object({
   breachCaseId: z.string().nullable(),
   disputeExit: disputeExit.nullish(),
   remedyDecision: remedyDecisionSchema.nullish(),
-  forceMajeure: forceMajeureView.nullish(),
+  forceMajeure: forceMajeureClaimViewSchema.nullish(),
+  forceMajeureClaimsLeft: z.number().int().min(0).max(2).nullish(),
 })
 export type MilestoneDetail = Omit<
   z.infer<typeof milestoneDetailSchema>,
@@ -340,11 +360,17 @@ export function retryMilestoneFunding(
   )
 }
 
-/** SELLER: claim force majeure for a CREATED (or IN_PROGRESS) milestone (D120). */
+/** SELLER: claim force majeure for a CREATED, IN_PROGRESS, or SELLER_WEIGHED milestone (D127 / PR #819). */
 export function claimForceMajeure(
   contractId: string,
   milestoneId: string,
-  body: { evidenceFileId: string; consent: ConsentInput },
+  body: {
+    eventKnownOn: string
+    remainingQuantityKg: number
+    lateReason: string | null
+    evidenceFileIds: string[]
+    consent: ConsentInput
+  },
   key: string
 ) {
   return command(`${base(contractId, milestoneId)}/force-majeure`, body, key)
@@ -364,25 +390,7 @@ export function resolveForceMajeure(
   )
 }
 
-export const forceMajeureQueueItemSchema = z.object({
-  forceMajeureClaimId: z.string().min(1),
-  contractId: z.string().min(1),
-  milestoneId: z.string().min(1),
-  milestoneIndex: z.number().int().min(1),
-  milestoneStatus: z.literal("FORCE_MAJEURE_PENDING_REVIEW"),
-  fundingStatus: z.enum([
-    "NOT_REQUESTED",
-    "FUNDING_PENDING",
-    "LOCKED",
-    "FUNDING_FAILED",
-  ]),
-  evidenceFileId: z.string().min(1),
-  claimedAt: instant,
-  expectedDeliveryDate: z.string().min(1),
-})
-export type ForceMajeureQueueItem = z.infer<typeof forceMajeureQueueItemSchema>
-
-/** ARBITRATOR: list milestones awaiting force majeure decision (proposed #244 queue). */
+/** ARBITRATOR: list force majeure claims awaiting decision (ForceMajeureClaimPage per PR #819). */
 export async function listForceMajeureQueue(
   page: number,
   signal?: AbortSignal
@@ -393,7 +401,7 @@ export async function listForceMajeureQueue(
   })
   return z
     .object({
-      content: z.array(forceMajeureQueueItemSchema),
+      content: z.array(forceMajeureClaimViewSchema),
       page: z.number().int().nonnegative(),
       size: z.number().int().positive(),
       totalElements: z.number().int().nonnegative(),

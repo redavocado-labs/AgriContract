@@ -54,13 +54,15 @@ export function BreachCasePanel({
   role,
   canAct,
   level2InspectorOrg,
+  breachCaseId,
 }: {
   detail: MilestoneDetail
   role: ParticipantRole
   canAct: boolean
   level2InspectorOrg?: string | null
+  breachCaseId?: string | null
 }) {
-  const query = useMilestoneBreachCase(detail)
+  const query = useMilestoneBreachCase(detail, breachCaseId)
   if (query.isPending) return <Skeleton className="h-36" />
   if (query.isError)
     return (
@@ -100,8 +102,15 @@ function BreachDetail({
   level2InspectorOrg?: string | null
 }) {
   const [expiredDeadline, setExpiredDeadline] = useState<string | null>(null)
+  const fmDecision = detail.forceMajeure?.decision ?? null
   const action = canAct
-    ? contestAction(breach, detail.milestone.status, role)
+    ? contestAction(
+        breach,
+        detail.milestone.status,
+        role,
+        undefined,
+        fmDecision
+      )
     : null
   const report = breach.computedResolution
   return (
@@ -223,10 +232,20 @@ function BreachDetail({
               value: vietnamTime(breach.resolvedAt),
             },
             {
-              label: "Bên bị quy lỗi",
-              value: breach.finalBreachingRole
-                ? partyLabel[breach.finalBreachingRole]
-                : "Không có bên bị quy lỗi",
+              label:
+                breach.breachReasonCode === "FORCE_MAJEURE"
+                  ? "Bên được phản đối"
+                  : "Bên bị quy lỗi",
+              value:
+                breach.breachReasonCode === "FORCE_MAJEURE"
+                  ? detail.forceMajeure?.decision === "APPROVED"
+                    ? "Bên mua"
+                    : detail.forceMajeure?.decision === "REJECTED"
+                      ? "Bên bán"
+                      : "Không có"
+                  : breach.finalBreachingRole
+                    ? partyLabel[breach.finalBreachingRole]
+                    : "Không có bên bị quy lỗi",
             },
           ]}
         />
@@ -330,7 +349,13 @@ function ContestForm({
   async function submit() {
     if (
       !ready ||
-      contestAction(breach, detail.milestone.status, role) !== action
+      contestAction(
+        breach,
+        detail.milestone.status,
+        role,
+        undefined,
+        detail.forceMajeure?.decision ?? null
+      ) !== action
     )
       return
     const payload = buildContestPayload({

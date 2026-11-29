@@ -35,7 +35,9 @@ export function ContractBadge({ status }: { status: string }) {
       variant={
         status === "ACTIVE"
           ? "success"
-          : status === "SIGNED"
+          : status === "SIGNED" ||
+              status === "REPLACEMENT_PENDING" ||
+              status === "SUPERSEDE_REFUND_PENDING"
             ? "warning"
             : status === "ACTIVATION_FAILED"
               ? "danger"

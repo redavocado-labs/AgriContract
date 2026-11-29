@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useParams, useSearchParams } from "react-router-dom"
+import { Link, useParams, useSearchParams } from "react-router-dom"
 import { useContract } from "@/features/contracts/hooks/use-contracts"
 import { ContractPartyAuditTab } from "@/features/audit"
 import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
@@ -9,6 +9,7 @@ import {
   ContractLoading,
 } from "@/features/contracts/components/contract-state"
 import { RemedyDecisionDetails } from "@/features/contracts/components/remedy-decision"
+import { ReplacementPanel } from "@/features/contracts/components/replacement-panel"
 import { TerminationPanel } from "@/features/contracts/components/termination-panel"
 import { ContractTerms } from "@/features/contracts/components/contract-terms"
 import { ActivationRecoveryPanel } from "@/features/contracts/components/activation-recovery-panel"
@@ -34,6 +35,14 @@ export function ContractDetailPage() {
 function Detail({ id }: { id: string }) {
   const query = useContract(id)
   const contract = query.data
+  const replacedContract = useContract(contract?.replacesContractId ?? "")
+  const replacementConfirmed =
+    !contract?.replacesContractId ||
+    (replacedContract.data?.replacementProposal?.replacementContractId ===
+      contract.id &&
+      replacedContract.data.replacementProposal.confirmedAt != null &&
+      Date.parse(replacedContract.data.replacementProposal.expiresAt) >
+        Date.now())
   const readStatus = parseApiError(query.error).status
   const showReadFailure =
     query.isError &&
@@ -125,6 +134,37 @@ function Detail({ id }: { id: string }) {
                 hợp đồng do máy chủ phát hành.
               </Banner>
             )}
+            {contract.replacesContractId && (
+              <Banner variant="info">
+                <Link
+                  to={`/contracts/${encodeURIComponent(contract.replacesContractId)}`}
+                  className="font-medium underline"
+                >
+                  Thay thế hợp đồng #{contract.replacesContractId.slice(0, 8)}
+                </Link>
+              </Banner>
+            )}
+            {["REPLACEMENT_PENDING", "SUPERSEDE_REFUND_PENDING", "SUPERSEDED"].includes(
+              contract.status
+            ) && (
+              <Banner
+                variant={contract.status === "SUPERSEDED" ? "info" : "warning"}
+              >
+                {contract.status === "REPLACEMENT_PENDING"
+                  ? "Đang thay thế — hợp đồng mới đã đủ hai chữ ký; mọi thao tác trên hợp đồng cũ đã khoá."
+                  : contract.status === "SUPERSEDE_REFUND_PENDING"
+                    ? "Đang hoàn tiền để thay thế — chờ hoàn tiền về trước khi kích hoạt hợp đồng mới."
+                    : "Đã được thay thế — hợp đồng này chỉ để xem, mọi thao tác đã khoá."}{" "}
+                {contract.supersededByContractId && (
+                  <Link
+                    to={`/contracts/${encodeURIComponent(contract.supersededByContractId)}`}
+                    className="font-medium underline"
+                  >
+                    Xem hợp đồng thay thế #{contract.supersededByContractId.slice(0, 8)}
+                  </Link>
+                )}
+              </Banner>
+            )}
             {contract.terminalDecision ? (
               <>
                 <Banner
@@ -145,7 +185,16 @@ function Detail({ id }: { id: string }) {
                   title="Quyết định tiền cuối hợp đồng"
                 />
               </>
-            ) : (
+            ) : contract.replacesContractId && contract.status === "SIGNED" ? (
+              <Banner variant="info">
+                Chờ hoàn tiền hợp đồng cũ — hợp đồng mới đã đủ hai chữ ký và sẽ
+                chuyển sang hiệu lực sau khi hợp đồng cũ hoàn tiền xong.
+              </Banner>
+            ) : ![
+                "REPLACEMENT_PENDING",
+                "SUPERSEDE_REFUND_PENDING",
+                "SUPERSEDED",
+              ].includes(contract.status) ? (
               <Banner
                 variant={
                   contract.status === "ACTIVE" || contract.status === "SETTLED"
@@ -157,7 +206,7 @@ function Detail({ id }: { id: string }) {
                   ? "Đã hoàn tất"
                   : activationMessage(contract.status)}
               </Banner>
-            )}
+            ) : null}
             {query.activationCheck === "pending" && (
               <p role="status" className="text-xs text-text-secondary">
                 Tự kiểm tra trạng thái mỗi 5 giây, tối đa 2 phút.
@@ -200,6 +249,7 @@ function Detail({ id }: { id: string }) {
               </p>
             )}
             <TerminationPanel contract={contract} />
+            <ReplacementPanel contract={contract} />
             <ContractMilestones contract={contract} />
             <ActivationRecoveryPanel
               key={`activation-${contract.hash}-${contract.status}`}
@@ -209,13 +259,16 @@ function Detail({ id }: { id: string }) {
             {contract.generation === "coffee" &&
               ["OFFERED", "NEGOTIATING"].includes(contract.status) && (
                 <>
-                  <NegotiationForm
-                    key={`terms-${contract.hash}`}
-                    contract={contract}
-                  />
+                  {!contract.replacesContractId && (
+                    <NegotiationForm
+                      key={`terms-${contract.hash}`}
+                      contract={contract}
+                    />
+                  )}
                   <SigningPanel
-                    key={`sign-${contract.hash}`}
+                    key={`sign-${contract.hash}-${replacementConfirmed}`}
                     contract={contract}
+                    replacementConfirmed={replacementConfirmed}
                   />
                 </>
               )}

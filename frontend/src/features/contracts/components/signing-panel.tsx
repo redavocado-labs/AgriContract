@@ -19,11 +19,38 @@ import { SigningSession } from "../hooks/signing-session"
 import {
   contractError,
   participantRole,
+  replacementConflictError,
   vietnamTime,
 } from "../types/presentation"
 import type { Contract } from "../types/contract"
 
-export function SigningPanel({ contract }: { contract: Contract }) {
+const SIGNING_PROTOCOL_CODES = new Set([
+  "PRESENTED_CONTENT_HASH_MISMATCH",
+  "OTP_TERMS_CHANGED",
+  "CONSENT_STATEMENT_OUTDATED",
+  "CONTRACT_ALREADY_SIGNED_BY_ACTOR",
+  "CONTRACT_HAS_NO_COFFEE_TERMS",
+  "COUNTERPARTY_NOT_ELIGIBLE",
+  "OTP_CHALLENGE_NOT_FOUND",
+  "OTP_CONTRACT_MISMATCH",
+  "OTP_LOCKED",
+  "OTP_ALREADY_USED",
+  "OTP_INVALID",
+  "OTP_EXPIRED",
+  "OTP_ATTEMPTS_EXHAUSTED",
+  "OTP_CHALLENGE_NOT_ACTIVE",
+  "OTP_RESEND_TOO_SOON",
+  "OTP_RESEND_LIMIT_REACHED",
+  "IDEMPOTENCY_KEY_REUSED",
+])
+
+export function SigningPanel({
+  contract,
+  replacementConfirmed = true,
+}: {
+  contract: Contract
+  replacementConfirmed?: boolean
+}) {
   const { userId, roles } = useAuthStore()
   const role = participantRole(contract, userId ?? "", roles)
   const { canCreateOrSign, profile } = useOrganizationPermissions()
@@ -49,12 +76,15 @@ export function SigningPanel({ contract }: { contract: Contract }) {
       fresh.pendingIntent?.action === "sign" &&
       fresh.pendingIntent.contractId === contract.id
   )
+  const replacementPending =
+    contract.replacesContractId != null && !replacementConfirmed
   const allowed =
     canCreateOrSign &&
     role !== null &&
     profile.data?.role === role &&
     contract.generation === "coffee" &&
     ["OFFERED", "NEGOTIATING"].includes(contract.status) &&
+    !replacementPending &&
     emailVerified &&
     validConsent(consent, contract.id, contract.hash, role)
   async function act(kind: "initiate" | "resend" | "verify") {
@@ -96,6 +126,13 @@ export function SigningPanel({ contract }: { contract: Contract }) {
           cache.invalidateQueries({
             queryKey: ["contract", userId, contract.id],
           }),
+          ...(contract.replacesContractId
+            ? [
+                cache.invalidateQueries({
+                  queryKey: ["contract", userId, contract.replacesContractId],
+                }),
+              ]
+            : []),
           cache.invalidateQueries({ queryKey: ["contracts", userId] }),
         ])
       } else {
@@ -106,7 +143,11 @@ export function SigningPanel({ contract }: { contract: Contract }) {
         setNow(Date.now())
       }
     } catch (failure) {
-      setError(contractError(failure))
+      setError(
+        contract.replacesContractId
+          ? replacementConflictError(failure, (c) => SIGNING_PROTOCOL_CODES.has(c))
+          : contractError(failure)
+      )
       if (await fresh.handleStepUpError(failure, intent)) return
       const { code } = parseApiError(failure)
       if (
@@ -153,6 +194,11 @@ export function SigningPanel({ contract }: { contract: Contract }) {
         <Banner variant="warning">
           Email nhận OTP chưa được xác minh. Xác minh email trong Hồ sơ doanh
           nghiệp trước khi ký.
+        </Banner>
+      )}
+      {replacementPending && (
+        <Banner variant="warning">
+          Bản nháp thay thế chưa thể ký vì bên còn lại chưa bấm “Đồng ý thay thế” trên hợp đồng cũ (hoặc đề xuất đã hết hạn).
         </Banner>
       )}
       {contract.hash && (

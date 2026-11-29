@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { RequireRole } from "@/features/auth/components/auth-guards"
+import { contractError } from "@/features/contracts"
 import {
   ForceMajeureClaimPanel,
   ForceMajeureReviewPanel,
 } from "@/features/milestones/components/force-majeure-panel"
+import { BreachCasePanel } from "@/features/milestones/components/breach-case-panel"
 import { milestoneDetailSchema } from "@/features/milestones/api/milestones"
 import {
   consentContent,
   milestoneConsent,
   sha256Hex,
 } from "@/features/milestones/lib/milestone-consent"
+import { vietnamTodayYmd } from "@/features/milestones/lib/presentation"
 import { ArbitratorForceMajeurePage } from "@/routes/arbitrator-force-majeure-page"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import {
@@ -75,41 +78,53 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-describe("#244 force majeure temporary consent, claim, and arbitrator review", () => {
-  it("computes temporary FM consent hashes per §3.2.3 pattern", async () => {
+describe("#244 force majeure D127 (PR #819)", () => {
+  it("computes D127 consent hashes with sorted evidenceFileIds and lateReason", async () => {
     const milestoneId = "A1100000-0000-4000-8000-000000000008"
-    const evidenceFileId = "F11E0000-0000-4000-8000-000000000016"
+    const idB = "F11E0000-0000-4000-8000-000000000017"
+    const idA = "F11E0000-0000-4000-8000-000000000016"
     expect(
-      consentContent({ action: "CLAIM_FORCE_MAJEURE", milestoneId, evidenceFileId })
+      consentContent({
+        action: "CLAIM_FORCE_MAJEURE_AS_SELLER",
+        milestoneId,
+        eventKnownOn: "2026-11-28",
+        remainingQuantityKg: 4000,
+        evidenceFileIds: [idB, idA],
+        lateReason: "Mất điện",
+      })
     ).toBe(
-      `CLAIM_FORCE_MAJEURE|${milestoneId.toLowerCase()}|${evidenceFileId.toLowerCase()}`
+      `CLAIM_FORCE_MAJEURE_AS_SELLER|${milestoneId.toLowerCase()}|2026-11-28|4000.000|${idA.toLowerCase()},${idB.toLowerCase()}|Mất điện`
     )
     const claimConsent = await milestoneConsent({
-      action: "CLAIM_FORCE_MAJEURE",
+      action: "CLAIM_FORCE_MAJEURE_AS_SELLER",
       milestoneId,
-      evidenceFileId,
+      eventKnownOn: "2026-11-28",
+      remainingQuantityKg: 4000,
+      evidenceFileIds: [idB, idA],
+      lateReason: "Mất điện",
     })
     expect(claimConsent.presentedContentHash).toBe(
       await sha256Hex(
-        `CLAIM_FORCE_MAJEURE|${milestoneId.toLowerCase()}|${evidenceFileId.toLowerCase()}`
+        `CLAIM_FORCE_MAJEURE_AS_SELLER|${milestoneId.toLowerCase()}|2026-11-28|4000.000|${idA.toLowerCase()},${idB.toLowerCase()}|Mất điện`
       )
     )
 
     const resolveConsent = await milestoneConsent({
-      action: "RESOLVE_FORCE_MAJEURE",
+      action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
       milestoneId,
       decision: "APPROVED",
     })
     expect(resolveConsent.presentedContentHash).toBe(
       await sha256Hex(
-        `RESOLVE_FORCE_MAJEURE|${milestoneId.toLowerCase()}|APPROVED`
+        `RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR|${milestoneId.toLowerCase()}|APPROVED`
       )
     )
   })
 
-  it("lets SELLER upload evidence and claim force majeure on a CREATED milestone", async () => {
+  it("lets SELLER submit D127 claim with eventKnownOn, remainingQuantityKg, lateReason: null when on time, and evidenceFileIds[]", async () => {
     const user = userEvent.setup()
     const fileId = "f11e0000-0000-4000-8000-000000000099"
+    const today = vietnamTodayYmd()
     const baseDetail = milestoneDetailSchema.parse(
       initialDetails().find(
         (d) => d.contractId === CONTRACT_ID && d.milestone.milestoneIndex === 8
@@ -131,40 +146,222 @@ describe("#244 force majeure temporary consent, claim, and arbitrator review", (
     stub.get.mockResolvedValue({ data: readyDetail })
     stub.post.mockResolvedValueOnce({ status: 204 })
 
-    const view = show(<ForceMajeureClaimPanel detail={readyDetail} />)
+    const view = show(<ForceMajeureClaimPanel detail={readyDetail} reportWindowDays={3} />)
+    fireEvent.change(view.container.querySelector("#fm-known-on")!, {
+      target: { value: today },
+    })
+    fireEvent.change(view.container.querySelector("#fm-remaining-kg")!, {
+      target: { value: "2500" },
+    })
+    expect(view.container.querySelector("#fm-late-reason")).toBeNull()
+
     const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(
       input,
-      new File(["proof"], "bao-lu.jpg", { type: "image/jpeg" })
+      new File(["proof"], "xac-nhan-ubnd.jpg", { type: "image/jpeg" })
     )
 
     const checkbox = await screen.findByRole("checkbox")
     await waitFor(() =>
       expect(checkbox.getAttribute("data-disabled")).toBeNull()
     )
+    expect(screen.getByText(/nếu bị bác, đợt giao tiếp tục theo hợp đồng/)).toBeDefined()
     await user.click(checkbox)
 
     await user.click(
       screen.getByRole("button", { name: "Khai bất khả kháng cho đợt này" })
     )
-    expect(screen.getByText(/Điều 156 & 351 BLDS 2015/)).toBeDefined()
     await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }))
 
     await waitFor(() => expect(stub.post).toHaveBeenCalledTimes(2))
     const expected = await milestoneConsent({
-      action: "CLAIM_FORCE_MAJEURE",
+      action: "CLAIM_FORCE_MAJEURE_AS_SELLER",
       milestoneId: readyDetail.milestone.milestoneId,
-      evidenceFileId: fileId,
+      eventKnownOn: today,
+      remainingQuantityKg: 2500,
+      evidenceFileIds: [fileId],
+      lateReason: "",
     })
     expect(stub.post).toHaveBeenNthCalledWith(
       2,
       expect.stringMatching(/\/force-majeure$/),
-      { evidenceFileId: fileId, consent: expected },
+      {
+        eventKnownOn: today,
+        remainingQuantityKg: 2500,
+        lateReason: null,
+        evidenceFileIds: [fileId],
+        consent: expected,
+      },
       { headers: { "Idempotency-Key": expect.any(String) } }
     )
   })
 
-  it("lets ARBITRATOR approve/reject pending force majeure and hides controls from non-ARBITRATOR", async () => {
+  it("requires lateReason when past report window and hides claim when forceMajeureClaimsLeft is 0 or BUYER_RECEIVED", async () => {
+    const baseDetail = milestoneDetailSchema.parse(
+      initialDetails().find(
+        (d) => d.contractId === CONTRACT_ID && d.milestone.milestoneIndex === 7
+      )
+    )
+    const { container, unmount } = show(
+      <ForceMajeureClaimPanel detail={baseDetail} reportWindowDays={1} />
+    )
+    fireEvent.change(container.querySelector("#fm-known-on")!, {
+      target: { value: "2020-01-01" },
+    })
+    expect(container.querySelector("#fm-late-reason")).not.toBeNull()
+    expect(screen.getByText(/bắt buộc nêu lý do báo trễ/)).toBeDefined()
+    unmount()
+
+    const exhausted = { ...baseDetail, forceMajeureClaimsLeft: 0 }
+    show(<ForceMajeureClaimPanel detail={exhausted} />)
+    expect(
+      screen.queryByRole("button", { name: "Khai bất khả kháng cho đợt này" })
+    ).toBeNull()
+    cleanup()
+
+    const received = milestoneDetailSchema.parse(
+      initialDetails().find(
+        (d) => d.contractId === CONTRACT_ID && d.milestone.status === "BUYER_RECEIVED"
+      )
+    )
+    show(<ForceMajeureClaimPanel detail={received} />)
+    expect(
+      screen.queryByRole("button", { name: "Khai bất khả kháng cho đợt này" })
+    ).toBeNull()
+  })
+
+  it("allows SELLER FM claim during pending NON_DELIVERY breach, hides resolve from same Arbitrator on contested claim, and lets BUYER contest APPROVED FM", async () => {
+    const overdue = milestoneDetailSchema.parse(
+      initialDetails().find(
+        (d) =>
+          d.contractId === CONTRACT_2_ID &&
+          d.milestone.milestoneIndex === 5 &&
+          d.milestone.status === "IN_PROGRESS"
+      )
+    )
+    const detailWithOpenNonDelivery = {
+      ...overdue,
+      breachCaseId: "bc-open-nd",
+    }
+    stub.get.mockResolvedValueOnce({
+      data: {
+        breachCaseId: "bc-open-nd",
+        contractId: overdue.contractId,
+        milestoneId: overdue.milestone.milestoneId,
+        requestedBy: "BUYER",
+        allegedBreachingRole: "SELLER",
+        breachReasonCode: "NON_DELIVERY",
+        severity: "MATERIAL",
+        evidenceFileIds: [],
+        status: "RESOLVED",
+        reportedAt: "2026-11-30T01:00:00Z",
+        resolvedAt: "2026-11-30T01:00:00Z",
+        finalBreachingRole: "SELLER",
+        decisionSource: "SYSTEM",
+        contestStatus: "OPEN",
+        contestDeadline: "2099-12-03T01:00:00Z",
+        computedResolution: null,
+      },
+    })
+    show(<ForceMajeureClaimPanel detail={detailWithOpenNonDelivery} />)
+    expect(
+      await screen.findByRole("button", { name: "Khai bất khả kháng cho đợt này" })
+    ).toBeDefined()
+    cleanup()
+
+    // Same Arbitrator check when status UNDER_REVIEW + CONTESTED
+    useAuthStore.setState({ userId: "arb-1", roles: ["ARBITRATOR"] })
+    const fmDetail = milestoneDetailSchema.parse(
+      initialDetails().find(
+        (d) => d.contractId === CONTRACT_2_ID && d.milestone.milestoneIndex === 4
+      )
+    )
+    const contestedFm = {
+      ...fmDetail,
+      forceMajeure: {
+        ...fmDetail.forceMajeure!,
+        status: "UNDER_REVIEW" as const,
+        contestStatus: "CONTESTED" as const,
+      },
+    }
+    stub.get.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes("/breach-cases/")
+          ? {
+              data: {
+                breachCaseId: contestedFm.forceMajeure!.forceMajeureClaimId,
+                contractId: contestedFm.contractId,
+                milestoneId: contestedFm.milestone.milestoneId,
+                requestedBy: "SELLER",
+                allegedBreachingRole: "BUYER",
+                breachReasonCode: "FORCE_MAJEURE",
+                severity: "MATERIAL",
+                evidenceFileIds: contestedFm.forceMajeure!.evidenceFileIds,
+                status: "UNDER_REVIEW",
+                reportedAt: contestedFm.forceMajeure!.claimedAt,
+                resolvedAt: null,
+                resolvedBy: "arb-1",
+                finalBreachingRole: null,
+                decisionSource: "ARBITRATOR",
+                contestStatus: "CONTESTED",
+                contestDeadline: "2099-12-03T01:00:00Z",
+                computedResolution: null,
+              },
+            }
+          : { data: new Blob(["img"], { type: "image/jpeg" }) }
+      )
+    )
+    show(<ForceMajeureReviewPanel detail={contestedFm} arbitrator />)
+    expect(
+      await screen.findByText("Hồ sơ bị phản đối phải do Arbitrator khác xét lại.")
+    ).toBeDefined()
+    expect(
+      screen.queryByRole("button", { name: "Gửi quyết định bất khả kháng" })
+    ).toBeNull()
+    cleanup()
+
+    // Buyer sees contest form on APPROVED FM without Level 1.5/2 selector
+    useAuthStore.setState({ userId: "buyer-1", roles: ["BUYER"] })
+    const approvedFm = {
+      ...fmDetail,
+      milestone: { ...fmDetail.milestone, status: "SETTLED" as const },
+      forceMajeure: {
+        ...fmDetail.forceMajeure!,
+        status: "RESOLVED" as const,
+        decision: "APPROVED" as const,
+        remainingQuantityKg: 0,
+        resolvedAt: "2026-11-30T02:00:00Z",
+        contestStatus: "OPEN" as const,
+        contestDeadline: "2099-12-03T02:00:00Z",
+      },
+    }
+    stub.get.mockResolvedValueOnce({
+      data: {
+        breachCaseId: approvedFm.forceMajeure.forceMajeureClaimId,
+        contractId: approvedFm.contractId,
+        milestoneId: approvedFm.milestone.milestoneId,
+        requestedBy: "SELLER",
+        allegedBreachingRole: "BUYER",
+        breachReasonCode: "FORCE_MAJEURE",
+        severity: "MATERIAL",
+        evidenceFileIds: approvedFm.forceMajeure.evidenceFileIds,
+        status: "RESOLVED",
+        reportedAt: approvedFm.forceMajeure.claimedAt,
+        resolvedAt: "2026-11-30T02:00:00Z",
+        resolvedBy: "arb-1",
+        finalBreachingRole: null,
+        decisionSource: "ARBITRATOR",
+        contestStatus: "OPEN",
+        contestDeadline: "2099-12-03T02:00:00Z",
+        computedResolution: null,
+      },
+    })
+    show(<BreachCasePanel detail={approvedFm} role="BUYER" canAct />)
+    expect(await screen.findByRole("button", { name: "Gửi phản đối" })).toBeDefined()
+    expect(screen.queryByText("Hình thức giám định khi phản đối")).toBeNull()
+  })
+
+  it("lets ARBITRATOR approve/reject pending force majeure and renders ForceMajeureClaimPage queue", async () => {
     const user = userEvent.setup()
     const fmDetail = milestoneDetailSchema.parse(
       initialDetails().find(
@@ -173,19 +370,10 @@ describe("#244 force majeure temporary consent, claim, and arbitrator review", (
     )
 
     stub.get.mockResolvedValue({ data: new Blob(["img"], { type: "image/jpeg" }) })
-
-    const sellerView = show(
-      <ForceMajeureReviewPanel detail={fmDetail} arbitrator={false} />
-    )
-    expect(screen.getByText("Chờ trọng tài xét")).toBeDefined()
-    expect(
-      screen.queryByRole("button", { name: "Gửi quyết định bất khả kháng" })
-    ).toBeNull()
-    sellerView.unmount()
-
     useAuthStore.setState({ userId: "arb-1", roles: ["ARBITRATOR"] })
     stub.post.mockResolvedValueOnce({ status: 204 })
     show(<ForceMajeureReviewPanel detail={fmDetail} arbitrator />)
+    expect(screen.getByText("Báo trễ")).toBeDefined()
     await user.click(screen.getByText(/Bác yêu cầu bất khả kháng/))
     const checkbox = await screen.findByRole("checkbox")
     await waitFor(() =>
@@ -201,7 +389,7 @@ describe("#244 force majeure temporary consent, claim, and arbitrator review", (
 
     await waitFor(() => expect(stub.post).toHaveBeenCalledTimes(1))
     const expected = await milestoneConsent({
-      action: "RESOLVE_FORCE_MAJEURE",
+      action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
       milestoneId: fmDetail.milestone.milestoneId,
       decision: "REJECTED",
     })
@@ -210,41 +398,39 @@ describe("#244 force majeure temporary consent, claim, and arbitrator review", (
       { decision: "REJECTED", consent: expected },
       { headers: { "Idempotency-Key": expect.any(String) } }
     )
-  })
+    cleanup()
 
-  it("renders ARBITRATOR force majeure queue and enforces ARBITRATOR role guard", async () => {
-    useAuthStore.setState({ userId: "arb-1", roles: ["ARBITRATOR"] })
     stub.get.mockResolvedValueOnce({
       data: {
-        content: [
-          {
-            forceMajeureClaimId: "fa000000-0000-4000-8000-000000000244",
-            contractId: CONTRACT_2_ID,
-            milestoneId: "a1100000-0000-4000-8000-000000000004",
-            milestoneIndex: 4,
-            milestoneStatus: "FORCE_MAJEURE_PENDING_REVIEW",
-            fundingStatus: "NOT_REQUESTED",
-            evidenceFileId: "f11e0000-0000-4000-8000-000000000016",
-            claimedAt: "2026-11-30T01:00:00Z",
-            expectedDeliveryDate: "2026-12-10",
-          },
-        ],
+        content: [fmDetail.forceMajeure!],
         page: 0,
         size: 20,
         totalElements: 1,
         totalPages: 1,
       },
     })
-
     const arbView = show(<ArbitratorForceMajeurePage />)
     expect((await screen.findAllByText(/Đợt 4/)).length).toBeGreaterThan(0)
-    const link = screen.getAllByRole("link", {
-      name: /Xem bằng chứng/,
-    })[0] as HTMLAnchorElement
-    expect(link.getAttribute("href")).toBe(
-      `/contracts/${CONTRACT_2_ID}/milestones/a1100000-0000-4000-8000-000000000004`
-    )
+    expect(screen.getAllByText("Báo trễ").length).toBeGreaterThan(0)
     arbView.unmount()
+
+    expect(
+      contractError({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            status: 409,
+            code: "FORCE_MAJEURE_CLAIM_LIMIT",
+            message: "limit",
+            error: "Conflict",
+            timestamp: "2026-11-30T00:00:00Z",
+            path: "/",
+            traceId: "t",
+          },
+        },
+      })
+    ).toBe("Đợt này đã hết lượt khai bất khả kháng.")
 
     useAuthStore.setState({ roles: ["OPERATOR"] })
     const client = new QueryClient({

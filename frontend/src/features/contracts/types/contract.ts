@@ -69,9 +69,19 @@ export interface MutualTerminationProposal {
   expiresAt: string
 }
 
-export interface MutualTerminationProposalsUsed {
+export interface ProposalsUsed {
   BUYER: number
   SELLER: number
+}
+
+export type MutualTerminationProposalsUsed = ProposalsUsed
+
+export interface ReplacementProposal {
+  replacementContractId: string
+  proposedBy: ParticipantRole
+  proposedAt: string
+  expiresAt: string
+  confirmedAt: string | null
 }
 
 export interface TerminationRight {
@@ -102,8 +112,12 @@ export interface Contract {
   activationRecovery?: ActivationRecovery
   terminalDecision?: TerminalDecision
   mutualTerminationProposal?: MutualTerminationProposal
-  mutualTerminationProposalsUsed?: MutualTerminationProposalsUsed
+  mutualTerminationProposalsUsed?: ProposalsUsed
   terminationRights?: TerminationRight[]
+  replacesContractId?: string
+  supersededByContractId?: string
+  replacementProposal?: ReplacementProposal
+  replacementProposalsUsed?: ProposalsUsed
 }
 export interface ContractPage {
   content: Contract[]

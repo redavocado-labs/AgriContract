@@ -1,7 +1,10 @@
 import type {
+  Milestone,
   MutualTerminationProposal,
   MutualTerminationProposalsUsed,
   ParticipantRole,
+  ProposalsUsed,
+  ReplacementProposal,
   TerminationRight,
 } from "@/features/contracts/types/contract"
 import type { TerminalDecision } from "@/features/contracts/api/remedy"
@@ -14,9 +17,20 @@ import {
   consentContent,
   sha256Hex,
 } from "@/features/milestones/lib/milestone-consent"
-import { isVietnamDayPassed } from "@/features/milestones/lib/presentation"
+import {
+  addVietnamBusinessDays,
+  isVietnamDayPassed,
+  vietnamTodayYmd,
+} from "@/features/milestones/lib/presentation"
 import type { MilestoneStatus } from "@/features/contracts"
-import { TERMINATION_CONTRACT_ID, inspectionRemedy, type Detail } from "./bf04-fixtures"
+import {
+  BUYER_ID,
+  SELLER_ID,
+  TERMINATION_CONTRACT_ID,
+  contractTerms,
+  inspectionRemedy,
+  type Detail,
+} from "./bf04-fixtures"
 
 interface TerminationState {
   proposal: MutualTerminationProposal | null
@@ -90,7 +104,7 @@ export function handleTerminationMock(
   viewer: string,
   contractIds: string[],
   details: Detail[]
-): { status: number; code?: string; data?: unknown } | null {
+): { status: number; code?: string; message?: string; data?: unknown } | null {
   const m = path.match(
     /^\/api\/v1\/contracts\/([^/]+)\/termination\/(mutual\/propose|mutual\/confirm|execute)$/
   )
@@ -129,6 +143,17 @@ export function handleTerminationMock(
       : null
 
   if (action === "mutual/propose") {
+    const rState = getReplacementState(contractId)
+    if (
+      rState.statusOverride ||
+      (rState.proposal && Date.parse(rState.proposal.expiresAt) > now.getTime())
+    ) {
+      return {
+        status: 409,
+        code: "REPLACEMENT_PROPOSAL_CONFLICT",
+        message: "Hợp đồng đang có đề xuất thay thế mở.",
+      }
+    }
     if (openProposal) {
       if (openProposal.proposedBy === role) return { status: 204 }
       return { status: 409, code: "MUTUAL_TERMINATION_PROPOSAL_CONFLICT" }
@@ -253,7 +278,7 @@ export function handleFundingMock(
   mode: string,
   params: Record<string, unknown>,
   details: Detail[]
-): { status: number; code?: string; data?: unknown } | null {
+): { status: number; code?: string; message?: string; data?: unknown } | null {
   if (method === "get" && path === "/api/v1/contracts/milestone-funding-failures") {
     if (viewer !== "OPERATOR") return { status: 403, code: "FORBIDDEN" }
     const failed =
@@ -327,6 +352,8 @@ export function handleFundingMock(
   return { status: 204 }
 }
 
+const fmPreviousStatus = new Map<string, MilestoneStatus>()
+
 export async function handleForceMajeureMock(
   method: string,
   path: string,
@@ -334,7 +361,9 @@ export async function handleForceMajeureMock(
   mode: string,
   params: Record<string, unknown>,
   body: unknown,
-  details: Detail[]
+  details: Detail[],
+  breachCases: BreachCase[],
+  actorUserId: string
 ): Promise<{ status: number; code?: string; data?: unknown } | null> {
   if (method === "get" && path === "/api/v1/arbitration/force-majeure") {
     if (viewer !== "ARBITRATOR") return { status: 403, code: "FORBIDDEN" }
@@ -342,22 +371,13 @@ export async function handleForceMajeureMock(
       mode === "empty"
         ? []
         : details
-            .filter((d) => d.milestone.status === "FORCE_MAJEURE_PENDING_REVIEW")
-            .map((d) => ({
-              forceMajeureClaimId:
-                d.forceMajeure?.forceMajeureClaimId ?? crypto.randomUUID(),
-              contractId: d.contractId,
-              milestoneId: d.milestone.milestoneId,
-              milestoneIndex: d.milestone.milestoneIndex,
-              milestoneStatus: "FORCE_MAJEURE_PENDING_REVIEW" as const,
-              fundingStatus: d.milestone.fundingStatus,
-              evidenceFileId:
-                d.forceMajeure?.evidenceFileId ??
-                d.evidence[0]?.fileId ??
-                crypto.randomUUID(),
-              claimedAt: d.forceMajeure?.claimedAt ?? new Date().toISOString(),
-              expectedDeliveryDate: d.milestone.expectedDeliveryDate,
-            }))
+            .map((d) => d.forceMajeure)
+            .filter(
+              (fm): fm is NonNullable<Detail["forceMajeure"]> =>
+                Boolean(fm) &&
+                (fm!.status === "REPORTED" || fm!.status === "UNDER_REVIEW")
+            )
+            .sort((a, b) => Date.parse(a.claimedAt) - Date.parse(b.claimedAt))
     const page = Number(params.page ?? 0)
     const size = Number(params.size ?? 20)
     return {
@@ -387,7 +407,10 @@ export async function handleForceMajeureMock(
   if (!detail) return { status: 404, code: "MILESTONE_NOT_FOUND" }
 
   const payload = (body ?? {}) as {
-    evidenceFileId?: string
+    eventKnownOn?: string
+    remainingQuantityKg?: number
+    lateReason?: string | null
+    evidenceFileIds?: string[]
     decision?: "APPROVED" | "REJECTED"
     consent?: { statementVersion?: string; presentedContentHash?: string }
   }
@@ -401,45 +424,146 @@ export async function handleForceMajeureMock(
     if (viewer !== "SELLER") return { status: 403, code: "FORBIDDEN" }
     if (
       detail.milestone.status !== "CREATED" &&
-      detail.milestone.status !== "IN_PROGRESS"
+      detail.milestone.status !== "IN_PROGRESS" &&
+      detail.milestone.status !== "SELLER_WEIGHED"
     ) {
       return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
     }
-    const evidenceFileId = payload.evidenceFileId
+    const claimsLeft =
+      detail.forceMajeureClaimsLeft ??
+      (detail.forceMajeure
+        ? detail.forceMajeure.decision === "REJECTED" &&
+          detail.forceMajeure.claimNumber < 2
+          ? 1
+          : 0
+        : 2)
+    if (claimsLeft <= 0) {
+      return { status: 409, code: "FORCE_MAJEURE_CLAIM_LIMIT" }
+    }
+    const existingBreach = detail.breachCaseId
+      ? breachCases.find((b) => b.breachCaseId === detail.breachCaseId)
+      : undefined
+    let heldBreachCaseId: string | null = null
+    if (existingBreach && existingBreach.breachReasonCode !== "FORCE_MAJEURE") {
+      const canHold =
+        (existingBreach.breachReasonCode === "NON_DELIVERY" ||
+          existingBreach.breachReasonCode === "FAILURE_TO_RECEIVE") &&
+        isBreachPending(existingBreach) &&
+        detail.settlement == null
+      if (!canHold) {
+        return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
+      }
+      heldBreachCaseId = existingBreach.breachCaseId
+    }
+
+    const eventKnownOn = payload.eventKnownOn ?? ""
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventKnownOn) || eventKnownOn > vietnamTodayYmd()) {
+      return { status: 400, code: "VALIDATION_ERROR" }
+    }
+    const remainingKg = payload.remainingQuantityKg
     if (
-      !evidenceFileId ||
-      !detail.evidence.some(
-        (file) =>
-          file.fileId === evidenceFileId &&
-          file.status === "READY" &&
-          file.uploadedByRole === "SELLER"
+      typeof remainingKg !== "number" ||
+      !Number.isFinite(remainingKg) ||
+      remainingKg < 0 ||
+      remainingKg > detail.milestone.committedQuantity
+    ) {
+      return { status: 400, code: "VALIDATION_ERROR" }
+    }
+    const reportDeadline = addVietnamBusinessDays(
+      eventKnownOn,
+      contractTerms().forceMajeureReportWindowDays
+    )
+    const late = isVietnamDayPassed(reportDeadline)
+    const lateReason = payload.lateReason ?? null
+    if (late && (!lateReason || !lateReason.trim())) {
+      return { status: 400, code: "VALIDATION_ERROR" }
+    }
+    const fileIds = payload.evidenceFileIds ?? []
+    if (
+      fileIds.length < 1 ||
+      fileIds.length > 10 ||
+      !fileIds.every((id) =>
+        detail.evidence.some(
+          (file) =>
+            file.fileId === id &&
+            file.status === "READY" &&
+            file.uploadedByRole === "SELLER"
+        )
       )
     ) {
       return { status: 409, code: "EVIDENCE_NOT_READY" }
     }
     const expected = await sha256Hex(
       consentContent({
-        action: "CLAIM_FORCE_MAJEURE",
+        action: "CLAIM_FORCE_MAJEURE_AS_SELLER",
         milestoneId: detail.milestone.milestoneId,
-        evidenceFileId,
+        eventKnownOn,
+        remainingQuantityKg: remainingKg,
+        evidenceFileIds: fileIds,
+        lateReason: late ? lateReason : "",
       })
     )
     if (payload.consent?.presentedContentHash !== expected) {
       return { status: 409, code: "CONSENT_CONTENT_MISMATCH" }
     }
+
+    const claimId = crypto.randomUUID()
+    fmPreviousStatus.set(claimId, detail.milestone.status)
+    const claimNumber = detail.forceMajeure ? 2 : 1
     detail.milestone.status = "FORCE_MAJEURE_PENDING_REVIEW"
+    detail.forceMajeureClaimsLeft = Math.max(0, claimsLeft - 1)
     detail.forceMajeure = {
-      forceMajeureClaimId: crypto.randomUUID(),
-      evidenceFileId,
+      forceMajeureClaimId: claimId,
+      contractId,
+      milestoneId: detail.milestone.milestoneId,
+      milestoneIndex: detail.milestone.milestoneIndex,
+      claimNumber,
+      eventKnownOn,
+      reportDeadline,
+      late,
+      lateReason: late ? lateReason!.trim() : null,
+      remainingQuantityKg: remainingKg,
+      committedQuantity: detail.milestone.committedQuantity,
+      evidenceFileIds: fileIds,
       claimedAt: now,
+      status: "REPORTED",
       decision: null,
       resolvedAt: null,
+      contestStatus: "NOT_APPLICABLE",
+      contestDeadline: null,
+      heldBreachCaseId,
     }
+    breachCases.push({
+      breachCaseId: claimId,
+      contractId,
+      milestoneId: detail.milestone.milestoneId,
+      requestedBy: "SELLER",
+      allegedBreachingRole: null,
+      breachReasonCode: "FORCE_MAJEURE",
+      severity: "MATERIAL",
+      evidenceFileIds: fileIds,
+      status: "REPORTED",
+      reportedAt: now,
+      resolvedAt: null,
+      resolvedBy: null,
+      finalBreachingRole: null,
+      decisionSource: null,
+      contestStatus: "NOT_APPLICABLE",
+      contestDeadline: null,
+      computedResolution: null,
+    })
+    detail.breachCaseId = claimId
     return { status: 204 }
   }
 
   if (viewer !== "ARBITRATOR") return { status: 403, code: "FORBIDDEN" }
-  if (detail.milestone.status !== "FORCE_MAJEURE_PENDING_REVIEW") {
+  const currentFm = detail.forceMajeure
+  if (
+    !currentFm ||
+    (detail.milestone.status !== "FORCE_MAJEURE_PENDING_REVIEW" &&
+      currentFm.status !== "REPORTED" &&
+      currentFm.status !== "UNDER_REVIEW")
+  ) {
     return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
   }
   const decision = payload.decision
@@ -448,7 +572,7 @@ export async function handleForceMajeureMock(
   }
   const expected = await sha256Hex(
     consentContent({
-      action: "RESOLVE_FORCE_MAJEURE",
+      action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
       milestoneId: detail.milestone.milestoneId,
       decision,
     })
@@ -457,40 +581,90 @@ export async function handleForceMajeureMock(
     return { status: 409, code: "CONSENT_CONTENT_MISMATCH" }
   }
 
+  const fmBreach = breachCases.find(
+    (b) => b.breachCaseId === currentFm.forceMajeureClaimId
+  )
+  const isSecondDecision =
+    currentFm.status === "UNDER_REVIEW" &&
+    currentFm.contestStatus === "CONTESTED"
+  if (
+    isSecondDecision &&
+    fmBreach?.resolvedBy &&
+    fmBreach.resolvedBy === actorUserId
+  ) {
+    return { status: 409, code: "SAME_ARBITRATOR" }
+  }
+
+  const contestDeadline = new Date(Date.now() + 2 * 86_400_000).toISOString()
+  const nextContestStatus = isSecondDecision ? "CONTESTED" : "OPEN"
+  const nextContestDeadline = isSecondDecision
+    ? currentFm.contestDeadline
+    : contestDeadline
+
   detail.forceMajeure = {
-    forceMajeureClaimId:
-      detail.forceMajeure?.forceMajeureClaimId ?? crypto.randomUUID(),
-    evidenceFileId:
-      detail.forceMajeure?.evidenceFileId ??
-      detail.evidence[0]?.fileId ??
-      crypto.randomUUID(),
-    claimedAt: detail.forceMajeure?.claimedAt ?? now,
+    ...currentFm,
+    status: "RESOLVED",
     decision,
     resolvedAt: now,
+    contestStatus: nextContestStatus,
+    contestDeadline: nextContestDeadline,
   }
+  if (fmBreach) {
+    fmBreach.status = "RESOLVED"
+    fmBreach.resolvedAt = now
+    fmBreach.resolvedBy = actorUserId
+    fmBreach.decisionSource = "ARBITRATOR"
+    fmBreach.finalBreachingRole = null
+    fmBreach.allegedBreachingRole = decision === "APPROVED" ? "BUYER" : "SELLER"
+    fmBreach.contestStatus = nextContestStatus
+    fmBreach.contestDeadline = nextContestDeadline
+  }
+
+  detail.milestone.effectiveDeliveryDeadline = addVietnamBusinessDays(
+    detail.milestone.effectiveDeliveryDeadline,
+    1
+  )
+  const prevStatus =
+    fmPreviousStatus.get(currentFm.forceMajeureClaimId) ??
+    (detail.milestone.fundingStatus === "LOCKED" ? "IN_PROGRESS" : "CREATED")
+
   if (decision === "APPROVED") {
-    const refund =
-      detail.milestone.fundingStatus === "LOCKED"
-        ? (detail.milestone.batchAmount ?? "0.00")
-        : "0.00"
-    detail.milestone.status = "SETTLED"
-    detail.settlement = {
-      path: "DISPUTE_RESOLVED",
-      billableQuantityKg: 0,
-      sellerAmount: "0.00",
-      buyerRefundAmount: refund,
-      settledAt: now,
-    }
-    detail.remedyDecision = {
-      ...inspectionRemedy("FINALIZED", "0.00", refund, false),
-      decisionSource: "ARBITRATOR",
-      breachReasonCode: "FORCE_MAJEURE",
-      qualityDisposition: null,
-      inspectionFeeParty: null,
+    detail.forceMajeureClaimsLeft = 0
+    if (currentFm.remainingQuantityKg === 0) {
+      const refund =
+        detail.milestone.fundingStatus === "LOCKED"
+          ? (detail.milestone.batchAmount ?? "0.00")
+          : "0.00"
+      detail.milestone.status = "SETTLED"
+      detail.settlement = {
+        path: "DISPUTE_RESOLVED",
+        billableQuantityKg: 0,
+        sellerAmount: "0.00",
+        buyerRefundAmount: refund,
+        settledAt: now,
+      }
+      detail.remedyDecision = {
+        ...inspectionRemedy("FINALIZED", "0.00", refund, false),
+        decisionSource: "ARBITRATOR",
+        breachReasonCode: "FORCE_MAJEURE",
+        qualityDisposition: null,
+        inspectionFeeParty: null,
+      }
+    } else {
+      detail.milestone.status = prevStatus
+      detail.milestone.committedQuantity = currentFm.remainingQuantityKg
     }
   } else {
-    detail.milestone.status =
-      detail.milestone.fundingStatus === "LOCKED" ? "IN_PROGRESS" : "CREATED"
+    detail.milestone.status = prevStatus
+    if (currentFm.heldBreachCaseId) {
+      const held = breachCases.find(
+        (b) => b.breachCaseId === currentFm.heldBreachCaseId
+      )
+      if (held && held.status === "RESOLVED") {
+        held.contestStatus = "OPEN"
+        held.contestDeadline = contestDeadline
+      }
+    }
   }
   return { status: 204 }
 }
@@ -686,4 +860,400 @@ export function handleOverdueBreachMock(
   }
 
   return { status: 400, code: "VALIDATION_FAILED" }
+}
+
+interface ReplacementState {
+  statusOverride?: "REPLACEMENT_PENDING" | "SUPERSEDE_REFUND_PENDING" | "SUPERSEDED"
+  supersededByContractId?: string
+  proposal: ReplacementProposal | null
+  used: ProposalsUsed
+}
+
+interface ReplacementDraft {
+  contractId: string
+  replacesContractId: string
+  listingId: string
+  status: "OFFERED" | "SIGNED" | "WITHDRAWN"
+  terms: Record<string, unknown>
+  signedContentHash: string
+  signatures: Set<ParticipantRole>
+  milestones: Milestone[]
+}
+
+const replacementStates = new Map<string, ReplacementState>()
+const replacementDrafts = new Map<string, ReplacementDraft>()
+const replacementOtp = new Map<
+  string,
+  { contractId: string; role: ParticipantRole; expiresAt: string }
+>()
+let hydratedMode: string | null = null
+
+function storageKey(mode: string) {
+  return `bf04.replacement.d99.${mode}`
+}
+
+function hydrateReplacement(mode: string, contractIds: string[]) {
+  if (typeof window === "undefined" || hydratedMode === mode) return
+  hydratedMode = mode
+  const raw = window.sessionStorage.getItem(storageKey(mode))
+  if (!raw) return
+  try {
+    const parsed = JSON.parse(raw) as {
+      states?: [string, ReplacementState][]
+      drafts?: (Omit<ReplacementDraft, "signatures"> & { signatures: ParticipantRole[] })[]
+    }
+    for (const [id, st] of parsed.states ?? []) {
+      replacementStates.set(id, st)
+    }
+    for (const d of parsed.drafts ?? []) {
+      replacementDrafts.set(d.contractId, {
+        ...d,
+        signatures: new Set(d.signatures),
+      })
+      if (!contractIds.includes(d.contractId)) {
+        contractIds.push(d.contractId)
+      }
+    }
+  } catch {
+    // ignore corrupt dev session storage
+  }
+}
+
+function persistReplacement(mode: string) {
+  if (typeof window === "undefined") return
+  window.sessionStorage.setItem(
+    storageKey(mode),
+    JSON.stringify({
+      states: [...replacementStates.entries()],
+      drafts: [...replacementDrafts.values()].map((d) => ({
+        ...d,
+        signatures: [...d.signatures],
+      })),
+    })
+  )
+}
+
+function getReplacementState(contractId: string): ReplacementState {
+  const existing = replacementStates.get(contractId)
+  if (existing) return existing
+  const fresh: ReplacementState = {
+    proposal: null,
+    used: { BUYER: 0, SELLER: 0 },
+  }
+  replacementStates.set(contractId, fresh)
+  return fresh
+}
+
+export function replacementReadFields(mode: string, contractIds: string[], contractId: string) {
+  hydrateReplacement(mode, contractIds)
+  const state = getReplacementState(contractId)
+  const proposal =
+    state.proposal && Date.parse(state.proposal.expiresAt) > Date.now()
+      ? state.proposal
+      : null
+  return {
+    ...(state.statusOverride ? { statusOverride: state.statusOverride } : {}),
+    ...(state.supersededByContractId
+      ? { supersededByContractId: state.supersededByContractId }
+      : {}),
+    ...(proposal ? { replacementProposal: proposal } : {}),
+    replacementProposalsUsed: state.used,
+  }
+}
+
+export function getReplacementDraftResponse(contractId: string) {
+  const draft = replacementDrafts.get(contractId)
+  if (!draft) return null
+  return {
+    contractId: draft.contractId,
+    listingId: draft.listingId,
+    buyerId: BUYER_ID,
+    sellerId: SELLER_ID,
+    status: draft.status,
+    terms: draft.terms,
+    signedContentHash: draft.signedContentHash,
+    replacesContractId: draft.replacesContractId,
+    milestones: draft.milestones,
+  }
+}
+
+function buildDraftMilestones(terms: Record<string, unknown>): Milestone[] {
+  const schedule = Array.isArray(terms.milestoneSchedule)
+    ? terms.milestoneSchedule
+    : []
+  const agreedPrice =
+    typeof terms.agreedPrice === "string" ? terms.agreedPrice : "95000.00"
+  return schedule.map((raw, index) => {
+    const item = (raw ?? {}) as Record<string, unknown>
+    const expectedDeliveryDate =
+      typeof item.expectedDeliveryDate === "string" && item.expectedDeliveryDate
+        ? item.expectedDeliveryDate
+        : "2027-01-15"
+    const graceDays = typeof item.graceDays === "number" ? item.graceDays : 2
+    return {
+      milestoneId: crypto.randomUUID(),
+      milestoneIndex:
+        typeof item.milestoneIndex === "number" ? item.milestoneIndex : index + 1,
+      status: "CREATED",
+      fundingStatus: "NOT_REQUESTED",
+      fundingScheduledDate: expectedDeliveryDate,
+      committedQuantity:
+        typeof item.committedQuantity === "number" ? item.committedQuantity : 1000,
+      batchAmount: null,
+      effectiveUnitPrice: agreedPrice,
+      acceptedPriceAdjustment: null,
+      expectedDeliveryDate,
+      graceDays,
+      fundingDelayBusinessDays: 0,
+      effectiveDeliveryDeadline: expectedDeliveryDate,
+    }
+  })
+}
+
+function replacementBlockReason(
+  contractId: string,
+  details: Detail[],
+  breachCases: BreachCase[]
+): { code: string; message: string } | null {
+  const contractDetails = details.filter((d) => d.contractId === contractId)
+  const delivering = contractDetails.find(
+    (d) =>
+      BLOCKING_STATUSES.has(d.milestone.status) ||
+      d.milestone.fundingStatus === "FUNDING_PENDING"
+  )
+  if (delivering) {
+    return {
+      code: "MILESTONE_DELIVERY_IN_PROGRESS",
+      message: `Đợt ${delivering.milestone.milestoneIndex} đang giao, không thể thay thế hợp đồng.`,
+    }
+  }
+  const openFm = contractDetails.find(
+    (d) => d.milestone.status === "FORCE_MAJEURE_PENDING_REVIEW"
+  )
+  if (openFm) {
+    return {
+      code: "FORCE_MAJEURE_PENDING",
+      message: `Đợt ${openFm.milestone.milestoneIndex} đang có yêu cầu bất khả kháng chờ xét.`,
+    }
+  }
+  const openBreach = contractDetails.find((d) => {
+    const b = breachCases.find((item) => item.breachCaseId === d.breachCaseId)
+    return b != null && isBreachPending(b)
+  })
+  if (openBreach) {
+    return {
+      code: "BREACH_CASE_PENDING",
+      message: `Đợt ${openBreach.milestone.milestoneIndex} đang có hồ sơ vi phạm chưa kết thúc.`,
+    }
+  }
+  const termState = getState(contractId)
+  if (termState.terminalDecision) {
+    return {
+      code: "CONTRACT_TERMINATING",
+      message: "Hợp đồng đang chấm dứt, không thể thay thế.",
+    }
+  }
+  if (
+    termState.proposal &&
+    Date.parse(termState.proposal.expiresAt) > Date.now()
+  ) {
+    return {
+      code: "MUTUAL_TERMINATION_PROPOSAL_CONFLICT",
+      message: "Hợp đồng đang có đề nghị chấm dứt theo thoả thuận mở.",
+    }
+  }
+  return null
+}
+
+export async function handleReplacementMock(
+  method: string,
+  path: string,
+  body: unknown,
+  viewer: string,
+  mode: string,
+  contractIds: string[],
+  details: Detail[],
+  breachCases: BreachCase[]
+): Promise<{ status: number; code?: string; message?: string; data?: unknown } | null> {
+  hydrateReplacement(mode, contractIds)
+  const m = path.match(
+    /^\/api\/v1\/contracts\/([^/]+)\/(replacement\/propose|replacement\/confirm|sign\/initiate|sign\/verify|withdraw)$/
+  )
+  if (!m || method !== "post") return null
+  const contractId = decodeURIComponent(m[1]!)
+  const action = m[2]!
+
+  if (viewer !== "BUYER" && viewer !== "SELLER") {
+    return { status: 403, code: "FORBIDDEN" }
+  }
+  const role: ParticipantRole = viewer
+
+  if (action === "replacement/propose" || action === "replacement/confirm") {
+    if (!contractIds.includes(contractId)) {
+      return { status: 404, code: "CONTRACT_NOT_FOUND" }
+    }
+    const rState = getReplacementState(contractId)
+    if (rState.statusOverride) {
+      return {
+        status: 409,
+        code: "CONTRACT_NOT_ACTIVE",
+        message: "Hợp đồng đã chuyển sang trạng thái thay thế.",
+      }
+    }
+    const blocked =
+      mode === "delivery_conflict"
+        ? {
+            code: "MILESTONE_DELIVERY_IN_PROGRESS",
+            message: "Đợt 1 đang giao, không thể thay thế hợp đồng.",
+          }
+        : replacementBlockReason(contractId, details, breachCases)
+    if (blocked) {
+      return { status: 409, ...blocked }
+    }
+    const now = new Date()
+    const openProposal =
+      rState.proposal && Date.parse(rState.proposal.expiresAt) > now.getTime()
+        ? rState.proposal
+        : null
+
+    if (action === "replacement/propose") {
+      if (openProposal) {
+        return {
+          status: 409,
+          code: "REPLACEMENT_PROPOSAL_CONFLICT",
+          message: "Đang có đề xuất thay thế hợp đồng mở.",
+        }
+      }
+      if (rState.used[role] >= 3) {
+        return {
+          status: 409,
+          code: "REPLACEMENT_PROPOSAL_LIMIT",
+          message: "Bạn đã dùng hết 3 lượt đề xuất thay thế hợp đồng.",
+        }
+      }
+      const req = (body ?? {}) as {
+        listingId?: string
+        terms?: Record<string, unknown>
+      }
+      if (!req.listingId || !req.terms) {
+        return { status: 400, code: "VALIDATION_ERROR" }
+      }
+      const draftId = crypto.randomUUID()
+      const termsJson = JSON.stringify(req.terms)
+      const hash = await sha256Hex(`replacement:${draftId}:${termsJson}`)
+      const draft: ReplacementDraft = {
+        contractId: draftId,
+        replacesContractId: contractId,
+        listingId: req.listingId,
+        status: "OFFERED",
+        terms: req.terms,
+        signedContentHash: hash,
+        signatures: new Set(),
+        milestones: buildDraftMilestones(req.terms),
+      }
+      replacementDrafts.set(draftId, draft)
+      contractIds.push(draftId)
+      rState.used = { ...rState.used, [role]: rState.used[role] + 1 }
+      rState.proposal = {
+        replacementContractId: draftId,
+        proposedBy: role,
+        proposedAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + 3 * 86_400_000).toISOString(),
+        confirmedAt: null,
+      }
+      persistReplacement(mode)
+      return {
+        status: 201,
+        data: getReplacementDraftResponse(draftId),
+      }
+    }
+
+    if (!openProposal || openProposal.proposedBy === role) {
+      return {
+        status: 409,
+        code: "REPLACEMENT_PROPOSAL_CONFLICT",
+        message: "Không có đề xuất thay thế hợp lệ để xác nhận.",
+      }
+    }
+    rState.proposal = {
+      ...openProposal,
+      confirmedAt: now.toISOString(),
+    }
+    persistReplacement(mode)
+    return { status: 204 }
+  }
+
+  const draft = replacementDrafts.get(contractId)
+  if (!draft) return null
+
+  if (action === "withdraw") {
+    if (draft.status !== "OFFERED") {
+      return { status: 409, code: "CONTRACT_NOT_WITHDRAWABLE" }
+    }
+    draft.status = "WITHDRAWN"
+    const oldState = getReplacementState(draft.replacesContractId)
+    if (oldState.proposal?.replacementContractId === draft.contractId) {
+      oldState.proposal = null
+    }
+    persistReplacement(mode)
+    return { status: 204 }
+  }
+
+  const oldState = getReplacementState(draft.replacesContractId)
+  if (
+    draft.status !== "OFFERED" ||
+    oldState.proposal?.replacementContractId !== draft.contractId ||
+    !oldState.proposal.confirmedAt ||
+    Date.parse(oldState.proposal.expiresAt) <= Date.now()
+  ) {
+    return {
+      status: 409,
+      code: "CONTRACT_NOT_SIGNABLE",
+      message: "Đề xuất thay thế chưa được bên kia đồng ý hoặc đã hết hạn.",
+    }
+  }
+
+  if (action === "sign/initiate") {
+    if (draft.signatures.has(role)) {
+      return { status: 409, code: "CONTRACT_ALREADY_SIGNED_BY_ACTOR" }
+    }
+    const otpId = crypto.randomUUID()
+    const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString()
+    replacementOtp.set(otpId, { contractId, role, expiresAt })
+    return { status: 200, data: { otpId, expiresAt } }
+  }
+
+  const req = (body ?? {}) as { otpId?: string; otpCode?: string }
+  const challenge = req.otpId ? replacementOtp.get(req.otpId) : undefined
+  if (!challenge || challenge.contractId !== contractId) {
+    return { status: 404, code: "OTP_CHALLENGE_NOT_FOUND" }
+  }
+  if (challenge.role !== role) {
+    return { status: 403, code: "FORBIDDEN" }
+  }
+  if (req.otpCode !== "123456") {
+    return { status: 400, code: "OTP_INVALID" }
+  }
+  if (draft.signatures.size === 1 && !draft.signatures.has(role)) {
+    const blocked =
+      mode === "delivery_conflict"
+        ? {
+            code: "MILESTONE_DELIVERY_IN_PROGRESS",
+            message: "Đợt 1 đang giao, không thể thay thế hợp đồng.",
+          }
+        : replacementBlockReason(draft.replacesContractId, details, breachCases)
+    if (blocked) {
+      return { status: 409, ...blocked }
+    }
+  }
+  replacementOtp.delete(req.otpId!)
+  draft.signatures.add(role)
+  if (draft.signatures.size === 2) {
+    draft.status = "SIGNED"
+    oldState.proposal = null
+    oldState.statusOverride = "REPLACEMENT_PENDING"
+    oldState.supersededByContractId = draft.contractId
+  }
+  persistReplacement(mode)
+  return { status: 204 }
 }

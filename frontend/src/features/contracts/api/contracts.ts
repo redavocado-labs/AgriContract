@@ -74,9 +74,16 @@ const mutualTerminationProposal = z.object({
   proposedAt: z.string(),
   expiresAt: z.string(),
 })
-const mutualTerminationProposalsUsed = z.object({
+const proposalsUsed = z.object({
   BUYER: z.number().int().min(0).max(3),
   SELLER: z.number().int().min(0).max(3),
+})
+const replacementProposal = z.object({
+  replacementContractId: z.string().min(1),
+  proposedBy: z.enum(["BUYER", "SELLER"]),
+  proposedAt: z.string(),
+  expiresAt: z.string(),
+  confirmedAt: z.string().nullable(),
 })
 const terminationRight = z.object({
   attributionDecisionId: z.string().min(1),
@@ -110,8 +117,12 @@ const wire = z.object({
   activationRecovery: activationRecovery.nullish(),
   terminalDecision: terminalDecisionSchema.nullish(),
   mutualTerminationProposal: mutualTerminationProposal.nullish(),
-  mutualTerminationProposalsUsed: mutualTerminationProposalsUsed.nullish(),
+  mutualTerminationProposalsUsed: proposalsUsed.nullish(),
   terminationRights: z.array(terminationRight).nullish(),
+  replacesContractId: z.string().min(1).nullish(),
+  supersededByContractId: z.string().min(1).nullish(),
+  replacementProposal: replacementProposal.nullish(),
+  replacementProposalsUsed: proposalsUsed.nullish(),
 })
 
 export function mapContract(value: unknown, userId: string): Contract {
@@ -143,6 +154,10 @@ export function mapContract(value: unknown, userId: string): Contract {
     mutualTerminationProposalsUsed:
       data.mutualTerminationProposalsUsed ?? undefined,
     terminationRights: data.terminationRights ?? undefined,
+    replacesContractId: data.replacesContractId ?? undefined,
+    supersededByContractId: data.supersededByContractId ?? undefined,
+    replacementProposal: data.replacementProposal ?? undefined,
+    replacementProposalsUsed: data.replacementProposalsUsed ?? undefined,
   }
 }
 export function mapContractPage(
@@ -235,6 +250,15 @@ export function termsInput(snapshot: Fields, agreedPrice: string): Fields {
   input.agreedPrice = agreedPrice
   return input
 }
+export function assertTermsAllowlist(terms: Fields) {
+  if (
+    Object.keys(terms).some(
+      (field) => !inputKeys.includes(field as (typeof inputKeys)[number])
+    )
+  )
+    throw new Error("Không được gửi trường do máy chủ quản lý.")
+}
+
 /** PATCH /terms before the first signature (#93); 409 CONTRACT_TERMS_FROZEN after it. */
 export async function patchTerms(
   id: string,
@@ -242,12 +266,7 @@ export async function patchTerms(
   key: string,
   userId: string
 ) {
-  if (
-    Object.keys(input).some(
-      (field) => !inputKeys.includes(field as (typeof inputKeys)[number])
-    )
-  )
-    throw new Error("Không được gửi trường do máy chủ quản lý.")
+  assertTermsAllowlist(input)
   const response = await apiClient.patch(`${path(id)}/terms`, input, {
     headers: { "Idempotency-Key": key },
   })
@@ -271,12 +290,7 @@ export async function createContract(
   key: string,
   userId: string
 ) {
-  if (
-    Object.keys(request.terms).some(
-      (field) => !inputKeys.includes(field as (typeof inputKeys)[number])
-    )
-  )
-    throw new Error("Không được gửi trường do máy chủ quản lý.")
+  assertTermsAllowlist(request.terms)
   const response = await apiClient.post("/api/v1/contracts", request, {
     headers: { "Idempotency-Key": key },
   })

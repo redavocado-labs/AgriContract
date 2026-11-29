@@ -44,7 +44,7 @@ const knownStatusLabels = {
   SETTLED: "Đã tất toán",
   WITHDRAWN: "Đã rút đề nghị",
   TERMINATED: "Đã chấm dứt",
-  SUPERSEDED: "Đã thay thế",
+  SUPERSEDED: "Đã được thay thế",
   ACTIVATION_FAILED: "Kích hoạt thất bại",
   ACTIVATION_REFUND_PENDING: "Đang hoàn cọc",
   REPLACEMENT_PENDING: "Đang thay thế",
@@ -57,9 +57,12 @@ export const filterStatuses = [
   "NEGOTIATING",
   "SIGNED",
   "ACTIVE",
+  "REPLACEMENT_PENDING",
+  "SUPERSEDE_REFUND_PENDING",
   "SETTLED",
   "TERMINATED",
   "WITHDRAWN",
+  "SUPERSEDED",
   "ACTIVATION_REFUND_PENDING",
   "ACTIVATION_FAILED",
 ] as const satisfies readonly ContractStatus[]
@@ -201,6 +204,7 @@ const errorMessages: Record<string, string> = {
     "Số liệu vừa thay đổi so với nội dung bạn xác nhận. Tải lại rồi xác nhận lại.",
   INSPECTION_REPORT_PENDING:
     "Chưa có báo cáo giám định được xác nhận cho đợt này.",
+  FORCE_MAJEURE_CLAIM_LIMIT: "Đợt này đã hết lượt khai bất khả kháng.",
   SAME_ARBITRATOR: "Hồ sơ bị phản đối phải do Arbitrator khác xét lại.",
   SAME_ARBITRATOR_NOT_ALLOWED:
     "Hồ sơ bị phản đối phải do Arbitrator khác xét lại.",
@@ -277,6 +281,21 @@ export function breachActionError(error: unknown) {
   const { status, code, message } = parseApiError(error)
   if (code && errorMessages[code]) return errorMessages[code]
   if ((status === 409 || status === 400) && message.trim()) {
+    return message.trim()
+  }
+  return contractError(error)
+}
+
+/** #243: displays the server's 409 message directly (e.g. "đợt X đang giao") unless a known OTP/idempotency code applies. */
+export function replacementConflictError(
+  error: unknown,
+  preserveMappedCode?: (code: string) => boolean
+) {
+  const { status, code, message } = parseApiError(error)
+  if (preserveMappedCode?.(code) && errorMessages[code]) {
+    return errorMessages[code]
+  }
+  if (status === 409 && message.trim()) {
     return message.trim()
   }
   return contractError(error)

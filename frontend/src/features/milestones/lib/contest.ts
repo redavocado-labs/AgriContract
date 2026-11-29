@@ -51,16 +51,27 @@ export function contestAction(
     | "contestStatus"
     | "contestDeadline"
     | "finalBreachingRole"
+    | "allegedBreachingRole"
+    | "breachReasonCode"
     | "decisionSource"
   >,
   milestoneStatus: MilestoneStatus,
   role: ParticipantRole,
-  now = Date.now()
+  now = Date.now(),
+  fmDecision?: "APPROVED" | "REJECTED" | null
 ) {
+  const targetRole =
+    breach.breachReasonCode === "FORCE_MAJEURE"
+      ? fmDecision === "APPROVED"
+        ? "BUYER"
+        : fmDecision === "REJECTED"
+          ? "SELLER"
+          : (breach.finalBreachingRole ?? breach.allegedBreachingRole)
+      : breach.finalBreachingRole
   if (
     !breach.milestoneId ||
     breach.status !== "RESOLVED" ||
-    breach.finalBreachingRole !== role ||
+    targetRole !== role ||
     breach.decisionSource === "MUTUAL"
   )
     return null

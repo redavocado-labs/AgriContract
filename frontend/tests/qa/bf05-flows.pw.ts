@@ -205,30 +205,37 @@ test("BF-05 #239 OPERATOR opens failed funding queue, views detail, and retries 
   assert.equal(retried, true)
 })
 
-test("BF-05 #244 ARBITRATOR reviews force majeure queue and resolves claim", async ({
+test("BF-05 #244 ARBITRATOR reviews ForceMajeureClaimPage queue and resolves claim per D127", async ({
   scenario,
   load,
 }) => {
   let resolvedDecision: string | null = null
+  const claimView = () => ({
+    forceMajeureClaimId: "fa000000-0000-4000-8000-000000000244",
+    contractId,
+    milestoneId,
+    milestoneIndex: 1,
+    claimNumber: 1,
+    eventKnownOn: "2026-11-18",
+    reportDeadline: "2026-11-23",
+    late: true,
+    lateReason: "Mất điện và mất sóng tại vùng nguyên liệu.",
+    remainingQuantityKg: 0,
+    committedQuantity: 2000,
+    evidenceFileIds: [fileId],
+    claimedAt: "2026-11-24T01:00:00Z",
+    status: resolvedDecision ? "RESOLVED" : "REPORTED",
+    decision: resolvedDecision,
+    resolvedAt: resolvedDecision ? "2026-11-24T02:00:00Z" : null,
+    contestStatus: resolvedDecision ? "OPEN" : "NOT_APPLICABLE",
+    contestDeadline: resolvedDecision ? "2099-12-03T02:00:00Z" : null,
+    heldBreachCaseId: null,
+  })
   const page = await scenario(
     (request, path) => {
       if (path === "/api/v1/arbitration/force-majeure" && request.method() === "GET") {
         return json(200, {
-          content: resolvedDecision
-            ? []
-            : [
-                {
-                  forceMajeureClaimId: "fa000000-0000-4000-8000-000000000244",
-                  contractId,
-                  milestoneId,
-                  milestoneIndex: 1,
-                  milestoneStatus: "FORCE_MAJEURE_PENDING_REVIEW",
-                  fundingStatus: "NOT_REQUESTED",
-                  evidenceFileId: fileId,
-                  claimedAt: "2026-11-30T01:00:00Z",
-                  expectedDeliveryDate: "2026-12-10",
-                },
-              ],
+          content: resolvedDecision ? [] : [claimView()],
           page: 0,
           size: 20,
           totalElements: resolvedDecision ? 0 : 1,
@@ -245,13 +252,8 @@ test("BF-05 #244 ARBITRATOR reviews force majeure queue and resolves claim", asy
             fundingStatus: "NOT_REQUESTED",
             batchAmount: null,
           },
-          forceMajeure: {
-            forceMajeureClaimId: "fa000000-0000-4000-8000-000000000244",
-            evidenceFileId: fileId,
-            claimedAt: "2026-11-30T01:00:00Z",
-            decision: resolvedDecision,
-            resolvedAt: resolvedDecision ? "2026-11-30T02:00:00Z" : null,
-          },
+          forceMajeure: claimView(),
+          forceMajeureClaimsLeft: resolvedDecision ? 0 : 1,
           ...(resolvedDecision
             ? {
                 settlement: {
@@ -259,7 +261,7 @@ test("BF-05 #244 ARBITRATOR reviews force majeure queue and resolves claim", asy
                   billableQuantityKg: 0,
                   sellerAmount: "0.00",
                   buyerRefundAmount: "0.00",
-                  settledAt: "2026-11-30T02:00:00Z",
+                  settledAt: "2026-11-24T02:00:00Z",
                 },
               }
             : {}),
@@ -284,6 +286,7 @@ test("BF-05 #244 ARBITRATOR reviews force majeure queue and resolves claim", asy
   )
 
   await load(page, "/disputes/force-majeure")
+  await expect(page.getByText("Báo trễ").first()).toBeVisible()
   await page.getByRole("link", { name: /Xem bằng chứng/ }).first().click()
   await expect(page).toHaveURL(new RegExp(`/contracts/${contractId}/milestones/${milestoneId}$`))
   await expect(page.getByText("Chờ trọng tài xét")).toBeVisible()
@@ -293,6 +296,9 @@ test("BF-05 #244 ARBITRATOR reviews force majeure queue and resolves claim", asy
   await page.getByRole("button", { name: "Xác nhận quyết định" }).click()
 
   await expect(page.getByText("Đã chấp nhận").first()).toBeVisible()
+  await expect(
+    page.getByText("Đợt kết thúc do bất khả kháng: hoàn tiền đợt cho bên mua, không bên nào bị phạt.")
+  ).toBeVisible()
   assert.equal(resolvedDecision, "APPROVED")
 })
 
@@ -614,4 +620,118 @@ test("BF-05 #240 BUYER reports other breach (SIDE_SELLING) on milestone detail",
     severity: "MATERIAL",
     evidenceFileIds: [],
   })
+})
+
+test("BF-05 #243 counterparty confirms replacement proposal and opens signing without edit button", async ({
+  scenario,
+  load,
+}) => {
+  const draftId = "c0ffee05-2026-4142-8000-000000000901"
+  let confirmedAt: string | null = null
+  const draftContract = () => ({
+    ...contractDto("OFFERED"),
+    contractId: draftId,
+    status: "OFFERED",
+    signedContentHash: "b".repeat(64),
+    replacesContractId: contractId,
+    terms: {
+      agreedPrice: "98000.00",
+      currency: "VND",
+      contractTemplateCode: "VN_COFFEE_B2B",
+      contractTemplateVersion: "1.0",
+    },
+    milestones: [],
+  })
+  const page = await scenario(
+    (request, path) => {
+      if (path === contractPath && request.method() === "GET") {
+        return json(200, activeCoffeeContract({
+          buyerId,
+          sellerId,
+          replacementProposal: {
+            replacementContractId: draftId,
+            proposedBy: "BUYER",
+            proposedAt: "2026-11-30T01:00:00Z",
+            expiresAt: "2099-12-03T01:00:00Z",
+            confirmedAt,
+          },
+          replacementProposalsUsed: { BUYER: 1, SELLER: 0 },
+        }))
+      }
+      if (path === `${contractPath}/replacement/confirm` && request.method() === "POST") {
+        confirmedAt = "2026-11-30T02:00:00Z"
+        return { status: 204 }
+      }
+      if (path === `/api/v1/contracts/${draftId}` && request.method() === "GET") {
+        return json(200, draftContract())
+      }
+      if (path === `/api/v1/contracts/${draftId}/sign/initiate` && request.method() === "POST") {
+        return json(409, {
+          status: 409,
+          code: "MILESTONE_DELIVERY_IN_PROGRESS",
+          message: "Đợt 1 đang giao, không thể thay thế hợp đồng.",
+        })
+      }
+    },
+    { actor: "SELLER" }
+  )
+
+  await load(page, `/contracts/${contractId}`)
+  await expect(page.getByText(/Bên mua đã đề xuất thay thế hợp đồng/)).toBeVisible()
+  await page.getByRole("button", { name: "Đồng ý thay thế" }).click()
+  await expect(page.getByText(/Hai bên đã đồng ý/)).toBeVisible()
+
+  await page.getByRole("link", { name: new RegExp(`#${draftId.slice(0, 8)}`) }).click()
+  await expect(page).toHaveURL(new RegExp(`/contracts/${draftId}$`))
+  await expect(page.getByRole("link", { name: new RegExp(`Thay thế hợp đồng #${contractId.slice(0, 8)}`) })).toBeVisible()
+  await expect(page.getByText("Đàm phán điều khoản")).toBeHidden()
+
+  await page.getByRole("checkbox").click()
+  await page.getByRole("button", { name: "Gửi mã OTP" }).click()
+  await expect(page.getByText("Đợt 1 đang giao, không thể thay thế hợp đồng.")).toBeVisible()
+})
+
+test("BF-05 #243 displays old contract SUPERSEDED link and SIGNED new draft waiting for refund", async ({
+  scenario,
+  load,
+}) => {
+  const draftId = "c0ffee05-2026-4142-8000-000000000902"
+  const page = await scenario(
+    (request, path) => {
+      if (path === contractPath && request.method() === "GET") {
+        return json(200, activeCoffeeContract({
+          buyerId,
+          sellerId,
+          status: "SUPERSEDED",
+          supersededByContractId: draftId,
+        }))
+      }
+      if (path === `/api/v1/contracts/${draftId}` && request.method() === "GET") {
+        return json(200, {
+          ...contractDto("SIGNED"),
+          contractId: draftId,
+          status: "SIGNED",
+          signedContentHash: "c".repeat(64),
+          replacesContractId: contractId,
+          terms: {
+            agreedPrice: "99000.00",
+            currency: "VND",
+            contractTemplateCode: "VN_COFFEE_B2B",
+            contractTemplateVersion: "1.0",
+          },
+          milestones: [],
+        })
+      }
+    },
+    { actor: "BUYER" }
+  )
+
+  await load(page, `/contracts/${contractId}`)
+  await expect(page.getByText("Đã được thay thế").first()).toBeVisible()
+  await expect(page.getByRole("button", { name: "Đề xuất thay thế hợp đồng" })).toBeHidden()
+  await page.getByRole("link", { name: new RegExp(`#${draftId.slice(0, 8)}`) }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/contracts/${draftId}$`))
+  await expect(page.getByText(/Chờ hoàn tiền hợp đồng cũ/)).toBeVisible()
+  await expect(page.getByRole("link", { name: new RegExp(`Thay thế hợp đồng #${contractId.slice(0, 8)}`) })).toBeVisible()
 })

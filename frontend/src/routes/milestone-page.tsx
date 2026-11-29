@@ -149,10 +149,21 @@ function Milestone({
                 </Banner>
               )}
               <EvidenceScanContext.Provider value={detail.evidenceScan}>
-                {contract.data?.terminalDecision && (
+                {contract.data?.terminalDecision ? (
                   <Banner variant="warning">
                     Hợp đồng đang hoàn tất/chấm dứt và chờ tiền về. Mọi thao tác trên đợt giao đã bị khoá.
                   </Banner>
+                ) : (
+                  contract.data &&
+                  [
+                    "REPLACEMENT_PENDING",
+                    "SUPERSEDE_REFUND_PENDING",
+                    "SUPERSEDED",
+                  ].includes(contract.data.status) && (
+                    <Banner variant="warning">
+                      Hợp đồng đang hoặc đã được thay thế. Mọi thao tác trên đợt giao đã bị khoá.
+                    </Banner>
+                  )
                 )}
                 <Action
                   detail={detail.data}
@@ -173,6 +184,12 @@ function Milestone({
                     "requirement" in contract.data.terms.inspectionTerms &&
                     contract.data.terms.inspectionTerms.requirement ===
                       "MANDATORY_BEFORE_SETTLEMENT"
+                  }
+                  reportWindowDays={
+                    typeof contract.data?.terms.forceMajeureReportWindowDays ===
+                    "number"
+                      ? contract.data.terms.forceMajeureReportWindowDays
+                      : 3
                   }
                 />
               </EvidenceScanContext.Provider>
@@ -280,6 +297,7 @@ function Action({
   hash,
   level2InspectorOrg,
   inspectionPending,
+  reportWindowDays,
 }: {
   detail: MilestoneDetail
   viewer: Viewer
@@ -287,6 +305,7 @@ function Action({
   hash: string | null
   level2InspectorOrg: string | null
   inspectionPending: boolean
+  reportWindowDays: number
 }) {
   const navigate = useNavigate()
   const party = viewer === "BUYER" || viewer === "SELLER"
@@ -385,11 +404,24 @@ function Action({
         )
       case "FORCE_MAJEURE_PENDING_REVIEW":
         return (
-          <WaitingPanel
-            detail={detail}
-            title="Chờ xét bất khả kháng"
-            text="Bên bán đã báo sự kiện bất khả kháng. Trọng tài đang xem xét bằng chứng; tiền đợt vẫn được giữ."
-          />
+          <>
+            <WaitingPanel
+              detail={detail}
+              title="Chờ xét bất khả kháng"
+              text="Hạn giao tạm dừng trong lúc chờ xét. Tiền đợt vẫn được khoá đúng lịch trong lúc Trọng tài viên xem xét bằng chứng."
+            />
+            {(detail.forceMajeure?.heldBreachCaseId || detail.breachCaseId) && (
+              <Banner variant="warning">
+                Kết luận vi phạm đang tạm giữ chờ xét bất khả kháng.
+              </Banner>
+            )}
+            {m.fundingStatus === "FUNDING_FAILED" && (
+              <FundingPanel
+                detail={detail}
+                operator={viewer === "OPERATOR"}
+              />
+            )}
+          </>
         )
       case "SETTLED":
         return <SettlementResult detail={detail} />
@@ -403,7 +435,10 @@ function Action({
         arbitrator={viewer === "ARBITRATOR"}
       />
       {acting && viewer === "SELLER" && (
-        <ForceMajeureClaimPanel detail={detail} />
+        <ForceMajeureClaimPanel
+          detail={detail}
+          reportWindowDays={reportWindowDays}
+        />
       )}
       {acting && (viewer === "BUYER" || viewer === "SELLER") && (
         <>
@@ -430,6 +465,19 @@ function Action({
           level2InspectorOrg={level2InspectorOrg}
         />
       )}
+      {party &&
+        detail.forceMajeure &&
+        detail.forceMajeure.status === "RESOLVED" &&
+        (detail.forceMajeure.contestStatus === "OPEN" ||
+          detail.forceMajeure.contestStatus === "CONTESTED") &&
+        detail.breachCaseId !== detail.forceMajeure.forceMajeureClaimId && (
+          <BreachCasePanel
+            detail={detail}
+            breachCaseId={detail.forceMajeure.forceMajeureClaimId}
+            role={viewer}
+            canAct={acting}
+          />
+        )}
       {party && acting && detail.disputeExit && (
         <DisputeExitPanel detail={detail} hash={hash} role={viewer} />
       )}

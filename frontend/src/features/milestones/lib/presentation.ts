@@ -148,6 +148,24 @@ export function isVietnamDayPassed(dateYmd: string, now = Date.now()) {
   return now > Date.parse(`${dateYmd}T23:59:59.999+07:00`)
 }
 
+/** Today's YYYY-MM-DD in Asia/Ho_Chi_Minh (UTC+7). */
+export function vietnamTodayYmd(now = Date.now()): string {
+  return new Date(now + 7 * 3_600_000).toISOString().slice(0, 10)
+}
+
+/** Adds N Vietnam business days (Mon-Fri) to a YYYY-MM-DD anchor (fallback when server deadline omitted in mock). */
+export function addVietnamBusinessDays(dateYmd: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd) || days <= 0) return dateYmd
+  let cur = new Date(`${dateYmd}T12:00:00Z`)
+  let left = days
+  while (left > 0) {
+    cur = new Date(cur.getTime() + 86_400_000)
+    const dow = cur.getUTCDay()
+    if (dow !== 0 && dow !== 6) left -= 1
+  }
+  return cur.toISOString().slice(0, 10)
+}
+
 export const breachStatusLabel = {
   REPORTED: "Mới nhận",
   UNDER_REVIEW: "Đang xem xét",

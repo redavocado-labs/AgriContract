@@ -347,13 +347,17 @@ export function useConsentHash(
   return content && hash?.content === content ? hash.hash : null
 }
 
-export function useMilestoneBreachCase(detail: MilestoneDetail) {
+export function useMilestoneBreachCase(
+  detail: MilestoneDetail,
+  overrideId?: string | null
+) {
   const { userId, roles } = useAuthStore()
+  const targetId = overrideId === undefined ? detail.breachCaseId : overrideId
   return useQuery({
-    queryKey: ["breach-case", detail.contractId, detail.breachCaseId, userId],
+    queryKey: ["breach-case", detail.contractId, targetId, userId],
     queryFn: ({ signal }) =>
-      getBreachCase(detail.contractId, detail.breachCaseId!, signal),
-    enabled: !!userId && !!detail.breachCaseId && canReadMilestoneCase(roles),
+      getBreachCase(detail.contractId, targetId!, signal),
+    enabled: !!userId && !!targetId && canReadMilestoneCase(roles),
     retry: false,
   })
 }

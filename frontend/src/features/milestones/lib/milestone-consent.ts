@@ -10,9 +10,9 @@ export type MilestoneConsentAction =
   | "CONFIRM_CLEAN_RECEIPT"
   | "FLAG_MILESTONE_ISSUE"
   | "CONTEST_MILESTONE_FLAG"
-  // TEMPORARY (#244): until Kai's #244 docs PR freezes official FM consent strings & hash recipes.
-  | "CLAIM_FORCE_MAJEURE"
-  | "RESOLVE_FORCE_MAJEURE"
+  // TEMPORARY D127 (#244): statements fixed per D127, hash recipes provisional until #244 docs PR merges.
+  | "CLAIM_FORCE_MAJEURE_AS_SELLER"
+  | "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
 
 export type IssueType = "QUANTITY" | "QUALITY"
 export type ForceMajeureDecision = "APPROVED" | "REJECTED"
@@ -50,13 +50,11 @@ export function milestoneStatement(
       return `Tôi báo lô hàng của đợt giao này có vấn đề về ${values.issueType === "QUALITY" ? "chất lượng" : "khối lượng"}. Tôi hiểu đây mới là báo lỗi: tiền của đợt vẫn được giữ cho tới khi bên bán phản hồi hoặc có kết quả giám định. Tôi cam kết giữ riêng lô hàng này, không sử dụng hay trộn với hàng khác, cho tới khi giám định xong.`
     case "CONTEST_MILESTONE_FLAG":
       return "Tôi không đồng ý với báo lỗi của bên mua và yêu cầu giám định độc lập. Tôi hiểu kết quả giám định là căn cứ tất toán đợt này, và bên không được kết quả giám định ủng hộ chịu phí giám định."
-    // TEMPORARY (#244): replace with official §3.2.3 statement when #244 docs PR merges.
-    case "CLAIM_FORCE_MAJEURE":
-      return "Tôi xác nhận sự kiện bất khả kháng khách quan đã ảnh hưởng trực tiếp tới khả năng giao đợt hàng này và bằng chứng đính kèm là xác thực. Tôi hiểu mỗi bên tự chịu thiệt hại của mình nếu được công nhận và hợp đồng giảm phần nghĩa vụ tương ứng (Điều 156, 351 BLDS 2015)."
-    case "RESOLVE_FORCE_MAJEURE":
-      return values.decision === "APPROVED"
-        ? "Tôi xác nhận đã thẩm định bằng chứng và công nhận sự kiện bất khả kháng cho đợt giao này (miễn giao hàng, không phạt, không khoá uy tín; các bên có quyền khiếu nại lên giám định cấp 1.5)."
-        : "Tôi xác nhận đã thẩm định bằng chứng và bác yêu cầu bất khả kháng cho đợt giao này (bên bán tiếp tục nghĩa vụ giao hàng theo hợp đồng; các bên có quyền khiếu nại lên giám định cấp 1.5)."
+    // D127 (#244): verbatim statements locked in decisions.md §D127; hash recipes align once #244 docs PR merges.
+    case "CLAIM_FORCE_MAJEURE_AS_SELLER":
+      return "Tôi xác nhận đợt giao này bị ảnh hưởng bởi sự kiện bất khả kháng như đã khai; ngày tôi biết sự kiện, khối lượng còn giao được và lý do báo trễ (nếu có) là đúng sự thật, và bằng chứng đính kèm là thật. Tôi hiểu bất khả kháng chỉ được công nhận sau khi Arbitrator xem xét; nếu bị bác, đợt giao tiếp tục theo hợp đồng và tôi chỉ được khai lại một lần. Khai sai sự thật có thể bị xử lý theo hợp đồng và pháp luật."
+    case "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR":
+      return "Tôi đã xem xét bằng chứng của yêu cầu bất khả kháng này đối chiếu với điều khoản hợp đồng đã ký, và quyết định trên là đánh giá độc lập của tôi. Tôi hiểu các bên được phản đối quyết định này trong 2 ngày làm việc, khi đó một Arbitrator khác sẽ xem xét lại."
   }
 }
 
@@ -115,12 +113,15 @@ type Parts =
       issueType: IssueType
     }
   | {
-      action: "CLAIM_FORCE_MAJEURE"
+      action: "CLAIM_FORCE_MAJEURE_AS_SELLER"
       milestoneId: string
-      evidenceFileId: string
+      eventKnownOn: string
+      remainingQuantityKg: number | string
+      evidenceFileIds: string[]
+      lateReason?: string | null
     }
   | {
-      action: "RESOLVE_FORCE_MAJEURE"
+      action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
       milestoneId: string
       decision: ForceMajeureDecision
     }
@@ -169,15 +170,18 @@ export function consentContent(parts: Parts) {
         kg3(parts.buyerReceivedWeight),
         parts.issueType,
       ].join("|")
-    // TEMPORARY (#244): recipe CLAIM_FORCE_MAJEURE|milestoneId|evidenceFileId
-    case "CLAIM_FORCE_MAJEURE":
+    // D127 (#244 / PR #819): covers milestoneId, eventKnownOn, remainingQuantityKg, lateReason, sorted evidenceFileIds.
+    case "CLAIM_FORCE_MAJEURE_AS_SELLER":
       return [
         parts.action,
         uuid(parts.milestoneId),
-        uuid(parts.evidenceFileId),
+        parts.eventKnownOn,
+        kg3(parts.remainingQuantityKg),
+        [...parts.evidenceFileIds].map(uuid).sort().join(","),
+        (parts.lateReason ?? "").trim(),
       ].join("|")
-    // TEMPORARY (#244): recipe RESOLVE_FORCE_MAJEURE|milestoneId|decision
-    case "RESOLVE_FORCE_MAJEURE":
+    // TEMPORARY D127 (#244): recipe RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR|milestoneId|decision
+    case "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR":
       return [
         parts.action,
         uuid(parts.milestoneId),

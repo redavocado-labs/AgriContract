@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
 import { contractError } from "@/features/contracts"
 import {
+  displayKg,
   listForceMajeureQueue,
   type ForceMajeureQueueItem,
 } from "@/features/milestones"
@@ -27,28 +28,60 @@ const columns: DataTableColumn<ForceMajeureQueueItem>[] = [
     render: (row) => (
       <div className="space-y-0.5">
         <div className="font-mono text-xs">{row.contractId.slice(0, 8)}</div>
-        <div className="text-sm font-medium">Đợt {row.milestoneIndex}</div>
+        <div className="text-sm font-medium">
+          Đợt {row.milestoneIndex} · Lần {row.claimNumber}
+        </div>
       </div>
     ),
   },
   {
-    key: "claimedAt",
-    header: "Thời điểm khai",
+    key: "eventKnownOn",
+    header: "Ngày biết sự kiện",
     render: (row) => (
-      <span className="text-xs">{vietnamTime(row.claimedAt)}</span>
+      <div className="space-y-0.5 text-xs">
+        <div>{vietnamTime(row.eventKnownOn)}</div>
+        <div className="text-text-muted">Hạn: {vietnamTime(row.reportDeadline)}</div>
+      </div>
     ),
   },
   {
-    key: "expectedDeliveryDate",
-    header: "Ngày giao dự kiến",
+    key: "remainingQuantityKg",
+    header: "Còn giao / Cam kết",
     render: (row) => (
-      <span className="text-xs">{vietnamTime(row.expectedDeliveryDate)}</span>
+      <span className="font-mono text-xs whitespace-nowrap">
+        {`${displayKg(row.remainingQuantityKg)} / ${displayKg(row.committedQuantity)} kg`}
+      </span>
+    ),
+  },
+  {
+    key: "claimedAt",
+    header: "Ngày gửi & ghi chú",
+    render: (row) => (
+      <div className="space-y-1">
+        <div className="text-xs">{vietnamTime(row.claimedAt)}</div>
+        {row.late && (
+          <div className="space-y-1">
+            <StatusBadge variant="warning">Báo trễ</StatusBadge>
+            {row.lateReason && (
+              <p className="max-w-xs text-xs text-text-secondary">
+                {row.lateReason}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     ),
   },
   {
     key: "status",
     header: "Trạng thái",
-    render: () => <StatusBadge variant="warning">Chờ xét bất khả kháng</StatusBadge>,
+    render: (row) => (
+      <StatusBadge variant="warning">
+        {row.status === "UNDER_REVIEW" && row.contestStatus === "CONTESTED"
+          ? "Phản đối chờ xét lại"
+          : "Chờ xét bất khả kháng"}
+      </StatusBadge>
+    ),
   },
   {
     key: "action",
@@ -121,14 +154,30 @@ export function ArbitratorForceMajeurePage() {
             {items.map((row) => (
               <RecordCard
                 key={row.forceMajeureClaimId}
-                code={`HĐ ${row.contractId.slice(0, 8)} · Đợt ${row.milestoneIndex}`}
-                badge={<StatusBadge variant="warning">Chờ xét</StatusBadge>}
+                code={`HĐ ${row.contractId.slice(0, 8)} · Đợt ${row.milestoneIndex} (lần ${row.claimNumber})`}
+                badge={
+                  row.late ? (
+                    <StatusBadge variant="warning">Báo trễ</StatusBadge>
+                  ) : row.status === "UNDER_REVIEW" &&
+                    row.contestStatus === "CONTESTED" ? (
+                    <StatusBadge variant="warning">Xét lại</StatusBadge>
+                  ) : (
+                    <StatusBadge variant="warning">Chờ xét</StatusBadge>
+                  )
+                }
                 rows={[
-                  { label: "Khai lúc", value: vietnamTime(row.claimedAt) },
                   {
-                    label: "Ngày giao dự kiến",
-                    value: vietnamTime(row.expectedDeliveryDate),
+                    label: "Ngày biết sự kiện",
+                    value: vietnamTime(row.eventKnownOn),
                   },
+                  {
+                    label: "Còn giao / Cam kết",
+                    value: `${displayKg(row.remainingQuantityKg)} / ${displayKg(row.committedQuantity)} kg`,
+                  },
+                  ...(row.lateReason
+                    ? [{ label: "Lý do báo trễ", value: row.lateReason }]
+                    : []),
+                  { label: "Ngày gửi", value: vietnamTime(row.claimedAt) },
                 ]}
                 chevron
                 onClick={() => navigate(detailLink(row))}
