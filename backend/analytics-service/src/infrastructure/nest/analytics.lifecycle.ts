@@ -2,16 +2,23 @@ import { Inject, Injectable, type BeforeApplicationShutdown, type OnApplicationB
 import amqp from 'amqplib';
 import mysql from 'mysql2/promise';
 import {
+  AmqpConfirmPublisher,
+  MysqlOutboxStore,
   MysqlProcessedEventStore,
   MysqlTransactionRunner,
+  OutboxPoller,
   type AmqpChannelLike,
+  type AmqpConfirmChannelLike,
   type Logger,
   type MysqlConnectionLike,
 } from '@agricontract/eventing';
 import type { ProjectionHandler } from '../../application/port';
+import { ScanAmlPatterns } from '../../application/usecase/scanAmlPatterns';
+import { AmlScanJob } from '../amlScanJob';
 import type { Config } from '../config';
 import { gracefulShutdown } from '../lifecycle';
-import type { TopologyChannel } from '../messaging/topology';
+import { ANALYTICS_EXCHANGE, declarePublishTopology, type TopologyChannel } from '../messaging/topology';
+import { MysqlAmlClusterReader, MysqlEventOutbox, MysqlReportedPatternStore } from '../persistence/mysqlAmlPatterns';
 import { MysqlIngestedEventStore } from '../persistence/ingestedEventStore';
 import { startAnalytics, type AnalyticsRuntime } from '../runtime';
 import { CONFIG, LOGGER, PROJECTIONS } from './tokens';
@@ -35,6 +42,8 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
   private connection: Awaited<ReturnType<typeof amqp.connect>> | undefined;
   private channels: Array<{ close(): Promise<void> }> = [];
   private runtime: AnalyticsRuntime | undefined;
+  private poller: OutboxPoller<MysqlConnectionLike> | undefined;
+  private amlJob: AmlScanJob | undefined;
   private starting: Promise<void> = Promise.resolve();
 
   constructor(
@@ -105,16 +114,53 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
     await consumeChannel.prefetch(config.prefetch);
     if (this.shuttingDown) throw new StartupAborted();
 
+    // Publish side (#271): analytics exchange + consumer queues declared ahead, then a confirm channel for the
+    // outbox poller. The scan only writes to MySQL; the poller publishes after commit (transactional outbox).
+    await declarePublishTopology(consumeChannel as unknown as TopologyChannel);
+    const publishChannel = await conn.createConfirmChannel();
+    this.channels.push(publishChannel);
+    publishChannel.on('error', (err: Error) => logger.error('RabbitMQ channel error', { error: err.message }));
+    publishChannel.on('close', () => {
+      if (this.shuttingDown) return;
+      // Unpublished events stay PENDING in event_outbox and are published after the restart.
+      logger.error('RabbitMQ publish channel closed, exiting so the orchestrator restarts the service');
+      process.exit(1);
+    });
+    const transactions = new MysqlTransactionRunner(pool);
+    if (this.shuttingDown) throw new StartupAborted();
+
     this.runtime = await startAnalytics({
       consumeChannel: consumeChannel as unknown as AmqpChannelLike & TopologyChannel,
       monitorChannel,
-      transactions: new MysqlTransactionRunner(pool),
+      transactions,
       processedEvents: new MysqlProcessedEventStore({ table: 'analytics_idempotency_log' }),
       store: new MysqlIngestedEventStore(),
       projections: this.projections,
       logger,
       dlqMonitorIntervalMs: config.dlqMonitorIntervalMs,
     });
+
+    this.poller = new OutboxPoller({
+      store: new MysqlOutboxStore(),
+      transactions,
+      publisher: new AmqpConfirmPublisher(publishChannel as unknown as AmqpConfirmChannelLike),
+      exchange: ANALYTICS_EXCHANGE,
+      pollIntervalMs: config.outboxPollIntervalMs,
+      logger,
+    });
+    this.poller.start();
+    if (config.amlScan.enabled) {
+      const scan = new ScanAmlPatterns<MysqlConnectionLike>({
+        transactions,
+        clusters: new MysqlAmlClusterReader(),
+        reported: new MysqlReportedPatternStore(),
+        outbox: new MysqlEventOutbox(),
+      });
+      this.amlJob = new AmlScanJob(scan, { intervalMs: config.amlScan.intervalMs, logger });
+      this.amlJob.start();
+    } else {
+      logger.info('AML pattern scan disabled by configuration');
+    }
     this.ready = !this.shuttingDown;
     logger.info('analytics-service ready', { projections: this.projections.map((p) => p.eventType) });
   }
@@ -133,6 +179,10 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
         stopHttp: async () => {},
         stopConsuming: async () => {
           await this.runtime?.stopConsuming();
+        },
+        stopBackgroundWork: async () => {
+          await this.amlJob?.stop();
+          await this.poller?.stop();
         },
         awaitIdle: async (ms) => (this.runtime ? this.runtime.awaitIdle(ms) : true),
         closeDatabase: async () => {

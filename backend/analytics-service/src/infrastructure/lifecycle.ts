@@ -6,6 +6,8 @@ export interface ShutdownSteps {
   stopMonitor(): void;
   stopHttp(): Promise<void>;
   stopConsuming(): Promise<void>;
+  /** Stops the AML scan job and the outbox poller, waiting for a run or batch in progress. */
+  stopBackgroundWork?(): Promise<void>;
   /** Resolves true when no delivery is being handled, false when the deadline passed first. */
   awaitIdle(timeoutMs: number): Promise<boolean>;
   closeDatabase(): Promise<void>;
@@ -23,7 +25,7 @@ export interface ShutdownOptions {
 export type ShutdownResult = 'CLEAN' | 'FORCED';
 
 /**
- * Graceful shutdown (rules §4B): not ready -> stop HTTP and new deliveries -> wait for in-flight work
+ * Graceful shutdown (rules §4B): not ready -> stop HTTP, new deliveries, the AML scan and the outbox poller -> wait for in-flight work
  * (bounded) -> close MySQL, then RabbitMQ. After a timeout, unfinished messages stay unacked and the
  * broker redelivers them; dedupe by eventId makes the repeat safe. Every step runs even if one fails.
  */
@@ -52,6 +54,7 @@ export async function gracefulShutdown(steps: ShutdownSteps, options: ShutdownOp
   await attempt('stop DLQ monitor', () => steps.stopMonitor());
   await attempt('stop consuming', () => steps.stopConsuming());
   await attempt('stop HTTP server', () => steps.stopHttp());
+  if (steps.stopBackgroundWork) await attempt('stop AML scan and outbox poller', () => steps.stopBackgroundWork!());
 
   let drained = false;
   try {

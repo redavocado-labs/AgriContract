@@ -118,6 +118,20 @@ settled a moment ago is in the report. The arithmetic is in `domain/reports.ts`:
 rounded half up to 4 decimals and `null` when there is nothing to divide, money as exact two-decimal strings.
 Bad `year`/`month` is 400 `VALIDATION_ERROR`; before MySQL is reachable the reports answer 503.
 
+## AML structuring scan (issue #271, design §3.5)
+
+`AmlScanJob` (`infrastructure/amlScanJob.ts`) runs the `ScanAmlPatterns` use case at start-up and then every
+`AML_SCAN_INTERVAL_MS` (24 h); `AML_SCAN_ENABLED=false` turns it off. One run is one transaction: the design query
+(`infrastructure/persistence/mysqlAmlPatterns.ts`, `dim_contract` JOIN `fact_contract_settlement`) finds buyer-seller
+pairs with at least 5 contracts of [475 000 000, 500 000 000) VND settled in [scan - 90 days, scan). Each pair's
+pattern is the pair plus its exact set of contract ids; `aml_reported_pattern` keeps the ones already reported under
+a unique key, so a re-scan of the same window (or two instances at once) publishes nothing, and a cluster that gained
+a contract is reported again with the whole cluster. A new pattern writes `analytics.structuring_pattern_detected` to
+`event_outbox` in the same transaction; the outbox poller publishes it to the `agricontract.analytics` exchange
+(every `OUTBOX_POLL_INTERVAL_MS`, 1 s) after commit. Analytics only detects and signals: reputation-service and
+bank-service act on it. Their queues (`reputation-svc.` / `bank-svc.analytics.structuring_pattern_detected`) are
+declared ahead by analytics, as each owner will declare them, so a pattern found before they consume it waits there.
+
 ## Validation
 
 `infrastructure/messaging/eventContracts.ts` mirrors `contracts/events/golden-flow-events.yaml`: producer,
@@ -136,7 +150,8 @@ channel and logs a warning with the queue name and depth while it is not empty (
 
 ## Shutdown
 
-On SIGTERM/SIGINT: readiness goes false, the DLQ monitor and consumers stop, the HTTP server closes, in-flight
+On SIGTERM/SIGINT: readiness goes false, the DLQ monitor and consumers stop, the HTTP server closes, the AML scan
+and the outbox poller stop (waiting for a run or batch in progress), in-flight
 deliveries (handler, retries and ack) get up to `SHUTDOWN_TIMEOUT_MS` (25 s) to finish, then the MySQL pool and
 the RabbitMQ channels and connection are closed. Messages that did not finish stay unacked, are redelivered and
 are deduplicated by `eventId`. Exit code 0 when everything drained, 1 after a timeout.
@@ -155,7 +170,7 @@ npm start            # nest start; health: GET http://localhost:8093/health
 Environment: `SERVER_PORT` (8093), `DB_HOST`, `DB_PORT`, `DB_NAME` (`analytics_db`), `DB_USERNAME`, `DB_PASSWORD`,
 `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` (or `AMQP_URL`), `ANALYTICS_PREFETCH` (20),
 `DLQ_MONITOR_INTERVAL_MS` (30000), `SHUTDOWN_TIMEOUT_MS` (25000), `GATEWAY_INTERNAL_SECRET` (empty: every report
-request is refused).
+request is refused), `AML_SCAN_ENABLED` (`true`), `AML_SCAN_INTERVAL_MS` (86400000), `OUTBOX_POLL_INTERVAL_MS` (1000).
 If MySQL or RabbitMQ is down at startup the service keeps retrying; if the broker connection or the consume channel
 drops it exits so the orchestrator restarts it (unacked messages are redelivered and deduped).
 

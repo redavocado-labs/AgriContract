@@ -12,6 +12,10 @@ export interface Config {
    * report request is then refused (403), never served unauthenticated.
    */
   gatewaySecret: string;
+  /** AmlPatternScanJob (design §3.5): runs at start-up, then every intervalMs; never on the transaction path. */
+  amlScan: { enabled: boolean; intervalMs: number };
+  /** How often the outbox poller publishes committed events (analytics.structuring_pattern_detected). */
+  outboxPollIntervalMs: number;
 }
 
 /** Same environment variable names as the other services / docker-compose. */
@@ -36,5 +40,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dlqMonitorIntervalMs: Number(env.DLQ_MONITOR_INTERVAL_MS ?? 30_000),
     shutdownTimeoutMs: Number(env.SHUTDOWN_TIMEOUT_MS ?? 25_000),
     gatewaySecret: env.GATEWAY_INTERNAL_SECRET ?? '',
+    amlScan: {
+      enabled: env.AML_SCAN_ENABLED !== 'false',
+      intervalMs: Number(env.AML_SCAN_INTERVAL_MS ?? 24 * 60 * 60 * 1000),
+    },
+    outboxPollIntervalMs: Number(env.OUTBOX_POLL_INTERVAL_MS ?? 1000),
   };
 }

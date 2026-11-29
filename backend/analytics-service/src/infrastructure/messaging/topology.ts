@@ -68,3 +68,48 @@ export async function declareTopology(
     await channel.bindQueue(dlq, ANALYTICS_DLX, eventType);
   }
 }
+
+/** Exchange analytics publishes to (routing key = eventType), e.g. analytics.structuring_pattern_detected. */
+export const ANALYTICS_EXCHANGE = 'agricontract.analytics';
+
+/** A consumer queue analytics declares before its owner exists, exactly as the owner will declare it. */
+export interface QueueDeclaredAhead {
+  queue: string;
+  eventType: string;
+  /** The owner's dead-letter exchange (direct); its DLQ is bound there by eventType. */
+  deadLetterExchange: string;
+}
+
+/**
+ * Consumers of analytics.structuring_pattern_detected (golden-flow-events.yaml x-consumers) that do not consume
+ * it yet. Without a bound queue the broker drops the event; with these, patterns detected before reputation-service
+ * (ELEVATED_RISK, design §8) and bank-service (report to the authority, design §3.4b) consume them wait here.
+ * Same pattern as contract-service's ConsumerQueuesDeclaredAhead; remove an entry once its owner declares it.
+ */
+export const QUEUES_DECLARED_AHEAD: readonly QueueDeclaredAhead[] = [
+  {
+    queue: 'reputation-svc.analytics.structuring_pattern_detected',
+    eventType: 'analytics.structuring_pattern_detected',
+    deadLetterExchange: 'agricontract.reputation.dlx',
+  },
+  {
+    queue: 'bank-svc.analytics.structuring_pattern_detected',
+    eventType: 'analytics.structuring_pattern_detected',
+    deadLetterExchange: 'agricontract.bank.dlx',
+  },
+];
+
+/** The publish side: the analytics exchange and the consumer queues declared ahead. Idempotent. */
+export async function declarePublishTopology(
+  channel: TopologyChannel,
+  ahead: readonly QueueDeclaredAhead[] = QUEUES_DECLARED_AHEAD,
+): Promise<void> {
+  await channel.assertExchange(ANALYTICS_EXCHANGE, 'topic', { durable: true, autoDelete: false });
+  for (const { queue, eventType, deadLetterExchange } of ahead) {
+    await channel.assertExchange(deadLetterExchange, 'direct', { durable: true, autoDelete: false });
+    await channel.assertQueue(queue, { durable: true, arguments: { 'x-dead-letter-exchange': deadLetterExchange } });
+    await channel.assertQueue(`${queue}.dlq`, { durable: true });
+    await channel.bindQueue(queue, ANALYTICS_EXCHANGE, eventType);
+    await channel.bindQueue(`${queue}.dlq`, deadLetterExchange, eventType);
+  }
+}
