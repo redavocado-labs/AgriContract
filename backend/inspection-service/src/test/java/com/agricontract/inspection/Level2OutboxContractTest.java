@@ -26,11 +26,9 @@ class Level2OutboxContractTest {
         var writer = mock(OutboxWriter.class);
         var publisher = new Level2CommissionOutbox(writer);
         var id = UUID.randomUUID().toString();
-        var c = new Commission(id, UUID.randomUUID().toString(), "Example Org", Instant.parse("2026-01-01T00:00:00Z"),
-                new Verification(VerificationType.HARDCODED_MAJOR, null, null, null));
-        publisher.append(c, List.of(new Recipient(UUID.randomUUID().toString(), "buyer@example.org", "BUYER"),
-                new Recipient(UUID.randomUUID().toString(), "seller@example.org", "SELLER"),
-                new Recipient(null, "org@example.org", "INSPECTOR")), "intake@example.org", UUID.randomUUID().toString());
+        var fixture = Level2Fixtures.commission();
+        var c = new Commission(id, fixture.request(), fixture.reportDueAt(), fixture.requestEmail());
+        publisher.append(c, Level2Fixtures.recipients(c), "intake@example.org");
         var captor = ArgumentCaptor.forClass(EventEnvelope.class);
         verify(writer, times(2)).append(captor.capture());
         var yaml = new ObjectMapper(new YAMLFactory());
@@ -52,5 +50,12 @@ class Level2OutboxContractTest {
         assertThat(factory.getSchema(commandRoot, config).validate(command)).isEmpty();
         assertThat(command.at("/payload/recipients/2/userId").isNull()).isTrue();
         assertThat(audit.at("/payload/commissionId").asText()).isEqualTo(id);
+        assertThat(audit.path("causationId").asText()).isEqualTo(c.request().eventId());
+        assertThat(command.path("causationId").asText()).isEqualTo(c.request().eventId());
+        assertThat(audit.path("correlationId").asText()).isEqualTo(c.request().correlationId());
+        assertThat(command.at("/payload/milestoneId").asText()).isEqualTo(c.request().milestoneId());
+        assertThat(command.at("/payload/recipients")).hasSize(3);
+        assertThat(command.at("/payload/contractContext/issueType").asText()).isEqualTo(c.request().issueType());
+        assertThat(command.at("/payload/reportDueAt").asText()).isEqualTo(c.reportDueAt().toString());
     }
 }

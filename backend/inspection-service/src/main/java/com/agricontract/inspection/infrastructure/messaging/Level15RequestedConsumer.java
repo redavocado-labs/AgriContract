@@ -31,16 +31,26 @@ public class Level15RequestedConsumer {
     private final ManageLevel15Assignments assignments;
     private final ProcessedEventStore processedEvents;
     private final TransactionRunner transactions;
+    private final Level2RequestedHandler level2;
 
     @RabbitListener(queues = AssignmentRabbitConfiguration.QUEUE)
     public void accept(Message message) {
         EventEnvelope event;
+        // One listener dispatches the shared queue; competing typed listeners would reject each other's commands.
+        try {
+            event = codec.parse(message.getBody());
+            if ("inspection.level2_requested".equals(event.eventType())) {
+                level2.accept(event);
+                return;
+            }
+        } catch (InvalidEnvelopeException invalid) {
+            throw new InvalidEventPayloadException("Invalid inspection command; inspect the restricted DLQ");
+        }
         Level15AssignmentRequestedCommand command = null;
         String contract = null;
         String milestone = null;
         java.time.Instant cancelledAt = null;
         try {
-            event = codec.parse(message.getBody());
             if (!"contract-service".equals(event.producer()) || event.eventVersion() != 1)
                 throw new IllegalArgumentException("Unexpected assignment event");
             if (AssignmentRabbitConfiguration.KEY.equals(event.eventType())) {

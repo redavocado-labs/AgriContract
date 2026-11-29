@@ -43,11 +43,9 @@ class Level2CombinedMigrationIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE() AND constraint_name='fk_report_l2_commission'", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='level2_inspection_commission' AND column_name='commission_id'", String.class)).isEqualTo("ascii_bin");
         assertThat(jdbc.queryForObject("SELECT collation_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='inspection_report' AND column_name='commission_id'", String.class)).isEqualTo("ascii_bin");
-        String contract = UUID.randomUUID().toString();
-        String insert = "INSERT INTO level2_inspection_commission (commission_id,contract_id,org,status,requested_at,org_verification_type) VALUES (?,?,'Example','REQUESTED',NOW(6),'HARDCODED_MAJOR')";
-        jdbc.update(insert, UUID.randomUUID().toString(), contract);
-        jdbc.update(insert, UUID.randomUUID().toString(), contract);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_inspection_commission WHERE contract_id=?", Integer.class, contract)).isEqualTo(2);
+        var repository = new com.agricontract.inspection.infrastructure.persistence.JdbcLevel2Commissions(jdbc);
+        assertThat(repository.insertIfAbsent(Level2Fixtures.commission())).isTrue();
+        assertThat(repository.insertIfAbsent(Level2Fixtures.commission())).isTrue();
         assertThatThrownBy(() -> jdbc.update("UPDATE inspection_report SET commission_id=? WHERE report_id=?",
                 UUID.randomUUID().toString(), report)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }

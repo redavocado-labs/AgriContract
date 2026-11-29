@@ -99,28 +99,12 @@ class ScaffoldBoundaryTest {
     void clearContext() { SecurityContextHolder.clearContext(); }
 
     @ParameterizedTest
-    @ValueSource(strings = {"BUYER", "SELLER", "INSPECTOR", "OPERATOR", "ADMIN"})
-    void level2ProductionBeanRejectsOtherGatewayRoles(String role) throws Exception {
-        var request = new MockHttpServletRequest("POST", "/unexposed");
-        request.addHeader("X-Gateway-Secret", "test-gateway-secret");
-        request.addHeader("X-User-Id", UUID.randomUUID().toString());
-        request.addHeader("X-User-Role", role);
-        new GatewayAuthenticationFilter("test-gateway-secret").doFilter(request, new MockHttpServletResponse(), (req, res) ->
-                assertThatThrownBy(() -> level2.execute(CONTRACT, InitiateLevel2Inspection.VerificationType.ARBITRATOR_AD_HOC, "ref"))
-                        .isInstanceOf(SecurityException.class));
-    }
-
-    @Test
-    void level2ProductionBeanFailsClosedForArbitratorWithoutContractBoundary() throws Exception {
-        assertThatThrownBy(() -> level2.execute(CONTRACT, InitiateLevel2Inspection.VerificationType.ARBITRATOR_AD_HOC, "ref"))
-                .isInstanceOf(SecurityException.class);
-        var request = new MockHttpServletRequest("POST", "/unexposed");
-        request.addHeader("X-Gateway-Secret", "test-gateway-secret");
-        request.addHeader("X-User-Id", UUID.randomUUID().toString());
-        request.addHeader("X-User-Role", "ARBITRATOR");
-        new GatewayAuthenticationFilter("test-gateway-secret").doFilter(request, new MockHttpServletResponse(), (req, res) ->
-                assertThatThrownBy(() -> level2.execute(CONTRACT, InitiateLevel2Inspection.VerificationType.ARBITRATOR_AD_HOC, "ref"))
-                        .isInstanceOf(IllegalStateException.class).hasMessageContaining("contract routing interface unavailable"));
+    @ValueSource(strings = {"BUYER", "SELLER", "INSPECTOR", "OPERATOR", "ADMIN", "ARBITRATOR"})
+    void manualLevel2CommissioningIsNotExposed(String role) throws Exception {
+        mvc.perform(post("/api/v1/inspections/" + CONTRACT + "/level2")
+                .header("X-Gateway-Secret", "test-gateway-secret")
+                .header("X-User-Id", UUID.randomUUID().toString()).header("X-User-Role", role))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -211,7 +195,8 @@ class ScaffoldBoundaryTest {
                 .filteredOn(handler -> handler.getBeanType().getPackageName().startsWith("com.agricontract.inspection"))
                 .extracting(handler -> handler.getBeanType().getSimpleName())
                 .containsExactlyInAnyOrder("ReportFileUploadController", "ReportSubmissionController",
-                        "InspectorAssignmentController");
+                        "InspectorAssignmentController", "Level2Controller", "Level2Controller", "Level2Controller",
+                        "Level2Controller", "Level2Controller", "Level2Controller");
     }
 
     @Test

@@ -1,6 +1,8 @@
 package com.agricontract.inspection.infrastructure.config;
 
 import com.agricontract.inspection.infrastructure.security.GatewayAuthenticationFilter;
+import com.agricontract.inspection.infrastructure.security.InternalServiceAuthenticationFilter;
+import org.springframework.core.annotation.Order;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -25,6 +27,18 @@ public class InspectionConfiguration {
     }
 
     @Bean
+    @Order(1)
+    SecurityFilterChain level2InternalSecurity(HttpSecurity http,
+            @Value("${inspection.user-service.internal-secret}") String secret) throws Exception {
+        return http.securityMatcher("/internal/v1/inspections/level2-organisations/active")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .addFilterBefore(new InternalServiceAuthenticationFilter(secret),
+                        AnonymousAuthenticationFilter.class).build();
+    }
+
+    @Bean
     SecurityFilterChain inspectionSecurity(HttpSecurity http,
             @Value("${gateway.internal-secret}") String gatewaySecret) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
@@ -37,6 +51,11 @@ public class InspectionConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/inspector/assignments").hasRole("INSPECTOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/inspections/*/milestones/*/report-files",
                                 "/api/v1/inspections/*/milestones/*/reports").hasRole("INSPECTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inspections/level2-organisations").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/inspections/level2-organisations").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/inspections/level2-organisations/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inspections/*/milestones/*/level2").hasAnyRole("BUYER", "SELLER", "ARBITRATOR", "OPERATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/level2/commissions").hasRole("OPERATOR")
                         .anyRequest().denyAll())
                 .addFilterBefore(new GatewayAuthenticationFilter(gatewaySecret), AnonymousAuthenticationFilter.class)
                 .build();

@@ -75,21 +75,7 @@ public class InternalUserEligibilityClient implements InspectorEligibilityPort, 
 
     @Override
     public String get(String userId) {
-        try {
-            JsonNode body = client.get().uri("/internal/v1/users/{userId}", userId).exchange((request, response) -> {
-                if (!response.getStatusCode().is2xxSuccessful()) throw new InvalidEligibility("dependency_http");
-                var type = response.getHeaders().getContentType();
-                if (type == null || !MediaType.APPLICATION_JSON.isCompatibleWith(type))
-                    throw new InvalidEligibility("malformed_response");
-                return eligiblePoolReader.readValue(response.getBody());
-            });
-            if (body == null || !body.isObject() || !userId.equals(requiredText(body, "userId"))
-                    || !body.has("emailVerified") || !body.get("emailVerified").isBoolean()
-                    || !body.get("emailVerified").booleanValue()) throw new InvalidEligibility("unverified_email");
-            return requiredText(body, "email");
-        } catch (RuntimeException failure) {
-            throw unavailable("verified_email_unavailable");
-        }
+        return loadInspectorEmail(userId);
     }
 
     @Override

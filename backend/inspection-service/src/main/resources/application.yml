@@ -30,6 +30,8 @@ management:
         include: health
 
 inspection:
+  level2:
+    intake-address: ${INSPECTION_LEVEL2_INTAKE_ADDRESS:}
   auth-max-age-seconds: ${INSPECTION_AUTH_MAX_AGE_SECONDS:1800}
   file-service:
     base-url: ${FILE_SERVICE_URL:http://localhost:8089}

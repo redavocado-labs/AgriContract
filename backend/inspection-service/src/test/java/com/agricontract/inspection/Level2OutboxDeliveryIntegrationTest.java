@@ -41,14 +41,13 @@ class Level2OutboxDeliveryIntegrationTest {
         var jdbc = new JdbcTemplate(ds);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         var codec = new EventEnvelopeCodec();
-        var commission = new Commission(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "Example",
-                Instant.parse("2026-01-01T00:00:00Z"), new Verification(VerificationType.HARDCODED_MAJOR, null, null, null));
+        var commission = Level2Fixtures.commission();
         tx.executeWithoutResult(status -> {
-            new JdbcLevel2Commissions(jdbc).insert(commission);
+            new JdbcLevel2Commissions(jdbc).insertIfAbsent(commission);
             new Level2CommissionOutbox(new OutboxWriter(jdbc, codec)).append(commission,
                     List.of(new Recipient(UUID.randomUUID().toString(), "buyer@example.org", "BUYER"),
                             new Recipient(UUID.randomUUID().toString(), "seller@example.org", "SELLER"),
-                            new Recipient(null, "org@example.org", "INSPECTOR")), "intake@example.org", UUID.randomUUID().toString());
+                            new Recipient(null, "org@example.org", "INSPECTOR")), "intake@example.org");
         });
         var ids = jdbc.queryForList("SELECT event_id FROM event_outbox WHERE aggregate_id=? ORDER BY id", String.class, commission.id());
         var connection = new CachingConnectionFactory(RABBIT.getHost(), RABBIT.getAmqpPort());
@@ -91,14 +90,13 @@ class Level2OutboxDeliveryIntegrationTest {
         var jdbc = new JdbcTemplate(ds);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         var codec = new EventEnvelopeCodec();
-        var c = new Commission(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "Example",
-                Instant.parse("2026-01-01T00:00:00Z"), new Verification(VerificationType.HARDCODED_MAJOR, null, null, null));
+        var c = Level2Fixtures.commission();
         tx.executeWithoutResult(s -> {
-            new JdbcLevel2Commissions(jdbc).insert(c);
+            new JdbcLevel2Commissions(jdbc).insertIfAbsent(c);
             new Level2CommissionOutbox(new OutboxWriter(jdbc, codec)).append(c,
                     List.of(new Recipient(UUID.randomUUID().toString(), "buyer@example.org", "BUYER"),
                             new Recipient(UUID.randomUUID().toString(), "seller@example.org", "SELLER"),
-                            new Recipient(null, "org@example.org", "INSPECTOR")), "intake@example.org", UUID.randomUUID().toString());
+                            new Recipient(null, "org@example.org", "INSPECTOR")), "intake@example.org");
         });
         var ids = jdbc.queryForList("SELECT event_id FROM event_outbox WHERE aggregate_id=? ORDER BY id", String.class, c.id());
         var connection = new CachingConnectionFactory(RABBIT.getHost(), RABBIT.getAmqpPort());
