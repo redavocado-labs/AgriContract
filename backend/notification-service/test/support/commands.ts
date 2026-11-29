@@ -21,6 +21,7 @@ import type {
   MutualTerminationProposedRequestedCommand,
   RemedyFinalizedRequestedCommand,
   NotificationRecipient,
+  PlotEvidenceRequestedCommand,
   UserKycResultRequestedCommand,
   UserLockChangedRequestedCommand,
 } from '../../src/application/commands';
@@ -1462,6 +1463,69 @@ export function verifierKeyCommand(): VerifierKeyAnchorRequestedCommand {
     eventId: VERIFIER_KEY_EVENT_ID,
     recipientEmail: VERIFIER_EMAIL,
     publicKeyFingerprint: VERIFIER_KEY_FINGERPRINT,
+  };
+}
+
+/*
+ * `notification.plot_evidence_requested`, as product-service is to write it
+ * (#142, D104): the Operator's REQUEST_EVIDENCE decision on a plot review
+ * opened for an overlap and a forest risk at once, to the seller.
+ */
+export const PLOT_SELLER_ID = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+export const PLOT_SELLER_EMAIL = 'seller@plot.test';
+export const PLOT_REGISTRY_ENTRY_ID = '2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a';
+export const PLOT_LABEL = 'Hộ Y Bluôn Êban, lô 3';
+export const PLOT_OPERATOR_NOTE =
+  'Lô này chồng khoảng 35% lên lô của một hộ khác ở Cư M’gar.';
+const PLOT_EVIDENCE_EVENT_ID = '3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b';
+
+export function plotEvidenceEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: PLOT_EVIDENCE_EVENT_ID,
+    eventType: 'notification.plot_evidence_requested',
+    eventVersion: 1,
+    occurredAt: '2026-11-29T03:00:00.250Z',
+    producer: 'product-service',
+    aggregateId: PLOT_REGISTRY_ENTRY_ID,
+    correlationId: '4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b8c',
+    causationId: null,
+    payload: plotEvidencePayload(),
+    ...overrides,
+  };
+}
+
+export function plotEvidencePayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    registryEntryId: PLOT_REGISTRY_ENTRY_ID,
+    householdLabel: PLOT_LABEL,
+    userId: PLOT_SELLER_ID,
+    recipientEmail: PLOT_SELLER_EMAIL,
+    reasons: ['OVERLAP', 'FOREST_RISK'],
+    operatorNote: PLOT_OPERATOR_NOTE,
+    requestedAt: '2026-11-29T03:00:00Z',
+    ...overrides,
+  };
+}
+
+export const plotEvidenceBody = (
+  overrides: Record<string, unknown> = {},
+): Buffer => Buffer.from(JSON.stringify(plotEvidenceEnvelope(overrides)));
+
+/** The command the parser is expected to produce from `plotEvidenceEnvelope()`. */
+export function plotEvidenceCommand(): PlotEvidenceRequestedCommand {
+  return {
+    eventId: PLOT_EVIDENCE_EVENT_ID,
+    registryEntryId: PLOT_REGISTRY_ENTRY_ID,
+    householdLabel: PLOT_LABEL,
+    userId: PLOT_SELLER_ID,
+    recipientEmail: PLOT_SELLER_EMAIL,
+    reasons: ['OVERLAP', 'FOREST_RISK'],
+    operatorNote: PLOT_OPERATOR_NOTE,
+    requestedAt: '2026-11-29T03:00:00Z',
   };
 }
 
