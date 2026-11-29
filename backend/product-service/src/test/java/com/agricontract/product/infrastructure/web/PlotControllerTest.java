@@ -10,6 +10,10 @@ import com.agricontract.product.application.usecase.AddPlotManuallyUseCase;
 import com.agricontract.product.application.usecase.ImportPlotsFromKmlUseCase;
 import com.agricontract.product.application.usecase.ListMyPlotsUseCase;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
+import com.agricontract.product.domain.model.PlotReview;
+import com.agricontract.product.domain.model.vo.PlotReviewDecisionType;
+import com.agricontract.product.domain.model.vo.PlotReviewFindings;
+import com.agricontract.product.domain.model.vo.PlotReviewId;
 import com.agricontract.product.domain.model.vo.ForestBaselineAssessment;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
@@ -250,7 +254,12 @@ class PlotControllerTest {
                 new RegistryEntryId("6c2f3d4e-5a6b-4c7d-9e8f-0a1b2c3d4e5f"), "seller-1", "Ho A",
                 PlotFixtures.point(), PlotSource.MANUAL_PIN, new BigDecimal("8.5"), Province.DAK_LAK,
                 Instant.parse("2026-10-24T03:00:00Z"));
-        return new PlotRegistryPage(List.of(PlotRegistryItem.from(polygon), PlotRegistryItem.from(point)),
+        // the polygon had a review the Operator asked evidence for; the point never had one
+        PlotReview review = PlotReview.open(new PlotReviewId("0d9c8b7a-6f5e-4d3c-8b2a-1f0e9d8c7b6a"),
+                polygon.getRegistryEntryId(), PlotReviewFindings.forestRisk(), Instant.parse("2026-10-25T05:00:00Z"));
+        review.decide(PlotReviewDecisionType.REQUEST_EVIDENCE, "Please upload the extract",
+                "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", Instant.parse("2026-10-26T05:00:00Z"));
+        return new PlotRegistryPage(List.of(PlotRegistryItem.from(polygon, review), PlotRegistryItem.from(point, null)),
                 0, 20, 2, 1);
     }
 
@@ -265,6 +274,10 @@ class PlotControllerTest {
                 .andExpect(jsonPath("$.content[0].geoRiskLevel").value("LOW_RISK"))
                 .andExpect(jsonPath("$.content[1].geoVerificationStatus").value("PENDING"))
                 .andExpect(jsonPath("$.content[1].areaHectares").value(nullValue()))
+                .andExpect(jsonPath("$.content[0].review.status").value("NEEDS_EVIDENCE"))
+                .andExpect(jsonPath("$.content[0].review.reasons[0]").value("FOREST_RISK"))
+                .andExpect(jsonPath("$.content[0].review.note").value("Please upload the extract"))
+                .andExpect(jsonPath("$.content[1].review").value(nullValue()))
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode page = objectMapper.readTree(body);

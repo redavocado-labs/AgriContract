@@ -31,4 +31,6 @@ public interface PlotReviewJpaRepository extends JpaRepository<PlotReviewJpaEnti
                                             Pageable pageable);
 
     long countByStatusIn(Collection<PlotReviewStatus> statuses);
+
+    List<PlotReviewJpaEntity> findByRegistryEntryIdIn(Collection<String> registryEntryIds);
 }

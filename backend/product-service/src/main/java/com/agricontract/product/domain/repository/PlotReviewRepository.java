@@ -8,6 +8,7 @@ import com.agricontract.product.domain.model.vo.RegistryEntryId;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface PlotReviewRepository {
@@ -44,4 +45,10 @@ public interface PlotReviewRepository {
      */
     void recordDecision(PlotReviewId reviewId, PlotReviewDecision decision, String idempotencyKey,
                         String requestFingerprint);
+
+    /**
+     * The latest review of each plot that ever had one (the open one if any, else the last opened); plots that never
+     * had a review are absent from the map.
+     */
+    Map<RegistryEntryId, PlotReview> findLatestFor(Collection<RegistryEntryId> registryEntryIds);
 }

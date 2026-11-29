@@ -14,11 +14,11 @@ import java.util.List;
 public class GetSellerListingsUseCaseImpl implements GetSellerListingsUseCase {
 
     private final ListingRepository listingRepository;
+    private final ListingViews listingViews;
 
     @Override
     public PagedResult<ListingResponse> execute(String sellerId, PageQuery page) {
-        List<ListingResponse> content = listingRepository.findBySellerId(sellerId, page)
-                .stream().map(ListingResponse::from).toList();
+        List<ListingResponse> content = listingViews.of(listingRepository.findBySellerId(sellerId, page));
         long total = listingRepository.countBySellerId(sellerId);
         return new PagedResult<>(content, total, (int) Math.ceil((double) total / page.size()));
     }

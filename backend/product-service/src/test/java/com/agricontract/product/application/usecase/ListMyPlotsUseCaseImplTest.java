@@ -7,6 +7,7 @@ import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
+import com.agricontract.product.domain.repository.PlotReviewRepository;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +22,8 @@ import static org.mockito.Mockito.*;
 class ListMyPlotsUseCaseImplTest {
 
     private final PlotRegistryRepository repository = mock(PlotRegistryRepository.class);
-    private final ListMyPlotsUseCaseImpl useCase = new ListMyPlotsUseCaseImpl(repository);
+    private final PlotReviewRepository reviewRepository = mock(PlotReviewRepository.class);
+    private final ListMyPlotsUseCaseImpl useCase = new ListMyPlotsUseCaseImpl(repository, reviewRepository);
 
     @Test
     void readsOnlyTheCallersEntries_andCountsPages() {

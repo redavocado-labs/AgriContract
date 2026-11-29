@@ -31,6 +31,7 @@ import java.util.Set;
 public class ListActiveListingsUseCaseImpl implements ListActiveListingsUseCase {
     private final ListingRepository listingRepository;
     private final SellerReputationPort sellerReputationPort;
+    private final ListingViews listingViews;
 
     @Override
     public ListingSearchResult execute(ListingSearchQuery query) {
@@ -42,9 +43,11 @@ public class ListActiveListingsUseCaseImpl implements ListActiveListingsUseCase 
         long total = listingRepository.countOpenForReservation();
         int totalPages = (int) Math.ceil((double) total / page.size());
 
+        List<ListingResponse> responses = listingViews.of(listings);
+
         if (query.viewer() == null) {
-            List<ListingSearchItem> items = listings.stream()
-                    .map(listing -> new ListingSearchItem(ListingResponse.from(listing), null)).toList();
+            List<ListingSearchItem> items = responses.stream()
+                    .map(response -> new ListingSearchItem(response, null)).toList();
             return new ListingSearchResult(new PagedResult<>(items, total, totalPages),
                     ReputationStatus.SIGN_IN_REQUIRED);
         }
@@ -55,9 +58,8 @@ public class ListActiveListingsUseCaseImpl implements ListActiveListingsUseCase 
                 ? new ReputationLookup(Map.of(), true)
                 : sellerReputationPort.lookup(sellerIds);
 
-        List<ListingSearchItem> items = listings.stream()
-                .map(listing -> new ListingSearchItem(ListingResponse.from(listing),
-                        lookup.bySeller().get(listing.getSellerId())))
+        List<ListingSearchItem> items = responses.stream()
+                .map(response -> new ListingSearchItem(response, lookup.bySeller().get(response.sellerId())))
                 .filter(item -> passes(item.sellerReputation(), query.minSellerScore()))
                 .toList();
         ReputationStatus status = lookup.complete() ? ReputationStatus.AVAILABLE : ReputationStatus.UNAVAILABLE;

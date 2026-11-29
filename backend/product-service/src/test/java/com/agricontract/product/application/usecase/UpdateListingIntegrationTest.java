@@ -25,6 +25,7 @@ import com.agricontract.product.infrastructure.persistence.mapper.ReservationMap
 import com.agricontract.product.infrastructure.persistence.repository.ListingEditKeyRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ListingRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ReservationRepositoryImpl;
 import com.agricontract.product.testsupport.GoodsFixtures;
 import com.agricontract.product.testsupport.PlotFixtures;
@@ -70,7 +71,7 @@ import static org.mockito.Mockito.when;
         PlotRegistryMapperImpl.class, SpringTransactionRunner.class, ClockConfig.class,
         UpdateListingUseCaseImpl.class, ListingPlotPicker.class, SellerTradingGate.class,
         ReserveListingQuantityUseCaseImpl.class, ReleaseListingReservationUseCaseImpl.class,
-        ReservationReleaser.class})
+        ReservationReleaser.class, ListingViews.class, PlotReviewRepositoryImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)
 class UpdateListingIntegrationTest {

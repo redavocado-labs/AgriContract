@@ -39,9 +39,12 @@ public record ListingResponse(
         String packagingDeclaration,
         String warehouseLocation,
         LocalDate estimatedAvailabilityDate,
-        String traceabilityEvidencePackageId
+        String traceabilityEvidencePackageId,
+        // D104: what the buyer sees of each plot; ordered by householdLabel, empty for legacy listings
+        List<ListingPlotSummary> plots
 ) {
-    public static ListingResponse from(Listing listing) {
+    /** {@code plots} come from ListingViews, which reads the registry's current labels for them. */
+    public static ListingResponse from(Listing listing, List<ListingPlotSummary> plots) {
         ListingGoods goods = listing.getGoods();
         return ListingResponse.builder()
                 .listingId(listing.getListingId().value())
@@ -68,6 +71,7 @@ public record ListingResponse(
                 .warehouseLocation(goods.warehouseLocation())
                 .estimatedAvailabilityDate(goods.estimatedAvailabilityDate())
                 .traceabilityEvidencePackageId(goods.traceabilityEvidencePackageId())
+                .plots(List.copyOf(plots))
                 .build();
     }
 }

@@ -42,6 +42,7 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
     private final ListingPlotPicker plotPicker;
     private final SellerTradingGate tradingGate;
     private final TransactionRunner transactionRunner;
+    private final ListingViews listingViews;
 
     @Override
     public ListingResponse execute(String sellerId, String listingId, String idempotencyKey,
@@ -95,7 +96,7 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
 
         Listing saved = listingRepository.saveEdit(listing);
         editKeyRepository.record(sellerId, idempotencyKey, new EditKey(id, fingerprint));
-        return ListingResponse.from(saved);
+        return listingViews.of(saved);
     }
 
     /**
@@ -109,7 +110,7 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
             return Optional.empty();
         }
         if (applied.get().listingId().equals(id) && applied.get().requestFingerprint().equals(fingerprint)) {
-            return Optional.of(ListingResponse.from(listing));
+            return Optional.of(listingViews.of(listing));
         }
         throw new IdempotencyKeyReusedException();
     }
