@@ -39,18 +39,20 @@ paths:
         still registered (400 NO_PLACEMARK_IMPORTED when none could be). Another seller's
         plot with the same label is unrelated. To change a plot, use updatePlot. A deleted
         plot (deletePlot) no longer holds its label.
-        D113 (29/11/2026): Idempotency-Key is stored with the first answer; a repeat with the
-        same key and the same body returns that answer again (same status and body), never a
-        PLOT_LABEL_EXISTS for the plot the first request created. The same key with another
-        body is 409 IDEMPOTENCY_KEY_REUSED.
+        D113: The first successful answer is stored with the Idempotency-Key. Replaying
+        the same request returns the original status and body, even if the plots changed
+        afterward. Failed requests do not reserve the key. Keys are scoped to the seller
+        and shared by registerPlot and updatePlot. Reusing a stored key with a different
+        request, operation or target plot returns 409 IDEMPOTENCY_KEY_REUSED.
+        The gateway accepts up to 5 MiB for KML registration and editing.
       x-owner: product-service
       x-auth: SELLER
       parameters:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
       responses:
-        "201": { description: Plot registry entry created (geo-risk PENDING) }
+        "201": { description: "Manual pin created, or at least one KML placemark created. KML results contain created and rejected entries. New plots start with geo-risk PENDING." }
         "400": { description: "Validation failure, or NO_PLACEMARK_IMPORTED: no placemark of the KML could be registered (reasons per placemark, PLOT_LABEL_EXISTS among them)" }
-        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another body (D113)" }
+        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another request (D113)" }
         "403": { description: Role/ownership denied }
         "503": { description: Dependency (user eligibility) unavailable }
     get:
@@ -94,7 +96,7 @@ paths:
         seller's plot answers 404, so its existence is not revealed.
         D113 (29/11/2026):
         - The household label is never changed here. A KML placemark name, or a label in the
-          JSON pin, that differs from the plot's label is 400 VALIDATION_ERROR (a file of
+          JSON pin, that differs from the plot's label is 400 VALIDATION_FAILED (a file of
           another household picked by mistake). To fix a mistyped label, delete the plot and
           register it again.
         - POLYGON to POINT and POINT to POLYGON are both allowed; every check runs again.
@@ -103,9 +105,11 @@ paths:
           equal too (D109 circle). Unchanged shape with another declaredProvince: only the
           province cross-check runs again; geo-risk and overlap results stay. Nothing changed:
           200 with the plot as it is, nothing written.
-        - A geo-risk result computed for the previous shape is discarded when it arrives.
-        - Idempotency-Key as in registerPlot: a repeat returns the first answer; the same key
-          with another body is 409 IDEMPOTENCY_KEY_REUSED.
+        - A geo-risk result for a different shape is discarded when it arrives. For a
+          POINT this includes a change to the declared area alone.
+        - Idempotency-Key follows the successful-response replay and shared seller key
+          rules of registerPlot.
+        The gateway accepts up to 5 MiB on this route.
         A deleted plot answers 404.
       x-owner: product-service
       x-auth: SELLER
@@ -119,10 +123,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlotRegistryItem' }
-        "400": { description: "Validation failure, a KML with more or fewer than one placemark, a placemark name or pin label other than the plot's household label (D113), or an invalid geometry" }
+        "400": { description: "VALIDATION_FAILED: a KML with more or fewer than one placemark, a placemark name or pin label other than the plot's household label (D113), or an invalid geometry" }
         "403": { description: Caller is not a SELLER }
         "404": { description: "PLOT_NOT_FOUND: no plot with this id belongs to the caller, or it was deleted" }
-        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another body (D113)" }
+        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another request (D113)" }
+        "413": { description: The request exceeds the gateway body limit of 5 MiB }
     delete:
       operationId: deletePlot
       summary: SELLER deletes one of their plots (D113)
@@ -171,6 +176,291 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/InspectorAssignment' } }
         "401": { description: No valid token }
         "403": { description: Caller is not an INSPECTOR }
+  /api/v1/inspections/level2-organisations:
+    get:
+      operationId: listLevel2Organisations
+      summary: Level 2 organisation allowlist (D115)
+      description: >-
+        Source inspection-service design §3.2 (D115, 30/11/2026). The only organisations a
+        contract can name as level2InspectorOrg. Any authenticated role (gateway group
+        /api/v1/inspections/**, the service checks the role). BUYER, SELLER and other roles get
+        ACTIVE organisations only, with requestEmail, certificateNumber, lookupSource and note
+        null. ADMIN gets every organisation with all fields, inactive ones included. Sorted by
+        name.
+      x-owner: inspection-service
+      x-auth: authenticated
+      responses:
+        "200":
+          description: The allowlist
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Level2Organisation' } }
+        "401": { description: No valid token }
+    post:
+      operationId: createLevel2Organisation
+      summary: ADMIN adds an organisation to the Level 2 allowlist (D115)
+      description: >-
+        ADMIN only (the service checks the role). The ADMIN has checked the accreditation once
+        on the named lookup source before adding it; that check is not repeated per contract.
+        Names are unique ignoring case and surrounding spaces. Active on creation.
+      x-owner: inspection-service
+      x-auth: ADMIN
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Level2OrganisationCreate' }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Level2Organisation' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an ADMIN }
+        "409": { description: "LEVEL2_ORG_EXISTS: an organisation with this name exists; IDEMPOTENCY_KEY_REUSED with another body" }
+  /api/v1/inspections/level2-organisations/{organisationId}:
+    patch:
+      operationId: updateLevel2Organisation
+      summary: ADMIN edits an allowlist organisation or stops/restarts using it (D115)
+      description: >-
+        ADMIN only. The name cannot change (signed contracts carry it). active = false: new
+        terms can no longer name it; contracts already signed keep it, and a Level 2 request for
+        such a contract still uses the stored requestEmail. active = true uses it again.
+      x-owner: inspection-service
+      x-auth: ADMIN
+      parameters:
+        - { name: organisationId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Level2OrganisationUpdate' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Level2Organisation' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an ADMIN }
+        "404": { description: "LEVEL2_ORG_NOT_FOUND" }
+  /api/v1/inspections/{contractId}/milestones/{milestoneId}/level2:
+    get:
+      operationId: getLevel2InspectionStatus
+      summary: Where the Level 2 inspection of a milestone stands (D114)
+      description: >-
+        The latest Level 2 commission of the milestone. BUYER or SELLER of that contract (the
+        ids stored from inspection.level2_requested), ARBITRATOR and OPERATOR; anyone else 403.
+        status: REQUESTED (sent to the organisation), CASE_ID_CONFIRMED (the organisation
+        acknowledged, the OPERATOR confirmed its case id), REPORT_UNDER_REVIEW (a report matched
+        to it waits for OPERATOR review), CONFIRMED (report confirmed). A rejected report puts it
+        back to the status it had before the report.
+      x-owner: inspection-service
+      x-auth: BUYER, SELLER, ARBITRATOR, OPERATOR
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: milestoneId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The commission status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Level2InspectionStatus' }
+        "403": { description: "Not a party of the contract, an ARBITRATOR or an OPERATOR" }
+        "404": { description: "LEVEL2_COMMISSION_NOT_FOUND: no Level 2 inspection for this milestone" }
+  /api/v1/admin/inspections/level2/commissions:
+    get:
+      operationId: listLevel2Commissions
+      summary: OPERATOR lists Level 2 commissions (D114)
+      description: Gateway group /api/v1/admin/inspections/** (OPERATOR only). Newest first. status filters.
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: status, in: query, required: false, schema: { enum: [REQUESTED, CASE_ID_CONFIRMED, REPORT_UNDER_REVIEW, CONFIRMED] } }
+      responses:
+        "200":
+          description: Commissions
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Level2Commission' } }
+        "403": { description: Caller is not an OPERATOR }
+  /api/v1/admin/inspections/level2/commissions/{commissionId}/case-id:
+    post:
+      operationId: confirmLevel2CommissionCaseId
+      summary: OPERATOR confirms the organisation's case id for a commission (§3.5)
+      description: >-
+        ConfirmCommissionCaseId. Only a REQUESTED commission; sets intake_case_id and
+        CASE_ID_CONFIRMED. emailNoticeId (optional) marks that acknowledgement handled. The
+        system's suggestion is never applied without this call.
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: commissionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Level2CaseIdConfirmation' }
+      responses:
+        "200":
+          description: The commission after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Level2Commission' }
+        "400": { description: Validation failure }
+        "404": { description: "LEVEL2_COMMISSION_NOT_FOUND or EMAIL_NOTICE_NOT_FOUND" }
+        "409": { description: "COMMISSION_STATE_CONFLICT: not REQUESTED; IDEMPOTENCY_KEY_REUSED" }
+  /api/v1/admin/inspections/level2/email-notices:
+    get:
+      operationId: listLevel2EmailNotices
+      summary: OPERATOR lists acknowledgement mails without attachment (file.email_notice, §3.5)
+      description: >-
+        Newest first. handled=false (default) lists the ones not yet used to confirm a case id.
+        suggestedCommissionId/suggestedCaseId are the best-effort parse: exactly one REQUESTED
+        commission whose organisation matches the sender domain, and a case id pattern found in
+        the subject or snippet. Suggestions only.
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: handled, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Notices
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Level2EmailNotice' } }
+        "403": { description: Caller is not an OPERATOR }
+  /api/v1/admin/inspections/level2/reports:
+    get:
+      operationId: listPendingLevel2Reports
+      summary: OPERATOR lists Level 2 reports waiting for review (§3.6)
+      description: >-
+        Reports with status PENDING_REVIEW, oldest first. commissionId is the automatic match
+        (same organisation, confirmed case id found in the subject or report) or null when none
+        matched.
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      responses:
+        "200":
+          description: Pending reports
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Level2PendingReport' } }
+        "403": { description: Caller is not an OPERATOR }
+  /api/v1/admin/inspections/level2/reports/{reportId}/review:
+    post:
+      operationId: reviewLevel2Report
+      summary: OPERATOR approves or rejects a pending Level 2 report (ReviewPendingExternalReport, §3.6)
+      description: >-
+        No file parameter: the report file cannot be replaced here. commissionId is required. If
+        the report was auto-matched, it must equal that match (409 COMMISSION_MISMATCH). The
+        commission's organisation must equal the contract's signed level2InspectorOrg, the
+        milestone must still be BUYER_RECEIVED or CONTESTED, and no other confirmed report may
+        exist for it (409 REPORT_STATE_CONFLICT / COMMISSION_STATE_CONFLICT, nothing changed).
+        APPROVE needs normalizedResult; the report becomes CONFIRMED with
+        confirmedByOperatorId from the token, reportHash is computed (§2.3) and
+        inspection.report_confirmed (tier LEVEL_2) is published. REJECT is terminal for this
+        report; the commission keeps waiting for a report.
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Level2ReportReview' }
+      responses:
+        "204": { description: Decision recorded }
+        "400": { description: "Validation failure, or APPROVE without normalizedResult" }
+        "404": { description: "REPORT_NOT_FOUND or LEVEL2_COMMISSION_NOT_FOUND" }
+        "409": { description: "REPORT_STATE_CONFLICT, COMMISSION_STATE_CONFLICT, COMMISSION_MISMATCH, IDEMPOTENCY_KEY_REUSED" }
+  /api/v1/admin/inspections/level2/commissions/{commissionId}/manual-report-files:
+    post:
+      operationId: uploadLevel2ManualReportFile
+      summary: OPERATOR uploads a Level 2 report received outside the intake mailbox (fallback, §3.6)
+      description: >-
+        OPERATOR_MANUAL fallback. Raw body (application/pdf, image/jpeg, image/png, at most 10 MiB)
+        streamed to file-service storeOnBehalfOf like uploadInspectionReportFile; reportFileHash is
+        computed when stored. The commission must be REQUESTED or CASE_ID_CONFIRMED.
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: commissionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+        - { name: Content-Length, in: header, required: true, schema: { type: integer, minimum: 1, maximum: 10485760 } }
+      requestBody:
+        required: true
+        content:
+          application/pdf: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+      responses:
+        "202":
+          description: Stored; the scan result follows on file.ready / file.failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoredFileAccepted' }
+        "400": { description: VALIDATION_ERROR }
+        "404": { description: LEVEL2_COMMISSION_NOT_FOUND }
+        "409": { description: COMMISSION_STATE_CONFLICT }
+        "413": { description: FILE_TOO_LARGE }
+        "503": { description: "file-service unavailable; nothing recorded, safe to retry with the same Idempotency-Key" }
+  /api/v1/admin/inspections/level2/commissions/{commissionId}/manual-reports:
+    post:
+      operationId: submitLevel2ManualReport
+      summary: OPERATOR confirms a manually uploaded Level 2 report (fallback, §3.6)
+      description: >-
+        The file must have been uploaded with uploadLevel2ManualReportFile for this commission and
+        be READY. The organisation comes from the commission (never typed). The report is
+        CONFIRMED at once (ingestion_source OPERATOR_MANUAL), with the same guards and outputs as
+        reviewLevel2Report APPROVE.
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: commissionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Level2ManualReport' }
+      responses:
+        "201": { description: Report confirmed }
+        "400": { description: "Validation failure, or REPORT_FILE_NOT_UPLOADED: the file was not uploaded for this commission or is not READY" }
+        "404": { description: LEVEL2_COMMISSION_NOT_FOUND }
+        "409": { description: "REPORT_STATE_CONFLICT, COMMISSION_STATE_CONFLICT, IDEMPOTENCY_KEY_REUSED" }
+  /internal/v1/inspections/level2-organisations/active:
+    get:
+      operationId: getActiveLevel2Organisation
+      summary: contract-service checks that a level2InspectorOrg is an active allowlist name (D115)
+      description: >-
+        X-Internal-Secret. Called when terms are proposed and at sign. Match ignores case and
+        surrounding spaces; the response carries the stored name, which contract-service saves.
+      x-owner: inspection-service
+      x-auth: internal
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Active organisation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organisationId, name]
+                additionalProperties: false
+                properties:
+                  organisationId: { type: string, format: uuid }
+                  name: { type: string }
+        "401": { description: Missing or wrong X-Internal-Secret }
+        "404": { description: "LEVEL2_ORG_NOT_ALLOWED: no active organisation with this name" }
   /api/v1/plots/{registryEntryId}/cadastral-extract:
     post:
       operationId: uploadCadastralExtract
@@ -407,6 +697,8 @@ paths:
         but this successful command initializes quantityAvailable from offeredQuantity in the same
         transaction. The request never accepts quantityAvailable; the service validates the quality
         variant and does not reopen seller-close/PAUSED rows as a side effect of reservation release.
+        Newly selecting a deleted plot returns the same error as an unknown plot ID.
+        An existing copy kept on the listing remains readable and can be retained.
       x-owner: product-service
       x-auth: SELLER
       parameters:
@@ -424,7 +716,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ListingResponse' }
         "400": { description: Validation or commodity/quality mismatch }
-        "403": { description: Not the listing seller }
+        "403": { description: "Not the listing seller, or PLOT_NOT_OWNED for a newly selected plot that is unknown, deleted or belongs to another seller" }
         "409": { description: Listing state/version conflict }
 
   /internal/v1/listing-reservations:
@@ -842,6 +1134,118 @@ paths:
 
 components:
   schemas:
+    Level2Organisation:
+      type: object
+      additionalProperties: false
+      required: [organisationId, name, active, requestEmail, certificateNumber, lookupSource, note, addedAt]
+      properties:
+        organisationId: { type: string, format: uuid }
+        name: { type: string, minLength: 1 }
+        active: { type: boolean }
+        requestEmail: { type: ['string', 'null'], format: email, description: ADMIN only; null for other roles. }
+        certificateNumber: { type: ['string', 'null'], description: ADMIN only. }
+        lookupSource: { type: ['string', 'null'], enum: [BOA_VIAS, IAF_CERTSEARCH, ILAC, null], description: "ADMIN only. Where the accreditation was checked: boa.gov.vn, iafcertsearch.org, ilac.org/signatory-search." }
+        note: { type: ['string', 'null'] }
+        addedAt: { type: string, format: date-time }
+    Level2OrganisationCreate:
+      type: object
+      additionalProperties: false
+      required: [name, requestEmail, certificateNumber, lookupSource]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        requestEmail: { type: string, format: email }
+        certificateNumber: { type: string, minLength: 1, maxLength: 100 }
+        lookupSource: { enum: [BOA_VIAS, IAF_CERTSEARCH, ILAC] }
+        note: { type: string, maxLength: 1000 }
+    Level2OrganisationUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        requestEmail: { type: string, format: email }
+        certificateNumber: { type: string, minLength: 1, maxLength: 100 }
+        lookupSource: { enum: [BOA_VIAS, IAF_CERTSEARCH, ILAC] }
+        note: { type: ['string', 'null'], maxLength: 1000 }
+        active: { type: boolean }
+    Level2CommissionStatus: { enum: [REQUESTED, CASE_ID_CONFIRMED, REPORT_UNDER_REVIEW, CONFIRMED] }
+    Level2InspectionStatus:
+      type: object
+      additionalProperties: false
+      required: [commissionId, org, status, requestedAt, reportDueAt, caseId, confirmedAt]
+      properties:
+        commissionId: { type: string, format: uuid }
+        org: { type: string }
+        status: { $ref: '#/components/schemas/Level2CommissionStatus' }
+        requestedAt: { type: string, format: date-time }
+        reportDueAt: { type: string, format: date-time, description: "requestedAt + level2BufferWindowDays (10 Vietnam business days)." }
+        caseId: { type: ['string', 'null'] }
+        confirmedAt: { type: ['string', 'null'], format: date-time }
+    Level2Commission:
+      type: object
+      additionalProperties: false
+      required: [commissionId, contractId, milestoneId, org, status, requestedAt, reportDueAt, caseId]
+      properties:
+        commissionId: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        milestoneId: { type: string, format: uuid }
+        org: { type: string }
+        status: { $ref: '#/components/schemas/Level2CommissionStatus' }
+        requestedAt: { type: string, format: date-time }
+        reportDueAt: { type: string, format: date-time }
+        caseId: { type: ['string', 'null'] }
+    Level2CaseIdConfirmation:
+      type: object
+      additionalProperties: false
+      required: [caseId]
+      properties:
+        caseId: { type: string, minLength: 1, maxLength: 100 }
+        emailNoticeId: { type: string, format: uuid }
+    Level2EmailNotice:
+      type: object
+      additionalProperties: false
+      required: [emailNoticeId, senderDomain, spfDkimResult, subject, snippet, receivedAt, suggestedCommissionId, suggestedCaseId, handled]
+      properties:
+        emailNoticeId: { type: string, format: uuid }
+        senderDomain: { type: string }
+        spfDkimResult: { enum: [PASS, FAIL, NONE] }
+        subject: { type: string }
+        snippet: { type: string }
+        receivedAt: { type: string, format: date-time }
+        suggestedCommissionId: { type: ['string', 'null'], format: uuid }
+        suggestedCaseId: { type: ['string', 'null'] }
+        handled: { type: boolean }
+    Level2PendingReport:
+      type: object
+      additionalProperties: false
+      required: [reportId, fileId, reportFileHash, receivedAt, senderDomain, spfDkimResult, subject, commissionId, contractId, milestoneId]
+      properties:
+        reportId: { type: string, format: uuid }
+        fileId: { type: string, format: uuid }
+        reportFileHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+        receivedAt: { type: string, format: date-time }
+        senderDomain: { type: string }
+        spfDkimResult: { enum: [PASS, FAIL, NONE] }
+        subject: { type: string }
+        commissionId: { type: ['string', 'null'], format: uuid, description: "Automatic match; when set, review must use it." }
+        contractId: { type: ['string', 'null'], format: uuid }
+        milestoneId: { type: ['string', 'null'], format: uuid }
+    Level2ReportReview:
+      type: object
+      additionalProperties: false
+      required: [decision, commissionId]
+      properties:
+        decision: { enum: [APPROVE, REJECT] }
+        commissionId: { type: string, format: uuid }
+        normalizedResult: { $ref: '#/components/schemas/InspectionSettlementResultV1' }
+        externalVerificationStatus: { enum: [VERIFIED, NOT_VERIFIED, NOT_AVAILABLE], description: "Optional: the OPERATOR checked the report on the organisation's own public verification service, if it has one." }
+    Level2ManualReport:
+      type: object
+      additionalProperties: false
+      required: [fileId, normalizedResult]
+      properties:
+        fileId: { type: string, format: uuid }
+        normalizedResult: { $ref: '#/components/schemas/InspectionSettlementResultV1' }
+        externalVerificationStatus: { enum: [VERIFIED, NOT_VERIFIED, NOT_AVAILABLE] }
     AnalyticsMoney:
       type: string
       pattern: '^-?[0-9]+\.[0-9]{2}$'
@@ -954,7 +1358,7 @@ components:
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED], description: UC10; CADASTRAL_BACKED once an extract passed the scan. }
         cadastralExtractStatus: { type: ['string', 'null'], enum: [PENDING_SCAN, ACCEPTED, REJECTED, null], description: "UC10, status of the latest extract upload; null when none. REJECTED shows MSG23." }
         fieldPhotoVerifiedAt: { type: ['string', 'null'], format: date-time, description: "UC11, when an in-plot field photo passed the scan; null when none." }
-        review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review opened on the plot's current shape (D113: a review keeps the geometry hash it was opened on, which cannot change while it is open); null when the current shape never had one. After a shape change the earlier decision is no longer shown here; it stays in the review history." }
+        review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review opened on the plot's current shape (D113: a review keeps the geometry hash it was opened on, plus the declared area for a POINT, neither of which can change while it is open; a POINT matches on both, a POLYGON on the hash); null when the current shape never had one. After a shape change the earlier decision is no longer shown here; it stays in the review history." }
         provinceMismatch: { type: boolean, description: "Province cross-check (design 2.2.2, D107): true when the plot's coordinates touch no part of declaredProvince. False also when no boundary data could answer. A warning for the seller, never a block." }
     PlotReviewStatus: { enum: [OPEN, NEEDS_EVIDENCE, ACCEPTED, RISK_CONFIRMED] }
     InspectorAssignment:
@@ -1078,7 +1482,7 @@ components:
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
         geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
         fieldPhotoVerified: { type: boolean }
-        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "Of the latest review opened on the shape this listing copied (D113: same geometry hash), so a decision is never shown next to a shape the Operator did not see. UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when that shape never had a review." }
+        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "Of the latest review opened on the shape this listing copied (D113: same geometry hash, and same declared area for a POINT), so a decision is never shown next to a shape the Operator did not see. UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when that shape never had a review." }
     PlotRegistryPage:
       type: object
       additionalProperties: false

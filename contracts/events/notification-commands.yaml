@@ -353,15 +353,29 @@ $defs:
           producer: {const: inspection-service}
           payload:
             type: object
-            required: [commissionId, contractId, recipients, org, intakeAddress]
+            required: [commissionId, contractId, milestoneId, recipients, org, intakeAddress, requestedAt, reportDueAt, contractContext]
             additionalProperties: false
             properties:
               commissionId: {$ref: "#/$defs/uuid"}
               contractId: {$ref: "#/$defs/uuid"}
-              recipients: {$ref: "#/$defs/recipients"}
-              org: {type: string}
+              milestoneId: {$ref: "#/$defs/uuid"}
+              recipients:
+                allOf:
+                  - {$ref: "#/$defs/recipients"}
+                  - {minItems: 3, maxItems: 3}
+                description: "D114/D115: exactly three. One INSPECTOR with userId null (the organisation; email = requestEmail from the allowlist), one BUYER and one SELLER with their userId."
+              org: {type: string, minLength: 1}
               intakeAddress: {type: string, format: email}
-              contractContext: {type: object}
+              requestedAt: {type: string, format: date-time}
+              reportDueAt: {type: string, format: date-time, description: "requestedAt + level2BufferWindowDays (10 Vietnam business days)."}
+              contractContext:
+                type: object
+                required: [commodity, issueType, contestedByRole]
+                additionalProperties: false
+                properties:
+                  commodity: {enum: [COFFEE]}
+                  issueType: {enum: [QUANTITY, QUALITY]}
+                  contestedByRole: {enum: [BUYER, SELLER]}
   auditDigestRequested:
     x-publisher: audit-service
     x-consumers: [notification-service]
