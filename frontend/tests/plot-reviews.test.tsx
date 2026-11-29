@@ -191,7 +191,8 @@ describe("frozen UC12 contract", () => {
   it("reads every field the contract requires, with the same enums", async () => {
     const { plotReviewItemSchema, plotReviewStatuses, plotReviewReasons, plotReviewDecisions } =
       await import("@/features/plots/api/plot-reviews")
-    expect(Object.keys(plotReviewItemSchema.shape).sort()).toEqual([...schemas.PlotReviewItem.required!].sort())
+    // PlotReviewItem is allOf PlotReviewItemFields (#757), whose required list is the item's
+    expect(Object.keys(plotReviewItemSchema.shape).sort()).toEqual([...schemas.PlotReviewItemFields.required!].sort())
     expect([...plotReviewStatuses]).toEqual(schemas.PlotReviewStatus.enum)
     expect([...plotReviewReasons]).toEqual(schemas.PlotReviewReason.enum)
     const decision = (api as unknown as { paths: Record<string, { post: { requestBody: { content: {

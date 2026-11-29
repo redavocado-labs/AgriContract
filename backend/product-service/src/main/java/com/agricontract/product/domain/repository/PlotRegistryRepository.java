@@ -3,7 +3,6 @@ package com.agricontract.product.domain.repository;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
-import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 
 import java.time.Instant;
@@ -56,14 +55,6 @@ public interface PlotRegistryRepository {
      */
     boolean recordGeoCheck(GeoRiskCheck check);
 
-    /**
-     * Stores a province cross-check result and its audit record together. Conditional on the entry still having the
-     * geometry and declared province that were compared, so a result overtaken by a concurrent re-import is dropped
-     * and leaves no audit record.
-     *
-     * @return whether the result was applied
-     */
-    boolean recordProvinceCheck(ProvinceCheck check);
 
     /**
      * Other sellers' plots of any type that may overlap {@code geometry} (UC12): those touching its extent grown by the

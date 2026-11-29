@@ -31,7 +31,7 @@ CREATE TABLE plot_review_reason
 
     PRIMARY KEY (review_id, reason),
     CONSTRAINT fk_plot_review_reason_review FOREIGN KEY (review_id) REFERENCES plot_review (review_id),
-    CONSTRAINT chk_plot_review_reason CHECK (reason IN ('OVERLAP', 'DUPLICATE', 'FOREST_RISK'))
+    CONSTRAINT chk_plot_review_reason CHECK (reason IN ('OVERLAP', 'DUPLICATE', 'FOREST_RISK', 'PROVINCE_MISMATCH'))
 );
 
 -- The other seller's plot behind an OVERLAP/DUPLICATE reason: intersection area as a share of the smaller plot

@@ -43,9 +43,6 @@ plot:
     dataset-version: ${PLOT_FOREST_BASELINE_DATASET_VERSION:natural-forests-2020-v1}
     check-ms: ${PLOT_FOREST_BASELINE_CHECK_MS:60000}
     batch-size: ${PLOT_FOREST_BASELINE_BATCH_SIZE:200}
-  province-boundary:
-    # rows of province_boundary (V12) used by the origin province cross-check; loaded by an operator
-    dataset-version: ${PLOT_PROVINCE_BOUNDARY_DATASET_VERSION:free-gis-data-34-2025-07}
   review:
     # UC12 cross-seller overlap (design §2.3c, D104; WCF Active DRA Cocoa §5.2.5, Fairtrade Plot Insights):
     # intersection / smaller plot below this share is GPS noise; a POINT plot is a circle of its declared area (D109)
