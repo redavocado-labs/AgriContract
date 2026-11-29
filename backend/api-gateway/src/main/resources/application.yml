@@ -130,7 +130,7 @@ spring:
           uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
           order: 1
           predicates:
-            - Path=/api/v1/products/**, /api/v1/listings/**, /api/v1/categories/**, /api/v1/plots/**, /api/v1/admin/categories/**, /api/v1/admin/products/**
+            - Path=/api/v1/products/**, /api/v1/listings/**, /api/v1/categories/**, /api/v1/plots/**, /api/v1/admin/categories/**, /api/v1/admin/products/**, /api/v1/admin/plot-reviews/**
         - id: contract-service
           uri: ${CONTRACT_SERVICE_URL:http://localhost:8083}
           order: 1

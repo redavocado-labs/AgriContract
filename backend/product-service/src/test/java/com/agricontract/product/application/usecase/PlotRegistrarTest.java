@@ -4,6 +4,8 @@ import com.agricontract.product.application.dto.RegisteredPlot;
 import com.agricontract.product.common.exception.DuplicatePlotHouseholdException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
+import com.agricontract.product.domain.model.vo.PlotReviewFindings;
+import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.ProvinceAssessment;
@@ -12,6 +14,8 @@ import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.model.vo.VerificationLevel;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.ProvinceBoundaryRepository;
+import com.agricontract.product.domain.service.PlotOverlapDetector;
+import com.agricontract.product.domain.service.PlotGeometries;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,11 +29,15 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,12 +47,14 @@ class PlotRegistrarTest {
 
     @Mock private PlotRegistryRepository plotRegistryRepository;
     @Mock private ProvinceBoundaryRepository provinceBoundaryRepository;
+    @Mock private PlotReviewRaiser reviewRaiser;
 
     private PlotRegistrar registrar;
 
     @BeforeEach
     void setUp() {
-        registrar = new PlotRegistrar(plotRegistryRepository, provinceBoundaryRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+        registrar = new PlotRegistrar(plotRegistryRepository, provinceBoundaryRepository,
+                new PlotOverlapDetector(10, 10), reviewRaiser, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static PlotRegistryEntry existing() {
@@ -214,5 +224,65 @@ class PlotRegistrarTest {
         assertThat(check.getValue().registryEntryId().value()).isEqualTo("plot-1");
         assertThat(check.getValue().mismatch()).isFalse();
         assertThat(flagged.isProvinceMismatch()).isFalse();
+    }
+
+    private static PlotRegistryEntry othersPin(String id, double lng, double lat) {
+        return PlotRegistryEntry.register(new RegistryEntryId(id), "seller-2", "Ho " + id,
+                PlotGeometries.point(lng, lat, new BigDecimal("1.5")), PlotSource.MANUAL_PIN, null, Province.DAK_LAK,
+                NOW);
+    }
+
+    @Test
+    void newPlotOnAnotherSellersPin_opensAnOverlapReview_withoutBlockingTheRegistration() {
+        newHousehold();
+        // the fixture pin, 0.000010 deg of latitude away: about 1 m
+        when(plotRegistryRepository.findOtherSellersNear(eq("seller-1"), any(), eq(10d)))
+                .thenReturn(List.of(othersPin("plot-9", 108.050123, 12.666799)));
+
+        RegisteredPlot result = registrar.register("seller-1", "Ho A", PlotFixtures.point(), PlotSource.MANUAL_PIN,
+                null, Province.DAK_LAK);
+
+        assertThat(result.created()).isTrue();
+        ArgumentCaptor<PlotReviewFindings> findings = ArgumentCaptor.forClass(PlotReviewFindings.class);
+        verify(reviewRaiser).raise(eq(new RegistryEntryId(result.plot().registryEntryId())), findings.capture());
+        assertThat(findings.getValue().reasons()).containsExactly(PlotReviewReason.OVERLAP);
+        assertThat(findings.getValue().overlaps()).singleElement()
+                .satisfies(o -> assertThat(o.otherRegistryEntryId().value()).isEqualTo("plot-9"));
+    }
+
+    @Test
+    void replayOfTheSameShape_isNotComparedAgain() {
+        when(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Hộ Lê Văn A"))
+                .thenReturn(Optional.of(existing()));
+        when(plotRegistryRepository.update(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        registrar.register("seller-1", "Hộ Lê Văn A", PlotFixtures.point(), PlotSource.KML_IMPORT, null,
+                Province.DAK_LAK);
+
+        verify(plotRegistryRepository, never()).findOtherSellersNear(any(), any(), anyDouble());
+        verifyNoInteractions(reviewRaiser);
+    }
+
+    @Test
+    void reimportWithANewShape_isComparedAgain() {
+        when(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Hộ Lê Văn A"))
+                .thenReturn(Optional.of(existing()));
+        when(plotRegistryRepository.update(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        registrar.register("seller-1", "Hộ Lê Văn A", PlotGeometries.point(108.06, 12.67, new BigDecimal("1.5")),
+                PlotSource.KML_IMPORT, null, Province.DAK_LAK);
+
+        verify(plotRegistryRepository).findOtherSellersNear(eq("seller-1"), any(), eq(10d));
+    }
+
+    @Test
+    void failingOverlapCheck_doesNotFailTheRegistration() {
+        newHousehold();
+        when(plotRegistryRepository.findOtherSellersNear(any(), any(), anyDouble()))
+                .thenThrow(new IllegalStateException("spatial query failed"));
+
+        assertThat(registrar.register("seller-1", "Ho A", PlotFixtures.point(), PlotSource.MANUAL_PIN, null,
+                Province.DAK_LAK).created()).isTrue();
+        verifyNoInteractions(reviewRaiser);
     }
 }

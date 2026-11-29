@@ -6,6 +6,7 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.LinearRing;
+import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.locationtech.jts.io.ParseException;
@@ -19,8 +20,12 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Builds a {@link PlotGeometry} or throws {@link IllegalArgumentException} with a reason the seller can act on.
@@ -92,6 +97,97 @@ public final class PlotGeometries {
     public static String canonicalWkt(String wkt) {
         try {
             return new WKTWriter(2).write(new WKTReader(FACTORY).read(wkt).norm());
+        } catch (ParseException e) {
+            throw new IllegalStateException("Stored plot geometry is not valid WKT", e);
+        }
+    }
+
+    /**
+     * Intersection area of two POLYGON plots as a share of the smaller one, in percent (UC12, D104). Computed on the
+     * planar long-lat geometry: both plots lie in the same small area, so the degree-to-metre scale cancels out of the
+     * ratio.
+     */
+    public static double overlapPercent(PlotGeometry a, PlotGeometry b) {
+        requireType(a, GeometryType.POLYGON);
+        requireType(b, GeometryType.POLYGON);
+        Geometry first = read(a.wkt());
+        Geometry second = read(b.wkt());
+        double smaller = Math.min(first.getArea(), second.getArea());
+        if (smaller <= 0) {
+            return 0;
+        }
+        return Math.min(100d, first.intersection(second).getArea() / smaller * 100d);
+    }
+
+    /** Great-circle distance between two POINT plots, in metres (haversine on the same sphere as the areas). */
+    public static double distanceMeters(PlotGeometry a, PlotGeometry b) {
+        requireType(a, GeometryType.POINT);
+        requireType(b, GeometryType.POINT);
+        Coordinate p = read(a.wkt()).getCoordinate();
+        Coordinate q = read(b.wkt()).getCoordinate();
+        double dLat = Math.toRadians(q.y - p.y);
+        double dLng = Math.toRadians(q.x - p.x);
+        double h = Math.pow(Math.sin(dLat / 2), 2)
+                + Math.cos(Math.toRadians(p.y)) * Math.cos(Math.toRadians(q.y)) * Math.pow(Math.sin(dLng / 2), 2);
+        return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1d, Math.sqrt(h)));
+    }
+
+    /** Long-lat WKT square around a POINT plot that contains every point within {@code meters} of it. */
+    public static String envelopeWkt(PlotGeometry point, double meters) {
+        requireType(point, GeometryType.POINT);
+        Coordinate c = read(point.wkt()).getCoordinate();
+        double dLat = Math.toDegrees(meters / EARTH_RADIUS_M);
+        double dLng = dLat / Math.max(Math.cos(Math.toRadians(c.y)), 0.01);
+        double minX = c.x - dLng;
+        double maxX = c.x + dLng;
+        double minY = c.y - dLat;
+        double maxY = c.y + dLat;
+        return String.format(Locale.ROOT, "POLYGON((%.7f %.7f, %.7f %.7f, %.7f %.7f, %.7f %.7f, %.7f %.7f))",
+                minX, minY, maxX, minY, maxX, maxY, minX, maxY, minX, minY);
+    }
+
+    /** RFC 7946 GeoJSON geometry of a stored plot, longitude-latitude order. */
+    public static Map<String, Object> toGeoJson(PlotGeometry geometry) {
+        Geometry g = read(geometry.wkt());
+        Map<String, Object> json = new LinkedHashMap<>();
+        if (g instanceof Point point) {
+            json.put("type", "Point");
+            json.put("coordinates", position(point.getCoordinate()));
+        } else if (g instanceof Polygon polygon) {
+            List<List<List<Double>>> rings = new ArrayList<>();
+            rings.add(ring(polygon.getExteriorRing().getCoordinates()));
+            for (int i = 0; i < polygon.getNumInteriorRing(); i++) {
+                rings.add(ring(polygon.getInteriorRingN(i).getCoordinates()));
+            }
+            json.put("type", "Polygon");
+            json.put("coordinates", rings);
+        } else {
+            throw new IllegalStateException("Unsupported plot geometry " + g.getGeometryType());
+        }
+        return json;
+    }
+
+    private static List<List<Double>> ring(Coordinate[] coordinates) {
+        List<List<Double>> ring = new ArrayList<>();
+        for (Coordinate c : coordinates) {
+            ring.add(position(c));
+        }
+        return ring;
+    }
+
+    private static List<Double> position(Coordinate c) {
+        return List.of(c.x, c.y);
+    }
+
+    private static void requireType(PlotGeometry geometry, GeometryType type) {
+        if (geometry.type() != type) {
+            throw new IllegalArgumentException("Expected a " + type + " plot, got " + geometry.type());
+        }
+    }
+
+    private static Geometry read(String wkt) {
+        try {
+            return new WKTReader(FACTORY).read(wkt);
         } catch (ParseException e) {
             throw new IllegalStateException("Stored plot geometry is not valid WKT", e);
         }

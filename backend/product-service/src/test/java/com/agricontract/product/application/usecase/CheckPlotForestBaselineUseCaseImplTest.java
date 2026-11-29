@@ -4,6 +4,7 @@ import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.*;
 import com.agricontract.product.domain.repository.ForestBaselineRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
+import com.agricontract.product.testsupport.InlineTransactionRunner;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,12 +26,13 @@ class CheckPlotForestBaselineUseCaseImplTest {
 
     private final PlotRegistryRepository plotRegistryRepository = mock(PlotRegistryRepository.class);
     private final ForestBaselineRepository forestBaselineRepository = mock(ForestBaselineRepository.class);
+    private final PlotReviewRaiser reviewRaiser = mock(PlotReviewRaiser.class);
     private CheckPlotForestBaselineUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new CheckPlotForestBaselineUseCaseImpl(plotRegistryRepository, forestBaselineRepository,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                reviewRaiser, new InlineTransactionRunner(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static PlotRegistryEntry pending(String id) {
@@ -95,5 +97,51 @@ class CheckPlotForestBaselineUseCaseImplTest {
 
         assertThat(useCase.checkPending(50)).isEqualTo(1);
         verify(plotRegistryRepository, times(1)).recordGeoCheck(any());
+    }
+
+    private void assessedAs(ForestClass forestClass) {
+        when(plotRegistryRepository.findPendingGeoCheck(50)).thenReturn(List.of(pending("plot-1")));
+        when(forestBaselineRepository.assess(any())).thenReturn(Optional.of(new ForestBaselineAssessment(
+                "nf-2020-v1", forestClass == null ? List.of() : List.of(new ForestOverlap("area-7", forestClass)))));
+    }
+
+    @Test
+    void highRiskResult_opensAForestRiskReview() {
+        assessedAs(ForestClass.NATURAL_FOREST);
+        when(plotRegistryRepository.recordGeoCheck(any())).thenReturn(true);
+
+        useCase.checkPending(50);
+
+        verify(reviewRaiser).raise(new RegistryEntryId("plot-1"), PlotReviewFindings.forestRisk());
+    }
+
+    @Test
+    void inconclusiveResult_opensAForestRiskReview() {
+        assessedAs(ForestClass.AMBIGUOUS);
+        when(plotRegistryRepository.recordGeoCheck(any())).thenReturn(true);
+
+        useCase.checkPending(50);
+
+        verify(reviewRaiser).raise(new RegistryEntryId("plot-1"), PlotReviewFindings.forestRisk());
+    }
+
+    @Test
+    void lowRiskResult_opensNoReview() {
+        assessedAs(null);
+        when(plotRegistryRepository.recordGeoCheck(any())).thenReturn(true);
+
+        useCase.checkPending(50);
+
+        verifyNoInteractions(reviewRaiser);
+    }
+
+    @Test
+    void droppedResult_opensNoReview() {
+        assessedAs(ForestClass.NATURAL_FOREST);
+        when(plotRegistryRepository.recordGeoCheck(any())).thenReturn(false);
+
+        useCase.checkPending(50);
+
+        verifyNoInteractions(reviewRaiser);
     }
 }
