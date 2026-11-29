@@ -55,6 +55,13 @@ public class SecurityConfiguration {
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/reputation/*/public-summary").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/reputation/actions/propose").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/reputation/actions/*/approve",
+                                "/api/v1/admin/reputation/actions/*/reject").hasRole("ARBITRATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/reputation/actions",
+                                "/api/v1/admin/reputation/locks",
+                                "/api/v1/admin/reputation/elevated-risk-pairs")
+                                .hasAnyRole("OPERATOR", "ARBITRATOR")
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, exception) -> {
                     response.setStatus(401); response.setContentType("application/json");

@@ -29,6 +29,11 @@ service:
 server:
   port: ${SERVER_PORT:8088}
 reputation:
+  elevated-risk-review-months: ${REPUTATION_ELEVATED_RISK_REVIEW_MONTHS:6}
+  pair-risk-expiry:
+    enabled: ${REPUTATION_PAIR_RISK_EXPIRY_ENABLED:true}
+    interval: ${REPUTATION_PAIR_RISK_EXPIRY_INTERVAL:PT1M}
+    batch-size: ${REPUTATION_PAIR_RISK_EXPIRY_BATCH_SIZE:100}
   lock-expiry:
     enabled: ${REPUTATION_LOCK_EXPIRY_ENABLED:true}
     interval: ${REPUTATION_LOCK_EXPIRY_INTERVAL:PT1M}

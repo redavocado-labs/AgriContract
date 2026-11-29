@@ -385,11 +385,10 @@ class ReputationMySqlTest {
         }
         assertThat(runtime.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class)).isZero();
     }
-    @Test void runtimeCannotWriteOverridesOrAccessMigrationHistory() {
-        for (String sql : List.of("INSERT INTO lock_override_event (event_id) VALUES ('x')", "SELECT * FROM flyway_schema_history")) {
-            assertPermissionDenied(sql);
-        }
-        assertThat(ADMIN.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1", Integer.class)).isEqualTo(5);
+    @Test void runtimeCannotAccessMigrationHistory() {
+        assertPermissionDenied("SELECT * FROM flyway_schema_history");
+        assertThat(ADMIN.queryForList("SELECT success FROM flyway_schema_history", Boolean.class))
+                .isNotEmpty().containsOnly(true);
         assertThat(runtime.queryForObject("SELECT CURRENT_USER()", String.class)).isEqualTo("reputation_runtime@%");
     }
     @Test void runtimeCanInsertLockButCannotChangeTheLedger() {

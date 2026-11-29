@@ -28,7 +28,7 @@ The database boundary is enforced by privileges, not an ORM annotation. Provisio
 
 1. As a deployment DBA, create `reputation_db` and a **dedicated migration account** scoped to this database. Supply passwords through secret tooling. The migration account needs schema DDL and schema-history DML; never grant it access to another service database.
 2. Run the versioned scripts with Flyway using that account (locations: this service's `src/main/resources/db/migration`). This bootstrap step precedes runtime grants because MySQL table grants require the tables to exist.
-3. Create a **fresh** `reputation_runtime` account with no global/schema privileges or inherited roles. Apply [ops/grants.sql](ops/grants.sql) as the provisioning administrator. It grants SELECT/INSERT on facts, lock entries and receipts, SELECT on overrides, and the specific projection/outbox permissions listed in the script. Adapt the account host to deployment policy; the checked-in script uses `%` and requires network isolation.
+3. Create a **fresh** `reputation_runtime` account with no global/schema privileges or inherited roles. Apply [ops/grants.sql](ops/grants.sql) as the provisioning administrator. It grants SELECT/INSERT on facts, lock entries, overrides and receipts, and the specific projection/outbox permissions listed in the script. Adapt the account host to deployment policy; the checked-in script uses `%` and requires network isolation.
 4. Verify `SHOW GRANTS FOR 'reputation_runtime'@'%'`; do not reuse a broadly privileged existing account. Start the application with separate runtime and migration credentials. Spring Flyway validates/migrates with its own account; JDBC uses the runtime account. Do not expose the database directly to clients.
 
 No real credentials are included. The integration suite provisions these accounts against disposable MySQL, executes the actual grants script, checks MySQL permission-denied error codes for UPDATE/DELETE/TRUNCATE/ALTER/DROP on protected facts and override INSERT, and verifies the runtime account cannot read Flyway history. A privileged administrator can still alter data; that is outside the runtime-account protection boundary.
@@ -175,3 +175,48 @@ for revision races, durable replay, rollback, both creation/timeout lock orders,
 semantics, actual runtime grants and DB UTC time. A real RabbitMQ 3.13.7 test exercises unroutable retry and
 resend identity. Some lifecycle tests use controlled privileged fixture writers for transitions; production
 remedy tests additionally exercise the actual #144 writer and do not relax the ledger grants.
+
+## Issue #269 governance actions (D116)
+
+V6 stores typed lock-entry and pair targets. V7 adds the required decision note and unique pending-target
+keys so a second PROPOSED action for the same lock or pair conflicts. The frozen D116 HTTP routes use the
+Gateway-authenticated identity; the service enforces OPERATOR proposals, ARBITRATOR decisions, strict
+single-role identity and different maker/checker. `Idempotency-Key` is the action ID for a proposal:
+replaying the same actor, target and reason returns the existing action without another audit event.
+
+Each committed transition writes one `reputation.governance_action_recorded` event through the outbox.
+Early approval also writes one immutable override and invokes `LockEventLifecycle.unlockedEarly()` for
+the selected lock entry, preserving the effective-lock calculation, revision and `reputation.unlocked`.
+The event's payload is unchanged. Staff action and active-lock lists are paged and service-authorized.
+
+Pair-risk persistence, detection receipts, recurrence and automatic expiry come unchanged from #270
+(commits `32c8854d` and `3a52628d`, PR #785). `GovernancePairRiskAdapter` implements `PairRiskState`
+over that authoritative store, including pending action IDs. #269 owns manual clearance and its
+`GOVERNANCE_APPROVED` event; #270 owns expiry and its `EXPIRED_NO_RECURRENCE` event with null actor IDs.
+Both paths serialize on the same pair row. If expiry clears first, approval returns 409 and stays PROPOSED.
+Manual clearance, the finalized action, decision receipt and both outbox events commit atomically.
+
+V9 adds append-only decision command receipts after V1?V8. Approval/rejection keys identify the action,
+operation, ARBITRATOR and stripped note. Exact authorized retries return 204 without writes; a changed
+actor, note, operation, action or key on a terminal action conflicts. The action row lock serializes retries;
+global command-key and per-action uniqueness also prevent reuse across actions. Receipts survive restarts.
+Existing terminal actions without receipts continue to return 409. Apply the updated runtime grants.
+
+## D116 rollout dependency
+
+D23: Reputation declares the durable `audit-svc.reputation.governance_action_recorded` queue ahead,
+bound to `agricontract.reputation` with routing key `reputation.governance_action_recorded`. Its only
+argument is `x-dead-letter-exchange: agricontract.audit.dlx`. The durable `.dlq` is bound to that direct
+DLX with the same key and has no arguments. These declarations match Audit catalog conventions, so
+later Audit declarations are idempotent. Mandatory governance publication routes and retains the backlog
+without an Audit consumer; it no longer blocks subsequent outbox records awaiting Audit ingestion rollout.
+
+Audit ingestion is separately owned: its owner must add the D116 parser, USER/USER_PAIR subject handling,
+`REPUTATION_GOVERNANCE_ACTION` mapping and consumer, and deploy them to drain the retained backlog.
+Clearance parsing already supports `clearReason` and nullable expiry actor IDs (`ba34d315`). Audit owns
+monitoring of its queues and DLQs. No Audit ingestion deployment has been verified here.
+
+Provision schema V1 ? V2 ? V3 ? V4 ? V5 ? V6 ? V7 ? V8 ? V9 before starting runtime. Do not deploy
+standalone #785's V8 ahead of governance V6/V7. Per the leader's decision, #781 incorporates #270 and
+is the PR to merge; #785 stays open until #781 merges, then is closed as folded in, with #270 closed manually.
+There is one pair store, one detection consumer and one automatic expiry publisher.
