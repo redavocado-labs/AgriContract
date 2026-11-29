@@ -1,5 +1,6 @@
 package com.agricontract.inspection;
 
+import com.agricontract.inspection.application.exception.EligibilityUnavailableException;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
 import com.agricontract.inspection.domain.model.InspectorEligibility;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -156,11 +157,39 @@ class InspectorAssignmentEndpointIntegrationTest {
         verifyNoInteractions(users);
     }
 
-    @Test void expiredEligibilityIsForbidden() throws Exception {
+    @Test void expiredInspectorCanReadOnlyOwnAssignmentHistory() throws Exception {
         when(users.load(inspector)).thenReturn(new InspectorEligibility(inspector, "INSPECTOR", "VERIFIED",
                 Instant.parse("2020-01-01T00:00:00Z")));
-        mvc.perform(authenticatedGet()).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        assignment(otherInspector, NOW.plusSeconds(1), NOW.plusSeconds(86401), null);
+        String own = assignment(inspector, NOW, NOW.plusSeconds(86400), NOW.plusSeconds(3600));
+        mvc.perform(authenticatedGet()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].commissionId").value(own))
+                .andExpect(jsonPath("$[0].status").value("CANCELLED"));
+        verifyNoInteractions(users);
+    }
+
+    @Test void unavailableUserServiceDoesNotBlockOwnAssignmentHistory() throws Exception {
+        when(users.load(inspector)).thenThrow(new EligibilityUnavailableException());
+        assignment(otherInspector, NOW.plusSeconds(1), NOW.plusSeconds(86401), null);
+        String own = assignment(inspector, NOW, NOW.plusSeconds(86400), null);
+        mvc.perform(authenticatedGet()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].commissionId").value(own));
+        verifyNoInteractions(users);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EXPIRED", "REJECTED"})
+    void ineligibleInspectorCannotAuthorizeEitherWriteEndpoint(String reason) throws Exception {
+        when(users.load(inspector)).thenReturn(new InspectorEligibility(inspector, "INSPECTOR",
+                "REJECTED".equals(reason) ? "REJECTED" : "VERIFIED",
+                "EXPIRED".equals(reason) ? Instant.parse("2020-01-01T00:00:00Z") : null));
+        String contract = id();
+        String milestone = id();
+        Instant now = Instant.now();
+        assignment(id(), inspector, contract, milestone, now.minusSeconds(60), now.plusSeconds(86400), null);
+        assertNeitherWriteEndpointIsAuthorized(contract, milestone);
     }
 
     @Test void endedAssignmentRemainsVisibleButCannotAuthorizeEitherWriteEndpoint() throws Exception {
@@ -171,6 +200,10 @@ class InspectorAssignmentEndpointIntegrationTest {
         mvc.perform(authenticatedGet()).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].commissionId").value(commission))
                 .andExpect(jsonPath("$[0].status").value("CANCELLED"));
+        assertNeitherWriteEndpointIsAuthorized(contract, milestone);
+    }
+
+    private void assertNeitherWriteEndpointIsAuthorized(String contract, String milestone) throws Exception {
         String base = "/api/v1/inspections/" + contract + "/milestones/" + milestone;
         mvc.perform(post(base + "/report-files").header("X-Gateway-Secret", "test-gateway")
                         .header("X-User-Id", inspector).header("X-User-Role", "INSPECTOR")
