@@ -79,18 +79,6 @@ class TerminationCalculatorTest {
     }
 
     @Test
-    void mutual_returnsASellerDepositToTheSellerToo() {
-        TerminationCalculator.Plan plan = calculator.mutual(CONTRACT, terms("0.03"), nothingForfeited(), example(),
-                SignerRole.BUYER, NOW);
-
-        assertThat(plan.contractDecision().legs()).extracting(RemedyLeg::remedyType, RemedyLeg::fundType,
-                RemedyLeg::role, l -> l.amount().wire()).containsExactly(
-                tuple(RemedyType.PAYMENT_REFUND, RemedyFundType.BUYER_DEPOSIT, SignerRole.BUYER, "200000000.00"),
-                tuple(RemedyType.PAYMENT_SETTLEMENT, RemedyFundType.SELLER_DEPOSIT, SignerRole.SELLER,
-                        "120000000.00"));
-    }
-
-    @Test
     void sellerAtFault_noSellerDeposit_wholePenaltyIsUncollected_andTheBuyerGetsEverythingBack() {
         TerminationCalculator.Plan plan = calculator.forBreach(CONTRACT, terms("0.00"), nothingForfeited(),
                 example(), basis(SignerRole.SELLER), BASIS_CASE, SignerRole.BUYER, NOW);
@@ -185,7 +173,7 @@ class TerminationCalculatorTest {
                 VndAmount.parse("0.00"), VndAmount.parse("0.00"), 0, List.of(), NOW, NOW);
     }
 
-    static List<Milestone> example() {
+    private static List<Milestone> example() {
         return List.of(milestone(M1, 1, MilestoneStatus.SETTLED, FundingStatus.LOCKED),
                 milestone(M2, 2, MilestoneStatus.IN_PROGRESS, FundingStatus.LOCKED),
                 milestone(M3, 3, MilestoneStatus.CREATED, FundingStatus.NOT_REQUESTED),

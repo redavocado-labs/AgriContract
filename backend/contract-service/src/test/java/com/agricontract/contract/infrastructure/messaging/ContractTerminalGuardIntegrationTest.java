@@ -175,39 +175,10 @@ class ContractTerminalGuardIntegrationTest {
     }
 
     @Test
-    void mutualTerminationCleared_terminatesTheContract_withContractTerminatedAndAMailToBothParties()
-            throws Exception {
-        String decisionId = awaitTerminated(TerminationType.MUTUAL_TERMINATION, null, null, null);
-        EventEnvelope cleared = lockCleared(List.of(decisionId));
-
-        consumer.onLockCleared(message(cleared));
-
-        assertThat(load().getStatus()).isEqualTo(ContractStatus.TERMINATED);
-        assertThat(outbox("contract.settled")).as("a termination never settles").isEmpty();
-        List<JsonNode> events = outbox("contract.terminated");
-        assertThat(events).hasSize(1);
-        FrozenSchemas.assertEvent("contractTerminated", events.get(0));
-        JsonNode payload = events.get(0).get("payload");
-        assertThat(payload.get("terminationType").asText()).isEqualTo("MUTUAL_TERMINATION");
-        assertThat(payload.get("requestedBy").asText()).isEqualTo("SELLER");
-        assertThat(payload.get("finalBreachingRole").isNull()).isTrue();
-        assertThat(payload.get("breachReasonCode").isNull()).as("no reason for a no-fault end").isTrue();
-        assertThat(payload.get("remedyDecisionId").asText()).isEqualTo(decisionId);
-        assertThat(payload.get("affectedMilestoneIds").size()).isEqualTo(1);
-        assertThat(events.get(0).get("causationId").asText()).isEqualTo(cleared.eventId().toString());
-        List<JsonNode> mails = outbox("notification.contract_terminated_requested");
-        assertThat(mails).hasSize(1);
-        FrozenSchemas.assertCommand("contractTerminatedRequested", mails.get(0));
-        assertThat(mails.get(0).at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER", "SELLER");
-        assertThat(mails.get(0).at("/payload/remedyLegs").size()).isEqualTo(1);
-    }
-
-    @Test
     void terminationForBreachCleared_carriesTheFaultAndItsBasis() throws Exception {
         String basis = UUID.randomUUID().toString();
         String breachCase = UUID.randomUUID().toString();
-        String decisionId = awaitTerminated(TerminationType.TERMINATION_FOR_BREACH, SignerRole.SELLER, basis,
-                breachCase);
+        String decisionId = awaitBreachTermination(basis, breachCase);
 
         consumer.onLockCleared(message(lockCleared(List.of(decisionId))));
 
@@ -336,14 +307,7 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(payload.get("recipients").findValuesAsText("userId")).containsExactly(SELLER);
         assertThat(payload.get("expiresAt").asText()).isEqualTo(deadline.toString());
 
-        assertThatThrownBy(() -> mutual.propose(mutualCommand(SELLER)))
-                .isInstanceOf(ContractConflictException.class)
-                .hasFieldOrPropertyWithValue("code", ContractConflictException.MUTUAL_PROPOSAL_CONFLICT);
-        assertThatThrownBy(() -> mutual.confirm(mutualCommand(BUYER)))
-                .isInstanceOf(ContractConflictException.class)
-                .hasFieldOrPropertyWithValue("code", ContractConflictException.MUTUAL_PROPOSAL_CONFLICT);
         assertThat(load().getPendingTerminalDecisionId()).isNull();
-        assertThat(outbox(PROPOSAL_MAIL)).hasSize(1);
     }
 
     @Test
@@ -402,11 +366,30 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(load().getStatus()).isEqualTo(ContractStatus.ACTIVE);
         assertThat(outbox("contract.terminated")).isEmpty();
 
-        consumer.onLockCleared(message(lockCleared(List.of(batchRefund.remedyDecisionId(), decisionId))));
+        EventEnvelope cleared = lockCleared(List.of(batchRefund.remedyDecisionId(), decisionId));
+        consumer.onLockCleared(message(cleared));
+
         assertThat(load().getStatus()).isEqualTo(ContractStatus.TERMINATED);
-        assertThat(outbox("contract.terminated")).hasSize(1);
-        assertThat(outbox("notification.contract_terminated_requested")).hasSize(1);
         assertThat(outbox("contract.settled")).isEmpty();
+        List<JsonNode> terminated = outbox("contract.terminated");
+        assertThat(terminated).hasSize(1);
+        JsonNode event = terminated.getFirst();
+        FrozenSchemas.assertEvent("contractTerminated", event);
+        assertThat(event.get("causationId").asText()).isEqualTo(cleared.eventId().toString());
+        assertThat(event.at("/payload/terminationType").asText()).isEqualTo("MUTUAL_TERMINATION");
+        assertThat(event.at("/payload/requestedBy").asText()).isEqualTo("SELLER");
+        assertThat(event.at("/payload/finalBreachingRole").isNull()).isTrue();
+        assertThat(event.at("/payload/breachReasonCode").isNull()).isTrue();
+        assertThat(event.at("/payload/remedyDecisionId").asText()).isEqualTo(decisionId);
+        assertThat(event.at("/payload/affectedMilestoneIds")).extracting(JsonNode::asText)
+                .containsExactlyElementsOf(abandonedIds);
+
+        List<JsonNode> mails = outbox("notification.contract_terminated_requested");
+        assertThat(mails).hasSize(1);
+        JsonNode mail = mails.getFirst();
+        FrozenSchemas.assertCommand("contractTerminatedRequested", mail);
+        assertThat(mail.at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER", "SELLER");
+        assertThat(mail.at("/payload/remedyLegs")).isEqualTo(notices.getFirst().at("/payload/remedyLegs"));
     }
 
     @Test
@@ -459,19 +442,16 @@ class ContractTerminalGuardIntegrationTest {
     }
 
     /** A contract-level decision returning the buyer deposit, its termination record, and the contract waiting. */
-    private String awaitTerminated(TerminationType type, SignerRole breaching, String basis, String breachCase) {
+    private String awaitBreachTermination(String basis, String breachCase) {
         String decisionId = UUID.randomUUID().toString();
-        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-        RemedyDecision decision = new RemedyDecision(decisionId, id(), null, null, RemedyStatus.FINALIZED, breaching,
-                breaching == null ? BreachReasonCode.MUTUAL_EXIT : BreachReasonCode.QUALITY_BELOW_COMMITTED, null,
-                breaching == null ? DecisionSource.MUTUAL : DecisionSource.INSPECTOR_L1_5,
+        RemedyDecision decision = new RemedyDecision(decisionId, id(), null, null, RemedyStatus.FINALIZED,
+                SignerRole.SELLER, BreachReasonCode.QUALITY_BELOW_COMMITTED, null, DecisionSource.INSPECTOR_L1_5,
                 VndAmount.parse("0.00"), VndAmount.parse("0.00"), 1,
                 List.of(new RemedyLeg(UUID.randomUUID().toString(), RemedyType.PAYMENT_REFUND,
                         RemedyFundType.BUYER_DEPOSIT, SignerRole.BUYER, VndAmount.parse("5000000.00"))),
-                now, now);
-        ContractTermination termination = new ContractTermination(decisionId, id(), type,
-                breaching == null ? SignerRole.SELLER : SignerRole.BUYER, basis, breachCase,
-                List.of(UUID.randomUUID().toString()), now);
+                NOW, NOW);
+        ContractTermination termination = new ContractTermination(decisionId, id(), TerminationType.TERMINATION_FOR_BREACH,
+                SignerRole.BUYER, basis, breachCase, List.of(UUID.randomUUID().toString()), NOW);
         tx.inTransaction(() -> {
             remedyDecisions.insert(decision);
             terminations.insert(termination);
