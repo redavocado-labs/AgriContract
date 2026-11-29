@@ -29,6 +29,12 @@ public class BankExceptionHandler {
         return envelope(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidDemoRequestException.class)
+    public ResponseEntity<ErrorEnvelope> handleInvalidDemoRequest(InvalidDemoRequestException ex,
+                                                                  HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getMessage(), request);
+    }
+
     @ExceptionHandler(VerifierRequestException.class)
     public ResponseEntity<ErrorEnvelope> handleVerifierRequest(VerifierRequestException ex, HttpServletRequest request) {
         HttpStatus status = switch (ex.code()) {

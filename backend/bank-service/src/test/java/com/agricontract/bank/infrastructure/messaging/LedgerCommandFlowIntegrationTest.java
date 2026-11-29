@@ -76,6 +76,7 @@ import static org.mockito.Mockito.verify;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -154,7 +155,8 @@ class LedgerCommandFlowIntegrationTest {
                 Map.entry("bank.external-verifier.genesis-public-key", PUBLIC_KEY_PEM),
                 Map.entry("bank.external-verifier.org-id", ORG_ID),
                 Map.entry("bank.external-verifier.contact-email", VERIFIER_EMAIL),
-                Map.entry("bank.external-verifier.admin-email", ADMIN_EMAIL));
+                Map.entry("bank.external-verifier.admin-email", ADMIN_EMAIL),
+                Map.entry("bank.demo-controls.enabled", "true"));
     }
 
     private static void bindSecuritySink() {
@@ -223,6 +225,73 @@ class LedgerCommandFlowIntegrationTest {
             assertThat(result.at("/payload/sourceEventId").asText()).isEqualTo(requestId);
             assertThat(result.at("/payload/ledgerEntryId").asText()).isEqualTo(entryId);
         }
+    }
+
+    /**
+     * D122 demo switch over the real stack (runtime grants, RabbitMQ): out of money → the milestone lock is answered
+     * bank.lock_failed INSUFFICIENT_BALANCE with no ledger row; topped up → the same command, resent, records.
+     */
+    @Test
+    void demoSwitchFailsLocksForTheUserUntilToppedUp() throws Exception {
+        Map<String, Object> request =
+                LedgerCommandConsumerTest.request("bank.lock_requested", "LOCK_MILESTONE", "MILESTONE_PAYMENT");
+        @SuppressWarnings("unchecked") String userId = (String) ((Map<String, Object>) request.get("payload")).get("userId");
+
+        demoSwitch(userId, "{\"insufficient\": true}").andExpect(status().isNoContent());
+        demoSwitch(userId, "{\"insufficient\": true}").andExpect(status().isNoContent()); // same value: no-op
+        send(request);
+
+        JsonNode failed = receive(1).get(0);
+        FrozenSchemas.assertEvent("bankLockFailed", failed);
+        assertThat(failed.at("/payload/failureReason").asText()).isEqualTo("INSUFFICIENT_BALANCE");
+        assertThat(failed.get("causationId").asText()).isEqualTo(request.get("eventId"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entry WHERE user_id = ?", Integer.class, userId))
+                .isZero();
+
+        demoSwitch(userId, "{\"insufficient\": false}").andExpect(status().isNoContent());
+        send(request);
+
+        JsonNode completed = receive(1).get(0);
+        FrozenSchemas.assertEvent("bankLockCompleted", completed);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_entry WHERE source_event_id = ?",
+                Integer.class, request.get("eventId"))).isEqualTo(1);
+    }
+
+    /** D122: other users and release/refund/seize are untouched by one user's switch. */
+    @Test
+    void demoSwitchOnlyAffectsLocksOfThatUser() throws Exception {
+        Map<String, Object> other = LedgerCommandConsumerTest.validRequest();
+        Map<String, Object> release =
+                LedgerCommandConsumerTest.request("bank.release_requested", "RELEASE_TO_SELLER", "SELLER_DEPOSIT");
+        @SuppressWarnings("unchecked") String releaseUser =
+                (String) ((Map<String, Object>) release.get("payload")).get("userId");
+        demoSwitch(releaseUser, "{\"insufficient\": true}").andExpect(status().isNoContent());
+
+        send(other);
+        send(release);
+
+        assertThat(receive(2)).extracting(result -> result.get("eventType").asText())
+                .containsExactlyInAnyOrder("bank.lock_completed", "bank.release_completed");
+    }
+
+    @Test
+    void demoSwitchRequiresTheInternalSecretAndAValidBody() throws Exception {
+        String userId = UUID.randomUUID().toString();
+        mvc.perform(put("/internal/v1/bank/demo/insufficient-funds/" + userId).contentType(APPLICATION_JSON)
+                .content("{\"insufficient\": true}")).andExpect(status().isUnauthorized());
+        for (String body : List.of("", "{}", "{\"insufficient\": \"yes\"}", "{\"insufficient\": true, \"x\": 1}",
+                "[true]", "not json")) {
+            demoSwitch(userId, body).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        demoSwitch("not-a-uuid", "{\"insufficient\": true}").andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM demo_insufficient_funds WHERE user_id = ?",
+                Integer.class, userId)).isZero();
+    }
+
+    private ResultActions demoSwitch(String userId, String body) throws Exception {
+        return mvc.perform(put("/internal/v1/bank/demo/insufficient-funds/" + userId)
+                .header("X-Internal-Secret", "test-only-internal-secret").contentType(APPLICATION_JSON).content(body));
     }
 
     @ParameterizedTest
