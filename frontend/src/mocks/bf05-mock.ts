@@ -7,10 +7,15 @@ import type {
 import type { TerminalDecision } from "@/features/contracts/api/remedy"
 import type { BreachCase } from "@/features/milestones/api/milestones"
 import {
+  ALLOWED_BREACH_REPORT_STATUSES,
+  isBreachPending,
+} from "@/features/milestones/lib/contest"
+import {
   consentContent,
   sha256Hex,
 } from "@/features/milestones/lib/milestone-consent"
 import { isVietnamDayPassed } from "@/features/milestones/lib/presentation"
+import type { MilestoneStatus } from "@/features/contracts"
 import { TERMINATION_CONTRACT_ID, inspectionRemedy, type Detail } from "./bf04-fixtures"
 
 interface TerminationState {
@@ -530,6 +535,15 @@ export function handleOverdueBreachMock(
     (detail.forceMajeure && detail.forceMajeure.resolvedAt === null)
   ) {
     return { status: 409, code: "FORCE_MAJEURE_PENDING" }
+  }
+  if (!ALLOWED_BREACH_REPORT_STATUSES.has(detail.milestone.status as MilestoneStatus)) {
+    return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
+  }
+  const existing = detail.breachCaseId
+    ? breachCases.find((b) => b.breachCaseId === detail.breachCaseId)
+    : undefined
+  if (existing && isBreachPending(existing)) {
+    return { status: 409, code: "BREACH_CASE_ACTION_NOT_ALLOWED" }
   }
 
   const now = new Date().toISOString()

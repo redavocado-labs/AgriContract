@@ -20,6 +20,7 @@ import {
   consentContent,
   sha256Hex,
 } from "@/features/milestones/lib/milestone-consent"
+import { isDeliveryBlockedByBreach } from "@/features/milestones/lib/contest"
 import {
   ARBITRATOR_ID,
   BUYER_ID,
@@ -554,7 +555,7 @@ async function route(
         breach.resolvedBy &&
         breach.resolvedBy === actorId
       ) {
-        return fail(409, "SAME_ARBITRATOR_NOT_ALLOWED", path)
+        return fail(409, "SAME_ARBITRATOR", path)
       }
       const breachingRole = body.finalBreachingRole ?? null
       breach.status = "RESOLVED"
@@ -744,14 +745,15 @@ async function route(
           (breach.contestStatus === "OPEN" &&
             !!breach.contestDeadline &&
             Date.parse(breach.contestDeadline) > Date.now()))
-      const canReportOtherBreach = !detail.breachCaseId
+      const extendedReportUpload =
+        ms.status === "IN_PROGRESS" ||
+        ms.status === "BUYER_RECEIVED" ||
+        ms.status === "SETTLED" ||
+        (ms.status === "SELLER_WEIGHED" && role === "SELLER" && !openCorrection)
       if (
         !contest &&
-        !canReportOtherBreach &&
-        !(
-          (ms.status === "CREATED" || ms.status === "IN_PROGRESS") &&
-          role === "SELLER"
-        ) &&
+        !extendedReportUpload &&
+        !(ms.status === "CREATED" && role === "SELLER") &&
         !(
           ms.status === "SELLER_WEIGHED" &&
           (role === "BUYER" || openCorrection)
@@ -769,6 +771,14 @@ async function route(
     }
     case "weigh": {
       if (role !== "SELLER") return fail(403, "FORBIDDEN", path)
+      const blockingNonDelivery = detail.breachCaseId
+        ? breachCases.find(
+            (b) =>
+              b.breachCaseId === detail.breachCaseId &&
+              isDeliveryBlockedByBreach(b, "NON_DELIVERY")
+          )
+        : undefined
+      if (blockingNonDelivery) return notAllowed()
       if (
         !validEvidence(
           detail,
@@ -816,6 +826,14 @@ async function route(
     }
     case "receive": {
       if (role !== "BUYER") return fail(403, "FORBIDDEN", path)
+      const blockingFtr = detail.breachCaseId
+        ? breachCases.find(
+            (b) =>
+              b.breachCaseId === detail.breachCaseId &&
+              isDeliveryBlockedByBreach(b, "FAILURE_TO_RECEIVE")
+          )
+        : undefined
+      if (blockingFtr) return notAllowed()
       if (ms.status !== "SELLER_WEIGHED") return notAllowed()
       if (
         !validEvidence(

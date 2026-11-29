@@ -4,6 +4,7 @@ import { Button } from "@/shared/ui/button"
 import { EvidenceUploader } from "@/shared/ui/evidence-uploader"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { RadioButton, RadioGroup } from "@/shared/ui/radio-group"
+import { Skeleton } from "@/shared/ui/skeleton"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
@@ -23,9 +24,11 @@ import {
   type IssueType,
 } from "../lib/milestone-consent"
 import { issueTypeLabel } from "../lib/presentation"
+import { isDeliveryBlockedByBreach } from "../lib/contest"
 import {
   useConsentHash,
   useEvidenceSlot,
+  useMilestoneBreachCase,
   useMilestoneCommand,
 } from "../hooks/use-milestone"
 import { MilestoneDeltas } from "./delta-rows"
@@ -311,21 +314,40 @@ function WeighForm({
 
 export function SellerWeighPanel({ detail }: { detail: MilestoneDetail }) {
   const m = detail.milestone
+  const breach = useMilestoneBreachCase(detail)
   const late =
     Date.parse(`${m.effectiveDeliveryDeadline}T23:59:59.999+07:00`) < Date.now()
+  if (detail.breachCaseId && breach.isPending) {
+    return (
+      <Panel title="Cân hàng trước khi xe chạy">
+        <Skeleton className="h-32" />
+      </Panel>
+    )
+  }
+  const blocked = Boolean(
+    breach.data && isDeliveryBlockedByBreach(breach.data, "NON_DELIVERY")
+  )
   return (
     <Panel
       title="Cân hàng trước khi xe chạy"
       description="Nhập số cân thật và chụp ảnh cân. Bên mua sẽ thấy số này khi nhận hàng."
     >
-      {late && (
+      {blocked ? (
         <Banner variant="warning">
-          Đã quá hạn giao {vietnamTime(m.effectiveDeliveryDeadline)}. Bạn vẫn
-          cân và giao được khi bên mua chưa báo quá hạn; thời điểm cân thật được
-          lưu lại.
+          Đợt đang có hồ sơ vi phạm chờ kết luận.
         </Banner>
+      ) : (
+        <>
+          {late && (
+            <Banner variant="warning">
+              Đã quá hạn giao {vietnamTime(m.effectiveDeliveryDeadline)}. Bạn vẫn
+              cân và giao được khi bên mua chưa báo quá hạn; thời điểm cân thật được
+              lưu lại.
+            </Banner>
+          )}
+          <WeighForm detail={detail} side="SELLER" />
+        </>
       )}
-      <WeighForm detail={detail} side="SELLER" />
     </Panel>
   )
 }
@@ -394,6 +416,10 @@ export function SellerCorrectionPanel({ detail }: { detail: MilestoneDetail }) {
 
 export function BuyerReceiptPanel({ detail }: { detail: MilestoneDetail }) {
   const declaration = detail.sellerDeclaration!
+  const breach = useMilestoneBreachCase(detail)
+  const blocked = Boolean(
+    breach.data && isDeliveryBlockedByBreach(breach.data, "FAILURE_TO_RECEIVE")
+  )
   return (
     <Panel
       title="Ghi nhận cân khi nhận hàng"
@@ -426,7 +452,15 @@ export function BuyerReceiptPanel({ detail }: { detail: MilestoneDetail }) {
           ]}
         />
       </div>
-      <WeighForm detail={detail} side="BUYER" />
+      {detail.breachCaseId && breach.isPending ? (
+        <Skeleton className="h-24" />
+      ) : blocked ? (
+        <Banner variant="warning">
+          Đợt đang có hồ sơ vi phạm chờ kết luận.
+        </Banner>
+      ) : (
+        <WeighForm detail={detail} side="BUYER" />
+      )}
     </Panel>
   )
 }

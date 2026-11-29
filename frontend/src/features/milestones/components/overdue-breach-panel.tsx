@@ -16,6 +16,8 @@ import {
   reportBreachCase,
   type MilestoneDetail,
 } from "../api/milestones"
+import { useMilestoneBreachCase } from "../hooks/use-milestone"
+import { isBreachPending } from "../lib/contest"
 import { isVietnamDayPassed } from "../lib/presentation"
 import { Panel } from "./milestone-parts"
 
@@ -31,6 +33,7 @@ export function OverdueBreachPanel({
   const userId = useAuthStore((state) => state.userId)
   const cache = useQueryClient()
   const toast = useToast()
+  const breach = useMilestoneBreachCase(detail)
 
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,16 +41,23 @@ export function OverdueBreachPanel({
   const lock = useRef(false)
   const keyRef = useRef<string | null>(null)
 
+  const hasOpenBreach = Boolean(
+    detail.breachCaseId &&
+      (breach.isPending ||
+        breach.isError ||
+        (breach.data && isBreachPending(breach.data)))
+  )
+
   const canReportNonDelivery =
     role === "BUYER" &&
     m.status === "IN_PROGRESS" &&
-    !detail.breachCaseId &&
+    !hasOpenBreach &&
     isVietnamDayPassed(m.effectiveDeliveryDeadline)
 
   const canReportFailureToReceive =
     role === "SELLER" &&
     m.status === "SELLER_WEIGHED" &&
-    !detail.breachCaseId &&
+    !hasOpenBreach &&
     d?.buyerReceiveWindowClosesAt != null &&
     Date.parse(d.buyerReceiveWindowClosesAt) <= Date.now()
 

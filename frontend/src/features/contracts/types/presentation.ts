@@ -201,8 +201,10 @@ const errorMessages: Record<string, string> = {
     "Số liệu vừa thay đổi so với nội dung bạn xác nhận. Tải lại rồi xác nhận lại.",
   INSPECTION_REPORT_PENDING:
     "Chưa có báo cáo giám định được xác nhận cho đợt này.",
+  SAME_ARBITRATOR: "Hồ sơ bị phản đối phải do Arbitrator khác xét lại.",
   SAME_ARBITRATOR_NOT_ALLOWED:
-    "Trọng tài viên đã ra quyết định lần đầu không được phán quyết lại lần hai.",
+    "Hồ sơ bị phản đối phải do Arbitrator khác xét lại.",
+  FORCE_MAJEURE_PENDING: "Đợt đang có yêu cầu bất khả kháng chờ xét.",
   RESOLUTION_MISMATCH:
     "Kết quả gửi lên khác kết quả hệ thống đã tính. Tải lại hồ sơ rồi duyệt lại.",
   VALIDATION_ERROR: "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại các trường.",
@@ -244,7 +246,10 @@ const errorMessages: Record<string, string> = {
     "Số lượng hiện không đáp ứng đơn hàng. Vui lòng tải lại nguồn hàng.",
 }
 export function contractError(error: unknown) {
-  const { status, code } = parseApiError(error)
+  const { status, code, message } = parseApiError(error)
+  if (code === "BREACH_REPORT_TOO_EARLY" && message.trim()) {
+    return message.trim()
+  }
   if (code && errorMessages[code]) return errorMessages[code]
   if (status === 401) return "Phiên đăng nhập cần được xác thực lại."
   if (status === 403)

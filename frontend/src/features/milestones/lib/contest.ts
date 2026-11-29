@@ -6,6 +6,34 @@ import type { BreachCase } from "../api/milestones"
 
 export type ContestTier = "LEVEL_1_5" | "LEVEL_2"
 
+/** Statuses in which Buyer or Seller may report a breach on the milestone (#240). */
+export const ALLOWED_BREACH_REPORT_STATUSES = new Set<MilestoneStatus>([
+  "IN_PROGRESS",
+  "SELLER_WEIGHED",
+  "BUYER_RECEIVED",
+  "SETTLED",
+])
+
+/** True while a breach case is still open or inside its contest window (blocks new reports). */
+export function isBreachPending(
+  breach: Pick<BreachCase, "status" | "contestStatus">
+): boolean {
+  return breach.status !== "RESOLVED" || breach.contestStatus === "OPEN"
+}
+
+/** Blocks seller weighing (NON_DELIVERY) or buyer receipt (FAILURE_TO_RECEIVE) until resolved with no fault. */
+export function isDeliveryBlockedByBreach(
+  breach: Pick<BreachCase, "breachReasonCode" | "status" | "contestStatus" | "finalBreachingRole">,
+  reasonCode: "NON_DELIVERY" | "FAILURE_TO_RECEIVE"
+): boolean {
+  if (breach.breachReasonCode !== reasonCode) return false
+  return (
+    breach.status !== "RESOLVED" ||
+    breach.contestStatus === "OPEN" ||
+    breach.finalBreachingRole !== null
+  )
+}
+
 export function usesInspectionContest(
   breach: Pick<BreachCase, "decisionSource">
 ): boolean {

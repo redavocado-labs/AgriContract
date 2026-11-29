@@ -528,6 +528,8 @@ test("BF-05 #240 BUYER sees SYSTEM FAILURE_TO_RECEIVE contest button and deliver
   )
 
   await load(page, `/contracts/${contractId}/milestones/${milestoneId}`)
+  await expect(page.getByText("Đợt đang có hồ sơ vi phạm chờ kết luận.")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Xem lại trước khi gửi" })).toBeHidden()
   await expect(page.getByText("Ảnh cân và chứng từ giao hàng bên bán đã nộp")).toBeVisible()
   await expect(page.getByRole("button", { name: "Gửi phản đối" })).toBeVisible()
   await expect(page.getByText("Hình thức giám định khi phản đối")).toBeHidden()

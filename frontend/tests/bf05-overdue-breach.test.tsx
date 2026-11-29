@@ -3,10 +3,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { contractError } from "@/features/contracts"
 import { ResolutionReview } from "@/features/arbitration/components/resolution-review"
 import { BreachCasePanel } from "@/features/milestones/components/breach-case-panel"
 import { OtherBreachPanel } from "@/features/milestones/components/other-breach-panel"
 import { OverdueBreachPanel } from "@/features/milestones/components/overdue-breach-panel"
+import {
+  BuyerReceiptPanel,
+  SellerWeighPanel,
+} from "@/features/milestones/components/party-actions"
+import { settlementPathLabel } from "@/features/milestones/lib/presentation"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { ToastProvider } from "@/shared/ui/toast"
 import {
@@ -431,5 +437,206 @@ describe("#240 overdue delivery, overdue receipt, and shortfall", () => {
         { headers: { "Idempotency-Key": "idem-240-key" } }
       )
     })
+  })
+
+  it("blocks seller weighing on pending NON_DELIVERY breach and unlocks when resolved with no fault", async () => {
+    useAuthStore.setState({
+      userId: "seller-1",
+      roles: ["SELLER"],
+      status: "ready",
+      authenticated: true,
+    })
+    const overdue = initialDetails().find(
+      (item) =>
+        item.contractId === CONTRACT_2_ID &&
+        item.milestone.milestoneIndex === 5 &&
+        item.milestone.status === "IN_PROGRESS"
+    )!
+    const blockedDetail = { ...overdue, breachCaseId: "bc-nd-pending" }
+
+    stub.get.mockResolvedValueOnce({
+      data: {
+        breachCaseId: "bc-nd-pending",
+        contractId: blockedDetail.contractId,
+        milestoneId: blockedDetail.milestone.milestoneId,
+        requestedBy: "BUYER",
+        allegedBreachingRole: "SELLER",
+        breachReasonCode: "NON_DELIVERY",
+        severity: "MATERIAL",
+        evidenceFileIds: [],
+        status: "RESOLVED",
+        reportedAt: "2026-11-30T01:00:00Z",
+        resolvedAt: "2026-11-30T01:00:00Z",
+        finalBreachingRole: "SELLER",
+        decisionSource: "SYSTEM",
+        contestStatus: "OPEN",
+        contestDeadline: "2099-12-03T01:00:00Z",
+        computedResolution: null,
+      },
+    })
+
+    const { unmount } = renderUi(<SellerWeighPanel detail={blockedDetail as never} />)
+    expect(
+      await screen.findByText("Đợt đang có hồ sơ vi phạm chờ kết luận.")
+    ).toBeDefined()
+    expect(screen.queryByRole("button", { name: "Xem lại trước khi gửi" })).toBeNull()
+    unmount()
+
+    stub.get.mockResolvedValueOnce({
+      data: {
+        breachCaseId: "bc-nd-cleared",
+        contractId: blockedDetail.contractId,
+        milestoneId: blockedDetail.milestone.milestoneId,
+        requestedBy: "BUYER",
+        allegedBreachingRole: "SELLER",
+        breachReasonCode: "NON_DELIVERY",
+        severity: "MATERIAL",
+        evidenceFileIds: [],
+        status: "RESOLVED",
+        reportedAt: "2026-11-29T01:00:00Z",
+        resolvedAt: "2026-11-30T01:00:00Z",
+        finalBreachingRole: null,
+        decisionSource: "ARBITRATOR",
+        contestStatus: "CONTESTED",
+        contestDeadline: null,
+        computedResolution: null,
+      },
+    })
+    renderUi(
+      <SellerWeighPanel
+        detail={{ ...overdue, breachCaseId: "bc-nd-cleared" } as never}
+      />
+    )
+    expect(
+      await screen.findByRole("button", { name: "Xem lại trước khi gửi" })
+    ).toBeDefined()
+    expect(
+      screen.queryByText("Đợt đang có hồ sơ vi phạm chờ kết luận.")
+    ).toBeNull()
+  })
+
+  it("blocks buyer receipt on pending FAILURE_TO_RECEIVE breach", async () => {
+    useAuthStore.setState({
+      userId: "buyer-1",
+      roles: ["BUYER"],
+      status: "ready",
+      authenticated: true,
+    })
+    const weighed = initialDetails().find(
+      (item) =>
+        item.contractId === CONTRACT_2_ID &&
+        item.milestone.milestoneIndex === 8 &&
+        item.milestone.status === "SELLER_WEIGHED"
+    )!
+    const ftrOpen = initialBreachCases().find(
+      (item) => item.breachCaseId === weighed.breachCaseId
+    )!
+    stub.get.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes("/breach-cases/")
+          ? { data: ftrOpen }
+          : { data: new Blob() }
+      )
+    )
+
+    renderUi(<BuyerReceiptPanel detail={weighed as never} />)
+    expect(
+      await screen.findByText("Đợt đang có hồ sơ vi phạm chờ kết luận.")
+    ).toBeDefined()
+    expect(screen.queryByRole("button", { name: "Xem lại trước khi gửi" })).toBeNull()
+  })
+
+  it("restricts breach reporting by milestone status and hides report buttons during active breach", async () => {
+    useAuthStore.setState({
+      userId: "buyer-1",
+      roles: ["BUYER"],
+      status: "ready",
+      authenticated: true,
+    })
+    const created = initialDetails().find(
+      (item) => item.contractId === CONTRACT_ID && item.milestone.milestoneIndex === 8
+    )!
+    renderUi(<OtherBreachPanel detail={created as never} role="BUYER" />)
+    expect(screen.queryByRole("button", { name: "Báo vi phạm khác" })).toBeNull()
+    cleanup()
+
+    const settledCleared = initialDetails().find(
+      (item) =>
+        item.contractId === CONTRACT_2_ID &&
+        item.milestone.milestoneIndex === 7
+    )!
+    stub.get.mockResolvedValueOnce({
+      data: {
+        ...initialBreachCases().find(
+          (item) => item.breachCaseId === settledCleared.breachCaseId
+        )!,
+        status: "RESOLVED",
+        finalBreachingRole: null,
+        contestStatus: "NOT_APPLICABLE",
+        decisionSource: "ARBITRATOR",
+        resolvedAt: "2026-11-30T01:00:00Z",
+      },
+    })
+    renderUi(<OtherBreachPanel detail={settledCleared as never} role="BUYER" />)
+    expect(
+      await screen.findByRole("button", { name: "Báo vi phạm khác" })
+    ).toBeDefined()
+  })
+
+  it("maps DISPUTE_RESOLVED path label and new #240 error codes", () => {
+    expect(settlementPathLabel.DISPUTE_RESOLVED).toBe(
+      "Đã xử lý theo kết luận vi phạm"
+    )
+    expect(
+      contractError({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            status: 409,
+            code: "SAME_ARBITRATOR",
+            message: "ignored",
+            error: "Conflict",
+            timestamp: "2026-11-30T00:00:00Z",
+            path: "/",
+            traceId: "t",
+          },
+        },
+      })
+    ).toBe("Hồ sơ bị phản đối phải do Arbitrator khác xét lại.")
+    expect(
+      contractError({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            status: 409,
+            code: "FORCE_MAJEURE_PENDING",
+            message: "ignored",
+            error: "Conflict",
+            timestamp: "2026-11-30T00:00:00Z",
+            path: "/",
+            traceId: "t",
+          },
+        },
+      })
+    ).toBe("Đợt đang có yêu cầu bất khả kháng chờ xét.")
+    expect(
+      contractError({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            status: 409,
+            code: "BREACH_REPORT_TOO_EARLY",
+            message: "Chưa tới hạn giao, báo được từ 05/12",
+            error: "Conflict",
+            timestamp: "2026-11-30T00:00:00Z",
+            path: "/",
+            traceId: "t",
+          },
+        },
+      })
+    ).toBe("Chưa tới hạn giao, báo được từ 05/12")
   })
 })

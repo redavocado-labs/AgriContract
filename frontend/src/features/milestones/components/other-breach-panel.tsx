@@ -16,7 +16,8 @@ import {
   reportBreachCase,
   type MilestoneDetail,
 } from "../api/milestones"
-import { useEvidenceSlot } from "../hooks/use-milestone"
+import { useEvidenceSlot, useMilestoneBreachCase } from "../hooks/use-milestone"
+import { ALLOWED_BREACH_REPORT_STATUSES, isBreachPending } from "../lib/contest"
 import { EvidenceGallery, Panel } from "./milestone-parts"
 
 type OtherReasonCode =
@@ -52,6 +53,7 @@ export function OtherBreachPanel({
   const cache = useQueryClient()
   const toast = useToast()
   const slot = useEvidenceSlot(detail)
+  const breach = useMilestoneBreachCase(detail)
 
   const reasons = ROLE_REASONS[role]
   const [expanded, setExpanded] = useState(false)
@@ -65,7 +67,15 @@ export function OtherBreachPanel({
   const lock = useRef(false)
   const keyRef = useRef<string | null>(null)
 
-  if (detail.breachCaseId) return null
+  const hasOpenBreach = Boolean(
+    detail.breachCaseId &&
+      (breach.isPending ||
+        breach.isError ||
+        (breach.data && isBreachPending(breach.data)))
+  )
+  if (!ALLOWED_BREACH_REPORT_STATUSES.has(m.status) || hasOpenBreach) {
+    return null
+  }
 
   const activeReason = reasons.some((r) => r.code === reasonCode)
     ? reasonCode
