@@ -1,8 +1,11 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.ForestBaselineAssessment;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
+import com.agricontract.product.domain.model.vo.GeoRiskLevel;
+import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.repository.ForestBaselineRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +19,8 @@ import java.util.Optional;
 /**
  * Async forest-baseline check of newly registered or re-imported plots (design §2.2.4), run off the seller's request.
  * A plot outside the baseline coverage gets no result and stays PENDING; the timeout job then makes it UNVERIFIED.
- * The risk level is a label only: nothing here rejects, locks or hides a plot.
+ * The risk level is a label only: nothing here rejects, locks or hides a plot. A HIGH_RISK or INCONCLUSIVE result opens
+ * (or adds FOREST_RISK to) the plot's UC12 review, in the transaction that stores the result (design §2.3c).
  */
 @Slf4j
 @Service
@@ -25,6 +29,8 @@ public class CheckPlotForestBaselineUseCaseImpl implements CheckPlotForestBaseli
 
     private final PlotRegistryRepository plotRegistryRepository;
     private final ForestBaselineRepository forestBaselineRepository;
+    private final PlotReviewRaiser reviewRaiser;
+    private final TransactionRunner transactionRunner;
     private final Clock clock;
 
     @Override
@@ -54,7 +60,16 @@ public class CheckPlotForestBaselineUseCaseImpl implements CheckPlotForestBaseli
             return false;
         }
         GeoRiskCheck check = entry.recordGeoCheck(assessment.get(), clock.instant());
-        if (!plotRegistryRepository.recordGeoCheck(check)) {
+        boolean applied = transactionRunner.inTransaction(() -> {
+            if (!plotRegistryRepository.recordGeoCheck(check)) {
+                return false;
+            }
+            if (check.riskLevel() == GeoRiskLevel.HIGH_RISK || check.riskLevel() == GeoRiskLevel.INCONCLUSIVE) {
+                reviewRaiser.raise(check.registryEntryId(), PlotReviewFindings.forestRisk());
+            }
+            return true;
+        });
+        if (!applied) {
             log.debug("Plot {} changed during its forest baseline check; result dropped",
                     check.registryEntryId().value());
             return false;

@@ -2,6 +2,7 @@ package com.agricontract.product.domain.repository;
 
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
+import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 
@@ -63,4 +64,17 @@ public interface PlotRegistryRepository {
      * @return whether the result was applied
      */
     boolean recordProvinceCheck(ProvinceCheck check);
+
+    /**
+     * Other sellers' plots that may overlap {@code geometry} (UC12): polygons whose shape intersects it, or, for a
+     * point, points within {@code pointRadiusMeters}. A pre-filter on the spatial index; the overlap rule itself
+     * decides.
+     */
+    List<PlotRegistryEntry> findOtherSellersNear(String sellerId, PlotGeometry geometry, double pointRadiusMeters);
+
+    /**
+     * Holds a write lock on the plot until the transaction ends. Taken before a review of the plot is opened or
+     * extended, so two checks of the same plot (registration and the forest job) never open two reviews.
+     */
+    void lockForReview(RegistryEntryId registryEntryId);
 }

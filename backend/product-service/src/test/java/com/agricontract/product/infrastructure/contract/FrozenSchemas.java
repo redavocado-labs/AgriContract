@@ -49,6 +49,15 @@ public final class FrozenSchemas {
         assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(definition).isEmpty();
     }
 
+    /** Validates a notification command against {@code $defs.<definition>} of notification-commands.yaml. */
+    public static void assertNotificationCommand(String definition, JsonNode instance) throws IOException {
+        ObjectNode schema = read("events/notification-commands.yaml");
+        schema.remove("oneOf");
+        schema.remove("$id");
+        schema.put("$ref", "#/$defs/" + definition);
+        assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(definition).isEmpty();
+    }
+
     private static ObjectNode read(String file) throws IOException {
         return (ObjectNode) YAML.readTree(Path.of(System.getProperty("contracts.directory"), file).toFile());
     }

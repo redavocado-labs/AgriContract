@@ -4,10 +4,13 @@ import com.agricontract.product.common.exception.DuplicatePlotHouseholdException
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
+import com.agricontract.product.domain.model.vo.GeometryType;
+import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
+import com.agricontract.product.domain.service.PlotGeometries;
 import com.agricontract.product.infrastructure.persistence.entity.PlotGeoRiskCheckJpaEntity;
 import com.agricontract.product.infrastructure.persistence.entity.PlotProvinceCheckJpaEntity;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapper;
@@ -156,5 +159,27 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
                 .checkedAt(LocalDateTime.ofInstant(check.checkedAt(), ZoneOffset.UTC))
                 .build());
         return true;
+    }
+
+    @Override
+    public List<PlotRegistryEntry> findOtherSellersNear(String sellerId, PlotGeometry geometry,
+                                                        double pointRadiusMeters) {
+        // polygons are compared with polygons, points with points (design §2.3c)
+        String shape = geometry.type() == GeometryType.POINT
+                ? PlotGeometries.envelopeWkt(geometry, pointRadiusMeters) : geometry.wkt();
+        List<String> ids = plotRegistryEntryJpaRepository.findOtherSellersIdsIntersecting(sellerId,
+                geometry.type().name(), shape);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return plotRegistryEntryJpaRepository.findAllById(ids).stream().map(plotRegistryMapper::toDomain).toList();
+    }
+
+    @Override
+    @Transactional
+    public void lockForReview(RegistryEntryId registryEntryId) {
+        if (plotRegistryEntryJpaRepository.lockById(registryEntryId.value()).isEmpty()) {
+            throw new IllegalStateException("Plot " + registryEntryId.value() + " not found");
+        }
     }
 }

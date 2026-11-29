@@ -46,6 +46,10 @@ public final class PlotFixtures {
 
     /** Child tables first, so the foreign keys allow the deletes. */
     public static void deletePlotsAndListings(JdbcTemplate jdbc) {
+        jdbc.update("DELETE FROM plot_review_decision");
+        jdbc.update("DELETE FROM plot_review_overlap");
+        jdbc.update("DELETE FROM plot_review_reason");
+        jdbc.update("DELETE FROM plot_review");
         jdbc.update("DELETE FROM listing_plot");
         jdbc.update("DELETE FROM plot_geo_risk_check");
         jdbc.update("DELETE FROM plot_province_check");

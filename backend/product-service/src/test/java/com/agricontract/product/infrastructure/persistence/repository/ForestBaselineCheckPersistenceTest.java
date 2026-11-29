@@ -5,7 +5,9 @@ import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.*;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.service.PlotGeometries;
+import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
+import com.agricontract.product.application.usecase.PlotReviewTestBeans;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +44,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PlotRegistryRepositoryImpl.class, ForestBaselineRepositoryImpl.class, PlotRegistryMapperImpl.class,
-        CheckPlotForestBaselineUseCaseImpl.class, ForestBaselineCheckPersistenceTest.FixedClock.class})
+        CheckPlotForestBaselineUseCaseImpl.class, ForestBaselineCheckPersistenceTest.FixedClock.class,
+        PlotReviewRepositoryImpl.class, SpringTransactionRunner.class, PlotReviewTestBeans.class})
 @TestPropertySource(properties = "plot.forest-baseline.dataset-version=" + ForestBaselineCheckPersistenceTest.DATASET)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)
