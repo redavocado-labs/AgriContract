@@ -5,9 +5,15 @@ import com.agricontract.contract.domain.model.terms.VndAmount;
 import com.agricontract.contract.domain.model.remedy.RemedyFundType;
 
 import java.util.Optional;
+import java.util.List;
+import java.util.Set;
 
 /** RemedyDecision and its legs (V23): inserted once; only the status moves, PENDING_CONTEST to FINALIZED. */
 public interface RemedyDecisionRepository {
+
+    List<RemedyDecision> findCurrentFaults(String contractId);
+
+    Set<String> adjudicatedMilestones(String contractId);
 
     /** Inserts the decision and its legs. At most one decision per breach case. */
     void insert(RemedyDecision decision);

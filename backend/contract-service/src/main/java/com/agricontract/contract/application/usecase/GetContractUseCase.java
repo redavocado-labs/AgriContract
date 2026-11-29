@@ -20,6 +20,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.time.Clock;
+import com.agricontract.calendar.VietnamBusinessDays;
+import com.agricontract.contract.application.dto.TerminationView;
+import com.agricontract.contract.domain.model.termination.TerminationRights;
+import com.agricontract.contract.domain.model.vo.ContractStatus;
+import com.agricontract.contract.domain.repository.MutualTerminationProposalRepository;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +37,9 @@ public class GetContractUseCase {
     private final MilestoneRepository milestones;
     private final RemedyDecisionRepository remedyDecisions;
     private final MilestoneSummaries summaries;
+    private final MutualTerminationProposalRepository proposals;
+    private final VietnamBusinessDays calendar;
+    private final Clock clock;
 
     public ContractDetail execute(String contractId, String requesterId, boolean isAdmin) {
         Contract contract = contractRepository.findById(new ContractId(contractId))
@@ -50,13 +59,19 @@ public class GetContractUseCase {
                                 .map(r -> r.partyRole().name()).sorted().toList()))
                         .orElse(null));
         // D99: the real milestones, in order, and the final money decision the contract waits on (or waited on).
-        List<MilestoneSummary> summary = milestones.findByContractId(contractId).stream()
+        var all = milestones.findByContractId(contractId);
+        List<MilestoneSummary> summary = all.stream()
                 .map(m -> summaries.of(contract, m)).toList();
         TerminalDecisionView terminal = contract.getPendingTerminalDecisionId() == null ? null
                 : remedyDecisions.findById(contract.getPendingTerminalDecisionId())
                         .map(d -> new TerminalDecisionView(contract.getPendingTerminalStatus(),
                                 contract.getStatus() == contract.getPendingTerminalStatus(), d))
                         .orElse(null);
-        return new ContractDetail(view.withExecution(summary, terminal), null);
+        boolean operating = contract.getStatus() == ContractStatus.ACTIVE && contract.getPendingTerminalDecisionId() == null;
+        var now = clock.instant();
+        var rights = operating ? new TerminationRights(remedyDecisions.findCurrentFaults(contractId), all, calendar, now)
+                .open() : List.<TerminationRights.Right>of();
+        var termination = TerminationView.of(proposals.findByContractId(contractId), rights, operating, now);
+        return new ContractDetail(view.withExecution(summary, terminal, termination), null);
     }
 }

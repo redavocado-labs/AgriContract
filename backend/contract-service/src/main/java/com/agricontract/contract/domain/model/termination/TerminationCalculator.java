@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -60,7 +61,12 @@ public final class TerminationCalculator {
 
     public Plan mutual(String contractId, ContractTermsSnapshot terms, Deposits deposits, List<Milestone> milestones,
                        SignerRole confirmedBy, Instant now) {
-        List<Milestone> abandoned = abandoned(milestones);
+        return mutual(contractId, terms, deposits, milestones, confirmedBy, now, Set.of());
+    }
+
+    public Plan mutual(String contractId, ContractTermsSnapshot terms, Deposits deposits, List<Milestone> milestones,
+                       SignerRole confirmedBy, Instant now, Set<String> adjudicated) {
+        List<Milestone> abandoned = abandoned(milestones, adjudicated);
         List<RemedyDecision> refunds = refunds(contractId, abandoned, DecisionSource.MUTUAL,
                 BreachReasonCode.MUTUAL_EXIT, now);
         VndAmount buyerLeft = left(terms.buyerDepositAmount(), deposits.buyerForfeited(), "buyer");
@@ -82,15 +88,21 @@ public final class TerminationCalculator {
     public Plan forBreach(String contractId, ContractTermsSnapshot terms, Deposits deposits,
                           List<Milestone> milestones, RemedyDecision basis, String basisCaseId,
                           SignerRole requestedBy, Instant now) {
+        return forBreach(contractId, terms, deposits, milestones, basis, basisCaseId, requestedBy, now, Set.of());
+    }
+
+    public Plan forBreach(String contractId, ContractTermsSnapshot terms, Deposits deposits,
+                          List<Milestone> milestones, RemedyDecision basis, String basisCaseId,
+                          SignerRole requestedBy, Instant now, Set<String> adjudicated) {
         SignerRole breaching = Objects.requireNonNull(basis.finalBreachingRole(), "a basis decision has a fault");
         if (requestedBy == breaching) {
             throw new IllegalArgumentException("the breaching party never terminates for its own breach");
         }
-        List<Milestone> abandoned = abandoned(milestones);
+        List<Milestone> abandoned = abandoned(milestones, adjudicated);
         List<RemedyDecision> refunds = refunds(contractId, abandoned, DecisionSource.SYSTEM, null, now);
         VndAmount buyerLeft = left(terms.buyerDepositAmount(), deposits.buyerForfeited(), "buyer");
         VndAmount sellerLeft = left(terms.sellerDepositAmount(), deposits.sellerForfeited(), "seller");
-        VndAmount penalty = VndAmount.ofDong(rate(terms, breaching).multiply(value(abandoned)));
+        VndAmount penalty = VndAmount.ofDong(rate(terms, breaching).multiply(value(abandoned, terms.negotiated().agreedPrice())));
         List<RemedyLeg> legs = new ArrayList<>();
         VndAmount forfeited;
         if (breaching == SignerRole.BUYER) {
@@ -137,8 +149,9 @@ public final class TerminationCalculator {
         return refunds;
     }
 
-    private static List<Milestone> abandoned(List<Milestone> milestones) {
-        return milestones.stream().filter(m -> m.status() != MilestoneStatus.SETTLED).toList();
+    private static List<Milestone> abandoned(List<Milestone> milestones, Set<String> adjudicated) {
+        return milestones.stream().filter(m -> m.status() != MilestoneStatus.SETTLED)
+                .filter(m -> !adjudicated.contains(m.milestoneId())).toList();
     }
 
     private static List<String> ids(List<Milestone> milestones) {
@@ -150,11 +163,13 @@ public final class TerminationCalculator {
     }
 
     /** The value of the abandoned obligations: the fixed batchAmount, else effectiveUnitPrice x committedQuantity. */
-    private static BigDecimal value(List<Milestone> abandoned) {
+    private static BigDecimal value(List<Milestone> abandoned, VndAmount agreedPrice) {
         BigDecimal total = BigDecimal.ZERO;
         for (Milestone m : abandoned) {
-            total = total.add(m.batchAmount() != null ? m.batchAmount().value()
-                    : m.effectiveUnitPrice().value().multiply(m.committedQuantity()));
+            VndAmount price = m.effectiveUnitPrice() == null ? agreedPrice : m.effectiveUnitPrice();
+            VndAmount batch = m.batchAmount() == null
+                    ? VndAmount.ofDong(price.value().multiply(m.committedQuantity())) : m.batchAmount();
+            total = total.add(batch.value());
         }
         return total;
     }

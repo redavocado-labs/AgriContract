@@ -20,6 +20,7 @@ import com.agricontract.contract.application.service.SignerEligibility;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.consent.ConsentEvidence;
 import com.agricontract.contract.domain.model.consent.DisputeExitConsentStatements;
 import com.agricontract.contract.domain.model.consent.SignerRole;
@@ -277,8 +278,10 @@ public class DisputeExitUseCases {
     }
 
     private static SignerRole partyOf(Contract contract, String actorId) {
-        return contract.roleOf(actorId).orElseThrow(() ->
+        var role = contract.roleOf(actorId).orElseThrow(() ->
                 new UnauthorizedContractAccessException("This user is not a party of this contract."));
+        TerminationGuard.requireOperating(contract);
+        return role;
     }
 
     private SignChallengeView replayedChallenge(DisputeExitCommands.Initiate command, String operation) {

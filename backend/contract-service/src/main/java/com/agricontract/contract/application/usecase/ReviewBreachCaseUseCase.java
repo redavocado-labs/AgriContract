@@ -7,6 +7,7 @@ import com.agricontract.contract.application.exception.IdempotencyKeyReusedExcep
 import com.agricontract.contract.application.port.IdempotencyStore;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.terms.CanonicalTerms;
 import com.agricontract.contract.domain.model.vo.ContractId;
@@ -50,6 +51,7 @@ public class ReviewBreachCaseUseCase {
         if (outcome == IdempotencyStore.Outcome.REPLAY) {
             return;
         }
+        TerminationGuard.requireOperating(contract);
         breachCases.update(breachCase.review());
         idempotencyStore.recordResult(command.actorId(), OPERATION, command.idempotencyKey(), command.breachCaseId());
         log.info("event=breach_case_reviewed breachCaseId={} actorId={}", command.breachCaseId(), command.actorId());

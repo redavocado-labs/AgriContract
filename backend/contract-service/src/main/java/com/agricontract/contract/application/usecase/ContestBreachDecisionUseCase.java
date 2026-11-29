@@ -11,6 +11,7 @@ import com.agricontract.contract.application.service.EvidenceAttachment;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.inspection.InspectionRequestReason;
@@ -94,6 +95,7 @@ public class ContestBreachDecisionUseCase {
         }
 
         // 400: the files are the caller's own uploads for this milestone. 409: the state, then the scan.
+        TerminationGuard.requireOperating(contract);
         Map<String, MilestoneEvidenceFile> known = evidence.findByIds(command.evidenceFileIds());
         MilestoneEvidenceFile.requireAllUploadedBy(command.evidenceFileIds(), command.actorId(),
                 breachCase.milestoneId(), known);
@@ -132,6 +134,7 @@ public class ContestBreachDecisionUseCase {
             return List.of();
         }
 
+        TerminationGuard.requireOperating(contract);
         Map<String, MilestoneEvidenceFile> known = evidence.findByIds(command.fileIds());
         MilestoneEvidenceFile.requireAllUploadedBy(command.fileIds(), command.actorId(), breachCase.milestoneId(),
                 known);
