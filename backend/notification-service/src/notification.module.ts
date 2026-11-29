@@ -36,6 +36,7 @@ import {
   NotifyReconciliationMismatchUseCase,
   NotifyVerifierKeyAnchorUseCase,
   NotifyUserKycResultUseCase,
+  NotifyPlotEvidenceRequestedUseCase,
   NotifyUserLockChangedUseCase,
   NotifyMutualTerminationProposedUseCase,
 } from './application/use-cases';
@@ -139,6 +140,7 @@ const USE_CASES = {
         new NotifyContractDocumentReadyUseCase(sender, files),
     },
     useCaseOf(NotifyUserKycResultUseCase),
+    useCaseOf(NotifyPlotEvidenceRequestedUseCase),
     useCaseOf(NotifyUserLockChangedUseCase),
     useCaseOf(NotifyLevel15InspectorAssignmentUseCase),
     {
@@ -231,6 +233,7 @@ const USE_CASES = {
         NotifyReconciliationMismatchUseCase,
         NotifyVerifierKeyAnchorUseCase,
         NotifyMutualTerminationProposedUseCase,
+        NotifyPlotEvidenceRequestedUseCase,
       ],
       useFactory: (
         contractAnchor: NotifyContractAnchorUseCase,
@@ -256,6 +259,7 @@ const USE_CASES = {
         reconciliationMismatch: NotifyReconciliationMismatchUseCase,
         verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase,
         mutualTerminationProposed: NotifyMutualTerminationProposedUseCase,
+        plotEvidenceRequested: NotifyPlotEvidenceRequestedUseCase,
       ) =>
         commandRoutes({
           contractAnchor,
@@ -281,6 +285,7 @@ const USE_CASES = {
           reconciliationMismatch,
           verifierKeyAnchor,
           mutualTerminationProposed,
+          plotEvidenceRequested,
         }),
     },
     {

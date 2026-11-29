@@ -15,6 +15,7 @@ import {
   NotifyContractActivationFailedUseCase,
   NotifyContractTerminatedUseCase,
   NotifyUserKycResultUseCase,
+  NotifyPlotEvidenceRequestedUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -53,6 +54,8 @@ import {
   terminatedPayload,
   kycEnvelope,
   kycPayload,
+  plotEvidenceEnvelope,
+  plotEvidencePayload,
   lockEnvelope,
   lockPayload,
   waitingEnvelope,
@@ -162,6 +165,7 @@ async function harness(
     mutualTerminationProposed: new NotifyMutualTerminationProposedUseCase(
       sender,
     ),
+    plotEvidenceRequested: new NotifyPlotEvidenceRequestedUseCase(sender),
   });
   const consumer = new NotificationEventConsumer(amqp, routes, commands);
   await consumer.onModuleInit();
@@ -445,6 +449,36 @@ describe('no personal data in the logs', () => {
     );
     // The log line is JSON, so the quotes around the field name are escaped.
     expect(log).toContain('must be one of VERIFIED, REJECTED');
+    expect(log).not.toContain(BUYER);
+    expect(log).not.toContain(SELLER);
+    expect(log).not.toContain(NAME);
+    expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+  });
+
+  it('a rejected plot evidence command: the dead-letter log quotes neither the address, the plot label nor the note', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+
+    deliver(
+      'notification-svc.notification.plot_evidence_requested',
+      JSON.stringify(
+        plotEvidenceEnvelope({
+          payload: plotEvidencePayload({
+            recipientEmail: SELLER,
+            householdLabel: NAME,
+            operatorNote: `Call ${BUYER} `.repeat(60),
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]); // dead-lettered at once, no retry
+    const log = lines.join('\n');
+    expect(log).toContain(
+      'Malformed notification.plot_evidence_requested command',
+    );
+    expect(log).toContain('must be 1 to 1000 characters, got');
     expect(log).not.toContain(BUYER);
     expect(log).not.toContain(SELLER);
     expect(log).not.toContain(NAME);
