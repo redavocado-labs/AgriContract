@@ -76,6 +76,10 @@ jobs:
           INTAKE_IMAP_PASSWORD=$(secret)
           MAIL_HOST=mailhog
           MAIL_PORT=1025
+          EXTERNAL_VERIFIER_PUBLIC_KEY=
+          EXTERNAL_VERIFIER_ORG_ID=
+          EXTERNAL_VERIFIER_CONTACT_EMAIL=
+          EXTERNAL_VERIFIER_ADMIN_EMAIL=
           OPERATOR_EMAIL=operator@agricontract.test
           INSPECTION_FILE_DOWNLOAD_ENABLED=true
           EOF

@@ -29,6 +29,11 @@ bank:
   negative-pool-check:
     enabled: true
     cron: "0 0 0 * * *"
+  external-verifier:
+    genesis-public-key: ${EXTERNAL_VERIFIER_PUBLIC_KEY:}
+    org-id: ${EXTERNAL_VERIFIER_ORG_ID:}
+    contact-email: ${EXTERNAL_VERIFIER_CONTACT_EMAIL:}
+    admin-email: ${EXTERNAL_VERIFIER_ADMIN_EMAIL:}
   dlq-monitor:
     interval-ms: 300000
 service:
