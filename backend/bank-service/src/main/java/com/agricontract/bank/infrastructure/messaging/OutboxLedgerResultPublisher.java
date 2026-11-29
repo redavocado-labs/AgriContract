@@ -37,6 +37,21 @@ public class OutboxLedgerResultPublisher implements LedgerResultPublisher {
     }
 
     @Override
+    public void largeTransferFlagged(LedgerCommand command, LedgerEntry transfer) {
+        Map<String, Object> payload = Map.of(
+                "transferId", transfer.getEntryId(),
+                "relatedEntryId", transfer.getEntryId(),
+                "contractId", transfer.getContractId(),
+                "userId", transfer.getUserId(),
+                "amount", money(transfer.getAmount().amount()),
+                "transferType", transfer.getEntryType().name(),
+                "occurredAt", transfer.getCreatedAt().toString());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), "bank.large_transaction_flagged", 1,
+                transfer.getCreatedAt(), PRODUCER, transfer.getContractId(), command.correlationId(),
+                command.requestEventId(), null, payload));
+    }
+
+    @Override
     public void failed(LedgerCommand command, String reason) {
         Map<String, Object> payload = basePayload(command);
         payload.put("failureReason", reason);

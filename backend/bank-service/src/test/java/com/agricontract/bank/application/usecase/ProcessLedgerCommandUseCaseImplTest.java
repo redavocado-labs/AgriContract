@@ -237,6 +237,11 @@ class ProcessLedgerCommandUseCaseImplTest {
         }
 
         @Override
+        public void largeTransferFlagged(LedgerCommand command, LedgerEntry transfer) {
+            throw new AssertionError("This fixture only applies transfers below the reporting threshold");
+        }
+
+        @Override
         public void failed(LedgerCommand command, String reason) {
             failed.add(reason);
         }

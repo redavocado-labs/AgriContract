@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,6 +27,9 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class ProcessLedgerCommandUseCaseImpl implements ProcessLedgerCommandUseCase {
+
+    // Circular 27/2025/TT-NHNN, Article 9: domestic electronic transfers in VND.
+    private static final BigDecimal LARGE_TRANSFER_THRESHOLD = new BigDecimal("500000000.00");
 
     private final LedgerEntryRepository ledger;
     private final LedgerResultPublisher results;
@@ -63,6 +67,10 @@ public class ProcessLedgerCommandUseCaseImpl implements ProcessLedgerCommandUseC
             transactions.inTransaction(() -> {
                 ledger.append(entry);
                 results.completed(command, entry);
+                // The mock rail executes one transfer when a new command is applied.
+                if (entry.getAmount().amount().compareTo(LARGE_TRANSFER_THRESHOLD) >= 0) {
+                    results.largeTransferFlagged(command, entry);
+                }
             });
             log.info("event=bank_entry_recorded sourceEventId={} contractId={} entryType={} ledgerEntryId={}",
                     command.sourceEventId(), command.contractId(), command.entryType(), entry.getEntryId());
