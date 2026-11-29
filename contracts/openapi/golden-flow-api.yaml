@@ -164,6 +164,13 @@ paths:
     post:
       operationId: proposeMutualTermination
       x-roles: [BUYER, SELLER]
+      description: >-
+        D105 (milestone-escrow 6.5). The proposal expires 3 Vietnam business days after it is made; there is no
+        cancel or reject, an unconfirmed proposal is a refusal. Each party may make at most 3 proposals on a contract.
+        The proposer repeating it while it is open is a no-op 204. 409 when the contract is not ACTIVE, is already
+        terminating, has a milestone in delivery (SELLER_WEIGHED until SETTLED, or funding REQUESTED), the other party
+        has an open proposal, or the party used its 3 proposals. Emails the other party
+        (notification.mutual_termination_proposed_requested).
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -179,6 +186,11 @@ paths:
     post:
       operationId: confirmMutualTermination
       x-roles: [BUYER, SELLER]
+      description: >-
+        D105. Only the other party, while the proposal is open; the proposer, an expired proposal or no proposal is
+        409, and so are the same blocking states as propose. Records a no-fault contract-level decision (MUTUAL,
+        MUTUAL_EXIT, FINALIZED): deposits back to their owners, milestones locked but not weighed refunded to the
+        buyer, no penalty, no reputation.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -301,7 +313,15 @@ paths:
     x-service-owner: contract-service
     post:
       operationId: executeTermination
-      x-roles: [BUYER, SELLER, ARBITRATOR]
+      x-roles: [BUYER, SELLER]
+      description: >-
+        D105 (milestone-escrow 6.3.3). TERMINATION_FOR_BREACH only in this release: attributionDecisionId is a
+        FINALIZED decision with a finalBreachingRole on this contract, and only the other party may execute it; the
+        breaching party and ARBITRATOR get 403. 409 when the 3 business day right expired, the caller has a fault of
+        its own still open, a milestone is in delivery, or the contract is not ACTIVE or already terminating. The
+        breaching party forfeits its whole deposit; the other deposit goes back to its owner; every milestone locked
+        but not weighed is refunded to the buyer; the penalty is the breaching party's rate x the batchAmount of the
+        abandoned milestones, less the forfeited deposit, and what is left is penaltyDebtAmount (evidence only).
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -1529,6 +1549,40 @@ components:
             depositLockFailedAt: {type: string, format: date-time, description: First escrow.deposit_lock_failed of the contract (UTC).}
             oneSidedCancelAllowedFrom: {type: string, format: date-time, description: depositLockFailedAt + 5 business days; from then one party's request is enough. Never moved by RetryDepositLock.}
             cancelRequestedBy: {type: array, uniqueItems: true, maxItems: 2, items: {enum: [BUYER, SELLER]}}
+        mutualTerminationProposal:
+          description: D105. The open mutual termination proposal; absent when there is none or it expired.
+          type: object
+          required: [proposedBy, proposedAt, expiresAt]
+          additionalProperties: false
+          properties:
+            proposedBy: {enum: [BUYER, SELLER]}
+            proposedAt: {type: string, format: date-time}
+            expiresAt: {type: string, format: date-time, description: proposedAt + 3 Vietnam business days.}
+        mutualTerminationProposalsUsed:
+          description: D105. Proposals each party has made on this contract, expired ones included; the limit is 3.
+          type: object
+          required: [BUYER, SELLER]
+          additionalProperties: false
+          properties:
+            BUYER: {type: integer, minimum: 0, maximum: 3}
+            SELLER: {type: integer, minimum: 0, maximum: 3}
+        terminationRights:
+          description: >-
+            D105. Open rights to terminate for breach, one per FINALIZED fault decision whose 3 business day window
+            has not passed. expiresAt is null while a milestone in delivery holds the window back. blocked is true
+            when the holder has an open fault of its own (both parties at fault: both blocked).
+          type: array
+          items:
+            type: object
+            required: [attributionDecisionId, breachCaseId, holderRole, breachReasonCode, expiresAt, blocked]
+            additionalProperties: false
+            properties:
+              attributionDecisionId: {type: string, format: uuid}
+              breachCaseId: {type: [string, 'null'], format: uuid}
+              holderRole: {enum: [BUYER, SELLER]}
+              breachReasonCode: {$ref: '#/components/schemas/BreachReasonCode'}
+              expiresAt: {type: [string, 'null'], format: date-time}
+              blocked: {type: boolean}
         terminalDecision:
           description: >-
             D99 (24/11/2026). Present from the moment the contract's final money decision is made (normal completion
@@ -1882,8 +1936,8 @@ components:
       type: object
       description: >-
         D99. A RemedyDecision as the parties read it on the contract and milestone screens. penaltyDebtAmount is the
-        part of the contractual penalty the seller deposit could not cover: evidence for arbitration or court, never
-        collected by the platform (D94). inspectionFeeParty records who bears the Level 1.5 fee; there is no money leg
+        part of the contractual penalty the breaching party's deposit could not cover: evidence for arbitration or
+        court, never collected by the platform (D94, D105). inspectionFeeParty records who bears the Level 1.5 fee; there is no money leg
         for it.
       required: [remedyDecisionId, status, decisionSource, finalBreachingRole, breachReasonCode, qualityDisposition, penaltyAmount, penaltyDebtAmount, inspectionFeeParty, settledMilestoneCount, createdAt, finalizedAt, remedyLegs]
       additionalProperties: false
