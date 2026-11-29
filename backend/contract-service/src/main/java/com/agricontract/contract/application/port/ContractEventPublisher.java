@@ -8,6 +8,7 @@ import com.agricontract.contract.domain.model.inspection.InspectionRequestReason
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.milestone.SellerWeighDeclaration;
 import com.agricontract.contract.domain.model.remedy.RemedyDecision;
+import com.agricontract.contract.domain.model.termination.ContractTermination;
 
 import java.time.Instant;
 import java.util.List;
@@ -56,6 +57,18 @@ public interface ContractEventPublisher {
      * Lifecycle and reputation history only, never money. causationId is the escrow.contract_lock_cleared.
      */
     void contractSettled(Contract contract, Instant settledAt, String correlationId, String causationId);
+
+    /**
+     * contract.terminated after escrow.contract_lock_cleared named the termination decision (D93, D105): lifecycle,
+     * audit and analytics only. The contract is already TERMINATED.
+     */
+    void contractTerminated(Contract contract, ContractTermination termination, RemedyDecision decision,
+                            Instant terminatedAt, String correlationId, String causationId);
+
+    /** notification.contract_terminated_requested for a decided termination (D105): both parties, with the legs. */
+    void contractTerminatedNoticeRequested(Contract contract, ContractTermination termination,
+                                           RemedyDecision decision, Instant terminatedAt, String correlationId,
+                                           String causationId);
 
     /**
      * contract.activation_refund_requested (D42), with SIGNED → ACTIVATION_REFUND_PENDING: escrow returns the locked

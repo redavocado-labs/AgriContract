@@ -26,7 +26,20 @@ import com.agricontract.contract.infrastructure.contract.FrozenSchemas;
 import com.agricontract.contract.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.contract.infrastructure.persistence.idempotency.JdbcIdempotencyStore;
 import com.agricontract.contract.infrastructure.persistence.mapper.ContractMapper;
+import com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository;
 import com.agricontract.contract.infrastructure.persistence.repository.ContractRepositoryImpl;
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcContractTerminationRepository;
+import com.agricontract.contract.domain.model.breach.BreachReasonCode;
+import com.agricontract.contract.domain.model.breach.DecisionSource;
+import com.agricontract.contract.domain.model.consent.SignerRole;
+import com.agricontract.contract.domain.model.remedy.RemedyDecision;
+import com.agricontract.contract.domain.model.remedy.RemedyFundType;
+import com.agricontract.contract.domain.model.remedy.RemedyLeg;
+import com.agricontract.contract.domain.model.remedy.RemedyStatus;
+import com.agricontract.contract.domain.model.remedy.RemedyType;
+import com.agricontract.contract.domain.model.termination.ContractTermination;
+import com.agricontract.contract.domain.model.termination.TerminationType;
+import com.agricontract.contract.domain.model.terms.VndAmount;
 import com.agricontract.contract.infrastructure.persistence.signature.JdbcSignatureRepository;
 import com.agricontract.contract.infrastructure.terms.ContractTermsConfiguration;
 import com.agricontract.contract.infrastructure.terms.JcsTermsCanonicalizer;
@@ -72,7 +85,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         CommitTerminalAfterLockClearedUseCase.class, RetryRemedyLegsUseCase.class, OutboxContractEventPublisher.class,
         JdbcIdempotencyStore.class, BusinessCalendarConfiguration.class, ContractRepositoryImpl.class,
         JdbcSignatureRepository.class, ContractMapper.class, JcsTermsCanonicalizer.class,
-        ContractTermsConfiguration.class, ConsentConfiguration.class})
+        ContractTermsConfiguration.class, ConsentConfiguration.class, JdbcRemedyDecisionRepository.class,
+        JdbcContractTerminationRepository.class})
 @Testcontainers
 class ContractTerminalGuardIntegrationTest {
     private static final String BUYER = "0b7e3b7a-1c1e-4c5e-9f0a-3d2b1a0c9e8f";
@@ -99,6 +113,9 @@ class ContractTerminalGuardIntegrationTest {
     @Autowired ContractTermsRules rules;
     @Autowired ContractTemplateProfile template;
     @Autowired JdbcTemplate jdbc;
+    @Autowired JdbcRemedyDecisionRepository remedyDecisions;
+    @Autowired JdbcContractTerminationRepository terminations;
+    @Autowired SpringTransactionRunner tx;
 
     private Contract contract;
 
@@ -125,6 +142,55 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(events.get(0).at("/payload/buyerId").asText()).isEqualTo(BUYER);
         assertThat(events.get(0).at("/payload/sellerId").asText()).isEqualTo(SELLER);
         assertThat(events.get(0).get("causationId").asText()).isEqualTo(cleared.eventId().toString());
+    }
+
+    @Test
+    void mutualTerminationCleared_terminatesTheContract_withContractTerminatedAndAMailToBothParties()
+            throws Exception {
+        String decisionId = awaitTerminated(TerminationType.MUTUAL_TERMINATION, null, null, null);
+        EventEnvelope cleared = lockCleared(List.of(decisionId));
+
+        consumer.onLockCleared(message(cleared));
+
+        assertThat(load().getStatus()).isEqualTo(ContractStatus.TERMINATED);
+        assertThat(outbox("contract.settled")).as("a termination never settles").isEmpty();
+        List<JsonNode> events = outbox("contract.terminated");
+        assertThat(events).hasSize(1);
+        FrozenSchemas.assertEvent("contractTerminated", events.get(0));
+        JsonNode payload = events.get(0).get("payload");
+        assertThat(payload.get("terminationType").asText()).isEqualTo("MUTUAL_TERMINATION");
+        assertThat(payload.get("requestedBy").asText()).isEqualTo("SELLER");
+        assertThat(payload.get("finalBreachingRole").isNull()).isTrue();
+        assertThat(payload.get("breachReasonCode").isNull()).as("no reason for a no-fault end").isTrue();
+        assertThat(payload.get("remedyDecisionId").asText()).isEqualTo(decisionId);
+        assertThat(payload.get("affectedMilestoneIds").size()).isEqualTo(1);
+        assertThat(events.get(0).get("causationId").asText()).isEqualTo(cleared.eventId().toString());
+        List<JsonNode> mails = outbox("notification.contract_terminated_requested");
+        assertThat(mails).hasSize(1);
+        FrozenSchemas.assertCommand("contractTerminatedRequested", mails.get(0));
+        assertThat(mails.get(0).at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER", "SELLER");
+        assertThat(mails.get(0).at("/payload/remedyLegs").size()).isEqualTo(1);
+    }
+
+    @Test
+    void terminationForBreachCleared_carriesTheFaultAndItsBasis() throws Exception {
+        String basis = UUID.randomUUID().toString();
+        String breachCase = UUID.randomUUID().toString();
+        String decisionId = awaitTerminated(TerminationType.TERMINATION_FOR_BREACH, SignerRole.SELLER, basis,
+                breachCase);
+
+        consumer.onLockCleared(message(lockCleared(List.of(decisionId))));
+
+        JsonNode event = outbox("contract.terminated").get(0);
+        FrozenSchemas.assertEvent("contractTerminated", event);
+        assertThat(event.at("/payload/terminationType").asText()).isEqualTo("TERMINATION_FOR_BREACH");
+        assertThat(event.at("/payload/finalBreachingRole").asText()).isEqualTo("SELLER");
+        assertThat(event.at("/payload/breachReasonCode").asText()).isEqualTo("QUALITY_BELOW_COMMITTED");
+        assertThat(event.at("/payload/requestedBy").asText()).as("the injured party, never read as breaching")
+                .isEqualTo("BUYER");
+        assertThat(event.at("/payload/breachCaseId").asText()).isEqualTo(breachCase);
+        FrozenSchemas.assertCommand("contractTerminatedRequested",
+                outbox("notification.contract_terminated_requested").get(0));
     }
 
     @Test
@@ -220,6 +286,31 @@ class ContractTerminalGuardIntegrationTest {
         Contract active = load();
         active.awaitTerminal(decisionId, ContractStatus.SETTLED);
         contracts.save(active);
+    }
+
+    /** A contract-level decision returning the buyer deposit, its termination record, and the contract waiting. */
+    private String awaitTerminated(TerminationType type, SignerRole breaching, String basis, String breachCase) {
+        String decisionId = UUID.randomUUID().toString();
+        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        RemedyDecision decision = new RemedyDecision(decisionId, id(), null, null, RemedyStatus.FINALIZED, breaching,
+                breaching == null ? BreachReasonCode.MUTUAL_EXIT : BreachReasonCode.QUALITY_BELOW_COMMITTED, null,
+                breaching == null ? DecisionSource.MUTUAL : DecisionSource.INSPECTOR_L1_5,
+                VndAmount.parse("0.00"), VndAmount.parse("0.00"), 1,
+                List.of(new RemedyLeg(UUID.randomUUID().toString(), RemedyType.PAYMENT_REFUND,
+                        RemedyFundType.BUYER_DEPOSIT, SignerRole.BUYER, VndAmount.parse("5000000.00"))),
+                now, now);
+        ContractTermination termination = new ContractTermination(decisionId, id(), type,
+                breaching == null ? SignerRole.SELLER : SignerRole.BUYER, basis, breachCase,
+                List.of(UUID.randomUUID().toString()), now);
+        tx.inTransaction(() -> {
+            remedyDecisions.insert(decision);
+            terminations.insert(termination);
+            Contract active = load();
+            active.awaitTerminal(decisionId, ContractStatus.TERMINATED);
+            contracts.save(active);
+            return null;
+        });
+        return decisionId;
     }
 
     private EventEnvelope lockCleared(List<String> decisionIds) {
