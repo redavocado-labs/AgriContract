@@ -29,12 +29,14 @@ import org.springframework.retry.policy.SimpleRetryPolicy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Map;
 
 /**
  * product-service publishes category.approved/category.rejected to agricontract.events and consumes contract.created,
  * contract.signed, contract.activated, contract.activation_failed and contract.withdrawn from agricontract.contracts,
- * one queue each (product-svc.&lt;routingKey&gt;; contract-service declares some ahead with the same arguments).
+ * one queue each (product-svc.&lt;routingKey&gt;; contract-service declares some ahead with the same arguments),
+ * and file.ready/file.failed from file-service's agricontract.files (UC10).
  * Processing failures are retried 3 times (1s/2s/4s); a rejected
  * (malformed) delivery is not retried. Exhausted or rejected deliveries go to the DLQ through the service-owned DLX,
  * bound with the original routing key, and DlqMonitor warns while a DLQ is non-empty (same as reputation-service).
@@ -51,7 +53,13 @@ public class RabbitMQConfig {
     /** The routing key is the queue name without the prefix. */
     static final List<String> CONTRACT_QUEUES = List.of(CONTRACT_CREATED_QUEUE, CONTRACT_SIGNED_QUEUE,
             CONTRACT_ACTIVATED_QUEUE, CONTRACT_ACTIVATION_FAILED_QUEUE, CONTRACT_WITHDRAWN_QUEUE);
-    public static final List<String> DLQS = CONTRACT_QUEUES.stream().map(queue -> queue + ".dlq").toList();
+    // UC10 (D104): file-service's scan results, bound to its exchange by FilesExchangeBinder (D70)
+    public static final String FILES_EXCHANGE = "agricontract.files";
+    public static final String FILE_READY_QUEUE = QUEUE_PREFIX + "file.ready";
+    public static final String FILE_FAILED_QUEUE = QUEUE_PREFIX + "file.failed";
+    static final List<String> FILE_QUEUES = List.of(FILE_READY_QUEUE, FILE_FAILED_QUEUE);
+    public static final List<String> DLQS = Stream.concat(CONTRACT_QUEUES.stream(),
+            FILE_QUEUES.stream()).map(queue -> queue + ".dlq").toList();
     private static final String DLX = "agricontract.product.dlx";
 
     @Bean
@@ -72,6 +80,20 @@ public class RabbitMQConfig {
             declarables.addAll(List.of(queue, dlq,
                     BindingBuilder.bind(queue).to(contracts).with(routingKey),
                     BindingBuilder.bind(dlq).to(dlx).with(routingKey)));
+        }
+        return new Declarables(declarables);
+    }
+
+    // Our queues and DLQs only; the agricontract.files exchange is file-service's and is bound by FilesExchangeBinder.
+    @Bean
+    public Declarables fileEventDeclarables() {
+        DirectExchange dlx = new DirectExchange(DLX, true, false);
+        List<Declarable> declarables = new ArrayList<>(List.of(dlx));
+        for (String queueName : FILE_QUEUES) {
+            String routingKey = queueName.substring(QUEUE_PREFIX.length());
+            Queue queue = QueueBuilder.durable(queueName).deadLetterExchange(DLX).build();
+            Queue dlq = QueueBuilder.durable(queueName + ".dlq").build();
+            declarables.addAll(List.of(queue, dlq, BindingBuilder.bind(dlq).to(dlx).with(routingKey)));
         }
         return new Declarables(declarables);
     }

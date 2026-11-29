@@ -1,6 +1,8 @@
 package com.agricontract.product.infrastructure.web;
 
 import com.agricontract.product.application.dto.AddPlotRequest;
+import com.agricontract.product.application.dto.PlotFileAccepted;
+import com.agricontract.product.application.dto.PlotFileUpload;
 import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotPageRequest;
 import com.agricontract.product.application.dto.PlotRegistryPage;
@@ -12,9 +14,12 @@ import com.agricontract.product.application.usecase.DeletePlotUseCase;
 import com.agricontract.product.application.usecase.ImportPlotsFromKmlUseCase;
 import com.agricontract.product.application.usecase.ListMyPlotsUseCase;
 import com.agricontract.product.application.usecase.UpdatePlotUseCase;
+import com.agricontract.product.application.usecase.UploadCadastralExtractUseCase;
 import com.agricontract.product.domain.model.vo.Province;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +50,7 @@ public class PlotController {
     private final ListMyPlotsUseCase listMyPlotsUseCase;
     private final UpdatePlotUseCase updatePlotUseCase;
     private final DeletePlotUseCase deletePlotUseCase;
+    private final UploadCadastralExtractUseCase uploadCadastralExtractUseCase;
 
     /** listMyPlots: the caller's own entries only; there is no parameter that names another seller. */
     @GetMapping
@@ -104,6 +110,23 @@ public class PlotController {
             @AuthenticationPrincipal String sellerId) throws IOException {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(importPlotsFromKmlUseCase.execute(sellerId, idempotencyKey, readLimited(body), declaredProvince));
+    }
+
+    /**
+     * uploadCadastralExtract (UC10, D104): the raw JPG/PNG/PDF body, at most 10 MiB, streamed to file-service.
+     * Content-Type, Content-Length and Idempotency-Key are checked by the use case, so a missing one is the
+     * contract's 400 VALIDATION_ERROR rather than Spring's 415.
+     */
+    @PostMapping("/{registryEntryId}/cadastral-extract")
+    public ResponseEntity<PlotFileAccepted> uploadCadastralExtract(
+            @PathVariable String registryEntryId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = HttpHeaders.CONTENT_TYPE, required = false) String contentType,
+            HttpServletRequest request,
+            @AuthenticationPrincipal String sellerId) throws IOException {
+        PlotFileAccepted accepted = uploadCadastralExtractUseCase.execute(new PlotFileUpload(registryEntryId, sellerId,
+                idempotencyKey, contentType, request.getContentLengthLong(), request.getInputStream()));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(accepted);
     }
 
     // read at most MAX_KML_BYTES + 1 so an oversized upload is refused without buffering all of it

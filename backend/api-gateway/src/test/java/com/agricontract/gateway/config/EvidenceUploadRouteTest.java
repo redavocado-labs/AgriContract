@@ -15,8 +15,9 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * The routes of application.yml (D71, #746): POST .../milestones/{mid}/evidence and inspection report files lift the
- * body cap to 10 MiB, the KML plot import and the plot update to 5 MiB; every other route keeps the 1 MiB default.
+ * The routes of application.yml (D71, #746, D104): POST .../milestones/{mid}/evidence, inspection report files and
+ * the two plot file uploads lift the body cap to 10 MiB, the KML plot import and the plot update to 5 MiB; every
+ * other route keeps the 1 MiB default.
  */
 @SpringBootTest
 class EvidenceUploadRouteTest {
@@ -42,7 +43,29 @@ class EvidenceUploadRouteTest {
                         .containsKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA))
                 .map(Route::getId).collectList().block())
                 .containsExactlyInAnyOrder("contract-milestone-evidence-upload", "product-plot-kml-import",
-                        "product-plot-kml-update", "inspection-report-file-upload");
+                        "product-plot-kml-update", "product-plot-file-upload", "inspection-report-file-upload");
+    }
+
+    // UC10 / UC11 (D104): the two plot file uploads, and only those, get the 10 MiB cap on product-service
+    @Test
+    void thePlotFileUploads_getThe10MiBCap_theRestOfProductKeepsItsOwn() {
+        for (String path : new String[] {"/api/v1/plots/p1/cadastral-extract", "/api/v1/plots/p1/field-photos"}) {
+            Route upload = match(HttpMethod.POST, path);
+            assertThat(upload.getId()).isEqualTo("product-plot-file-upload");
+            assertThat(upload.getUri().getPort()).isEqualTo(8082);
+            assertThat(limit(upload)).isEqualTo(10_485_760L);
+        }
+        for (Route other : new Route[] {
+                match(HttpMethod.GET, "/api/v1/plots/p1/cadastral-extract"),
+                match(HttpMethod.GET, "/api/v1/plots/p1/field-photos"),
+                match(HttpMethod.POST, "/api/v1/plots/p1/other"),
+                match(HttpMethod.GET, "/api/v1/plots")}) {
+            assertThat(other.getId()).isEqualTo("product-service");
+            assertThat(other.getMetadata())
+                    .doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
+        }
+        // the KML import on the parent path keeps its 5 MiB
+        assertThat(limit(match(HttpMethod.POST, "/api/v1/plots"))).isEqualTo(5_242_880L);
     }
 
     // #746: the KML plot import gets 5 MiB, the inspection report file upload 10 MiB; their GET siblings keep 1 MiB
