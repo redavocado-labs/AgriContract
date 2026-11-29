@@ -119,13 +119,36 @@ class CatalogEventConsumerTest {
         assertThat(str.subjectId()).isEqualTo(strPayload.get("buyerId") + ":" + strPayload.get("sellerId"));
         assertThat(str.sourceType()).isEqualTo("STRUCTURING_REPORT");
 
-        assertThat(command("reputation.elevated_risk_cleared", samples).sourceType()).isEqualTo("AML_RISK_CLEARED");
+        AuditIngestCommand cleared = command("reputation.elevated_risk_cleared", samples);
+        assertThat(cleared.sourceType()).isEqualTo("AML_RISK_CLEARED");
+        assertThat(cleared.content()).containsEntry("clearReason", "GOVERNANCE_APPROVED");
         assertThat(command("bank.verifier_key_registered", samples).sourceType())
                 .isEqualTo("EXTERNAL_VERIFIER_KEY_REGISTERED");
         assertThat(command("inspection.level2_commissioned", samples).sourceType())
                 .isEqualTo("LEVEL2_INSPECTION_COMMISSIONED");
         assertThat(command("breach.reported", samples).sourceType()).isEqualTo("BREACH_REPORTED");
         assertThat(command("contract.terminated", samples).sourceType()).isEqualTo("CONTRACT_TERMINATED");
+    }
+
+    @Test
+    void amlExpiry_keepsNullActors_andRejectsAnActorOnExpiry() throws Exception {
+        String eventType = "reputation.elevated_risk_cleared";
+        Map<String, Object> expiry = samples().get(eventType);
+        expiry.put("clearReason", "EXPIRED_NO_RECURRENCE");
+        expiry.put("clearedByArbitratorId", null);
+        expiry.put("approvedByArbitratorId", null);
+        expiry.put("proposedByOperatorId", null);
+
+        AuditIngestCommand command = consumer.toCommand(body(eventType, expiry));
+        assertThat(command.sourceType()).isEqualTo("AML_RISK_CLEARED");
+        assertThat(command.content()).containsEntry("clearReason", "EXPIRED_NO_RECURRENCE")
+                .containsEntry("clearedByArbitratorId", null)
+                .containsEntry("approvedByArbitratorId", null)
+                .containsEntry("proposedByOperatorId", null);
+
+        expiry.put("proposedByOperatorId", id());
+        assertThatThrownBy(() -> consumer.toCommand(body(eventType, expiry)))
+                .isInstanceOf(InvalidEventPayloadException.class);
     }
 
     @Test
@@ -137,6 +160,8 @@ class CatalogEventConsumerTest {
         bad.add(() -> mutate("inspection.report_confirmed", p -> p.put("reportHash", "ABC")));
         bad.add(() -> mutate("inspection.report_confirmed", p -> p.put("tier", "LEVEL_3")));
         bad.add(() -> mutate("bank.security_lock_changed", p -> p.put("action", "PAUSED")));
+        bad.add(() -> mutate("reputation.elevated_risk_cleared", p -> p.put("clearReason", "OTHER")));
+        bad.add(() -> mutate("reputation.elevated_risk_cleared", p -> p.put("approvedByArbitratorId", null)));
         bad.add(() -> mutate("milestone.seller_weighed", p -> p.put("deliveryCertificateFileId", null)));
         for (Runnable r : bad) {
             assertThatThrownBy(r::run).isInstanceOf(InvalidEventPayloadException.class);
@@ -224,7 +249,8 @@ class CatalogEventConsumerTest {
                 "signedPayload", map("nonce", "n-1", "signature", "sig")));
         s.put("bank.suspicious_report_created", map("buyerId", id(), "sellerId", id(),
                 "windowEnd", "2026-11-24T00:00:00Z", "reportHash", HASH_A));
-        s.put("reputation.elevated_risk_cleared", map("buyerId", id(), "sellerId", id(), "clearedByArbitratorId", id(),
+        s.put("reputation.elevated_risk_cleared", map("buyerId", id(), "sellerId", id(),
+                "clearReason", "GOVERNANCE_APPROVED", "clearedByArbitratorId", id(),
                 "reason", "verified trade pattern", "proposedByOperatorId", id(), "approvedByArbitratorId", id()));
         return s;
     }
