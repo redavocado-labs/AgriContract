@@ -130,7 +130,9 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
         String fileId = value.path("fileId").asText(null);
         String status = value.path("status").asText(null);
         if (fileId == null || status == null) return Optional.empty();
-        return manualFile(fileId, commissionId);
+        return jdbc.query("SELECT * FROM level2_manual_report_file WHERE file_id=? AND commission_id=?", (r, i) -> new ManualFile(
+                r.getString("file_id"), r.getString("commission_id"), r.getString("uploaded_by_operator_id"),
+                r.getString("report_file_hash"), r.getString("upload_status")), fileId, commissionId).stream().findFirst();
     }
     @Override public void insertManual(Report report, Commission c, ManualFile file, Instant at) {
         try {
