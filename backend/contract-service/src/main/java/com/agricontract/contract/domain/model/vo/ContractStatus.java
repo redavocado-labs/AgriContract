@@ -12,5 +12,11 @@ public enum ContractStatus {
      * Terminal (D105): ended by mutual termination or termination for breach, committed only once escrow cleared the
      * lock of its decision (D93).
      */
-    TERMINATED
+    TERMINATED,
+    /** D128: the replacement draft reached SIGNED; this contract stops operating and its money goes back. */
+    REPLACEMENT_PENDING,
+    /** D128: the no-fault refund of every lock is issued; waits for escrow.contract_lock_cleared. */
+    SUPERSEDE_REFUND_PENDING,
+    /** Terminal (D128, MUTUAL_REPLACEMENT): every lock returned, supersededByContractId names the replacement. */
+    SUPERSEDED
 }

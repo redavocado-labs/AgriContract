@@ -7,6 +7,7 @@ import com.agricontract.contract.application.exception.IdempotencyKeyReusedExcep
 import com.agricontract.contract.application.port.ContractEventPublisher;
 import com.agricontract.contract.application.port.IdempotencyStore;
 import com.agricontract.contract.application.port.OtpCodes;
+import com.agricontract.contract.application.service.ReplacementSigning;
 import com.agricontract.contract.application.service.SignerEligibility;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
@@ -59,6 +60,7 @@ public class VerifyOtpAndSignUseCase {
     public static final String OTP_FOR_OTHER_CONTRACT = "OTP_CONTRACT_MISMATCH";
 
     private final SignerEligibility eligibility;
+    private final ReplacementSigning replacementSigning;
     private final ContractRepository contractRepository;
     private final OtpChallengeRepository challenges;
     private final SignatureRepository signatures;
@@ -164,6 +166,12 @@ public class VerifyOtpAndSignUseCase {
         if (tooSoon != null) {
             return tooSoon;
         }
+        // D128: a replacement draft signs only while its proposal is open and confirmed; its second signature is
+        // the commit point and checks the old contract again under that contract's row lock.
+        replacementSigning.requireSignable(contract, now);
+        SignerRole other = role == SignerRole.BUYER ? SignerRole.SELLER : SignerRole.BUYER;
+        Contract replaced = contract.isReplacementDraft() && contract.getSignedRoles().contains(other)
+                ? replacementSigning.lockReplaceable(contract, now) : null;
         challenges.markVerified(challenge.otpId(), now);
         Signature signature = contract.sign(command.actorId(), challenge, command.authTime(), now,
                 command.ipAddress(), UUID.randomUUID());
@@ -172,7 +180,12 @@ public class VerifyOtpAndSignUseCase {
         if (contract.getStatus() == ContractStatus.SIGNED) {
             // Only the verify that adds the second signature gets here, once per contract (row lock + status
             // check in Contract.sign); a replay of the same key returned above without reaching this line.
-            events.contractSigned(contract, now);
+            if (replaced != null) {
+                // contract.signed waits for the old contract to be SUPERSEDED, so escrow locks nothing yet.
+                replacementSigning.commit(contract, replaced, role, now);
+            } else {
+                events.contractSigned(contract, now);
+            }
             events.contractAnchorRequested(contract, now);
         }
         claimKey(command, requestHash, signature);

@@ -1,5 +1,15 @@
 package com.agricontract.contract.infrastructure.activation;
 
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcContractTerminationRepository;
+
+import com.agricontract.contract.infrastructure.persistence.breach.JdbcBreachCaseRepository;
+
+import com.agricontract.contract.application.service.ReplacementGuard;
+
+import com.agricontract.contract.application.service.ReplacementSigning;
+
+import com.agricontract.contract.infrastructure.persistence.replacement.JdbcReplacementProposalRepository;
+
 import com.agricontract.contract.infrastructure.persistence.SpringTransactionRunner;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
@@ -97,7 +107,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({JdbcMutualTerminationProposalRepository.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcMilestoneRepository.class, SpringTransactionRunner.class, ActivationCancelUseCases.class, ActivationRefundStarter.class, StartDueOneSidedCancelsUseCase.class,
+@Import({JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, JdbcBreachCaseRepository.class, JdbcContractTerminationRepository.class, JdbcMutualTerminationProposalRepository.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcMilestoneRepository.class, SpringTransactionRunner.class, ActivationCancelUseCases.class, ActivationRefundStarter.class, StartDueOneSidedCancelsUseCase.class,
         CompleteActivationFailureUseCase.class, RecordDepositLockFailureUseCase.class, RetryDepositLockUseCase.class,
         GetContractUseCase.class, InitiateSignUseCase.class, VerifyOtpAndSignUseCase.class, SignerEligibility.class,
         OtpChallengeIssuer.class, SigningConsentRecorder.class, JdbcOtpChallengeRepository.class,

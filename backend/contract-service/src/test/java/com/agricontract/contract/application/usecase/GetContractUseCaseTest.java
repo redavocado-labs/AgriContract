@@ -34,7 +34,7 @@ class GetContractUseCaseTest {
         useCase = new GetContractUseCase(contractRepository, activationRecoveries, cancelRequests,
                 org.mockito.Mockito.mock(com.agricontract.contract.domain.repository.MilestoneRepository.class),
                 org.mockito.Mockito.mock(com.agricontract.contract.domain.repository.RemedyDecisionRepository.class),
-                null, null, null, null);
+                null, null, null, null, null);
     }
 
     private static final ContractTerms TERMS = new ContractTerms(

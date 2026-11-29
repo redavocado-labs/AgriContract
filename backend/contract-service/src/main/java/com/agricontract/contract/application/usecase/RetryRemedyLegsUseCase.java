@@ -54,9 +54,12 @@ public class RetryRemedyLegsUseCase {
                     command.idempotencyKey());
             return;
         }
-        if (contract.getStatus() != ContractStatus.ACTIVE) {
+        // D128: a supersede refund that failed is retried the same way, while the old contract waits for it.
+        if (contract.getStatus() != ContractStatus.ACTIVE
+                && contract.getStatus() != ContractStatus.SUPERSEDE_REFUND_PENDING) {
             throw new ContractConflictException(ContractConflictException.REMEDY_RETRY_NOT_ALLOWED,
-                    "Remedy legs can only be retried on an ACTIVE contract, not " + contract.getStatus() + ".");
+                    "Remedy legs can only be retried on an ACTIVE or SUPERSEDE_REFUND_PENDING contract, not "
+                            + contract.getStatus() + ".");
         }
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
         events.remedyRetryRequested(contract, command.operatorUserId(), now);

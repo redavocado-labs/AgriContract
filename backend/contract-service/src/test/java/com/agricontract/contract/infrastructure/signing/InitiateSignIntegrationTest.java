@@ -1,5 +1,14 @@
 package com.agricontract.contract.infrastructure.signing;
 
+
+
+
+
+
+
+
+import com.agricontract.contract.infrastructure.persistence.replacement.JdbcReplacementProposalRepository;
+
 import com.agricontract.contract.infrastructure.persistence.SpringTransactionRunner;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
@@ -76,7 +85,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(JacksonAutoConfiguration.class)
-@Import({SpringTransactionRunner.class, InitiateSignUseCase.class, SignerEligibility.class, OtpChallengeIssuer.class,
+@Import({JdbcReplacementProposalRepository.class, SpringTransactionRunner.class, InitiateSignUseCase.class, SignerEligibility.class, OtpChallengeIssuer.class,
         JdbcOtpChallengeRepository.class, OtpConfiguration.class, SigningConsentRecorder.class,
         JdbcConsentEvidenceRepository.class, ConsentConfiguration.class, JdbcIdempotencyStore.class,
         ContractRepositoryImpl.class, JdbcSignatureRepository.class, ContractMapper.class, JcsTermsCanonicalizer.class,

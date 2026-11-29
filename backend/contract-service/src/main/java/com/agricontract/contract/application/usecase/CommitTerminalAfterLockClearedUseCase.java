@@ -12,6 +12,8 @@ import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.repository.ContractRepository;
 import com.agricontract.contract.domain.repository.ContractTerminationRepository;
 import com.agricontract.contract.domain.repository.RemedyDecisionRepository;
+import com.agricontract.contract.domain.repository.SignatureRepository;
+import com.agricontract.contract.domain.model.signature.Signature;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -35,7 +37,29 @@ public class CommitTerminalAfterLockClearedUseCase {
     private final RemedyDecisionRepository remedyDecisions;
     private final ContractTerminationRepository terminations;
     private final ContractEventPublisher events;
+    private final SignatureRepository signatures;
     private final Clock clock;
+
+    /**
+     * D128 step 5: the old contract is SUPERSEDED, so only now the replacement (SIGNED since its second signature)
+     * gets contract.signed, and escrow locks its deposits from zero. A failing lock follows the ordinary activation
+     * failure path of the replacement; the supersede is never rolled back.
+     */
+    private void activateReplacement(Contract old, Instant now) {
+        String draftId = old.getSupersededByContractId();
+        Contract replacement = contracts.findByIdForUpdate(new ContractId(draftId)).orElseThrow(() ->
+                new IllegalStateException("Contract " + old.getContractId().value() + " superseded by unknown "
+                        + draftId));
+        if (replacement.getStatus() != ContractStatus.SIGNED) {
+            throw new IllegalStateException("Replacement " + draftId + " is " + replacement.getStatus()
+                    + ", expected SIGNED");
+        }
+        // signedAt is when the second signature was made, not when the old contract cleared.
+        Instant signedAt = signatures.findByContractId(draftId).stream().map(Signature::signedAt)
+                .max(Instant::compareTo).orElse(now);
+        events.contractSigned(replacement, signedAt);
+        log.info("event=replacement_released contractId={} replacementId={}", old.getContractId().value(), draftId);
+    }
 
     public void execute(ContractLockClearedCommand command) {
         Contract contract = contracts.findByIdForUpdate(new ContractId(command.contractId()))
@@ -50,7 +74,7 @@ public class CommitTerminalAfterLockClearedUseCase {
         }
         contracts.save(contract);
         String decisionId = contract.getPendingTerminalDecisionId();
-        if (contract.getStatus() == ContractStatus.TERMINATED) {
+        if (contract.getStatus() == ContractStatus.TERMINATED || contract.getStatus() == ContractStatus.SUPERSEDED) {
             // A missing row is a bug of the deciding step, not of the event: throw, the message retries then DLQs.
             RemedyDecision decision = remedyDecisions.findById(decisionId).orElseThrow(() ->
                     new IllegalStateException("Contract " + command.contractId() + " waits for unknown decision "
@@ -63,6 +87,9 @@ public class CommitTerminalAfterLockClearedUseCase {
                     command.eventId());
             log.info("event=contract_terminated contractId={} decisionId={} terminationType={} eventId={}",
                     command.contractId(), decisionId, termination.terminationType(), command.eventId());
+            if (contract.getStatus() == ContractStatus.SUPERSEDED) {
+                activateReplacement(contract, now);
+            }
             return;
         }
         events.contractSettled(contract, now, command.correlationId(), command.eventId());

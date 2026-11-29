@@ -23,6 +23,9 @@ import com.agricontract.contract.domain.repository.ContractRepository;
 import com.agricontract.contract.domain.repository.MilestoneRepository;
 import com.agricontract.contract.domain.repository.MutualTerminationProposalRepository;
 import com.agricontract.contract.domain.repository.RemedyDecisionRepository;
+import com.agricontract.contract.domain.repository.ReplacementProposalRepository;
+import com.agricontract.contract.domain.exception.ContractConflictException;
+import com.agricontract.contract.domain.model.replacement.ReplacementRules;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -53,6 +56,7 @@ public class MutualTerminationUseCases {
     private final ContractRepository contracts;
     private final MilestoneRepository milestones;
     private final MutualTerminationProposalRepository proposals;
+    private final ReplacementProposalRepository replacements;
     private final RemedyDecisionRepository remedyDecisions;
     private final TerminationRecorder recorder;
     private final IdempotencyStore idempotencyStore;
@@ -70,6 +74,7 @@ public class MutualTerminationUseCases {
             }
             Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
             TerminationGuard.requireTerminable(contract, milestones.findByContractId(command.contractId()));
+            requireNoOpenReplacement(command.contractId(), now);
             List<MutualTerminationProposal> all = proposals.findByContractId(command.contractId());
             Optional<Integer> number = MutualTerminationRules.nextProposalNumber(role, all, now);
             if (number.isEmpty()) {
@@ -97,6 +102,7 @@ public class MutualTerminationUseCases {
             Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
             List<Milestone> all = milestones.findByContractId(command.contractId());
             TerminationGuard.requireTerminable(contract, all);
+            requireNoOpenReplacement(command.contractId(), now);
             MutualTerminationProposal proposal = MutualTerminationRules.confirmable(role,
                     proposals.findByContractId(command.contractId()), now);
             proposals.markConfirmed(proposal.confirmed(now));
@@ -110,6 +116,14 @@ public class MutualTerminationUseCases {
             log.info("event=mutual_termination_confirmed contractId={} party={} proposalId={}", command.contractId(),
                     role, proposal.proposalId());
         });
+    }
+
+    /** D128: a replacement proposal and a mutual termination never run side by side. */
+    private void requireNoOpenReplacement(String contractId, Instant now) {
+        if (ReplacementRules.open(replacements.findByContractId(contractId), now).isPresent()) {
+            throw new ContractConflictException(ContractConflictException.MUTUAL_PROPOSAL_CONFLICT,
+                    "A proposal to replace this contract is open; it must lapse before ending the contract.");
+        }
     }
 
     private Contract lock(MutualTerminationCommand command) {
