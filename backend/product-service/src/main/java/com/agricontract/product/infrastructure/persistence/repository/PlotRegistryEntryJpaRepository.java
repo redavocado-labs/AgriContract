@@ -18,10 +18,11 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
 
     Optional<PlotRegistryEntryJpaEntity> findBySellerIdAndHouseholdLabel(String sellerId, String householdLabel);
 
-    List<PlotRegistryEntryJpaEntity> findBySellerIdOrderByImportedAtDescRegistryEntryIdAsc(String sellerId,
-                                                                                          Pageable pageable);
+    // live plots only (D113)
+    List<PlotRegistryEntryJpaEntity> findBySellerIdAndDeletedAtIsNullOrderByImportedAtDescRegistryEntryIdAsc(
+            String sellerId, Pageable pageable);
 
-    long countBySellerId(String sellerId);
+    long countBySellerIdAndDeletedAtIsNull(String sellerId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
@@ -34,10 +35,11 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
                                  @Param("target") GeoVerificationStatus target,
                                  @Param("cutoff") LocalDateTime cutoff);
 
-    // never attempted first, then least recently attempted, then oldest import
+    // never attempted first, then least recently attempted, then oldest import; a deleted plot is not checked
     @Query("""
             SELECT p FROM PlotRegistryEntryJpaEntity p
             WHERE p.geoVerificationStatus = :status
+              AND p.deletedAt IS NULL
             ORDER BY p.geoCheckAttemptedAt ASC NULLS FIRST, p.importedAt ASC
             """)
     List<PlotRegistryEntryJpaEntity> findGeoCheckQueue(@Param("status") GeoVerificationStatus status, Pageable pageable);
@@ -60,6 +62,7 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
             WHERE p.registryEntryId = :registryEntryId
               AND p.geoVerificationStatus = :expected
               AND p.geometryHash = :geometryHash
+              AND p.deletedAt IS NULL
             """)
     int applyGeoRisk(@Param("registryEntryId") String registryEntryId,
                      @Param("geometryHash") String geometryHash,
@@ -68,10 +71,11 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
                      @Param("riskLevel") GeoRiskLevel riskLevel);
 
 
-    // spatial-index pre-filter for UC12: other sellers' plots touching a long-lat WKT shape
+    // spatial-index pre-filter for UC12: other sellers' live plots touching a long-lat WKT shape
     @Query(value = """
             SELECT registry_entry_id FROM plot_registry_entry
             WHERE seller_id <> :sellerId
+              AND deleted_at IS NULL
               AND ST_Intersects(geo_json, ST_GeomFromText(:wkt, 4326, 'axis-order=long-lat'))
             """, nativeQuery = true)
     List<String> findOtherSellersIdsIntersecting(@Param("sellerId") String sellerId, @Param("wkt") String wkt);

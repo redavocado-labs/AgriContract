@@ -5,10 +5,15 @@ import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotRegistryItem;
 import com.agricontract.product.application.dto.PlotRegistryPage;
 import com.agricontract.product.application.dto.PlotResponse;
-import com.agricontract.product.application.dto.RegisteredPlot;
+import com.agricontract.product.application.dto.UpdatePlotPinRequest;
 import com.agricontract.product.application.usecase.AddPlotManuallyUseCase;
+import com.agricontract.product.application.usecase.DeletePlotUseCase;
 import com.agricontract.product.application.usecase.ImportPlotsFromKmlUseCase;
 import com.agricontract.product.application.usecase.ListMyPlotsUseCase;
+import com.agricontract.product.application.usecase.UpdatePlotUseCase;
+import com.agricontract.product.common.exception.PlotLabelExistsException;
+import com.agricontract.product.common.exception.PlotNotFoundException;
+import com.agricontract.product.common.exception.PlotUnderReviewException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.PlotReviewDecisionType;
@@ -46,7 +51,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -69,6 +76,8 @@ class PlotControllerTest {
     @MockBean private AddPlotManuallyUseCase addPlotManuallyUseCase;
     @MockBean private ImportPlotsFromKmlUseCase importPlotsFromKmlUseCase;
     @MockBean private ListMyPlotsUseCase listMyPlotsUseCase;
+    @MockBean private UpdatePlotUseCase updatePlotUseCase;
+    @MockBean private DeletePlotUseCase deletePlotUseCase;
     @Autowired private ObjectMapper objectMapper;
 
     private static MockHttpServletRequestBuilder asSeller(MockHttpServletRequestBuilder request) {
@@ -87,7 +96,7 @@ class PlotControllerTest {
 
     @Test
     void manualPin_new_is201_ownerFromPrincipal() throws Exception {
-        when(addPlotManuallyUseCase.execute(any(), any())).thenReturn(new RegisteredPlot(plot(), true));
+        when(addPlotManuallyUseCase.execute(any(), any())).thenReturn(plot());
 
         mockMvc.perform(asSeller(post("/api/v1/plots")).contentType(MediaType.APPLICATION_JSON).content(PIN))
                 .andExpect(status().isCreated())
@@ -102,11 +111,12 @@ class PlotControllerTest {
     }
 
     @Test
-    void manualPin_existingHousehold_is200() throws Exception {
-        when(addPlotManuallyUseCase.execute(any(), any())).thenReturn(new RegisteredPlot(plot(), false));
+    void manualPin_householdTheSellerAlreadyHas_is409PlotLabelExists() throws Exception {
+        when(addPlotManuallyUseCase.execute(any(), any())).thenThrow(new PlotLabelExistsException("Ho A"));
 
         mockMvc.perform(asSeller(post("/api/v1/plots")).contentType(MediaType.APPLICATION_JSON).content(PIN))
-                .andExpect(status().isOk());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PLOT_LABEL_EXISTS"));
     }
 
     @Test
@@ -309,6 +319,109 @@ class PlotControllerTest {
                     .andExpect(jsonPath("$.status").value(400));
         }
         verifyNoInteractions(listMyPlotsUseCase);
+    }
+
+    // ---------- updatePlot (D111/D113) ----------
+
+    private static final String PLOT_ID = "6c2f3d4e-5a6b-4c7d-9e8f-0a1b2c3d4e5f";
+
+    private static PlotRegistryItem item() {
+        return PlotRegistryItem.from(PlotRegistryEntry.register(new RegistryEntryId(PLOT_ID), "seller-1", "Ho A",
+                PlotFixtures.point(), PlotSource.MANUAL_PIN, new BigDecimal("8.5"), Province.DAK_LAK,
+                Instant.parse("2026-10-24T03:00:00Z")), null);
+    }
+
+    @Test
+    void updatePlot_pin_is200PlotRegistryItem_ownerFromPrincipal_labelOptional() throws Exception {
+        when(updatePlotUseCase.withPin(any(), any(), any())).thenReturn(item());
+
+        String body = mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID))
+                        .contentType(MediaType.APPLICATION_JSON).content(PIN.replace("\"householdLabel\":\"Ho A\",", "")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registryEntryId").value(PLOT_ID))
+                .andReturn().getResponse().getContentAsString();
+
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotRegistryItem", objectMapper.readTree(body));
+        ArgumentCaptor<UpdatePlotPinRequest> request = ArgumentCaptor.forClass(UpdatePlotPinRequest.class);
+        verify(updatePlotUseCase).withPin(eq("seller-1"), eq(PLOT_ID), request.capture());
+        assertThat(request.getValue().householdLabel()).isNull();
+        assertThat(request.getValue().areaHectares()).isEqualByComparingTo("1.5");
+    }
+
+    @Test
+    void updatePlot_kml_passesTheFileAndProvince() throws Exception {
+        when(updatePlotUseCase.withKml(any(), any(), any(), any())).thenReturn(item());
+
+        mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID)).param("declaredProvince", "GIA_LAI")
+                        .contentType(PlotController.KML).content(KML_BODY))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<byte[]> body = ArgumentCaptor.forClass(byte[].class);
+        verify(updatePlotUseCase).withKml(eq("seller-1"), eq(PLOT_ID), body.capture(), eq(Province.GIA_LAI));
+        assertThat(new String(body.getValue(), StandardCharsets.UTF_8)).isEqualTo(KML_BODY);
+    }
+
+    @Test
+    void updatePlot_kmlWithoutProvince_orWithoutIdempotencyKey_is400() throws Exception {
+        mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID)).contentType(PlotController.KML).content(KML_BODY))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/api/v1/plots/" + PLOT_ID).header("X-Gateway-Secret", "gw-secret")
+                        .header("X-User-Id", "seller-1").header("X-User-Role", "SELLER")
+                        .contentType(MediaType.APPLICATION_JSON).content(PIN))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(updatePlotUseCase);
+    }
+
+    @Test
+    void updatePlot_errors_mapToTheContractCodes() throws Exception {
+        when(updatePlotUseCase.withPin(any(), any(), any()))
+                .thenThrow(new PlotNotFoundException(PLOT_ID))
+                .thenThrow(new PlotUnderReviewException(PLOT_ID))
+                .thenThrow(new IllegalArgumentException("the household label cannot be changed"));
+
+        mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID)).contentType(MediaType.APPLICATION_JSON).content(PIN))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PLOT_NOT_FOUND"));
+        mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID)).contentType(MediaType.APPLICATION_JSON).content(PIN))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PLOT_UNDER_REVIEW"));
+        mockMvc.perform(asSeller(patch("/api/v1/plots/" + PLOT_ID)).contentType(MediaType.APPLICATION_JSON).content(PIN))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updatePlot_asBuyer_is403() throws Exception {
+        mockMvc.perform(patch("/api/v1/plots/" + PLOT_ID).header("X-Gateway-Secret", "gw-secret")
+                        .header("X-User-Id", "buyer-1").header("X-User-Role", "BUYER").header("Idempotency-Key", "k")
+                        .contentType(MediaType.APPLICATION_JSON).content(PIN))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(updatePlotUseCase);
+    }
+
+    // ---------- deletePlot (D113) ----------
+
+    @Test
+    void deletePlot_is204_ownerFromPrincipal() throws Exception {
+        mockMvc.perform(asSeller(delete("/api/v1/plots/" + PLOT_ID)))
+                .andExpect(status().isNoContent());
+        verify(deletePlotUseCase).execute("seller-1", PLOT_ID);
+    }
+
+    @Test
+    void deletePlot_errors_mapToTheContractCodes() throws Exception {
+        doThrow(new PlotNotFoundException(PLOT_ID)).doThrow(new PlotUnderReviewException(PLOT_ID))
+                .when(deletePlotUseCase).execute(any(), any());
+
+        mockMvc.perform(asSeller(delete("/api/v1/plots/" + PLOT_ID)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PLOT_NOT_FOUND"));
+        mockMvc.perform(asSeller(delete("/api/v1/plots/" + PLOT_ID)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PLOT_UNDER_REVIEW"));
+    }
+
+    @Test
+    void deletePlot_asBuyer_is403() throws Exception {
+        mockMvc.perform(delete("/api/v1/plots/" + PLOT_ID).header("X-Gateway-Secret", "gw-secret")
+                        .header("X-User-Id", "buyer-1").header("X-User-Role", "BUYER"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(deletePlotUseCase);
     }
 
     @Test

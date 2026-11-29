@@ -48,14 +48,14 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
 
     @Override
     public List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PageQuery page) {
-        return plotRegistryEntryJpaRepository.findBySellerIdOrderByImportedAtDescRegistryEntryIdAsc(sellerId,
-                        PageRequest.of(page.page(), page.size()))
+        return plotRegistryEntryJpaRepository.findBySellerIdAndDeletedAtIsNullOrderByImportedAtDescRegistryEntryIdAsc(
+                        sellerId, PageRequest.of(page.page(), page.size()))
                 .stream().map(plotRegistryMapper::toDomain).toList();
     }
 
     @Override
     public long countBySellerId(String sellerId) {
-        return plotRegistryEntryJpaRepository.countBySellerId(sellerId);
+        return plotRegistryEntryJpaRepository.countBySellerIdAndDeletedAtIsNull(sellerId);
     }
 
     @Override
@@ -154,5 +154,15 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
         if (plotRegistryEntryJpaRepository.lockById(registryEntryId.value()).isEmpty()) {
             throw new IllegalStateException("Plot " + registryEntryId.value() + " not found");
         }
+    }
+
+    @Override
+    @Transactional
+    public Optional<PlotRegistryEntry> lockById(RegistryEntryId registryEntryId) {
+        if (plotRegistryEntryJpaRepository.lockById(registryEntryId.value()).isEmpty()) {
+            return Optional.empty();
+        }
+        // read after the lock, so the entry is the row as the lock holder sees it
+        return plotRegistryEntryJpaRepository.findById(registryEntryId.value()).map(plotRegistryMapper::toDomain);
     }
 }

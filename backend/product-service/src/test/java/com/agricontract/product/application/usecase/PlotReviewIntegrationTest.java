@@ -120,7 +120,7 @@ class PlotReviewIntegrationTest {
 
     private String register(String seller, String label, PlotGeometry geometry) {
         return registrar.register(seller, label, geometry, PlotSource.KML_IMPORT, null, Province.DAK_LAK)
-                .plot().registryEntryId();
+                .registryEntryId();
     }
 
     private PlotReviewDetail onlyOpenReview() {
@@ -182,7 +182,7 @@ class PlotReviewIntegrationTest {
     }
 
     @Test
-    void forestRiskAndAMovedShape_addToTheOpenReview_insteadOfOpeningAnother() {
+    void forestRisk_addsToTheOpenReview_insteadOfOpeningAnother() {
         register(OTHER_SELLER, "Ho B", square(108.00, 12.60, 0.01));
         register(SELLER, "Ho A", square(108.005, 12.60, 0.01));
         jdbcTemplate.update("INSERT INTO forest_baseline_coverage (dataset_version, coverage_id, extent) "
@@ -193,8 +193,6 @@ class PlotReviewIntegrationTest {
                 ForestClass.NATURAL_FOREST.name(), squareWkt(108.0, 12.6, 0.02));
 
         forestCheck.checkPending(50);
-        // re-surveyed, still on the other seller's plot
-        register(SELLER, "Ho A", square(108.006, 12.60, 0.01));
 
         assertThat(count("plot_review")).isEqualTo(2);   // the other seller's plot is HIGH_RISK too
         PlotReviewPage open = listReviews.execute(EnumSet.of(PlotReviewStatus.OPEN), PageQuery.of(0, 20));

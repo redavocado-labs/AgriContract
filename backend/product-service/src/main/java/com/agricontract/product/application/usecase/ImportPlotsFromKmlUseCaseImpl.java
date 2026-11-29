@@ -2,9 +2,9 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotResponse;
-import com.agricontract.product.application.dto.RegisteredPlot;
 import com.agricontract.product.application.kml.KmlPlacemark;
 import com.agricontract.product.application.kml.KmlPlacemarkReader;
+import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.PlotSource;
@@ -20,7 +20,8 @@ import java.util.Set;
 
 /**
  * Each placemark is validated and stored on its own: a bad one is reported by name and the rest of the file
- * still goes in (design §4). declaredProvince applies to every placemark of the file.
+ * still goes in (design §4). declaredProvince applies to every placemark of the file. A household the seller already
+ * has is rejected with PLOT_LABEL_EXISTS and the other placemarks still register (D111).
  */
 @Service
 @RequiredArgsConstructor
@@ -54,13 +55,14 @@ public class ImportPlotsFromKmlUseCaseImpl implements ImportPlotsFromKmlUseCase 
                 if (placemark.error() != null) {
                     throw new IllegalArgumentException(placemark.error());
                 }
-                // a second placemark of the same household in one file would silently overwrite the first
+                // two placemarks of the same household in one file: the second would be refused anyway
                 if (!seenLabels.add(PlotRegistryEntry.normalizeLabel(placemark.name()))) {
                     throw new IllegalArgumentException("Household label appears more than once in this file");
                 }
-                RegisteredPlot result = plotRegistrar.register(sellerId, placemark.name(), geometry(placemark),
-                        PlotSource.KML_IMPORT, null, declaredProvince);
-                (result.created() ? created : updated).add(result.plot());
+                created.add(plotRegistrar.register(sellerId, placemark.name(), geometry(placemark),
+                        PlotSource.KML_IMPORT, null, declaredProvince));
+            } catch (PlotLabelExistsException e) {
+                rejected.add(new PlotImportResult.Rejection(placemark.name(), PlotLabelExistsException.CODE));
             } catch (IllegalArgumentException e) {
                 rejected.add(new PlotImportResult.Rejection(placemark.name(), e.getMessage()));
             }
@@ -68,7 +70,8 @@ public class ImportPlotsFromKmlUseCaseImpl implements ImportPlotsFromKmlUseCase 
         return new PlotImportResult(created, updated, rejected);
     }
 
-    private static PlotGeometry geometry(KmlPlacemark placemark) {
+    // shared with updatePlot, which takes the same placemarks
+    static PlotGeometry geometry(KmlPlacemark placemark) {
         return switch (placemark.kind()) {
             case POINT -> {
                 if (placemark.areaHectares() == null) {

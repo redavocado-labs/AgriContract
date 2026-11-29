@@ -124,7 +124,7 @@ class PlotRegistryPersistenceTest {
         // reconstruct skips the domain length check, so the column limit itself is hit
         PlotRegistryEntry tooLong = PlotRegistryEntry.reconstruct(new RegistryEntryId("plot-1"), "seller-1",
                 "a".repeat(256), PlotFixtures.point(), PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED,
-                Province.DAK_LAK, GeoVerificationStatus.PENDING, null, NOW);
+                Province.DAK_LAK, GeoVerificationStatus.PENDING, null, NOW, null);
 
         assertThatThrownBy(() -> plotRegistryRepository.create(tooLong))
                 .isInstanceOf(DataIntegrityViolationException.class)
@@ -159,7 +159,7 @@ class PlotRegistryPersistenceTest {
     }
 
     @Test
-    void listingCopy_isNotChangedByALaterReimportOfTheRegistryEntry() {
+    void listingCopy_isNotChangedByALaterEditOfTheRegistryEntry() {
         PlotGeometry original = polygon(0.0015);
         PlotRegistryEntry plot = plotRegistryRepository.create(entry("plot-1", "seller-1", "Ho A", original, NOW));
         listingRepository.save(Listing.create(new ListingId("listing-1"), "seller-1", new ProductId("product-1"),
@@ -168,7 +168,7 @@ class PlotRegistryPersistenceTest {
                         plot.getVerificationLevel())), GoodsFixtures.coffeeGoods()));
 
         PlotGeometry remeasured = polygon(0.002);
-        plot.reimport(remeasured, PlotSource.KML_IMPORT, null, Province.DAK_LAK, NOW.plusSeconds(60));
+        plot.edit(remeasured, PlotSource.KML_IMPORT, null, Province.DAK_LAK, NOW.plusSeconds(60));
         plotRegistryRepository.update(plot);
 
         assertThat(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho A").orElseThrow()

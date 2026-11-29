@@ -34,7 +34,7 @@ class PlotRegistryEntryTest {
     private static PlotRegistryEntry checked() {
         return PlotRegistryEntry.reconstruct(new RegistryEntryId("plot-1"), "seller-1", "Ho A", PlotFixtures.point(),
                 PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED, Province.DAK_LAK,
-                GeoVerificationStatus.CHECKED, GeoRiskLevel.LOW_RISK, T0);
+                GeoVerificationStatus.CHECKED, GeoRiskLevel.LOW_RISK, T0, null);
     }
 
     @Test
@@ -64,27 +64,74 @@ class PlotRegistryEntryTest {
     }
 
     @Test
-    void reimport_sameGeometry_keepsTheFinishedGeoCheck() {
+    void edit_sameShapeAndProvince_changesNothing() {
         PlotRegistryEntry entry = checked();
 
-        entry.reimport(PlotFixtures.point(), PlotSource.KML_IMPORT, null, Province.LAM_DONG, T1);
+        assertThat(entry.edit(PlotFixtures.point(), PlotSource.KML_IMPORT, null, Province.DAK_LAK, T1))
+                .isEqualTo(PlotEdit.NONE);
+
+        assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.CHECKED);
+        assertThat(entry.getImportedAt()).isEqualTo(T0);
+    }
+
+    @Test
+    void edit_provinceOnly_keepsTheFinishedGeoCheck() {
+        PlotRegistryEntry entry = checked();
+
+        assertThat(entry.edit(PlotFixtures.point(), PlotSource.KML_IMPORT, null, Province.LAM_DONG, T1))
+                .isEqualTo(PlotEdit.PROVINCE_ONLY);
 
         assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.CHECKED);
         assertThat(entry.getGeoRiskLevel()).isEqualTo(GeoRiskLevel.LOW_RISK);
         assertThat(entry.getDeclaredProvince()).isEqualTo(Province.LAM_DONG);
-        assertThat(entry.getImportedAt()).isEqualTo(T1);
+        assertThat(entry.getImportedAt()).isEqualTo(T0);
     }
 
     @Test
-    void reimport_changedGeometry_restartsTheGeoCheck() {
+    void edit_pointToPolygon_restartsTheGeoCheck() {
         PlotRegistryEntry entry = checked();
 
-        entry.reimport(polygon(), PlotSource.KML_IMPORT, null, Province.DAK_LAK, T1);
+        assertThat(entry.edit(polygon(), PlotSource.KML_IMPORT, null, Province.DAK_LAK, T1)).isEqualTo(PlotEdit.SHAPE);
 
         assertThat(entry.getGeometry()).isEqualTo(polygon());
         assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
         assertThat(entry.getGeoRiskLevel()).isNull();
+        assertThat(entry.getImportedAt()).isEqualTo(T1);
         assertThat(entry.canBackListing()).isFalse();
+    }
+
+    @Test
+    void edit_pointWithAnotherDeclaredArea_isANewShape() {
+        PlotRegistryEntry entry = checked();
+        PlotGeometry samePinOtherArea = PlotGeometries.point(108.050123, 12.666789, new BigDecimal("2.5"));
+
+        // same coordinates, so the same geometry hash; the D109 circle is another shape (D113)
+        assertThat(samePinOtherArea.geometryHash()).isEqualTo(PlotFixtures.point().geometryHash());
+        assertThat(entry.edit(samePinOtherArea, PlotSource.MANUAL_PIN, null, Province.DAK_LAK, T1))
+                .isEqualTo(PlotEdit.SHAPE);
+        assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
+    }
+
+    @Test
+    void polygonToPin_isAllowed() {
+        PlotRegistryEntry entry = pending();
+
+        assertThat(entry.edit(PlotFixtures.point(), PlotSource.MANUAL_PIN, new BigDecimal("5"), Province.DAK_LAK, T1))
+                .isEqualTo(PlotEdit.SHAPE);
+        assertThat(entry.getSource()).isEqualTo(PlotSource.MANUAL_PIN);
+    }
+
+    @Test
+    void deletedPlot_cannotBeEditedOrDeletedAgain() {
+        PlotRegistryEntry entry = checked();
+
+        entry.delete(T1);
+
+        assertThat(entry.isDeleted()).isTrue();
+        assertThat(entry.getDeletedAt()).isEqualTo(T1);
+        assertThatThrownBy(() -> entry.edit(polygon(), PlotSource.KML_IMPORT, null, Province.DAK_LAK, T1))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> entry.delete(T1)).isInstanceOf(IllegalStateException.class);
     }
 
     private static PlotRegistryEntry pending() {
@@ -138,7 +185,7 @@ class PlotRegistryEntryTest {
         assertThat(checked().canBackListing()).isTrue();
         PlotRegistryEntry unverified = PlotRegistryEntry.reconstruct(new RegistryEntryId("plot-2"), "seller-1",
                 "Ho B", PlotFixtures.point(), PlotSource.KML_IMPORT, null, VerificationLevel.SELF_DECLARED,
-                Province.DAK_LAK, GeoVerificationStatus.UNVERIFIED, null, T0);
+                Province.DAK_LAK, GeoVerificationStatus.UNVERIFIED, null, T0, null);
         assertThat(unverified.canBackListing()).isTrue();
     }
 

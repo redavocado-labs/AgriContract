@@ -2,7 +2,7 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotResponse;
-import com.agricontract.product.application.dto.RegisteredPlot;
+import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeometryType;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
@@ -50,17 +50,22 @@ class ImportPlotsFromKmlUseCaseImplTest {
                 + "<Point><coordinates>108.05,12.66</coordinates></Point></Placemark>";
     }
 
-    private static RegisteredPlot stored(String label, PlotGeometry geometry, boolean created) {
+    private static PlotResponse stored(String label, PlotGeometry geometry) {
         PlotRegistryEntry entry = PlotRegistryEntry.register(new RegistryEntryId("id-" + label), SELLER, label,
                 geometry, PlotSource.KML_IMPORT, null, Province.DAK_LAK, Instant.parse("2026-10-24T00:00:00Z"));
-        return new RegisteredPlot(PlotResponse.from(entry), created);
+        return PlotResponse.from(entry);
     }
 
     @Test
-    void goodPlacemarksAreStored_badOnesAreReportedByName() {
+    void goodPlacemarksAreStored_badOnesAreReportedByName_aHouseholdTheSellerHasIncluded() {
         when(plotRegistrar.register(eq(SELLER), anyString(), any(), eq(PlotSource.KML_IMPORT), isNull(),
                 eq(Province.DAK_LAK)))
-                .thenAnswer(inv -> stored(inv.getArgument(1), inv.getArgument(2), !"Ho B".equals(inv.getArgument(1))));
+                .thenAnswer(inv -> {
+                    if ("Ho B".equals(inv.getArgument(1))) {
+                        throw new PlotLabelExistsException("Ho B");
+                    }
+                    return stored(inv.getArgument(1), inv.getArgument(2));
+                });
 
         PlotImportResult result = useCase.execute(SELLER, kml(
                 point("Ho A", "1.5")
@@ -72,19 +77,21 @@ class ImportPlotsFromKmlUseCaseImplTest {
                         + point("Ho A", "1.5")), Province.DAK_LAK);
 
         assertThat(result.created()).extracting(PlotResponse::householdLabel).containsExactly("Ho A");
-        assertThat(result.updated()).extracting(PlotResponse::householdLabel).containsExactly("Ho B");
+        // registering never updates a plot (D111)
+        assertThat(result.updated()).isEmpty();
         assertThat(result.rejected()).extracting(PlotImportResult.Rejection::placemark)
-                .containsExactly("No area", "Too big", "Outside", "Ho A");
-        assertThat(result.rejected().get(0).reason()).contains("area_ha");
-        assertThat(result.rejected().get(1).reason()).contains("POLYGON");
-        assertThat(result.rejected().get(3).reason()).contains("more than once");
+                .containsExactly("Ho B", "No area", "Too big", "Outside", "Ho A");
+        assertThat(result.rejected().get(0).reason()).isEqualTo("PLOT_LABEL_EXISTS");
+        assertThat(result.rejected().get(1).reason()).contains("area_ha");
+        assertThat(result.rejected().get(2).reason()).contains("POLYGON");
+        assertThat(result.rejected().get(4).reason()).contains("more than once");
         verify(plotRegistrar, times(2)).register(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void labelTooLong_orAreaTooLarge_isRejectedPerPlacemark_andTheRestOfTheFileGoesIn() {
         when(plotRegistrar.register(any(), any(), any(), any(), any(), any()))
-                .thenAnswer(inv -> stored(inv.getArgument(1), inv.getArgument(2), true));
+                .thenAnswer(inv -> stored(inv.getArgument(1), inv.getArgument(2)));
         String longName = "Ho " + "a".repeat(300);
 
         PlotImportResult result = useCase.execute(SELLER, kml(
@@ -107,7 +114,7 @@ class ImportPlotsFromKmlUseCaseImplTest {
     @Test
     void polygonPlacemark_isRegisteredWithItsComputedArea() {
         when(plotRegistrar.register(any(), any(), any(), any(), any(), any()))
-                .thenAnswer(inv -> stored(inv.getArgument(1), inv.getArgument(2), true));
+                .thenAnswer(inv -> stored(inv.getArgument(1), inv.getArgument(2)));
 
         useCase.execute(SELLER, kml("""
                 <Placemark><name>Ho D</name><Polygon><outerBoundaryIs><LinearRing><coordinates>

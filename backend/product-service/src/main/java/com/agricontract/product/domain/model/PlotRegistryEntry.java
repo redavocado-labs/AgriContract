@@ -17,8 +17,8 @@ import java.text.Normalizer;
 import java.time.Instant;
 
 // Aggregate Root — one plot of one member household, owned by the seller, reused across listings (design §2.1).
-// Identified for re-import by (sellerId, householdLabel).
-// Geo check: PENDING → CHECKED | UNVERIFIED; a geometry change starts it again at PENDING.
+// The household label is fixed at registration; the shape and declared province change only through an edit (D111).
+// Geo check: PENDING → CHECKED | UNVERIFIED; a shape change starts it again at PENDING.
 @Getter
 public class PlotRegistryEntry {
 
@@ -37,8 +37,10 @@ public class PlotRegistryEntry {
     private GeoVerificationStatus geoVerificationStatus;
     // set only when geoVerificationStatus = CHECKED
     private GeoRiskLevel geoRiskLevel;
-    // last create or re-import, not the first registration
+    // registration or last shape change, not the first registration
     private Instant importedAt;
+    // soft delete (D113); null while the plot is live
+    private Instant deletedAt;
 
     private PlotRegistryEntry() {
     }
@@ -65,7 +67,7 @@ public class PlotRegistryEntry {
                                                 PlotGeometry geometry, PlotSource source, BigDecimal accuracyMeters,
                                                 VerificationLevel verificationLevel, Province declaredProvince,
                                                 GeoVerificationStatus geoVerificationStatus, GeoRiskLevel geoRiskLevel,
-                                                Instant importedAt) {
+                                                Instant importedAt, Instant deletedAt) {
         PlotRegistryEntry entry = new PlotRegistryEntry();
         entry.registryEntryId = registryEntryId;
         entry.sellerId = sellerId;
@@ -78,21 +80,53 @@ public class PlotRegistryEntry {
         entry.geoVerificationStatus = geoVerificationStatus;
         entry.geoRiskLevel = geoRiskLevel;
         entry.importedAt = importedAt;
+        entry.deletedAt = deletedAt;
         return entry;
     }
 
     /**
-     * Re-import or re-pin of the same household (design §4): updates this entry in place. Listings keep the copy
-     * they took (design §2.4). The geo check only restarts when the geometry really changed, so replaying the same
-     * import does not throw away a finished check.
+     * Seller's edit of the shape or declared province (updatePlot, D111/D113). The label never changes. The shape is
+     * unchanged when the geometry hash and the area are equal (for a POINT the area is its D109 circle; for a
+     * polygon it follows from the geometry). A new shape starts the geo check again; a province-only edit keeps it.
+     * Listings keep the copy they took (design §2.4). Callers refuse the edit while the plot has an open review.
+     *
+     * @return what changed; {@link PlotEdit#NONE} leaves the entry untouched
      */
-    public void reimport(PlotGeometry geometry, PlotSource source, BigDecimal accuracyMeters,
+    public PlotEdit edit(PlotGeometry geometry, PlotSource source, BigDecimal accuracyMeters,
                          Province declaredProvince, Instant now) {
-        boolean geometryChanged = !geometry.geometryHash().equals(this.geometry.geometryHash());
-        apply(geometry, source, accuracyMeters, declaredProvince, now);
-        if (geometryChanged) {
+        requireLive();
+        if (geometry == null) throw new IllegalArgumentException("geometry must not be null");
+        if (declaredProvince == null) throw new IllegalArgumentException("declaredProvince must not be null");
+        boolean shapeChanged = !geometry.geometryHash().equals(this.geometry.geometryHash())
+                || geometry.areaHectares().compareTo(this.geometry.areaHectares()) != 0;
+        boolean provinceChanged = declaredProvince != this.declaredProvince;
+        if (shapeChanged) {
+            apply(geometry, source, accuracyMeters, declaredProvince, now);
             this.geoVerificationStatus = GeoVerificationStatus.PENDING;
             this.geoRiskLevel = null;
+            return PlotEdit.SHAPE;
+        }
+        if (provinceChanged) {
+            this.declaredProvince = declaredProvince;
+            return PlotEdit.PROVINCE_ONLY;
+        }
+        return PlotEdit.NONE;
+    }
+
+    /** Soft delete (deletePlot, D113): the row and its history stay. Callers refuse it while a review is open. */
+    public void delete(Instant now) {
+        requireLive();
+        if (now == null) throw new IllegalArgumentException("now must not be null");
+        this.deletedAt = now;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    private void requireLive() {
+        if (isDeleted()) {
+            throw new IllegalStateException("Plot " + registryEntryId.value() + " is deleted");
         }
     }
 
@@ -126,7 +160,7 @@ public class PlotRegistryEntry {
     }
 
     /**
-     * The re-import match key. KML tools differ in Unicode form (NFC vs NFD) for Vietnamese diacritics, so
+     * The household match key. KML tools differ in Unicode form (NFC vs NFD) for Vietnamese diacritics, so
      * "Hộ Lê Văn A" from two exports must compare equal; diacritics themselves stay significant.
      * The length is checked after NFC, the form that is stored.
      */

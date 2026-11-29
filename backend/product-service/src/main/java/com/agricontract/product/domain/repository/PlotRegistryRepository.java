@@ -16,9 +16,13 @@ public interface PlotRegistryRepository {
 
     List<PlotRegistryEntry> findAllById(Collection<RegistryEntryId> registryEntryIds);
 
-    /** One page of the seller's own entries, newest import first; equal import times keep a stable order by id. */
+    /**
+     * One page of the seller's own live entries (deleted ones left out, D113), newest import first; equal import times
+     * keep a stable order by id.
+     */
     List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PageQuery page);
 
+    // live entries only, like findBySellerIdNewestFirst
     long countBySellerId(String sellerId);
 
     /**
@@ -57,7 +61,7 @@ public interface PlotRegistryRepository {
 
 
     /**
-     * Other sellers' plots of any type that may overlap {@code geometry} (UC12): those touching its extent grown by the
+     * Other sellers' live plots (a deleted plot is never compared, D113) of any type that may overlap {@code geometry} (UC12): those touching its extent grown by the
      * largest POINT circle. A pre-filter on the spatial index; the overlap rule itself decides.
      */
     List<PlotRegistryEntry> findOtherSellersNear(String sellerId, PlotGeometry geometry);
@@ -67,4 +71,10 @@ public interface PlotRegistryRepository {
      * extended, so two checks of the same plot (registration and the forest job) never open two reviews.
      */
     void lockForReview(RegistryEntryId registryEntryId);
+
+    /**
+     * The entry, deleted or not, holding the same write lock as {@link #lockForReview} until the transaction ends. An
+     * edit or delete takes it, so it never races a review being opened on the plot (D111/D113).
+     */
+    Optional<PlotRegistryEntry> lockById(RegistryEntryId registryEntryId);
 }

@@ -1,8 +1,8 @@
 package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.PlotResponse;
-import com.agricontract.product.application.dto.RegisteredPlot;
 import com.agricontract.product.common.exception.DuplicatePlotHouseholdException;
+import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.PlotReviewFindings;
@@ -17,16 +17,14 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Create-or-update of one household plot, shared by KML import and manual pin (design §4): the seller's
- * existing entry with the same household label is updated in place, otherwise a new entry is created.
- * Lookup is always scoped to the seller, so one seller can never touch another seller's plot.
- * A new or moved plot is then compared with other sellers' plots (UC12, design §2.3c): an overlap or duplicate
- * opens a review, it never rejects the plot or fails the registration.
+ * Registration of one household plot, shared by KML import and manual pin. Registering never updates a plot (D111):
+ * a household label the seller already has is refused with PLOT_LABEL_EXISTS, and the seller changes that plot with
+ * updatePlot. Another seller's plot with the same label is unrelated.
+ * A new plot is then compared with other sellers' plots (UC12, design §2.3c): an overlap or duplicate opens a review,
+ * it never rejects the plot or fails the registration.
  */
 @Slf4j
 @Component
@@ -38,40 +36,28 @@ class PlotRegistrar {
     private final PlotReviewRaiser reviewRaiser;
     private final Clock clock;
 
-    RegisteredPlot register(String sellerId, String householdLabel, PlotGeometry geometry, PlotSource source,
-                            BigDecimal accuracyMeters, Province declaredProvince) {
+    PlotResponse register(String sellerId, String householdLabel, PlotGeometry geometry, PlotSource source,
+                          BigDecimal accuracyMeters, Province declaredProvince) {
         String label = PlotRegistryEntry.normalizeLabel(householdLabel);
-        Instant now = clock.instant();
-
-        Optional<PlotRegistryEntry> existing = plotRegistryRepository.findBySellerIdAndHouseholdLabel(sellerId, label);
-        if (existing.isPresent()) {
-            return reimport(existing.get(), geometry, source, accuracyMeters, declaredProvince, now);
+        if (plotRegistryRepository.findBySellerIdAndHouseholdLabel(sellerId, label).isPresent()) {
+            throw new PlotLabelExistsException(label);
         }
         PlotRegistryEntry entry = PlotRegistryEntry.register(new RegistryEntryId(UUID.randomUUID().toString()),
-                sellerId, label, geometry, source, accuracyMeters, declaredProvince, now);
+                sellerId, label, geometry, source, accuracyMeters, declaredProvince, clock.instant());
         PlotRegistryEntry stored;
         try {
             stored = plotRegistryRepository.create(entry);
         } catch (DuplicatePlotHouseholdException e) {
-            // a concurrent import of the same household inserted first; apply this one on top of it
-            PlotRegistryEntry winner = plotRegistryRepository.findBySellerIdAndHouseholdLabel(sellerId, label)
-                    .orElseThrow(() -> e);
-            return reimport(winner, geometry, source, accuracyMeters, declaredProvince, now);
+            // a concurrent registration of the same household committed first
+            throw new PlotLabelExistsException(label);
         }
         checkOverlaps(stored);
-        return new RegisteredPlot(PlotResponse.from(stored), true);
+        return PlotResponse.from(stored);
     }
 
-    private RegisteredPlot reimport(PlotRegistryEntry entry, PlotGeometry geometry, PlotSource source,
-                                    BigDecimal accuracyMeters, Province declaredProvince, Instant now) {
-        boolean moved = !geometry.geometryHash().equals(entry.getGeometry().geometryHash());
-        entry.reimport(geometry, source, accuracyMeters, declaredProvince, now);
-        PlotRegistryEntry stored = plotRegistryRepository.update(entry);
-        // replaying the same shape finds the same overlaps again; only a changed shape is a new finding
-        if (moved) {
-            checkOverlaps(stored);
-        }
-        return new RegisteredPlot(PlotResponse.from(stored), false);
+    /** After a new shape is stored (updatePlot): compared with other sellers' plots again, as for a new plot. */
+    void reshaped(PlotRegistryEntry entry) {
+        checkOverlaps(entry);
     }
 
     // after the entry is stored; the registration stands whatever happens here

@@ -205,7 +205,7 @@ class ForestBaselineCheckPersistenceTest {
     }
 
     @Test
-    void staleResult_isDropped_afterAReimportOrTheTimeout() {
+    void staleResult_isDropped_afterAnEditOrTheTimeout() {
         register("reimported", plot(108.003, 12.603));
         register("timed-out", plot(108.003, 12.613));
         GeoRiskCheck staleCheck = load("reimported")
@@ -213,9 +213,9 @@ class ForestBaselineCheckPersistenceTest {
         GeoRiskCheck lateCheck = load("timed-out")
                 .recordGeoCheck(new ForestBaselineAssessment(DATASET, List.of()), NOW);
 
-        // the seller re-imports a new geometry while the old one is being checked
+        // the seller edits the shape (updatePlot) while the old one is being checked (D113)
         PlotRegistryEntry current = load("reimported");
-        current.reimport(plot(108.05, 12.66), PlotSource.KML_IMPORT, null, Province.DAK_LAK, NOW);
+        current.edit(plot(108.05, 12.66), PlotSource.KML_IMPORT, null, Province.DAK_LAK, NOW);
         plotRegistryRepository.update(current);
         // the timeout job wins the race
         plotRegistryRepository.markUnverifiedImportedBefore(NOW.minusSeconds(1));

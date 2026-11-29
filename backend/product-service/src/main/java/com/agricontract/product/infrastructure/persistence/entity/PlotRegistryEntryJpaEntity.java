@@ -79,4 +79,8 @@ public class PlotRegistryEntryJpaEntity {
     // set by PlotRegistryRepository.markGeoCheckAttempted, never written by the mapper.
     @Column(name = "geo_check_attempted_at")
     private LocalDateTime geoCheckAttemptedAt;
+
+    // UTC; soft delete (deletePlot, D113), null while the plot is live
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 }
