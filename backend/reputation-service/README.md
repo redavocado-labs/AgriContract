@@ -176,18 +176,21 @@ semantics, actual runtime grants and DB UTC time. A real RabbitMQ 3.13.7 test ex
 resend identity. Some lifecycle tests use controlled privileged fixture writers for transitions; production
 remedy tests additionally exercise the actual #144 writer and do not relax the ledger grants.
 
-## Issue #269 governance integration boundary
+## Issue #269 governance actions (D116)
 
-V6 records typed early-unlock requests and terminal decisions. `ManageGovernanceActions` accepts a specific
-`lockEntryId` internally, enforces one OPERATOR maker and one different ARBITRATOR checker, and calls
-`LockEventLifecycle.unlockedEarly()` in the decision transaction. Its JDBC store locks the request row and
-appends the immutable override. No HTTP route invokes this workflow yet.
+V6 stores typed lock-entry and pair targets. V7 adds the required decision note and unique pending-target
+keys so a second PROPOSED action for the same lock or pair conflicts. The frozen D116 HTTP routes use the
+Gateway-authenticated identity; the service enforces OPERATOR proposals, ARBITRATOR decisions, strict
+single-role identity and different maker/checker. `Idempotency-Key` is the action ID for a proposal:
+replaying the same actor, target and reason returns the existing action without another audit event.
 
-The frozen `ReputationActionProposalRequest` has only `targetUserId`. A user may have overlapping locks,
-so that UUID cannot select the required `lock_entry.entry_id`. The contract owner must add a specific
-`targetLockEntryId` for `UNLOCK_EARLY` and an unambiguous `{buyerId, sellerId}` target for
-`CLEAR_ELEVATED_RISK` (or approve another explicit, equivalent identity). The frozen
-`reputation.unlocked` payload also has `additionalProperties: false` but omits the governance design's
-`proposedByOperatorId` and `approvedByArbitratorId`; the event contract owner must add those fields or
-approve a different audit attribution contract. Until those decisions, exposing successful HTTP actions
-would misidentify a lock or omit mandatory audit evidence. Pair state and clear effects remain with #270.
+Each committed transition writes one `reputation.governance_action_recorded` event through the outbox.
+Early approval also writes one immutable override and invokes `LockEventLifecycle.unlockedEarly()` for
+the selected lock entry, preserving the effective-lock calculation, revision and `reputation.unlocked`.
+The event's payload is unchanged. Staff action and active-lock lists are paged and service-authorized.
+
+Pair-risk persistence and AML consumption belong to #270 and are absent from current main. The
+`PairRiskState` port isolates that dependency. Its current adapter returns 503 for pair proposals and the
+elevated-pair list; no clear action can be approved successfully or publish a false clearance. When #270
+provides the authoritative implementation, replace that adapter and verify manual clear, pair list and
+`reputation.elevated_risk_cleared` as one transactional flow before claiming #269 complete.

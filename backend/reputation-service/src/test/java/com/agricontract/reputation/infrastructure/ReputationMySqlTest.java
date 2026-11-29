@@ -387,7 +387,7 @@ class ReputationMySqlTest {
     }
     @Test void runtimeCannotAccessMigrationHistory() {
         assertPermissionDenied("SELECT * FROM flyway_schema_history");
-        assertThat(ADMIN.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1", Integer.class)).isEqualTo(6);
+        assertThat(ADMIN.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1", Integer.class)).isEqualTo(7);
         assertThat(runtime.queryForObject("SELECT CURRENT_USER()", String.class)).isEqualTo("reputation_runtime@%");
     }
     @Test void runtimeCanInsertLockButCannotChangeTheLedger() {

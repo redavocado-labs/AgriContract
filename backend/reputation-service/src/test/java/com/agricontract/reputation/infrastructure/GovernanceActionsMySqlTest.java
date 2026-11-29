@@ -5,11 +5,15 @@ import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.reputation.application.usecase.LockEventLifecycle;
 import com.agricontract.reputation.application.usecase.ManageGovernanceActions;
 import com.agricontract.reputation.application.usecase.ManageGovernanceActions.Actor;
+import com.agricontract.reputation.application.port.GovernanceActionStore;
+import com.agricontract.reputation.application.port.GovernanceEventPublisher;
 import com.agricontract.reputation.infrastructure.messaging.OutboxLockEventPublisher;
+import com.agricontract.reputation.infrastructure.messaging.OutboxGovernanceEventPublisher;
 import com.agricontract.reputation.infrastructure.contract.FrozenSchemas;
 import com.agricontract.reputation.infrastructure.persistence.JdbcGovernanceActionStore;
 import com.agricontract.reputation.infrastructure.persistence.JdbcLockStateStore;
 import com.agricontract.reputation.infrastructure.persistence.SpringTransactionRunner;
+import com.agricontract.reputation.infrastructure.persistence.UnavailablePairRiskState;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +32,9 @@ class GovernanceActionsMySqlTest {
     final SpringTransactionRunner transactions = new SpringTransactionRunner(new DataSourceTransactionManager(runtime.getDataSource()));
     final ManageGovernanceActions actions = new ManageGovernanceActions(transactions,
             new JdbcGovernanceActionStore(runtime), new LockEventLifecycle(transactions, new JdbcLockStateStore(runtime),
-            new OutboxLockEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()))));
+            new OutboxLockEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()))),
+            new UnavailablePairRiskState().pairRiskState(),
+            new OutboxGovernanceEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec())));
     final UUID operator = UUID.randomUUID();
     final UUID arbitrator = UUID.randomUUID();
 
@@ -50,79 +56,166 @@ class GovernanceActionsMySqlTest {
         return entry;
     }
     int count(String table) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class); }
+    UUID proposeUnlock(Actor actor, UUID entry, String reason) {
+        return actions.proposeUnlock(actor, UUID.randomUUID(), entry, reason).id();
+    }
 
     @Test void approvalIsAtomicAndRetainsOverlappingLock() throws Exception {
         UUID user = UUID.randomUUID();
         UUID shorter = lock(user, 2);
         UUID longer = lock(user, 4);
-        UUID id = actions.proposeUnlock(maker(), longer, "reviewed evidence");
-        actions.approve(checker(), id);
+        UUID id = proposeUnlock(maker(), longer, "reviewed evidence");
+        actions.approve(checker(), id, "approved after review");
         assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, id.toString())).isEqualTo("APPROVED");
         assertThat(count("lock_override_event")).isEqualTo(1);
         assertThat(count("lock_entry")).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT lock_revision FROM user_lock_state WHERE user_id=?", Long.class, user.toString())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT effective_locked_until FROM user_lock_state WHERE user_id=?", LocalDateTime.class, user.toString()))
                 .isEqualTo(jdbc.queryForObject("SELECT locked_until FROM lock_entry WHERE entry_id=?", LocalDateTime.class, shorter.toString()));
-        assertThat(count("event_outbox")).isEqualTo(1);
-        String envelope = jdbc.queryForObject("SELECT envelope FROM event_outbox", String.class);
-        FrozenSchemas.assertEvent("reputationUnlocked", new ObjectMapper().readTree(envelope));
-        assertThatThrownBy(() -> actions.approve(checker(), id)).isInstanceOf(IllegalStateException.class);
-        assertThat(count("event_outbox")).isEqualTo(1);
+        assertThat(count("event_outbox")).isEqualTo(3);
+        var envelopes = jdbc.queryForList("SELECT envelope FROM event_outbox ORDER BY id", String.class);
+        FrozenSchemas.assertEvent("reputationGovernanceActionRecorded", new ObjectMapper().readTree(envelopes.get(0)));
+        FrozenSchemas.assertEvent("reputationUnlocked", new ObjectMapper().readTree(envelopes.get(1)));
+        FrozenSchemas.assertEvent("reputationGovernanceActionRecorded", new ObjectMapper().readTree(envelopes.get(2)));
+        assertThatThrownBy(() -> actions.approve(checker(), id, "again")).isInstanceOf(ManageGovernanceActions.Conflict.class);
+        assertThat(count("event_outbox")).isEqualTo(3);
     }
 
     @Test void rejectionIsTerminalAndHasNoBusinessEffect() {
-        UUID id = actions.proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "reviewed");
-        actions.reject(checker(), id);
-        assertThatThrownBy(() -> actions.approve(checker(), id)).isInstanceOf(IllegalStateException.class);
+        UUID id = proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "reviewed");
+        actions.reject(checker(), id, "insufficient evidence");
+        assertThatThrownBy(() -> actions.approve(checker(), id, "again")).isInstanceOf(ManageGovernanceActions.Conflict.class);
         assertThat(count("lock_override_event")).isZero();
-        assertThat(count("event_outbox")).isZero();
+        assertThat(count("event_outbox")).isEqualTo(2);
     }
 
     @Test void enforcesRolesIdentityAndReason() {
         UUID entry = lock(UUID.randomUUID(), 2);
-        assertThatThrownBy(() -> actions.proposeUnlock(new Actor(operator, List.of("ADMIN")), entry, "x"))
+        assertThatThrownBy(() -> proposeUnlock(new Actor(operator, List.of("ADMIN")), entry, "x"))
                 .isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> actions.proposeUnlock(new Actor(operator, List.of("OPERATOR", "ARBITRATOR")), entry, "x"))
+        assertThatThrownBy(() -> proposeUnlock(new Actor(operator, List.of("OPERATOR", "ARBITRATOR")), entry, "x"))
                 .isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> actions.proposeUnlock(maker(), entry, "   ")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> actions.proposeUnlock(maker(), UUID.randomUUID(), "x")).isInstanceOf(IllegalArgumentException.class);
-        UUID id = actions.proposeUnlock(maker(), entry, "x");
-        assertThatThrownBy(() -> actions.approve(new Actor(operator, List.of("ARBITRATOR")), id))
+        assertThatThrownBy(() -> proposeUnlock(maker(), entry, "   ")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> proposeUnlock(maker(), UUID.randomUUID(), "x")).isInstanceOf(ManageGovernanceActions.NotFound.class);
+        UUID id = proposeUnlock(maker(), entry, "x");
+        assertThatThrownBy(() -> actions.approve(new Actor(operator, List.of("ARBITRATOR")), id, "x"))
                 .isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> actions.reject(maker(), id)).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> actions.approve(new Actor(arbitrator, List.of("ADMIN")), id))
+        assertThatThrownBy(() -> actions.reject(maker(), id, "x")).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> actions.approve(new Actor(arbitrator, List.of("ADMIN")), id, "x"))
                 .isInstanceOf(SecurityException.class);
         assertThat(count("lock_override_event")).isZero();
     }
 
     @Test void concurrentApproveAndRejectHaveOneTerminalDecision() throws Exception {
-        UUID id = actions.proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "reviewed");
+        UUID id = proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "reviewed");
         var outcomes = ReputationMySqlTest.race(() -> decideSafely(id, true), () -> decideSafely(id, false));
         assertThat(outcomes).containsExactlyInAnyOrder("WON", "CONFLICT");
         String status = jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, id.toString());
         assertThat(status).isIn("APPROVED", "REJECTED");
         assertThat(count("lock_override_event")).isEqualTo("APPROVED".equals(status) ? 1 : 0);
-        assertThat(count("event_outbox")).isEqualTo("APPROVED".equals(status) ? 1 : 0);
+        assertThat(count("event_outbox")).isEqualTo("APPROVED".equals(status) ? 3 : 2);
     }
 
     String decideSafely(UUID id, boolean approve) {
         try {
-            if (approve) actions.approve(checker(), id); else actions.reject(checker(), id);
+            if (approve) actions.approve(checker(), id, "approved"); else actions.reject(checker(), id, "rejected");
             return "WON";
-        } catch (IllegalStateException conflict) { return "CONFLICT"; }
+        } catch (ManageGovernanceActions.Conflict conflict) { return "CONFLICT"; }
     }
 
     @Test void staleTargetRollsBackDecisionAndEffect() {
         UUID user = UUID.randomUUID();
         UUID entry = lock(user, 2);
-        UUID id = actions.proposeUnlock(maker(), entry, "reviewed");
+        UUID id = proposeUnlock(maker(), entry, "reviewed");
         jdbc.update("""
                 INSERT INTO lock_override_event (event_id,lock_entry_id,override_type,reason,proposed_by,approved_by)
                 VALUES (?,?,'UNLOCK_EARLY','earlier override',?,?)
                 """, UUID.randomUUID().toString(), entry.toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString());
-        assertThatThrownBy(() -> actions.approve(checker(), id)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> actions.approve(checker(), id, "approved")).isInstanceOf(ManageGovernanceActions.Conflict.class);
         assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, id.toString())).isEqualTo("PROPOSED");
         assertThat(count("lock_override_event")).isEqualTo(1);
+        assertThat(count("event_outbox")).isEqualTo(1);
+    }
+
+    @Test void proposalRetryReusesActionWhileAnotherKeyConflicts() throws Exception {
+        UUID entry = lock(UUID.randomUUID(), 2);
+        UUID key = UUID.randomUUID();
+        var first = actions.proposeUnlock(maker(), key, entry, "reviewed");
+        var retry = actions.proposeUnlock(maker(), key, entry, "reviewed");
+        assertThat(retry.id()).isEqualTo(first.id());
+        assertThat(count("governance_action_request")).isEqualTo(1);
+        assertThat(count("event_outbox")).isEqualTo(1);
+        assertThatThrownBy(() -> actions.proposeUnlock(maker(), UUID.randomUUID(), entry, "reviewed"))
+                .isInstanceOf(ManageGovernanceActions.Conflict.class);
+        assertThat(count("event_outbox")).isEqualTo(1);
+        FrozenSchemas.assertEvent("reputationGovernanceActionRecorded",
+                new ObjectMapper().readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox", String.class)));
+    }
+
+    @Test void pairStateDependencyCannotCreateAFalseClear() {
+        assertThatThrownBy(() -> actions.proposeClear(maker(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), "reviewed"))
+                .isInstanceOf(ManageGovernanceActions.Unavailable.class);
+        assertThat(count("governance_action_request")).isZero();
         assertThat(count("event_outbox")).isZero();
+    }
+
+    @Test void governanceAndClearPublishersMatchFrozenSchemas() throws Exception {
+        var eventing = new OutboxGovernanceEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()));
+        var action = new com.agricontract.reputation.application.port.GovernanceActionStore.Action(
+                UUID.randomUUID(), "CLEAR_ELEVATED_RISK", null,
+                new com.agricontract.reputation.application.port.GovernanceActionStore.PairTarget(
+                        UUID.randomUUID(), UUID.randomUUID()), "reviewed", operator,
+                java.time.Instant.now(), "PROPOSED", null, null, null);
+        transactions.inTransaction(() -> {
+            eventing.recorded(action, "PROPOSED", null, null, java.time.Instant.now());
+            eventing.riskCleared(action, arbitrator, java.time.Instant.now());
+        });
+        var events = jdbc.queryForList("SELECT envelope FROM event_outbox ORDER BY id", String.class);
+        FrozenSchemas.assertEvent("reputationGovernanceActionRecorded", new ObjectMapper().readTree(events.get(0)));
+        FrozenSchemas.assertEvent("reputationElevatedRiskCleared", new ObjectMapper().readTree(events.get(1)));
+    }
+
+    @Test void failedDecisionAuditRollsBackOverrideProjectionAndUnlockOutbox() {
+        UUID user = UUID.randomUUID();
+        UUID id = proposeUnlock(maker(), lock(user, 2), "reviewed");
+        GovernanceEventPublisher broken = new GovernanceEventPublisher() {
+            @Override public void recorded(GovernanceActionStore.Action action, String stage, UUID checker,
+                                           String note, java.time.Instant occurredAt) {
+                throw new IllegalStateException("audit outbox unavailable");
+            }
+            @Override public void riskCleared(GovernanceActionStore.Action action, UUID checker,
+                                              java.time.Instant occurredAt) { throw new AssertionError(); }
+        };
+        var failing = new ManageGovernanceActions(transactions, new JdbcGovernanceActionStore(runtime),
+                new LockEventLifecycle(transactions, new JdbcLockStateStore(runtime),
+                        new OutboxLockEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()))),
+                new UnavailablePairRiskState().pairRiskState(), broken);
+        assertThatThrownBy(() -> failing.approve(checker(), id, "approved"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?",
+                String.class, id.toString())).isEqualTo("PROPOSED");
+        assertThat(count("lock_override_event")).isZero();
+        assertThat(count("user_lock_state")).isZero();
+        assertThat(count("event_outbox")).isEqualTo(1);
+    }
+
+    @Test void staffListsShowOnlyRequestedActionsAndActiveLocks() {
+        UUID user = UUID.randomUUID();
+        UUID active = lock(user, 2);
+        UUID expired = lock(user, -2);
+        UUID id = proposeUnlock(maker(), active, "reviewed");
+        var own = actions.listActions(maker(), "PROPOSED", true, 0, 20);
+        assertThat(own.totalElements()).isEqualTo(1);
+        assertThat(own.content()).singleElement().satisfies(a -> assertThat(a.id()).isEqualTo(id));
+        var queue = actions.listActions(checker(), "PROPOSED", false, 0, 20);
+        assertThat(queue.totalElements()).isEqualTo(1);
+        var locks = actions.listLocks(checker(), user, 0, 20);
+        assertThat(locks.totalElements()).isEqualTo(1);
+        assertThat(locks.content()).singleElement().satisfies(l -> {
+            assertThat(l.lockEntryId()).isEqualTo(active);
+            assertThat(l.pendingActionId()).isEqualTo(id);
+        });
+        assertThat(locks.content().stream().map(l -> l.lockEntryId())).doesNotContain(expired);
     }
 }

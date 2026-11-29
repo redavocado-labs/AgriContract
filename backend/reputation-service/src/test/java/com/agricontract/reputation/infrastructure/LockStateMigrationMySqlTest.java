@@ -32,7 +32,7 @@ class LockStateMigrationMySqlTest {
                 .withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true");
         MYSQL.start();
         jdbc = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()));
-        if (!test.getTestMethod().orElseThrow().getName().equals("freshDatabaseAppliesExactlySixMigrations")) {
+        if (!test.getTestMethod().orElseThrow().getName().equals("freshDatabaseAppliesExactlySevenMigrations")) {
             flyway("2").migrate();
         }
     }
@@ -120,11 +120,11 @@ class LockStateMigrationMySqlTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='lock_entry' AND column_name='decided_at'", Integer.class)).isZero();
     }
 
-    @Test void v6FinalSchemaSupportsUpgradeAndConstraints() {
+    @Test void v7FinalSchemaSupportsUpgradeAndConstraints() {
         flyway("3").migrate();
         flyway(null).migrate();
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank", String.class))
-                .containsExactly("1", "2", "3", "4", "5", "6");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7");
         assertThat(jdbc.queryForObject("SELECT COLUMN_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='remedy_lock_evidence' AND column_name='settled_milestone_count'", String.class)).isEqualTo("int");
         assertThat(jdbc.queryForObject("SELECT IS_NULLABLE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='remedy_lock_evidence' AND column_name='decision_fingerprint'", String.class)).isEqualTo("NO");
         assertThat(jdbc.queryForObject("SELECT IS_NULLABLE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='remedy_lock_evidence' AND column_name='breach_reason_code'", String.class)).isEqualTo("YES");
@@ -146,8 +146,8 @@ class LockStateMigrationMySqlTest {
         assertThatThrownBy(() -> jdbc.update("UPDATE remedy_lock_evidence SET decision_fingerprint=NULL WHERE remedy_decision_id=?", decision)).hasRootCauseInstanceOf(java.sql.SQLException.class);
     }
 
-    @Test void freshDatabaseAppliesExactlySixMigrations() {
+    @Test void freshDatabaseAppliesExactlySevenMigrations() {
         flyway(null).migrate();
-        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank", String.class)).containsExactly("1", "2", "3", "4", "5", "6");
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank", String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7");
     }
 }
