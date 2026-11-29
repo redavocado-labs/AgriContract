@@ -1,7 +1,13 @@
 package com.agricontract.audit.infrastructure.messaging;
 
 import com.agricontract.audit.infrastructure.config.RabbitConfiguration;
+import com.agricontract.audit.application.dto.AuditIngestCommand;
+import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
+import com.agricontract.audit.domain.model.SubjectType;
 import com.agricontract.audit.infrastructure.contract.FrozenSchemas;
+import com.agricontract.audit.infrastructure.web.AuditExceptionHandler;
+import com.agricontract.audit.infrastructure.web.AuditHashController;
+import com.agricontract.audit.infrastructure.web.GatewayIdentityFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
@@ -24,12 +30,18 @@ import org.testcontainers.containers.RabbitMQContainer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The whole service on real MySQL (production migration and grants) and RabbitMQ. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
@@ -79,11 +91,15 @@ class ContractSignedFlowIntegrationTest {
         registry.add("audit.verify.admin-emails", () -> "admin@example.com");
         registry.add("audit.verify.software-buyer-emails", () -> "buyer1@example.com,buyer2@example.com");
         registry.add("gateway.internal-secret", () -> "test-only-gateway-secret");
+        registry.add("audit.external-verifier.api-key", () -> "test-only-verifier-key");
     }
 
     @Autowired RabbitTemplate rabbit;
     @Autowired AmqpAdmin admin;
     @Autowired VerifyChainJob verifyChainJob;
+    @Autowired IngestAuditEventUseCase ingest;
+    @Autowired AuditHashController hashController;
+    @Autowired GatewayIdentityFilter gatewayIdentityFilter;
     @Autowired JdbcTemplate jdbc;
     @Autowired com.agricontract.audit.application.usecase.ReadAuditTrailUseCase trails;
 
@@ -141,6 +157,39 @@ class ContractSignedFlowIntegrationTest {
         assertThat(command.path("eventType").asText()).isEqualTo(eventType);
         FrozenSchemas.assertNotification(command);
         return command;
+    }
+
+    @Test
+    void verifierKeyIsRequiredAndReturnsTheContractsLatestHash() throws Exception {
+        String contractId = UUID.randomUUID().toString();
+        ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.seller_weighed", Map.of("contractId", contractId));
+        String headEvent = ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.buyer_received",
+                Map.of("contractId", contractId));
+        ingestTestRecord(UUID.randomUUID().toString(), "MILESTONE_EVENT", "milestone.seller_weighed", Map.of("test", "decoy"));
+        String expected = jdbc.queryForObject("SELECT record_hash FROM audit_record WHERE source_event_id = ?",
+                String.class, headEvent);
+
+        var mvc = MockMvcBuilders.standaloneSetup(hashController).setControllerAdvice(new AuditExceptionHandler())
+                .addFilters(gatewayIdentityFilter).build();
+        var path = "/api/v1/security/audit-hash";
+        mvc.perform(get(path).param("contractId", contractId).header("X-Gateway-Secret", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mvc.perform(get(path).param("contractId", contractId).header("X-Api-Key", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        var response = mvc.perform(get(path).param("contractId", contractId).header("X-Api-Key", "test-only-verifier-key"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.contractId").value(contractId))
+                .andExpect(jsonPath("$.recordHash").value(expected)).andReturn().getResponse();
+        FrozenSchemas.assertApiSchema("AuditHashResponse", JSON.readTree(response.getContentAsString()));
+        mvc.perform(get(path).param("contractId", UUID.randomUUID().toString())
+                        .header("X-Api-Key", "test-only-verifier-key"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("AUDIT_TRAIL_NOT_FOUND"));
+    }
+
+    private String ingestTestRecord(String contractId, String sourceType, String eventType, Map<String, Object> content) {
+        String eventId = UUID.randomUUID().toString();
+        ingest.execute(new AuditIngestCommand(SubjectType.CONTRACT, contractId, sourceType, eventType, eventId,
+                null, null, null, Instant.now(), content));
+        return eventId;
     }
 
     // ---- D97: the evidence log ----

@@ -25,6 +25,8 @@ agricontract:
       enabled: true
       exchange: agricontract.audit
 audit:
+  external-verifier:
+    api-key: ${AUDIT_EXTERNAL_VERIFIER_API_KEY}
   verify:
     cron: ${AUDIT_VERIFY_CRON:0 0 2 * * SUN}
     admin-emails: ${AUDIT_VERIFY_ADMIN_EMAILS}
@@ -32,7 +34,7 @@ audit:
   dlq-monitor:
     interval-ms: 300000
 gateway:
-  # D97: /api/** is reached only through the gateway, which sends this secret with the user identity.
+  # The gateway sends this secret with the user identity on the D97 evidence log routes.
   internal-secret: ${GATEWAY_INTERNAL_SECRET}
 server:
   port: ${SERVER_PORT:8092}

@@ -94,8 +94,8 @@ public class AuditTrailController {
         }
     }
 
-    private static String uuid(String value) {
-        if (!UUID.matcher(value).matches()) {
+    static String uuid(String value) {
+        if (value == null || !UUID.matcher(value).matches()) {
             throw AuditApiException.invalid("contractId is not a UUID");
         }
         return value.toLowerCase();
