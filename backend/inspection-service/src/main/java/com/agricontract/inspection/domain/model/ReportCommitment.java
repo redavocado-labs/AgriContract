@@ -14,7 +14,24 @@ public record ReportCommitment(
         String reportFileHash,
         String resultHash,
         String sourceTimestamp,
-        String actorOrSourceIdentity) {
+        SourceIdentity actorOrSourceIdentity) {
+    public sealed interface SourceIdentity permits InspectorIdentity, ExternalIdentity {}
+    public record InspectorIdentity(String inspectorId) implements SourceIdentity {
+        public InspectorIdentity { uuid(inspectorId); }
+    }
+    /** D124: exact commission string, without case, whitespace or Unicode normalization. */
+    public record ExternalIdentity(String org, String confirmedByOperatorId) implements SourceIdentity {
+        public ExternalIdentity {
+            require(org != null && !org.isBlank(), "Commission organisation required");
+            uuid(confirmedByOperatorId);
+        }
+    }
+    /** Preserve the established Level 1.5 caller representation. */
+    public ReportCommitment(String reportId, String contractId, String milestoneId, InspectionTier tier,
+            String reportFileHash, String resultHash, String sourceTimestamp, String inspectorId) {
+        this(reportId, contractId, milestoneId, tier, reportFileHash, resultHash, sourceTimestamp,
+                new InspectorIdentity(inspectorId));
+    }
     public ReportCommitment {
         uuid(reportId);
         uuid(contractId);
@@ -22,13 +39,16 @@ public record ReportCommitment(
         require(tier != null, "Inspection tier required");
         hash(reportFileHash);
         hash(resultHash);
-        timestamp(sourceTimestamp);
-        require(
-                actorOrSourceIdentity != null && !actorOrSourceIdentity.isBlank(),
-                "Actor/source identity required");
         if (tier == InspectionTier.LEVEL_1_5) {
-            uuid(actorOrSourceIdentity);
+            timestamp(sourceTimestamp);
+            require(actorOrSourceIdentity instanceof InspectorIdentity, "Inspector identity required");
+        } else {
+            require(actorOrSourceIdentity instanceof ExternalIdentity, "D124 external identity required");
+            require(sourceTimestamp != null && sourceTimestamp.matches(
+                    "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z"), "UTC microsecond timestamp required");
+            try { java.time.LocalDateTime.parse(sourceTimestamp, java.time.format.DateTimeFormatter
+                    .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withResolverStyle(java.time.format.ResolverStyle.STRICT)); }
+            catch (java.time.DateTimeException invalid) { throw new IllegalArgumentException("Invalid source timestamp"); }
         }
-        // Level 2 identity mapping intentionally belongs to its future integration contract.
     }
 }

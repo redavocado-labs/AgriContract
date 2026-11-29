@@ -4,6 +4,11 @@ import com.agricontract.inspection.application.exception.Level2IntakeException;
 import com.agricontract.inspection.application.port.*;
 import com.agricontract.inspection.application.port.Level2IntakeStore.*;
 import com.agricontract.inspection.domain.model.InspectionSettlementResultV1;
+import com.agricontract.inspection.domain.model.ReportCommitment;
+import com.agricontract.inspection.domain.model.InspectionTier;
+import com.agricontract.inspection.domain.service.InspectionCanonicalizer;
+import com.agricontract.inspection.domain.service.InspectionHashes;
+import com.agricontract.inspection.domain.repository.AssignmentLifecycleRepository;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -21,14 +26,14 @@ public final class ReviewLevel2Reports {
     private final Level2IntakeStore store;
     private final TransactionRunner transactions;
     private final Level2ReviewContracts.Operator operator;
-    private final Level2ReviewContracts.CurrentContext context;
-    private final Level2ReviewContracts.HashComposition hashContract;
+    private final AssignmentLifecycleRepository milestones;
+    private final InspectionHashes hashes;
     private final ManualFiles files;
     private final Clock clock;
     public ReviewLevel2Reports(Level2IntakeStore store, TransactionRunner transactions, Level2ReviewContracts.Operator operator,
-            Level2ReviewContracts.CurrentContext context, Level2ReviewContracts.HashComposition hashContract, ManualFiles files, Clock clock) {
+            AssignmentLifecycleRepository milestones, InspectionCanonicalizer canonicalizer, ManualFiles files, Clock clock) {
         this.store = store; this.transactions = transactions; this.operator = operator;
-        this.context = context; this.hashContract = hashContract; this.files = files; this.clock = clock;
+        this.milestones = milestones; this.hashes = new InspectionHashes(canonicalizer); this.files = files; this.clock = clock;
     }
     public List<Notice> notices(boolean handled) {
         operator.requireOperator();
@@ -65,20 +70,20 @@ public final class ReviewLevel2Reports {
     }
     public void review(String reportId, String key, Review request) {
         String actor = operator.requireOperator(); id(reportId); key(key); validate(request);
-        transactions.inTransaction(() -> store.once(actor, key, "review:" + reportId, request, Boolean.class, () -> {
+        transactions.inReadCommittedTransaction(() -> store.once(actor, key, "review:" + reportId, request, Boolean.class, () -> {
+            var preview = store.findReport(reportId).orElseThrow(() -> failure(404, "REPORT_NOT_FOUND"));
+            association(preview, request.commissionId());
+            var c = lockMilestoneAndCommission(request.commissionId());
             var report = store.lockReport(reportId).orElseThrow(() -> failure(404, "REPORT_NOT_FOUND"));
-            if (report.commissionId() != null && !report.commissionId().equals(request.commissionId())) conflict("COMMISSION_MISMATCH");
+            association(report, c.commissionId());
             if (!report.status().equals("PENDING_REVIEW")) conflict("REPORT_STATE_CONFLICT");
-            var c = commission(request.commissionId());
             reviewable(c);
-            context.requireReviewable(c);
             if (request.decision().equals("REJECT")) {
                 store.reject(report, c, actor, request.externalVerificationStatus(), now());
                 return true;
             }
-            hashContract.requireApprovedEncoding();
-            // No confirmation or outbox append can precede the approved Level 2 hash contract.
-            throw failure(503, "DEPENDENCY_UNAVAILABLE");
+            confirm(report, c, request.normalizedResult(), actor, request.externalVerificationStatus());
+            return true;
         }));
     }
     public ReportFileStore.StoredFile upload(String commissionId, String key, String type, long length, InputStream body) {
@@ -106,14 +111,33 @@ public final class ReviewLevel2Reports {
         String actor = operator.requireOperator(); id(commissionId); key(key);
         if (request == null || request.normalizedResult() == null) bad();
         id(request.fileId()); verification(request.externalVerificationStatus());
-        transactions.inTransaction(() -> store.once(actor, key, "manual:" + commissionId, request, Boolean.class, () -> {
-            var c = commission(commissionId); reviewable(c);
+        transactions.inReadCommittedTransaction(() -> store.once(actor, key, "manual:" + commissionId, request, Boolean.class, () -> {
+            var c = lockMilestoneAndCommission(commissionId); reviewable(c);
             var file = store.manualFile(request.fileId(), commissionId).orElseThrow(() -> failure(400, "REPORT_FILE_NOT_UPLOADED"));
             files.verifyReady(file);
-            context.requireReviewable(c);
-            hashContract.requireApprovedEncoding();
-            throw failure(503, "DEPENDENCY_UNAVAILABLE");
+            var report = new Report(UUID.randomUUID().toString(), file.fileId(), file.reportFileHash(), "PENDING_REVIEW", c.commissionId());
+            store.insertManual(report, c, file, now());
+            confirm(report, c, request.normalizedResult(), actor, request.externalVerificationStatus());
+            return true;
         }));
+    }
+    private void confirm(Report report, Commission c, InspectionSettlementResultV1 result, String actor, String verification) {
+        var at = now();
+        String timestamp = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'")
+                .withZone(java.time.ZoneOffset.UTC).format(at);
+        String resultHash = hashes.calculateResultHash(result);
+        var commitment = new ReportCommitment(report.reportId(), c.contractId(), c.milestoneId(), InspectionTier.LEVEL_2,
+                report.reportFileHash(), resultHash, timestamp, new ReportCommitment.ExternalIdentity(c.org(), actor));
+        store.confirm(new Confirmation(report, c, result, actor, at, resultHash, hashes.calculateReportHash(commitment), verification));
+    }
+    private Commission lockMilestoneAndCommission(String id) {
+        var c = store.findCommission(id).orElseThrow(() -> failure(404, "LEVEL2_COMMISSION_NOT_FOUND"));
+        // Same database guard and order as Level 1.5; no report lock is held while waiting for it.
+        milestones.lock(c.contractId(), c.milestoneId());
+        return commission(id);
+    }
+    private static void association(Report report, String commissionId) {
+        if (report.commissionId() != null && !report.commissionId().equals(commissionId)) conflict("COMMISSION_MISMATCH");
     }
     private Commission commission(String id) { return store.lockCommission(id).orElseThrow(() -> failure(404, "LEVEL2_COMMISSION_NOT_FOUND")); }
     private void reviewable(Commission c) {

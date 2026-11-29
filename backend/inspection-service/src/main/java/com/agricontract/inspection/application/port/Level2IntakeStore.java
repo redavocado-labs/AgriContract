@@ -16,6 +16,9 @@ public interface Level2IntakeStore {
                    String spfDkimResult, String subject, String commissionId, String contractId, String milestoneId) {}
     record Report(String reportId, String fileId, String reportFileHash, String status, String commissionId) {}
     record ManualFile(String fileId, String commissionId, String uploadedBy, String reportFileHash, String status) {}
+    record Confirmation(Report report, Commission commission,
+                        com.agricontract.inspection.domain.model.InspectionSettlementResultV1 result,
+                        String operatorId, Instant confirmedAt, String resultHash, String reportHash, String verification) {}
 
     // Claim and write are in the same caller-owned transaction. Rollback releases the receipt.
     boolean claimFile(String fileId, String eventId);
@@ -25,6 +28,8 @@ public interface Level2IntakeStore {
     List<Notice> notices(boolean handled);
     List<Pending> pending();
     Optional<Commission> lockCommission(String commissionId);
+    Optional<Commission> findCommission(String commissionId);
+    Optional<Report> findReport(String reportId);
     Optional<Report> lockReport(String reportId);
     Optional<Notice> lockNotice(String noticeId);
     boolean hasConfirmedReport(Commission commission);
@@ -32,6 +37,8 @@ public interface Level2IntakeStore {
     void confirmCase(Commission commission, String caseId, String actor, Instant at);
     void handleNotice(String noticeId, String commissionId, String actor, Instant at);
     void reject(Report report, Commission commission, String actor, String verification, Instant at);
+    void confirm(Confirmation confirmation);
+    void insertManual(Report report, Commission commission, ManualFile file, Instant at);
     void bindManual(ManualFile file, Instant at);
     Optional<ManualFile> manualFile(String fileId, String commissionId);
     <T> T once(String actor, String key, String operation, Object request, Class<T> responseType, Supplier<T> action);

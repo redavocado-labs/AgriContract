@@ -5,6 +5,8 @@ import com.agricontract.inspection.application.port.Level2IntakeStore;
 import com.agricontract.inspection.infrastructure.hashing.JcsCanonicalizer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.agricontract.eventing.EventEnvelope;
+import com.agricontract.eventing.outbox.OutboxWriter;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
@@ -18,8 +20,9 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final JcsCanonicalizer canonicalizer;
-    public JdbcLevel2IntakeStore(JdbcTemplate jdbc, ObjectMapper json, JcsCanonicalizer canonicalizer) {
-        this.jdbc = jdbc; this.json = json; this.canonicalizer = canonicalizer;
+    private final OutboxWriter outbox;
+    public JdbcLevel2IntakeStore(JdbcTemplate jdbc, ObjectMapper json, JcsCanonicalizer canonicalizer, OutboxWriter outbox) {
+        this.jdbc = jdbc; this.json = json; this.canonicalizer = canonicalizer; this.outbox = outbox;
     }
     @Override public boolean claimFile(String fileId, String eventId) {
         return jdbc.update("INSERT IGNORE INTO level2_file_receipt(file_id,event_id) VALUES (?,?)", fileId, eventId) == 1;
@@ -54,6 +57,13 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
     }
     @Override public Optional<Commission> lockCommission(String id) {
         return jdbc.query("SELECT * FROM level2_inspection_commission WHERE commission_id=? FOR UPDATE", this::commission, id).stream().findFirst();
+    }
+    @Override public Optional<Commission> findCommission(String id) {
+        return jdbc.query("SELECT * FROM level2_inspection_commission WHERE commission_id=?", this::commission, id).stream().findFirst();
+    }
+    @Override public Optional<Report> findReport(String id) {
+        return jdbc.query("SELECT * FROM inspection_report WHERE report_id=? AND tier='LEVEL_2'", (r, i) -> new Report(
+                r.getString("report_id"), r.getString("report_file_id"), r.getString("report_file_hash"), r.getString("status"), r.getString("commission_id")), id).stream().findFirst();
     }
     @Override public Optional<Report> lockReport(String id) {
         return jdbc.query("SELECT * FROM inspection_report WHERE report_id=? AND tier='LEVEL_2' FOR UPDATE", (r, i) -> new Report(
@@ -94,6 +104,47 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
                 INSERT INTO level2_manual_report_file(file_id,commission_id,uploaded_by_operator_id,report_file_hash,upload_status,uploaded_at)
                 VALUES (?,?,?,?,?,?)
                 """, f.fileId(), f.commissionId(), f.uploadedBy(), f.reportFileHash(), f.status(), Timestamp.from(at));
+    }
+    @Override public void insertManual(Report report, Commission c, ManualFile file, Instant at) {
+        try {
+            String source = json.writeValueAsString(Map.of("fileId", file.fileId(), "uploadedByOperatorId", file.uploadedBy()));
+            jdbc.update("""
+                    INSERT INTO inspection_report
+                    (report_id,tier,status,content,report_file_id,report_file_hash,ingestion_source,received_via,
+                     received_at,commission_id,contract_id,milestone_id,external_org)
+                    VALUES (?,'LEVEL_2','PENDING_REVIEW',?,?,?,'OPERATOR_MANUAL','OPERATOR_MANUAL',?,?,?,?,?)
+                    """, report.reportId(), source, file.fileId(), file.reportFileHash(), Timestamp.from(at),
+                    c.commissionId(), c.contractId(), c.milestoneId(), c.org());
+        } catch (org.springframework.dao.DuplicateKeyException duplicate) { throw new Level2IntakeException(409, "REPORT_STATE_CONFLICT"); }
+        catch (com.fasterxml.jackson.core.JsonProcessingException impossible) { throw new IllegalStateException(impossible); }
+    }
+    @Override @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void confirm(Confirmation confirmation) {
+        var r = confirmation.report(); var c = confirmation.commission();
+        var at = Timestamp.from(confirmation.confirmedAt());
+        String normalized = new String(canonicalizer.canonicalize(confirmation.result()), java.nio.charset.StandardCharsets.UTF_8);
+        int changed = jdbc.update("""
+                UPDATE inspection_report SET status='CONFIRMED',commission_id=?,contract_id=?,milestone_id=?,external_org=?,
+                    normalized_result=?,result_hash=?,report_hash=?,confirmed_at=?,confirmed_by_operator_id=?,
+                    reviewed_by_operator_id=?,reviewed_at=?,external_verification_status=?,external_verification_checked_at=?
+                WHERE report_id=? AND tier='LEVEL_2' AND status='PENDING_REVIEW' AND report_file_hash=?
+                """, c.commissionId(), c.contractId(), c.milestoneId(), c.org(), normalized, confirmation.resultHash(),
+                confirmation.reportHash(), at, confirmation.operatorId(), confirmation.operatorId(), at,
+                confirmation.verification(), confirmation.verification() == null ? null : at, r.reportId(), r.reportFileHash());
+        if (changed != 1) throw new Level2IntakeException(409, "REPORT_STATE_CONFLICT");
+        if (jdbc.update("UPDATE level2_inspection_commission SET status='CONFIRMED',confirmed_at=? WHERE commission_id=? AND status IN ('REQUESTED','CASE_ID_CONFIRMED','REPORT_UNDER_REVIEW')",
+                at, c.commissionId()) != 1) throw new Level2IntakeException(409, "COMMISSION_STATE_CONFLICT");
+        try {
+            String timestamp = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'")
+                    .withZone(java.time.ZoneOffset.UTC).format(confirmation.confirmedAt());
+            var payload = Map.<String,Object>of("reportId", r.reportId(), "contractId", c.contractId(), "milestoneId", c.milestoneId(),
+                    "tier", "LEVEL_2", "normalizedResult", json.readTree(normalized), "resultHash", confirmation.resultHash(),
+                    "reportFileHash", r.reportFileHash(), "reportHash", confirmation.reportHash(), "confirmedAt", timestamp,
+                    "confirmedByOperatorId", confirmation.operatorId());
+            var eventId = UUID.randomUUID();
+            outbox.append(new EventEnvelope(eventId, "inspection.report_confirmed", 1, confirmation.confirmedAt(), "inspection-service",
+                    r.reportId(), eventId.toString(), null, null, payload));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException impossible) { throw new IllegalStateException(impossible); }
     }
     @Override public Optional<ManualFile> manualFile(String id, String commission) {
         return jdbc.query("SELECT * FROM level2_manual_report_file WHERE file_id=? AND commission_id=? FOR UPDATE", (r, i) -> new ManualFile(

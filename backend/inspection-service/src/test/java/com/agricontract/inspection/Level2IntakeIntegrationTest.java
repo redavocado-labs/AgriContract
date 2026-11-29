@@ -11,6 +11,8 @@ import com.agricontract.inspection.application.usecase.ReviewLevel2Reports;
 import com.agricontract.inspection.infrastructure.config.Level2IntakeConfiguration;
 import com.agricontract.inspection.infrastructure.files.*;
 import com.agricontract.inspection.infrastructure.messaging.Level2FileEventsConsumer;
+import com.agricontract.inspection.infrastructure.messaging.Level2RequestedHandler;
+import com.agricontract.inspection.infrastructure.client.InternalUserEligibilityClient;
 import com.agricontract.inspection.infrastructure.persistence.*;
 import com.agricontract.inspection.infrastructure.security.Level2Operator;
 import com.agricontract.inspection.infrastructure.web.Level2ReviewRequestParser;
@@ -30,6 +32,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
+import com.agricontract.eventing.outbox.OutboxWriter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -42,6 +46,7 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest(properties={"SERVICE_INTERNAL_SECRET=test-service-secret","GATEWAY_INTERNAL_SECRET=test-gateway-secret",
+        "inspection.level2.intake-address=intake@example.org",
         "VIETNAM_HOLIDAYS=2026-01-01","spring.rabbitmq.listener.simple.auto-startup=false","management.health.rabbit.enabled=false",
         "inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false","agricontract.eventing.outbox.enabled=false"})
 @AutoConfigureMockMvc @Testcontainers @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
@@ -55,12 +60,16 @@ class Level2IntakeIntegrationTest {
     @Autowired Level2FileEventsConsumer consumer; @Autowired JdbcLevel2IntakeStore store;
     @Autowired TransactionRunner transactions; @Autowired ReviewLevel2Reports workflow;
     @Autowired Level2IntakeFiles fileAdapter; @Autowired FileAttachmentRecovery attachments; @Autowired Level2Operator operator;
+    @Autowired Level2RequestedHandler commissioning;
+    @MockBean InternalUserEligibilityClient users;
+    @SpyBean OutboxWriter outbox;
     @MockBean FileServiceClient files;
     private final ObjectMapper json = new ObjectMapper();
     private static final String BASE="/api/v1/admin/inspections/level2",ACTOR=Level2Fixtures.uuid();
     @BeforeEach void reset() {
         for(String table:List.of("level2_email_notice","level2_manual_report_file","level2_file_receipt","inspection_report",
-                "level2_inspection_commission","level2_intake_idempotency","event_outbox")) jdbc.update("DELETE FROM "+table);
+                "level2_inspection_commission","level2_intake_idempotency","event_outbox","processed_event",
+                "level2_allowlist_idempotency","level2_inspector_allowlist")) jdbc.update("DELETE FROM "+table);
         when(files.getReady(anyString())).thenReturn(new byte[]{1,2,3});
     }
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
@@ -80,6 +89,46 @@ class Level2IntakeIntegrationTest {
     }
     private void directActor(String role) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(ACTOR,"",List.of(new SimpleGrantedAuthority("ROLE_"+role))));
+    }
+    @Test void grandfatheredCommissionFlowsThroughNoticeConfirmationAndEmailIntake() throws Exception {
+        String organisations="/api/v1/inspections/level2-organisations";
+        var created=mvc.perform(auth(post(organisations),"ADMIN").header("Idempotency-Key","create-org")
+                .contentType("application/json").content("""
+                    {"name":"Signed Org","requestEmail":"org@example.org","certificateNumber":"cert","lookupSource":"ILAC"}
+                    """)).andExpect(status().isCreated()).andReturn();
+        var organisation=json.readTree(created.getResponse().getContentAsString());schema(organisation,"Level2Organisation");
+        var signed=Level2Fixtures.request();
+        mvc.perform(auth(patch(organisations+"/"+organisation.path("organisationId").asText()),"ADMIN")
+                .header("Idempotency-Key","deactivate-org").contentType("application/json").content("{\"active\":false}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/internal/v1/inspections/level2-organisations/active").param("name",signed.org())
+                .header("X-Internal-Secret","test-service-secret")).andExpect(status().isNotFound());
+        mvc.perform(auth(get(organisations),"BUYER")).andExpect(content().json("[]"));
+        when(users.get(signed.buyerId())).thenReturn("buyer@example.org");
+        when(users.get(signed.sellerId())).thenReturn("seller@example.org");
+        var command=Level2Fixtures.event(signed);commissioning.accept(command);commissioning.accept(command);
+        String c=jdbc.queryForObject("SELECT commission_id FROM level2_inspection_commission",String.class);
+        assertThat(jdbc.queryForMap("SELECT org,request_email,breach_case_id FROM level2_inspection_commission"))
+                .containsEntry("org",signed.org()).containsEntry("request_email","org@example.org").containsEntry("breach_case_id",signed.breachCaseId());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event",Integer.class)).isEqualTo(1);
+        String earlyReport=ingest("Report (EXT-42)");
+        var evidence=jdbc.queryForMap("SELECT commission_id,report_file_hash FROM inspection_report WHERE report_id=?",earlyReport);
+        assertThat(evidence.get("commission_id")).isNull();
+        var p=email("Case ID: EXT-42");p.put("snippet","Acknowledged");var notice=event("file.email_notice",p);consumer.accept(message(notice));
+        mvc.perform(auth(get(BASE+"/email-notices"),"OPERATOR")).andExpect(jsonPath("$[0].suggestedCommissionId").value(c));
+        String confirmation="{\"caseId\":\"EXT-42\",\"emailNoticeId\":\""+notice.eventId()+"\"}";
+        var confirmed=mvc.perform(command("/commissions/"+c+"/case-id",confirmation,"confirm-case")).andExpect(status().isOk()).andReturn();
+        schema(json.readTree(confirmed.getResponse().getContentAsString()),"Level2Commission");
+        assertThat(jdbc.queryForMap("SELECT commission_id,report_file_hash FROM inspection_report WHERE report_id=?",earlyReport)).isEqualTo(evidence);
+        String matched=ingest("Report (EXT-42)");
+        assertThat(jdbc.queryForObject("SELECT commission_id FROM inspection_report WHERE report_id=?",String.class,matched)).isEqualTo(c);
+        var listing=mvc.perform(auth(get(BASE+"/commissions"),"OPERATOR")).andExpect(status().isOk()).andReturn();
+        schema(json.readTree(listing.getResponse().getContentAsString()).get(0),"Level2Commission");
+        mvc.perform(command("/reports/"+earlyReport+"/review",review("REJECT",c),"reject")).andExpect(status().isNoContent());
+        mvc.perform(command("/reports/"+matched+"/review",review("APPROVE",c),"approve")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox WHERE event_type='inspection.report_confirmed'",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report WHERE status='CONFIRMED' AND report_hash IS NOT NULL",Integer.class)).isEqualTo(1);
     }
     @Test void intakeFreezesHashRetainsFailedSpfAndOriginalMetadataWithoutPublishing() throws Exception {
         String report=ingest("no confirmed case");var row=jdbc.queryForMap("SELECT * FROM inspection_report WHERE report_id=?",report);
@@ -130,21 +179,21 @@ class Level2IntakeIntegrationTest {
         mvc.perform(command("/commissions/"+c+"/case-id","{\"caseId\":\"new\",\"emailNoticeId\":\""+Level2Fixtures.uuid()+"\"}","missing")).andExpect(status().isNotFound());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_intake_idempotency",Integer.class)).isZero();
     }
-    @Test void reassociationIsRejectedBeforeDependenciesAndReviewFailsClosed() throws Exception {
+    @Test void reassociationIsRejectedAndCorrectMatchCanBeApproved() throws Exception {
         String auto=commission("CASE_ID_CONFIRMED","R-1"),other=commission("REQUESTED",null),r=ingest("R-1");
         mvc.perform(command("/reports/"+r+"/review",review("APPROVE",other),"mismatch")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMISSION_MISMATCH"));
         mvc.perform(command("/reports/"+r+"/review",review("APPROVE",Level2Fixtures.uuid()),"unknown-mismatch")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMISSION_MISMATCH"));
-        for(String decision:List.of("APPROVE","REJECT"))mvc.perform(command("/reports/"+r+"/review",review(decision,auto),decision)).andExpect(status().isServiceUnavailable());
         assertThat(jdbc.queryForMap("SELECT status,commission_id,report_hash,normalized_result FROM inspection_report"))
                 .containsEntry("status","PENDING_REVIEW").containsEntry("commission_id",auto).containsEntry("report_hash",null).containsEntry("normalized_result",null);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isZero();assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_intake_idempotency",Integer.class)).isZero();
+        mvc.perform(command("/reports/"+r+"/review",review("APPROVE",auto),"approve")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT status FROM inspection_report",String.class)).isEqualTo("CONFIRMED");
     }
     private ReviewLevel2Reports localReview() {
-        return new ReviewLevel2Reports(store,transactions,operator,c -> {},() -> {throw new Level2IntakeException(503,"DEPENDENCY_UNAVAILABLE");},fileAdapter,Clock.systemUTC());
+        return workflow;
     }
-    @Test void verifiedContextAllowsTerminalRejectionButHashGateStillBlocksApproval() {
+    @Test void rejectionIsTerminalWithoutAnyRemoteContextOrConfirmationEvent() {
         String c=commission("REQUESTED",null),r=ingest("unmatched");directActor("OPERATOR");
-        assertThatThrownBy(() -> localReview().review(r,"approve",new Level2ReviewRequestParser().review(review("APPROVE",c)))).hasMessage("DEPENDENCY_UNAVAILABLE");
         String hash=jdbc.queryForObject("SELECT report_file_hash FROM inspection_report",String.class);var request=new Level2ReviewRequestParser().review(review("REJECT",c));
         localReview().review(r,"reject",request);localReview().review(r,"reject",request);
         assertThat(jdbc.queryForMap("SELECT * FROM inspection_report")).containsEntry("status","REJECTED").containsEntry("reviewed_by_operator_id",ACTOR)
@@ -163,10 +212,14 @@ class Level2IntakeIntegrationTest {
         verify(files,times(1)).storeOnBehalfOf(any(),any(),any(),anyLong(),any());
         mvc.perform(upload(c,new byte[]{4,5,6})).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
         String body="{\"fileId\":\""+file+"\",\"normalizedResult\":"+RESULT+"}";
-        mvc.perform(command("/commissions/"+c+"/manual-reports",body,"submit")).andExpect(status().isServiceUnavailable());
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isZero();
         when(files.getReady(file)).thenReturn(new byte[]{9});mvc.perform(command("/commissions/"+c+"/manual-reports",body,"submit"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORT_FILE_NOT_UPLOADED"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isZero();
+        when(files.getReady(file)).thenReturn(new byte[]{1,2,3});
+        for(int i=0;i<2;i++)mvc.perform(command("/commissions/"+c+"/manual-reports",body,"submit")).andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report WHERE status='CONFIRMED' AND ingestion_source='OPERATOR_MANUAL'",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox WHERE event_type='inspection.report_confirmed'",Integer.class)).isEqualTo(1);
+        attachments.confirmOne(file);attachments.confirmOne(file);verify(files,times(1)).confirmAttached(file);
     }
     private MockHttpServletRequestBuilder upload(String c,byte[] bytes) {return auth(post(BASE+"/commissions/"+c+"/manual-report-files"),"OPERATOR")
             .header("Idempotency-Key","upload").header("Content-Length","3").contentType("application/pdf").content(bytes);}
@@ -221,6 +274,107 @@ class Level2IntakeIntegrationTest {
         mvc.perform(command("/reports/"+r+"/review",review("APPROVE",c).replace("\"decision\"","\"fileId\":\"forged\",\"decision\""),"file")).andExpect(status().isBadRequest());
         mvc.perform(command("/reports/"+Level2Fixtures.uuid()+"/review",review("REJECT",c),"unknown-report")).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("REPORT_NOT_FOUND"));
         mvc.perform(command("/reports/"+r+"/review",review("REJECT",Level2Fixtures.uuid()),"unknown-commission")).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("LEVEL2_COMMISSION_NOT_FOUND"));
+    }
+    @Test void unmatchedConfirmationPreservesExactOrganisationAndCommitsOneEvent() throws Exception {
+        String c=commission("REQUESTED",null),r=ingest("unmatched");String org=" Công ty CP Giám định \"Cafecontrol\" ";
+        jdbc.update("UPDATE level2_inspection_commission SET org=? WHERE commission_id=?",org,c);
+        String file=jdbc.queryForObject("SELECT report_file_id FROM inspection_report WHERE report_id=?",String.class,r);
+        String hash=jdbc.queryForObject("SELECT report_file_hash FROM inspection_report WHERE report_id=?",String.class,r);
+        String body=review("APPROVE",c);
+        for(int i=0;i<2;i++)mvc.perform(command("/reports/"+r+"/review",body,"approve")).andExpect(status().isNoContent());
+        assertConfirmed(r,org);
+        assertThat(jdbc.queryForObject("SELECT report_file_hash FROM inspection_report WHERE report_id=?",String.class,r)).isEqualTo(hash);
+        assertThat(jdbc.queryForObject("SELECT commission_id FROM inspection_report WHERE report_id=?",String.class,r)).isEqualTo(c);
+        assertThat(jdbc.queryForObject("SELECT status FROM level2_inspection_commission WHERE commission_id=?",String.class,c)).isEqualTo("CONFIRMED");
+        var before=jdbc.queryForMap("SELECT * FROM inspection_report WHERE report_id=?",r);
+        consumer.accept(message(event("file.ready",ready(file,"changed metadata"))));
+        assertThat(jdbc.queryForMap("SELECT * FROM inspection_report WHERE report_id=?",r)).isEqualTo(before);
+        mvc.perform(command("/reports/"+r+"/review",body,"new-command")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REPORT_STATE_CONFLICT"));
+        mvc.perform(command("/reports/"+r+"/review",body.replace("100.123","100.124"),"approve")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(1);
+    }
+    @Test void anotherConfirmedReportBlocksANewOpenCommissionForTheMilestone() throws Exception {
+        String first=commission("REQUESTED",null),a=ingest("first");
+        mvc.perform(command("/reports/"+a+"/review",review("APPROVE",first),"first")).andExpect(status().isNoContent());
+        String next=commission("REQUESTED",null),b=ingest("next");
+        var ids=jdbc.queryForMap("SELECT contract_id,milestone_id FROM level2_inspection_commission WHERE commission_id=?",first);
+        jdbc.update("UPDATE level2_inspection_commission SET contract_id=?,milestone_id=? WHERE commission_id=?",ids.get("contract_id"),ids.get("milestone_id"),next);
+        mvc.perform(command("/reports/"+b+"/review",review("APPROVE",next),"next")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REPORT_STATE_CONFLICT"));
+        assertThat(jdbc.queryForObject("SELECT status FROM inspection_report WHERE report_id=?",String.class,b)).isEqualTo("PENDING_REVIEW");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(1);
+    }
+    @Test void twoOperatorsCannotConfirmCompetingReports() throws Exception {
+        String c=commission("REQUESTED",null);String[] reports={ingest("one"),ingest("two")};
+        var index=new java.util.concurrent.atomic.AtomicInteger();var wins=new java.util.concurrent.atomic.AtomicInteger();
+        race(() -> {int i=index.getAndIncrement();SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(Level2Fixtures.uuid(),"",List.of(new SimpleGrantedAuthority("ROLE_OPERATOR"))));
+            try {workflow.review(reports[i],"approve",new Level2ReviewRequestParser().review(review("APPROVE",c)));wins.incrementAndGet();}
+            catch(Level2IntakeException conflict){assertThat(conflict.status()).isEqualTo(409);assertThat(conflict.code()).isIn("COMMISSION_STATE_CONFLICT","REPORT_STATE_CONFLICT");}
+            finally{SecurityContextHolder.clearContext();}
+        });
+        assertThat(wins.get()).isEqualTo(1);assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report WHERE status='CONFIRMED'",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(1);
+    }
+    @Test void concurrentExactHttpIdentityReplaysOneConfirmation() throws Exception {
+        String c=commission("REQUESTED",null),r=ingest("report");var request=new Level2ReviewRequestParser().review(review("APPROVE",c));
+        race(() -> {directActor("OPERATOR");try{workflow.review(r,"same-key",request);}finally{SecurityContextHolder.clearContext();}});
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_intake_idempotency",Integer.class)).isEqualTo(1);assertConfirmed(r,"Signed Org");
+    }
+    @Test void manualAndEmailCompeteUnderTheSameMilestoneGuard() throws Exception {
+        String c=commission("REQUESTED",null),r=ingest("email"),file=Level2Fixtures.uuid();prepareManual(c,file);
+        var index=new java.util.concurrent.atomic.AtomicInteger();var wins=new java.util.concurrent.atomic.AtomicInteger();
+        race(() -> {directActor("OPERATOR");try {
+            if(index.getAndIncrement()==0)workflow.review(r,"email",new Level2ReviewRequestParser().review(review("APPROVE",c)));
+            else workflow.submit(c,"manual",new Level2ReviewRequestParser().manual(manualBody(file)));
+            wins.incrementAndGet();
+        }catch(Level2IntakeException conflict){assertThat(conflict.status()).isEqualTo(409);}finally{SecurityContextHolder.clearContext();}});
+        assertThat(wins.get()).isEqualTo(1);assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report WHERE status='CONFIRMED'",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(1);
+    }
+    @ParameterizedTest @ValueSource(strings={"AUTO_EMAIL","OPERATOR_MANUAL"})
+    void outboxFailureRollsBackAllWritesAndRetryWorks(String source) throws Exception {
+        String c=commission("REQUESTED",null),file=Level2Fixtures.uuid();String r=source.equals("AUTO_EMAIL")?ingest("email"):null;
+        if(r==null)prepareManual(c,file);directActor("OPERATOR");
+        OutboxWriter target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(outbox);
+        doAnswer(call -> {call.callRealMethod();throw new IllegalStateException("outbox failure");}).when(target).append(any());
+        Runnable action=() -> {if(r==null)workflow.submit(c,"confirm",new Level2ReviewRequestParser().manual(manualBody(file)));
+            else workflow.review(r,"confirm",new Level2ReviewRequestParser().review(review("APPROVE",c)));};
+        assertThatThrownBy(action::run).hasMessageContaining("outbox failure");
+        assertThat(jdbc.queryForObject("SELECT status FROM level2_inspection_commission WHERE commission_id=?",String.class,c)).isEqualTo("REQUESTED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report WHERE status='CONFIRMED' OR report_hash IS NOT NULL",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_intake_idempotency WHERE idempotency_key='confirm'",Integer.class)).isZero();
+        if(r==null)assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isZero();
+        doCallRealMethod().when(target).append(any());action.run();action.run();
+        String confirmed=jdbc.queryForObject("SELECT report_id FROM inspection_report WHERE status='CONFIRMED'",String.class);assertConfirmed(confirmed,"Signed Org");
+        assertThat(jdbc.queryForObject("SELECT ingestion_source FROM inspection_report WHERE report_id=?",String.class,confirmed)).isEqualTo(source);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(1);
+    }
+    private String manualBody(String file){return "{\"fileId\":\""+file+"\",\"normalizedResult\":"+RESULT+"}";}
+    private void prepareManual(String c,String file) throws Exception {
+        when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any())).thenReturn(new ReportFileStore.StoredFile(file,"PROCESSING"));
+        mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted());
+    }
+    private void assertConfirmed(String report,String org) throws Exception {
+        var row=jdbc.queryForMap("SELECT * FROM inspection_report WHERE report_id=?",report);
+        var envelope=json.readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox WHERE aggregate_id=? AND event_type='inspection.report_confirmed'",String.class,report));
+        var payload=envelope.path("payload");
+        assertThat(row).containsEntry("status","CONFIRMED").containsEntry("external_org",org);
+        assertThat(payload.path("confirmedByOperatorId").asText()).isEqualTo(row.get("confirmed_by_operator_id"));
+        assertThat(payload.has("inspectorId")).isFalse();assertThat(payload.path("tier").asText()).isEqualTo("LEVEL_2");
+        assertThat(json.readTree(row.get("normalized_result").toString())).isEqualTo(payload.path("normalizedResult"));
+        assertThat(((java.sql.Timestamp)row.get("confirmed_at")).toInstant()).isEqualTo(Instant.parse(payload.path("confirmedAt").asText()));
+        assertThat(payload.path("confirmedAt").asText()).matches(".*\\.[0-9]{6}Z");
+        var hashes=new com.agricontract.inspection.domain.service.InspectionHashes(new com.agricontract.inspection.infrastructure.hashing.JcsCanonicalizer());
+        var result=new com.agricontract.inspection.infrastructure.web.InspectionReportSubmissionParser().parseResult(payload.path("normalizedResult"));
+        assertThat(hashes.calculateResultHash(result)).isEqualTo(payload.path("resultHash").asText()).isEqualTo(row.get("result_hash"));
+        assertThat(hashes.calculateReportHash(new com.agricontract.inspection.domain.model.ReportCommitment(report,payload.path("contractId").asText(),payload.path("milestoneId").asText(),
+                com.agricontract.inspection.domain.model.InspectionTier.LEVEL_2,payload.path("reportFileHash").asText(),payload.path("resultHash").asText(),payload.path("confirmedAt").asText(),
+                new com.agricontract.inspection.domain.model.ReportCommitment.ExternalIdentity(org,payload.path("confirmedByOperatorId").asText()))))
+                .isEqualTo(payload.path("reportHash").asText()).isEqualTo(row.get("report_hash"));
+        var root=new ObjectMapper(new YAMLFactory()).readTree(Path.of(System.getProperty("contracts.directory"),"events","golden-flow-events.yaml").toFile());
+        var spec=(ObjectNode)root.path("$defs").path("inspectionReportConfirmed").path("allOf").get(1).path("properties").path("payload").deepCopy();spec.set("$defs",root.path("$defs"));
+        assertThat(JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(spec,SchemaValidatorsConfig.builder().formatAssertionsEnabled(true).build()).validate(payload)).isEmpty();
     }
     private void schema(JsonNode response,String name) throws Exception {
         var root=(ObjectNode)new ObjectMapper(new YAMLFactory()).readTree(Path.of(System.getProperty("contracts.directory"),"events","supplementary-services-api.yaml").toFile());root.retain("components");root.put("$ref","#/components/schemas/"+name);

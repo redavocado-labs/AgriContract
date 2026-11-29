@@ -229,8 +229,14 @@ class InspectionHashTest {
                     case "sourceTimestamp" -> "2026-10-26T01:00:01.000Z";
                     default -> "55555555-5555-4555-8555-555555555555";
                 });
-        assertThatThrownBy(() -> hashes.verifyReportHash(input.report(json.toString()), expected))
-                .isInstanceOf(InspectionCommitmentMismatchException.class);
+        if (field.equals("tier")) {
+            // D124 forbids treating the old inspector string as a Level 2 identity object.
+            assertThatThrownBy(() -> hashes.verifyReportHash(input.report(json.toString()), expected))
+                    .isExactlyInstanceOf(IllegalArgumentException.class).hasMessage("D124 external identity required");
+        } else {
+            assertThatThrownBy(() -> hashes.verifyReportHash(input.report(json.toString()), expected))
+                    .isInstanceOf(InspectionCommitmentMismatchException.class);
+        }
     }
 
     @Test
