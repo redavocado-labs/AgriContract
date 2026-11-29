@@ -16,7 +16,6 @@ import com.agricontract.product.domain.model.vo.PlotFileStatus;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PlotFileRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
-import com.agricontract.product.domain.repository.ProcessedFileEventRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -46,7 +45,6 @@ public class UploadCadastralExtractUseCaseImpl implements UploadCadastralExtract
     private final PlotRegistryRepository plotRegistryRepository;
     private final PlotFileRepository plotFileRepository;
     private final PlotFileStore plotFileStore;
-    private final ProcessedFileEventRepository processedFileEvents;
     private final PlotFileScans plotFileScans;
     private final TransactionRunner transactionRunner;
     private final Clock clock;
@@ -81,15 +79,8 @@ public class UploadCadastralExtractUseCaseImpl implements UploadCadastralExtract
                 PlotRegistryEntry current = plotRegistryRepository.findAllById(List.of(plotId)).get(0);
                 current.cadastralExtractUploaded();
                 plotRegistryRepository.update(current);
-                // already scanned: the event came before this insert (with its failure reason), or a retry was
-                // answered with the terminal status
-                Optional<ProcessedFileEventRepository.RecordedScan> scan = processedFileEvents
-                        .lockScanOf(stored.fileId()).or(() -> terminal(stored.status()));
-                if (scan.isPresent()) {
-                    plotFileScans.apply(file, scan.get().ready(), scan.get().failureReason());
-                    return scan.get().ready() ? PlotFileStatus.READY : PlotFileStatus.FAILED;
-                }
-                return PlotFileStatus.PENDING_SCAN;
+                // already scanned: the event came before this insert, or a retry was answered with the terminal status
+                return plotFileScans.applyKnown(file, stored.status());
             });
         } catch (WriteConflictException e) {
             // a concurrent request with the same key recorded the file first; this one changed nothing
@@ -97,17 +88,9 @@ public class UploadCadastralExtractUseCaseImpl implements UploadCadastralExtract
         }
         log.info("event=cadastral_extract_uploaded plotId={} fileId={} status={}", plotId.value(), stored.fileId(),
                 recorded);
-        return new PlotFileAccepted(plotId.value(), stored.fileId(), wireStatus(recorded));
+        return new PlotFileAccepted(plotId.value(), stored.fileId(), PlotFileScans.wireStatus(recorded));
     }
 
-    // file-service's status on a retry of an upload it already scanned; its event may be long gone
-    private static Optional<ProcessedFileEventRepository.RecordedScan> terminal(String fileServiceStatus) {
-        return switch (fileServiceStatus) {
-            case "READY" -> Optional.of(new ProcessedFileEventRepository.RecordedScan(true, null));
-            case "FAILED" -> Optional.of(new ProcessedFileEventRepository.RecordedScan(false, null));
-            default -> Optional.empty();
-        };
-    }
 
     /** The contract's 400/413 before anything is read from the body or sent to file-service. */
     static String validate(PlotFileUpload upload) {

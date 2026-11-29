@@ -15,6 +15,7 @@ import com.agricontract.product.application.usecase.UpdatePlotUseCase;
 import com.agricontract.product.common.exception.PlotLabelExistsException;
 import com.agricontract.product.common.exception.PlotNotFoundException;
 import com.agricontract.product.common.exception.PlotUnderReviewException;
+import com.agricontract.product.application.usecase.SubmitFieldPhotoUseCase;
 import com.agricontract.product.application.usecase.UploadCadastralExtractUseCase;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
@@ -81,6 +82,7 @@ class PlotControllerTest {
     @MockBean private UpdatePlotUseCase updatePlotUseCase;
     @MockBean private DeletePlotUseCase deletePlotUseCase;
     @MockBean private UploadCadastralExtractUseCase uploadCadastralExtractUseCase;
+    @MockBean private SubmitFieldPhotoUseCase submitFieldPhotoUseCase;
     @Autowired private ObjectMapper objectMapper;
 
     private static MockHttpServletRequestBuilder asSeller(MockHttpServletRequestBuilder request) {

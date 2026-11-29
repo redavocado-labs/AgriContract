@@ -172,6 +172,39 @@ public final class PlotGeometries {
         return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1d, Math.sqrt(h)));
     }
 
+    /** Great-circle distance from a POINT plot to a WGS84 position, in metres. */
+    public static double distanceMeters(PlotGeometry point, double longitude, double latitude) {
+        requireType(point, GeometryType.POINT);
+        Coordinate p = read(point.wkt()).getCoordinate();
+        return haversine(p.y, p.x, latitude, longitude);
+    }
+
+    /**
+     * How far a WGS84 position lies outside a POLYGON plot, in metres; 0 inside. Computed on a local plane centred on
+     * the position (longitude scaled by cos(latitude)), accurate to well under a metre at plot scale.
+     */
+    public static double metersOutside(PlotGeometry polygon, double longitude, double latitude) {
+        requireType(polygon, GeometryType.POLYGON);
+        double metersPerDegree = EARTH_RADIUS_M * Math.PI / 180;
+        double kx = Math.cos(Math.toRadians(latitude)) * metersPerDegree;
+        Geometry local = read(polygon.wkt()).copy();
+        local.apply((org.locationtech.jts.geom.CoordinateFilter) c -> {
+            c.x = (c.x - longitude) * kx;
+            c.y = (c.y - latitude) * metersPerDegree;
+        });
+        local.geometryChanged();
+        Point origin = new GeometryFactory().createPoint(new Coordinate(0, 0));
+        return local.covers(origin) ? 0 : local.distance(origin);
+    }
+
+    private static double haversine(double lat1, double lng1, double lat2, double lng2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double h = Math.pow(Math.sin(dLat / 2), 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.pow(Math.sin(dLng / 2), 2);
+        return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1d, Math.sqrt(h)));
+    }
+
     /** RFC 7946 GeoJSON geometry of a stored plot, longitude-latitude order. */
     public static Map<String, Object> toGeoJson(PlotGeometry geometry) {
         Geometry g = read(geometry.wkt());

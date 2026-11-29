@@ -40,8 +40,7 @@ public record ListingPlotSummary(
                 copy.geometry().areaHectares(),
                 live != null ? live.getVerificationLevel() : copy.verificationLevel(),
                 live != null ? live.getGeoRiskLevel() : null,
-                // UC11 field photos are not stored yet (#724)
-                false,
+                live != null && live.getFieldPhotoVerifiedAt() != null,
                 outcomeOf(review));
     }
 

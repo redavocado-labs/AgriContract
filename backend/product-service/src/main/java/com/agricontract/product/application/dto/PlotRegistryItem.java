@@ -35,7 +35,7 @@ public record PlotRegistryItem(
         VerificationLevel verificationLevel,
         // UC10: scan status of the latest extract upload; null when none (REJECTED shows MSG23)
         CadastralExtractStatus cadastralExtractStatus,
-        // UC11: when an in-plot field photo passed the scan; null until #724 stores them
+        // UC11: when an in-plot field photo passed the scan; null when none
         Instant fieldPhotoVerifiedAt,
         // UC12: the latest review opened on the plot's current shape (D113); null when that shape never had one
         PlotReviewSummary review
@@ -55,7 +55,7 @@ public record PlotRegistryItem(
                 entry.getImportedAt(),
                 entry.getVerificationLevel(),
                 entry.getCadastralExtractStatus(),
-                null,
+                entry.getFieldPhotoVerifiedAt(),
                 review == null ? null : PlotReviewSummary.from(review)
         );
     }
