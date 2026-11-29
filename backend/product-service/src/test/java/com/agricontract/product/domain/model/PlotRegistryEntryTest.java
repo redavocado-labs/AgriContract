@@ -51,6 +51,7 @@ class PlotRegistryEntryTest {
         assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
         assertThat(entry.getVerificationLevel()).isEqualTo(VerificationLevel.SELF_DECLARED);
         assertThat(entry.getImportedAt()).isEqualTo(T0);
+        assertThat(entry.getGeoCheckStartedAt()).isEqualTo(T0);
         assertThat(entry.canBackListing()).isFalse();
     }
 
@@ -90,6 +91,7 @@ class PlotRegistryEntryTest {
         assertThat(entry.getGeoRiskLevel()).isEqualTo(GeoRiskLevel.LOW_RISK);
         assertThat(entry.getDeclaredProvince()).isEqualTo(Province.LAM_DONG);
         assertThat(entry.getImportedAt()).isEqualTo(T0);
+        assertThat(entry.getGeoCheckStartedAt()).isEqualTo(T0);
     }
 
     @Test
@@ -102,6 +104,8 @@ class PlotRegistryEntryTest {
         assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
         assertThat(entry.getGeoRiskLevel()).isNull();
         assertThat(entry.getImportedAt()).isEqualTo(T1);
+        // the timeout counts from the new check, not the first registration (D127)
+        assertThat(entry.getGeoCheckStartedAt()).isEqualTo(T1);
         assertThat(entry.canBackListing()).isFalse();
     }
 

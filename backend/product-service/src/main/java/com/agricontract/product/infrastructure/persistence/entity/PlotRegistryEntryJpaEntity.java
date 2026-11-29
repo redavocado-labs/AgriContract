@@ -79,6 +79,10 @@ public class PlotRegistryEntryJpaEntity {
     @Column(name = "imported_at", nullable = false)
     private LocalDateTime importedAt;
 
+    // UTC; the geo check timeout counts from it (D127)
+    @Column(name = "geo_check_started_at", nullable = false)
+    private LocalDateTime geoCheckStartedAt;
+
     @Column(name = "cadastral_extract_file_id", length = 36, columnDefinition = "char(36)")
     private String cadastralExtractFileId;
 

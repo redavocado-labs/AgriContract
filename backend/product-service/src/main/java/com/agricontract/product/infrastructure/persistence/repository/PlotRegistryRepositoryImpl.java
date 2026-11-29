@@ -101,8 +101,8 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
 
     @Override
     @Transactional
-    public int markUnverifiedImportedBefore(Instant cutoff) {
-        return plotRegistryEntryJpaRepository.transitionImportedBefore(GeoVerificationStatus.PENDING,
+    public int markUnverifiedGeoCheckStartedBefore(Instant cutoff) {
+        return plotRegistryEntryJpaRepository.transitionGeoCheckStartedBefore(GeoVerificationStatus.PENDING,
                 GeoVerificationStatus.UNVERIFIED, LocalDateTime.ofInstant(cutoff, ZoneOffset.UTC));
     }
 

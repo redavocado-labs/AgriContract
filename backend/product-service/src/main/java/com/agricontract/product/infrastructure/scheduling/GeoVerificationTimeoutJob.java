@@ -13,7 +13,8 @@ import java.time.Duration;
 /**
  * Geo check timeout (design §2.2.4): a plot still PENDING after geoVerificationTimeoutHours becomes UNVERIFIED
  * ("not known", not "risky") and can then back a listing. A plot the forest-baseline check could not answer (outside
- * the loaded coverage) leaves PENDING this way.
+ * the loaded coverage) leaves PENDING this way. The timeout counts from when the current check started (D127), not
+ * from the import, so a plot the forest baseline loader sent back to PENDING gets the full time again.
  */
 @Slf4j
 @Component
@@ -28,7 +29,7 @@ public class GeoVerificationTimeoutJob {
 
     @Scheduled(fixedDelayString = "${plot.geo-verification-timeout-check-ms:600000}")
     public void markTimedOutPlotsUnverified() {
-        int moved = plotRegistryRepository.markUnverifiedImportedBefore(
+        int moved = plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(
                 clock.instant().minus(Duration.ofHours(timeoutHours)));
         if (moved > 0) {
             log.info("Geo verification timed out for {} plot(s): PENDING -> UNVERIFIED", moved);

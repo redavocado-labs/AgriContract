@@ -39,6 +39,7 @@ public interface PlotRegistryMapper {
         entity.setGeoVerificationStatus(domain.getGeoVerificationStatus());
         entity.setGeoRiskLevel(domain.getGeoRiskLevel());
         entity.setImportedAt(toUtc(domain.getImportedAt()));
+        entity.setGeoCheckStartedAt(toUtc(domain.getGeoCheckStartedAt()));
         entity.setDeletedAt(domain.getDeletedAt() == null ? null : toUtc(domain.getDeletedAt()));
         entity.setCadastralExtractFileId(domain.getCadastralExtractFileId());
         entity.setCadastralExtractStatus(domain.getCadastralExtractStatus());
@@ -65,7 +66,8 @@ public interface PlotRegistryMapper {
                 entity.getCadastralExtractFileId(),
                 entity.getCadastralExtractStatus(),
                 entity.getFieldPhotoVerifiedAt() == null ? null
-                        : entity.getFieldPhotoVerifiedAt().toInstant(ZoneOffset.UTC)
+                        : entity.getFieldPhotoVerifiedAt().toInstant(ZoneOffset.UTC),
+                entity.getGeoCheckStartedAt().toInstant(ZoneOffset.UTC)
         );
     }
 

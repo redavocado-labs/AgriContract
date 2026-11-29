@@ -30,8 +30,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
@@ -105,6 +108,7 @@ class PlotRegistryPersistenceTest {
         assertThat(sha256(read.getGeometry().wkt())).isEqualTo(read.getGeometry().geometryHash());
         assertThat(read.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.PENDING);
         assertThat(read.getImportedAt()).isEqualTo(NOW);
+        assertThat(read.getGeoCheckStartedAt()).isEqualTo(NOW);
     }
 
     @Test
@@ -150,12 +154,39 @@ class PlotRegistryPersistenceTest {
                 + "geo_risk_level = 'LOW_RISK' WHERE registry_entry_id = 'checked'");
 
         Instant cutoff = NOW.minus(6, ChronoUnit.HOURS);
-        assertThat(plotRegistryRepository.markUnverifiedImportedBefore(cutoff)).isEqualTo(1);
-        assertThat(plotRegistryRepository.markUnverifiedImportedBefore(cutoff)).isZero();
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(cutoff)).isEqualTo(1);
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(cutoff)).isZero();
 
         assertThat(status("old")).isEqualTo("UNVERIFIED");
         assertThat(status("fresh")).isEqualTo("PENDING");
         assertThat(status("checked")).isEqualTo("CHECKED");
+    }
+
+    @Test
+    void geoTimeout_countsFromWhenTheCurrentCheckStarted_notFromTheImport() {
+        plotRegistryRepository.create(entry("rechecked", "seller-1", "Ho A", PlotFixtures.point(),
+                NOW.minus(30, ChronoUnit.DAYS)));
+        // what the forest baseline loader does for an UNVERIFIED plot inside its new coverage (D127)
+        jdbcTemplate.update("UPDATE plot_registry_entry SET geo_verification_status = 'PENDING', "
+                + "geo_check_started_at = ?, geo_check_attempted_at = NULL WHERE registry_entry_id = 'rechecked'",
+                Timestamp.valueOf(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC)));
+
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.minus(6, ChronoUnit.HOURS)))
+                .isZero();
+        assertThat(status("rechecked")).isEqualTo("PENDING");
+
+        // an update through the domain keeps the restarted check time
+        PlotRegistryEntry read = plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho A")
+                .orElseThrow();
+        assertThat(read.getGeoCheckStartedAt()).isEqualTo(NOW);
+        assertThat(read.getImportedAt()).isEqualTo(NOW.minus(30, ChronoUnit.DAYS));
+        read.edit(read.getGeometry(), PlotSource.KML_IMPORT, null, Province.LAM_DONG, NOW.plusSeconds(60));
+        plotRegistryRepository.update(read);
+        assertThat(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho A").orElseThrow()
+                .getGeoCheckStartedAt()).isEqualTo(NOW);
+
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.plusSeconds(1))).isEqualTo(1);
+        assertThat(status("rechecked")).isEqualTo("UNVERIFIED");
     }
 
     @Test

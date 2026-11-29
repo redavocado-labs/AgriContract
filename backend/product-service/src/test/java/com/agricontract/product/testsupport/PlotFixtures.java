@@ -37,9 +37,9 @@ public final class PlotFixtures {
         jdbc.update("""
                         INSERT INTO plot_registry_entry (registry_entry_id, seller_id, household_label, geometry_type,
                             geo_json, geometry_hash, area_hectares, source, declared_province,
-                            geo_verification_status, imported_at)
+                            geo_verification_status, imported_at, geo_check_started_at)
                         VALUES (?, ?, ?, 'POINT', ST_GeomFromText(?, 4326, 'axis-order=long-lat'), ?, ?, 'MANUAL_PIN',
-                            'DAK_LAK', 'UNVERIFIED', UTC_TIMESTAMP(6))""",
+                            'DAK_LAK', 'UNVERIFIED', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))""",
                 registryEntryId, sellerId, "Ho " + registryEntryId, geometry.wkt(), geometry.geometryHash(),
                 geometry.areaHectares());
     }

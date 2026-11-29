@@ -36,12 +36,13 @@ public interface PlotRegistryRepository {
     PlotRegistryEntry update(PlotRegistryEntry entry);
 
     /**
-     * Geo check timeout: PENDING → UNVERIFIED for entries last imported before {@code cutoff}. Conditional on the
+     * Geo check timeout: PENDING → UNVERIFIED for entries whose current geo check started before {@code cutoff}
+     * (registration, shape edit or the forest baseline loader's re-check, D127). Conditional on the
      * row still being PENDING, so overlapping runs or a late check result change each row at most once.
      *
      * @return number of entries moved
      */
-    int markUnverifiedImportedBefore(Instant cutoff);
+    int markUnverifiedGeoCheckStartedBefore(Instant cutoff);
 
     /**
      * PENDING entries to check, at most {@code limit}: never-attempted first, then least recently attempted, then

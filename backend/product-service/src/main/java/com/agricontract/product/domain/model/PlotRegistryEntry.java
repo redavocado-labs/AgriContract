@@ -22,7 +22,8 @@ import java.time.Instant;
 
 // Aggregate Root — one plot of one member household, owned by the seller, reused across listings (design §2.1).
 // The household label is fixed at registration; the shape and declared province change only through an edit (D111).
-// Geo check: PENDING → CHECKED | UNVERIFIED; a shape change starts it again at PENDING.
+// Geo check: PENDING → CHECKED | UNVERIFIED; a shape change starts it again at PENDING, and so does the forest
+// baseline loader for an UNVERIFIED plot inside its new coverage (SQL, D127).
 // Province cross-check: a review signal after every registration and edit, never a block (design §2.2.2).
 @Getter
 public class PlotRegistryEntry {
@@ -46,6 +47,9 @@ public class PlotRegistryEntry {
     private GeoRiskLevel geoRiskLevel;
     // registration or last shape change, not the first registration
     private Instant importedAt;
+    // when the current geo check started: registration, a shape edit, or the forest baseline loader's re-check of an
+    // UNVERIFIED plot (D127). geoVerificationTimeoutHours counts from it.
+    private Instant geoCheckStartedAt;
     // soft delete (D113); null while the plot is live
     private Instant deletedAt;
     // UC10: the extract in force (newest READY upload) and the scan status of the latest upload; both null until the
@@ -73,6 +77,7 @@ public class PlotRegistryEntry {
         entry.verificationLevel = VerificationLevel.SELF_DECLARED;
         entry.apply(geometry, source, accuracyMeters, declaredProvince, now);
         entry.geoVerificationStatus = GeoVerificationStatus.PENDING;
+        entry.geoCheckStartedAt = now;
         return entry;
     }
 
@@ -94,6 +99,8 @@ public class PlotRegistryEntry {
         entry.geoVerificationStatus = geoVerificationStatus;
         entry.geoRiskLevel = geoRiskLevel;
         entry.importedAt = importedAt;
+        // equal unless the forest baseline loader restarted the check (D127)
+        entry.geoCheckStartedAt = importedAt;
         entry.deletedAt = deletedAt;
         return entry;
     }
@@ -105,13 +112,14 @@ public class PlotRegistryEntry {
                                                 GeoRiskLevel geoRiskLevel, Instant importedAt, Instant deletedAt,
                                                 String cadastralExtractFileId,
                                                 CadastralExtractStatus cadastralExtractStatus,
-                                                Instant fieldPhotoVerifiedAt) {
+                                                Instant fieldPhotoVerifiedAt, Instant geoCheckStartedAt) {
         PlotRegistryEntry entry = reconstruct(registryEntryId, sellerId, householdLabel, geometry, source,
                 accuracyMeters, verificationLevel, declaredProvince, provinceMismatch, geoVerificationStatus,
                 geoRiskLevel, importedAt, deletedAt);
         entry.cadastralExtractFileId = cadastralExtractFileId;
         entry.cadastralExtractStatus = cadastralExtractStatus;
         entry.fieldPhotoVerifiedAt = fieldPhotoVerifiedAt;
+        entry.geoCheckStartedAt = geoCheckStartedAt;
         return entry;
     }
 
@@ -181,6 +189,7 @@ public class PlotRegistryEntry {
             apply(geometry, source, accuracyMeters, declaredProvince, now);
             this.geoVerificationStatus = GeoVerificationStatus.PENDING;
             this.geoRiskLevel = null;
+            this.geoCheckStartedAt = now;
             this.fieldPhotoVerifiedAt = null;
             return PlotEdit.SHAPE;
         }
