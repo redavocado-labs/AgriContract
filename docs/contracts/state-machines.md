@@ -87,7 +87,7 @@ Reservation: RESERVED -> SIGNED_RELEASABLE -> COMMITTED
 ```text
 CREATED -> IN_PROGRESS -> SELLER_WEIGHED -> BUYER_RECEIVED -> SETTLED
                                       \-> AWAITING_SELLER_RESPONSE -> CONTESTED -> SETTLED
-IN_PROGRESS|SELLER_WEIGHED -> FORCE_MAJEURE_PENDING_REVIEW -> normal/settled path
+CREATED|IN_PROGRESS|SELLER_WEIGHED -> FORCE_MAJEURE_PENDING_REVIEW -> normal/settled path
 ```
 
 - Seller deadline checks use `effectiveDeliveryDeadline`, never raw `expectedDeliveryDate` after delayed funding.
