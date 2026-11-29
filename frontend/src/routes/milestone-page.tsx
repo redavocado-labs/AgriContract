@@ -143,10 +143,18 @@ function Milestone({
                 </Banner>
               )}
               <EvidenceScanContext.Provider value={detail.evidenceScan}>
+                {contract.data?.terminalDecision && (
+                  <Banner variant="warning">
+                    Hợp đồng đang hoàn tất/chấm dứt và chờ tiền về. Mọi thao tác trên đợt giao đã bị khoá.
+                  </Banner>
+                )}
                 <Action
                   detail={detail.data}
                   viewer={viewer}
-                  active={contract.data?.status === "ACTIVE"}
+                  active={
+                    contract.data?.status === "ACTIVE" &&
+                    !contract.data?.terminalDecision
+                  }
                   hash={contract.data?.hash ?? null}
                   level2InspectorOrg={
                     typeof contract.data?.terms.level2InspectorOrg === "string"

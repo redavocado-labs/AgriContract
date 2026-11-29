@@ -28,6 +28,7 @@ export const BREACH_OPEN = "bc000000-0000-4000-8000-000000000091"
 export const BREACH_WAITING = "bc000000-0000-4000-8000-000000000092"
 export const BREACH_PROPOSAL = "bc000000-0000-4000-8000-000000000093"
 export const CONTRACT_2_ID = "c0ffee38-2026-4138-8000-000000000138"
+export const TERMINATION_CONTRACT_ID = "c0ffee05-2026-4142-8000-000000000242"
 
 const mid = (n: number) =>
   `a1100000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`
@@ -302,6 +303,35 @@ export function initialDetails(): Detail[] {
         buyerRefundAmount: "950000000.00",
         settledAt: at(-60 * 24 * 1),
       },
+      breachCaseId: null,
+    },
+    {
+      contractId: TERMINATION_CONTRACT_ID,
+      milestone: summary(1, "SETTLED"),
+      sellerDeclaration: declaration(14, 10000, -60 * 24 * 8),
+      buyerReceipt: receipt(15, 10000, -60 * 24 * 7, -60 * 24 * 5),
+      flag: null,
+      evidence: [],
+      settlement: {
+        path: "CLEAN_CONFIRMED",
+        billableQuantityKg: 10000,
+        sellerAmount: "950000000.00",
+        buyerRefundAmount: "0.00",
+        settledAt: at(-60 * 24 * 6),
+      },
+      breachCaseId: null,
+    },
+    {
+      contractId: TERMINATION_CONTRACT_ID,
+      milestone: summary(2, "IN_PROGRESS", {
+        expectedDeliveryDate: day(7),
+        effectiveDeliveryDeadline: day(9),
+      }),
+      sellerDeclaration: null,
+      buyerReceipt: null,
+      flag: null,
+      evidence: [],
+      settlement: null,
       breachCaseId: null,
     },
   ]

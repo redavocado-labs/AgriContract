@@ -27,6 +27,7 @@ import {
   CONTRACT_2_ID,
   FINISHED_CONTRACT_ID,
   PENDING_CONTRACT_ID,
+  TERMINATION_CONTRACT_ID,
   disputePositions,
   inspectionRemedy,
   terminalDecision,
@@ -43,6 +44,7 @@ import { handleKycMock } from "./bf04-kyc"
 import { handleLevel2Mock, registerLevel2CommissionMock } from "./bf04-level2"
 import { handleReputationMock } from "./bf04-reputation"
 import { handleSellerCatalogMock } from "./bf04-seller-catalog"
+import { handleTerminationMock, terminationReadFields } from "./bf05-mock"
 
 const params = new URLSearchParams(window.location.search)
 for (const key of ["as", "mock"]) {
@@ -90,6 +92,7 @@ const contestEvidence = new Map<string, Set<string>>()
 const contractIds = [
   CONTRACT_ID,
   CONTRACT_2_ID,
+  TERMINATION_CONTRACT_ID,
   PENDING_CONTRACT_ID,
   FINISHED_CONTRACT_ID,
 ]
@@ -158,6 +161,7 @@ function contractResponse(contractId: string) {
         : terms,
     signedContentHash,
     milestones,
+    ...terminationReadFields(contractId),
     ...(complete || pending
       ? { terminalDecision: terminalDecision(complete) }
       : {}),
@@ -333,6 +337,20 @@ async function route(
     ids[viewer]!
   )
   if (reputationReply) return new Reply(reputationReply.status, reputationReply.data)
+
+  const terminationReply = handleTerminationMock(
+    method,
+    path,
+    body,
+    viewer,
+    contractIds,
+    details
+  )
+  if (terminationReply) {
+    return terminationReply.status >= 400
+      ? fail(terminationReply.status, terminationReply.code ?? "ERROR", path)
+      : new Reply(terminationReply.status, terminationReply.data)
+  }
 
   let m: RegExpMatchArray | null
   if (method === "get" && path === "/api/v1/contracts")

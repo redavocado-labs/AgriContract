@@ -58,6 +58,8 @@ export const filterStatuses = [
   "SIGNED",
   "ACTIVE",
   "SETTLED",
+  "TERMINATED",
+  "WITHDRAWN",
   "ACTIVATION_REFUND_PENDING",
   "ACTIVATION_FAILED",
 ] as const satisfies readonly ContractStatus[]
@@ -152,6 +154,20 @@ const errorMessages: Record<string, string> = {
     "Tổng khối lượng các đợt khác số lượng đã giữ hàng. Hai bên cần sửa lịch giao trước khi ký.",
   DELIVERY_SCHEDULE_TOO_SOON:
     "Có đợt giao quá sát ngày để kịp khoá tiền. Hai bên sửa lịch giao rồi ký lại.",
+  CONTRACT_TERMINATING:
+    "Hợp đồng đang chấm dứt và chờ tiền về. Không thể thực hiện thao tác khác.",
+  MILESTONE_DELIVERY_IN_PROGRESS:
+    "Đang có đợt giao hàng dở dang hoặc đang chờ khoá tiền. Chỉ chấm dứt được sau khi đợt đó tất toán.",
+  MUTUAL_TERMINATION_PROPOSAL_CONFLICT:
+    "Đề nghị chấm dứt theo thoả thuận đã thay đổi hoặc hết hạn. Vui lòng tải lại hợp đồng.",
+  MUTUAL_TERMINATION_PROPOSAL_LIMIT:
+    "Bạn đã dùng hết 3 lần đề nghị chấm dứt theo thoả thuận cho hợp đồng này.",
+  TERMINATION_RIGHT_EXPIRED:
+    "Đã quá thời hạn 3 ngày làm việc để chấm dứt hợp đồng theo quyết định vi phạm này.",
+  TERMINATION_RIGHT_BLOCKED:
+    "Bạn đang có vi phạm chưa xử lý hoặc đang trong hạn khắc phục nên chưa thể chấm dứt do lỗi bên kia.",
+  TERMINATION_BASIS_INVALID:
+    "Quyết định quy lỗi không còn hợp lệ để chấm dứt hợp đồng.",
   DISPUTE_EXIT_NOT_ALLOWED: "Giai đoạn hiện tại đã đóng thao tác kết thúc tranh chấp.",
   SETTLEMENT_PROPOSAL_CONFLICT: "Đề xuất đã thay đổi hoặc không còn khả dụng. Vui lòng tải lại.",
   BREACH_CASE_ACTION_NOT_ALLOWED: "Hồ sơ hiện tại không cho phép thao tác này. Tải lại để kiểm tra trạng thái và hạn phản đối.",

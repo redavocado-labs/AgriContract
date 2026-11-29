@@ -54,6 +54,26 @@ export interface ActivationRecovery {
   cancelRequestedBy: ParticipantRole[]
 }
 
+export interface MutualTerminationProposal {
+  proposedBy: ParticipantRole
+  proposedAt: string
+  expiresAt: string
+}
+
+export interface MutualTerminationProposalsUsed {
+  BUYER: number
+  SELLER: number
+}
+
+export interface TerminationRight {
+  attributionDecisionId: string
+  breachCaseId: string | null
+  holderRole: ParticipantRole
+  breachReasonCode: string
+  expiresAt: string | null
+  blocked: boolean
+}
+
 export interface Contract {
   id: string
   listingId: string
@@ -72,6 +92,9 @@ export interface Contract {
   milestones: Milestone[]
   activationRecovery?: ActivationRecovery
   terminalDecision?: TerminalDecision
+  mutualTerminationProposal?: MutualTerminationProposal
+  mutualTerminationProposalsUsed?: MutualTerminationProposalsUsed
+  terminationRights?: TerminationRight[]
 }
 export interface ContractPage {
   content: Contract[]

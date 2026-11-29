@@ -9,6 +9,7 @@ import {
   ContractLoading,
 } from "@/features/contracts/components/contract-state"
 import { RemedyDecisionDetails } from "@/features/contracts/components/remedy-decision"
+import { TerminationPanel } from "@/features/contracts/components/termination-panel"
 import { ContractTerms } from "@/features/contracts/components/contract-terms"
 import { ActivationRecoveryPanel } from "@/features/contracts/components/activation-recovery-panel"
 import { SigningPanel } from "@/features/contracts/components/signing-panel"
@@ -135,7 +136,9 @@ function Detail({ id }: { id: string }) {
                     ? contract.terminalDecision.targetStatus === "SETTLED"
                       ? "Đã hoàn tất"
                       : "Đã chấm dứt hợp đồng"
-                    : "Đang chờ trả cọc/tiền về"}
+                    : contract.terminalDecision.targetStatus === "TERMINATED"
+                      ? "Đang chấm dứt hợp đồng — chờ hoàn cọc/tiền về (mọi thao tác giao hàng đã khoá)"
+                      : "Đang chờ trả cọc/tiền về"}
                 </Banner>
                 <RemedyDecisionDetails
                   decision={contract.terminalDecision.remedyDecision}
@@ -196,6 +199,7 @@ function Detail({ id }: { id: string }) {
                 Chưa có mã vân tay nội dung.
               </p>
             )}
+            <TerminationPanel contract={contract} />
             <ContractMilestones contract={contract} />
             <ActivationRecoveryPanel
               key={`activation-${contract.hash}-${contract.status}`}

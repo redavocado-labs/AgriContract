@@ -47,6 +47,23 @@ const activationRecovery = z.object({
   oneSidedCancelAllowedFrom: z.string(),
   cancelRequestedBy: z.array(z.enum(["BUYER", "SELLER"])),
 })
+const mutualTerminationProposal = z.object({
+  proposedBy: z.enum(["BUYER", "SELLER"]),
+  proposedAt: z.string(),
+  expiresAt: z.string(),
+})
+const mutualTerminationProposalsUsed = z.object({
+  BUYER: z.number().int().min(0).max(3),
+  SELLER: z.number().int().min(0).max(3),
+})
+const terminationRight = z.object({
+  attributionDecisionId: z.string().min(1),
+  breachCaseId: z.string().nullable(),
+  holderRole: z.enum(["BUYER", "SELLER"]),
+  breachReasonCode: z.string().min(1),
+  expiresAt: z.string().nullable(),
+  blocked: z.boolean(),
+})
 /**
  * ContractResponse for a coffee contract; a Phase 1 row answers its old body
  * (organisation names, no signedContentHash) and stays read only. Both are raw
@@ -70,6 +87,9 @@ const wire = z.object({
   milestones: z.array(milestoneSchema).optional(),
   activationRecovery: activationRecovery.nullish(),
   terminalDecision: terminalDecisionSchema.nullish(),
+  mutualTerminationProposal: mutualTerminationProposal.nullish(),
+  mutualTerminationProposalsUsed: mutualTerminationProposalsUsed.nullish(),
+  terminationRights: z.array(terminationRight).nullish(),
 })
 
 export function mapContract(value: unknown, userId: string): Contract {
@@ -97,6 +117,10 @@ export function mapContract(value: unknown, userId: string): Contract {
     milestones: (data.milestones ?? []) as Milestone[],
     activationRecovery: data.activationRecovery ?? undefined,
     terminalDecision: data.terminalDecision ?? undefined,
+    mutualTerminationProposal: data.mutualTerminationProposal ?? undefined,
+    mutualTerminationProposalsUsed:
+      data.mutualTerminationProposalsUsed ?? undefined,
+    terminationRights: data.terminationRights ?? undefined,
   }
 }
 export function mapContractPage(
