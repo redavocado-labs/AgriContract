@@ -31,7 +31,14 @@ export type MilestoneStatus =
 export type FundingStatus =
   "NOT_REQUESTED" | "FUNDING_PENDING" | "LOCKED" | "FUNDING_FAILED"
 
-/** MilestoneResponse of golden-flow-api.yaml. Money stays a decimal string. */
+export type FundingCureStatus = "RUNNING" | "PAUSED" | "BREACH_DECIDED"
+
+export interface FundingCure {
+  status: FundingCureStatus
+  deadline: string | null
+}
+
+/** MilestoneResponse of golden-flow-api.yaml (+ #239 fundingCure extension). Money stays a decimal string. */
 export interface Milestone {
   milestoneId: string
   milestoneIndex: number
@@ -46,6 +53,8 @@ export interface Milestone {
   graceDays: number
   fundingDelayBusinessDays: number
   effectiveDeliveryDeadline: string
+  fundingFailureReason?: string | null
+  fundingCure?: FundingCure | null
 }
 
 export interface ActivationRecovery {

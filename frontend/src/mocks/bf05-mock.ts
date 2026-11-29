@@ -247,37 +247,53 @@ export function handleFundingMock(
   params: Record<string, unknown>,
   details: Detail[]
 ): { status: number; code?: string; data?: unknown } | null {
-  if (method === "get" && path === "/api/v1/operations/milestones/funding-failed") {
+  if (method === "get" && path === "/api/v1/contracts/milestone-funding-failures") {
     if (viewer !== "OPERATOR") return { status: 403, code: "FORBIDDEN" }
     const failed =
       mode === "empty"
         ? []
         : details
-            .filter((d) => d.milestone.fundingStatus === "FUNDING_FAILED")
+            .filter(
+              (d) =>
+                d.milestone.fundingStatus === "FUNDING_FAILED" &&
+                !getState(d.contractId).terminalDecision
+            )
+            .sort((a, b) => {
+              const aPaused =
+                !a.milestone.fundingCure ||
+                a.milestone.fundingCure.status === "PAUSED" ||
+                !a.milestone.fundingCure.deadline
+              const bPaused =
+                !b.milestone.fundingCure ||
+                b.milestone.fundingCure.status === "PAUSED" ||
+                !b.milestone.fundingCure.deadline
+              if (aPaused !== bPaused) return aPaused ? 1 : -1
+              if (aPaused && bPaused) return 0
+              return (
+                Date.parse(a.milestone.fundingCure!.deadline!) -
+                Date.parse(b.milestone.fundingCure!.deadline!)
+              )
+            })
             .map((d) => ({
               contractId: d.contractId,
               milestoneId: d.milestone.milestoneId,
               milestoneIndex: d.milestone.milestoneIndex,
-              batchAmount: d.milestone.batchAmount,
-              fundingScheduledDate: d.milestone.fundingScheduledDate,
-              failedAt: d.fundingCure?.failedAt ?? new Date().toISOString(),
-              cureDeadline:
-                d.fundingCure?.cureDeadline ??
-                new Date(Date.now() + 2 * 86_400_000).toISOString(),
-              curePaused: d.fundingCure?.curePaused ?? false,
-              failureReason:
-                d.fundingCure?.failureReason ?? "INSUFFICIENT_BALANCE",
+              buyerOrgName: "Công ty TNHH Cà phê Tây Nguyên",
+              sellerOrgName: "HTX Nông nghiệp Ea Kar",
+              batchAmount: d.milestone.batchAmount ?? "0.00",
+              fundingFailureReason:
+                d.milestone.fundingFailureReason ?? "INSUFFICIENT_BALANCE",
+              fundingCure: d.milestone.fundingCure ?? null,
             }))
     const page = Number(params.page ?? 0)
     const size = Number(params.size ?? 20)
     return {
       status: 200,
       data: {
-        content: failed.slice(page * size, (page + 1) * size),
+        items: failed.slice(page * size, (page + 1) * size),
         page,
         size,
         totalElements: failed.length,
-        totalPages: Math.ceil(failed.length / size),
       },
     }
   }
@@ -294,8 +310,11 @@ export function handleFundingMock(
       d.contractId === contractId && d.milestone.milestoneId === milestoneId
   )
   if (!detail) return { status: 404, code: "MILESTONE_NOT_FOUND" }
-  if (detail.milestone.fundingStatus !== "FUNDING_FAILED") {
-    return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
+  if (
+    detail.milestone.fundingStatus !== "FUNDING_FAILED" ||
+    getState(contractId).terminalDecision
+  ) {
+    return { status: 409, code: "MILESTONE_FUNDING_NOT_RETRYABLE" }
   }
   detail.milestone.fundingStatus = "FUNDING_PENDING"
   return { status: 204 }

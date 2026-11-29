@@ -182,6 +182,8 @@ const errorMessages: Record<string, string> = {
   MILESTONE_NOT_FOUND: "Không tìm thấy đợt giao này.",
   EVIDENCE_NOT_FOUND: "Không tìm thấy tệp bằng chứng này.",
   REMEDY_RETRY_NOT_ALLOWED: "Trạng thái hợp đồng hiện tại không cho phép gửi lại lệnh tiền.",
+  MILESTONE_FUNDING_NOT_RETRYABLE:
+    "Đợt giao không còn ở trạng thái khoá tiền thất bại hoặc hợp đồng không còn hiệu lực.",
   MILESTONE_ACTION_NOT_ALLOWED:
     "Đợt giao đã chuyển sang bước khác hoặc đã hết hạn thao tác. Tải lại để xem trạng thái mới.",
   WEIGH_CORRECTION_CLOSED:

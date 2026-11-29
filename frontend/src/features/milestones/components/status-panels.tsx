@@ -81,14 +81,17 @@ export function FundingPanel({
   operator: boolean
 }) {
   const m = detail.milestone
-  const cure = detail.fundingCure
+  const cure = m.fundingCure ?? null
+  const failureReason = m.fundingFailureReason ?? null
   const toast = useToast()
   const command = useMilestoneCommand(detail, "funding")
   const failed = m.fundingStatus === "FUNDING_FAILED"
+  const hasFailureContext =
+    failed || (m.fundingStatus === "FUNDING_PENDING" && (!!failureReason || !!cure))
   return (
     <Panel
       title="Chờ khoá tiền đợt"
-      description="Bên bán chưa phải giao hàng cho tới khi tiền của đợt này được khoá."
+      description="Bên bán không bị tính trễ hạn giao khi tiền đợt chưa khoá xong; hạn giao tự động lùi trong hạn giao cuối."
     >
       <KeyValueList
         items={[
@@ -108,36 +111,43 @@ export function FundingPanel({
               "Chốt khi yêu cầu khoá"
             ),
           },
-          ...(failed && cure
+          ...(hasFailureContext && failureReason
             ? [
                 {
                   label: "Lý do khoá thất bại",
-                  value: fundingFailureReasonLabel(cure.failureReason),
+                  value: fundingFailureReasonLabel(failureReason),
                 },
               ]
             : []),
         ]}
       />
-      {failed && cure && !cure.curePaused && (
+      {hasFailureContext && cure?.status === "RUNNING" && cure.deadline && (
         <ServerDeadline
           label="Hạn bên mua khắc phục nộp tiền"
-          closesAt={cure.cureDeadline}
+          closesAt={cure.deadline}
         />
       )}
-      {failed && cure?.curePaused && (
-        <Banner variant="info">
-          Thời hạn khắc phục đang tạm dừng do lỗi kỹ thuật/ngân hàng; không tính vào thời gian vi phạm của bên mua.
+      {hasFailureContext &&
+        (cure?.status === "PAUSED" ||
+          (failed && !cure && failureReason !== "INSUFFICIENT_BALANCE")) && (
+          <Banner variant="info">
+            Đang lỗi ngân hàng hoặc hệ thống — đồng hồ khắc phục tạm dừng, không tính vào hạn của bên mua.
+          </Banner>
+        )}
+      {hasFailureContext && cure?.status === "BREACH_DECIDED" && (
+        <Banner variant="danger">
+          Đã quá hạn khắc phục: hệ thống tự động kết luận bên mua vi phạm nghĩa vụ nạp tiền (uy tín bên mua bị ảnh hưởng). Bên bán có quyền chấm dứt hợp đồng hoặc chờ thêm; nhân viên vận hành vẫn có thể thử khoá lại tiền đợt.
         </Banner>
       )}
-      {failed && (
+      {failed && cure?.status !== "BREACH_DECIDED" && (
         <Banner variant="danger">
-          Khoá tiền đợt chưa thành công sau các lần thử tự động. Thời hạn giao của bên bán đang tạm dừng. Nếu hết hạn khắc phục mà tiền đợt vẫn chưa khoá được, hệ thống tự động quy lỗi bên mua (không nạp tiền đúng hạn) và bên bán có quyền chấm dứt hợp đồng.
+          Khoá tiền đợt chưa thành công sau các lần thử tự động. Nếu quá hạn khắc phục mà tiền đợt vẫn chưa khoá được, hệ thống tự động quy lỗi bên mua (không nạp tiền đúng hạn) và bên bán có quyền chấm dứt hợp đồng.
         </Banner>
       )}
       {failed && operator && (
         <div className="space-y-3">
           <p className="text-xs text-text-secondary">
-            Thử khoá lại chỉ gửi lại yêu cầu tới ngân hàng và giữ nguyên số ngày khắc phục còn lại nếu bên mua vẫn thiếu tiền.
+            Thử khoá lại gửi yêu cầu tới ngân hàng và giữ nguyên thời hạn khắc phục còn lại nếu bên mua vẫn thiếu tiền (D117).
           </p>
           {command.error && (
             <Banner role="alert" variant="danger">

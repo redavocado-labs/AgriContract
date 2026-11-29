@@ -148,25 +148,26 @@ test("BF-05 #239 OPERATOR opens failed funding queue, views detail, and retries 
   let retried = false
   const page = await scenario(
     (request, path) => {
-      if (path === "/api/v1/operations/milestones/funding-failed" && request.method() === "GET") {
+      if (path === "/api/v1/contracts/milestone-funding-failures" && request.method() === "GET") {
         return json(200, {
-          content: [
+          items: [
             {
               contractId,
               milestoneId,
               milestoneIndex: 1,
+              buyerOrgName: "Công ty TNHH Cà phê Tây Nguyên",
+              sellerOrgName: "HTX Nông nghiệp Ea Kar",
               batchAmount: "200000000.00",
-              fundingScheduledDate: "2026-11-28",
-              failedAt: "2026-11-29T02:00:00Z",
-              cureDeadline: "2099-12-03T02:00:00Z",
-              curePaused: false,
-              failureReason: "INSUFFICIENT_BALANCE",
+              fundingFailureReason: "INSUFFICIENT_BALANCE",
+              fundingCure: {
+                status: "RUNNING",
+                deadline: "2099-12-03T02:00:00Z",
+              },
             },
           ],
           page: 0,
           size: 20,
           totalElements: 1,
-          totalPages: 1,
         })
       }
       if (path === milestonePath && request.method() === "GET") {
@@ -177,12 +178,11 @@ test("BF-05 #239 OPERATOR opens failed funding queue, views detail, and retries 
             ...base.milestone,
             status: "CREATED",
             fundingStatus: retried ? "FUNDING_PENDING" : "FUNDING_FAILED",
-          },
-          fundingCure: {
-            failedAt: "2026-11-29T02:00:00Z",
-            cureDeadline: "2099-12-03T02:00:00Z",
-            curePaused: false,
-            failureReason: "INSUFFICIENT_BALANCE",
+            fundingFailureReason: "INSUFFICIENT_BALANCE",
+            fundingCure: {
+              status: "RUNNING",
+              deadline: "2099-12-03T02:00:00Z",
+            },
           },
         })
       }

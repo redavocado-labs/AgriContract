@@ -68,6 +68,11 @@ function summary(
     graceDays: 2,
     fundingDelayBusinessDays: 0,
     effectiveDeliveryDeadline: day(n * 3 - 18),
+    fundingFailureReason: null as string | null,
+    fundingCure: null as {
+      status: "RUNNING" | "PAUSED" | "BREACH_DECIDED"
+      deadline: string | null
+    } | null,
     ...extra,
   }
 }
@@ -132,7 +137,6 @@ export type Detail = {
   breachCaseId: string | null
   disputeExit: MilestoneDetail["disputeExit"]
   remedyDecision: MilestoneDetail["remedyDecision"]
-  fundingCure?: MilestoneDetail["fundingCure"]
   forceMajeure?: MilestoneDetail["forceMajeure"]
 }
 
@@ -340,7 +344,9 @@ export function initialDetails(): Detail[] {
     },
     {
       contractId: TERMINATION_CONTRACT_ID,
-      milestone: summary(1, "SETTLED"),
+      milestone: summary(1, "SETTLED", {
+        milestoneId: "a1100000-0000-4000-8000-000000000241",
+      }),
       sellerDeclaration: declaration(14, 10000, -60 * 24 * 8),
       buyerReceipt: receipt(15, 10000, -60 * 24 * 7, -60 * 24 * 5),
       flag: null,
@@ -357,8 +363,30 @@ export function initialDetails(): Detail[] {
     {
       contractId: TERMINATION_CONTRACT_ID,
       milestone: summary(2, "IN_PROGRESS", {
+        milestoneId: "a1100000-0000-4000-8000-000000000242",
         expectedDeliveryDate: day(7),
         effectiveDeliveryDeadline: day(9),
+      }),
+      sellerDeclaration: null,
+      buyerReceipt: null,
+      flag: null,
+      evidence: [],
+      settlement: null,
+      breachCaseId: null,
+    },
+    {
+      contractId: TERMINATION_CONTRACT_ID,
+      milestone: summary(3, "CREATED", {
+        milestoneId: "a1100000-0000-4000-8000-000000000243",
+        batchAmount: "950000000.00",
+        fundingScheduledDate: day(-5),
+        expectedDeliveryDate: day(12),
+        effectiveDeliveryDeadline: day(14),
+        fundingFailureReason: "INSUFFICIENT_BALANCE",
+        fundingCure: {
+          status: "BREACH_DECIDED",
+          deadline: at(-60 * 6),
+        },
       }),
       sellerDeclaration: null,
       buyerReceipt: null,
@@ -432,22 +460,20 @@ export function initialDetails(): Detail[] {
     (row) => row.contractId === CONTRACT_ID && row.milestone.milestoneIndex === 8
   )
   if (failedBuyerBalance) {
-    failedBuyerBalance.fundingCure = {
-      failedAt: at(-60 * 12),
-      cureDeadline: at(60 * 24 * 2),
-      curePaused: false,
-      failureReason: "INSUFFICIENT_BALANCE",
+    failedBuyerBalance.milestone.fundingFailureReason = "INSUFFICIENT_BALANCE"
+    failedBuyerBalance.milestone.fundingCure = {
+      status: "RUNNING",
+      deadline: at(60 * 24 * 2),
     }
   }
   const failedBank = rows.find(
     (row) => row.contractId === CONTRACT_2_ID && row.milestone.milestoneIndex === 3
   )
   if (failedBank) {
-    failedBank.fundingCure = {
-      failedAt: at(-60 * 8),
-      cureDeadline: at(60 * 24 * 3),
-      curePaused: true,
-      failureReason: "BANK_UNAVAILABLE",
+    failedBank.milestone.fundingFailureReason = "BANK_UNAVAILABLE"
+    failedBank.milestone.fundingCure = {
+      status: "PAUSED",
+      deadline: null,
     }
   }
   const fmPending = rows.find(

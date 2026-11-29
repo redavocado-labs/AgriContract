@@ -12,9 +12,9 @@ Trong bảng, `C = /api/v1/contracts/{contractId}`, `M = C/milestones/{milestone
 | Buyer/Seller — xác nhận đề nghị chấm dứt theo thoả thuận (`#242`, D105) | `POST C/termination/mutual/confirm` | **BE THẬT** (đã merge #791). Hiện dialog hậu quả tiền (cọc về chủ, đợt khoá chưa cân hoàn buyer, không phạt), chỉ bên nhận đề nghị mới bấm được. |
 | Bên bị hại — chấm dứt do vi phạm (`#242`, D105) | `POST C/termination/execute` | **BE THẬT** (đã merge #791). Chỉ hiện cho `holderRole` trong `terminationRights` khi `!blocked`, kèm checkbox hậu quả tiền; bên vi phạm và `ARBITRATOR` không thấy nút. |
 | Theo dõi trạng thái chấm dứt & chờ hoàn tiền (`#242`, D93/D105) | `GET C` | **BE THẬT** (`mutualTerminationProposal`, `mutualTerminationProposalsUsed`, `terminationRights`, `terminalDecision`). Khi `terminalDecision` có mặt và `moneyCleared = false`, khoá thao tác giao nhận trên chi tiết hợp đồng và chi tiết đợt. |
-| Buyer/Seller/OPERATOR — xem đợt nộp tiền thất bại & hạn khắc phục (`#239`, D117) | `GET M` (`fundingCure` đề xuất) | **Mock theo YAML + đề xuất `fundingCure` trên `MilestoneDetailResponse`.** Hiện lý do (`INSUFFICIENT_BALANCE`, `BANK_UNAVAILABLE`…), đếm ngược `cureDeadline` hoặc trạng thái tạm dừng khi lỗi kỹ thuật, và hậu quả tự quy lỗi buyer (`FUNDING_FAILURE`). |
-| OPERATOR — danh sách đợt nộp tiền thất bại (`/operations/milestone-funding`, lazy) (`#239`) | `GET /api/v1/operations/milestones/funding-failed` *(đề xuất)* | **Mock DEV.** Hàng đợi liệt kê đợt `FUNDING_FAILED` (chỉ role `OPERATOR`), bấm vào chi tiết đợt để xử lý. |
-| OPERATOR — thử khoá lại tiền đợt trong trang chi tiết đợt (`#239`, D117) | `POST M/funding/retry` | **Mock theo YAML** (BE đang làm ở `#239`). Cập nhật trạng thái về `FUNDING_PENDING`, giữ nguyên ngày khắc phục còn lại nếu buyer vẫn thiếu tiền. |
+| Buyer/Seller/OPERATOR — xem đợt nộp tiền thất bại & hạn khắc phục (`#239`, D117) | `GET M`, `GET C` (`MilestoneResponse.fundingFailureReason`, `fundingCure`) | **Mock theo contract #239 mới.** Hiện lý do (`INSUFFICIENT_BALANCE` / lỗi bank), trạng thái `RUNNING`/`PAUSED`/`BREACH_DECIDED`, đếm ngược `deadline` (giữ nguyên kể cả khi `FUNDING_PENDING` đang thử lại) và hậu quả quá hạn. |
+| OPERATOR — danh sách đợt nộp tiền thất bại (`/operations/milestone-funding`, lazy) (`#239`) | `GET /api/v1/contracts/milestone-funding-failures?page=&size=` | **Mock DEV theo contract #239.** Hàng đợi `OPERATOR` (`items`, `page`, `size`, `totalElements`), hiện `buyerOrgName`, `sellerOrgName`, `batchAmount`, `fundingFailureReason`, `fundingCure`, bấm vào chi tiết đợt để xử lý. |
+| OPERATOR — thử khoá lại tiền đợt trong trang chi tiết đợt (`#239`, D117) | `POST M/funding/retry` | **BE #239 đã có (chạy thật được); FE test bằng mock.** Trả `204` hoặc `409 MILESTONE_FUNDING_NOT_RETRYABLE`, giữ nguyên `fundingCure` nếu bên mua vẫn thiếu tiền. |
 | Seller — khai bất khả kháng cho từng đợt `CREATED`/`IN_PROGRESS` (`#244`, D120) | `POST M/evidence`, `POST M/force-majeure` | **Mock theo YAML.** Upload bằng chứng qua `useEvidenceSlot`, dialog hậu quả Điều 156/351 BLDS 2015, consent **tạm** (xem mục dưới). |
 | ARBITRATOR — hàng đợi bất khả kháng (`/disputes/force-majeure`, lazy) (`#244`) | `GET /api/v1/arbitration/force-majeure` *(đề xuất)* | **Mock DEV.** Danh sách đợt `FORCE_MAJEURE_PENDING_REVIEW` (chỉ role `ARBITRATOR`), link sang chi tiết đợt xem bằng chứng và xét duyệt. |
 | ARBITRATOR — chấp nhận/bác bất khả kháng trong chi tiết đợt (`#244`, D120) | `POST M/force-majeure/resolve` | **Mock theo YAML.** Hiện bằng chứng + thời điểm khai, chọn `APPROVED`/`REJECTED`, consent **tạm**, dialog xác nhận. |
@@ -28,12 +28,12 @@ Các chuỗi statement và công thức `presentedContentHash` cho `CLAIM_FORCE_
 
 Khi PR docs của `#244` chốt câu consent và công thức hash chính thức vào `milestone-escrow-phase2-design.md` §3.2.3, chỉ cần cập nhật đúng hàm `milestoneStatement` và `consentContent` trong file đó.
 
-## BE cần bổ sung (đã comment đề xuất shape vào `#239` và `#244`)
+## BE cần bổ sung / đang chờ merge
 
-1. **`#239` (`contract-service`):**
-   - Bổ sung endpoint hàng đợi OPERATOR `GET /api/v1/operations/milestones/funding-failed` (phân trang `page`, `size`, role `OPERATOR`), trả `{ contractId, milestoneId, milestoneIndex, batchAmount, fundingScheduledDate, failedAt, cureDeadline, curePaused, failureReason }`.
-   - Bổ sung block `fundingCure` (`{ failedAt, cureDeadline, curePaused, failureReason }`) vào `MilestoneDetailResponse` để trang chi tiết đợt hiện đúng hạn khắc phục còn lại (hoặc trạng thái tạm dừng khi lỗi hệ thống) và lý do thất bại.
-2. **`#244` (`contract-service`):**
+1. **`#239` (`contract-service`, Kai đang làm):**
+   - `MilestoneResponse` bổ sung `fundingFailureReason` và `fundingCure: { status: RUNNING | PAUSED | BREACH_DECIDED, deadline }` (hiện đang mock theo shape Kai chốt; `POST .../funding/retry` đã có thật, trả `204` hoặc `409 MILESTONE_FUNDING_NOT_RETRYABLE`).
+   - Endpoint hàng đợi OPERATOR: `GET /api/v1/contracts/milestone-funding-failures?page=&size=` (`items`, `page`, `size`, `totalElements`) — hiện đang mock đúng shape này.
+2. **`#244` (`contract-service`, đã comment đề xuất shape vào `#244`):**
    - Bổ sung endpoint hàng đợi ARBITRATOR `GET /api/v1/arbitration/force-majeure` (phân trang `page`, `size`, role `ARBITRATOR`), trả `{ forceMajeureClaimId, contractId, milestoneId, milestoneIndex, milestoneStatus, fundingStatus, evidenceFileId, claimedAt, expectedDeliveryDate }`.
    - Bổ sung block `forceMajeure` (`{ forceMajeureClaimId, evidenceFileId, claimedAt, decision, resolvedAt }`) vào `MilestoneDetailResponse`.
    - Cho phép `uploadMilestoneEvidence` nhận file của `SELLER` khi đợt ở trạng thái `CREATED` (khớp D120 khai sớm trước khi khoá tiền).
@@ -51,7 +51,7 @@ Chạy trong `frontend/` sau lần sửa cuối:
 | `npm run check:contracts` | Pass (`3/3` trong `tests/frozen-contracts.test.ts`). |
 | `npm test` | Pass (`28/28` files, `230/230` tests — gồm `bf05-remedy-labels`, `bf05-termination`, `bf05-funding-cure`, `bf05-force-majeure`). |
 | `npm run build` | Pass (`706` modules transformed). |
-| `npm run check:bundle` | `initial`: `182,318 B` gzip (`<= 205,000 B`); `largestDeferredGzip`: `23,035 B` (`<= 30,000 B`); `deferred`: `216,064 B` gzip; **tổng**: `398,382 B` gzip (vượt ngưỡng `395,000 B` hiện tại đúng `3,382 B` — nhờ Kai nâng ngưỡng `totalLimit` trong `check-bundle.mjs` lên `405,000 B` theo D110 trước khi merge). |
+| `npm run check:bundle` | `initial`: `182,323 B` gzip (`<= 205,000 B`); `largestDeferredGzip`: `23,035 B` (`<= 30,000 B`); `deferred`: `216,802 B` gzip; **tổng**: `399,125 B` gzip (vượt ngưỡng `395,000 B` hiện tại đúng `4,125 B` — nhờ Kai nâng ngưỡng `totalLimit` trong `check-bundle.mjs` lên `405,000 B` theo D110 trước khi merge). |
 | `npm run test:e2e` | Pass (`24/24` Playwright specs — gồm 3 luồng BF-05 trong `tests/qa/bf05-flows.pw.ts`). |
 
 ## Ảnh chụp (lưu ngoài repo tại `~/Documents/capstone docs/UI/bf05/`)

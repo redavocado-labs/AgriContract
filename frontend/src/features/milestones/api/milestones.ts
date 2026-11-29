@@ -1,9 +1,12 @@
 import { z } from "zod"
 import { apiClient } from "@/shared/api/client"
 import {
+  mapMilestone,
+  milestoneFundingExtensionSchema,
   milestoneSchema,
   remedyDecisionSchema,
   type Challenge,
+  type Milestone,
 } from "@/features/contracts"
 import type { IssueType } from "../lib/milestone-consent"
 
@@ -74,12 +77,6 @@ const disputeExit = z.object({
     })
     .nullable(),
 })
-const fundingCure = z.object({
-  failedAt: instant,
-  cureDeadline: instant,
-  curePaused: z.boolean(),
-  failureReason: z.string().min(1),
-})
 const forceMajeureView = z.object({
   forceMajeureClaimId: z.string().min(1),
   evidenceFileId: z.string().min(1),
@@ -98,10 +95,12 @@ export const milestoneDetailSchema = z.object({
   breachCaseId: z.string().nullable(),
   disputeExit: disputeExit.nullish(),
   remedyDecision: remedyDecisionSchema.nullish(),
-  fundingCure: fundingCure.nullish(),
   forceMajeure: forceMajeureView.nullish(),
 })
-export type MilestoneDetail = z.infer<typeof milestoneDetailSchema>
+export type MilestoneDetail = Omit<
+  z.infer<typeof milestoneDetailSchema>,
+  "milestone"
+> & { milestone: Milestone }
 export type EvidenceView = z.infer<typeof evidence>
 export type SettlementPath = z.infer<typeof settlement>["path"]
 
@@ -153,7 +152,15 @@ export async function getMilestoneDetail(
   const { data } = await apiClient.get(base(contractId, milestoneId), {
     signal,
   })
-  const detail = milestoneDetailSchema.parse(data)
+  const parsed = milestoneDetailSchema.parse(data)
+  const rawMilestone =
+    typeof data === "object" && data !== null && "milestone" in data
+      ? (data as { milestone: unknown }).milestone
+      : parsed.milestone
+  const detail: MilestoneDetail = {
+    ...parsed,
+    milestone: mapMilestone(rawMilestone),
+  }
   if (
     detail.contractId !== contractId ||
     detail.milestone.milestoneId !== milestoneId
@@ -276,22 +283,23 @@ export const failedFundingItemSchema = z.object({
   contractId: z.string().min(1),
   milestoneId: z.string().min(1),
   milestoneIndex: z.number().int().min(1),
-  batchAmount: z.string().nullable(),
-  fundingScheduledDate: z.string().min(1),
-  failedAt: instant,
-  cureDeadline: instant,
-  curePaused: z.boolean(),
-  failureReason: z.string().min(1),
+  buyerOrgName: z.string().min(1),
+  sellerOrgName: z.string().min(1),
+  batchAmount: z.string().min(1),
+  fundingFailureReason: z.string().min(1),
+  fundingCure: milestoneFundingExtensionSchema.shape.fundingCure
+    .unwrap()
+    .nullable(),
 })
 export type FailedFundingItem = z.infer<typeof failedFundingItemSchema>
 
-/** OPERATOR: list milestones whose fundingStatus is FUNDING_FAILED (proposed #239 queue). */
+/** OPERATOR: list FUNDING_FAILED milestones of ACTIVE contracts (#239). */
 export async function listFailedMilestoneFundings(
   page: number,
   signal?: AbortSignal
 ) {
   const { data } = await apiClient.get(
-    "/api/v1/operations/milestones/funding-failed",
+    "/api/v1/contracts/milestone-funding-failures",
     {
       params: { page, size: 20 },
       signal,
@@ -299,11 +307,10 @@ export async function listFailedMilestoneFundings(
   )
   return z
     .object({
-      content: z.array(failedFundingItemSchema),
+      items: z.array(failedFundingItemSchema),
       page: z.number().int().nonnegative(),
       size: z.number().int().positive(),
       totalElements: z.number().int().nonnegative(),
-      totalPages: z.number().int().nonnegative(),
     })
     .parse(data)
 }

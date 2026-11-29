@@ -5,6 +5,7 @@ import type {
   Contract,
   ContractPage,
   Fields,
+  FundingCure,
   Milestone,
   ParticipantRole,
 } from "../types/contract"
@@ -42,6 +43,27 @@ export const milestoneSchema = z.object({
   fundingDelayBusinessDays: z.number().int().nonnegative(),
   effectiveDeliveryDeadline: date,
 })
+// #239 milestone read-model extension (kept separate from milestoneSchema so frozen-contracts.test.ts
+// keeps checking the frozen MilestoneResponse keys until #239 docs PR merges).
+export const milestoneFundingExtensionSchema = z.object({
+  fundingFailureReason: z.string().min(1).nullable().optional(),
+  fundingCure: z
+    .object({
+      status: z.enum(["RUNNING", "PAUSED", "BREACH_DECIDED"]),
+      deadline: z.string().min(1).nullable(),
+    })
+    .nullable()
+    .optional(),
+})
+export function mapMilestone(value: unknown): Milestone {
+  const base = milestoneSchema.parse(value)
+  const ext = milestoneFundingExtensionSchema.parse(value)
+  return {
+    ...base,
+    fundingFailureReason: ext.fundingFailureReason ?? null,
+    fundingCure: (ext.fundingCure as FundingCure | null | undefined) ?? null,
+  }
+}
 const activationRecovery = z.object({
   depositLockFailedAt: z.string(),
   oneSidedCancelAllowedFrom: z.string(),
@@ -84,7 +106,7 @@ const wire = z.object({
     .regex(/^[a-f0-9]{64}$/)
     .nullish(),
   reservedQuantity: z.union([z.number().finite(), z.string()]).nullish(),
-  milestones: z.array(milestoneSchema).optional(),
+  milestones: z.array(z.unknown()).optional(),
   activationRecovery: activationRecovery.nullish(),
   terminalDecision: terminalDecisionSchema.nullish(),
   mutualTerminationProposal: mutualTerminationProposal.nullish(),
@@ -114,7 +136,7 @@ export function mapContract(value: unknown, userId: string): Contract {
     hash: data.signedContentHash ?? null,
     reservedQuantity:
       data.reservedQuantity == null ? undefined : String(data.reservedQuantity),
-    milestones: (data.milestones ?? []) as Milestone[],
+    milestones: (data.milestones ?? []).map(mapMilestone),
     activationRecovery: data.activationRecovery ?? undefined,
     terminalDecision: data.terminalDecision ?? undefined,
     mutualTerminationProposal: data.mutualTerminationProposal ?? undefined,
