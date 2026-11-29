@@ -30,7 +30,8 @@ public class AssignmentRabbitConfiguration {
     public static final String QUEUE = "inspection-svc." + KEY;
     public static final String DLQ = QUEUE + ".dlq";
     public static final String DLX = "agricontract.inspection.dlx";
-    public static final List<String> DLQS = List.of(DLQ);
+    public static final List<String> DLQS = List.of(DLQ, Level2FileRabbitConfiguration.READY_QUEUE + ".dlq",
+            Level2FileRabbitConfiguration.NOTICE_QUEUE + ".dlq");
 
     @Bean
     @ConditionalOnProperty(name = "inspection.dlq-monitor.enabled", havingValue = "true", matchIfMissing = true)

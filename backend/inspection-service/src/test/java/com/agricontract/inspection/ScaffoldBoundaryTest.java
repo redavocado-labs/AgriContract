@@ -196,7 +196,9 @@ class ScaffoldBoundaryTest {
                 .extracting(handler -> handler.getBeanType().getSimpleName())
                 .containsExactlyInAnyOrder("ReportFileUploadController", "ReportSubmissionController",
                         "InspectorAssignmentController", "Level2Controller", "Level2Controller", "Level2Controller",
-                        "Level2Controller", "Level2Controller", "Level2Controller");
+                        "Level2Controller", "Level2Controller", "Level2Controller",
+                        "Level2IntakeController", "Level2IntakeController", "Level2IntakeController",
+                        "Level2IntakeController", "Level2IntakeController", "Level2IntakeController");
     }
 
     @Test

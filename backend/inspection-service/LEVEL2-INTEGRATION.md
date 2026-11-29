@@ -1,5 +1,46 @@
 # Issue 266: D114/D115 commissioning and handoff
 
+## Issue 267 independent implementation and release blockers
+
+The #267 branch is based on `71171219351fae7b458b11ce6e32d8e5091b87c6`, the verified PR #790 HEAD. PR #790 was still open when inspected. All changes are confined to inspection-service. This is an **incomplete, fail-closed implementation**, not evidence that Level 2 confirmation is ready for deployment.
+
+Implemented independently:
+
+- `file.ready` EMAIL_INTAKE and `file.email_notice` consumers validate the shared envelope, file-service producer/version, exact closed payload keys and email metadata types. DIRECT_UPLOAD and SYSTEM_GENERATED do not create email reports. Metadata, original received timestamp strings and file attribution stay in local evidence storage; HTTP exposes only the frozen response fields. SPF/DKIM FAIL is retained, never used as an automatic rejection.
+- Each email attachment claims a durable fileId receipt, retrieves READY bytes through the existing File Service internal client, freezes SHA-256, and inserts into the existing `inspection_report` as PENDING_REVIEW in one READ_COMMITTED transaction. Duplicate fileIds with different eventIds cannot overwrite evidence or associate again. File/DB failures roll back the receipt. Intake emits no report-confirmed event.
+- An attachment auto-associates only when exactly one CASE_ID_CONFIRMED commission has an exact sender domain matching its commissioned request-email snapshot and a complete, case-sensitive confirmed intake case reference in the subject. No fuzzy organisation names, subdomain inference, PDF text extraction or measurement extraction is used. Missing/ambiguous evidence leaves commission/contract/milestone null. A later case confirmation does not retroactively re-match existing reports.
+- Notices use eventId as their stable identity; no fabricated File or report is created. Case/job labels followed by `:` or `#` yield conservative suggestions; conflicting references yield none. A commission suggestion additionally requires exactly one REQUESTED commission with the exact organisation email domain. Suggestions are calculated for display and never written to a commission. An explicit OPERATOR case-ID operation records attribution and may mark a same-domain, unhandled notice handled. `breach_case_id` is never overwritten.
+- All six frozen HTTP paths/operation names exist, protected in the service security chain and again in application use cases. Case confirmation, oldest-first pending listing, newest-first notice listing (handled=false by default), and manual delegated upload work independently. The report-list schema defines an array with no filtering/pagination parameters; none are invented.
+- Actor/key/operation/request idempotency is durable and transactional. Manual uploads use a bounded 10 MiB buffer so the idempotency commitment includes the raw bytes, then stream through the existing storeOnBehalfOf client with the authenticated OPERATOR and an operation-scoped upstream key. The local binding freezes the hash at upload. Submission checks commission binding and READY bytes against that immutable hash; it cannot create a report while confirmation is blocked.
+- Review validates normalized results through the existing parser/domain types, checks report identity/state and immutable commission association under locks, and rejects reassociation with COMMISSION_MISMATCH. Terminal REJECT and its audit attribution are implemented behind the current-context boundary and tested with a verified context fixture. The commission stays waiting; no rejected report event is emitted. Production review (both decisions) currently fails closed because the required current-context integration is missing.
+- File queues `inspection-svc.file.ready` and `inspection-svc.file.email_notice` use the existing listener retry classifier and inspection DLX, each with a monitored DLQ. A reconnect-aware passive binder waits for File Service to declare `agricontract.files`; Inspection never declares that exchange. Existing attachment retention recovery also covers committed pending email reports, avoiding orphan cleanup while a human is reviewing. File Service remains the only file storage/mailbox owner.
+
+### Owner approval required: exact Level 2 hash material
+
+Frozen `contracts/events/golden-flow-events.yaml`, `inspectionReportConfirmed.x-hash-contract.reportHash`, says:
+
+> actorOrSourceIdentity carries inspectorId for LEVEL_1_5 (LEVEL_2 composition not yet defined).
+
+Design §2.3 only describes external source identity plus confirmedByOperatorId. It does not specify the exact value/type, separators/JSON keys, escaping, source fields or normalization for the eighth key. The existing `ReportCommitment` represents this value as a String for Level 1.5; that does not authorize choosing a Level 2 string encoding. No encoding or golden vector is invented here.
+
+`Level2ReviewContracts.HashComposition` isolates this unresolved contract. Its production implementation always throws DEPENDENCY_UNAVAILABLE. A passing gate alone intentionally does **not** enable confirmation: the workflow still fails closed until the owner-approved implementation is added. No final reportHash is computed, CONFIRMED state written, confirmedByOperator identity/time set or `inspection.report_confirmed` appended for Level 2. Existing Level 1.5 canonical hashes and transactional outbox behavior are unchanged.
+
+The contract/design owner must approve exact canonical Level 2 actorOrSourceIdentity bytes and golden vectors (including external-source identity, manual/email attribution and escaped/non-ASCII identities). Then implement the eight-key projection using the existing canonicalizer/InspectionHashes, atomically persist normalizedResult/resultHash/reportHash/confirmedAt/confirmedByOperatorId, update the commission, and append the frozen Level 2 event through the existing outbox. Required confirmation/outbox/concurrency/rollback golden-vector tests remain blocked; this branch makes no passing claim for them.
+
+### Missing integration: current review context
+
+The frozen review operation and design §3.6 require the current milestone to be BUYER_RECEIVED/CONTESTED and the organisation to equal the contract's signed level2InspectorOrg. The #266 request persists historical contract/milestone/org identities, but no approved current review-context internal operation/event projection was found in the frozen APIs or Contract Service implementation. Gateway identity headers and an old commission are insufficient authority for those guards.
+
+`Level2ReviewContracts.CurrentContext` is the separate fail-closed integration boundary. Contract Service/design owners must provide the approved source and consistency semantics for current state/signed organisation. Do not invent a URL, query Contract DB, impersonate a buyer or skip the guard. Production APPROVE, REJECT and manual submission currently return operational HTTP 503 DEPENDENCY_UNAVAILABLE without state/idempotency/outbox effects after local guards. That failure is an explicitly documented incomplete integration, not a new frozen business error or successful completion of these operations.
+
+### Migration and operations
+
+Main was at Inspection V9, #266 at V11; V12 was free. `V12__level2_email_intake_review.sql` adds file receipts, notice evidence/handling, manual file bindings, intake HTTP idempotency, report received/review attribution, unique generated Level 2 report file identity, and case-ID operator attribution. It reuses nullable commission_id and the existing FK; no V1–V11 SQL is rewritten. All new timestamp columns use TIMESTAMP(6). Migration tests use actual MySQL and the normal database user to verify fresh V1–V12, V11 upgrade, unchanged old checksums and FK integrity. Deployments using schema-wide inspection database grants inherit the new tables; deployments with explicit per-table grants must grant inspection runtime SELECT/INSERT/UPDATE on its new tables before enabling consumers.
+
+Broker provisioning must allow the inspection account to read/bind on `agricontract.files` and configure/write its own queues/DLX. Live mailbox delivery, File/Audit/Contract Service consumption, and restricted production broker/DB credentials are external integration checks; Testcontainers use isolated infrastructure. No other service is modified.
+
+After #266 merges, retarget the eventual #267 PR to main and reconcile ancestry without duplicating #266 commits. Do not force-push or modify #266 history. No PR is created by this implementation task.
+
 ## Branch and migrations
 
 Continue `feat/266-level2-external-inspection-commission` in `AgriContract-issue-266`. The original implementation was `3c38a2a807a96af444e57e0795e49bae8850bcfd`; its five commits were rebased onto `origin/main` at `3a933c6f` before adapting the implementation to merged PR 776. A second safe rebase integrated main at `829b858c06c9e54659ac46dadf2edcea0c229907`, including the D112 inspector-assignment endpoint and #773 Notification handler; its existing controller/security coverage is preserved. All changes remain under inspection-service.
