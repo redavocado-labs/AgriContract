@@ -300,4 +300,34 @@ describe('both texts', () => {
 
     expect(body.replace(/\n\s*/g, ' ')).toContain(LONG.org);
   });
+
+  /*
+   * The name is the one recorded in the signed contract (#773 review): a
+   * word longer than the line stays whole, alone on its indented line, and
+   * every other line keeps the 76-column limit.
+   */
+  it.each([
+    ['the request', level2CommissionRequestBody],
+    ['the notice', level2CommissionNoticeBody],
+  ])(
+    '%s keeps a word of the name longer than 76 characters whole',
+    (_text, body) => {
+      const word = 'Kiemdinhchatluongnongsan'.repeat(4);
+      const command: Level2CommissionRequestedCommand = {
+        ...LONG,
+        org: `Cong ty ${word} Viet Nam`,
+      };
+
+      const lines = body(command).split('\n');
+
+      expect(word.length).toBeGreaterThan(76);
+      expect(lines).toContain(`  ${word}`);
+      expect(body(command).replace(/\n\s*/g, ' ')).toContain(command.org);
+      for (const line of lines) {
+        if (!line.includes(word)) {
+          expect(line.length).toBeLessThanOrEqual(76);
+        }
+      }
+    },
+  );
 });
