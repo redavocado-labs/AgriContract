@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.common.exception.PlotNotFoundException;
 import com.agricontract.product.application.dto.PlotFileAccepted;
 import com.agricontract.product.application.dto.PlotFileScan;
 import com.agricontract.product.application.dto.PlotFileUpload;
@@ -179,6 +180,20 @@ class FieldPhotoIntegrationTest {
         assertRefused(POINT_PLOT, "90m-from-point.jpg", "PHOTO_OUTSIDE_PLOT");
 
         assertThat(outcomes()).containsExactly("ACCEPTED", "PHOTO_OUTSIDE_PLOT");
+    }
+
+    // D113: a plot its seller deleted takes no photo, before anything is read or stored
+    @Test
+    void deletedPlot_is404_withNothingRecordedOrStored() {
+        jdbcTemplate.update("UPDATE plot_registry_entry SET deleted_at = UTC_TIMESTAMP(6) WHERE registry_entry_id = ?",
+                POLYGON_PLOT);
+
+        assertThatThrownBy(() -> send(POLYGON_PLOT, "inside-polygon.jpg", "k1"))
+                .isInstanceOf(PlotNotFoundException.class);
+
+        verifyNoInteractions(fileStore);
+        assertThat(outcomes()).isEmpty();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM plot_file", Integer.class)).isZero();
     }
 
     @Test
