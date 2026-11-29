@@ -84,8 +84,10 @@ const orgLines = (org: string): string[] =>
 /**
  * The email text of `level2-commission-request/v1`, to the organisation.
  * Changing it is a new template version: rows already written name the text
- * they sent. Text that is not ours (the organisation's name, the addresses)
- * is wrapped to 76 characters, never cut.
+ * they sent. The organisation's name is wrapped to 76 characters, never cut.
+ * Each address stands alone on its line, with no punctuation around it, so
+ * that it can be copied as it is: only an address longer than 76 characters
+ * itself makes a longer line, and it is never cut either.
  */
 export function level2CommissionRequestBody(
   command: Level2CommissionRequestedCommand,
@@ -103,18 +105,17 @@ export function level2CommissionRequestBody(
     `Commodity:  ${COMMODITY_NAME[context.commodity]}`,
     `Issue type: ${ISSUE_NAME[context.issueType]}`,
     '',
-    ...wrap(
-      `Please reply to ${command.intakeAddress} to acknowledge, and include ` +
-        'your own case or job number in the subject.',
-      WIDTH,
-    ),
+    'Please acknowledge by replying to the address below, with your own case',
+    'or job number in the subject:',
+    command.intakeAddress,
     '',
-    ...wrap(
-      `Send the final report at the same time to: ${command.intakeAddress}, ` +
-        `the buyer (${command.buyer.email}), ` +
-        `the seller (${command.seller.email}).`,
-      WIDTH,
-    ),
+    'Send the final report at the same time to all three addresses below:',
+    'AgriContract:',
+    command.intakeAddress,
+    'The buyer:',
+    command.buyer.email,
+    'The seller:',
+    command.seller.email,
     '',
     'Requested report date:',
     instantLine(command.reportDueAt),
