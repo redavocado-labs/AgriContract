@@ -56,6 +56,11 @@ export function ContractsLayout({
           icon: "restart_alt",
           href: "/operations/remedy",
           active: pathname.startsWith("/operations/remedy"),
+        }, {
+          label: "Review lô đất",
+          icon: "map",
+          href: "/operations/plot-reviews",
+          active: pathname.startsWith("/operations/plot-reviews"),
         }]
       : []),
     ...(roles.includes("ADMIN")

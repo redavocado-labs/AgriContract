@@ -14,6 +14,19 @@ const quantity = z
   .transform(Number)
   .pipe(z.number().nonnegative())
 
+/** ListingPlotSummary (D104): what a buyer sees of each plot behind the listing. */
+const listingPlotSchema = z.object({
+  registryEntryId: z.string().min(1),
+  householdLabel: z.string(),
+  geometryType: z.enum(["POINT", "POLYGON"]),
+  areaHectares: z.number().nonnegative().nullable(),
+  verificationLevel: z.enum(["SELF_DECLARED", "CADASTRAL_BACKED"]),
+  geoRiskLevel: z.enum(["LOW_RISK", "HIGH_RISK", "INCONCLUSIVE"]).nullable(),
+  fieldPhotoVerified: z.boolean(),
+  reviewOutcome: z.enum(["UNDER_REVIEW", "ACCEPTED", "RISK_CONFIRMED"]).nullable(),
+})
+export type ListingPlot = z.infer<typeof listingPlotSchema>
+
 /** ListingResponse (product-service), the fields an offer needs. */
 const listingSchema = z.object({
   listingId: z.string().min(1),
@@ -37,6 +50,7 @@ const listingSchema = z.object({
   certifications: z.array(z.string()).nullish(),
   registryEntryIds: z.array(z.string()).optional(),
   traceabilityEvidencePackageId: z.string().nullish(),
+  plots: z.array(listingPlotSchema).optional(),
 })
 export type Listing = z.infer<typeof listingSchema>
 export type QualitySpec = z.infer<typeof qualitySpec>
