@@ -16,6 +16,21 @@ public class JdbcGovernanceActionStore implements GovernanceActionStore {
     private final JdbcTemplate jdbc;
     public JdbcGovernanceActionStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    @Override public Decision decision(UUID commandId) {
+        var rows = jdbc.query("SELECT action_id,status,actor_id,note FROM governance_decision_command WHERE command_id=?",
+                (rs, n) -> new Decision(uuid(rs.getString(1)), rs.getString(2), uuid(rs.getString(3)), rs.getString(4)),
+                commandId.toString());
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    @Override public void recordDecision(UUID commandId, Decision decision) {
+        try {
+            jdbc.update("INSERT INTO governance_decision_command (command_id,action_id,status,actor_id,note) VALUES (?,?,?,?,?)",
+                    commandId.toString(), decision.actionId().toString(), decision.status(),
+                    decision.actorId().toString(), decision.note());
+        } catch (DuplicateKeyException duplicate) { throw new Conflict("Decision command identity already used"); }
+    }
+
     @Override public LockTarget lock(UUID entryId) {
         var rows = jdbc.query("SELECT entry_id,user_id FROM lock_entry WHERE entry_id=?",
                 (rs, n) -> new LockTarget(UUID.fromString(rs.getString(1)), UUID.fromString(rs.getString(2))),

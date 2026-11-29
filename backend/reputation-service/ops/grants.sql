@@ -16,3 +16,6 @@ GRANT SELECT, INSERT ON reputation_db.processed_event TO 'reputation_runtime'@'%
 GRANT SELECT, INSERT ON reputation_db.remedy_delivery_fingerprint TO 'reputation_runtime'@'%';
 GRANT SELECT, INSERT ON reputation_db.lock_event_receipt TO 'reputation_runtime'@'%';
 GRANT SELECT, INSERT, UPDATE ON reputation_db.event_outbox TO 'reputation_runtime'@'%';
+GRANT SELECT, INSERT, UPDATE ON reputation_db.pair_risk_state TO 'reputation_runtime'@'%';
+GRANT SELECT, INSERT ON reputation_db.pair_risk_detection_receipt TO 'reputation_runtime'@'%';
+GRANT SELECT, INSERT ON reputation_db.governance_decision_command TO 'reputation_runtime'@'%';

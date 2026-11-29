@@ -3,7 +3,7 @@ package com.agricontract.reputation.application.port;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Owned by #270. Implement against its authoritative pair projection when it lands. */
+/** Governance boundary over the authoritative pair projection owned by #270. */
 public interface PairRiskState {
     record Pair(UUID buyerId, UUID sellerId, Instant firstDetectedAt, Instant lastDetectedAt,
                 Instant reviewDueAt, int contractCount, UUID pendingActionId) {}

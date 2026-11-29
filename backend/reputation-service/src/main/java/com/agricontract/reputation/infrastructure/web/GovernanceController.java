@@ -58,16 +58,14 @@ public class GovernanceController {
     @PostMapping("/api/v1/admin/reputation/actions/{actionId}/approve")
     public ResponseEntity<Void> approve(@PathVariable String actionId, @RequestHeader("Idempotency-Key") String key,
                                         @RequestBody JsonNode body) {
-        uuid(key);
-        actions.approve(actor(), uuid(actionId), note(body));
+        actions.approve(actor(), uuid(actionId), uuid(key), note(body));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/api/v1/admin/reputation/actions/{actionId}/reject")
     public ResponseEntity<Void> reject(@PathVariable String actionId, @RequestHeader("Idempotency-Key") String key,
                                        @RequestBody JsonNode body) {
-        uuid(key);
-        actions.reject(actor(), uuid(actionId), note(body));
+        actions.reject(actor(), uuid(actionId), uuid(key), note(body));
         return ResponseEntity.noContent().build();
     }
 

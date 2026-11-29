@@ -28,7 +28,7 @@ The database boundary is enforced by privileges, not an ORM annotation. Provisio
 
 1. As a deployment DBA, create `reputation_db` and a **dedicated migration account** scoped to this database. Supply passwords through secret tooling. The migration account needs schema DDL and schema-history DML; never grant it access to another service database.
 2. Run the versioned scripts with Flyway using that account (locations: this service's `src/main/resources/db/migration`). This bootstrap step precedes runtime grants because MySQL table grants require the tables to exist.
-3. Create a **fresh** `reputation_runtime` account with no global/schema privileges or inherited roles. Apply [ops/grants.sql](ops/grants.sql) as the provisioning administrator. It grants SELECT/INSERT on facts, lock entries and receipts, SELECT on overrides, and the specific projection/outbox permissions listed in the script. Adapt the account host to deployment policy; the checked-in script uses `%` and requires network isolation.
+3. Create a **fresh** `reputation_runtime` account with no global/schema privileges or inherited roles. Apply [ops/grants.sql](ops/grants.sql) as the provisioning administrator. It grants SELECT/INSERT on facts, lock entries, overrides and receipts, and the specific projection/outbox permissions listed in the script. Adapt the account host to deployment policy; the checked-in script uses `%` and requires network isolation.
 4. Verify `SHOW GRANTS FOR 'reputation_runtime'@'%'`; do not reuse a broadly privileged existing account. Start the application with separate runtime and migration credentials. Spring Flyway validates/migrates with its own account; JDBC uses the runtime account. Do not expose the database directly to clients.
 
 No real credentials are included. The integration suite provisions these accounts against disposable MySQL, executes the actual grants script, checks MySQL permission-denied error codes for UPDATE/DELETE/TRUNCATE/ALTER/DROP on protected facts and override INSERT, and verifies the runtime account cannot read Flyway history. A privileged administrator can still alter data; that is outside the runtime-account protection boundary.
@@ -189,8 +189,31 @@ Early approval also writes one immutable override and invokes `LockEventLifecycl
 the selected lock entry, preserving the effective-lock calculation, revision and `reputation.unlocked`.
 The event's payload is unchanged. Staff action and active-lock lists are paged and service-authorized.
 
-Pair-risk persistence and AML consumption belong to #270 and are absent from current main. The
-`PairRiskState` port isolates that dependency. Its current adapter returns 503 for pair proposals and the
-elevated-pair list; no clear action can be approved successfully or publish a false clearance. When #270
-provides the authoritative implementation, replace that adapter and verify manual clear, pair list and
-`reputation.elevated_risk_cleared` as one transactional flow before claiming #269 complete.
+Pair-risk persistence, detection receipts, recurrence and automatic expiry come unchanged from #270
+(commits `32c8854d` and `3a52628d`, PR #785). `GovernancePairRiskAdapter` implements `PairRiskState`
+over that authoritative store, including pending action IDs. #269 owns manual clearance and its
+`GOVERNANCE_APPROVED` event; #270 owns expiry and its `EXPIRED_NO_RECURRENCE` event with null actor IDs.
+Both paths serialize on the same pair row. If expiry clears first, approval returns 409 and stays PROPOSED.
+Manual clearance, the finalized action, decision receipt and both outbox events commit atomically.
+
+V9 adds append-only decision command receipts after V1?V8. Approval/rejection keys identify the action,
+operation, ARBITRATOR and stripped note. Exact authorized retries return 204 without writes; a changed
+actor, note, operation, action or key on a terminal action conflicts. The action row lock serializes retries;
+global command-key and per-action uniqueness also prevent reuse across actions. Receipts survive restarts.
+Existing terminal actions without receipts continue to return 409. Apply the updated runtime grants.
+
+## D116 rollout dependency
+
+Deploy Audit Service support **before enabling this Reputation Service producer**. At inspected main
+`3a933c6f`, clearance parsing supports `clearReason` and nullable expiry actor IDs (`ba34d315`), but the
+catalog does not include `reputation.governance_action_recorded`, so its generated topology has no queue
+binding or consumer for that event and no `REPUTATION_GOVERNANCE_ACTION` mapping. Audit's owner must
+add the D116 payload parser, USER/USER_PAIR subject handling, source-type mapping and durable queue/DLQ
+binding on `agricontract.reputation`, deploy them, and verify the binding before this rollout. A deployment
+of that follow-up has not been verified. Mandatory publication remains enabled: an unroutable governance
+event stays pending and stops the batch, delaying later unlock/clearance events.
+
+Provision schema V1 ? V2 ? V3 ? V4 ? V5 ? V6 ? V7 ? V8 ? V9 before starting runtime. Do not deploy
+standalone #785's V8 ahead of governance V6/V7. This branch temporarily includes #270's original commits;
+coordinate the overlapping PRs with their owners before rebase-merge so the feature commits are not
+independently reapplied. There is one pair store, one detection consumer and one automatic expiry publisher.

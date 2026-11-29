@@ -8,12 +8,12 @@ import com.agricontract.reputation.infrastructure.persistence.JdbcLockStateStore
 import com.agricontract.reputation.infrastructure.persistence.SpringTransactionRunner;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInfo;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -21,20 +21,17 @@ import org.testcontainers.containers.MySQLContainer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Exercises the real V2-to-V3 upgrade on a disposable MySQL database. */
+/** Exercises legacy upgrades and fresh installs on a disposable MySQL database. */
 class LockStateMigrationMySqlTest {
     static MySQLContainer<?> MYSQL;
     static JdbcTemplate jdbc;
 
-    @BeforeEach void start(TestInfo test) {
+    @BeforeEach void start() {
         MYSQL = new MySQLContainer<>("mysql:8.0.42")
                 .withDatabaseName("migration_test").withUsername("migration_user").withPassword("migration_password")
                 .withUrlParam("connectionTimeZone", "UTC").withUrlParam("forceConnectionTimeZoneToSession", "true");
         MYSQL.start();
         jdbc = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()));
-        if (!test.getTestMethod().orElseThrow().getName().equals("freshDatabaseAppliesExactlySevenMigrations")) {
-            flyway("2").migrate();
-        }
     }
     @AfterEach void stop() { MYSQL.stop(); }
     static Flyway flyway(String target) {
@@ -64,12 +61,14 @@ class LockStateMigrationMySqlTest {
     int count(String table) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class); }
 
     @Test void emptyLedgerIsNoOp() {
+        flyway("2").migrate();
         flyway("3").migrate();
         assertThat(count("user_lock_state")).isZero();
         assertThat(count("event_outbox")).isZero();
     }
 
     @Test void upgradeBackfillsOnlyEffectiveLocksAndFirstEventStartsAtOne() throws Exception {
+        flyway("2").migrate();
         LocalDateTime now = jdbc.queryForObject("SELECT UTC_TIMESTAMP()", LocalDateTime.class);
         UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID();
         insert(a, now.plusDays(10));
@@ -107,24 +106,27 @@ class LockStateMigrationMySqlTest {
     }
 
     @Test void v4AcceptsEmptyLedger() {
+        flyway("2").migrate();
         flyway("3").migrate();
-        flyway(null).migrate();
+        flyway("4").migrate();
         assertThat(jdbc.queryForObject("SELECT IS_NULLABLE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='lock_entry' AND column_name='decided_at'", String.class)).isEqualTo("NO");
     }
 
     @Test void v4RejectsLegacyLocksWithoutGuessingDecisionTime() {
+        flyway("2").migrate();
         insert(UUID.randomUUID(), LocalDateTime.now().plusDays(1));
         flyway("3").migrate();
-        assertThatThrownBy(() -> flyway(null).migrate()).isInstanceOf(org.flywaydb.core.api.FlywayException.class);
+        assertThatThrownBy(() -> flyway("4").migrate()).isInstanceOf(org.flywaydb.core.api.FlywayException.class);
         assertThat(count("lock_entry")).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='lock_entry' AND column_name='decided_at'", Integer.class)).isZero();
     }
 
-    @Test void v7FinalSchemaSupportsUpgradeAndConstraints() {
+    @Test void v5SchemaSupportsUpgradeAndConstraints() {
+        flyway("2").migrate();
         flyway("3").migrate();
-        flyway(null).migrate();
+        flyway("5").migrate();
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank", String.class))
-                .containsExactly("1", "2", "3", "4", "5", "6", "7");
+                .containsExactly("1", "2", "3", "4", "5");
         assertThat(jdbc.queryForObject("SELECT COLUMN_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='remedy_lock_evidence' AND column_name='settled_milestone_count'", String.class)).isEqualTo("int");
         assertThat(jdbc.queryForObject("SELECT IS_NULLABLE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='remedy_lock_evidence' AND column_name='decision_fingerprint'", String.class)).isEqualTo("NO");
         assertThat(jdbc.queryForObject("SELECT IS_NULLABLE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='remedy_lock_evidence' AND column_name='breach_reason_code'", String.class)).isEqualTo("YES");
@@ -146,8 +148,35 @@ class LockStateMigrationMySqlTest {
         assertThatThrownBy(() -> jdbc.update("UPDATE remedy_lock_evidence SET decision_fingerprint=NULL WHERE remedy_decision_id=?", decision)).hasRootCauseInstanceOf(java.sql.SQLException.class);
     }
 
-    @Test void freshDatabaseAppliesExactlySevenMigrations() {
-        flyway(null).migrate();
-        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank", String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7");
+
+    @Test void mergedV5SchemaUpgradesThroughGovernanceAndPairRiskWithoutLosingData() {
+        flyway("5").migrate();
+        flyway("7").migrate();
+        var action = UUID.randomUUID().toString();
+        var buyer = UUID.randomUUID().toString();
+        var seller = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO governance_action_request (request_id,action_type,buyer_id,seller_id,status,reason,proposed_by,proposed_role,proposed_at) VALUES (?,'CLEAR_ELEVATED_RISK',?,?,'PROPOSED','review',?,'OPERATOR',UTC_TIMESTAMP(6))",
+                action, buyer, seller, UUID.randomUUID().toString());
+        var latest = flyway(null);
+        latest.migrate();
+        latest.validate();
+        assertThat(jdbc.queryForObject("SELECT request_id FROM governance_action_request", String.class)).isEqualTo(action);
+        assertThat(count("pair_risk_state")).isZero();
+        assertThat(count("governance_decision_command")).isZero();
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank", String.class))
+                .containsSubsequence("1", "2", "3", "4", "5", "6", "7", "8", "9");
+    }
+
+    @Test void freshDatabaseAppliesAllResolvedMigrationsInOrder() {
+        var flyway = flyway(null);
+        var expected = Arrays.stream(flyway.info().pending())
+                .map(migration -> migration.getVersion().getVersion())
+                .toList();
+        assertThat(expected).containsSubsequence("1", "2", "3", "4", "5", "6", "7", "8", "9");
+
+        flyway.migrate();
+
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank",
+                String.class)).containsExactlyElementsOf(expected);
     }
 }

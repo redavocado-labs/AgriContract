@@ -13,6 +13,10 @@ public interface GovernanceActionStore {
     record ActiveLock(UUID lockEntryId, UUID userId, String penalizedRole, Instant lockedAt,
                       Instant lockedUntil, UUID remedyDecisionId, UUID pendingActionId) {}
 
+    record Decision(UUID actionId, String status, UUID actorId, String note) {}
+    Decision decision(UUID commandId);
+    void recordDecision(UUID commandId, Decision decision);
+
     LockTarget lock(UUID entryId);
     LockTarget activeLock(UUID entryId);
     void propose(Action action);

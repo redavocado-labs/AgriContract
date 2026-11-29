@@ -100,34 +100,37 @@ class GovernanceHttpTest {
                 .andExpect(status().isForbidden());
     }
 
-    @Test void pairListReportsMissingAuthoritativeState() throws Exception {
-        when(actions.listPairs(any(), eq(0), eq(20)))
-                .thenThrow(new ManageGovernanceActions.Unavailable("pair state missing"));
-        var result = mvc.perform(auth(get("/api/v1/admin/reputation/elevated-risk-pairs"), CHECKER, "ARBITRATOR"))
-                .andExpect(status().isServiceUnavailable()).andReturn();
-        FrozenSchemas.assertResponse("ErrorEnvelope", json.readTree(result.getResponse().getContentAsString()));
+    @Test void pairListRejectsBuyerAndSeller() throws Exception {
+        for (String role : List.of("BUYER", "SELLER"))
+            mvc.perform(auth(get("/api/v1/admin/reputation/elevated-risk-pairs"), MAKER, role))
+                    .andExpect(status().isForbidden());
+        verifyNoInteractions(actions);
     }
 
-    @Test void validPairTargetReachesDependencyAndCannotReturnSuccess() throws Exception {
-        UUID buyer = UUID.randomUUID(), seller = UUID.randomUUID();
-        when(actions.proposeClear(any(), any(), eq(buyer), eq(seller), eq("reviewed")))
-                .thenThrow(new ManageGovernanceActions.Unavailable("pair state missing"));
-        mvc.perform(auth(post(PROPOSE).header("Idempotency-Key", UUID.randomUUID())
+    @Test void validPairTargetReachesGovernanceAndReturnsFrozenAction() throws Exception {
+        UUID buyer = UUID.randomUUID(), seller = UUID.randomUUID(), id = UUID.randomUUID();
+        var result = new GovernanceActionStore.Action(id, "CLEAR_ELEVATED_RISK", null,
+                new GovernanceActionStore.PairTarget(buyer, seller), "reviewed", MAKER,
+                Instant.parse("2026-11-30T00:00:00Z"), "PROPOSED", null, null, null);
+        when(actions.proposeClear(any(), eq(id), eq(buyer), eq(seller), eq("reviewed"))).thenReturn(result);
+        var response = mvc.perform(auth(post(PROPOSE).header("Idempotency-Key", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(java.util.Map.of("actionType", "CLEAR_ELEVATED_RISK",
                         "buyerId", buyer, "sellerId", seller, "reason", "reviewed"))), MAKER, "OPERATOR"))
-                .andExpect(status().isServiceUnavailable());
+                .andExpect(status().isCreated()).andReturn();
+        FrozenSchemas.assertResponse("ReputationAction", json.readTree(response.getResponse().getContentAsString()));
     }
 
     @Test void decisionsReturn204AndConflictMapsTo409() throws Exception {
         UUID id = UUID.randomUUID();
+        UUID key = UUID.randomUUID();
         String route = "/api/v1/admin/reputation/actions/" + id;
-        mvc.perform(auth(post(route + "/approve").header("Idempotency-Key", UUID.randomUUID())
+        mvc.perform(auth(post(route + "/approve").header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"reviewed\"}"),
                 CHECKER, "ARBITRATOR")).andExpect(status().isNoContent());
-        verify(actions).approve(any(), eq(id), eq("reviewed"));
+        verify(actions).approve(any(), eq(id), eq(key), eq("reviewed"));
         doThrow(new ManageGovernanceActions.Conflict("already proposed"))
-                .when(actions).reject(any(), eq(id), eq("rejected"));
+                .when(actions).reject(any(), eq(id), any(), eq("rejected"));
         var conflict = mvc.perform(auth(post(route + "/reject").header("Idempotency-Key", UUID.randomUUID())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"rejected\"}"),
                 CHECKER, "ARBITRATOR")).andExpect(status().isConflict()).andReturn();

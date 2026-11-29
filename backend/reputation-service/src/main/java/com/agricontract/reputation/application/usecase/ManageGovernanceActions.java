@@ -86,18 +86,28 @@ public class ManageGovernanceActions {
         });
     }
 
-    public void approve(Actor arbitrator, UUID actionId, String note) { decide(arbitrator, actionId, note, true); }
-    public void reject(Actor arbitrator, UUID actionId, String note) { decide(arbitrator, actionId, note, false); }
+    public void approve(Actor arbitrator, UUID actionId, UUID commandId, String note) { decide(arbitrator, actionId, commandId, note, true); }
+    public void reject(Actor arbitrator, UUID actionId, UUID commandId, String note) { decide(arbitrator, actionId, commandId, note, false); }
 
-    private void decide(Actor arbitrator, UUID actionId, String note, boolean approve) {
+    private void decide(Actor arbitrator, UUID actionId, UUID commandId, String note, boolean approve) {
         arbitrator.require("ARBITRATOR");
         Objects.requireNonNull(actionId);
+        Objects.requireNonNull(commandId);
         String clean = required(note, "Note");
         transactions.inTransaction(() -> {
             var action = actions.acquire(actionId);
             if (action == null) throw new NotFound("Action not found");
-            if (!"PROPOSED".equals(action.status())) throw new Conflict("Action already decided");
             if (action.proposer().equals(arbitrator.id())) throw new SecurityException("Maker cannot be checker");
+            var command = new GovernanceActionStore.Decision(actionId, approve ? "APPROVED" : "REJECTED", arbitrator.id(), clean);
+            var replay = actions.decision(commandId);
+            if (replay != null) {
+                if (replay.equals(command) && action.status().equals(command.status())
+                        && arbitrator.id().equals(action.decidedBy()) && clean.equals(action.decisionNote())) return;
+                throw new Conflict("Idempotency key reused for different decision");
+            }
+            if (!"PROPOSED".equals(action.status())) throw new Conflict("Action already decided");
+            // The action row lock serializes retries; the unique command key also guards reuse on another action.
+            actions.recordDecision(commandId, command);
             if (approve) {
                 if ("UNLOCK_EARLY".equals(action.type())) {
                     boolean applied = locks.unlockedEarly(action.lock().userId(), action.id(),
