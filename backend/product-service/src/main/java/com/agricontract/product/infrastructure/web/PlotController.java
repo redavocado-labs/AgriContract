@@ -4,11 +4,14 @@ import com.agricontract.product.application.dto.AddPlotRequest;
 import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotPageRequest;
 import com.agricontract.product.application.dto.PlotRegistryPage;
+import com.agricontract.product.application.dto.PlotRegistryItem;
 import com.agricontract.product.application.dto.PlotResponse;
-import com.agricontract.product.application.dto.RegisteredPlot;
+import com.agricontract.product.application.dto.UpdatePlotPinRequest;
 import com.agricontract.product.application.usecase.AddPlotManuallyUseCase;
+import com.agricontract.product.application.usecase.DeletePlotUseCase;
 import com.agricontract.product.application.usecase.ImportPlotsFromKmlUseCase;
 import com.agricontract.product.application.usecase.ListMyPlotsUseCase;
+import com.agricontract.product.application.usecase.UpdatePlotUseCase;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.web.error.ApiException;
 import jakarta.validation.Valid;
@@ -27,8 +30,8 @@ import java.util.stream.Collectors;
 /**
  * registerPlot (supplementary contract): one path, two inputs told apart by Content-Type —
  * a KML file (main path, design §2.2) or a JSON manual pin (POINT-only fallback).
- * Idempotency-Key is required by the contract; replaying the same request is already safe because both inputs
- * update the seller's entry for the same household in place instead of creating a second one.
+ * Registering never updates a plot (D111): a household label the seller already has is PLOT_LABEL_EXISTS.
+ * updatePlot takes the same two inputs for one plot; deletePlot is a soft delete (D113).
  */
 @RestController
 @RequestMapping("/api/v1/plots")
@@ -42,6 +45,8 @@ public class PlotController {
     private final ImportPlotsFromKmlUseCase importPlotsFromKmlUseCase;
     private final AddPlotManuallyUseCase addPlotManuallyUseCase;
     private final ListMyPlotsUseCase listMyPlotsUseCase;
+    private final UpdatePlotUseCase updatePlotUseCase;
+    private final DeletePlotUseCase deletePlotUseCase;
 
     /** listMyPlots: the caller's own entries only; there is no parameter that names another seller. */
     @GetMapping
@@ -56,9 +61,37 @@ public class PlotController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @RequestBody @Valid AddPlotRequest request,
             @AuthenticationPrincipal String sellerId) {
-        RegisteredPlot result = addPlotManuallyUseCase.execute(sellerId, request);
-        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(result.plot());
+        return ResponseEntity.status(HttpStatus.CREATED).body(addPlotManuallyUseCase.execute(sellerId, request));
+    }
+
+    /** updatePlot with a manual pin (D111): the household label, when sent, must be the plot's own (D113). */
+    @PatchMapping(path = "/{registryEntryId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<PlotRegistryItem> updatePlotWithPin(
+            @PathVariable String registryEntryId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestBody @Valid UpdatePlotPinRequest request,
+            @AuthenticationPrincipal String sellerId) {
+        return ResponseEntity.ok(updatePlotUseCase.withPin(sellerId, registryEntryId, request));
+    }
+
+    /** updatePlot with a KML of exactly one placemark, named like the plot's household (D111/D113). */
+    @PatchMapping(path = "/{registryEntryId}", consumes = {KML, MediaType.APPLICATION_XML_VALUE})
+    public ResponseEntity<PlotRegistryItem> updatePlotWithKml(
+            @PathVariable String registryEntryId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestParam Province declaredProvince,
+            InputStream body,
+            @AuthenticationPrincipal String sellerId) throws IOException {
+        return ResponseEntity.ok(updatePlotUseCase.withKml(sellerId, registryEntryId, readLimited(body),
+                declaredProvince));
+    }
+
+    /** deletePlot (D113): 204; a repeat answers 404, which the client treats as done. */
+    @DeleteMapping("/{registryEntryId}")
+    public ResponseEntity<Void> deletePlot(@PathVariable String registryEntryId,
+                                           @AuthenticationPrincipal String sellerId) {
+        deletePlotUseCase.execute(sellerId, registryEntryId);
+        return ResponseEntity.noContent().build();
     }
 
     /**

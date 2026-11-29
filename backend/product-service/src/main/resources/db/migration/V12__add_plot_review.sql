@@ -3,6 +3,12 @@
 -- A review is opened for a plot that overlaps or duplicates another seller's plot, or that the forest baseline
 -- marked HIGH_RISK/INCONCLUSIVE. Each plot has at most one open review (OPEN/NEEDS_EVIDENCE): a new reason is added
 -- to it. The outcomes are labels for buyers; nothing here blocks a plot or a listing.
+
+-- deletePlot (D113): soft delete. The row stays for its history (reviews, checks, listing copies); a deleted plot
+-- leaves "My plots", is not compared for overlap and cannot back a new listing.
+ALTER TABLE plot_registry_entry
+    ADD COLUMN deleted_at DATETIME(6) NULL;
+
 CREATE TABLE plot_review
 (
     review_id         CHAR(36)     NOT NULL,

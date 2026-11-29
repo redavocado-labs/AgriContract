@@ -1,8 +1,8 @@
 package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.AddPlotRequest;
-import com.agricontract.product.application.dto.RegisteredPlot;
+import com.agricontract.product.application.dto.PlotResponse;
 
 public interface AddPlotManuallyUseCase {
-    RegisteredPlot execute(String sellerId, AddPlotRequest request);
+    PlotResponse execute(String sellerId, AddPlotRequest request);
 }

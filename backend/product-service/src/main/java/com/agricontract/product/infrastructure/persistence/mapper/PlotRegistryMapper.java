@@ -25,7 +25,7 @@ public interface PlotRegistryMapper {
         return entity;
     }
 
-    // everything a re-import or the geo check may change; identity and owner never change
+    // everything an edit, a delete or the geo check may change; identity, owner and label never change
     default void copyMutable(PlotRegistryEntry domain, PlotRegistryEntryJpaEntity entity) {
         entity.setGeometryType(domain.getGeometry().type());
         entity.setGeometryWkt(domain.getGeometry().wkt());
@@ -38,6 +38,7 @@ public interface PlotRegistryMapper {
         entity.setGeoVerificationStatus(domain.getGeoVerificationStatus());
         entity.setGeoRiskLevel(domain.getGeoRiskLevel());
         entity.setImportedAt(toUtc(domain.getImportedAt()));
+        entity.setDeletedAt(domain.getDeletedAt() == null ? null : toUtc(domain.getDeletedAt()));
     }
 
     default PlotRegistryEntry toDomain(PlotRegistryEntryJpaEntity entity) {
@@ -53,7 +54,8 @@ public interface PlotRegistryMapper {
                 entity.getDeclaredProvince(),
                 entity.getGeoVerificationStatus(),
                 entity.getGeoRiskLevel(),
-                entity.getImportedAt().toInstant(ZoneOffset.UTC)
+                entity.getImportedAt().toInstant(ZoneOffset.UTC),
+                entity.getDeletedAt() == null ? null : entity.getDeletedAt().toInstant(ZoneOffset.UTC)
         );
     }
 
