@@ -51,6 +51,16 @@ public class FileScanResultConsumer {
         recordScan.execute(parse(message.getBody(), FAILED));
     }
 
+    // failure_reason is VARCHAR(500) (characters, utf8mb4); the frozen schema sets no limit, so a longer reason is cut
+    static final int MAX_FAILURE_REASON = 500;
+
+    static String truncate(String reason) {
+        if (reason.codePointCount(0, reason.length()) <= MAX_FAILURE_REASON) {
+            return reason;
+        }
+        return reason.substring(0, reason.offsetByCodePoints(0, MAX_FAILURE_REASON));
+    }
+
     PlotFileScan parse(byte[] body, String eventType) {
         EventEnvelope envelope;
         try {
@@ -95,7 +105,7 @@ public class FileScanResultConsumer {
             if (!(payload.get("failureReason") instanceof String failure)) {
                 throw new InvalidEventPayloadException("failureReason is not a string", null);
             }
-            reason = failure;
+            reason = truncate(failure);
         }
         return new PlotFileScan(envelope.eventId(), eventType, fileId.toLowerCase(), ready, reason);
     }

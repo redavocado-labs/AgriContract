@@ -55,7 +55,10 @@ public class UploadCadastralExtractUseCaseImpl implements UploadCadastralExtract
     public PlotFileAccepted execute(PlotFileUpload upload) {
         String contentType = validate(upload);
         RegistryEntryId plotId = new RegistryEntryId(upload.registryEntryId());
-        PlotRegistryEntry plot = plotRegistryRepository.findAllById(List.of(plotId)).stream().findFirst()
+        // a deleted plot is gone for its seller too (D113), like updatePlot and deletePlot answer it
+        PlotRegistryEntry plot = plotRegistryRepository.findAllById(List.of(plotId)).stream()
+                .filter(p -> !p.isDeleted())
+                .findFirst()
                 .orElseThrow(() -> new PlotNotFoundException(upload.registryEntryId()));
         if (!plot.isOwnedBy(upload.sellerId())) {
             throw new NotPlotOwnerException(upload.registryEntryId());
