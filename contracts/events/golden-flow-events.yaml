@@ -1048,8 +1048,11 @@ $defs:
           reportHash: >-
             SHA256(RFC8785 canonical JSON of exactly {reportId, contractId, milestoneId, tier, reportFileHash,
             resultHash, sourceTimestamp, actorOrSourceIdentity}). sourceTimestamp carries this payload's confirmedAt
-            value; actorOrSourceIdentity carries inspectorId for LEVEL_1_5 (LEVEL_2 composition not yet defined).
-            Key names are part of the hashed bytes (inspection-phase2-design.md section 2.3).
+            value. actorOrSourceIdentity is inspectorId (a string) for LEVEL_1_5, and for LEVEL_2 the object
+            {org, confirmedByOperatorId} (D124): org is the contract's signed level2InspectorOrg exactly as signed (no
+            trimming, case or Unicode normalization) and confirmedByOperatorId is this payload's field, which a LEVEL_2
+            report always carries. The object is canonicalized with the rest, so no separator or escaping rule applies.
+            Key names are part of the hashed bytes (inspection-phase2-design.md section 2.3, with test vectors).
   milestoneSellerWeighed:
     allOf:
       - $ref: "./event-envelope.yaml"

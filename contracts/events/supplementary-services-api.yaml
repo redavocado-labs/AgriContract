@@ -359,9 +359,12 @@ paths:
       description: >-
         No file parameter: the report file cannot be replaced here. commissionId is required. If
         the report was auto-matched, it must equal that match (409 COMMISSION_MISMATCH). The
-        commission's organisation must equal the contract's signed level2InspectorOrg, the
-        milestone must still be BUYER_RECEIVED or CONTESTED, and no other confirmed report may
-        exist for it (409 REPORT_STATE_CONFLICT / COMMISSION_STATE_CONFLICT, nothing changed).
+        commission must still be open for this report and no other confirmed report may exist for
+        its milestone (409 REPORT_STATE_CONFLICT / COMMISSION_STATE_CONFLICT, nothing changed).
+        The organisation is the commission's org, which contract-service sent from the signed
+        level2InspectorOrg (inspection.level2_requested, D115). inspection-service does not read
+        the milestone state (D124): contract-service applies the confirmed report only while the
+        milestone is BUYER_RECEIVED or CONTESTED and both hashes verify.
         APPROVE needs normalizedResult; the report becomes CONFIRMED with
         confirmedByOperatorId from the token, reportHash is computed (§2.3) and
         inspection.report_confirmed (tier LEVEL_2) is published. REJECT is terminal for this
