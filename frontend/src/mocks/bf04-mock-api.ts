@@ -457,6 +457,39 @@ async function route(
       : new Reply(204)
   }
 
+  const activationRetry = path.match(
+    /^\/api\/v1\/contracts\/([^/]+)\/activation\/retry-deposit-lock$/
+  )
+  if (method === "post" && activationRetry) {
+    if (viewer !== "OPERATOR") return fail(403, "FORBIDDEN", path)
+    if (!contractIds.includes(activationRetry[1]!))
+      return fail(404, "CONTRACT_NOT_FOUND", path)
+    return new Reply(204)
+  }
+
+  const activationCancel = path.match(
+    /^\/api\/v1\/contracts\/([^/]+)\/activation\/cancel(?:\/(initiate|verify))?$/
+  )
+  if (activationCancel) {
+    if (!party) return fail(403, "FORBIDDEN", path)
+    if (!contractIds.includes(activationCancel[1]!))
+      return fail(404, "CONTRACT_NOT_FOUND", path)
+    if (method === "post" && activationCancel[2] === "initiate") {
+      return new Reply(200, {
+        otpId: `otp-cancel-${Date.now()}`,
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      })
+    }
+    if (method === "post" && activationCancel[2] === "verify") {
+      return body?.otpCode === "123456"
+        ? new Reply(204)
+        : fail(400, "OTP_INVALID", path)
+    }
+    if (method === "delete" && !activationCancel[2]) {
+      return new Reply(204)
+    }
+  }
+
   m = path.match(
     /^\/api\/v1\/contracts\/([^/]+)\/milestones\/([^/]+)(?:\/(.+))?$/
   )

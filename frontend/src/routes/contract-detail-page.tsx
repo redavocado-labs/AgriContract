@@ -10,6 +10,7 @@ import {
 } from "@/features/contracts/components/contract-state"
 import { RemedyDecisionDetails } from "@/features/contracts/components/remedy-decision"
 import { ContractTerms } from "@/features/contracts/components/contract-terms"
+import { ActivationRecoveryPanel } from "@/features/contracts/components/activation-recovery-panel"
 import { SigningPanel } from "@/features/contracts/components/signing-panel"
 import { NegotiationForm } from "@/features/contracts/components/negotiation-form"
 import { activationMessage } from "@/features/contracts/types/presentation"
@@ -196,6 +197,10 @@ function Detail({ id }: { id: string }) {
               </p>
             )}
             <ContractMilestones contract={contract} />
+            <ActivationRecoveryPanel
+              key={`activation-${contract.hash}-${contract.status}`}
+              contract={contract}
+            />
             <ContractTerms contract={contract} />
             {contract.generation === "coffee" &&
               ["OFFERED", "NEGOTIATING"].includes(contract.status) && (
