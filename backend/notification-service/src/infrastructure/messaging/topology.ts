@@ -26,9 +26,16 @@ export const TOPOLOGY = [
     ],
   },
   {
+    // product-service's outbox exchange (OutboxPoller publishes every row
+    // here, routed by its event type): the Phase 1 category events and the
+    // plot evidence command share it, and its DLX.
     exchange: 'agricontract.events',
     dlx: 'notification-svc.events.dlx',
-    routingKeys: ['category.approved', 'category.rejected'],
+    routingKeys: [
+      'category.approved',
+      'category.rejected',
+      'notification.plot_evidence_requested',
+    ],
   },
   {
     // user-service's outbox exchange (agricontract.eventing.outbox.exchange).
@@ -192,6 +199,14 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * exchange, same row, same DLX as the other contract-service commands; should
  * contract-service declare it ahead (ConsumerQueuesDeclaredAhead, D96), it
  * must copy these names and options byte for byte.
+ *
+ * `notification.plot_evidence_requested` (D104, UC12 MSG26) asks a seller for
+ * more evidence on a plot; its one address is `payload.recipientEmail`. It
+ * rides product-service's exchange, agricontract.events, where its outbox
+ * poller publishes every row by event type, in the row of the Phase 1
+ * category events and with their DLX notification-svc.events.dlx. Should
+ * product-service declare this queue ahead (#142), it must copy these names
+ * and options byte for byte.
  */
 export const COMMAND_ROUTING_KEYS = [
   'notification.contract_anchor_requested',
@@ -217,6 +232,7 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.escrow_remedy_leg_alert_requested',
   'notification.escrow_remedy_rejected_requested',
   'notification.mutual_termination_proposed_requested',
+  'notification.plot_evidence_requested',
 ] as const;
 
 export type CommandRoutingKey = (typeof COMMAND_ROUTING_KEYS)[number];

@@ -22,6 +22,7 @@ import {
   NotifyContractActivationFailedUseCase,
   NotifyContractTerminatedUseCase,
   NotifyUserKycResultUseCase,
+  NotifyPlotEvidenceRequestedUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -168,6 +169,7 @@ describe('shutdown park on real MySQL', () => {
       mutualTerminationProposed: new NotifyMutualTerminationProposedUseCase(
         sender,
       ),
+      plotEvidenceRequested: new NotifyPlotEvidenceRequestedUseCase(sender),
     });
     const consumer = new NotificationEventConsumer(amqp, routes, commands);
     await consumer.onModuleInit();

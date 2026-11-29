@@ -237,6 +237,13 @@ export const COMMAND_KINDS = {
     notificationType: 'ESCROW_REMEDY_REJECTED',
     templateVersion: 'escrow-remedy-rejected/v1',
   },
+  // notification.plot_evidence_requested (D104, UC12 MSG26): the Operator asks
+  // the seller for more evidence on a plot, to the seller's own address.
+  plotEvidenceRequested: {
+    eventType: 'notification.plot_evidence_requested',
+    notificationType: 'PLOT_EVIDENCE_REQUESTED',
+    templateVersion: 'plot-evidence-requested/v1',
+  },
   // notification.audit_digest_requested (hash-chain §5.1): the weekly digest
   // to the Software Buyer contacts, only after WEEKLY_VERIFY_OK.
   auditDigest: {

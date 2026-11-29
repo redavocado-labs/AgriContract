@@ -25,6 +25,8 @@ import {
   cancelEnvelope,
   kycCommand,
   kycEnvelope,
+  plotEvidenceCommand,
+  plotEvidenceEnvelope,
   lockCommand,
   lockEnvelope,
   terminatedCommand,
@@ -129,6 +131,7 @@ const HANDLERS = [
   'reconciliationMismatch',
   'verifierKeyAnchor',
   'mutualTerminationProposed',
+  'plotEvidenceRequested',
   'categoryApproved',
   'categoryRejected',
 ] as const;
@@ -631,6 +634,12 @@ describe('NotificationEventConsumer', () => {
       proposalEnvelope,
       proposalCommand,
     ],
+    [
+      'plotEvidenceRequested',
+      'notification-svc.notification.plot_evidence_requested',
+      plotEvidenceEnvelope,
+      plotEvidenceCommand,
+    ],
   ] as const)(
     'runs the %s use case on its own queue, and acks',
     async (handler, queue, envelope, command) => {
@@ -677,6 +686,16 @@ describe('NotificationEventConsumer', () => {
       'a termination proposal on the activation-cancel queue',
       'notification-svc.notification.activation_cancel_requested',
       proposalEnvelope,
+    ],
+    [
+      'a KYC-result command on the plot evidence queue',
+      'notification-svc.notification.plot_evidence_requested',
+      kycEnvelope,
+    ],
+    [
+      'a plot evidence command on the KYC-result queue',
+      'notification-svc.notification.user_kyc_result_requested',
+      plotEvidenceEnvelope,
     ],
   ] as const)('dead-letters %s', async (_case, queue, envelope) => {
     const { consumer, service, open } = setup();
