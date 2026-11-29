@@ -4,7 +4,7 @@ import { apiClient } from "@/shared/api/client"
 /** UC12 Operator review of plots (supplementary-services-api.yaml listPlotReviews, getPlotReview, decidePlotReview). */
 
 export const plotReviewStatuses = ["OPEN", "NEEDS_EVIDENCE", "ACCEPTED", "RISK_CONFIRMED"] as const
-export const plotReviewReasons = ["OVERLAP", "DUPLICATE", "FOREST_RISK"] as const
+export const plotReviewReasons = ["OVERLAP", "DUPLICATE", "FOREST_RISK", "PROVINCE_MISMATCH"] as const
 export const plotReviewDecisions = ["ACCEPT", "CONFIRM_RISK", "REQUEST_EVIDENCE"] as const
 export const PLOT_REVIEW_NOTE_MAX = 1000
 

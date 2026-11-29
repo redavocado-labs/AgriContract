@@ -27,7 +27,6 @@ import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMa
 import com.agricontract.product.infrastructure.persistence.repository.ForestBaselineRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
-import com.agricontract.product.infrastructure.persistence.repository.ProvinceBoundaryRepositoryImpl;
 import com.agricontract.product.testsupport.PlotFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -68,7 +67,7 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PlotRegistryRepositoryImpl.class, ProvinceBoundaryRepositoryImpl.class, ForestBaselineRepositoryImpl.class,
+@Import({PlotRegistryRepositoryImpl.class, ForestBaselineRepositoryImpl.class,
         PlotReviewRepositoryImpl.class, PlotRegistryMapperImpl.class, ClockConfig.class, PlotReviewConfig.class,
         SpringTransactionRunner.class, PlotRegistrar.class, PlotReviewRaiser.class, PlotReviewViews.class,
         CheckPlotForestBaselineUseCaseImpl.class, ListPlotReviewsUseCaseImpl.class, GetPlotReviewUseCaseImpl.class,
@@ -76,7 +75,6 @@ import static org.mockito.Mockito.when;
         PlotReviewIntegrationTest.Json.class})
 @TestPropertySource(properties = {
         "plot.forest-baseline.dataset-version=" + PlotReviewIntegrationTest.FOREST,
-        "plot.province-boundary.dataset-version=free-gis-data-34-2025-07",
         "plot.review.min-overlap-percent=10"})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)

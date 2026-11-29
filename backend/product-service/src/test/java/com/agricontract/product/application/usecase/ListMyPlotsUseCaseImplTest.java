@@ -42,8 +42,8 @@ class ListMyPlotsUseCaseImplTest {
         assertThat(result.totalPages()).isEqualTo(2);
         assertThat(result.content()).singleElement().satisfies(item -> {
             assertThat(item.registryEntryId()).isEqualTo("plot-1");
-            // the contract gives a POINT entry no area
-            assertThat(item.areaHectares()).isNull();
+            // D110: a POINT entry shows the area its seller declared
+            assertThat(item.areaHectares()).isEqualByComparingTo("1.5");
         });
         verify(repository).findBySellerIdNewestFirst("seller-1", page);
         verify(repository).countBySellerId("seller-1");

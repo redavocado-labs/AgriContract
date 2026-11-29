@@ -22,6 +22,7 @@ export const plotReviewReasonLabel: Record<PlotReviewReason, string> = {
   OVERLAP: "Trùng lô với người bán khác",
   DUPLICATE: "Khai trùng hình lô",
   FOREST_RISK: "Rủi ro rừng",
+  PROVINCE_MISMATCH: "Toạ độ không nằm trong tỉnh đã khai",
 }
 
 export const plotReviewDecisionLabel: Record<PlotReviewDecision, string> = {
