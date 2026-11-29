@@ -26,6 +26,9 @@ agricontract:
       enabled: true
       exchange: agricontract.bank
 bank:
+  negative-pool-check:
+    enabled: true
+    cron: "0 0 0 * * *"
   dlq-monitor:
     interval-ms: 300000
 service:

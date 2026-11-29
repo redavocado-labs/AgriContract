@@ -2,6 +2,7 @@ package com.agricontract.bank.infrastructure.web;
 
 import com.agricontract.bank.application.dto.LedgerQuery;
 import com.agricontract.bank.application.exception.InvalidLedgerQueryException;
+import com.agricontract.bank.application.usecase.FindNegativeLedgerPoolsUseCase;
 import com.agricontract.bank.application.usecase.QueryLedgerEntriesUseCase;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +29,12 @@ public class LedgerReadController {
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
     private final QueryLedgerEntriesUseCase query;
+    private final FindNegativeLedgerPoolsUseCase findNegativePools;
+
+    @GetMapping("/negative-pools")
+    public List<NegativeLedgerPoolResponse> listNegativePools() {
+        return findNegativePools.execute().stream().map(NegativeLedgerPoolResponse::from).toList();
+    }
 
     @GetMapping
     public List<LedgerEntryResponse> list(@RequestParam(required = false) String contractId,
