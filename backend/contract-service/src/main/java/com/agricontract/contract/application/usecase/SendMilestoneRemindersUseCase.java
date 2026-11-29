@@ -129,7 +129,8 @@ public class SendMilestoneRemindersUseCase {
         }
         Contract contract = contracts.findByIdForUpdate(new ContractId(contractId)).orElse(null);
         Milestone milestone = milestones.findByIdForUpdate(milestoneId).orElse(null);
-        if (contract == null || milestone == null || contract.getStatus() != ContractStatus.ACTIVE) {
+        if (contract == null || milestone == null || contract.getPendingTerminalDecisionId() != null
+                || contract.getStatus() != ContractStatus.ACTIVE) {
             return null;
         }
         return new Locked(contract, milestone);

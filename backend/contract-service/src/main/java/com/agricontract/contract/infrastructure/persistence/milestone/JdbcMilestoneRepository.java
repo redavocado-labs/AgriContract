@@ -139,7 +139,7 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
     public List<String> findIdsDueForFunding(LocalDate today, int limit) {
         return jdbc.queryForList("SELECT m.milestone_id FROM milestone m JOIN contracts c ON c.contract_id ="
                         + " m.contract_id WHERE m.funding_status = 'NOT_REQUESTED' AND m.funding_scheduled_date <= ?"
-                        + " AND c.status = 'ACTIVE' ORDER BY m.funding_scheduled_date, m.contract_id,"
+                        + " AND c.status = 'ACTIVE' AND c.pending_terminal_decision_id IS NULL ORDER BY m.funding_scheduled_date, m.contract_id,"
                         + " m.milestone_index LIMIT ?",
                 String.class, today, limit);
     }
@@ -172,7 +172,7 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
     public List<String> findIdsNotFundingRemindedOfActiveContracts(LocalDate scheduledUpTo, int limit) {
         return jdbc.queryForList("SELECT m.milestone_id FROM milestone m JOIN contracts c ON c.contract_id ="
                         + " m.contract_id WHERE m.funding_status = 'NOT_REQUESTED' AND m.funding_reminded_at IS NULL"
-                        + " AND m.funding_scheduled_date <= ? AND c.status = 'ACTIVE' ORDER BY m.funding_scheduled_date,"
+                        + " AND m.funding_scheduled_date <= ? AND c.status = 'ACTIVE' AND c.pending_terminal_decision_id IS NULL ORDER BY m.funding_scheduled_date,"
                         + " m.milestone_id LIMIT ?",
                 String.class, scheduledUpTo, limit);
     }

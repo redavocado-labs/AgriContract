@@ -12,6 +12,7 @@ import com.agricontract.contract.application.service.EvidenceAttachment;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.consent.ConsentEvidence;
 import com.agricontract.contract.domain.model.consent.OperationalConsentStatements;
 import com.agricontract.contract.domain.model.consent.SignerRole;
@@ -105,6 +106,7 @@ public class RecordSellerWeighedUseCase {
 
         // 409: contract and milestone state, then the files' scan, then the consent. A refusal rolls everything back,
         // the milestone changed in memory included.
+        TerminationGuard.requireOperating(contract);
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "The contract is " + contract.getStatus() + "; the weight can only be declared while it is ACTIVE.");

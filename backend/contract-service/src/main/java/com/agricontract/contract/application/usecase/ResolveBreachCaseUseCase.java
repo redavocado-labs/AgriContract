@@ -9,6 +9,7 @@ import com.agricontract.contract.application.port.IdempotencyStore;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.application.service.RemedySettlement;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.milestone.MilestoneStatus;
@@ -82,6 +83,7 @@ public class ResolveBreachCaseUseCase {
         if (outcome == IdempotencyStore.Outcome.REPLAY) {
             return;
         }
+        TerminationGuard.requireOperating(contract);
         boolean contested = breachCase.milestoneId() != null && milestones.findById(breachCase.milestoneId())
                 .map(m -> m.status() == MilestoneStatus.CONTESTED).orElse(false);
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);

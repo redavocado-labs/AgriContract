@@ -30,13 +30,17 @@ public final class TerminationGuard {
         requireOperating(contract);
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new ContractConflictException(ContractConflictException.NOT_TERMINABLE,
-                    "The contract is " + contract.getStatus() + "; only an ACTIVE contract can be terminated.");
+                    "The contract is " + contract.getStatus() + "; termination requires an ACTIVE coffee contract.");
         }
         Optional<Milestone> busy = inDelivery(milestones);
         if (busy.isPresent()) {
             throw new ContractConflictException(ContractConflictException.DELIVERY_IN_PROGRESS,
                     "Milestone " + busy.get().milestoneIndex() + " is in delivery (" + busy.get().status() + ", funding "
                             + busy.get().fundingStatus() + "); it must settle before the contract can be terminated.");
+        }
+        if (contract.getCoffeeTerms() == null) {
+            throw new ContractConflictException(ContractConflictException.LEGACY_TERMS,
+                    "Termination requires signed coffee terms.");
         }
     }
 

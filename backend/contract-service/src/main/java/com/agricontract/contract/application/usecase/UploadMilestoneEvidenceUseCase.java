@@ -11,6 +11,7 @@ import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.milestone.EvidenceScanStatus;
 import com.agricontract.contract.domain.model.milestone.Milestone;
@@ -119,6 +120,7 @@ public class UploadMilestoneEvidenceUseCase {
     }
 
     private void requireTurn(Contract contract, Milestone milestone, SignerRole role, String actorId, Instant now) {
+        TerminationGuard.requireOperating(contract);
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "The contract is " + contract.getStatus() + "; evidence can only be uploaded while it is ACTIVE.");

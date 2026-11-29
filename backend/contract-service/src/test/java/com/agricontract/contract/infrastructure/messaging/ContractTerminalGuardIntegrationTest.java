@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import com.agricontract.contract.application.dto.MutualTerminationCommand;
+import com.agricontract.contract.application.dto.ExecuteTerminationCommand;
+import com.agricontract.contract.application.usecase.ExecuteTerminationUseCase;
 import com.agricontract.contract.application.dto.RetryRemedyLegsCommand;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
 import com.agricontract.contract.application.exception.InvalidEventPayloadException;
@@ -100,7 +102,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         JdbcSignatureRepository.class, ContractMapper.class, JcsTermsCanonicalizer.class,
         ContractTermsConfiguration.class, ConsentConfiguration.class, JdbcRemedyDecisionRepository.class,
         JdbcContractTerminationRepository.class, JdbcMutualTerminationProposalRepository.class,
-        MutualTerminationUseCases.class, TerminationRecorder.class, JdbcMilestoneRepository.class,
+        MutualTerminationUseCases.class, ExecuteTerminationUseCase.class, TerminationRecorder.class, JdbcMilestoneRepository.class,
         ContractTerminalGuardIntegrationTest.FixedClockConfiguration.class})
 @Testcontainers
 class ContractTerminalGuardIntegrationTest {
@@ -144,6 +146,7 @@ class ContractTerminalGuardIntegrationTest {
     @Autowired JdbcContractTerminationRepository terminations;
     @Autowired SpringTransactionRunner tx;
     @Autowired MutualTerminationUseCases mutual;
+    @Autowired ExecuteTerminationUseCase breach;
     @Autowired JdbcMutualTerminationProposalRepository proposals;
     @Autowired JdbcMilestoneRepository milestones;
 
@@ -415,6 +418,34 @@ class ContractTerminalGuardIntegrationTest {
         mutual.confirm(confirm);
         assertThat(load().getPendingTerminalStatus()).isEqualTo(ContractStatus.TERMINATED);
         assertThat(outbox("remedy.finalized")).hasSize(2);
+    }
+
+    @Test
+    void onlyInjuredPartyCanExecuteFinalDecision_andReplaysDoNotDuplicateMoney() throws Exception {
+        List<Milestone> planned = insertMilestones(true);
+        String basisId = UUID.randomUUID().toString();
+        RemedyDecision basis = new RemedyDecision(basisId, id(), null, null, RemedyStatus.FINALIZED,
+                SignerRole.SELLER, BreachReasonCode.LATE_DELIVERY, null, DecisionSource.SYSTEM,
+                VndAmount.parse("0.00"), VndAmount.parse("0.00"), 0, List.of(), NOW, NOW);
+        tx.inTransaction(() -> remedyDecisions.insert(basis));
+        assertThatThrownBy(() -> breach.execute(new ExecuteTerminationCommand(id(), SELLER, UUID.randomUUID(),
+                basisId, null))).isInstanceOf(com.agricontract.contract.domain.exception.UnauthorizedContractAccessException.class);
+        var command = new ExecuteTerminationCommand(id(), BUYER, UUID.randomUUID(), basisId, null);
+        breach.execute(command);
+        breach.execute(command);
+        Contract pending = load();
+        String decisionId = pending.getPendingTerminalDecisionId();
+        assertThat(pending.getStatus()).isEqualTo(ContractStatus.ACTIVE);
+        var decision = remedyDecisions.findById(decisionId).orElseThrow();
+        assertThat(decision.finalBreachingRole()).isEqualTo(SignerRole.SELLER);
+        assertThat(decision.penaltyAmount().value()).isPositive();
+        assertThat(terminations.findByRemedyDecisionId(decisionId).orElseThrow().attributionDecisionId())
+                .isEqualTo(basisId);
+        assertThat(remedyDecisions.findCurrentByMilestoneId(planned.getFirst().milestoneId()).orElseThrow().buyerRefund())
+                .isEqualTo(planned.getFirst().batchAmount());
+        assertThat(outbox("remedy.finalized")).hasSize(2);
+        consumer.onLockCleared(message(lockCleared(List.of(decisionId))));
+        assertThat(load().getStatus()).isEqualTo(ContractStatus.TERMINATED);
     }
 
     private MutualTerminationCommand mutualCommand(String userId) {

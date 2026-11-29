@@ -17,7 +17,7 @@ public record CoffeeContractView(
         String signedContentHash,
         ActivationRecoveryView activationRecovery,
         java.util.List<MilestoneSummary> milestones,
-        TerminalDecisionView terminalDecision) {
+        TerminalDecisionView terminalDecision, TerminationView termination) {
 
     public CoffeeContractView {
         milestones = milestones == null ? java.util.List.of() : java.util.List.copyOf(milestones);
@@ -27,18 +27,18 @@ public record CoffeeContractView(
     public CoffeeContractView(String contractId, String listingId, BigDecimal reservedQuantity, String buyerId,
                               String sellerId, ContractStatus status, String termsJson, String signedContentHash) {
         this(contractId, listingId, reservedQuantity, buyerId, sellerId, status, termsJson, signedContentHash, null,
-                null, null);
+                null, null, null);
     }
 
     public CoffeeContractView withActivationRecovery(ActivationRecoveryView recovery) {
         return new CoffeeContractView(contractId, listingId, reservedQuantity, buyerId, sellerId, status, termsJson,
-                signedContentHash, recovery, milestones, terminalDecision);
+                signedContentHash, recovery, milestones, terminalDecision, termination);
     }
 
     /** D99: the contract's milestones in order and its final money decision, if any. */
-    public CoffeeContractView withExecution(java.util.List<MilestoneSummary> summaries, TerminalDecisionView decision) {
+    public CoffeeContractView withExecution(java.util.List<MilestoneSummary> summaries, TerminalDecisionView decision, TerminationView termination) {
         return new CoffeeContractView(contractId, listingId, reservedQuantity, buyerId, sellerId, status, termsJson,
-                signedContentHash, activationRecovery, summaries, decision);
+                signedContentHash, activationRecovery, summaries, decision, termination);
     }
 
     public static CoffeeContractView from(Contract contract) {

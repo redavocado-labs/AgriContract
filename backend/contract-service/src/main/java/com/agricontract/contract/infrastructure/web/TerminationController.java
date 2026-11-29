@@ -3,6 +3,10 @@ package com.agricontract.contract.infrastructure.web;
 import com.agricontract.contract.application.dto.MutualTerminationCommand;
 import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.application.usecase.MutualTerminationUseCases;
+import com.agricontract.contract.application.dto.ExecuteTerminationCommand;
+import com.agricontract.contract.application.usecase.ExecuteTerminationUseCase;
+import org.springframework.web.bind.annotation.RequestBody;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +29,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TerminationController {
     private final MutualTerminationUseCases mutual;
+    private final ExecuteTerminationUseCase breach;
 
     /** Records a proposal to end the contract by agreement and mails the other party; it lapses in 3 business days. */
     @PostMapping("/{contractId}/termination/mutual/propose")
@@ -47,6 +52,30 @@ public class TerminationController {
             Authentication auth) {
         requireParty(auth);
         mutual.confirm(new MutualTerminationCommand(contractId.toString(), auth.getName(), idempotencyKey));
+        return ResponseEntity.noContent().build();
+    }
+
+    public record ExecuteRequest(String terminationType, UUID attributionDecisionId, UUID breachCaseId) {
+        public ExecuteRequest {
+            if (!"TERMINATION_FOR_BREACH".equals(terminationType) || attributionDecisionId == null) {
+                throw new IllegalArgumentException("TERMINATION_FOR_BREACH and attributionDecisionId are required.");
+            }
+        }
+
+        @JsonAnySetter
+        public void unknown(String field, Object value) {
+            throw new IllegalArgumentException("Unknown field " + field);
+        }
+    }
+
+    @PostMapping("/{contractId}/termination/execute")
+    @Operation(summary = "Injured party: terminate based on a final fault decision")
+    public ResponseEntity<Void> execute(@PathVariable UUID contractId, @RequestHeader("Idempotency-Key") UUID key,
+                                        @RequestBody ExecuteRequest request, Authentication auth) {
+        requireParty(auth);
+        breach.execute(new ExecuteTerminationCommand(contractId.toString(), auth.getName(), key,
+                request.attributionDecisionId().toString(),
+                request.breachCaseId() == null ? null : request.breachCaseId().toString()));
         return ResponseEntity.noContent().build();
     }
 

@@ -4,6 +4,7 @@ import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.application.service.MilestoneFunding;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.repository.ContractRepository;
@@ -63,7 +64,9 @@ public class RequestDueMilestoneFundingUseCase {
         // Contract lock first, as every contract-service write does, then the milestone.
         Contract contract = contracts.findByIdForUpdate(new ContractId(contractId)).orElse(null);
         Milestone milestone = milestones.findByIdForUpdate(milestoneId).orElse(null);
-        if (contract == null || milestone == null || !milestone.isFundingDue(today)) {
+        if (contract == null || contract.getPendingTerminalDecisionId() != null
+                || contract.getStatus() != ContractStatus.ACTIVE
+                || milestone == null || !milestone.isFundingDue(today)) {
             return false;
         }
         funding.request(contract, milestone, now, contractId, null);

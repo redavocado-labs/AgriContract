@@ -29,7 +29,7 @@ import java.util.UUID;
  *
  * <p>The contract row lock makes two last milestones settling together run one after the other, so the second sees
  * every milestone SETTLED and the first does not; a contract that already waits for a decision is never given a second
- * one, and V28 allows one contract-level decision per contract.
+ * one, and V32 allows one no-fault contract-level decision per contract.
  */
 @Slf4j
 @Service

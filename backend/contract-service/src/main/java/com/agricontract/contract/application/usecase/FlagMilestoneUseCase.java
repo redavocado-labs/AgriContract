@@ -11,6 +11,7 @@ import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.consent.ConsentEvidence;
 import com.agricontract.contract.domain.model.consent.OperationalConsentStatements;
 import com.agricontract.contract.domain.model.consent.SignerRole;
@@ -81,6 +82,7 @@ public class FlagMilestoneUseCase {
         }
 
         // 409: contract and milestone state, the confirm window, then the consent. A refusal rolls everything back.
+        TerminationGuard.requireOperating(contract);
         if (contract.getStatus() != ContractStatus.ACTIVE) {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "The contract is " + contract.getStatus() + "; a milestone can only be flagged while it is ACTIVE.");

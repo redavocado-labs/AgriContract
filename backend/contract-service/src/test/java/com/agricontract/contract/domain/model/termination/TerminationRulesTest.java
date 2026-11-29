@@ -1,15 +1,20 @@
 package com.agricontract.contract.domain.model.termination;
 
-import static com.agricontract.contract.domain.model.termination.TerminationCalculatorTest.milestone;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
+import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.breach.BreachReasonCode;
+import com.agricontract.contract.domain.model.breach.DecisionSource;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.milestone.FundingStatus;
+import com.agricontract.contract.domain.model.milestone.Milestone;
+import com.agricontract.contract.domain.model.milestone.MilestoneSettlement;
 import com.agricontract.contract.domain.model.milestone.MilestoneStatus;
+import com.agricontract.contract.domain.model.milestone.SellerWeighing;
+import com.agricontract.contract.domain.model.milestone.SettlementPath;
+import com.agricontract.contract.domain.model.remedy.RemedyDecision;
+import com.agricontract.contract.domain.model.remedy.RemedyStatus;
+import com.agricontract.contract.domain.model.terms.VndAmount;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.contract.domain.model.vo.ContractTerms;
@@ -22,10 +27,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+
+import static com.agricontract.contract.domain.model.termination.TerminationCalculatorTest.milestone;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** D105: when a contract can be terminated, and the mutual proposal rules. */
 class TerminationRulesTest {
@@ -59,6 +70,48 @@ class TerminationRulesTest {
     void onlyAnActiveContract_canBeTerminated(ContractStatus status) {
         assertConflict(() -> TerminationGuard.requireTerminable(contract(status, null), List.of()),
                 ContractConflictException.NOT_TERMINABLE);
+    }
+
+    @Test
+    void onlyDeliveryAlreadyUnderWayAtFinalizationPostponesTheWindow() {
+        var calendar = new VietnamBusinessDays(Set.of());
+        var fault = fault(SignerRole.SELLER, RemedyStatus.FINALIZED);
+        Milestone delivery = org.mockito.Mockito.mock(Milestone.class);
+        var weighing = new SellerWeighing(BigDecimal.ONE, "file", null, NOW.minusSeconds(10), 1);
+        org.mockito.Mockito.when(delivery.sellerWeighing()).thenReturn(weighing);
+        var faults = List.of(fault);
+        var delayed = new TerminationRights(faults, List.of(delivery), calendar, NOW);
+        assertThat(delayed.open().getFirst().expiresAt()).isNull();
+        Instant later = NOW.plusSeconds(86400 * 7);
+        var zero = VndAmount.parse("0.00");
+        org.mockito.Mockito.when(delivery.settlement()).thenReturn(new MilestoneSettlement(
+                SettlementPath.DISPUTE_RESOLVED, BigDecimal.ZERO, zero, zero, later));
+        var resumed = new TerminationRights(faults, List.of(delivery), calendar, later);
+        assertThat(resumed.open().getFirst().expiresAt()).isEqualTo(calendar.deadline(later, 3));
+        org.mockito.Mockito.when(delivery.sellerWeighing()).thenReturn(
+                new SellerWeighing(BigDecimal.ONE, "file", null, NOW.plusSeconds(10), 1));
+        assertThat(new TerminationRights(faults, List.of(delivery), calendar, later).open()).isEmpty();
+    }
+
+    @Test
+    void aPendingFaultBlocksTheHolder_andExpiredRightsCannotBeExercised() {
+        var calendar = new VietnamBusinessDays(Set.of());
+        var basis = fault(SignerRole.SELLER, RemedyStatus.FINALIZED);
+        var ownFault = fault(SignerRole.BUYER, RemedyStatus.PENDING_CONTEST);
+        var rights = new TerminationRights(List.of(basis, ownFault), List.of(), calendar, NOW);
+        assertThat(rights.open().getFirst().blocked()).isTrue();
+        assertConflict(() -> rights.requireBasis(basis.attributionDecisionId(), null, SignerRole.BUYER),
+                ContractConflictException.TERMINATION_RIGHT_BLOCKED);
+        var expired = new TerminationRights(List.of(basis), List.of(), calendar, calendar.deadline(NOW, 3));
+        assertConflict(() -> expired.requireBasis(basis.attributionDecisionId(), null, SignerRole.BUYER),
+                ContractConflictException.TERMINATION_RIGHT_EXPIRED);
+    }
+
+    private static RemedyDecision fault(SignerRole role, RemedyStatus status) {
+        var zero = VndAmount.parse("0.00");
+        return new RemedyDecision(UUID.randomUUID().toString(), "contract", null, "milestone", status, role,
+                BreachReasonCode.LATE_DELIVERY, null, DecisionSource.SYSTEM, zero, zero, 0, List.of(), NOW,
+                status == RemedyStatus.FINALIZED ? NOW : null);
     }
 
     // ---- MutualTerminationRules ----

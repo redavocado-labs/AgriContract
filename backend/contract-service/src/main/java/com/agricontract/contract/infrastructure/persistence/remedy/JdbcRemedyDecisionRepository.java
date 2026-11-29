@@ -23,6 +23,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** remedy_decision and remedy_leg (V23, V24): insert once, then only the status and its timestamp change. */
 @Repository
@@ -113,6 +114,22 @@ public class JdbcRemedyDecisionRepository implements RemedyDecisionRepository {
     }
 
     private Optional<RemedyDecision> find(String sql, String id) {
+        return query(sql, id).stream().findFirst();
+    }
+
+    @Override
+    public List<RemedyDecision> findCurrentFaults(String contractId) {
+        return query("SELECT * FROM remedy_decision WHERE contract_id = ? AND final_breaching_role IS NOT NULL"
+                + " AND status <> 'SUPERSEDED' ORDER BY created_at, remedy_decision_id", contractId);
+    }
+
+    @Override
+    public Set<String> adjudicatedMilestones(String contractId) {
+        return Set.copyOf(jdbc.queryForList("SELECT DISTINCT milestone_id FROM remedy_decision"
+                + " WHERE contract_id = ? AND milestone_id IS NOT NULL AND status = 'FINALIZED'", String.class, contractId));
+    }
+
+    private List<RemedyDecision> query(String sql, String id) {
         return jdbc.query(sql, (rs, n) -> {
             String finalRole = rs.getString("final_breaching_role");
             String reason = rs.getString("breach_reason_code");
@@ -131,7 +148,7 @@ public class JdbcRemedyDecisionRepository implements RemedyDecisionRepository {
                     finalizedAt == null ? null : finalizedAt.toInstant(),
                     rs.getString("inspection_fee_party") == null ? null
                             : InspectionFeeParty.valueOf(rs.getString("inspection_fee_party")));
-        }, id).stream().findFirst();
+        }, id);
     }
 
     private List<RemedyLeg> legs(String decisionId) {

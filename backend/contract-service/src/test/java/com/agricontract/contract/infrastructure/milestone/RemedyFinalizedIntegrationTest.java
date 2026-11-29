@@ -60,6 +60,7 @@ import com.agricontract.contract.domain.model.terms.ContractTermsSnapshot;
 import com.agricontract.contract.domain.model.terms.TermsCanonicalizer;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.infrastructure.config.BusinessCalendarConfiguration;
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcMutualTerminationProposalRepository;
 import com.agricontract.contract.infrastructure.config.MilestoneDeliveryConfiguration;
 import com.agricontract.contract.infrastructure.consent.ConsentConfiguration;
 import com.agricontract.contract.infrastructure.contract.FrozenSchemas;
@@ -123,7 +124,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.application.service.ContractCompletion.class,
+@Import({JdbcMutualTerminationProposalRepository.class, com.agricontract.contract.application.service.MilestoneSummaries.class, com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository.class, com.agricontract.contract.application.service.ContractCompletion.class,
         com.agricontract.contract.application.usecase.SendMilestoneRemindersUseCase.class,
         com.agricontract.contract.application.usecase.RecordMilestoneFundingResultUseCase.class,
         com.agricontract.contract.application.usecase.CommitTerminalAfterLockClearedUseCase.class,
