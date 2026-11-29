@@ -15,8 +15,8 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * The routes of application.yml (D71): only POST .../milestones/{mid}/evidence lifts the body cap to 10 MiB; every
- * other route, the rest of contract-service included, keeps the 1 MiB default.
+ * The routes of application.yml (D71, #746): POST .../milestones/{mid}/evidence and inspection report files lift the
+ * body cap to 10 MiB, the KML plot import to 5 MiB; every other route keeps the 1 MiB default.
  */
 @SpringBootTest
 class EvidenceUploadRouteTest {
@@ -41,7 +41,32 @@ class EvidenceUploadRouteTest {
         assertThat(routes.getRoutes().filter(r -> r.getMetadata()
                         .containsKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA))
                 .map(Route::getId).collectList().block())
-                .containsExactly("contract-milestone-evidence-upload");
+                .containsExactlyInAnyOrder("contract-milestone-evidence-upload", "product-plot-kml-import",
+                        "inspection-report-file-upload");
+    }
+
+    // #746: the KML plot import gets 5 MiB, the inspection report file upload 10 MiB; their GET siblings keep 1 MiB
+    @Test
+    void kmlImportAndInspectionReportFiles_getTheirOwnCaps() {
+        Route kml = match(HttpMethod.POST, "/api/v1/plots");
+        assertThat(kml.getId()).isEqualTo("product-plot-kml-import");
+        assertThat(kml.getUri().getPort()).isEqualTo(8082);
+        assertThat(limit(kml)).isEqualTo(5_242_880L);
+
+        Route report = match(HttpMethod.POST, "/api/v1/inspections/c1/milestones/m1/report-files");
+        assertThat(report.getId()).isEqualTo("inspection-report-file-upload");
+        assertThat(report.getUri().getPort()).isEqualTo(8087);
+        assertThat(limit(report)).isEqualTo(10_485_760L);
+
+        assertThat(match(HttpMethod.GET, "/api/v1/plots").getId()).isEqualTo("product-service");
+        assertThat(match(HttpMethod.POST, "/api/v1/plots/p1/other").getId()).isEqualTo("product-service");
+        assertThat(match(HttpMethod.POST, "/api/v1/inspections/c1/milestones/m1/reports").getId())
+                .isEqualTo("inspection-service");
+    }
+
+    private static long limit(Route route) {
+        return Long.parseLong(route.getMetadata().get(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA)
+                .toString());
     }
 
     private Route match(HttpMethod method, String path) {
