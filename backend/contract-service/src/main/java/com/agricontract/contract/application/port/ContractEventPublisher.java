@@ -46,6 +46,8 @@ public interface ContractEventPublisher {
                                            String sellerDepositState, String correlationId, String causationId);
 
     /** contract.deposit_lock_retry_requested (D42): OPERATOR asks escrow to lock the failed legs again. */
+    void milestoneFundingRetryRequested(Contract contract, Milestone milestone, String operatorUserId, Instant at);
+
     void depositLockRetryRequested(Contract contract, String operatorUserId, Instant requestedAt);
 
     /**

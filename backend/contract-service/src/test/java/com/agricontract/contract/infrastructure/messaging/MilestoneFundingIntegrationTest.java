@@ -1,5 +1,11 @@
 package com.agricontract.contract.infrastructure.messaging;
 
+import com.agricontract.contract.application.usecase.ExpireFundingCuresUseCase;
+import com.agricontract.contract.application.usecase.RetryMilestoneFundingUseCase;
+import com.agricontract.contract.domain.repository.FundingCureRepository;
+import com.agricontract.contract.domain.repository.RemedyDecisionRepository;
+import com.agricontract.contract.infrastructure.persistence.remedy.JdbcRemedyDecisionRepository;
+import com.agricontract.contract.infrastructure.persistence.idempotency.JdbcIdempotencyStore;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,13 +78,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({com.agricontract.contract.infrastructure.config.MilestoneDeliveryConfiguration.class,
+@Import({com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class,
+        com.agricontract.contract.infrastructure.config.MilestoneDeliveryConfiguration.class,
         BusinessCalendarConfiguration.class, SpringTransactionRunner.class, MilestoneFunding.class,
         JdbcMilestoneRepository.class, RequestDueMilestoneFundingUseCase.class,
         RecordMilestoneFundingResultUseCase.class, MilestoneFundingResultConsumer.class,
         OutboxContractEventPublisher.class, ContractRepositoryImpl.class, JdbcSignatureRepository.class,
         ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class,
-        ConsentConfiguration.class})
+        ConsentConfiguration.class, RetryMilestoneFundingUseCase.class, ExpireFundingCuresUseCase.class,
+        JdbcIdempotencyStore.class, JdbcRemedyDecisionRepository.class})
 @Testcontainers
 class MilestoneFundingIntegrationTest {
     private static final String BUYER = "0b7e3b7a-1c1e-4c5e-9f0a-3d2b1a0c9e8f";
@@ -105,6 +113,11 @@ class MilestoneFundingIntegrationTest {
     @Autowired ContractTermsRules rules;
     @Autowired ContractTemplateProfile template;
     @Autowired JdbcTemplate jdbc;
+
+    @Autowired RetryMilestoneFundingUseCase retry;
+    @Autowired ExpireFundingCuresUseCase expiry;
+    @Autowired FundingCureRepository cures;
+    @Autowired RemedyDecisionRepository decisions;
 
     private Contract contract;
     private Milestone first;
@@ -200,6 +213,52 @@ class MilestoneFundingIntegrationTest {
         assertThat(m.fundingStatus()).isEqualTo(FundingStatus.FUNDING_FAILED);
         assertThat(m.status()).isEqualTo(MilestoneStatus.CREATED);
         assertThat(m.lastFundingFailureReason()).isEqualTo("INSUFFICIENT_FUNDS");
+    }
+
+    @Test
+    void aRepeatedShortfallKeepsTheDeadline_andExpiryWaitsForTheRetry() {
+        request(first);
+        consumer.onFundingFailed(message(failed(first, "INSUFFICIENT_BALANCE")));
+        assertThat(cures.find(first.milestoneId())).isPresent();
+        jdbc.update("UPDATE milestone_funding_cure SET deadline = ? WHERE milestone_id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(60)), first.milestoneId());
+        var original = cures.find(first.milestoneId()).orElseThrow().deadline();
+
+        UUID retryKey = UUID.randomUUID();
+        retry.execute(id(), first.milestoneId(), BUYER, retryKey);
+        retry.execute(id(), first.milestoneId(), BUYER, retryKey);
+        expiry.execute();
+        assertThat(reload(first).fundingStatus()).isEqualTo(FundingStatus.FUNDING_PENDING);
+        assertThat(decisions.findCurrentByMilestoneId(first.milestoneId())).isEmpty();
+
+        consumer.onFundingFailed(message(failed(first, "INSUFFICIENT_BALANCE")));
+        assertThat(cures.find(first.milestoneId()).orElseThrow().deadline()).isEqualTo(original);
+        expiry.execute();
+        expiry.execute();
+        var result = decisions.findCurrentByMilestoneId(first.milestoneId()).orElseThrow();
+        assertThat(result.decisionSource().name()).isEqualTo("SYSTEM");
+        assertThat(result.finalBreachingRole().name()).isEqualTo("BUYER");
+        assertThat(result.breachReasonCode().name()).isEqualTo("FUNDING_FAILURE");
+        assertThat(result.legs()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM remedy_decision WHERE milestone_id = ?",
+                Integer.class, first.milestoneId())).isOne();
+    }
+
+    @Test
+    void systemFailureDoesNotStartACureWindow_andPausesAnExistingWindow() {
+        request(first);
+        consumer.onFundingFailed(message(failed(first, "SYSTEM_LOCK_ACTIVE")));
+        assertThat(cures.find(first.milestoneId())).isEmpty();
+
+        retry.execute(id(), first.milestoneId(), BUYER, UUID.randomUUID());
+        consumer.onFundingFailed(message(failed(first, "INSUFFICIENT_BALANCE")));
+        retry.execute(id(), first.milestoneId(), BUYER, UUID.randomUUID());
+        consumer.onFundingFailed(message(failed(first, "SYSTEM_LOCK_ACTIVE")));
+        assertThat(cures.find(first.milestoneId()).orElseThrow().pausedAt()).isNotNull();
+        jdbc.update("UPDATE milestone_funding_cure SET deadline = ? WHERE milestone_id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(60)), first.milestoneId());
+        expiry.execute();
+        assertThat(decisions.findCurrentByMilestoneId(first.milestoneId())).isEmpty();
     }
 
     @Test

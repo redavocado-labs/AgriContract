@@ -4,6 +4,8 @@ import com.agricontract.contract.application.port.ContractEventPublisher;
 import com.agricontract.contract.application.port.FundingStatusMail;
 import com.agricontract.contract.application.port.MilestoneStatusMail;
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.breach.BreachReasonCode;
+import com.agricontract.contract.domain.model.breach.DecisionSource;
 import com.agricontract.contract.domain.model.activation.ActivationRecovery;
 import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.consent.SignerRole;
@@ -781,6 +783,12 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
                 (String) payload.get("remedyDecisionId"), (String) payload.get("contractId"), null, null, ordered));
     }
 
+    private static boolean isFundingAttribution(RemedyDecision decision) {
+        return decision.decisionSource() == DecisionSource.SYSTEM
+                && decision.breachReasonCode() == BreachReasonCode.FUNDING_FAILURE
+                && decision.finalBreachingRole() == SignerRole.BUYER && decision.legs().isEmpty();
+    }
+
     /**
      * A milestone decision without a breach case is a termination's batch refund (D105); a termination, when given,
      * belongs to the contract-level decision and supplies its basis and abandoned milestones.
@@ -788,7 +796,8 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     private Map<String, Object> remedyPayload(Contract contract, RemedyDecision decision,
                                               ContractTermination termination, String type) {
         if (decision.status() != RemedyStatus.FINALIZED
-                || (!decision.contractLevel() && decision.breachCaseId() == null && !isTerminationBatchRefund(decision))
+                || (!decision.contractLevel() && decision.breachCaseId() == null
+                        && !isTerminationBatchRefund(decision) && !isFundingAttribution(decision))
                 || (termination != null && (!decision.contractLevel()
                         || !termination.remedyDecisionId().equalsIgnoreCase(decision.remedyDecisionId())))
                 || !decision.contractId().equals(contract.getContractId().value())) {
@@ -834,6 +843,18 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         return leg.remedyType() == RemedyType.PAYMENT_REFUND
                 && leg.fundType() == RemedyFundType.MILESTONE_PAYMENT
                 && leg.role() == SignerRole.BUYER;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void milestoneFundingRetryRequested(Contract contract, Milestone milestone, String operatorUserId,
+                                               Instant at) {
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        String milestoneId = uuid(milestone.milestoneId(), "milestoneId");
+        Map<String, Object> payload = Map.of("contractId", contractId, "milestoneId", milestoneId,
+                "operatorUserId", uuid(operatorUserId, "operatorUserId"), "requestedAt", at.toString());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), "contract.milestone_funding_retry_requested", 1, at,
+                PRODUCER, milestoneId, contractId, contractId, null, payload));
     }
 
     /** notification-commands.yaml milestoneStatusRequested (D96); statusData is what the template shows. */

@@ -174,9 +174,16 @@ public final class Milestone {
         return true;
     }
 
+    public void retryFailedFunding() {
+        if (fundingStatus != FundingStatus.FUNDING_FAILED) {
+            throw new InvalidMilestoneTransitionException("Milestone " + milestoneId + " has no failed funding lock");
+        }
+        fundingStatus = FundingStatus.FUNDING_PENDING;
+    }
+
     /**
      * escrow.milestone_funding_failed: FUNDING_FAILED with the reason. Returns false when already FUNDING_FAILED. The
-     * cure window and the notifications are #239.
+     * cure window is tracked separately from the funding status.
      */
     public boolean recordFundingFailed(String reason) {
         if (fundingStatus == FundingStatus.FUNDING_FAILED) {
