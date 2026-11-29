@@ -5,6 +5,7 @@ import com.agricontract.contract.application.dto.MilestoneSummary;
 import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.terms.VndAmount;
+import com.agricontract.contract.domain.repository.FundingCureRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,11 +16,13 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class MilestoneSummaries {
     private final VietnamBusinessDays calendar;
+    private final FundingCureRepository cures;
 
     public MilestoneSummary of(Contract contract, Milestone milestone) {
         VndAmount price = milestone.effectiveUnitPrice() != null ? milestone.effectiveUnitPrice()
                 : contract.getCoffeeTerms().snapshot().negotiated().agreedPrice();
-        return new MilestoneSummary(milestone, price, effectiveDeliveryDeadline(milestone));
+        var cure = cures.find(milestone.milestoneId()).filter(c -> c.shownFor(milestone.fundingStatus())).orElse(null);
+        return new MilestoneSummary(milestone, price, effectiveDeliveryDeadline(milestone), cure);
     }
 
     /**
