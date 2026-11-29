@@ -36,7 +36,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -54,7 +53,7 @@ class PlotRegistrarTest {
     @BeforeEach
     void setUp() {
         registrar = new PlotRegistrar(plotRegistryRepository, provinceBoundaryRepository,
-                new PlotOverlapDetector(10, 10), reviewRaiser, Clock.fixed(NOW, ZoneOffset.UTC));
+                new PlotOverlapDetector(10), reviewRaiser, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static PlotRegistryEntry existing() {
@@ -236,7 +235,7 @@ class PlotRegistrarTest {
     void newPlotOnAnotherSellersPin_opensAnOverlapReview_withoutBlockingTheRegistration() {
         newHousehold();
         // the fixture pin, 0.000010 deg of latitude away: about 1 m
-        when(plotRegistryRepository.findOtherSellersNear(eq("seller-1"), any(), eq(10d)))
+        when(plotRegistryRepository.findOtherSellersNear(eq("seller-1"), any()))
                 .thenReturn(List.of(othersPin("plot-9", 108.050123, 12.666799)));
 
         RegisteredPlot result = registrar.register("seller-1", "Ho A", PlotFixtures.point(), PlotSource.MANUAL_PIN,
@@ -259,7 +258,7 @@ class PlotRegistrarTest {
         registrar.register("seller-1", "Hộ Lê Văn A", PlotFixtures.point(), PlotSource.KML_IMPORT, null,
                 Province.DAK_LAK);
 
-        verify(plotRegistryRepository, never()).findOtherSellersNear(any(), any(), anyDouble());
+        verify(plotRegistryRepository, never()).findOtherSellersNear(any(), any());
         verifyNoInteractions(reviewRaiser);
     }
 
@@ -272,7 +271,7 @@ class PlotRegistrarTest {
         registrar.register("seller-1", "Hộ Lê Văn A", PlotGeometries.point(108.06, 12.67, new BigDecimal("1.5")),
                 PlotSource.KML_IMPORT, null, Province.DAK_LAK);
 
-        verify(plotRegistryRepository).findOtherSellersNear(eq("seller-1"), any(), eq(10d));
+        verify(plotRegistryRepository).findOtherSellersNear(eq("seller-1"), any());
         // the open review follows the new shape rather than keeping the old shape's overlaps
         verify(reviewRaiser).plotReshaped(eq(new RegistryEntryId("plot-1")), any());
         verify(reviewRaiser, never()).raise(any(), any());
@@ -281,7 +280,7 @@ class PlotRegistrarTest {
     @Test
     void failingOverlapCheck_doesNotFailTheRegistration() {
         newHousehold();
-        when(plotRegistryRepository.findOtherSellersNear(any(), any(), anyDouble()))
+        when(plotRegistryRepository.findOtherSellersNear(any(), any()))
                 .thenThrow(new IllegalStateException("spatial query failed"));
 
         assertThat(registrar.register("seller-1", "Ho A", PlotFixtures.point(), PlotSource.MANUAL_PIN, null,

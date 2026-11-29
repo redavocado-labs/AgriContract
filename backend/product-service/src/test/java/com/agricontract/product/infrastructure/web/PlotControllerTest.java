@@ -273,7 +273,8 @@ class PlotControllerTest {
                 .andExpect(jsonPath("$.content[0].geometryType").value("POLYGON"))
                 .andExpect(jsonPath("$.content[0].geoRiskLevel").value("LOW_RISK"))
                 .andExpect(jsonPath("$.content[1].geoVerificationStatus").value("PENDING"))
-                .andExpect(jsonPath("$.content[1].areaHectares").value(nullValue()))
+                // D110: a POINT entry shows the area its seller declared
+                .andExpect(jsonPath("$.content[1].areaHectares").value(1.5))
                 .andExpect(jsonPath("$.content[0].review.status").value("NEEDS_EVIDENCE"))
                 .andExpect(jsonPath("$.content[0].review.reasons[0]").value("FOREST_RISK"))
                 .andExpect(jsonPath("$.content[0].review.note").value("Please upload the extract"))

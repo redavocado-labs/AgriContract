@@ -13,8 +13,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * listMyPlots item: what the seller needs to pick plots for a listing. No geometry (design §4); the contract also
- * gives a POINT entry no area, so the area a manual pin declared stays out of this list.
+ * listMyPlots item: what the seller needs to pick plots for a listing. No geometry (design §4). A POINT entry shows
+ * the area its seller declared (D110), the area UC12 draws its circle with (D109).
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record PlotRegistryItem(
@@ -36,7 +36,7 @@ public record PlotRegistryItem(
                 entry.getRegistryEntryId().value(),
                 entry.getHouseholdLabel(),
                 type,
-                type == GeometryType.POINT ? null : entry.getGeometry().areaHectares(),
+                entry.getGeometry().areaHectares(),
                 entry.getSource(),
                 entry.getDeclaredProvince(),
                 entry.getGeoVerificationStatus(),

@@ -17,11 +17,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** UC12 overlap rule (D104): 10% of the smaller plot, 10 m between points, same seller never compared. */
+/** UC12 overlap rule (D104, D109): 10% of the smaller plot, a POINT as the circle of its area, same seller never compared. */
 class PlotOverlapDetectorTest {
 
     private static final Instant NOW = Instant.parse("2026-11-29T03:00:00Z");
-    private final PlotOverlapDetector detector = new PlotOverlapDetector(10, 10);
+    private final PlotOverlapDetector detector = new PlotOverlapDetector(10);
 
     private static PlotGeometry square(double lng, double lat, double side) {
         return PlotGeometries.polygon(List.of(new double[]{lng, lat}, new double[]{lng + side, lat},
@@ -85,22 +85,28 @@ class PlotOverlapDetectorTest {
     }
 
     @Test
-    void pointsNineMetresApart_overlap_elevenMetresApart_doNot() {
-        // 0.000081 degrees of latitude is about 9.0 m, 0.000099 about 11.0 m
-        assertThat(detect(pin(108.05, 12.66), pin(108.05, 12.660081)).reasons())
-                .containsExactly(PlotReviewReason.OVERLAP);
-        assertThat(detect(pin(108.05, 12.66), pin(108.05, 12.660099)).isEmpty()).isTrue();
+    void twoPins_areCirclesOfTheirDeclaredArea() {
+        // two 1.5 ha pins are circles of radius 69.1 m: 100 m apart they share 16.6% (flagged), 120 m apart 5.6%
+        double degreesPerMetre = 1 / (6378137 * Math.PI / 180);
+        PlotReviewFindings near = detect(pin(108.05, 12.66), pin(108.05, 12.66 + 100 * degreesPerMetre));
+        assertThat(near.reasons()).containsExactly(PlotReviewReason.OVERLAP);
+        assertThat(near.overlaps().get(0).overlapPercent().doubleValue()).isBetween(15.5, 17.5);
+        assertThat(detect(pin(108.05, 12.66), pin(108.05, 12.66 + 120 * degreesPerMetre)).isEmpty()).isTrue();
     }
 
     @Test
-    void pointAndPolygon_areNotCompared() {
-        assertThat(detect(pin(108.005, 12.605), square(108.00, 12.60, 0.01)).isEmpty()).isTrue();
+    void pinInsideAnotherSellersPolygon_isAFullOverlapOfTheSmallerPlot() {
+        // the 1.5 ha circle lies wholly inside the 0.01-degree square (about 1.2 km a side)
+        PlotReviewFindings findings = detect(pin(108.005, 12.605), square(108.00, 12.60, 0.01));
+
+        assertThat(findings.reasons()).containsExactly(PlotReviewReason.OVERLAP);
+        assertThat(findings.overlaps().get(0).overlapPercent()).isEqualByComparingTo("100.00");
     }
 
     @Test
     void thresholdsMustBeSensible() {
-        assertThatThrownBy(() -> new PlotOverlapDetector(0, 10)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PlotOverlapDetector(10, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PlotOverlapDetector(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PlotOverlapDetector(101)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

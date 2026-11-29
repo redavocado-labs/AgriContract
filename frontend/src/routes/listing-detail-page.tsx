@@ -83,7 +83,8 @@ function ListingPlots({ plots }: { plots: ListingPlot[] }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="break-words font-medium">{plot.householdLabel}</span>
               <span className="text-sm text-text-secondary">
-                {formatHectares(plot.areaHectares)} · {plot.geometryType === "POLYGON" ? "Ranh giới lô" : "Điểm định vị"}
+                {formatHectares(plot.areaHectares)}
+                {plot.geometryType === "POLYGON" ? " · Ranh giới lô" : " khai báo · Điểm định vị"}
               </span>
             </div>
             <div className="flex flex-wrap gap-2">

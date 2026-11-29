@@ -4,7 +4,6 @@ import com.agricontract.product.common.exception.DuplicatePlotHouseholdException
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
-import com.agricontract.product.domain.model.vo.GeometryType;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
@@ -162,13 +161,9 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
     }
 
     @Override
-    public List<PlotRegistryEntry> findOtherSellersNear(String sellerId, PlotGeometry geometry,
-                                                        double pointRadiusMeters) {
-        // polygons are compared with polygons, points with points (design §2.3c)
-        String shape = geometry.type() == GeometryType.POINT
-                ? PlotGeometries.envelopeWkt(geometry, pointRadiusMeters) : geometry.wkt();
+    public List<PlotRegistryEntry> findOtherSellersNear(String sellerId, PlotGeometry geometry) {
         List<String> ids = plotRegistryEntryJpaRepository.findOtherSellersIdsIntersecting(sellerId,
-                geometry.type().name(), shape);
+                PlotGeometries.searchEnvelopeWkt(geometry));
         if (ids.isEmpty()) {
             return List.of();
         }

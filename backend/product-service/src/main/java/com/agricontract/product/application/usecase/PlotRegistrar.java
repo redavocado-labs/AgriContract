@@ -111,7 +111,7 @@ class PlotRegistrar {
     private void checkOverlaps(PlotRegistryEntry entry, boolean reshaped) {
         try {
             PlotReviewFindings findings = overlapDetector.detect(entry, plotRegistryRepository.findOtherSellersNear(
-                    entry.getSellerId(), entry.getGeometry(), overlapDetector.minPointDistanceMeters()));
+                    entry.getSellerId(), entry.getGeometry()));
             if (reshaped) {
                 reviewRaiser.plotReshaped(entry.getRegistryEntryId(), findings);
             } else {
