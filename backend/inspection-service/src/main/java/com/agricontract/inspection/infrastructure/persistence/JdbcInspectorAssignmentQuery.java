@@ -19,7 +19,12 @@ public class JdbcInspectorAssignmentQuery implements InspectorAssignmentQuery {
         return jdbc.query("""
                 SELECT a.commission_id, a.contract_id, a.milestone_id,
                        a.assigned_at, a.report_due_at, a.ended_at,
-                       CASE WHEN r.report_id IS NULL THEN 'PENDING' ELSE 'SUBMITTED' END AS report_status
+                       CASE
+                         WHEN r.report_id IS NOT NULL THEN 'SUBMITTED'
+                         WHEN a.ended_at IS NULL THEN 'PENDING'
+                         WHEN a.ended_at < a.report_due_at THEN 'CANCELLED'
+                         ELSE 'EXPIRED'
+                       END AS assignment_status
                 FROM level1_5_inspection_assignment a
                 LEFT JOIN inspection_report r
                   ON r.l15_commission_id = a.commission_id
@@ -30,6 +35,6 @@ public class JdbcInspectorAssignmentQuery implements InspectorAssignmentQuery {
                 rs.getString("commission_id"), rs.getString("contract_id"), rs.getString("milestone_id"),
                 rs.getTimestamp("assigned_at").toInstant(), rs.getTimestamp("report_due_at").toInstant(),
                 rs.getTimestamp("ended_at") == null ? null : rs.getTimestamp("ended_at").toInstant(),
-                InspectorAssignment.ReportStatus.valueOf(rs.getString("report_status"))), inspectorId);
+                InspectorAssignment.Status.valueOf(rs.getString("assignment_status"))), inspectorId);
     }
 }

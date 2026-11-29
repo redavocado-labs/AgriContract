@@ -34,6 +34,7 @@ public class InspectionConfiguration {
                         .requestMatchers(new AndRequestMatcher(new DispatcherTypeRequestMatcher(DispatcherType.ERROR),
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inspector/assignments").hasRole("INSPECTOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/inspections/*/milestones/*/report-files",
                                 "/api/v1/inspections/*/milestones/*/reports").hasRole("INSPECTOR")
                         .anyRequest().denyAll())
