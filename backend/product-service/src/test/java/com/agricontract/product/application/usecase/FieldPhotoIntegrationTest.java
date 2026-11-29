@@ -289,6 +289,51 @@ class FieldPhotoIntegrationTest {
         assertThat(plot.getGeoRiskLevel()).isEqualTo(GeoRiskLevel.HIGH_RISK);
     }
 
+    // ---------- D113: a shape change drops the photo, which was checked against the old shape ----------
+
+    // another ~130 m square 1 km east of the first
+    private void reshapePolygonPlot() {
+        PlotRegistryEntry plot = polygonPlot();
+        plot.edit(PlotGeometries.polygon(List.of(new double[]{108.1100, 12.7000}, new double[]{108.1112, 12.7000},
+                new double[]{108.1112, 12.7012}, new double[]{108.1100, 12.7012}, new double[]{108.1100, 12.7000}),
+                List.of()), PlotSource.KML_IMPORT, null, Province.DAK_LAK, NOW);
+        plots.update(plot);
+    }
+
+    @Test
+    void verifiedPhoto_thenNewShape_isNoLongerVerified() throws IOException {
+        PlotFileAccepted accepted = send(POLYGON_PLOT, "inside-polygon.jpg", "k1");
+        recordScan.execute(new PlotFileScan(UUID.randomUUID(), "file.ready", accepted.fileId(), true, null));
+
+        reshapePolygonPlot();
+
+        assertThat(polygonPlot().getFieldPhotoVerifiedAt()).isNull();
+    }
+
+    @Test
+    void acceptedPhoto_thenNewShape_thenFileReady_staysUnverified() throws IOException {
+        PlotFileAccepted accepted = send(POLYGON_PLOT, "inside-polygon.jpg", "k1");
+        reshapePolygonPlot();
+
+        recordScan.execute(new PlotFileScan(UUID.randomUUID(), "file.ready", accepted.fileId(), true, null));
+
+        assertThat(polygonPlot().getFieldPhotoVerifiedAt()).isNull();
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM plot_file WHERE file_id = ?", String.class,
+                accepted.fileId())).isEqualTo("READY");
+    }
+
+    @Test
+    void verifiedPhoto_thenProvinceOnlyEdit_staysVerified() throws IOException {
+        PlotFileAccepted accepted = send(POLYGON_PLOT, "inside-polygon.jpg", "k1");
+        recordScan.execute(new PlotFileScan(UUID.randomUUID(), "file.ready", accepted.fileId(), true, null));
+        PlotRegistryEntry plot = polygonPlot();
+
+        plot.edit(plot.getGeometry(), plot.getSource(), null, Province.LAM_DONG, NOW);
+        plots.update(plot);
+
+        assertThat(polygonPlot().getFieldPhotoVerifiedAt()).isEqualTo(NOW);
+    }
+
     private void assertRefused(String plotId, String photo, String code) {
         assertThatThrownBy(() -> send(plotId, photo, UUID.randomUUID().toString()))
                 .isInstanceOfSatisfying(FieldPhotoRejectedException.class,

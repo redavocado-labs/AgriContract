@@ -4,6 +4,7 @@ import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.PlotFile;
 import com.agricontract.product.domain.model.vo.PlotFileKind;
 import com.agricontract.product.domain.model.vo.PlotFileStatus;
+import com.agricontract.product.domain.repository.FieldPhotoAttemptRepository;
 import com.agricontract.product.domain.repository.PlotFileRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.ProcessedFileEventRepository;
@@ -22,7 +23,8 @@ import java.util.Optional;
  * <ul>
  *   <li>Cadastral extract: READY makes the plot CADASTRAL_BACKED with that extract unless a newer one is already in
  *   force; FAILED leaves the level as it was. The status shown is the latest upload's.</li>
- *   <li>Field photo: it already passed the EXIF checks; READY sets fieldPhotoVerifiedAt, FAILED leaves it.</li>
+ *   <li>Field photo: it already passed the EXIF checks; READY sets fieldPhotoVerifiedAt while the plot still has the
+ *   shape the photo was checked against (D113), FAILED leaves it.</li>
  * </ul>
  * A READY file is new evidence, so a review waiting for it goes back to OPEN (UC12).
  */
@@ -35,6 +37,7 @@ class PlotFileScans {
     private final PlotRegistryRepository plotRegistryRepository;
     private final PlotReviewRaiser reviewRaiser;
     private final ProcessedFileEventRepository processedFileEvents;
+    private final FieldPhotoAttemptRepository fieldPhotoAttempts;
     private final Clock clock;
 
     /**
@@ -81,13 +84,15 @@ class PlotFileScans {
 
         PlotRegistryEntry plot = plotRegistryRepository.findAllById(List.of(current.registryEntryId())).get(0);
         if (current.kind() == PlotFileKind.FIELD_PHOTO) {
-            if (ready) {
-                plot.fieldPhotoVerified(now);
+            // a plot reshaped after the photo was checked: the photo says nothing about the new shape
+            boolean verified = ready && plot.fieldPhotoVerified(
+                    fieldPhotoAttempts.checkedShapeOf(current.fileId()).orElseThrow(), now);
+            if (verified) {
                 plotRegistryRepository.update(plot);
                 reviewRaiser.evidenceSubmitted(current.registryEntryId());
             }
-            log.info("event=field_photo_scanned plotId={} fileId={} ready={}", current.registryEntryId().value(),
-                    current.fileId(), ready);
+            log.info("event=field_photo_scanned plotId={} fileId={} ready={} verified={}",
+                    current.registryEntryId().value(), current.fileId(), ready, verified);
             return true;
         }
         Optional<PlotFile> inForce = Optional.ofNullable(plot.getCadastralExtractFileId())

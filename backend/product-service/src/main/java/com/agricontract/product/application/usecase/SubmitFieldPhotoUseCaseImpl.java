@@ -19,6 +19,7 @@ import com.agricontract.product.domain.model.vo.PhotoExif;
 import com.agricontract.product.domain.model.vo.PlotFile;
 import com.agricontract.product.domain.model.vo.PlotFileKind;
 import com.agricontract.product.domain.model.vo.PlotFileStatus;
+import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.FieldPhotoAttemptRepository;
 import com.agricontract.product.domain.repository.PlotFileRepository;
@@ -91,8 +92,9 @@ public class SubmitFieldPhotoUseCaseImpl implements SubmitFieldPhotoUseCase {
         Instant now = clock.instant();
         PhotoExif exif = exifReader.read(photo);
         FieldPhotoOutcome outcome = FieldPhotoCheck.check(plot.getGeometry(), exif, now);
+        PlotShape checkedShape = plot.shape();
         if (outcome != FieldPhotoOutcome.ACCEPTED) {
-            attempts.record(new FieldPhotoAttempt(plotId, upload.sellerId(), now, exif, outcome, null));
+            attempts.record(new FieldPhotoAttempt(plotId, upload.sellerId(), now, exif, checkedShape, outcome, null));
             log.info("event=field_photo_refused plotId={} outcome={}", plotId.value(), outcome);
             throw new FieldPhotoRejectedException(outcome.name(), MESSAGES.get(outcome));
         }
@@ -106,7 +108,7 @@ public class SubmitFieldPhotoUseCaseImpl implements SubmitFieldPhotoUseCase {
             recorded = transactionRunner.inTransaction(() -> {
                 plotRegistryRepository.lockForReview(plotId);
                 plotFileRepository.insert(file);
-                attempts.record(new FieldPhotoAttempt(plotId, upload.sellerId(), now, exif, outcome,
+                attempts.record(new FieldPhotoAttempt(plotId, upload.sellerId(), now, exif, checkedShape, outcome,
                         stored.fileId()));
                 // already scanned: the event came before this insert, or a retry was answered with the terminal status
                 return plotFileScans.applyKnown(file, stored.status());

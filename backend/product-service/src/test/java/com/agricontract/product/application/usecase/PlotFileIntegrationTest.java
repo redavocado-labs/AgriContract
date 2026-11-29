@@ -26,6 +26,7 @@ import com.agricontract.product.domain.repository.PlotReviewRepository;
 import com.agricontract.product.infrastructure.config.ClockConfig;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
+import com.agricontract.product.infrastructure.persistence.repository.FieldPhotoAttemptRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotFileRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
@@ -66,6 +67,7 @@ import static org.mockito.Mockito.*;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PlotRegistryRepositoryImpl.class, PlotRegistryMapperImpl.class, PlotFileRepositoryImpl.class,
         ProcessedFileEventRepositoryImpl.class, PlotReviewRepositoryImpl.class, SpringTransactionRunner.class,
+        FieldPhotoAttemptRepositoryImpl.class,
         ClockConfig.class, PlotReviewRaiser.class, PlotFileScans.class, UploadCadastralExtractUseCaseImpl.class,
         RecordPlotFileScanUseCaseImpl.class, ListMyPlotsUseCaseImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)

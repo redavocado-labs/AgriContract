@@ -11,7 +11,9 @@ ALTER TABLE plot_file
     ADD CONSTRAINT chk_plot_file_kind CHECK (kind IN ('CADASTRAL_EXTRACT', 'FIELD_PHOTO'));
 
 -- Every attempt, passed or refused, with what was read from the photo and why it was refused. A refused photo is not
--- stored anywhere; only this row says it was sent.
+-- stored anywhere; only this row says it was sent. The shape the photo was checked against (D113: the hash, and a
+-- POINT's declared area, NULL for a POLYGON) decides whether its file.ready still verifies the plot: after a shape
+-- change it does not.
 CREATE TABLE plot_field_photo_attempt
 (
     attempt_id        BIGINT       NOT NULL AUTO_INCREMENT,
@@ -21,6 +23,8 @@ CREATE TABLE plot_field_photo_attempt
     latitude          DECIMAL(9, 6) NULL,
     longitude         DECIMAL(9, 6) NULL,
     taken_at          DATETIME(6)  NULL,
+    geometry_hash     CHAR(64)     NOT NULL,
+    area_hectares     DECIMAL(10, 4) NULL,
     outcome           VARCHAR(30)  NOT NULL,
     file_id           CHAR(36)     NULL,
 
