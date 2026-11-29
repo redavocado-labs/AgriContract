@@ -477,6 +477,8 @@ services:
       REPUTATION_SERVICE_URL: http://reputation-service:8088
       USER_SERVICE_URL: http://user-service:8081
       RABBITMQ_HOST: rabbitmq
+      # Forest baseline rows the geo check reads (V9). The demo stack uses demo-daklak-v1 (compose.demo.yml, #725).
+      PLOT_FOREST_BASELINE_DATASET_VERSION: ${PLOT_FOREST_BASELINE_DATASET_VERSION:-natural-forests-2020-v1}
     depends_on:
       product-db:
         condition: service_healthy
