@@ -288,6 +288,8 @@ paths:
       operationId: contestBreachDecision
       x-roles: [BUYER, SELLER]
       description: >-
+        D127 (#244): a FORCE_MAJEURE case follows the same rule, and the contester is the party the decision goes
+        against (the buyer on APPROVED, the seller on REJECTED), not a finalBreachingRole.
         D125 (#240): for NON_DELIVERY, FAILURE_TO_RECEIVE, SHORTFALL, LATE_DELIVERY, SIDE_SELLING and
         WRONGFUL_REJECTION there is nothing to inspect, so the contest does not go to Level 1.5 and tier is ignored:
         the case returns to UNDER_REVIEW (contestStatus CONTESTED) for an ARBITRATOR other than the one who decided
@@ -477,6 +479,23 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/arbitration/force-majeure:
+    x-service-owner: contract-service
+    get:
+      operationId: listForceMajeureClaimsForArbitration
+      x-roles: [ARBITRATOR]
+      description: >-
+        D127 (#244). The ARBITRATOR queue of force majeure claims across all contracts that wait for a decision:
+        REPORTED and UNDER_REVIEW, including contested ones (status UNDER_REVIEW, contestStatus CONTESTED), oldest
+        claimedAt first. A contested claim lists the ARBITRATOR who decided it in BreachCase.resolvedBy so the
+        screen can hide the action from them.
+      parameters:
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200': {description: One page of claims., content: {application/json: {schema: {$ref: '#/components/schemas/ForceMajeureClaimPage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/arbitration/breach-cases:
     x-service-owner: contract-service
     get:
@@ -726,6 +745,15 @@ paths:
         A seller may report an affected future milestone while it is still CREATED. For a single event affecting
         multiple milestones, submit a claim per milestone for individual review. The reporting window starts when
         the seller learns of the event.
+        D127 (#244): the claim is a BreachCase with breachReasonCode FORCE_MAJEURE (its id is the
+        forceMajeureClaimId of the events and of the read models). Allowed on a CREATED, IN_PROGRESS or
+        SELLER_WEIGHED milestone, never from BUYER_RECEIVED on (409 MILESTONE_ACTION_NOT_ALLOWED). Also allowed
+        while a NON_DELIVERY or FAILURE_TO_RECEIVE case of the milestone has not moved money yet: that decision is
+        held until the claim is decided (approved: it is SUPERSEDED; rejected: it runs on and its contest window
+        reopens for 2 business days). At most two claims per milestone, the second only after a rejection
+        (409 FORCE_MAJEURE_CLAIM_LIMIT). A claim after the report window needs lateReason (400 otherwise). While
+        the claim is under review the delivery deadline is paused (the business days touched are added to
+        effectiveDeliveryDeadline, rounded up as D123) and the milestone funding stays on its schedule.
       x-roles: [SELLER]
       x-domain-ownership-check: true
       parameters:
@@ -743,6 +771,15 @@ paths:
         - {name: contractId, in: path, required: true, schema: {type: string}}
         - {name: milestoneId, in: path, required: true, schema: {type: string}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
+      description: >-
+        D127 (#244). APPROVED with remainingQuantityKg 0: the milestone ends, its locked batch goes back to the buyer,
+        no penalty and no reputation effect for anyone. APPROVED with more: the milestone carries on with that as its
+        committed quantity; the shortfall below the original is excused and no SHORTFALL case opens. REJECTED: the
+        milestone goes back to the state it had, with the review time added to its delivery deadline. Either way the
+        party the decision goes against (the buyer on APPROVED, the seller on REJECTED) may contest once within 2
+        business days through contestBreachDecision; another ARBITRATOR decides again and that decision is final on
+        the platform (Level 1.5 for force majeure is a known limitation). The decision with effects waits for the
+        window.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ForceMajeureResolveRequest'}}}}
       responses: {'204': {description: ARBITRATOR decision recorded and milestone.force_majeure_resolved published.}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
   /api/v1/contracts/{contractId}/milestones/{milestoneId}/dispute/concede/initiate:
@@ -2391,6 +2428,46 @@ components:
         remedyDecision:
           oneOf: [{$ref: '#/components/schemas/RemedyDecisionView'}, {type: 'null'}]
           description: "D99. The milestone's current remedy decision (the latest of its breach case that is not SUPERSEDED: PENDING_CONTEST during the contest window, then FINALIZED); null when the milestone has none."
+        forceMajeure:
+          oneOf: [{$ref: '#/components/schemas/ForceMajeureClaimView'}, {type: 'null'}]
+          description: "D127 (#244). The milestone's latest force majeure claim, null when none. Optional in the schema so earlier clients stay compatible; contract-service always sends it from #244."
+        forceMajeureClaimsLeft: {type: integer, minimum: 0, maximum: 2, description: "D127. Claims the seller may still file on this milestone (2, then 1 after a rejection, 0 after a second claim or an approval). Optional, always sent from #244."}
+    ForceMajeureClaimView:
+      type: object
+      required: [forceMajeureClaimId, contractId, milestoneId, milestoneIndex, claimNumber, eventKnownOn, reportDeadline, late, lateReason, remainingQuantityKg, committedQuantity, evidenceFileIds, claimedAt, status, decision, resolvedAt, contestStatus, contestDeadline, heldBreachCaseId]
+      additionalProperties: false
+      description: D127 (#244). A force majeure claim (a FORCE_MAJEURE BreachCase) as the seller filed it and as it stands.
+      properties:
+        forceMajeureClaimId: {type: string, format: uuid}
+        contractId: {type: string, format: uuid}
+        milestoneId: {type: string, format: uuid}
+        milestoneIndex: {type: integer, minimum: 1}
+        claimNumber: {type: integer, minimum: 1, maximum: 2}
+        eventKnownOn: {type: string, format: date}
+        reportDeadline: {type: string, format: date, description: eventKnownOn plus forceMajeureReportWindowDays Vietnam business days; expires at 23:59:59.999 Asia/Ho_Chi_Minh.}
+        late: {type: boolean, description: The claim was filed after reportDeadline.}
+        lateReason: {type: [string, 'null']}
+        remainingQuantityKg: {type: number, minimum: 0}
+        committedQuantity: {type: number, exclusiveMinimum: 0}
+        evidenceFileIds: {type: array, items: {type: string, format: uuid}}
+        claimedAt: {type: string, format: date-time}
+        status: {enum: [REPORTED, UNDER_REVIEW, RESOLVED]}
+        decision:
+          oneOf: [{enum: [APPROVED, REJECTED]}, {type: 'null'}]
+        resolvedAt: {type: [string, 'null'], format: date-time}
+        contestStatus: {enum: [NOT_APPLICABLE, OPEN, CONTESTED, EXPIRED]}
+        contestDeadline: {type: [string, 'null'], format: date-time}
+        heldBreachCaseId: {type: [string, 'null'], format: uuid, description: "The NON_DELIVERY or FAILURE_TO_RECEIVE case whose decision this claim holds, null when none."}
+    ForceMajeureClaimPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/ForceMajeureClaimView'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
     MilestoneDisputeExitView:
       type: object
       required: [buyerPositionAmount, buyerPositionRefundAmount, sellerPositionAmount, sellerPositionRefundAmount, concedeAllowed, settlementAllowed, openProposal]
@@ -2522,15 +2599,22 @@ components:
         failureReason: {type: [string, 'null']}
     ForceMajeureClaimRequest:
       type: object
-      required: [evidenceFileId, consent]
+      required: [eventKnownOn, remainingQuantityKg, lateReason, evidenceFileIds, consent]
       additionalProperties: false
+      description: "D127 (#244). Statement CLAIM_FORCE_MAJEURE_AS_SELLER 1.0; the subject hash covers milestoneId, eventKnownOn, remainingQuantityKg, lateReason and the sorted evidenceFileIds."
       properties:
-        evidenceFileId: {type: string, format: uuid}
+        eventKnownOn: {type: string, format: date, description: "The Vietnam date the seller learned of the event; not in the future. The report window (forceMajeureReportWindowDays business days) runs from it."}
+        remainingQuantityKg: {type: number, minimum: 0, multipleOf: 0.001, description: "What the seller can still deliver for this milestone, 0 (nothing) up to committedQuantity. 0 ends the milestone on approval; more keeps it running with this as its new committed quantity."}
+        lateReason:
+          oneOf: [{type: string, minLength: 1, maxLength: 1000}, {type: 'null'}]
+          description: "Required (400 VALIDATION_ERROR when null) once the report window from eventKnownOn has passed, e.g. no power or signal after a storm; the ARBITRATOR decides whether it is acceptable. Ignored inside the window."
+        evidenceFileIds: {type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: {type: string, format: uuid}, description: "READY files the seller uploaded for this milestone: the local authority's confirmation, photos, news."}
         consent: {$ref: '#/components/schemas/ConsentInput'}
     ForceMajeureResolveRequest:
       type: object
       required: [decision, consent]
       additionalProperties: false
+      description: "D127. Statement RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR 1.0; the ARBITRATOR approves or rejects the claim exactly as filed (remainingQuantityKg is not edited)."
       properties:
         decision: {enum: [APPROVED, REJECTED]}
         consent: {$ref: '#/components/schemas/ConsentInput'}
