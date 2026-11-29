@@ -1739,7 +1739,7 @@ components:
         fundingDelayBusinessDays: {type: integer, minimum: 0, description: "Vietnam business days from milestone.funding_requested requestedAt to escrow.milestone_funded lockedAt, Monday-Friday national-holiday calendar; 0 until funded. Applies to every milestone, milestone 1 included."}
         effectiveDeliveryDeadline: {type: string, format: date, description: expectedDeliveryDate plus fundingDelayBusinessDays plus graceDays; expires at 23:59:59.999 Asia/Ho_Chi_Minh.}
         fundingFailureReason:
-          oneOf: [{type: string, maxLength: 64}, {type: 'null'}]
+          oneOf: [{type: string, maxLength: 500}, {type: 'null'}]
           description: "failureReason of the last escrow.milestone_funding_failed; null when funding never failed. INSUFFICIENT_BALANCE means the buyer lacked funds; any other value is a bank or system failure that never counts against the buyer (design §6b step 4)."
         fundingCure:
           oneOf: [{$ref: '#/components/schemas/FundingCureView'}, {type: 'null'}]
@@ -1767,7 +1767,7 @@ components:
         buyerOrgName: {type: string}
         sellerOrgName: {type: string}
         batchAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19}
-        fundingFailureReason: {type: string, maxLength: 64}
+        fundingFailureReason: {type: string, maxLength: 500}
         fundingCure:
           oneOf: [{$ref: '#/components/schemas/FundingCureView'}, {type: 'null'}]
     MilestoneFundingFailurePage:
