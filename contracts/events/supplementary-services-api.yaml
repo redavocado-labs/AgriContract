@@ -32,13 +32,20 @@ paths:
         geoVerificationStatus=PENDING cannot back a listing. Once the check has an
         outcome (CHECKED or UNVERIFIED) the plot can back a listing, subject to the
         geo-risk guards of product-service design §2.2.4.
+        D111 (29/11/2026): registering never updates an existing plot. A household label
+        the caller already has (compared after the service's label normalisation) is
+        refused: a manual pin gets 409 PLOT_LABEL_EXISTS; in a KML import that placemark
+        is listed as rejected with reason PLOT_LABEL_EXISTS and the other placemarks are
+        still registered (400 NO_PLACEMARK_IMPORTED when none could be). Another seller's
+        plot with the same label is unrelated. To change a plot, use updatePlot.
       x-owner: product-service
       x-auth: SELLER
       parameters:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
       responses:
         "201": { description: Plot registry entry created (geo-risk PENDING) }
-        "400": { description: Validation failure }
+        "400": { description: "Validation failure, or NO_PLACEMARK_IMPORTED: no placemark of the KML could be registered (reasons per placemark, PLOT_LABEL_EXISTS among them)" }
+        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111)" }
         "403": { description: Role/ownership denied }
         "503": { description: Dependency (user eligibility) unavailable }
     get:
@@ -64,6 +71,62 @@ paths:
         "400": { description: "Validation failure: page or size out of range" }
         "403": { description: Caller is not a SELLER }
 
+  /api/v1/plots/{registryEntryId}:
+    patch:
+      operationId: updatePlot
+      summary: SELLER changes the shape or declared province of one of their plots (D111)
+      description: >-
+        Source product-service design §2.3c (D111, 29/11/2026). The only way to change a
+        registered plot; registerPlot never updates one. Same two inputs as registerPlot,
+        told apart by Content-Type: a KML file with exactly one placemark (the
+        declaredProvince query parameter as in registerPlot), or the JSON manual pin
+        (POINT, with its declared areaHectares). The household label is not editable.
+        A new shape starts the checks again as for a new plot: geo-risk back to PENDING,
+        province cross-check, cross-seller overlap (§2.3c). Listings already created keep
+        their own copy of the plot (§2.4). While the plot has an open UC12 review (OPEN or
+        NEEDS_EVIDENCE) the shape and province cannot change: 409 PLOT_UNDER_REVIEW; the
+        seller waits for the Operator's decision or sends the evidence asked for. Another
+        seller's plot answers 404, so its existence is not revealed.
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+        - { name: declaredProvince, in: query, required: false, schema: { type: string }, description: "Required with a KML body, as in registerPlot." }
+      responses:
+        "200":
+          description: The plot after the change (geo-risk PENDING again when the shape changed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlotRegistryItem' }
+        "400": { description: "Validation failure, a KML with more or fewer than one placemark, or an invalid geometry" }
+        "403": { description: Caller is not a SELLER }
+        "404": { description: "PLOT_NOT_FOUND: no plot with this id belongs to the caller" }
+        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111)" }
+  /api/v1/inspector/assignments:
+    get:
+      operationId: listMyInspectionAssignments
+      summary: INSPECTOR lists their own Level 1.5 assignments, active and ended (D112)
+      description: >-
+        Source inspection-service design §2.5 (D112, 29/11/2026). Gateway group
+        /api/v1/inspector/** (INSPECTOR only); the service checks the role again and takes
+        the inspector from the token. There is no parameter naming an inspector. Returns
+        every assignment of the caller, newest first, not paged. status is derived, no
+        column stored: SUBMITTED when the assignment has a confirmed report (Level 1.5 is
+        confirmed on a valid submit); otherwise PENDING while not ended, CANCELLED when it
+        ended before reportDueAt (the dispute ended early), EXPIRED when it ended at or
+        after reportDueAt (missed deadline, reassigned). An ended assignment is read only:
+        it never authorises a report upload or submit.
+      x-owner: inspection-service
+      x-auth: INSPECTOR
+      responses:
+        "200":
+          description: The caller's assignments
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/InspectorAssignment' } }
+        "401": { description: No valid token }
+        "403": { description: Caller is not an INSPECTOR }
   /api/v1/plots/{registryEntryId}/cadastral-extract:
     post:
       operationId: uploadCadastralExtract
@@ -850,6 +913,19 @@ components:
         review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review of the plot; null when it never had one." }
         provinceMismatch: { type: boolean, description: "Province cross-check (design 2.2.2, D107): true when the plot's coordinates touch no part of declaredProvince. False also when no boundary data could answer. A warning for the seller, never a block." }
     PlotReviewStatus: { enum: [OPEN, NEEDS_EVIDENCE, ACCEPTED, RISK_CONFIRMED] }
+    InspectorAssignment:
+      description: One Level 1.5 assignment of the calling inspector (D112).
+      type: object
+      additionalProperties: false
+      required: [commissionId, contractId, milestoneId, assignedAt, reportDueAt, endedAt, status]
+      properties:
+        commissionId: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        milestoneId: { type: string, format: uuid }
+        assignedAt: { type: string, format: date-time }
+        reportDueAt: { type: string, format: date-time }
+        endedAt: { type: ['string', 'null'], format: date-time, description: "When the assignment ended; null while active." }
+        status: { enum: [PENDING, SUBMITTED, CANCELLED, EXPIRED], description: "Derived, see listMyInspectionAssignments." }
     PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH], description: "PROVINCE_MISMATCH added by D107: the coordinates touch no part of the declared province." }
     PlotReviewSummary:
       type: object
