@@ -2,7 +2,8 @@
 --
 -- The seller's declared_province is compared with the provinces the plot geometry intersects, using the 34-province
 -- boundaries after Resolution 202/2025/QH15 (Free-GIS-Data, synced from GSO). The boundaries are held locally per
--- dataset version and loaded by an operator; nothing here seeds them. A plot no boundary of the active dataset
+-- dataset version and loaded by backend/scripts/demo/load-province-boundaries.sh, not by Flyway, so nothing here
+-- seeds them. A plot no boundary of the active dataset
 -- touches gets no result, so an empty or partial load never reads as a mismatch.
 -- The result is a review signal only: it never blocks a registration and never touches listing_plot copies.
 CREATE TABLE province_boundary
