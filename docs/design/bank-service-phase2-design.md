@@ -233,6 +233,17 @@ Cả 2 hành động vào `audit_record` như `source_type` mới (`SECURITY_LOC
 
 ---
 
+### 3.6 Công tắc demo "hết tiền" (D122, 30/11/2026)
+
+Bank mock là người ghi sổ, không giữ số dư tài khoản của buyer/seller, nên ngoài đời "không đủ số dư" không bao giờ xảy ra khi chạy mock. Để demo được nhánh thiếu tiền của BF-05 (§6b milestone-escrow: cure window, OPERATOR thử khoá lại, D117 giữ số ngày còn lại, hết hạn thành lỗi buyer), bank mock có một công tắc demo cho từng user:
+
+- `PUT /internal/v1/bank/demo/insufficient-funds/{userId}` body `{"insufficient": true|false}`, service auth (`X-Internal-Secret`), không route qua gateway. Chỉ tồn tại khi `bank.demo-controls.enabled=true` (profile demo/dev); tắt thì 404. Bật/tắt lặp lại cùng giá trị là no-op, trả 204.
+- Khi user đang bật: mọi `bank.lock_requested` có `userId` đó (`LOCK_BUYER_DEPOSIT`, `LOCK_SELLER_DEPOSIT`, `LOCK_MILESTONE`) trả `bank.lock_failed` với `failureReason = INSUFFICIENT_BALANCE`, không ghi ledger. Lệnh mà `sourceEventId` đã có trong ledger vẫn được xác nhận lại như §4, công tắc không xoá tiền đã khoá.
+- Tắt công tắc = buyer đã nạp tiền. Lệnh thất bại không ghi gì, nên lệnh gửi lại (cùng hay khác `sourceEventId`) được xử lý lại từ đầu và thành công.
+- Release/refund/seize không bị ảnh hưởng: tiền đã nằm trong pool, không phụ thuộc số dư bên ngoài.
+- Bật cho buyer trước khi hợp đồng kích hoạt thì lệnh khoá cọc cũng thất bại; đó là ca kích hoạt thất bại (§3.1 milestone-escrow), không phải cure window.
+- Ngân hàng thật thay công tắc này bằng phản hồi thiếu số dư của chính nó; escrow/contract không biết sự khác nhau.
+
 ## 4. Idempotency
 
 **Vấn đề — `services.md` tự ghi đây là pain point CHÍNH của bank-service, không phải phụ:** RabbitMQ at-least-once — bank-service có thể nhận cùng 1 `bank.lock_requested` 2 lần (retry, consumer restart giữa chừng). Không check → trừ/khoá tiền 2 lần cho cùng 1 giao dịch.
@@ -339,6 +350,7 @@ CREATE TABLE used_nonce (
 - **Roadmap docx §4.2 "Bank Integration — tích hợp escrow thật"** — định vị lại trong `decisions.md` cùng entry `[2026-07-03]`, không xoá: mục tiêu Phase 2 là thiết kế sẵn sàng tích hợp, không phải tích hợp thật.
 - **Multi-bank (Agribank vs BIDV)** — không cần model, mock giả định 1 pooled account duy nhất.
 - **Accounting đầy đủ / hoá đơn điện tử (18/07/2026)** — ngoài scope có chủ đích: giao dịch mua bán là giữa Buyer–Seller, hoá đơn do Seller xuất theo NĐ123; platform chỉ cung cấp chứng từ hỗ trợ (statement export §5b.2) + ledger 10 năm. Kế toán của chính platform chưa có gì để hạch toán vì chưa có fee model.
+- **Chưa mô phỏng tài khoản riêng của user (D122):** bank mock chỉ giữ pool tiền đã khoá theo hợp đồng, không có số dư tài khoản ngân hàng của buyer/seller, nên không tự phát sinh "không đủ số dư"; Phase 2 dùng công tắc demo §3.6. Bản nâng cấp sau demo: mỗi user có tài khoản mô phỏng (nạp tiền, trừ khi khoá, cộng khi release/refund/seize), seed số dư cho tài khoản demo; khi đó công tắc §3.6 bỏ.
 - **Đổi khoá ký của External Verifier (D121):** Phase 2 chỉ đăng ký public key P-256 lúc deploy (cấu hình + bảng `verifier_public_key`). Muốn đổi khoá phải sửa cấu hình và deploy lại bank-service. Đổi khoá tại chỗ bằng lệnh có chữ ký khoá cũ (đăng ký khoá mới, vô hiệu khoá cũ) cần API và vòng đời khoá riêng, chưa làm. Đổi khoá là việc hiếm và có kế hoạch, nên deploy lại là chấp nhận được.
 - **Kill switch phụ thuộc External Verifier tồn tại & giữ private key an toàn (§3.5)** — cơ chế chỉ chạy khi deployment có 1 tổ chức vận hành (Software Buyer) đóng vai verifier và giữ private key trong hạ tầng của họ. Không cột cứng VICOFA — bất kỳ tổ chức mua platform nào cũng đóng vai này. Nếu External Verifier để lộ private key hoặc chính họ thông đồng với Admin, cơ chế không còn tác dụng — đây là giới hạn cố hữu của mô hình trusted-operator (`hash-chain-phase2-design.md` §6), không phải lỗi thực thi. Genesis public key baked deploy-time nằm ngoài tầm Admin runtime là điều kiện tiên quyết để cơ chế đứng vững (§3.5.6).
 
