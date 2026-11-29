@@ -1,6 +1,5 @@
 package com.agricontract.inspection;
 
-import com.agricontract.inspection.application.exception.InspectorNotEligibleException;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
 import com.agricontract.inspection.application.readmodel.InspectorAssignment;
 import com.agricontract.inspection.application.usecase.ListInspectorAssignments;
@@ -164,10 +163,12 @@ class InspectorAssignmentListIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report", Integer.class)).isZero();
     }
 
-    @Test void expiredInspectorCannotQueryAssignments() {
+    @Test void expiredInspectorCanQueryOnlyOwnAssignments() {
         when(users.load(inspector)).thenReturn(new InspectorEligibility(inspector, "INSPECTOR", "VERIFIED", NOW));
-        assignment(inspector, id(), id(), NOW, null);
-        assertThatThrownBy(list::list).isInstanceOf(InspectorNotEligibleException.class);
+        assignment(otherInspector, id(), id(), NOW.plusSeconds(1), null);
+        String own = assignment(inspector, id(), id(), NOW, null);
+        assertThat(list.list()).extracting(InspectorAssignment::commissionId).containsExactly(own);
+        verifyNoInteractions(users);
     }
 
     @ParameterizedTest
