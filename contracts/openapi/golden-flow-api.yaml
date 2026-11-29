@@ -705,6 +705,10 @@ paths:
     x-service-owner: contract-service
     post:
       operationId: claimForceMajeure
+      description: >-
+        A seller may report an affected future milestone while it is still CREATED. For a single event affecting
+        multiple milestones, submit a claim per milestone for individual review. The reporting window starts when
+        the seller learns of the event.
       x-roles: [SELLER]
       x-domain-ownership-check: true
       parameters:
@@ -854,6 +858,7 @@ paths:
     x-service-owner: escrow-service
     post:
       operationId: retryMilestoneFunding
+      description: A retry that still fails for insufficient funds preserves the remaining buyer cure time.
       x-roles: [OPERATOR]
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1663,7 +1668,7 @@ components:
       properties:
         milestoneId: {type: string, format: uuid}
         milestoneIndex: {type: integer, minimum: 1}
-        status: {enum: [CREATED, IN_PROGRESS, SELLER_WEIGHED, BUYER_RECEIVED, AWAITING_SELLER_RESPONSE, CONTESTED, FORCE_MAJEURE_PENDING_REVIEW, SETTLED], description: CREATED until escrow.milestone_funded; the seller has no delivery obligation before IN_PROGRESS.}
+        status: {enum: [CREATED, IN_PROGRESS, SELLER_WEIGHED, BUYER_RECEIVED, AWAITING_SELLER_RESPONSE, CONTESTED, FORCE_MAJEURE_PENDING_REVIEW, SETTLED], description: Normally CREATED until escrow.milestone_funded. An early force majeure claim may enter review while funding is outstanding. The seller has no delivery obligation before funding is locked.}
         fundingStatus: {enum: [NOT_REQUESTED, FUNDING_PENDING, LOCKED, FUNDING_FAILED], description: NOT_REQUESTED before fundingScheduledDate; FUNDING_PENDING once milestone.funding_requested is emitted.}
         fundingScheduledDate: {type: string, format: date, description: Vietnam business day that is fundingLeadBusinessDays before expectedDeliveryDate; the request goes out on that day, or at activation when the contract becomes ACTIVE later.}
         committedQuantity: {type: number, exclusiveMinimum: 0, maximum: 1000000, description: "Committed quantity in canonical kilograms (kg); technical maximum 1,000,000 kg per milestone."}
