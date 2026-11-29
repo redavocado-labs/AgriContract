@@ -1470,18 +1470,88 @@ $defs:
           producer: {const: reputation-service}
           payload:
             type: object
-            required: [buyerId, sellerId, clearedByArbitratorId, reason, proposedByOperatorId, approvedByArbitratorId]
+            required: [buyerId, sellerId, clearReason, clearedByArbitratorId, reason, proposedByOperatorId, approvedByArbitratorId]
             additionalProperties: false
             properties:
               buyerId: {$ref: "#/$defs/uuid"}
               sellerId: {$ref: "#/$defs/uuid"}
-              clearedByArbitratorId: {$ref: "#/$defs/uuid"}
-              reason: {type: string}
-              proposedByOperatorId: {$ref: "#/$defs/uuid"}
-              approvedByArbitratorId: {$ref: "#/$defs/uuid"}
+              clearReason: {enum: [GOVERNANCE_APPROVED, EXPIRED_NO_RECURRENCE], description: "D116 (30/11/2026). GOVERNANCE_APPROVED: OPERATOR proposed, ARBITRATOR approved; the three actor ids are set. EXPIRED_NO_RECURRENCE: nothing detected for elevatedRiskReviewMonths after the last detection; the three actor ids are null."}
+              clearedByArbitratorId: {$ref: "#/$defs/nullableUuid"}
+              reason: {type: string, description: "The approved proposal's reason, or a fixed text for an expiry."}
+              proposedByOperatorId: {$ref: "#/$defs/nullableUuid"}
+              approvedByArbitratorId: {$ref: "#/$defs/nullableUuid"}
         x-publisher: reputation-service
         x-consumers: [audit-service]
         x-source: reputation-service-phase2-design.md section 8
+  reputationGovernanceActionRecorded:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: reputation.governance_action_recorded}
+          producer: {const: reputation-service}
+          payload:
+            type: object
+            required: [actionId, actionType, stage, lockEntryId, targetUserId, buyerId, sellerId, operatorId, arbitratorId, reason, note, occurredAt]
+            additionalProperties: false
+            properties:
+              actionId: {$ref: "#/$defs/uuid"}
+              actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}
+              stage: {enum: [PROPOSED, APPROVED, REJECTED]}
+              lockEntryId: {$ref: "#/$defs/nullableUuid"}
+              targetUserId: {$ref: "#/$defs/nullableUuid"}
+              buyerId: {$ref: "#/$defs/nullableUuid"}
+              sellerId: {$ref: "#/$defs/nullableUuid"}
+              operatorId: {$ref: "#/$defs/uuid"}
+              arbitratorId: {$ref: "#/$defs/nullableUuid"}
+              reason: {type: string, minLength: 1}
+              note: {type: [string, "null"], description: The ARBITRATOR's decision note; null at PROPOSED.}
+              occurredAt: {type: string, format: date-time}
+        x-publisher: reputation-service
+        x-consumers: [audit-service]
+        x-source: reputation-service-phase2-design.md sections 7 and 8; data-governance-phase2-design.md section 5.3
+        x-contract-note: >-
+          D116 (30/11/2026). One event per maker-checker step, written to the outbox in the
+          transaction of that step. UNLOCK_EARLY sets lockEntryId and targetUserId (buyerId,
+          sellerId null); CLEAR_ELEVATED_RISK sets buyerId and sellerId (lockEntryId, targetUserId
+          null). arbitratorId and note are null at PROPOSED. audit-service stores it as source_type
+          REPUTATION_GOVERNANCE_ACTION (subject USER for UNLOCK_EARLY, USER_PAIR for
+          CLEAR_ELEVATED_RISK). reputation.unlocked keeps its payload: user-service reads it with
+          an exact key set.
+  inspectionLevel2Requested:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: inspection.level2_requested}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, milestoneId, breachCaseId, org, buyerId, sellerId, issueType, contestedByRole, initiatedByActorId, requestedAt]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              milestoneId: {$ref: "#/$defs/uuid"}
+              breachCaseId: {$ref: "#/$defs/uuid"}
+              org: {type: string, minLength: 1, description: "level2InspectorOrg from the signed terms, never typed at dispute time (D115)."}
+              buyerId: {$ref: "#/$defs/uuid"}
+              sellerId: {$ref: "#/$defs/uuid"}
+              issueType: {enum: [QUANTITY, QUALITY]}
+              contestedByRole: {enum: [BUYER, SELLER]}
+              initiatedByActorId: {$ref: "#/$defs/uuid"}
+              requestedAt: {type: string, format: date-time}
+        x-publisher: contract-service
+        x-consumers: [inspection-service]
+        x-source: inspection-phase2-design.md section 3.4; milestone-escrow-phase2-design.md section 6.4 (D114)
+        x-contract-note: >-
+          D114 (30/11/2026). Command event via outbox, published when the party at fault contests a
+          Level 1.5 decision with tier LEVEL_2 (contestBreachDecision). Routed to the same
+          inspection-service queue as inspection.level1_5_requested. inspection-service looks up org
+          in its ACTIVE allowlist (D115) for the request email, creates the commission (REQUESTED),
+          publishes inspection.level2_commissioned and notification.level2_commission_requested in
+          one transaction. A second command for a milestone that already has an open commission is a
+          no-op; eventId is the dedup key. An org missing from the allowlist is logged at ERROR and
+          dead-lettered (contract-service validated it at sign).
   inspectionLevel15Requested:
     allOf:
       - $ref: "./event-envelope.yaml"
@@ -1653,5 +1723,7 @@ oneOf:
   - $ref: "#/$defs/bankSuspiciousReportCreated"
   - $ref: "#/$defs/analyticsStructuringPatternDetected"
   - $ref: "#/$defs/reputationElevatedRiskCleared"
+  - $ref: "#/$defs/reputationGovernanceActionRecorded"
+  - $ref: "#/$defs/inspectionLevel2Requested"
   - $ref: "#/$defs/inspectionLevel2Commissioned"
   - $ref: "#/$defs/fileEmailNotice"
