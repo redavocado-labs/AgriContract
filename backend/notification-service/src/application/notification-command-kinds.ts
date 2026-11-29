@@ -40,6 +40,28 @@ export const COMMAND_KINDS = {
     notificationType: 'OFFER_WITHDRAWN',
     templateVersion: 'offer-withdrawn/v1',
   },
+  // terminationType MUTUAL_TERMINATION (milestone-escrow §6.5, D105): both
+  // parties agreed to end the contract; nobody is at fault.
+  mutualTermination: {
+    eventType: 'notification.contract_terminated_requested',
+    notificationType: 'CONTRACT_MUTUAL_TERMINATION',
+    templateVersion: 'contract-mutual-termination/v1',
+  },
+  // terminationType TERMINATION_FOR_BREACH (milestone-escrow §6.3, D105): the
+  // party at fault is finalBreachingRole, never requestedBy.
+  terminationForBreach: {
+    eventType: 'notification.contract_terminated_requested',
+    notificationType: 'CONTRACT_TERMINATED_FOR_BREACH',
+    templateVersion: 'contract-terminated-for-breach/v1',
+  },
+  // notification.mutual_termination_proposed_requested (milestone-escrow
+  // §6.5, D105): one party proposed to end the contract by mutual agreement;
+  // the other party is told until when they can confirm.
+  mutualTerminationProposed: {
+    eventType: 'notification.mutual_termination_proposed_requested',
+    notificationType: 'MUTUAL_TERMINATION_PROPOSED',
+    templateVersion: 'mutual-termination-proposed/v1',
+  },
   // One email per decision, VERIFIED or REJECTED: the template tells them
   // apart, and a user decided twice gets two commands, two eventIds.
   userKycResult: {

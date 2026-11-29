@@ -22,6 +22,7 @@ export const TOPOLOGY = [
       'notification.milestone_status_requested',
       'notification.breach_notice_requested',
       'notification.remedy_finalized_requested',
+      'notification.mutual_termination_proposed_requested',
     ],
   },
   {
@@ -184,6 +185,13 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * escrow refused a whole remedy decision (milestone-escrow design §6.8). Same
  * exchange, same row, same DLX as the leg alert; should escrow-service declare
  * them ahead (#609), the same byte-for-byte rule holds.
+ *
+ * `notification.mutual_termination_proposed_requested` (D105,
+ * milestone-escrow §6.5) tells the other party one party proposed to end the
+ * contract by mutual agreement, and until when they can confirm. Same
+ * exchange, same row, same DLX as the other contract-service commands; should
+ * contract-service declare it ahead (ConsumerQueuesDeclaredAhead, D96), it
+ * must copy these names and options byte for byte.
  */
 export const COMMAND_ROUTING_KEYS = [
   'notification.contract_anchor_requested',
@@ -208,6 +216,7 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.escrow_leg_alert_requested',
   'notification.escrow_remedy_leg_alert_requested',
   'notification.escrow_remedy_rejected_requested',
+  'notification.mutual_termination_proposed_requested',
 ] as const;
 
 export type CommandRoutingKey = (typeof COMMAND_ROUTING_KEYS)[number];

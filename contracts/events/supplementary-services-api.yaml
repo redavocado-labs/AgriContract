@@ -37,7 +37,12 @@ paths:
         refused: a manual pin gets 409 PLOT_LABEL_EXISTS; in a KML import that placemark
         is listed as rejected with reason PLOT_LABEL_EXISTS and the other placemarks are
         still registered (400 NO_PLACEMARK_IMPORTED when none could be). Another seller's
-        plot with the same label is unrelated. To change a plot, use updatePlot.
+        plot with the same label is unrelated. To change a plot, use updatePlot. A deleted
+        plot (deletePlot) no longer holds its label.
+        D113 (29/11/2026): Idempotency-Key is stored with the first answer; a repeat with the
+        same key and the same body returns that answer again (same status and body), never a
+        PLOT_LABEL_EXISTS for the plot the first request created. The same key with another
+        body is 409 IDEMPOTENCY_KEY_REUSED.
       x-owner: product-service
       x-auth: SELLER
       parameters:
@@ -45,7 +50,7 @@ paths:
       responses:
         "201": { description: Plot registry entry created (geo-risk PENDING) }
         "400": { description: "Validation failure, or NO_PLACEMARK_IMPORTED: no placemark of the KML could be registered (reasons per placemark, PLOT_LABEL_EXISTS among them)" }
-        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111)" }
+        "409": { description: "PLOT_LABEL_EXISTS (manual pin): the caller already has a plot with this household label; use updatePlot (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another body (D113)" }
         "403": { description: Role/ownership denied }
         "503": { description: Dependency (user eligibility) unavailable }
     get:
@@ -56,7 +61,7 @@ paths:
         registry). Returns only entries whose sellerId is the caller; there is no parameter to read
         another seller's plots. The geometry itself is not returned (a list for picking plots does not
         need it); geoVerificationStatus tells the client which plots can back a listing (not PENDING).
-        Newest import first.
+        Newest import first. Deleted plots (deletePlot, D113) are not returned.
       x-owner: product-service
       x-auth: SELLER
       parameters:
@@ -87,6 +92,21 @@ paths:
         NEEDS_EVIDENCE) the shape and province cannot change: 409 PLOT_UNDER_REVIEW; the
         seller waits for the Operator's decision or sends the evidence asked for. Another
         seller's plot answers 404, so its existence is not revealed.
+        D113 (29/11/2026):
+        - The household label is never changed here. A KML placemark name, or a label in the
+          JSON pin, that differs from the plot's label is 400 VALIDATION_ERROR (a file of
+          another household picked by mistake). To fix a mistyped label, delete the plot and
+          register it again.
+        - POLYGON to POINT and POINT to POLYGON are both allowed; every check runs again.
+        - The shape is unchanged when the geometry hash is equal (canonical WKT, 6 decimals,
+          independent of ring start and orientation) and, for a POINT, the declared area is
+          equal too (D109 circle). Unchanged shape with another declaredProvince: only the
+          province cross-check runs again; geo-risk and overlap results stay. Nothing changed:
+          200 with the plot as it is, nothing written.
+        - A geo-risk result computed for the previous shape is discarded when it arrives.
+        - Idempotency-Key as in registerPlot: a repeat returns the first answer; the same key
+          with another body is 409 IDEMPOTENCY_KEY_REUSED.
+        A deleted plot answers 404.
       x-owner: product-service
       x-auth: SELLER
       parameters:
@@ -99,10 +119,34 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlotRegistryItem' }
-        "400": { description: "Validation failure, a KML with more or fewer than one placemark, or an invalid geometry" }
+        "400": { description: "Validation failure, a KML with more or fewer than one placemark, a placemark name or pin label other than the plot's household label (D113), or an invalid geometry" }
         "403": { description: Caller is not a SELLER }
-        "404": { description: "PLOT_NOT_FOUND: no plot with this id belongs to the caller" }
-        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111)" }
+        "404": { description: "PLOT_NOT_FOUND: no plot with this id belongs to the caller, or it was deleted" }
+        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D111). IDEMPOTENCY_KEY_REUSED: this key was used with another body (D113)" }
+    delete:
+      operationId: deletePlot
+      summary: SELLER deletes one of their plots (D113)
+      description: >-
+        Source product-service design §2.3c (D113, 29/11/2026). Soft delete: the plot leaves
+        "My plots" (listMyPlots), is no longer compared with other sellers' plots (UC12
+        overlap), can no longer back a new listing, and frees its household label. Listings and
+        contracts already created keep their own copy (§2.4). Its history stays: reviews,
+        province and geo-risk checks, uploaded files. Main case: the land changed hands (lease
+        ended, sold), so the next holder's plot does not raise an overlap review against it.
+        While the plot has an open UC12 review (OPEN or NEEDS_EVIDENCE): 409
+        PLOT_UNDER_REVIEW, so a review cannot be escaped by deleting. Registering the same
+        shape again starts every check again (geo-risk and overlap give the same findings).
+        Another seller's plot, an unknown id or an already deleted plot answers 404; a repeat
+        of a successful delete is therefore 404, which the client treats as done.
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted }
+        "403": { description: Caller is not a SELLER }
+        "404": { description: "PLOT_NOT_FOUND: no plot with this id belongs to the caller, or it is already deleted" }
+        "409": { description: "PLOT_UNDER_REVIEW: the plot has an open UC12 review (D113)" }
   /api/v1/inspector/assignments:
     get:
       operationId: listMyInspectionAssignments
@@ -910,7 +954,7 @@ components:
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED], description: UC10; CADASTRAL_BACKED once an extract passed the scan. }
         cadastralExtractStatus: { type: ['string', 'null'], enum: [PENDING_SCAN, ACCEPTED, REJECTED, null], description: "UC10, status of the latest extract upload; null when none. REJECTED shows MSG23." }
         fieldPhotoVerifiedAt: { type: ['string', 'null'], format: date-time, description: "UC11, when an in-plot field photo passed the scan; null when none." }
-        review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review of the plot; null when it never had one." }
+        review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review opened on the plot's current shape (D113: a review keeps the geometry hash it was opened on, which cannot change while it is open); null when the current shape never had one. After a shape change the earlier decision is no longer shown here; it stays in the review history." }
         provinceMismatch: { type: boolean, description: "Province cross-check (design 2.2.2, D107): true when the plot's coordinates touch no part of declaredProvince. False also when no boundary data could answer. A warning for the seller, never a block." }
     PlotReviewStatus: { enum: [OPEN, NEEDS_EVIDENCE, ACCEPTED, RISK_CONFIRMED] }
     InspectorAssignment:
@@ -1034,7 +1078,7 @@ components:
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
         geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
         fieldPhotoVerified: { type: boolean }
-        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when the plot never had a review." }
+        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "Of the latest review opened on the shape this listing copied (D113: same geometry hash), so a decision is never shown next to a shape the Operator did not see. UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when that shape never had a review." }
     PlotRegistryPage:
       type: object
       additionalProperties: false

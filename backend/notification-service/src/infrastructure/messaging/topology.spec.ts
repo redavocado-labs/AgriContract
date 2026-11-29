@@ -44,6 +44,7 @@ const EXPECTED_QUEUES = [
   'notification-svc.notification.milestone_status_requested',
   'notification-svc.notification.breach_notice_requested',
   'notification-svc.notification.remedy_finalized_requested',
+  'notification-svc.notification.mutual_termination_proposed_requested',
   'notification-svc.category.approved',
   'notification-svc.category.rejected',
   'notification-svc.notification.user_kyc_result_requested',
@@ -89,7 +90,7 @@ const dlxOf = (queue: string): string => {
 };
 
 describe('topology (must match the Java RabbitMQConfig)', () => {
-  it('names the 24 queues and 24 DLQs', () => {
+  it('names the 25 queues and 25 DLQs', () => {
     expect(queueNames()).toEqual(EXPECTED_QUEUES);
     expect(dlqNames()).toEqual(EXPECTED_QUEUES.map((q) => `${q}.dlq`));
   });
@@ -124,11 +125,11 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     ]);
   });
 
-  it('declares 48 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
+  it('declares 50 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
     const { channel, queues } = recordingChannel();
     await declareTopology(channel);
 
-    expect(queues).toHaveLength(48);
+    expect(queues).toHaveLength(50);
 
     for (const q of EXPECTED_QUEUES) {
       // toEqual on the whole options object also fails on any extra option
@@ -158,7 +159,18 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     const { channel, bindings } = recordingChannel();
     await declareTopology(channel);
 
-    expect(bindings).toHaveLength(48);
+    expect(bindings).toHaveLength(50);
+    // contract-service's mutual termination proposal (D105), on its exchange.
+    expect(bindings).toContainEqual([
+      'notification-svc.notification.mutual_termination_proposed_requested',
+      'agricontract.contracts',
+      'notification.mutual_termination_proposed_requested',
+    ]);
+    expect(bindings).toContainEqual([
+      'notification-svc.notification.mutual_termination_proposed_requested.dlq',
+      'notification-svc.contracts.dlx',
+      'notification.mutual_termination_proposed_requested',
+    ]);
     // audit-service's settlement anchor (hash-chain §4.3), on its own exchange.
     expect(bindings).toContainEqual([
       'notification-svc.notification.milestone_anchor_requested',

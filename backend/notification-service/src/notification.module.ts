@@ -37,6 +37,7 @@ import {
   NotifyVerifierKeyAnchorUseCase,
   NotifyUserKycResultUseCase,
   NotifyUserLockChangedUseCase,
+  NotifyMutualTerminationProposedUseCase,
 } from './application/use-cases';
 import {
   NodemailerEmailAdapter,
@@ -121,6 +122,7 @@ const USE_CASES = {
     useCaseOf(NotifySecurityLockChangedUseCase),
     useCaseOf(NotifyReconciliationMismatchUseCase),
     useCaseOf(NotifyVerifierKeyAnchorUseCase),
+    useCaseOf(NotifyMutualTerminationProposedUseCase),
     {
       provide: DOCUMENT_FILES,
       inject: [ConfigService],
@@ -228,6 +230,7 @@ const USE_CASES = {
         NotifySecurityLockChangedUseCase,
         NotifyReconciliationMismatchUseCase,
         NotifyVerifierKeyAnchorUseCase,
+        NotifyMutualTerminationProposedUseCase,
       ],
       useFactory: (
         contractAnchor: NotifyContractAnchorUseCase,
@@ -252,6 +255,7 @@ const USE_CASES = {
         securityLockChanged: NotifySecurityLockChangedUseCase,
         reconciliationMismatch: NotifyReconciliationMismatchUseCase,
         verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase,
+        mutualTerminationProposed: NotifyMutualTerminationProposedUseCase,
       ) =>
         commandRoutes({
           contractAnchor,
@@ -276,6 +280,7 @@ const USE_CASES = {
           securityLockChanged,
           reconciliationMismatch,
           verifierKeyAnchor,
+          mutualTerminationProposed,
         }),
     },
     {

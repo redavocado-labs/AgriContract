@@ -8,6 +8,9 @@ import {
   anchorEnvelope,
   anchorPayload,
   cancelBody,
+  proposalBody,
+  proposalCommand,
+  proposalPayload,
   cancelCommand,
   cancelEnvelope,
   cancelPayload,
@@ -80,6 +83,7 @@ import {
 } from '../../../test/support/commands';
 import {
   parseActivationCancelRequested,
+  parseMutualTerminationProposedRequested,
   CONTRACT_ACTIVATION_FAILED_FIELDS,
   parseContractActivationFailedRequested,
   CONTRACT_TERMINATED_FIELDS,
@@ -343,6 +347,69 @@ describe('parseActivationCancelRequested', () => {
   it('rejects the anchor command, whose eventType is not this queue’s', () => {
     expect(
       message(() => parseActivationCancelRequested(anchorBody())),
+    ).toContain("is not this queue's command");
+  });
+});
+
+describe('parseMutualTerminationProposedRequested', () => {
+  const parseProposal = (payload: Record<string, unknown> = {}) =>
+    parseMutualTerminationProposedRequested(
+      proposalBody({ payload: proposalPayload(payload) }),
+    );
+
+  it('reads the envelope eventId and every payload field', () => {
+    expect(parseProposal()).toEqual(proposalCommand());
+  });
+
+  it.each([
+    ['a seller proposal', { proposedBy: 'SELLER' }],
+    ['proposal 2', { proposalNumber: 2 }],
+    ['proposal 3', { proposalNumber: 3 }],
+  ])('reads %s', (_case, patch) => {
+    expect(parseProposal(patch)).toMatchObject(patch);
+  });
+
+  it.each([
+    ['proposedBy', 'OPERATOR', 'must be one of BUYER, SELLER'],
+    ['proposedBy', null, 'must be one of BUYER, SELLER'],
+    ['proposedAt', '2026-12-01', 'RFC 3339'],
+    ['expiresAt', 'tomorrow', 'RFC 3339'],
+    ['proposalNumber', 0, 'field "proposalNumber" must be 1 to 3'],
+    ['proposalNumber', 4, 'field "proposalNumber" must be 1 to 3'],
+    ['proposalNumber', 1.5, 'field "proposalNumber" must be an integer'],
+    ['proposalNumber', '1', 'field "proposalNumber" must be an integer'],
+    ['proposalNumber', null, 'field "proposalNumber" must be an integer'],
+    ['contractId', 'contract-1', 'must be a UUID'],
+    ['note', 'x', 'unknown payload property "note"'],
+  ])(
+    'rejects %s = %p, naming the field and not the value',
+    (field, value, reason) => {
+      const text = message(() => parseProposal({ [field]: value }));
+
+      expect(text).toContain(
+        'Malformed notification.mutual_termination_proposed_requested',
+      );
+      expect(text).toContain(reason);
+      if (typeof value === 'string' && field !== 'note') {
+        expect(text).not.toContain(`"${value}"`);
+      }
+    },
+  );
+
+  it('rejects a missing expiresAt', () => {
+    const payload = proposalPayload();
+    delete payload.expiresAt;
+
+    expect(
+      message(() =>
+        parseMutualTerminationProposedRequested(proposalBody({ payload })),
+      ),
+    ).toContain('expiresAt');
+  });
+
+  it('rejects the activation-cancel command, whose eventType is not this queue’s', () => {
+    expect(
+      message(() => parseMutualTerminationProposedRequested(cancelBody())),
     ).toContain("is not this queue's command");
   });
 });
