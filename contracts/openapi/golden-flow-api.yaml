@@ -855,10 +855,13 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
   /api/v1/contracts/{contractId}/milestones/{milestoneId}/funding/retry:
-    x-service-owner: escrow-service
+    x-service-owner: contract-service
     post:
       operationId: retryMilestoneFunding
-      description: A retry that still fails for insufficient funds preserves the remaining buyer cure time.
+      description: >-
+        For a failed milestone funding lock on an active contract. Contract-service marks funding pending and
+        publishes contract.milestone_funding_retry_requested for escrow. An in-flight retry cannot be adjudicated as
+        funding failure. If insufficient funds are reported again, the original buyer cure deadline still applies.
       x-roles: [OPERATOR]
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
