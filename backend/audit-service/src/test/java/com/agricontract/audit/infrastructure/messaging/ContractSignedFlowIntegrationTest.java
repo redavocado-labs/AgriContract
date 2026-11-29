@@ -8,6 +8,8 @@ import com.agricontract.audit.infrastructure.contract.FrozenSchemas;
 import com.agricontract.audit.infrastructure.web.AuditExceptionHandler;
 import com.agricontract.audit.infrastructure.web.AuditHashController;
 import com.agricontract.audit.infrastructure.web.GatewayIdentityFilter;
+import com.agricontract.audit.infrastructure.web.InternalAuditRecordsController;
+import com.agricontract.audit.infrastructure.web.InternalSecretFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
@@ -92,6 +94,7 @@ class ContractSignedFlowIntegrationTest {
         registry.add("audit.verify.software-buyer-emails", () -> "buyer1@example.com,buyer2@example.com");
         registry.add("gateway.internal-secret", () -> "test-only-gateway-secret");
         registry.add("audit.external-verifier.api-key", () -> "test-only-verifier-key");
+        registry.add("service.internal-secret", () -> "test-only-service-secret");
     }
 
     @Autowired RabbitTemplate rabbit;
@@ -100,6 +103,8 @@ class ContractSignedFlowIntegrationTest {
     @Autowired IngestAuditEventUseCase ingest;
     @Autowired AuditHashController hashController;
     @Autowired GatewayIdentityFilter gatewayIdentityFilter;
+    @Autowired InternalAuditRecordsController internalAuditRecordsController;
+    @Autowired InternalSecretFilter internalSecretFilter;
     @Autowired JdbcTemplate jdbc;
     @Autowired com.agricontract.audit.application.usecase.ReadAuditTrailUseCase trails;
 
@@ -183,6 +188,54 @@ class ContractSignedFlowIntegrationTest {
         mvc.perform(get(path).param("contractId", UUID.randomUUID().toString())
                         .header("X-Api-Key", "test-only-verifier-key"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("AUDIT_TRAIL_NOT_FOUND"));
+    }
+
+    @Test
+    void internalRecordsRequireServiceSecretAndProjectOnlyTheMatchingRecords() throws Exception {
+        String contractId = UUID.randomUUID().toString();
+        String milestoneId = UUID.randomUUID().toString();
+        String decisionId = UUID.randomUUID().toString();
+        ingestTestRecord(contractId, "CONTRACT_SIGNED", "contract.signed", Map.of("contractId", contractId));
+        String settlement = ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.settled",
+                Map.of("contractId", contractId, "milestoneId", milestoneId, "lockedAmount", "150.00",
+                        "actualAmount", "100.00"));
+        String penalty = ingestTestRecord(contractId, "MILESTONE_EVENT", "milestone.cancelled_with_penalty",
+                Map.of("contractId", contractId, "milestoneId", milestoneId, "remedyDecisionId", decisionId,
+                        "penaltyAmount", "25.00"));
+        ingestTestRecord(UUID.randomUUID().toString(), "MILESTONE_EVENT", "milestone.seller_weighed",
+                Map.of("milestoneId", milestoneId));
+
+        var mvc = MockMvcBuilders.standaloneSetup(internalAuditRecordsController)
+                .setControllerAdvice(new AuditExceptionHandler()).addFilters(gatewayIdentityFilter, internalSecretFilter)
+                .build();
+        String path = "/internal/v1/audit/records";
+        mvc.perform(get(path).param("contractId", contractId).header("X-Gateway-Secret", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mvc.perform(get(path).param("contractId", contractId).header("X-Internal-Secret", "test-only-gateway-secret"))
+                .andExpect(status().isUnauthorized());
+
+        var response = mvc.perform(get(path).param("contractId", contractId).param("sourceType", "MILESTONE_EVENT")
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].sourceEventId").value(settlement))
+                .andExpect(jsonPath("$[0].content.settledAmount").value("100.00"))
+                .andExpect(jsonPath("$[0].content.releaseLegs[0].amount").value("100.00"))
+                .andExpect(jsonPath("$[0].content.refundLegs[0].amount").value("50.00"))
+                .andExpect(jsonPath("$[1].sourceEventId").value(penalty))
+                .andExpect(jsonPath("$[1].content.seizedAmount").value("25.00"))
+                .andExpect(jsonPath("$[1].content.releaseLegs[0].remedyDecisionId").value(decisionId))
+                .andReturn().getResponse();
+        JsonNode records = JSON.readTree(response.getContentAsString());
+        FrozenSchemas.assertApiSchema("AuditRecordList", records);
+        Instant firstCreated = Instant.parse(records.get(0).path("createdAt").asText());
+        String from = firstCreated.minusSeconds(1).toString();
+        mvc.perform(get(path).param("contractId", contractId).param("sourceType", "MILESTONE_EVENT")
+                        .param("from", from).param("to", firstCreated.toString())
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(path).param("contractId", contractId).param("from", from)
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isBadRequest());
     }
 
     private String ingestTestRecord(String contractId, String sourceType, String eventType, Map<String, Object> content) {

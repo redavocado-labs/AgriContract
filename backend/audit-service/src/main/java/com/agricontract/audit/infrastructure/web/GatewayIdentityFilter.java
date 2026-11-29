@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 public class GatewayIdentityFilter extends OncePerRequestFilter {
 
     public static final String VIEWER = "auditViewer";
+    private static final PathPattern API = PathPatternParser.defaultInstance.parse("/api/**");
     private static final PathPattern EXTERNAL_VERIFIER = PathPatternParser.defaultInstance.parse(AuditHashController.PATH);
     private static final Set<String> ROLES = Set.of("BUYER", "SELLER", "INSPECTOR", "OPERATOR", "ARBITRATOR", "ADMIN");
     private static final Pattern UUID_TEXT =
@@ -62,7 +63,7 @@ public class GatewayIdentityFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         var path = RequestPath.parse(request.getRequestURI(), request.getContextPath()).pathWithinApplication();
-        return !path.value().startsWith("/api/") || EXTERNAL_VERIFIER.matches(path);
+        return !API.matches(path) || EXTERNAL_VERIFIER.matches(path);
     }
 
     @Override
@@ -80,13 +81,18 @@ public class GatewayIdentityFilter extends OncePerRequestFilter {
                 return;
             }
         }
+        reject(request, response, json, "Missing or invalid gateway identity");
+    }
+
+    static void reject(HttpServletRequest request, HttpServletResponse response, ObjectMapper json, String message)
+            throws IOException {
         String correlation = request.getHeader("X-Correlation-Id");
         HttpStatus status = HttpStatus.UNAUTHORIZED;
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         json.writeValue(response.getOutputStream(), new ErrorEnvelope(Instant.now(), status.value(),
-                status.getReasonPhrase(), "UNAUTHORIZED", "Missing or invalid gateway identity",
-                request.getRequestURI(), StringUtils.hasText(correlation) ? correlation : UUID.randomUUID().toString()));
+                status.getReasonPhrase(), "UNAUTHORIZED", message, request.getRequestURI(),
+                StringUtils.hasText(correlation) ? correlation : UUID.randomUUID().toString()));
     }
 
     static String single(HttpServletRequest request, String name) {
