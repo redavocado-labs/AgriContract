@@ -1,6 +1,7 @@
 /**
- * Issue #271 against a real MySQL: the design §3.5 query (band and window edges, JSON_ARRAYAGG), the UNIQUE key
- * of aml_reported_pattern under concurrent scans, and the event landing in event_outbox in the same transaction.
+ * Issue #271 against a real MySQL: the design §3.5 query (band and window edges, JSON_ARRAYAGG), the primary key
+ * of aml_reported_contract under concurrent scans and a shrinking window (D106), and the event landing in
+ * event_outbox in the same transaction.
  * Runs only when ANALYTICS_TEST_MYSQL_URL is set, e.g. with the docker-compose MySQL:
  *   ANALYTICS_TEST_MYSQL_URL=mysql://root:password@localhost:3318/mysql npm test
  */
@@ -44,7 +45,7 @@ const SCAN_AT = new Date('2026-11-29T01:00:00.000Z');
     await testDb?.drop();
   });
   beforeEach(async () => {
-    for (const t of ['dim_contract', 'fact_contract_settlement', 'aml_reported_pattern', 'event_outbox']) {
+    for (const t of ['dim_contract', 'fact_contract_settlement', 'aml_reported_pattern', 'aml_reported_contract', 'event_outbox']) {
       await pool.query(`DELETE FROM ${t}`);
     }
   });
@@ -105,6 +106,23 @@ const SCAN_AT = new Date('2026-11-29T01:00:00.000Z');
     await Promise.all([scan.run(SCAN_AT), scan.run(SCAN_AT)]);
     await scan.run(SCAN_AT);
 
+    assert.equal((await outbox()).length, 1);
+    const [patterns] = await pool.query(`SELECT COUNT(*) AS c FROM aml_reported_pattern`);
+    assert.equal(Number((patterns as Array<{ c: number }>)[0]?.c), 1);
+    const [contracts] = await pool.query(`SELECT COUNT(*) AS c FROM aml_reported_contract`);
+    assert.equal(Number((contracts as Array<{ c: number }>)[0]?.c), 5);
+  });
+
+  it('D106: a cluster that only lost its oldest contract to the window publishes nothing', async () => {
+    const p = pair();
+    const at = (monthDay: string) => new Date(`2026-${monthDay}T03:00:00.000Z`);
+    for (const d of ['09-01', '09-15', '10-01', '10-15', '11-01', '11-15']) await settle(p, '490000000.00', at(d));
+
+    assert.equal((await scan.run(at('11-20'))).published, 1);
+    const shrunk = await scan.run(at('12-01'));
+
+    assert.equal(shrunk.clusters, 1);
+    assert.equal(shrunk.published, 0);
     assert.equal((await outbox()).length, 1);
     const [patterns] = await pool.query(`SELECT COUNT(*) AS c FROM aml_reported_pattern`);
     assert.equal(Number((patterns as Array<{ c: number }>)[0]?.c), 1);

@@ -123,10 +123,12 @@ Bad `year`/`month` is 400 `VALIDATION_ERROR`; before MySQL is reachable the repo
 `AmlScanJob` (`infrastructure/amlScanJob.ts`) runs the `ScanAmlPatterns` use case at start-up and then every
 `AML_SCAN_INTERVAL_MS` (24 h); `AML_SCAN_ENABLED=false` turns it off. One run is one transaction: the design query
 (`infrastructure/persistence/mysqlAmlPatterns.ts`, `dim_contract` JOIN `fact_contract_settlement`) finds buyer-seller
-pairs with at least 5 contracts of [475 000 000, 500 000 000) VND settled in [scan - 90 days, scan). Each pair's
-pattern is the pair plus its exact set of contract ids; `aml_reported_pattern` keeps the ones already reported under
-a unique key, so a re-scan of the same window (or two instances at once) publishes nothing, and a cluster that gained
-a contract is reported again with the whole cluster. A new pattern writes `analytics.structuring_pattern_detected` to
+pairs with at least 5 contracts of [475 000 000, 500 000 000) VND settled in [scan - 90 days, scan). A pair's
+cluster is reported only when it holds a contract that no earlier report of the pair had (D106):
+`aml_reported_contract` keeps every reported contract per pair, `aml_reported_pattern` one row per report. The
+window slides every day, so a cluster that only lost its oldest contracts publishes nothing; a re-scan of the same
+window (or two instances at once) publishes nothing; a new near-threshold contract publishes once with the whole
+current cluster. A new pattern writes `analytics.structuring_pattern_detected` to
 `event_outbox` in the same transaction; the outbox poller publishes it to the `agricontract.analytics` exchange
 (every `OUTBOX_POLL_INTERVAL_MS`, 1 s) after commit. Analytics only detects and signals: reputation-service and
 bank-service act on it. Their queues (`reputation-svc.` / `bank-svc.analytics.structuring_pattern_detected`) are
