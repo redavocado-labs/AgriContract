@@ -6,6 +6,7 @@ import com.agricontract.bank.application.usecase.QueryLedgerEntriesUseCaseImpl;
 import com.agricontract.bank.domain.model.EntryType;
 import com.agricontract.bank.domain.model.FundType;
 import com.agricontract.bank.domain.model.LedgerEntry;
+import com.agricontract.bank.domain.model.NegativeLedgerPool;
 import com.agricontract.bank.domain.model.Money;
 import com.agricontract.bank.domain.repository.LedgerEntryFilter;
 import com.agricontract.bank.domain.repository.LedgerEntryRepository;
@@ -51,6 +52,9 @@ class LedgerReadControllerTest {
             public void append(LedgerEntry entry) { throw new UnsupportedOperationException(); }
             public Optional<LedgerEntry> findBySourceEventId(String id) { throw new UnsupportedOperationException(); }
             public Optional<LedgerEntry> findByRemedyLegId(String id) { throw new UnsupportedOperationException(); }
+            public List<NegativeLedgerPool> findNegativePools() {
+                throw new UnsupportedOperationException();
+            }
             public List<LedgerEntry> search(LedgerEntryFilter filter) {
                 filters.add(filter);
                 return stored;
