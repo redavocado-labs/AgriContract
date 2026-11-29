@@ -62,7 +62,16 @@ export function ContractsLayout({
             label: "Tranh chấp chờ duyệt",
             icon: "gavel",
             href: "/disputes",
-            active: pathname.startsWith("/disputes"),
+            active:
+              pathname === "/disputes" ||
+              (pathname.startsWith("/disputes/") &&
+                !pathname.startsWith("/disputes/reputation-actions")),
+          },
+          {
+            label: "Đề xuất gỡ uy tín",
+            icon: "verified_user",
+            href: "/disputes/reputation-actions",
+            active: pathname.startsWith("/disputes/reputation-actions"),
           },
         ]
       : []),
@@ -82,6 +91,16 @@ export function ContractsLayout({
           icon: "verified_user",
           href: "/operations/kyc",
           active: pathname.startsWith("/operations/kyc"),
+        }, {
+          label: "Giám định cấp 2",
+          icon: "science",
+          href: "/operations/level2",
+          active: pathname.startsWith("/operations/level2"),
+        }, {
+          label: "Quản lý uy tín",
+          icon: "shield_person",
+          href: "/operations/reputation",
+          active: pathname.startsWith("/operations/reputation"),
         }, {
           label: "Gửi lại lệnh tiền",
           icon: "restart_alt",
@@ -105,6 +124,11 @@ export function ContractsLayout({
           icon: "monitoring",
           href: "/admin/analytics",
           active: pathname.startsWith("/admin/analytics"),
+        }, {
+          label: "Tổ chức giám định cấp 2",
+          icon: "biotech",
+          href: "/admin/level2-organisations",
+          active: pathname.startsWith("/admin/level2-organisations"),
         }]
       : []),
     { label: "Hồ sơ doanh nghiệp", icon: "domain", href: "/account" },

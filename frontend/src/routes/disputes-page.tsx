@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
 import { contractError } from "@/features/contracts/types/presentation"
 import { ResolutionReview } from "@/features/arbitration/components/resolution-review"
@@ -98,6 +98,14 @@ export function DisputesPage() {
   return (
     <ContractsLayout
       title="Tranh chấp chờ duyệt"
+      aside={
+        <Link
+          to="/disputes/reputation-actions"
+          className="text-sm font-medium text-primary underline"
+        >
+          Đề xuất gỡ uy tín
+        </Link>
+      }
       crumbs={
         breachCaseId
           ? [

@@ -21,6 +21,12 @@ const PlotReviewsPage = lazy(() =>
 const OperatorKycPage = lazy(() =>
   import("@/routes/operator-kyc-page").then((module) => ({ default: module.OperatorKycPage }))
 )
+const OperatorLevel2Page = lazy(() =>
+  import("@/routes/operator-level2-page").then((module) => ({ default: module.OperatorLevel2Page }))
+)
+const OperatorReputationPage = lazy(() =>
+  import("@/routes/operator-reputation-page").then((module) => ({ default: module.OperatorReputationPage }))
+)
 const SellerPlotsPage = lazy(() =>
   import("@/routes/seller-plots-page").then((module) => ({ default: module.SellerPlotsPage }))
 )
@@ -70,11 +76,17 @@ const MilestonePage = lazy(() =>
 const DisputesPage = lazy(() =>
   import("@/routes/disputes-page").then((module) => ({ default: module.DisputesPage }))
 )
+const ArbitratorReputationPage = lazy(() =>
+  import("@/routes/arbitrator-reputation-page").then((module) => ({ default: module.ArbitratorReputationPage }))
+)
 const AdminAuditPage = lazy(() =>
   import("@/routes/admin-audit-page").then((module) => ({ default: module.AdminAuditPage }))
 )
 const AdminAnalyticsPage = lazy(() =>
   import("@/routes/admin-analytics-page").then((module) => ({ default: module.AdminAnalyticsPage }))
+)
+const AdminLevel2OrganisationsPage = lazy(() =>
+  import("@/routes/admin-level2-organisations-page").then((module) => ({ default: module.AdminLevel2OrganisationsPage }))
 )
 
 const ComponentShowcase = import.meta.env.DEV
@@ -119,6 +131,8 @@ function RouteContent() {
             </Route>
             <Route element={<RequireRole roles={["OPERATOR"]} />}>
               <Route path="/operations/kyc" element={<OperatorKycPage />} />
+              <Route path="/operations/level2" element={<OperatorLevel2Page />} />
+              <Route path="/operations/reputation" element={<OperatorReputationPage />} />
               <Route path="/operations/remedy" element={<RemedyRetryPage />} />
               <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
               <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />
@@ -126,9 +140,11 @@ function RouteContent() {
             <Route element={<RequireRole roles={["ADMIN"]} />}>
               <Route path="/admin/audit" element={<AdminAuditPage />} />
               <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
+              <Route path="/admin/level2-organisations" element={<AdminLevel2OrganisationsPage />} />
             </Route>
             <Route element={<RequireRole roles={["ARBITRATOR"]} />}>
               <Route path="/disputes" element={<DisputesPage />} />
+              <Route path="/disputes/reputation-actions" element={<ArbitratorReputationPage />} />
               <Route
                 path="/disputes/:breachCaseId"
                 element={<DisputesPage />}
