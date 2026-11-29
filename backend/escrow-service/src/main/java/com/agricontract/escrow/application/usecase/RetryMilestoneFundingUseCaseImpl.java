@@ -1,5 +1,7 @@
 package com.agricontract.escrow.application.usecase;
 
+import com.agricontract.escrow.application.dto.MilestoneFundingRetryCommand;
+import com.agricontract.escrow.domain.exception.InvalidDepositLegException;
 import com.agricontract.escrow.application.port.MilestoneLockCommandPublisher;
 import com.agricontract.escrow.domain.model.EscrowMilestone;
 import com.agricontract.escrow.domain.repository.EscrowMilestoneRepository;
@@ -27,6 +29,18 @@ public class RetryMilestoneFundingUseCaseImpl implements RetryMilestoneFundingUs
     private final EscrowMilestoneRepository milestones;
     private final MilestoneLockCommandPublisher lockCommands;
     private final Clock clock;
+
+    @Override
+    public void restart(MilestoneFundingRetryCommand command) {
+        EscrowMilestone milestone = milestones.findByIdForUpdate(command.milestoneId())
+                .filter(row -> row.getContractId().equals(command.contractId()))
+                .orElseThrow(() -> new InvalidDepositLegException("Unknown milestone " + command.milestoneId()
+                        + " on contract " + command.contractId()));
+        if (milestone.restartFunding(clock.instant())) {
+            milestones.update(milestone);
+            lockCommands.resendMilestoneLock(milestone);
+        }
+    }
 
     @Override
     public List<String> milestonesWithRetryDue() {

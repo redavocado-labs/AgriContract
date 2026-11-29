@@ -114,6 +114,20 @@ class EscrowMilestoneTest {
     }
 
     @Test
+    void operatorRetryStartsAnotherCycleWithTheSameBankRequest() {
+        EscrowMilestone milestone = exhausted();
+        String requestId = milestone.getRequestEventId();
+
+        assertThat(milestone.restartFunding(NOW.plusSeconds(10_000))).isTrue();
+        assertThat(milestone.getRequestEventId()).isEqualTo(requestId);
+        assertThat(milestone.isInFlight()).isTrue();
+        assertThat(milestone.getFailedAttempts()).isZero();
+        assertThat(milestone.restartFunding(NOW.plusSeconds(10_001))).isFalse();
+        assertThat(milestone.markFailed("INSUFFICIENT_BALANCE", NOW.plusSeconds(10_002), SCHEDULE))
+                .isEqualTo(EscrowMilestone.FailureOutcome.RETRY_SCHEDULED);
+    }
+
+    @Test
     void lockAfterTheFundingFailed_stillFundsTheMilestone() {
         EscrowMilestone milestone = exhausted();
 

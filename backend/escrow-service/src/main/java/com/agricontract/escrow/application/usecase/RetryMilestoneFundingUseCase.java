@@ -1,9 +1,13 @@
 package com.agricontract.escrow.application.usecase;
 
+import com.agricontract.escrow.application.dto.MilestoneFundingRetryCommand;
+
 import java.util.List;
 
 // Resends the bank.lock_requested of milestone fundings whose retry is due (#120, D69).
 public interface RetryMilestoneFundingUseCase {
+
+    void restart(MilestoneFundingRetryCommand command);
 
     /** Milestones with a retry due now. */
     List<String> milestonesWithRetryDue();

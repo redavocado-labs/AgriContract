@@ -33,6 +33,7 @@ public class RabbitMQConfig {
     public static final String REFUND_FAILED_QUEUE = "escrow-svc.bank.refund_failed";
     public static final String RELEASE_COMPLETED_QUEUE = "escrow-svc.bank.release_completed";
     public static final String RELEASE_FAILED_QUEUE = "escrow-svc.bank.release_failed";
+    public static final String MILESTONE_FUNDING_RETRY_QUEUE = "escrow-svc.contract.milestone_funding_retry_requested";
     public static final String MILESTONE_FUNDING_REQUESTED_QUEUE = "escrow-svc.milestone.funding_requested";
     public static final String MILESTONE_SETTLED_QUEUE = "escrow-svc.milestone.settled";
     // Remedy legs (#249). The seize result queues have the name and DLX bank-service declared ahead for them.
@@ -66,6 +67,7 @@ public class RabbitMQConfig {
         bindWithDlq(declarables, LOCK_COMPLETED_QUEUE, bank, "bank.lock_completed", dlx);
         bindWithDlq(declarables, LOCK_FAILED_QUEUE, bank, "bank.lock_failed", dlx);
         // Milestone funding (#120, D63). contract-service declares this queue ahead with the same DLX.
+        bindWithDlq(declarables, MILESTONE_FUNDING_RETRY_QUEUE, contracts, "contract.milestone_funding_retry_requested", dlx);
         bindWithDlq(declarables, MILESTONE_FUNDING_REQUESTED_QUEUE, contracts, "milestone.funding_requested", dlx);
         // Clean-path settlement (#248): release / refund commands; their results come back on the bank queues above.
         bindWithDlq(declarables, MILESTONE_SETTLED_QUEUE, contracts, "milestone.settled", dlx);
