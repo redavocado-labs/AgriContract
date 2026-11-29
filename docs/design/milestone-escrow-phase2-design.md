@@ -691,11 +691,11 @@ Mọi termination phải phân biệt:
 | Use case | Method/path | Role / request / successful response |
 |---|---|---|
 | Withdraw pre-sign offer | `POST /api/v1/contracts/{contractId}/withdraw` | Buyer or Seller participant; empty body; `204`, state `WITHDRAWN`, no remedy leg |
-| Propose / confirm mutual termination | `POST .../termination/mutual/propose`, `POST .../termination/mutual/confirm` | Buyer or Seller participant; empty body; `204`; confirm starts no-fault remedy and terminal reconciliation guard |
+| Propose / confirm mutual termination | `POST .../termination/mutual/propose`, `POST .../termination/mutual/confirm` | Buyer or Seller participant; empty body; `204`; confirm starts no-fault remedy and terminal reconciliation guard. Proposal rules (expiry, per-party limit, blocking states): §6.5 (D105) |
 | Propose / confirm mutual replacement | `POST .../replacement/propose`, `POST .../replacement/confirm` | Buyer or Seller participant; proposal carries frozen replacement listing/terms and returns `201 ContractResponse`; confirm returns `204` |
 | Report / review / resolve breach | `POST .../breach-cases`, `POST .../breach-cases/{breachCaseId}/review`, `POST .../resolve` | Participant/SYSTEM report; ARBITRATOR review/resolve (an Inspector result reaches the case through `inspection.report_confirmed`, not this endpoint); request and response schemas are `BreachCaseReportRequest`, `BreachCaseResolutionRequest`, `BreachCase` |
 | Contest fault decision (12/10/2026, GB-50) | `POST .../breach-cases/{breachCaseId}/contest` | Participant có role = `finalBreachingRole`, trước `contestDeadline`, 1 lần; empty body; `204` → publish `inspection.level1_5_requested` (`reason = DECISION_CONTESTED`); `409` khi `contestStatus != OPEN` (gồm case cấp contract, `milestoneId = NULL`) hoặc quyết định đã dựa trên report inspection. `BreachCase` trả thêm `contestStatus` (`NOT_APPLICABLE`/`OPEN`/`CONTESTED`/`EXPIRED`) + `contestDeadline` |
-| Execute final termination | `POST .../termination/execute` | Buyer/Seller/Arbitrator with final `attributionDecisionId`; `204` starts remedy/reconciliation and does not imply terminal commit |
+| Execute final termination | `POST .../termination/execute` | Only the party that is **not** `finalBreachingRole` of the final `attributionDecisionId` (D105; ARBITRATOR and the breaching party get `403`); `204` starts remedy/reconciliation and does not imply terminal commit. Termination right rules: §6.3.3 |
 
 `WITHDRAW_OFFER` is the canonical action label but its persisted terminal state is `WITHDRAWN`; it maps to lifecycle `contract.terminated.terminationType = WITHDRAW_OFFER` only for observation. It is outside breach attribution and outside money consequences.
 
@@ -775,7 +775,7 @@ Rổ A giữ được "escrow có răng" (tự động theo timeout — cơ ch�
 Buyer huỷ bất kỳ lúc nào sau `SIGNED`:
 
 1. **Mất toàn bộ `buyerDepositRate` đã thương lượng trên nominal `totalContractValue`** — chuyển cho seller, escrow tự động seize ngay, không cần chờ Admin. (Event cụ thể — §6.7.)
-2. **Nếu đang có `batchAmount` của milestone hiện tại đang lock** — seize luôn theo `buyerPenaltyRate`, chuyển cho seller như bồi thường, y hệt logic `PENALIZED_BUYER` của Phase 1 nhưng chỉ scope đúng 1 batch.
+2. ~~**Nếu đang có `batchAmount` của milestone hiện tại đang lock** — seize luôn theo `buyerPenaltyRate`, chuyển cho seller như bồi thường.~~ **Bỏ (29/11/2026, D105):** tiền đợt buyer khoá là tiền thanh toán hàng, không phải tiền bảo đảm, nên không dùng để phạt. Đợt chưa giao luôn hoàn buyer; phạt chỉ trừ vào cọc, phần thiếu là khoản phạt chưa thu được (§6.3.3).
 3. **Khoá account + xấu track record** — áp đúng công thức `lockDurationDays` ở §6.3.1, dùng chung cho cả buyer và seller (đổi `sellerPenaltyRate` thành `buyerPenaltyRate` trong input tính penalty debt).
 
 **Thời điểm lock `batchAmount` (sửa 21/11/2026, D63/D64 — thay "chốt sớm" 02/07/2026):** contract-service yêu cầu khoá `batchAmount` của **từng milestone** vào ngày làm việc cách `expectedDeliveryDate` của milestone đó đúng `fundingLeadBusinessDays` ngày (§2.1, default 7); nếu lúc contract chuyển `ACTIVE` đã qua ngày đó thì yêu cầu ngay lúc `ACTIVE`.
@@ -787,6 +787,36 @@ Buyer huỷ bất kỳ lúc nào sau `SIGNED`:
 - **Lý do bỏ "chốt sớm":** khoá ngay khi `ACTIVE`/milestone trước `SETTLED` giam vốn buyer cả tháng khi các đợt cách xa nhau. Seller vẫn thấy tiền đã khoá trước khi chở hàng; giai đoạn gom hàng trước mốc khoá do `buyerDepositRate` đỡ (vai trò "skin in the game" §2.1).
 
 **Ownership giữa các service:** `contract-service` tính penalty + publish event khi milestone bị cancel-có-penalty (cả 2 chiều buyer/seller). `reputation-service` (service #8, Phase 2 — services.md) consume event này cùng lịch sử hợp đồng hoàn thành, tính `lockDurationDays` theo công thức trên, và là nguồn quyết định khoá/mở khoá. `user-service` enforce khoá thật (chặn tạo listing/contract) dựa trên quyết định từ `reputation-service`. Chi tiết state machine đầy đủ của `reputation-service` (aggregate từ nhiều nguồn, eventually consistent theo services.md) để dành cho design session riêng — ở đây chỉ chốt input/trigger nó cần nhận.
+
+#### 6.3.3 Quyền chấm dứt do vi phạm và tiền khi chấm dứt (chốt 29/11/2026, D105, #242)
+
+Thay phần tiền ở §6.3.1 Case A và §6.3.2 khi hai chỗ đó lệch với mục này.
+
+**Không tự chấm dứt.** Một quyết định có lỗi đã chốt cuối (`RemedyDecision` `FINALIZED` có `finalBreachingRole`, qua hạn kháng nghị) không chấm dứt cả hợp đồng (LTM 2005 Điều 312, CISG Điều 73: vi phạm một lần giao chỉ là chuyện của lần giao đó). Nó mở cho **bên bị hại** (bên không phải `finalBreachingRole`) quyền gọi `executeTermination` với `terminationType = TERMINATION_FOR_BREACH` và `attributionDecisionId` của quyết định đó.
+
+**Ai bấm.** Chỉ bên bị hại. Bên có lỗi `403`. ARBITRATOR `403`: Arbitrator phán lỗi, không quyết định dừng hay đi tiếp thay bên bị hại. Căn cứ (`attributionDecisionId`, `breachCaseId`, `breachReasonCode`) ghi trên quyết định chấm dứt và trên `remedy.finalized`/`contract.terminated`.
+
+**Hạn 3 ngày làm việc** (lịch Việt Nam, §1.1). CISG Điều 49(2)/64(2): quyền huỷ phải dùng trong thời hạn hợp lý; 3 ngày làm việc đủ cho một doanh nghiệp quyết định và khớp hạn đề nghị chấm dứt theo thoả thuận (§6.5). Đếm từ lúc quyết định chốt cuối; nếu lúc đó hợp đồng có đợt đang giao (xem dưới) thì đếm từ lúc đợt cuối cùng trong số đó `SETTLED`. Quá hạn = bên bị hại đã chọn đi tiếp, gọi `409 TERMINATION_RIGHT_EXPIRED`. Lý do có hạn: bên bị hại không được giữ lỗi cũ làm "lá bài" để rút ra lúc chính mình sắp vi phạm hoặc giá thị trường bất lợi.
+
+**Bên đang có lỗi không dùng được lỗi của bên kia.** "Đang có lỗi" = có quyết định có lỗi của chính mình đang `PENDING_CONTEST`, hoặc đã chốt và quyền chấm dứt của bên kia theo nó chưa hết hạn, hoặc đang trong cure window nạp tiền đợt (§6b). Khi đó `409 TERMINATION_RIGHT_BLOCKED`. Cả hai bên cùng đang có lỗi → cả hai mất quyền chấm dứt do vi phạm; muốn dừng thì đi §6.5. Không phân xử lỗi nặng nhẹ.
+
+**Đợt đang giao chặn mọi chấm dứt** (áp cho cả §6.5). Từ lúc seller cân hàng và gửi bằng chứng (`SELLER_WEIGHED`) của một đợt chưa `SETTLED` — gồm `BUYER_RECEIVED`, `AWAITING_SELLER_RESPONSE`, `CONTESTED`, chờ giám định, có quyết định `PENDING_CONTEST` — tới khi đợt đó `SETTLED` (tiền đợt về đúng người): `409 MILESTONE_DELIVERY_IN_PROGRESS`. Đợt đang chờ bank khoá tiền (`fundingStatus = REQUESTED`) cũng `409`. Đợt đã khoá tiền nhưng seller chưa cân (`IN_PROGRESS`) **không** chặn: chưa có hàng rời kho, tiền đợt hoàn buyer. Lý do: lô đã giao không bị hoàn tiền oan cho buyer và không bên nào mất quyền nhận hàng/tranh chấp đã có; buyer không phải chờ seller có lỗi giao tiếp một đợt mới khoá tiền.
+
+**Tiền.** "Các đợt bị bỏ" = mọi milestone chưa `SETTLED` lúc chấm dứt (đã khoá hay chưa), không tính đợt đã có quyết định riêng.
+
+| | `finalBreachingRole = SELLER` | `finalBreachingRole = BUYER` |
+|---|---|---|
+| Cọc buyer | Hoàn buyer | `DEPOSIT_FORFEITURE` toàn bộ cho seller (BLDS 2015 Điều 328, không trần 8%) |
+| Cọc seller (nếu có) | `DEPOSIT_FORFEITURE` toàn bộ cho buyer | Trả seller |
+| Tiền các đợt đã khoá chưa cân | Hoàn buyer | **Hoàn buyer** — tiền thanh toán hàng không dùng để phạt |
+| Phạt vi phạm (`penaltyAmount`) | `sellerPenaltyRate` × Σ `batchAmount` các đợt bị bỏ | `buyerPenaltyRate` × Σ `batchAmount` các đợt bị bỏ |
+| Phần phạt không có leg (`penaltyDebtAmount`) | `max(0, penaltyAmount − cọc seller đã mất)` | `max(0, penaltyAmount − cọc buyer đã mất)` |
+
+Tỷ lệ phạt đã bị kẹp ≤ `maxContractualPenaltyRate` lúc ký (8%, LTM Điều 301, tính trên phần nghĩa vụ bị vi phạm). Cọc đã mất trừ vào phạt để một lỗi không bị thu hai lần; không có leg `CONTRACTUAL_PENALTY` riêng. `penaltyDebtAmount` là **khoản phạt chưa thu được**: con số tính theo điều khoản hai bên đã ký, chỉ làm bằng chứng cho trọng tài/toà; platform không đòi, không trừ dần, không gọi là nợ. `batchAmount` của đợt chưa khoá tính theo `effectiveUnitPrice` hiện hành × `committedQuantity`. Reputation lock theo `remedy.finalized` như mọi quyết định có lỗi (`reputationEligible = true`). Căn cứ lấy tiền: hai bên đã ký điều khoản cọc và phạt (LTM Điều 300, BLDS Điều 328) và lệnh chỉ chạy trên quyết định lỗi đã chốt cuối.
+
+**Quyết định chấm dứt** là một `RemedyDecision` cấp hợp đồng mới, `FINALIZED` ngay (căn cứ đã qua hạn kháng nghị; breach cấp contract không contest), `decisionSource` và `finalBreachingRole` lấy từ quyết định căn cứ, `affectedMilestoneIds` = các đợt bị bỏ. Hợp đồng giữ `ACTIVE` với `terminalDecision.targetStatus = TERMINATED` tới `escrow.contract_lock_cleared` (§6.8).
+
+**Trong lúc chờ tiền về** (áp cho cả §6.5): mọi thao tác trên hợp đồng và milestone `409 CONTRACT_TERMINATING` — cân, nhận hàng, báo lỗi, đề nghị/xác nhận chấm dứt, điều chỉnh giá; job yêu cầu khoá tiền đợt bỏ qua hợp đồng. Chỉ còn đọc và OPERATOR `RetryRemedyLegs` (§6.8). FE hiện "Đang chấm dứt, chờ hoàn tiền" từ `terminalDecision`, không thêm state.
 
 ### 6.4 `BreachCase` — aggregate attribution (mới, 19/07/2026)
 
@@ -875,6 +905,15 @@ Cùng một _kết quả_ (giao thiếu / không giao / từ chối) có thể �
 ### 6.5 `MUTUAL_TERMINATION` (mới, 19/07/2026)
 
 Hai bên cùng đồng ý dừng — **không ai vi phạm**, và chấm dứt **toàn bộ phần nghĩa vụ còn lại chưa `SETTLED`** (không partial-scope trong Phase 2 — chọn một vài milestone để bỏ, giữ phần còn lại, là Future Work §8c; muốn đổi cấu trúc milestone thì dùng `MUTUAL_REPLACEMENT` §6.6). `finalBreachingRole = NULL`. Không penalty, không `DEPOSIT_FORFEITURE`, không reputation lock. Cọc (`buyerDepositRate`/`sellerDepositRate`) **refund về đúng chủ**; milestone đã `SETTLED` giữ nguyên; milestone đang lock `batchAmount` → refund buyer. Cần **cả hai** bấm đồng ý (một bên đề nghị, bên kia xác nhận) — không một bên tự quyết. Event `contract.terminated` với `terminationType = MUTUAL_TERMINATION` (§6.7).
+
+**Đề nghị và xác nhận (chốt 29/11/2026, D105, #242):**
+
+- **Khi nào:** hợp đồng `ACTIVE`, không có đợt đang giao (§6.3.3), không đang chờ chấm dứt. Sai → `409`.
+- **Hạn:** đề nghị hết hạn sau **3 ngày làm việc** (lịch Việt Nam) từ lúc đề nghị. Không có nút huỷ hay từ chối: bên kia không xác nhận trong hạn = từ chối. Lý do: đồng ý của bên đề nghị không được treo lâu tới lúc bên kia thấy có lợi mới xác nhận.
+- **Giới hạn:** mỗi bên tối đa **3 đề nghị** trên một hợp đồng (chống spam ép bên kia); lần thứ 4 → `409 MUTUAL_TERMINATION_PROPOSAL_LIMIT`. Đề nghị hết hạn vẫn tính.
+- **Bấm lại:** bên đề nghị propose lại khi đề nghị còn hạn → `204`, không tạo đề nghị mới, không tính lượt. Bên kia propose khi đang có đề nghị → `409` (phải confirm). Bên đề nghị confirm → `409`. Confirm khi không có đề nghị còn hạn → `409`.
+- **Mail:** propose → `notification.mutual_termination_proposed_requested` tới bên kia, kèm hạn xác nhận. Confirm → `notification.remedy_finalized_requested` như mọi quyết định tiền; `TERMINATED` → `notification.contract_terminated_requested` (`MUTUAL_TERMINATION`) tới cả hai bên.
+- **Tiền:** quyết định cấp hợp đồng `decisionSource = MUTUAL`, `breachReasonCode = MUTUAL_EXIT`, `finalBreachingRole = null`, `FINALIZED` ngay; cọc về chủ, tiền đợt đã khoá chưa cân hoàn buyer, không phạt, không reputation.
 
 ### 6.6 `MUTUAL_REPLACEMENT` — supersede (mới, 19/07/2026)
 
