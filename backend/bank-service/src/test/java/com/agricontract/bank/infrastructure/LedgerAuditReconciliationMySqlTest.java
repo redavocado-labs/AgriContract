@@ -66,7 +66,7 @@ class LedgerAuditReconciliationMySqlTest {
     private static final String CANCELLED_MILESTONE = id();
     private static final String REMEDY_DECISION = id();
     private static final String SOURCE = id();
-    private static final String ADMIN_EMAIL = "admin@agricontract.test";
+    private static final String ADMIN_EMAIL = "admin@example.com";
     private static final String INTERNAL_SECRET = "test-only-internal-secret";
     private static final Instant TO = Instant.parse("2026-11-29T05:00:00Z");
     private static final Duration WINDOW = Duration.ofDays(2);
