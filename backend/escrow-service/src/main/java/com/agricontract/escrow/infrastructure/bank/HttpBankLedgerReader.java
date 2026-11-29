@@ -1,5 +1,6 @@
 package com.agricontract.escrow.infrastructure.bank;
 
+import com.agricontract.escrow.application.dto.StatementLedgerEntry;
 import com.agricontract.escrow.application.exception.BankLedgerUnavailableException;
 import com.agricontract.escrow.application.port.BankLedgerReader;
 import com.agricontract.escrow.domain.model.LedgerEntryView;
@@ -17,15 +18,21 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
- * bank-service getInternalLedgerEntries over HTTP: GET /internal/v1/bank/ledger?contractId=, authenticated with
+ * bank-service getInternalLedgerEntries over HTTP, authenticated with
  * X-Internal-Secret. Anything but a readable 200 is BankLedgerUnavailableException (retryable).
  */
 @Component
 public class HttpBankLedgerReader implements BankLedgerReader {
+
+    private static final Pattern LEDGER_CODE = Pattern.compile("[A-Z_]+");
 
     private final HttpClient client;
     private final URI baseUri;
@@ -48,8 +55,34 @@ public class HttpBankLedgerReader implements BankLedgerReader {
 
     @Override
     public List<LedgerEntryView> entriesOf(String contractId) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/bank/ledger?contractId="
-                        + URLEncoder.encode(contractId, StandardCharsets.UTF_8)))
+        return read("contractId=" + encode(contractId), entry -> {
+            JsonNode milestone = entry.get("milestoneId");
+            return new LedgerEntryView(required(entry, "entryType"), required(entry, "fundType"),
+                    milestone == null || milestone.isNull() ? null : milestone.asText().toLowerCase(),
+                    new BigDecimal(required(entry, "amount")));
+        });
+    }
+
+    @Override
+    public List<StatementLedgerEntry> entriesOfParticipant(UUID participantId, Instant from, Instant to) {
+        String query = "participantId=" + participantId + "&from=" + encode(from.toString())
+                + "&to=" + encode(to.toString());
+        return read(query, entry -> new StatementLedgerEntry(
+                Instant.parse(required(entry, "createdAt")),
+                UUID.fromString(required(entry, "contractId")),
+                nullableUuid(entry, "milestoneId"),
+                UUID.fromString(required(entry, "userId")),
+                ledgerCode(entry, "entryType"),
+                ledgerCode(entry, "fundType"),
+                new BigDecimal(required(entry, "amount")),
+                nullableUuid(entry, "remedyDecisionId")))
+                .stream()
+                .filter(entry -> participantId.equals(entry.userId()))
+                .toList();
+    }
+
+    private <T> List<T> read(String query, Function<JsonNode, T> parseEntry) {
+        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/bank/ledger?" + query))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .header("Accept", "application/json")
@@ -72,19 +105,31 @@ public class HttpBankLedgerReader implements BankLedgerReader {
             if (body == null || !body.isArray()) {
                 throw new IllegalArgumentException("not an array");
             }
-            List<LedgerEntryView> entries = new ArrayList<>();
+            List<T> entries = new ArrayList<>();
             for (JsonNode entry : body) {
-                JsonNode milestone = entry.get("milestoneId");
-                entries.add(new LedgerEntryView(
-                        required(entry, "entryType"),
-                        required(entry, "fundType"),
-                        milestone == null || milestone.isNull() ? null : milestone.asText().toLowerCase(),
-                        new BigDecimal(required(entry, "amount"))));
+                entries.add(parseEntry.apply(entry));
             }
             return entries;
         } catch (IOException | RuntimeException e) {
             throw new BankLedgerUnavailableException("bank ledger body is unreadable: " + e.getMessage(), e);
         }
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    private static UUID nullableUuid(JsonNode entry, String field) {
+        JsonNode value = entry.get(field);
+        return value == null || value.isNull() ? null : UUID.fromString(value.asText());
+    }
+
+    private static String ledgerCode(JsonNode entry, String field) {
+        String value = required(entry, field);
+        if (!LEDGER_CODE.matcher(value).matches()) {
+            throw new IllegalArgumentException(field + " is not a ledger code");
+        }
+        return value;
     }
 
     private static String required(JsonNode entry, String field) {

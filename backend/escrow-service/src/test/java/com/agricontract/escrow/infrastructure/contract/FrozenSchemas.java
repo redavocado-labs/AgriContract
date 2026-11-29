@@ -45,6 +45,12 @@ public final class FrozenSchemas {
         assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(definition).isEmpty();
     }
 
+    public static void assertApiSchema(String component, JsonNode instance) throws IOException {
+        ObjectNode schema = read("openapi/golden-flow-api.yaml");
+        schema.put("$ref", "#/components/schemas/" + component);
+        assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(component).isEmpty();
+    }
+
     private static ObjectNode read(String file) throws IOException {
         return (ObjectNode) YAML.readTree(Path.of(System.getProperty("contracts.directory"), file).toFile());
     }
