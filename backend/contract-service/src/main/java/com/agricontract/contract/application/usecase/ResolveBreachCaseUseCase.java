@@ -59,6 +59,7 @@ public class ResolveBreachCaseUseCase {
     private final MilestoneRepository milestones;
     private final RemedyDecisionRepository remedyDecisions;
     private final RemedySettlement remedySettlement;
+    private final com.agricontract.contract.application.service.DeliveryBreachSettlement deliveryBreachSettlement;
     private final SettlementProposalRepository proposals;
     private final VietnamBusinessDays calendar;
     private final IdempotencyStore idempotencyStore;
@@ -98,6 +99,10 @@ public class ResolveBreachCaseUseCase {
     }
 
     private void buildRemedy(Contract contract, BreachCase resolved, Instant now) {
+        if (resolved.decidedOnRecord() && resolved.milestoneId() != null) {
+            buildDeliveryBreachRemedy(contract, resolved, now);
+            return;
+        }
         if (resolved.computedResolution() == null || resolved.milestoneId() == null) {
             log.info("event=remedy_not_built reason=no_computed_resolution breachCaseId={}", resolved.breachCaseId());
             return;
@@ -125,6 +130,44 @@ public class ResolveBreachCaseUseCase {
         }
         log.info("event=remedy_decision_built remedyDecisionId={} breachCaseId={} status={} legs={}",
                 decision.remedyDecisionId(), resolved.breachCaseId(), decision.status(), decision.legs().size());
+    }
+
+    /**
+     * D125 (#240): the decision on the milestone's record. A re-decision after a contest supersedes the decision the
+     * contest held back and is final; a first decision with fault waits PENDING_CONTEST; one that blames nobody and
+     * moves nothing builds no decision at all.
+     */
+    private void buildDeliveryBreachRemedy(Contract contract, BreachCase resolved, Instant now) {
+        Milestone milestone = milestones.findByIdForUpdate(resolved.milestoneId()).orElseThrow(
+                () -> new IllegalStateException("Milestone " + resolved.milestoneId() + " not found"));
+        remedyDecisions.findByBreachCaseId(resolved.breachCaseId())
+                .filter(d -> d.status() == RemedyStatus.PENDING_CONTEST)
+                .ifPresent(d -> remedyDecisions.markSuperseded(d.remedyDecisionId(), now));
+        var terms = contract.getCoffeeTerms().snapshot();
+        BigDecimal left = terms.sellerDepositAmount().value()
+                .subtract(remedyDecisions.depositForfeited(contract.getContractId().value(),
+                        RemedyFundType.SELLER_DEPOSIT).value());
+        int settled = (int) milestones.findByContractId(milestone.contractId()).stream()
+                .filter(m -> m.status() == MilestoneStatus.SETTLED).count();
+        RemedyDecision decision = new com.agricontract.contract.domain.model.remedy.DeliveryBreachRemedies(
+                () -> UUID.randomUUID().toString()).decide(resolved, milestone, terms,
+                new VndAmount(left.signum() < 0 ? BigDecimal.ZERO : left), settled, now);
+        if (decision == null) {
+            log.info("event=remedy_not_built reason=no_fault_nothing_moves breachCaseId={}", resolved.breachCaseId());
+            completionAfterDecision(contract, now);
+            return;
+        }
+        remedyDecisions.insert(decision);
+        if (decision.status() == RemedyStatus.FINALIZED) {
+            deliveryBreachSettlement.settleAndPublish(contract, decision, milestone, now);
+        }
+        log.info("event=remedy_decision_built remedyDecisionId={} breachCaseId={} status={} legs={}",
+                decision.remedyDecisionId(), resolved.breachCaseId(), decision.status(), decision.legs().size());
+    }
+
+    /** A SHORTFALL decided with no fault no longer holds the contract's completion back (#238). */
+    private void completionAfterDecision(Contract contract, Instant now) {
+        deliveryBreachSettlement.completeIfDone(contract, now);
     }
 
     /** The 404 of resolve, checked before the body is read (API order: role, case, request, state). */

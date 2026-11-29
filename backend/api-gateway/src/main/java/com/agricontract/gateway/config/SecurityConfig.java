@@ -118,6 +118,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/api/v1/contracts/*/termination/execute",
                                 "/api/v1/contracts/*/termination/mutual/propose",
                                 "/api/v1/contracts/*/termination/mutual/confirm").hasAnyRole("BUYER", "SELLER")
+                        // D125 (#240): only a party reports a breach (reportBreachCase).
+                        .pathMatchers(HttpMethod.POST, "/api/v1/contracts/*/breach-cases").hasAnyRole("BUYER", "SELLER")
                         // #233: only a party withdraws an offer before the second signature.
                         .pathMatchers(HttpMethod.POST, "/api/v1/contracts/*/withdraw").hasAnyRole("BUYER", "SELLER")
                         // D42: the parties, not OPERATOR, stop a contract whose deposit lock failed.

@@ -45,6 +45,7 @@ public class GetMilestoneDetailUseCase {
     private final SettlementProposalRepository proposals;
     private final RemedyDecisionRepository remedyDecisions;
     private final MilestoneSummaries summaries;
+    private final com.agricontract.contract.application.port.MilestoneNotificationSettings notifications;
     private final TransactionRunner transactions;
 
     public MilestoneDetailView execute(String contractId, String milestoneId, String actorId, Set<String> roles) {
@@ -86,8 +87,10 @@ public class GetMilestoneDetailUseCase {
         }
         List<SellerWeighDeclaration> history = declarations.findByMilestoneId(milestone.milestoneId());
         SellerWeighDeclaration inForce = history.get(history.size() - 1);
+        // D125: from buyerReceiveWindowClosesAt the seller may report FAILURE_TO_RECEIVE.
         return new MilestoneDetailView.SellerDeclaration(inForce,
-                weighing.firstDeclaredAt().plus(settings.weighCorrectionWindow()));
+                weighing.firstDeclaredAt().plus(settings.weighCorrectionWindow()),
+                calendar.deadline(weighing.firstDeclaredAt(), notifications.buyerReceiveWindowDays()));
     }
 
     private MilestoneDetailView.FlagBlock flag(Milestone milestone) {

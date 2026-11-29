@@ -64,6 +64,7 @@ public class RecordBuyerReceiptUseCase {
     private final ContractEventPublisher events;
     private final Level15Inspections level15;
     private final EvidenceAttachment attachment;
+    private final com.agricontract.contract.application.service.MilestoneBreachGuard breachGuard;
     private final TransactionRunner transactions;
     private final Clock clock;
 
@@ -110,6 +111,8 @@ public class RecordBuyerReceiptUseCase {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "The contract is " + contract.getStatus() + "; the receipt can only be recorded while it is ACTIVE.");
         }
+        breachGuard.requireNoUndecided(milestone.milestoneId(),
+                com.agricontract.contract.domain.model.breach.BreachReasonCode.FAILURE_TO_RECEIVE, "recording the receipt");
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
         milestone.recordBuyerReceipt(command.buyerReceivedWeight(), command.buyerEvidenceFileId(),
                 command.deliveryCertificateFileId(), now);

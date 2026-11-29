@@ -12,6 +12,17 @@ public final class BreachCaseCommands {
     private BreachCaseCommands() {
     }
 
+    /**
+     * reportBreachCase (D125, #240): a party's report on one milestone; at most 10 unique evidence file ids, each the
+     * caller's own READY upload for that milestone.
+     */
+    public record Report(String contractId, String actorId, UUID idempotencyKey, String milestoneId,
+                         SignerRole allegedBreachingRole,
+                         com.agricontract.contract.domain.model.breach.BreachReasonCode breachReasonCode,
+                         com.agricontract.contract.domain.model.breach.BreachSeverity severity,
+                         List<String> evidenceFileIds) {
+    }
+
     /** reviewBreachCase: an ARBITRATOR takes the case. */
     public record Review(String contractId, String breachCaseId, String actorId, UUID idempotencyKey) {
     }

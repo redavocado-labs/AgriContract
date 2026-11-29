@@ -2,6 +2,8 @@ package com.agricontract.contract.infrastructure.web.dto;
 
 import com.agricontract.contract.application.dto.BreachCaseCommands;
 import com.agricontract.contract.domain.model.breach.BreachCase;
+import com.agricontract.contract.domain.model.breach.BreachCaseStatus;
+import com.agricontract.contract.domain.model.breach.DecisionSource;
 import com.agricontract.contract.domain.model.breach.BreachCaseComputedResolution;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -17,7 +19,8 @@ public record BreachCaseResponse(String breachCaseId, String contractId, String 
                                  String allegedBreachingRole, String breachReasonCode, String severity,
                                  List<String> evidenceFileIds, String finalBreachingRole, String decisionSource,
                                  String status, String contestStatus, String contestDeadline,
-                                 ComputedResolutionView computedResolution, String reportedAt, String resolvedAt) {
+                                 ComputedResolutionView computedResolution, String reportedAt, String resolvedAt,
+                                 String resolvedBy) {
 
     public static BreachCaseResponse from(BreachCase c) {
         return new BreachCaseResponse(c.breachCaseId(), c.contractId(), c.milestoneId(), c.requestedBy().name(),
@@ -27,7 +30,10 @@ public record BreachCaseResponse(String breachCaseId, String contractId, String 
                 // D92: an agreed exit has no report behind it; the case's decisionSource MUTUAL says how it ended.
                 c.computedResolution() == null || c.computedResolution().isAgreed() ? null
                         : ComputedResolutionView.from(c.computedResolution()),
-                c.reportedAt().toString(), c.resolvedAt() == null ? null : c.resolvedAt().toString());
+                c.reportedAt().toString(), c.resolvedAt() == null ? null : c.resolvedAt().toString(),
+                // D125: the ARBITRATOR behind the decision in force; a contested #240 case goes to someone else.
+                c.status() == BreachCaseStatus.RESOLVED && c.decisionSource() == DecisionSource.ARBITRATOR
+                        ? c.resolvedByActorId() : null);
     }
 
     private static String name(Enum<?> value) {

@@ -41,7 +41,8 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
             SellerWeighDeclaration d = view.sellerDeclaration().declaration();
             declaration = new SellerDeclarationView(d.declarationNumber(), kg(d.declaredWeight()), d.evidenceFileId(),
                     d.deliveryCertificateFileId(), d.declaredAt().toString(),
-                    view.sellerDeclaration().correctionWindowClosesAt().toString());
+                    view.sellerDeclaration().correctionWindowClosesAt().toString(),
+                    view.sellerDeclaration().buyerReceiveWindowClosesAt().toString());
         }
         BuyerReceiptView receipt = null;
         if (view.buyerReceipt() != null) {
@@ -128,7 +129,8 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record SellerDeclarationView(int declarationNumber, BigDecimal sellerDeclaredWeight,
                                         String sellerEvidenceFileId, String deliveryCertificateFileId,
-                                        String declaredAt, String correctionWindowClosesAt) {
+                                        String declaredAt, String correctionWindowClosesAt,
+                                        String buyerReceiveWindowClosesAt) {
     }
 
     @JsonInclude(JsonInclude.Include.ALWAYS)

@@ -109,7 +109,10 @@ public class ContestBreachDecisionUseCase {
         requirePending(breachCase);
         breachCases.update(contested);
         evidence.markNamed(command.evidenceFileIds(), now);
-        level15.request(contract, milestone, InspectionRequestReason.DECISION_CONTESTED, command.actorId(), now);
+        // D125: a #240 case has nothing to inspect; it is back in the ARBITRATOR queue for someone else to decide.
+        if (!breachCase.decidedOnRecord()) {
+            level15.request(contract, milestone, InspectionRequestReason.DECISION_CONTESTED, command.actorId(), now);
+        }
         idempotencyStore.recordResult(command.actorId(), CONTEST, command.idempotencyKey(), command.breachCaseId());
         log.info("event=breach_decision_contested breachCaseId={} contractId={} milestoneId={} role={} files={}",
                 command.breachCaseId(), command.contractId(), milestone.milestoneId(), role,

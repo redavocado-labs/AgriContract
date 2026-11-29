@@ -29,7 +29,7 @@ public class MilestoneSummaries {
      * expectedDeliveryDate + fundingDelayBusinessDays + graceDays, counted in Vietnam business days (MilestoneResponse,
      * design §6b).
      */
-    LocalDate effectiveDeliveryDeadline(Milestone milestone) {
+    public LocalDate effectiveDeliveryDeadline(Milestone milestone) {
         LocalDate date = milestone.expectedDeliveryDate();
         int remaining = milestone.fundingDelayBusinessDays() + milestone.graceDays();
         while (remaining > 0) {
