@@ -1,5 +1,6 @@
 package com.agricontract.bank.application.usecase;
 
+import com.agricontract.bank.application.port.DemoFundsSwitch;
 import com.agricontract.bank.application.port.SystemLockStore;
 import com.agricontract.bank.application.port.TransactionRunner;
 import com.agricontract.bank.application.dto.LedgerCommand;
@@ -20,9 +21,11 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +37,83 @@ class ProcessLedgerCommandUseCaseImplTest {
     private final RecordingResults results = new RecordingResults();
     private final ProcessLedgerCommandUseCaseImpl useCase = new ProcessLedgerCommandUseCaseImpl(ledger, results,
             new DirectTransactionRunner(),
-            Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneOffset.UTC), mock(SystemLockStore.class));
+            Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneOffset.UTC), mock(SystemLockStore.class),
+            demoFunds());
+    private final Set<String> outOfMoney = new HashSet<>();
+
+    private DemoFundsSwitch demoFunds() {
+        return new DemoFundsSwitch() {
+            public boolean isInsufficient(String userId) { return outOfMoney.contains(userId); }
+            public void set(String userId, boolean insufficient) { throw new UnsupportedOperationException(); }
+        };
+    }
+
+    /** D122: a user switched to "out of money" gets every lock answered INSUFFICIENT_BALANCE, nothing recorded. */
+    @Test
+    void lockOfAUserOutOfMoneyFailsWithInsufficientBalanceAndRecordsNothing() {
+        LedgerCommand deposit = buyerDeposit("40000000.00");
+        String milestoneEvent = id();
+        LedgerCommand milestone = new LedgerCommand(milestoneEvent, id(), id(), id(), deposit.userId(),
+                EntryType.LOCK_MILESTONE, FundType.MILESTONE_PAYMENT, null, null, new BigDecimal("200000000.00"),
+                milestoneEvent);
+        outOfMoney.add(deposit.userId());
+
+        useCase.execute(deposit);
+        useCase.execute(milestone);
+
+        assertThat(ledger.appends).isZero();
+        assertThat(results.failed).containsExactly("INSUFFICIENT_BALANCE", "INSUFFICIENT_BALANCE");
+        assertThat(results.completed).isEmpty();
+    }
+
+    /** D122: topping up (switch off) lets the same command, resent with the same sourceEventId, record normally. */
+    @Test
+    void sameLockRecordsOnceTheUserIsToppedUp() {
+        LedgerCommand deposit = buyerDeposit("40000000.00");
+        outOfMoney.add(deposit.userId());
+        useCase.execute(deposit);
+
+        outOfMoney.remove(deposit.userId());
+        useCase.execute(deposit);
+
+        assertThat(ledger.appends).isEqualTo(1);
+        assertThat(results.failed).containsExactly("INSUFFICIENT_BALANCE");
+        assertThat(results.completed).containsExactly(ledger.entries.get(deposit.sourceEventId()).getEntryId());
+    }
+
+    /** D122: money already locked is not taken back; a replay of a recorded lock is still confirmed. */
+    @Test
+    void recordedLockIsStillReconfirmedWhileTheUserIsOutOfMoney() {
+        LedgerCommand deposit = buyerDeposit("40000000.00");
+        useCase.execute(deposit);
+        outOfMoney.add(deposit.userId());
+
+        useCase.execute(deposit);
+
+        String entryId = ledger.entries.get(deposit.sourceEventId()).getEntryId();
+        assertThat(results.completed).containsExactly(entryId, entryId);
+        assertThat(results.failed).isEmpty();
+    }
+
+    /** D122: release, refund and seize move pooled money and never depend on the switch. */
+    @Test
+    void releaseRefundAndSeizeIgnoreTheSwitch() {
+        String release = id();
+        String refund = id();
+        LedgerCommand toSeller = new LedgerCommand(release, id(), id(), null, id(), EntryType.RELEASE_TO_SELLER,
+                FundType.SELLER_DEPOSIT, null, null, new BigDecimal("1000000.00"), release);
+        LedgerCommand toBuyer = new LedgerCommand(refund, id(), id(), null, id(), EntryType.REFUND_TO_BUYER,
+                FundType.BUYER_DEPOSIT, null, null, new BigDecimal("1000000.00"), refund);
+        LedgerCommand penalty = seize(EntryType.CONTRACTUAL_PENALTY, FundType.MILESTONE_PAYMENT, id(), id());
+        outOfMoney.addAll(List.of(toSeller.userId(), toBuyer.userId(), penalty.userId()));
+
+        useCase.execute(toSeller);
+        useCase.execute(toBuyer);
+        useCase.execute(penalty);
+
+        assertThat(ledger.appends).isEqualTo(3);
+        assertThat(results.failed).isEmpty();
+    }
 
     @Test
     void firstRequestRecordsOneEntryAndConfirmsIt() {
