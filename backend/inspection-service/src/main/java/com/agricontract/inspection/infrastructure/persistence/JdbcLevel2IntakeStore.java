@@ -36,6 +36,10 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
                 """, reportId, source, fileId, hash, email.spfDkimResult(), Timestamp.from(Instant.parse(email.receivedAt())),
                 match == null ? null : match.commissionId(), match == null ? null : match.contractId(),
                 match == null ? null : match.milestoneId(), match == null ? null : match.org());
+        if (match != null) {
+            jdbc.update("UPDATE level2_inspection_commission SET status='REPORT_UNDER_REVIEW' WHERE commission_id=? AND status IN ('CASE_ID_CONFIRMED','REPORT_UNDER_REVIEW')",
+                    match.commissionId());
+        }
     }
     @Override public void insertNotice(String eventId, Email email, String snippet, String source) {
         jdbc.update("INSERT IGNORE INTO level2_email_notice(event_id,source_json,received_at) VALUES (?,?,?)",
@@ -98,12 +102,35 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
                 """, c.commissionId(), c.contractId(), c.milestoneId(), c.org(), actor, Timestamp.from(at), verification,
                 verification == null ? null : Timestamp.from(at), report.reportId());
         if (updated != 1) throw new Level2IntakeException(409, "REPORT_STATE_CONFLICT");
+        boolean anotherPending = !jdbc.queryForList("SELECT report_id FROM inspection_report WHERE tier='LEVEL_2' AND commission_id=? AND status='PENDING_REVIEW'", String.class, c.commissionId()).isEmpty();
+        if (!anotherPending) {
+            jdbc.update("UPDATE level2_inspection_commission SET status=?,confirmed_at=NULL WHERE commission_id=? AND status='REPORT_UNDER_REVIEW'",
+                    c.caseId() == null ? "REQUESTED" : "CASE_ID_CONFIRMED", c.commissionId());
+        }
+    }
+    @Override public void associateForReview(Report report, Commission c) {
+        if (report.commissionId() == null) {
+            jdbc.update("UPDATE inspection_report SET commission_id=?,contract_id=?,milestone_id=?,external_org=? WHERE report_id=? AND status='PENDING_REVIEW'",
+                    c.commissionId(), c.contractId(), c.milestoneId(), c.org(), report.reportId());
+        }
+        jdbc.update("UPDATE level2_inspection_commission SET status='REPORT_UNDER_REVIEW' WHERE commission_id=? AND status IN ('REQUESTED','CASE_ID_CONFIRMED')",
+                c.commissionId());
     }
     @Override public void bindManual(ManualFile f, Instant at) {
         jdbc.update("""
                 INSERT INTO level2_manual_report_file(file_id,commission_id,uploaded_by_operator_id,report_file_hash,upload_status,uploaded_at)
                 VALUES (?,?,?,?,?,?)
                 """, f.fileId(), f.commissionId(), f.uploadedBy(), f.reportFileHash(), f.status(), Timestamp.from(at));
+    }
+    @Override public Optional<ManualFile> existingManualUpload(String actor, String key, String commissionId) {
+        var rows = jdbc.query("SELECT response_json FROM level2_intake_idempotency WHERE actor_id=? AND idempotency_key=?",
+                (r, i) -> r.getString("response_json"), actor, key);
+        if (rows.isEmpty() || rows.getFirst() == null) return Optional.empty();
+        JsonNode value = read(rows.getFirst());
+        String fileId = value.path("fileId").asText(null);
+        String status = value.path("status").asText(null);
+        if (fileId == null || status == null) return Optional.empty();
+        return manualFile(fileId, commissionId);
     }
     @Override public void insertManual(Report report, Commission c, ManualFile file, Instant at) {
         try {

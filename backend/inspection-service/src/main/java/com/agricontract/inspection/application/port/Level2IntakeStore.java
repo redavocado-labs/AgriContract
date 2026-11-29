@@ -37,9 +37,11 @@ public interface Level2IntakeStore {
     void confirmCase(Commission commission, String caseId, String actor, Instant at);
     void handleNotice(String noticeId, String commissionId, String actor, Instant at);
     void reject(Report report, Commission commission, String actor, String verification, Instant at);
+    void associateForReview(Report report, Commission commission);
     void confirm(Confirmation confirmation);
     void insertManual(Report report, Commission commission, ManualFile file, Instant at);
     void bindManual(ManualFile file, Instant at);
+    Optional<ManualFile> existingManualUpload(String actor, String key, String commissionId);
     Optional<ManualFile> manualFile(String fileId, String commissionId);
     <T> T once(String actor, String key, String operation, Object request, Class<T> responseType, Supplier<T> action);
 }

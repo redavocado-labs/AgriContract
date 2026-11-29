@@ -33,6 +33,7 @@ CREATE TABLE level2_manual_report_file (
     report_file_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     upload_status VARCHAR(10) NOT NULL,
     uploaded_at TIMESTAMP(6) NOT NULL,
+    attached_confirmed_at TIMESTAMP(6) NULL,
     CONSTRAINT fk_l2_manual_commission FOREIGN KEY (commission_id)
         REFERENCES level2_inspection_commission(commission_id),
     CONSTRAINT chk_l2_manual_hash CHECK (REGEXP_LIKE(report_file_hash,'^[a-f0-9]{64}$','c'))

@@ -77,6 +77,7 @@ public final class ReviewLevel2Reports {
             var report = store.lockReport(reportId).orElseThrow(() -> failure(404, "REPORT_NOT_FOUND"));
             association(report, c.commissionId());
             if (!report.status().equals("PENDING_REVIEW")) conflict("REPORT_STATE_CONFLICT");
+            store.associateForReview(report, c);
             reviewable(c);
             if (request.decision().equals("REJECT")) {
                 store.reject(report, c, actor, request.externalVerificationStatus(), now());
@@ -90,19 +91,19 @@ public final class ReviewLevel2Reports {
         String actor = operator.requireOperator(); id(commissionId); key(key);
         if (length > 10485760) throw failure(413, "FILE_TOO_LARGE");
         if (length < 1 || type == null || !Set.of("application/pdf", "image/jpeg", "image/png").contains(type) || body == null) bad();
-        // A bounded buffer lets the durable key include the bytes even when file-service replays a response.
-        byte[] bytes;
-        try {
-            bytes = body.readNBytes((int) length + 1);
-            if (bytes.length != length) throw failure(400, "VALIDATION_ERROR");
-        } catch (java.io.IOException invalid) { throw failure(400, "VALIDATION_ERROR"); }
-        String fileHash = com.agricontract.inspection.domain.service.InspectionHashes.calculateFileHash(bytes);
+        var preview = transactions.inReadOnlyTransaction(() -> {
+            var c = store.findCommission(commissionId).orElseThrow(() -> failure(404, "LEVEL2_COMMISSION_NOT_FOUND"));
+            if (!Set.of("REQUESTED", "CASE_ID_CONFIRMED", "REPORT_UNDER_REVIEW").contains(c.status())) conflict("COMMISSION_STATE_CONFLICT");
+            return c;
+        });
+        var existing = transactions.inReadOnlyTransaction(() -> store.existingManualUpload(actor, key, commissionId));
+        if (existing.isPresent()) return new ReportFileStore.StoredFile(existing.get().fileId(), existing.get().status());
+        var file = files.upload(commissionId, actor, key, type, length, body);
         return transactions.inTransaction(() -> store.once(actor, key, "upload:" + commissionId,
-                List.of(type, length, fileHash), ReportFileStore.StoredFile.class, () -> {
+                List.of(type, length, file.fileId()), ReportFileStore.StoredFile.class, () -> {
             var c = commission(commissionId);
-            if (!Set.of("REQUESTED", "CASE_ID_CONFIRMED").contains(c.status())) conflict("COMMISSION_STATE_CONFLICT");
-            var file = files.upload(commissionId, actor, key, type, length, new java.io.ByteArrayInputStream(bytes));
-            if (!fileHash.equals(file.reportFileHash())) throw failure(503, "DEPENDENCY_UNAVAILABLE");
+            if (!c.commissionId().equals(preview.commissionId()) || !Set.of("REQUESTED", "CASE_ID_CONFIRMED", "REPORT_UNDER_REVIEW").contains(c.status()))
+                conflict("COMMISSION_STATE_CONFLICT");
             store.bindManual(file, now());
             return new ReportFileStore.StoredFile(file.fileId(), file.status());
         }));
