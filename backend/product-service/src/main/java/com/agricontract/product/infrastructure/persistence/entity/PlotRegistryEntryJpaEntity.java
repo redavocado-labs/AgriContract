@@ -1,5 +1,6 @@
 package com.agricontract.product.infrastructure.persistence.entity;
 
+import com.agricontract.product.domain.model.vo.CadastralExtractStatus;
 import com.agricontract.product.domain.model.vo.GeoRiskLevel;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
 import com.agricontract.product.domain.model.vo.GeometryType;
@@ -77,6 +78,13 @@ public class PlotRegistryEntryJpaEntity {
     // UTC
     @Column(name = "imported_at", nullable = false)
     private LocalDateTime importedAt;
+
+    @Column(name = "cadastral_extract_file_id", length = 36, columnDefinition = "char(36)")
+    private String cadastralExtractFileId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cadastral_extract_status", length = 20)
+    private CadastralExtractStatus cadastralExtractStatus;
 
     // UTC; last time the forest baseline check picked this plot up. Scheduling state only, not part of the domain:
     // set by PlotRegistryRepository.markGeoCheckAttempted, never written by the mapper.

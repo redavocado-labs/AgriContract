@@ -74,7 +74,7 @@ class DlqMonitorTest {
         assertThat(RabbitMQConfig.DLQS).containsExactly(
                 "product-svc.contract.created.dlq", "product-svc.contract.signed.dlq",
                 "product-svc.contract.activated.dlq", "product-svc.contract.activation_failed.dlq",
-                "product-svc.contract.withdrawn.dlq");
+                "product-svc.contract.withdrawn.dlq", "product-svc.file.ready.dlq", "product-svc.file.failed.dlq");
         for (String dlq : RabbitMQConfig.DLQS) {
             verify(channel).queueDeclarePassive(dlq);
         }

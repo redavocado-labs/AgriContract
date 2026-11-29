@@ -1,5 +1,6 @@
 package com.agricontract.product.domain.model;
 
+import com.agricontract.product.domain.model.vo.CadastralExtractStatus;
 import com.agricontract.product.domain.model.vo.ForestBaselineAssessment;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
 import com.agricontract.product.domain.model.vo.GeoRiskLevel;
@@ -47,6 +48,10 @@ public class PlotRegistryEntry {
     private Instant importedAt;
     // soft delete (D113); null while the plot is live
     private Instant deletedAt;
+    // UC10: the extract in force (newest READY upload) and the scan status of the latest upload; both null until the
+    // first upload. Only a READY extract makes the plot CADASTRAL_BACKED.
+    private String cadastralExtractFileId;
+    private CadastralExtractStatus cadastralExtractStatus;
 
     private PlotRegistryEntry() {
     }
@@ -89,6 +94,45 @@ public class PlotRegistryEntry {
         entry.importedAt = importedAt;
         entry.deletedAt = deletedAt;
         return entry;
+    }
+
+    public static PlotRegistryEntry reconstruct(RegistryEntryId registryEntryId, String sellerId, String householdLabel,
+                                                PlotGeometry geometry, PlotSource source, BigDecimal accuracyMeters,
+                                                VerificationLevel verificationLevel, Province declaredProvince,
+                                                boolean provinceMismatch, GeoVerificationStatus geoVerificationStatus,
+                                                GeoRiskLevel geoRiskLevel, Instant importedAt, Instant deletedAt,
+                                                String cadastralExtractFileId,
+                                                CadastralExtractStatus cadastralExtractStatus) {
+        PlotRegistryEntry entry = reconstruct(registryEntryId, sellerId, householdLabel, geometry, source,
+                accuracyMeters, verificationLevel, declaredProvince, provinceMismatch, geoVerificationStatus,
+                geoRiskLevel, importedAt, deletedAt);
+        entry.cadastralExtractFileId = cadastralExtractFileId;
+        entry.cadastralExtractStatus = cadastralExtractStatus;
+        return entry;
+    }
+
+    /** UC10: a new extract was stored and waits for file-service's scan; the extract in force does not change. */
+    public void cadastralExtractUploaded() {
+        this.cadastralExtractStatus = CadastralExtractStatus.PENDING_SCAN;
+    }
+
+    /**
+     * UC10: file-service scanned one of the plot's extracts.
+     *
+     * @param newest whether {@code fileId} is newer than the extract in force (or there is none): only then does it
+     *               replace it, so a late READY of an older upload never undoes a newer extract
+     * @param latest whether {@code fileId} is the plot's latest upload: only its result is the status shown
+     */
+    public void cadastralExtractScanned(String fileId, boolean ready, boolean newest, boolean latest) {
+        if (fileId == null || fileId.isBlank()) throw new IllegalArgumentException("fileId must not be blank");
+        if (ready && newest) {
+            this.cadastralExtractFileId = fileId;
+            this.verificationLevel = VerificationLevel.CADASTRAL_BACKED;
+        }
+        if (latest) {
+            // a rejected file leaves the verification level and the extract in force as they were (MSG23)
+            this.cadastralExtractStatus = ready ? CadastralExtractStatus.ACCEPTED : CadastralExtractStatus.REJECTED;
+        }
     }
 
     /**

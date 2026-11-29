@@ -40,6 +40,8 @@ public interface PlotRegistryMapper {
         entity.setGeoRiskLevel(domain.getGeoRiskLevel());
         entity.setImportedAt(toUtc(domain.getImportedAt()));
         entity.setDeletedAt(domain.getDeletedAt() == null ? null : toUtc(domain.getDeletedAt()));
+        entity.setCadastralExtractFileId(domain.getCadastralExtractFileId());
+        entity.setCadastralExtractStatus(domain.getCadastralExtractStatus());
     }
 
     default PlotRegistryEntry toDomain(PlotRegistryEntryJpaEntity entity) {
@@ -57,7 +59,9 @@ public interface PlotRegistryMapper {
                 entity.getGeoVerificationStatus(),
                 entity.getGeoRiskLevel(),
                 entity.getImportedAt().toInstant(ZoneOffset.UTC),
-                entity.getDeletedAt() == null ? null : entity.getDeletedAt().toInstant(ZoneOffset.UTC)
+                entity.getDeletedAt() == null ? null : entity.getDeletedAt().toInstant(ZoneOffset.UTC),
+                entity.getCadastralExtractFileId(),
+                entity.getCadastralExtractStatus()
         );
     }
 

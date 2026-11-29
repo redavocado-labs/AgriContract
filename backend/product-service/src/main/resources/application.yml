@@ -64,6 +64,13 @@ product:
     interval-ms: ${PRODUCT_DLQ_MONITOR_INTERVAL_MS:300000}
     timeout-ms: ${PRODUCT_DLQ_MONITOR_TIMEOUT_MS:3000}
 
+# UC10 (D104): cadastral extracts are streamed to storeOnBehalfOf, service to service only (D60)
+file-service:
+  url: ${FILE_SERVICE_URL:http://localhost:8089}
+  connect-timeout: PT5S
+  # one upload is at most 10 MiB; the read timeout covers file-service storing it
+  read-timeout: PT60S
+
 user-service:
   url: ${USER_SERVICE_URL:http://localhost:8081}
   # InternalUserClient (eligibility gate and contact email) fails closed past these (user-service design §3, matrix 21f)
