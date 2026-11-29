@@ -838,7 +838,7 @@ components:
         registryEntryId: { type: string, format: uuid }
         householdLabel: { type: string, minLength: 1 }
         geometryType: { enum: [POINT, POLYGON] }
-        areaHectares: { type: ['number', 'null'], minimum: 0, description: Null for a POINT entry. }
+        areaHectares: { type: ['number', 'null'], minimum: 0, description: "Computed from the polygon for a POLYGON entry; the seller's declared area for a POINT entry (D110), which UC12 also uses as the circle's area (D109). The FE labels a POINT area as declared." }
         source: { enum: [KML_IMPORT, MANUAL_PIN] }
         declaredProvince: { type: ['string', 'null'], description: Province the seller declared; null when not declared. }
         geoVerificationStatus: { enum: [PENDING, CHECKED, UNVERIFIED], description: PENDING cannot back a listing. }
@@ -848,8 +848,9 @@ components:
         cadastralExtractStatus: { type: ['string', 'null'], enum: [PENDING_SCAN, ACCEPTED, REJECTED, null], description: "UC10, status of the latest extract upload; null when none. REJECTED shows MSG23." }
         fieldPhotoVerifiedAt: { type: ['string', 'null'], format: date-time, description: "UC11, when an in-plot field photo passed the scan; null when none." }
         review: { oneOf: [{ $ref: '#/components/schemas/PlotReviewSummary' }, { type: 'null' }], description: "UC12, latest review of the plot; null when it never had one." }
+        provinceMismatch: { type: boolean, description: "Province cross-check (design 2.2.2, D107): true when the plot's coordinates touch no part of declaredProvince. False also when no boundary data could answer. A warning for the seller, never a block." }
     PlotReviewStatus: { enum: [OPEN, NEEDS_EVIDENCE, ACCEPTED, RISK_CONFIRMED] }
-    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK] }
+    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH], description: "PROVINCE_MISMATCH added by D107: the coordinates touch no part of the declared province." }
     PlotReviewSummary:
       type: object
       additionalProperties: false
@@ -868,9 +869,9 @@ components:
         registryEntryId: { type: string, format: uuid }
         fileId: { type: string, format: uuid }
         status: { enum: [PROCESSING, READY, FAILED] }
-    PlotReviewItem:
+    PlotReviewItemFields:
+      description: Fields of PlotReviewItem without the closed-object rule, so PlotReviewDetail can extend it (unevaluatedProperties, JSON Schema 2020-12).
       type: object
-      additionalProperties: false
       required: [reviewId, registryEntryId, sellerId, householdLabel, status, reasons, overlapPercent, openedAt]
       properties:
         reviewId: { type: string, format: uuid }
@@ -881,6 +882,10 @@ components:
         reasons: { type: array, minItems: 1, items: { $ref: '#/components/schemas/PlotReviewReason' } }
         overlapPercent: { type: ['number', 'null'], minimum: 0, maximum: 100, description: Largest overlap with another seller's plot as a share of the smaller plot; null without OVERLAP/DUPLICATE. }
         openedAt: { type: string, format: date-time }
+    PlotReviewItem:
+      allOf:
+        - { $ref: '#/components/schemas/PlotReviewItemFields' }
+      unevaluatedProperties: false
     PlotReviewPage:
       type: object
       additionalProperties: false
@@ -891,9 +896,9 @@ components:
         size: { type: integer, minimum: 1 }
         totalElements: { type: integer, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
-    PlotGeometryView:
+    PlotGeometryViewFields:
+      description: Fields of PlotGeometryView without the closed-object rule, so an overlapping plot can add overlapPercent.
       type: object
-      additionalProperties: false
       required: [registryEntryId, sellerId, householdLabel, geometryType, geometry, areaHectares]
       properties:
         registryEntryId: { type: string, format: uuid }
@@ -901,10 +906,16 @@ components:
         householdLabel: { type: string }
         geometryType: { enum: [POINT, POLYGON] }
         geometry: { type: object, description: "GeoJSON geometry, longitude-latitude order (RFC 7946)." }
-        areaHectares: { type: ['number', 'null'], minimum: 0 }
-    PlotReviewDetail:
+        areaHectares: { type: ['number', 'null'], minimum: 0, description: "Declared area for a POINT plot (D110)." }
+    PlotGeometryView:
       allOf:
-        - { $ref: '#/components/schemas/PlotReviewItem' }
+        - { $ref: '#/components/schemas/PlotGeometryViewFields' }
+      unevaluatedProperties: false
+    PlotReviewDetail:
+      description: "PlotReviewItem plus the plots and evidence. Built on the *Fields schemas: PlotReviewItem and PlotGeometryView are closed objects, and allOf over a closed object rejects every extra property."
+      unevaluatedProperties: false
+      allOf:
+        - { $ref: '#/components/schemas/PlotReviewItemFields' }
         - type: object
           required: [plot, overlappingPlots, geoRiskLevel, verificationLevel, cadastralExtractFileId, fieldPhotoVerifiedAt, history]
           properties:
@@ -913,10 +924,11 @@ components:
               type: array
               items:
                 allOf:
-                  - { $ref: '#/components/schemas/PlotGeometryView' }
+                  - { $ref: '#/components/schemas/PlotGeometryViewFields' }
                   - type: object
                     required: [overlapPercent]
-                    properties: { overlapPercent: { type: number, minimum: 0, maximum: 100 } }
+                    properties: { overlapPercent: { type: number, minimum: 0, maximum: 100, description: "Intersection over the smaller plot's area; a POINT plot is a circle of its declared area (D109)." } }
+                unevaluatedProperties: false
             geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
             verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
             cadastralExtractFileId: { type: ['string', 'null'], format: uuid }
@@ -942,7 +954,7 @@ components:
         registryEntryId: { type: string, format: uuid }
         householdLabel: { type: string }
         geometryType: { enum: [POINT, POLYGON] }
-        areaHectares: { type: ['number', 'null'], minimum: 0 }
+        areaHectares: { type: ['number', 'null'], minimum: 0, description: "Polygon area, or the declared area for a POINT plot (D110); the FE labels the latter as declared." }
         verificationLevel: { enum: [SELF_DECLARED, CADASTRAL_BACKED] }
         geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
         fieldPhotoVerified: { type: boolean }
