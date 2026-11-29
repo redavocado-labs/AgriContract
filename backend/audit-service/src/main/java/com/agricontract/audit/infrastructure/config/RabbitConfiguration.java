@@ -56,7 +56,7 @@ public class RabbitConfiguration {
     Declarables auditTopology() {
         TopicExchange contracts = new TopicExchange(CONTRACTS_EXCHANGE, true, false);
         DirectExchange dlx = new DirectExchange(DLX, true, false);
-        List<Declarable> declarables = new ArrayList<>(List.of(contracts, dlx));
+        List<Declarable> declarables = new ArrayList<>(List.of(contracts, dlx, new TopicExchange("agricontract.audit", true, false)));
         Queue queue = QueueBuilder.durable(CONTRACT_SIGNED_QUEUE).deadLetterExchange(DLX).build();
         Queue dlq = QueueBuilder.durable(CONTRACT_SIGNED_DLQ).build();
         declarables.add(queue);

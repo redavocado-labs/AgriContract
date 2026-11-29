@@ -69,6 +69,8 @@ jobs:
           RABBITMQ_DEFAULT_PASS=guest
           GATEWAY_INTERNAL_SECRET=$(secret)
           SERVICE_INTERNAL_SECRET=$(secret)
+          AUDIT_VERIFY_ADMIN_EMAILS=audit-admin@agricontract.test
+          AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS=software-buyer@agricontract.test
           OTP_PEPPER=$(secret)
           EMAIL_VERIFICATION_PEPPER=$(secret)
           INTAKE_IMAP_USERNAME=intake

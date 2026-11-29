@@ -1,6 +1,8 @@
 package com.agricontract.audit.infrastructure.messaging;
 
 import com.agricontract.audit.infrastructure.config.RabbitConfiguration;
+import com.agricontract.audit.infrastructure.contract.FrozenSchemas;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,16 +74,73 @@ class ContractSignedFlowIntegrationTest {
         registry.add("spring.rabbitmq.username", RABBIT::getAdminUsername);
         registry.add("spring.rabbitmq.password", RABBIT::getAdminPassword);
         registry.add("audit.dlq-monitor.enabled", () -> "false");
+        registry.add("agricontract.eventing.outbox.enabled", () -> "false");
+        registry.add("audit.verify.cron", () -> "-");
+        registry.add("audit.verify.admin-emails", () -> "admin@example.com");
+        registry.add("audit.verify.software-buyer-emails", () -> "buyer1@example.com,buyer2@example.com");
         registry.add("gateway.internal-secret", () -> "test-only-gateway-secret");
     }
 
     @Autowired RabbitTemplate rabbit;
     @Autowired AmqpAdmin admin;
+    @Autowired VerifyChainJob verifyChainJob;
     @Autowired JdbcTemplate jdbc;
     @Autowired com.agricontract.audit.application.usecase.ReadAuditTrailUseCase trails;
 
     static JdbcTemplate root() {
         return new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword()));
+    }
+
+    @Test
+    void intactChainEnqueuesOnlyADigestForSoftwareBuyers() throws Exception {
+        root().update("DELETE FROM event_outbox");
+        signedContractWithEvents();
+        String head = jdbc.queryForObject("SELECT record_hash FROM audit_record ORDER BY global_seq DESC LIMIT 1",
+                String.class);
+
+        verifyChainJob.verify();
+
+        JsonNode command = onlyAuditCommand("notification.audit_digest_requested");
+        assertThat(command.at("/payload/recordHash").asText()).isEqualTo(head);
+        assertThat(command.at("/payload/recipients")).isEqualTo(JSON.readTree("""
+                [{"userId":null,"email":"buyer1@example.com","role":"SOFTWARE_BUYER"},
+                 {"userId":null,"email":"buyer2@example.com","role":"SOFTWARE_BUYER"}]
+                """));
+    }
+
+    @Test
+    void tamperedChainEnqueuesOnlyOneAlertForAdminAndAllSoftwareBuyers() throws Exception {
+        root().update("DELETE FROM event_outbox");
+        String contractId = (String) signedContractWithEvents().get("contractId");
+        String target = jdbc.queryForObject("SELECT record_id FROM audit_record WHERE subject_id = ?"
+                + " ORDER BY global_seq LIMIT 1", String.class, contractId);
+        String original = jdbc.queryForObject("SELECT content FROM audit_record WHERE record_id = ?", String.class,
+                target);
+        root().update("UPDATE audit_record SET content = JSON_SET(content, '$.testValue', 'tampered')"
+                + " WHERE record_id = ?", target);
+        try {
+            verifyChainJob.verify();
+
+            JsonNode command = onlyAuditCommand("notification.audit_failure_requested");
+            assertThat(command.at("/payload/failureSummary/recordId").asText()).isEqualTo(target);
+            assertThat(command.at("/payload/failureSummary/reason").asText()).isEqualTo("HASH_MISMATCH");
+            assertThat(command.at("/payload/recipients")).isEqualTo(JSON.readTree("""
+                    [{"userId":null,"email":"admin@example.com","role":"ADMIN"},
+                     {"userId":null,"email":"buyer1@example.com","role":"SOFTWARE_BUYER"},
+                     {"userId":null,"email":"buyer2@example.com","role":"SOFTWARE_BUYER"}]
+                    """));
+        } finally {
+            root().update("UPDATE audit_record SET content = ? WHERE record_id = ?", original, target);
+        }
+    }
+
+    private JsonNode onlyAuditCommand(String eventType) throws Exception {
+        List<String> envelopes = jdbc.queryForList("SELECT envelope FROM event_outbox", String.class);
+        assertThat(envelopes).hasSize(1);
+        JsonNode command = JSON.readTree(envelopes.getFirst());
+        assertThat(command.path("eventType").asText()).isEqualTo(eventType);
+        FrozenSchemas.assertNotification(command);
+        return command;
     }
 
     // ---- D97: the evidence log ----
