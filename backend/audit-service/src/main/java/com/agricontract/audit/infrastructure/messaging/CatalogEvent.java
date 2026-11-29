@@ -31,6 +31,8 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
     static final String INSPECTION = "agricontract.inspection";
     static final String BANK = "agricontract.bank";
     static final String REPUTATION = "agricontract.reputation";
+    private static final Set<String> RISK_CLEAR_ACTOR_KEYS = Set.of(
+            "clearedByArbitratorId", "proposedByOperatorId", "approvedByArbitratorId");
 
     /** The subject id: the contract, "buyerId:sellerId" for a pair, "SYSTEM" for the system. */
     String subjectId(Map<String, Object> content) {
@@ -131,11 +133,27 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                     Set.of("buyerId", "sellerId"), Set.of("reportHash"), "reportHash", p -> "STRUCTURING_REPORT",
                     SubjectType.USER_PAIR),
             new CatalogEvent("reputation.elevated_risk_cleared", REPUTATION,
-                    List.of("buyerId", "sellerId", "clearedByArbitratorId", "reason", "proposedByOperatorId",
-                            "approvedByArbitratorId"), List.of(), Set.of(), Set.of(),
+                    List.of("buyerId", "sellerId", "clearReason", "clearedByArbitratorId", "reason",
+                            "proposedByOperatorId", "approvedByArbitratorId"), List.of(), RISK_CLEAR_ACTOR_KEYS,
+                    Set.of(),
                     Set.of("buyerId", "sellerId", "clearedByArbitratorId", "proposedByOperatorId",
-                            "approvedByArbitratorId"), Set.of(), null, p -> "AML_RISK_CLEARED",
+                            "approvedByArbitratorId"), Set.of(), null, CatalogEvent::riskClearedSourceType,
                     SubjectType.USER_PAIR));
+
+    private static String riskClearedSourceType(JsonNode payload) {
+        boolean expired = switch (payload.path("clearReason").asText()) {
+            case "GOVERNANCE_APPROVED" -> false;
+            case "EXPIRED_NO_RECURRENCE" -> true;
+            default -> throw new InvalidEventPayloadException("Unknown clearReason");
+        };
+        for (String key : RISK_CLEAR_ACTOR_KEYS) {
+            if (payload.path(key).isNull() != expired) {
+                throw new InvalidEventPayloadException(key + (expired ? " must be null for expiry"
+                        : " is required for governance approval"));
+            }
+        }
+        return "AML_RISK_CLEARED";
+    }
 
     private static CatalogEvent contract(String eventType, String sourceType, List<String> required,
                                          List<String> optional, Set<String> nullable, Set<String> uuidKeys,
