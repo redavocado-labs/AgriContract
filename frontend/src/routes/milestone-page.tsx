@@ -6,6 +6,10 @@ import { participantRole } from "@/features/contracts/types/presentation"
 import { RemedyDecisionDetails } from "@/features/contracts/components/remedy-decision"
 import { BreachCasePanel } from "@/features/milestones/components/breach-case-panel"
 import { DisputeExitPanel } from "@/features/milestones/components/dispute-exit-panel"
+import {
+  ForceMajeureClaimPanel,
+  ForceMajeureReviewPanel,
+} from "@/features/milestones/components/force-majeure-panel"
 import { Banner } from "@/shared/ui/banner"
 import { displayKg } from "@/features/milestones"
 import type { MilestoneDetail } from "@/features/milestones/api/milestones"
@@ -392,6 +396,13 @@ function Action({
   return (
     <>
       {body}
+      <ForceMajeureReviewPanel
+        detail={detail}
+        arbitrator={viewer === "ARBITRATOR"}
+      />
+      {acting && viewer === "SELLER" && (
+        <ForceMajeureClaimPanel detail={detail} />
+      )}
       {detail.remedyDecision && (
         <RemedyDecisionDetails decision={detail.remedyDecision} />
       )}

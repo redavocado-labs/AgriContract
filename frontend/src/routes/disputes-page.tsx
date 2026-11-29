@@ -100,12 +100,20 @@ export function DisputesPage() {
     <ContractsLayout
       title="Tranh chấp chờ duyệt"
       aside={
-        <Link
-          to="/disputes/reputation-actions"
-          className="text-sm font-medium text-primary underline"
-        >
-          Đề xuất gỡ uy tín
-        </Link>
+        <div className="flex flex-wrap gap-4">
+          <Link
+            to="/disputes/force-majeure"
+            className="text-sm font-medium text-primary underline"
+          >
+            Xét bất khả kháng
+          </Link>
+          <Link
+            to="/disputes/reputation-actions"
+            className="text-sm font-medium text-primary underline"
+          >
+            Đề xuất gỡ uy tín
+          </Link>
+        </div>
       }
       crumbs={
         breachCaseId

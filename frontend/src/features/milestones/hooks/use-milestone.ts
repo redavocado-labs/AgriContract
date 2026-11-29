@@ -148,6 +148,8 @@ export function useMilestoneCommand(
     | "breach-contest"
     | "dispute-exit"
     | "dispute-otp"
+    | "force-majeure-claim"
+    | "force-majeure-resolve"
 ) {
   const userId = useAuthStore((state) => state.userId)
   const cache = useQueryClient()
@@ -186,6 +188,7 @@ export function useMilestoneCommand(
         cache.invalidateQueries({ queryKey: ["contract", userId, contractId] }),
         cache.invalidateQueries({ queryKey: ["breach-case", contractId] }),
         cache.invalidateQueries({ queryKey: ["contracts", userId] }),
+        cache.invalidateQueries({ queryKey: ["arbitration"] }),
       ])
     }
   }

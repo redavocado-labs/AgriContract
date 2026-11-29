@@ -133,6 +133,7 @@ export type Detail = {
   disputeExit: MilestoneDetail["disputeExit"]
   remedyDecision: MilestoneDetail["remedyDecision"]
   fundingCure?: MilestoneDetail["fundingCure"]
+  forceMajeure?: MilestoneDetail["forceMajeure"]
 }
 
 /** One contract, one milestone per BF-04 state. */
@@ -322,6 +323,22 @@ export function initialDetails(): Detail[] {
       breachCaseId: null,
     },
     {
+      contractId: CONTRACT_2_ID,
+      milestone: summary(4, "FORCE_MAJEURE_PENDING_REVIEW", {
+        fundingStatus: "NOT_REQUESTED",
+        batchAmount: null,
+        fundingScheduledDate: day(5),
+        expectedDeliveryDate: day(14),
+        effectiveDeliveryDeadline: day(16),
+      }),
+      sellerDeclaration: null,
+      buyerReceipt: null,
+      flag: null,
+      evidence: [evidence(16, "SELLER", -60 * 5)],
+      settlement: null,
+      breachCaseId: null,
+    },
+    {
       contractId: TERMINATION_CONTRACT_ID,
       milestone: summary(1, "SETTLED"),
       sellerDeclaration: declaration(14, 10000, -60 * 24 * 8),
@@ -431,6 +448,18 @@ export function initialDetails(): Detail[] {
       cureDeadline: at(60 * 24 * 3),
       curePaused: true,
       failureReason: "BANK_UNAVAILABLE",
+    }
+  }
+  const fmPending = rows.find(
+    (row) => row.contractId === CONTRACT_2_ID && row.milestone.milestoneIndex === 4
+  )
+  if (fmPending) {
+    fmPending.forceMajeure = {
+      forceMajeureClaimId: "fa000000-0000-4000-8000-000000000244",
+      evidenceFileId: file(16),
+      claimedAt: at(-60 * 5),
+      decision: null,
+      resolvedAt: null,
     }
   }
   return structuredClone(rows)

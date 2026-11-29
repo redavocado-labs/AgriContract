@@ -80,6 +80,13 @@ const fundingCure = z.object({
   curePaused: z.boolean(),
   failureReason: z.string().min(1),
 })
+const forceMajeureView = z.object({
+  forceMajeureClaimId: z.string().min(1),
+  evidenceFileId: z.string().min(1),
+  claimedAt: instant,
+  decision: z.enum(["APPROVED", "REJECTED"]).nullable(),
+  resolvedAt: instant.nullable(),
+})
 export const milestoneDetailSchema = z.object({
   contractId: z.string().min(1),
   milestone: milestoneSchema,
@@ -92,6 +99,7 @@ export const milestoneDetailSchema = z.object({
   disputeExit: disputeExit.nullish(),
   remedyDecision: remedyDecisionSchema.nullish(),
   fundingCure: fundingCure.nullish(),
+  forceMajeure: forceMajeureView.nullish(),
 })
 export type MilestoneDetail = z.infer<typeof milestoneDetailSchema>
 export type EvidenceView = z.infer<typeof evidence>
@@ -311,6 +319,68 @@ export function retryMilestoneFunding(
     undefined,
     key
   )
+}
+
+/** SELLER: claim force majeure for a CREATED (or IN_PROGRESS) milestone (D120). */
+export function claimForceMajeure(
+  contractId: string,
+  milestoneId: string,
+  body: { evidenceFileId: string; consent: ConsentInput },
+  key: string
+) {
+  return command(`${base(contractId, milestoneId)}/force-majeure`, body, key)
+}
+
+/** ARBITRATOR: approve or reject a pending force majeure claim. */
+export function resolveForceMajeure(
+  contractId: string,
+  milestoneId: string,
+  body: { decision: "APPROVED" | "REJECTED"; consent: ConsentInput },
+  key: string
+) {
+  return command(
+    `${base(contractId, milestoneId)}/force-majeure/resolve`,
+    body,
+    key
+  )
+}
+
+export const forceMajeureQueueItemSchema = z.object({
+  forceMajeureClaimId: z.string().min(1),
+  contractId: z.string().min(1),
+  milestoneId: z.string().min(1),
+  milestoneIndex: z.number().int().min(1),
+  milestoneStatus: z.literal("FORCE_MAJEURE_PENDING_REVIEW"),
+  fundingStatus: z.enum([
+    "NOT_REQUESTED",
+    "FUNDING_PENDING",
+    "LOCKED",
+    "FUNDING_FAILED",
+  ]),
+  evidenceFileId: z.string().min(1),
+  claimedAt: instant,
+  expectedDeliveryDate: z.string().min(1),
+})
+export type ForceMajeureQueueItem = z.infer<typeof forceMajeureQueueItemSchema>
+
+/** ARBITRATOR: list milestones awaiting force majeure decision (proposed #244 queue). */
+export async function listForceMajeureQueue(
+  page: number,
+  signal?: AbortSignal
+) {
+  const { data } = await apiClient.get("/api/v1/arbitration/force-majeure", {
+    params: { page, size: 20 },
+    signal,
+  })
+  return z
+    .object({
+      content: z.array(forceMajeureQueueItemSchema),
+      page: z.number().int().nonnegative(),
+      size: z.number().int().positive(),
+      totalElements: z.number().int().nonnegative(),
+      totalPages: z.number().int().nonnegative(),
+    })
+    .parse(data)
 }
 
 const breachPath = (contractId: string, breachCaseId: string) =>

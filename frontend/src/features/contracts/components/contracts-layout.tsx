@@ -65,7 +65,14 @@ export function ContractsLayout({
             active:
               pathname === "/disputes" ||
               (pathname.startsWith("/disputes/") &&
-                !pathname.startsWith("/disputes/reputation-actions")),
+                !pathname.startsWith("/disputes/reputation-actions") &&
+                !pathname.startsWith("/disputes/force-majeure")),
+          },
+          {
+            label: "Xét bất khả kháng",
+            icon: "storm",
+            href: "/disputes/force-majeure",
+            active: pathname.startsWith("/disputes/force-majeure"),
           },
           {
             label: "Đề xuất gỡ uy tín",

@@ -10,8 +10,12 @@ export type MilestoneConsentAction =
   | "CONFIRM_CLEAN_RECEIPT"
   | "FLAG_MILESTONE_ISSUE"
   | "CONTEST_MILESTONE_FLAG"
+  // TEMPORARY (#244): until Kai's #244 docs PR freezes official FM consent strings & hash recipes.
+  | "CLAIM_FORCE_MAJEURE"
+  | "RESOLVE_FORCE_MAJEURE"
 
 export type IssueType = "QUANTITY" | "QUALITY"
+export type ForceMajeureDecision = "APPROVED" | "REJECTED"
 
 export function milestoneStatementVersion(action: MilestoneConsentAction) {
   return action === "FLAG_MILESTONE_ISSUE" ? "1.1" : "1.0"
@@ -32,6 +36,7 @@ export function milestoneStatement(
     s?: number | string
     b?: number | string
     issueType?: IssueType
+    decision?: ForceMajeureDecision
   } = {}
 ) {
   switch (action) {
@@ -45,6 +50,13 @@ export function milestoneStatement(
       return `Tôi báo lô hàng của đợt giao này có vấn đề về ${values.issueType === "QUALITY" ? "chất lượng" : "khối lượng"}. Tôi hiểu đây mới là báo lỗi: tiền của đợt vẫn được giữ cho tới khi bên bán phản hồi hoặc có kết quả giám định. Tôi cam kết giữ riêng lô hàng này, không sử dụng hay trộn với hàng khác, cho tới khi giám định xong.`
     case "CONTEST_MILESTONE_FLAG":
       return "Tôi không đồng ý với báo lỗi của bên mua và yêu cầu giám định độc lập. Tôi hiểu kết quả giám định là căn cứ tất toán đợt này, và bên không được kết quả giám định ủng hộ chịu phí giám định."
+    // TEMPORARY (#244): replace with official §3.2.3 statement when #244 docs PR merges.
+    case "CLAIM_FORCE_MAJEURE":
+      return "Tôi xác nhận sự kiện bất khả kháng khách quan đã ảnh hưởng trực tiếp tới khả năng giao đợt hàng này và bằng chứng đính kèm là xác thực. Tôi hiểu mỗi bên tự chịu thiệt hại của mình nếu được công nhận và hợp đồng giảm phần nghĩa vụ tương ứng (Điều 156, 351 BLDS 2015)."
+    case "RESOLVE_FORCE_MAJEURE":
+      return values.decision === "APPROVED"
+        ? "Tôi xác nhận đã thẩm định bằng chứng và công nhận sự kiện bất khả kháng cho đợt giao này (miễn giao hàng, không phạt, không khoá uy tín; các bên có quyền khiếu nại lên giám định cấp 1.5)."
+        : "Tôi xác nhận đã thẩm định bằng chứng và bác yêu cầu bất khả kháng cho đợt giao này (bên bán tiếp tục nghĩa vụ giao hàng theo hợp đồng; các bên có quyền khiếu nại lên giám định cấp 1.5)."
   }
 }
 
@@ -102,6 +114,16 @@ type Parts =
       buyerReceivedWeight: number | string
       issueType: IssueType
     }
+  | {
+      action: "CLAIM_FORCE_MAJEURE"
+      milestoneId: string
+      evidenceFileId: string
+    }
+  | {
+      action: "RESOLVE_FORCE_MAJEURE"
+      milestoneId: string
+      decision: ForceMajeureDecision
+    }
 
 /** The `ACTION|field|...` string of the §3.2.3 recipe table. */
 export function consentContent(parts: Parts) {
@@ -146,6 +168,20 @@ export function consentContent(parts: Parts) {
         kg3(parts.sellerDeclaredWeight),
         kg3(parts.buyerReceivedWeight),
         parts.issueType,
+      ].join("|")
+    // TEMPORARY (#244): recipe CLAIM_FORCE_MAJEURE|milestoneId|evidenceFileId
+    case "CLAIM_FORCE_MAJEURE":
+      return [
+        parts.action,
+        uuid(parts.milestoneId),
+        uuid(parts.evidenceFileId),
+      ].join("|")
+    // TEMPORARY (#244): recipe RESOLVE_FORCE_MAJEURE|milestoneId|decision
+    case "RESOLVE_FORCE_MAJEURE":
+      return [
+        parts.action,
+        uuid(parts.milestoneId),
+        parts.decision,
       ].join("|")
   }
 }

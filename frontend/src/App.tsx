@@ -82,6 +82,9 @@ const DisputesPage = lazy(() =>
 const ArbitratorReputationPage = lazy(() =>
   import("@/routes/arbitrator-reputation-page").then((module) => ({ default: module.ArbitratorReputationPage }))
 )
+const ArbitratorForceMajeurePage = lazy(() =>
+  import("@/routes/arbitrator-force-majeure-page").then((module) => ({ default: module.ArbitratorForceMajeurePage }))
+)
 const AdminAuditPage = lazy(() =>
   import("@/routes/admin-audit-page").then((module) => ({ default: module.AdminAuditPage }))
 )
@@ -148,6 +151,7 @@ function RouteContent() {
             </Route>
             <Route element={<RequireRole roles={["ARBITRATOR"]} />}>
               <Route path="/disputes" element={<DisputesPage />} />
+              <Route path="/disputes/force-majeure" element={<ArbitratorForceMajeurePage />} />
               <Route path="/disputes/reputation-actions" element={<ArbitratorReputationPage />} />
               <Route
                 path="/disputes/:breachCaseId"

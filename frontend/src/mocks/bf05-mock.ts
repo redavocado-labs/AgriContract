@@ -5,7 +5,11 @@ import type {
   TerminationRight,
 } from "@/features/contracts/types/contract"
 import type { TerminalDecision } from "@/features/contracts/api/remedy"
-import { TERMINATION_CONTRACT_ID, type Detail } from "./bf04-fixtures"
+import {
+  consentContent,
+  sha256Hex,
+} from "@/features/milestones/lib/milestone-consent"
+import { TERMINATION_CONTRACT_ID, inspectionRemedy, type Detail } from "./bf04-fixtures"
 
 interface TerminationState {
   proposal: MutualTerminationProposal | null
@@ -294,5 +298,173 @@ export function handleFundingMock(
     return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
   }
   detail.milestone.fundingStatus = "FUNDING_PENDING"
+  return { status: 204 }
+}
+
+export async function handleForceMajeureMock(
+  method: string,
+  path: string,
+  viewer: string,
+  mode: string,
+  params: Record<string, unknown>,
+  body: unknown,
+  details: Detail[]
+): Promise<{ status: number; code?: string; data?: unknown } | null> {
+  if (method === "get" && path === "/api/v1/arbitration/force-majeure") {
+    if (viewer !== "ARBITRATOR") return { status: 403, code: "FORBIDDEN" }
+    const pending =
+      mode === "empty"
+        ? []
+        : details
+            .filter((d) => d.milestone.status === "FORCE_MAJEURE_PENDING_REVIEW")
+            .map((d) => ({
+              forceMajeureClaimId:
+                d.forceMajeure?.forceMajeureClaimId ?? crypto.randomUUID(),
+              contractId: d.contractId,
+              milestoneId: d.milestone.milestoneId,
+              milestoneIndex: d.milestone.milestoneIndex,
+              milestoneStatus: "FORCE_MAJEURE_PENDING_REVIEW" as const,
+              fundingStatus: d.milestone.fundingStatus,
+              evidenceFileId:
+                d.forceMajeure?.evidenceFileId ??
+                d.evidence[0]?.fileId ??
+                crypto.randomUUID(),
+              claimedAt: d.forceMajeure?.claimedAt ?? new Date().toISOString(),
+              expectedDeliveryDate: d.milestone.expectedDeliveryDate,
+            }))
+    const page = Number(params.page ?? 0)
+    const size = Number(params.size ?? 20)
+    return {
+      status: 200,
+      data: {
+        content: pending.slice(page * size, (page + 1) * size),
+        page,
+        size,
+        totalElements: pending.length,
+        totalPages: Math.ceil(pending.length / size),
+      },
+    }
+  }
+
+  const m = path.match(
+    /^\/api\/v1\/contracts\/([^/]+)\/milestones\/([^/]+)\/force-majeure(?:\/(resolve))?$/
+  )
+  if (!m || method !== "post") return null
+
+  const contractId = decodeURIComponent(m[1]!)
+  const milestoneId = decodeURIComponent(m[2]!)
+  const resolveAction = m[3] === "resolve"
+  const detail = details.find(
+    (d) =>
+      d.contractId === contractId && d.milestone.milestoneId === milestoneId
+  )
+  if (!detail) return { status: 404, code: "MILESTONE_NOT_FOUND" }
+
+  const payload = (body ?? {}) as {
+    evidenceFileId?: string
+    decision?: "APPROVED" | "REJECTED"
+    consent?: { statementVersion?: string; presentedContentHash?: string }
+  }
+  if (payload.consent?.statementVersion !== "1.0") {
+    return { status: 409, code: "CONSENT_STATEMENT_OUTDATED" }
+  }
+
+  const now = new Date().toISOString()
+
+  if (!resolveAction) {
+    if (viewer !== "SELLER") return { status: 403, code: "FORBIDDEN" }
+    if (
+      detail.milestone.status !== "CREATED" &&
+      detail.milestone.status !== "IN_PROGRESS"
+    ) {
+      return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
+    }
+    const evidenceFileId = payload.evidenceFileId
+    if (
+      !evidenceFileId ||
+      !detail.evidence.some(
+        (file) =>
+          file.fileId === evidenceFileId &&
+          file.status === "READY" &&
+          file.uploadedByRole === "SELLER"
+      )
+    ) {
+      return { status: 409, code: "EVIDENCE_NOT_READY" }
+    }
+    const expected = await sha256Hex(
+      consentContent({
+        action: "CLAIM_FORCE_MAJEURE",
+        milestoneId: detail.milestone.milestoneId,
+        evidenceFileId,
+      })
+    )
+    if (payload.consent?.presentedContentHash !== expected) {
+      return { status: 409, code: "CONSENT_CONTENT_MISMATCH" }
+    }
+    detail.milestone.status = "FORCE_MAJEURE_PENDING_REVIEW"
+    detail.forceMajeure = {
+      forceMajeureClaimId: crypto.randomUUID(),
+      evidenceFileId,
+      claimedAt: now,
+      decision: null,
+      resolvedAt: null,
+    }
+    return { status: 204 }
+  }
+
+  if (viewer !== "ARBITRATOR") return { status: 403, code: "FORBIDDEN" }
+  if (detail.milestone.status !== "FORCE_MAJEURE_PENDING_REVIEW") {
+    return { status: 409, code: "MILESTONE_ACTION_NOT_ALLOWED" }
+  }
+  const decision = payload.decision
+  if (decision !== "APPROVED" && decision !== "REJECTED") {
+    return { status: 400, code: "VALIDATION_FAILED" }
+  }
+  const expected = await sha256Hex(
+    consentContent({
+      action: "RESOLVE_FORCE_MAJEURE",
+      milestoneId: detail.milestone.milestoneId,
+      decision,
+    })
+  )
+  if (payload.consent?.presentedContentHash !== expected) {
+    return { status: 409, code: "CONSENT_CONTENT_MISMATCH" }
+  }
+
+  detail.forceMajeure = {
+    forceMajeureClaimId:
+      detail.forceMajeure?.forceMajeureClaimId ?? crypto.randomUUID(),
+    evidenceFileId:
+      detail.forceMajeure?.evidenceFileId ??
+      detail.evidence[0]?.fileId ??
+      crypto.randomUUID(),
+    claimedAt: detail.forceMajeure?.claimedAt ?? now,
+    decision,
+    resolvedAt: now,
+  }
+  if (decision === "APPROVED") {
+    const refund =
+      detail.milestone.fundingStatus === "LOCKED"
+        ? (detail.milestone.batchAmount ?? "0.00")
+        : "0.00"
+    detail.milestone.status = "SETTLED"
+    detail.settlement = {
+      path: "DISPUTE_RESOLVED",
+      billableQuantityKg: 0,
+      sellerAmount: "0.00",
+      buyerRefundAmount: refund,
+      settledAt: now,
+    }
+    detail.remedyDecision = {
+      ...inspectionRemedy("FINALIZED", "0.00", refund, false),
+      decisionSource: "ARBITRATOR",
+      breachReasonCode: "FORCE_MAJEURE",
+      qualityDisposition: null,
+      inspectionFeeParty: null,
+    }
+  } else {
+    detail.milestone.status =
+      detail.milestone.fundingStatus === "LOCKED" ? "IN_PROGRESS" : "CREATED"
+  }
   return { status: 204 }
 }

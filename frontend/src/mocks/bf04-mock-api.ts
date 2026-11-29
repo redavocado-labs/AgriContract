@@ -45,6 +45,7 @@ import { handleLevel2Mock, registerLevel2CommissionMock } from "./bf04-level2"
 import { handleReputationMock } from "./bf04-reputation"
 import { handleSellerCatalogMock } from "./bf04-seller-catalog"
 import {
+  handleForceMajeureMock,
   handleFundingMock,
   handleTerminationMock,
   terminationReadFields,
@@ -370,6 +371,21 @@ async function route(
       : new Reply(fundingReply.status, fundingReply.data)
   }
 
+  const fmReply = await handleForceMajeureMock(
+    method,
+    path,
+    viewer,
+    mode,
+    (config.params as Record<string, unknown> | undefined) ?? {},
+    body,
+    details
+  )
+  if (fmReply) {
+    return fmReply.status >= 400
+      ? fail(fmReply.status, fmReply.code ?? "ERROR", path)
+      : new Reply(fmReply.status, fmReply.data)
+  }
+
   let m: RegExpMatchArray | null
   if (method === "get" && path === "/api/v1/contracts")
     return new Reply(200, {
@@ -644,7 +660,10 @@ async function route(
             Date.parse(breach.contestDeadline) > Date.now()))
       if (
         !contest &&
-        !(ms.status === "IN_PROGRESS" && role === "SELLER") &&
+        !(
+          (ms.status === "CREATED" || ms.status === "IN_PROGRESS") &&
+          role === "SELLER"
+        ) &&
         !(
           ms.status === "SELLER_WEIGHED" &&
           (role === "BUYER" || openCorrection)
