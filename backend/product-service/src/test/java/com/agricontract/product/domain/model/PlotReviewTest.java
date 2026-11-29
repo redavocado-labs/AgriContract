@@ -119,29 +119,4 @@ class PlotReviewTest {
                 new PlotReviewFindings(EnumSet.noneOf(PlotReviewReason.class), List.of()), T0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
-
-    @Test
-    void reshapedPlotWithANewOverlap_replacesTheOldOverlaps_andKeepsForestRisk() {
-        PlotReview review = open();
-        review.addFindings(PlotReviewFindings.forestRisk());
-
-        review.plotReshaped(new PlotReviewFindings(EnumSet.of(PlotReviewReason.DUPLICATE),
-                List.of(new PlotOverlap(new RegistryEntryId("plot-7"), new BigDecimal("100")))));
-
-        assertThat(review.getReasons()).containsExactlyInAnyOrder(PlotReviewReason.DUPLICATE,
-                PlotReviewReason.FOREST_RISK);
-        assertThat(review.getOverlaps()).extracting(o -> o.otherRegistryEntryId().value()).containsExactly("plot-7");
-    }
-
-    @Test
-    void reshapedPlotWithNoOverlapLeft_keepsItsReasons_butListsNoOverlap() {
-        PlotReview review = open();
-
-        review.plotReshaped(new PlotReviewFindings(EnumSet.noneOf(PlotReviewReason.class), List.of()));
-
-        assertThat(review.getReasons()).containsExactly(PlotReviewReason.OVERLAP);
-        assertThat(review.getOverlaps()).isEmpty();
-        assertThat(review.largestOverlapPercent()).isEmpty();
-        assertThat(review.getStatus()).isEqualTo(PlotReviewStatus.OPEN);
-    }
 }

@@ -58,7 +58,7 @@ class PlotRegistrar {
                     .orElseThrow(() -> e);
             return reimport(winner, geometry, source, accuracyMeters, declaredProvince, now);
         }
-        checkOverlaps(stored, false);
+        checkOverlaps(stored);
         return new RegisteredPlot(PlotResponse.from(stored), true);
     }
 
@@ -69,22 +69,17 @@ class PlotRegistrar {
         PlotRegistryEntry stored = plotRegistryRepository.update(entry);
         // replaying the same shape finds the same overlaps again; only a changed shape is a new finding
         if (moved) {
-            checkOverlaps(stored, true);
+            checkOverlaps(stored);
         }
         return new RegisteredPlot(PlotResponse.from(stored), false);
     }
 
-    // after the entry is stored; the registration stands whatever happens here.
-    // reshaped: the open review follows the new shape's findings instead of keeping the old shape's overlaps
-    private void checkOverlaps(PlotRegistryEntry entry, boolean reshaped) {
+    // after the entry is stored; the registration stands whatever happens here
+    private void checkOverlaps(PlotRegistryEntry entry) {
         try {
             PlotReviewFindings findings = overlapDetector.detect(entry, plotRegistryRepository.findOtherSellersNear(
                     entry.getSellerId(), entry.getGeometry()));
-            if (reshaped) {
-                reviewRaiser.plotReshaped(entry.getRegistryEntryId(), findings);
-            } else {
-                reviewRaiser.raise(entry.getRegistryEntryId(), findings);
-            }
+            reviewRaiser.raise(entry.getRegistryEntryId(), findings);
         } catch (RuntimeException e) {
             log.warn("event=plot_overlap_check_failed alert=OPERATOR plotId={}", entry.getRegistryEntryId().value(), e);
         }
