@@ -41,6 +41,27 @@ paths:
         Contracts the caller is a party of. q, sort and needsMySignature are planned (x-implementation on each
         parameter); until then contract-service ignores them. Filters run in the database, so totalElements is exact.
       parameters:
+        - name: listingId
+          in: query
+          required: false
+          description: Offers on one listing.
+          schema: {type: string, format: uuid}
+          x-implementation: planned
+        - name: counterpartyId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+          x-implementation: planned
+        - name: from
+          in: query
+          required: false
+          schema: {type: string, format: date}
+          x-implementation: planned
+        - name: to
+          in: query
+          required: false
+          schema: {type: string, format: date}
+          x-implementation: planned
         - {name: role, in: query, required: false, schema: {enum: [BUYER, SELLER]}}
         - {name: status, in: query, required: false, schema: {type: string}}
         - {name: q, in: query, required: false, x-implementation: planned, description: "Product name or the other party's organisation name (contains, case-insensitive).", schema: {type: string, minLength: 1, maxLength: 100}}
@@ -585,6 +606,12 @@ paths:
         claimedAt first. A contested claim lists the ARBITRATOR who decided it in BreachCase.resolvedBy so the
         screen can hide the action from them.
       parameters:
+        - name: q
+          in: query
+          required: false
+          description: Contains, case-insensitive.
+          schema: {type: string, minLength: 1, maxLength: 100}
+          x-implementation: planned
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
       responses:
@@ -614,6 +641,17 @@ paths:
         keeps only cases that are not RESOLVED and carry a computedResolution (D81: the Level 1.5 report is confirmed
         and the Arbitrator only has to approve). The gateway routes /api/v1/arbitration/** to contract-service.
       parameters:
+        - name: contractId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+          x-implementation: planned
+        - name: partyId
+          in: query
+          required: false
+          description: Earlier cases of one party.
+          schema: {type: string, format: uuid}
+          x-implementation: planned
         - {name: status, in: query, required: false, schema: {enum: [REPORTED, UNDER_REVIEW, RESOLVED]}}
         - {name: awaitingApproval, in: query, required: false, schema: {type: boolean}}
         - {name: q, in: query, required: false, x-implementation: planned, description: Product or party organisation name (contains)., schema: {type: string, minLength: 1, maxLength: 100}}
@@ -1030,6 +1068,12 @@ paths:
         ACTIVE contracts, across all contracts. Order: RUNNING and BREACH_DECIDED cures by deadline ascending, then
         PAUSED cures, then failures without a cure (bank or system only), each tie broken by milestoneId.
       parameters:
+        - name: q
+          in: query
+          required: false
+          description: Contains, case-insensitive.
+          schema: {type: string, minLength: 1, maxLength: 100}
+          x-implementation: planned
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
       responses:
@@ -1243,6 +1287,12 @@ paths:
       x-roles: [OPERATOR, ARBITRATOR]
       description: "D116. Newest first. status filters; mine=true returns the caller's own proposals (OPERATOR). The ARBITRATOR queue is status=PROPOSED."
       parameters:
+        - name: q
+          in: query
+          required: false
+          description: Contains, case-insensitive.
+          schema: {type: string, minLength: 1, maxLength: 100}
+          x-implementation: planned
         - {name: status, in: query, required: false, schema: {enum: [PROPOSED, APPROVED, REJECTED]}}
         - {name: mine, in: query, required: false, schema: {type: boolean, default: false}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
@@ -1655,12 +1705,789 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+
+  # ---------- added from the screen review: what each user needs to see (planned) ----------
+  /api/v1/contracts/{contractId}/timeline:
+    x-service-owner: contract-service
+    get:
+      operationId: listContractTimeline
+      x-implementation: planned
+      x-roles: [BUYER, SELLER, ARBITRATOR, OPERATOR]
+      description: What happened on the contract from the first offer on, oldest first. The audit trail starts only after
+        signing; this one covers negotiation too.
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ContractTimelineEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/contracts/my-milestones:
+    x-service-owner: contract-service
+    get:
+      operationId: listMyMilestones
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Calendar of deliveries and funding dates across contracts.
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: true
+        description: At most 366 days after from.
+        schema: {type: string, format: date}
+      - name: role
+        in: query
+        required: false
+        schema:
+          enum: [BUYER, SELLER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MyMilestoneRow'}
+                maxItems: 500
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/contracts/my-disputes:
+    x-service-owner: contract-service
+    get:
+      operationId: listMyDisputes
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Every flag, breach case and force majeure claim the caller is a party of, open first.
+      parameters:
+      - name: open
+        in: query
+        required: false
+        schema: {type: boolean}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/MyDisputeRow'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/contracts/my-files:
+    x-service-owner: contract-service
+    get:
+      operationId: listMyFiles
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Document store of the caller across contracts, newest first.
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Contains, case-insensitive.
+        schema: {type: string, minLength: 1, maxLength: 100}
+      - name: kind
+        in: query
+        required: false
+        schema:
+          enum: [CONTRACT_DOCUMENT, MILESTONE_EVIDENCE, INSPECTION_REPORT]
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items:
+                      allOf:
+                      - {$ref: '#/components/schemas/ContractFileRow'}
+                      properties:
+                        contractId: {type: string, format: uuid}
+                        productName:
+                          type: [string, 'null']
+                      type: object
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/contracts/export:
+    x-service-owner: contract-service
+    get:
+      operationId: exportMyContracts
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: CSV of the caller's contracts with the same filters as listContracts.
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          enum: [BUYER, SELLER]
+      - name: status
+        in: query
+        required: false
+        schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            text/csv:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/contracts/{contractId}/milestones/{milestoneId}/shipment:
+    x-service-owner: contract-service
+    put:
+      operationId: updateMilestoneShipment
+      x-implementation: planned
+      x-decision-needed: New business data, not in the milestone design.
+      x-roles: [SELLER]
+      description: Vehicle and expected arrival after the goods are weighed, shown to the buyer. Information only, changes
+        no state or deadline.
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: milestoneId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MilestoneShipment'}
+      responses:
+        '204': {description: OK}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/users/me/eligibility:
+    x-service-owner: user-service
+    get:
+      operationId: getMyEligibility
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: What the caller may do now and what blocks them, so every screen gives the same reason and the way out.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyEligibility'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/contracts:
+    x-service-owner: contract-service
+    get:
+      operationId: searchContractsForStaff
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: Find a contract by product or organisation name instead of an id.
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Contains, case-insensitive.
+        schema: {type: string, minLength: 1, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string}
+      - name: partyId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/StaffContractRow'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/contracts/{contractId}:
+    x-service-owner: contract-service
+    get:
+      operationId: getContractForStaff
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: Read-only contract for support; availableActions is empty. Every read is logged.
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/escrows/entries:
+    x-service-owner: escrow-service
+    get:
+      operationId: listMyEscrowEntries
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: 'Statement as a screen: the rows of exportEscrowStatement, paged, newest first.'
+      parameters:
+      - name: contractId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: direction
+        in: query
+        required: false
+        schema:
+          enum: [LOCKED, IN, OUT]
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date-time}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date-time}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/EscrowEntry'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/bank/accounts/me:
+    x-service-owner: bank-service
+    get:
+      operationId: getMyBankAccount
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Simulated account and balance (#797), so a party sees a shortage before a lock fails.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyBankAccount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/reputation/me/events:
+    x-service-owner: reputation-service
+    get:
+      operationId: listMyReputationEvents
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: All events of the caller with their own contracts, newest first. The owner sees what the public summary
+        hides.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/MyReputationEvent'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/users/me/profile-change:
+    x-service-owner: user-service
+    post:
+      operationId: requestProfileChange
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Asks for a new organisation name or tax code; the old values stay valid until an OPERATOR approves.
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                organizationName: {type: string, minLength: 1}
+                taxCode: {type: string, pattern: '^[0-9]{10}(-[0-9]{3})?$'}
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileChangeRequest'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/users/me/kyc/renew-authorization:
+    x-service-owner: user-service
+    post:
+      operationId: renewMyAuthorization
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: A VERIFIED party sends a new READY AUTHORIZATION_LETTER before or after the old one expires; KYC stays
+        VERIFIED, an OPERATOR sets the new expiry.
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [documentId]
+              properties:
+                documentId: {type: string, format: uuid}
+      responses:
+        '202': {description: OK}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/role-changes:
+    x-service-owner: user-service
+    get:
+      operationId: listRoleChanges
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: Role change log (role_change_audit), newest first.
+      parameters:
+      - name: targetUserId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/RoleChangeRow'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/kyc-reads:
+    x-service-owner: user-service
+    get:
+      operationId: listKycReads
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: Who opened which KYC record (kyc_read_audit), newest first. No KYC data.
+      parameters:
+      - name: actorId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date-time}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date-time}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/KycReadRow'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/audit/export:
+    x-service-owner: audit-service
+    get:
+      operationId: exportAuditRecords
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: CSV of listAuditRecordsForAdmin with the same filters; appends one AUDIT_VIEWED record.
+      parameters:
+      - name: contractId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date-time}
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: OK
+          content:
+            text/csv:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
     serviceAuth: {type: apiKey, in: header, name: X-Internal-Secret, description: 'Service-to-service identity (SERVICE_INTERNAL_SECRET). The gateway never routes /internal/**, and X-Gateway-Secret is not accepted here. mTLS is the production evolution, out of Phase 2 scope.'}
     apiKeyAuth: {type: apiKey, in: header, name: X-Api-Key}
   schemas:
+    ContractTimelineEntry:
+      type: object
+      additionalProperties: false
+      required: [at, type, actor, milestoneIndex, amount]
+      properties:
+        at: {type: string, format: date-time}
+        type:
+          enum: [OFFERED, TERMS_REVISED, SIGNED, DEPOSIT_LOCKED, DEPOSIT_LOCK_FAILED, ACTIVATED, MILESTONE_FUNDED, FUNDING_FAILED,
+            WEIGHED, RECEIVED, CONFIRMED, FLAGGED, RESPONDED, INSPECTION_ASSIGNED, REPORT_CONFIRMED, DECIDED, CONTESTED, FINALIZED,
+            SETTLED, FORCE_MAJEURE_CLAIMED, FORCE_MAJEURE_DECIDED, TERMINATION_PROPOSED, TERMINATED, REPLACEMENT_PROPOSED, SUPERSEDED,
+            WITHDRAWN]
+        actor:
+          enum: [BUYER, SELLER, SYSTEM, INSPECTOR, ARBITRATOR, OPERATOR]
+        milestoneIndex:
+          type: [integer, 'null']
+          minimum: 1
+        amount:
+          type: [string, 'null']
+          pattern: ^[0-9]+\.[0-9]{2}$
+    MyMilestoneRow:
+      type: object
+      additionalProperties: false
+      required: [contractId, milestoneId, milestoneIndex, productName, counterpartyOrgName, status, fundingDate, deliveryDeadline,
+        committedQuantityKg, amount]
+      properties:
+        contractId: {type: string, format: uuid}
+        milestoneId: {type: string, format: uuid}
+        milestoneIndex: {type: integer, minimum: 1}
+        productName:
+          type: [string, 'null']
+        counterpartyOrgName:
+          type: [string, 'null']
+        status: {type: string}
+        fundingDate: {type: string, format: date}
+        deliveryDeadline: {type: string, format: date}
+        committedQuantityKg: {type: number}
+        amount:
+          type: [string, 'null']
+          pattern: ^[0-9]+\.[0-9]{2}$
+    MyDisputeRow:
+      type: object
+      additionalProperties: false
+      required: [contractId, milestoneId, kind, productName, counterpartyOrgName, reason, status, againstMe, openedAt, dueAt,
+        amountAtStake]
+      properties:
+        contractId: {type: string, format: uuid}
+        milestoneId:
+          type: [string, 'null']
+          format: uuid
+        kind:
+          enum: [FLAG, BREACH_CASE, FORCE_MAJEURE]
+        productName:
+          type: [string, 'null']
+        counterpartyOrgName:
+          type: [string, 'null']
+        reason: {type: string}
+        status:
+          enum: [AWAITING_RESPONSE, INSPECTION, DECISION, CONTEST_WINDOW, CONTESTED, RESOLVED]
+        againstMe: {type: boolean}
+        openedAt: {type: string, format: date-time}
+        dueAt:
+          type: [string, 'null']
+          format: date-time
+        amountAtStake:
+          type: [string, 'null']
+          pattern: ^[0-9]+\.[0-9]{2}$
+    MilestoneShipment:
+      type: object
+      additionalProperties: false
+      required: [vehiclePlate, expectedArrivalAt]
+      properties:
+        vehiclePlate: {type: string, maxLength: 20}
+        expectedArrivalAt: {type: string, format: date-time}
+        note: {type: string, maxLength: 300}
+    EligibilityBlocker:
+      enum: [EMAIL_NOT_VERIFIED, KYC_DOCUMENTS_MISSING, KYC_PENDING, KYC_REJECTED, AUTHORIZATION_EXPIRED, REPUTATION_LOCKED]
+    MyEligibility:
+      type: object
+      additionalProperties: false
+      required: [canList, canOffer, canSign, blockers]
+      properties:
+        canList: {type: boolean}
+        canOffer: {type: boolean}
+        canSign: {type: boolean}
+        blockers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, until]
+            properties:
+              code: {$ref: '#/components/schemas/EligibilityBlocker'}
+              until:
+                type: [string, 'null']
+                format: date-time
+    StaffContractRow:
+      type: object
+      additionalProperties: false
+      required: [contractId, productName, buyerId, sellerId, buyerOrgName, sellerOrgName, status, total, createdAt]
+      properties:
+        contractId: {type: string, format: uuid}
+        productName:
+          type: [string, 'null']
+        buyerId: {type: string, format: uuid}
+        sellerId: {type: string, format: uuid}
+        buyerOrgName:
+          type: [string, 'null']
+        sellerOrgName:
+          type: [string, 'null']
+        status: {type: string}
+        total:
+          type: [string, 'null']
+          pattern: ^[0-9]+\.[0-9]{2}$
+        createdAt: {type: string, format: date-time}
+    EscrowEntry:
+      type: object
+      additionalProperties: false
+      required: [entryId, createdAt, contractId, milestoneId, productName, entryType, fundType, direction, amount]
+      properties:
+        entryId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        contractId: {type: string, format: uuid}
+        milestoneId:
+          type: [string, 'null']
+          format: uuid
+        productName:
+          type: [string, 'null']
+        entryType: {type: string}
+        fundType:
+          enum: [BUYER_DEPOSIT, SELLER_DEPOSIT, MILESTONE_PAYMENT]
+        direction:
+          enum: [LOCKED, IN, OUT]
+        amount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+    MyBankAccount:
+      type: object
+      additionalProperties: false
+      required: [maskedNumber, available, lockedInEscrow, asOf]
+      properties:
+        maskedNumber: {type: string}
+        available: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        lockedInEscrow: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        asOf: {type: string, format: date-time}
+    MyReputationEvent:
+      type: object
+      additionalProperties: false
+      required: [type, occurredAt, role, contractId, breachReasonCode]
+      properties:
+        type:
+          enum: [CONTRACT_COMPLETED, LOCKED, UNLOCKED_EARLY, FLAG_UNSUCCESSFUL]
+        occurredAt: {type: string, format: date-time}
+        role:
+          enum: [BUYER, SELLER]
+        contractId:
+          type: [string, 'null']
+          format: uuid
+        breachReasonCode:
+          type: [string, 'null']
+    ProfileChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [status, organizationName, taxCode, requestedAt, reason]
+      properties:
+        status:
+          enum: [PENDING, APPROVED, REJECTED]
+        organizationName:
+          type: [string, 'null']
+        taxCode:
+          type: [string, 'null']
+        requestedAt: {type: string, format: date-time}
+        reason:
+          type: [string, 'null']
+    RoleChangeRow:
+      type: object
+      additionalProperties: false
+      required: [changedAt, actorId, targetUserId, targetOrganizationName, oldRole, newRole, outcome]
+      properties:
+        changedAt: {type: string, format: date-time}
+        actorId: {type: string, format: uuid}
+        targetUserId: {type: string, format: uuid}
+        targetOrganizationName:
+          type: [string, 'null']
+        oldRole:
+          type: [string, 'null']
+        newRole: {type: string}
+        outcome: {type: string}
+    KycReadRow:
+      type: object
+      additionalProperties: false
+      required: [accessedAt, actorId, actorRole, resourceType, resourceId]
+      properties:
+        accessedAt: {type: string, format: date-time}
+        actorId: {type: string, format: uuid}
+        actorRole: {type: string}
+        resourceType: {type: string}
+        resourceId: {type: string}
     CreateContractRequest:
       type: object
       required: [listingId, listingVersionToken, terms]
@@ -1895,6 +2722,14 @@ components:
       required: [contractId, listingId, reservedQuantity, buyerId, sellerId, status, terms, signedContentHash, milestones]
       additionalProperties: false
       properties:
+        endedAt:
+          type: [string, 'null']
+          format: date-time
+          x-implementation: planned
+        endReason:
+          type: [string, 'null']
+          x-implementation: planned
+        listingAvailable: {type: boolean, description: 'The listing still takes offers, for "offer again".', x-implementation: planned}
         availableActions:
           description: >-
             Planned. What the caller may do right now, decided by the server with the same rules as the commands. The
@@ -2139,6 +2974,9 @@ components:
       required: [breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole, breachReasonCode, severity, evidenceFileIds, finalBreachingRole, decisionSource, status, contestStatus, contestDeadline, computedResolution, reportedAt, resolvedAt]
       additionalProperties: false
       properties:
+        rationale:
+          type: [string, 'null']
+          x-implementation: planned
         context:
           description: Planned. What the Arbitrator needs to recognise the case. Reputation of both parties is read with getPublicReputationSummary.
           x-implementation: planned
@@ -2252,6 +3090,8 @@ components:
       required: [finalBreachingRole, decisionSource, evidenceRefs]
       additionalProperties: false
       properties:
+        rationale: {type: string, minLength: 1, maxLength: 2000, description: 'Why, shown to both parties. Today''s backend rejects
+            it.', x-implementation: planned}
         finalBreachingRole:
           oneOf: [{enum: [BUYER, SELLER]}, {type: 'null'}]
         decisionSource: {enum: [ARBITRATOR, INSPECTOR_L1_5, INSPECTOR_L2, MUTUAL]}
@@ -2427,6 +3267,10 @@ components:
       required: [lockEntryId, userId, penalizedRole, lockedAt, lockedUntil, remedyDecisionId, pendingActionId]
       additionalProperties: false
       properties:
+        contractId:
+          type: [string, 'null']
+          format: uuid
+          x-implementation: planned
         breachReasonCode: {oneOf: [{$ref: '#/components/schemas/BreachReasonCode'}, {type: 'null'}], x-implementation: planned, description: The fault behind the lock.}
         lockEntryId: {type: string, format: uuid}
         userId: {type: string, format: uuid}
@@ -2449,6 +3293,12 @@ components:
       required: [buyerId, sellerId, firstDetectedAt, lastDetectedAt, reviewDueAt, contractCount, pendingActionId]
       additionalProperties: false
       properties:
+        buyerOrgName:
+          type: [string, 'null']
+          x-implementation: planned
+        sellerOrgName:
+          type: [string, 'null']
+          x-implementation: planned
         buyerId: {type: string, format: uuid}
         sellerId: {type: string, format: uuid}
         firstDetectedAt: {type: string, format: date-time}
@@ -2617,6 +3467,8 @@ components:
       required: [total, buyerDeposit, sellerDeposit, milestones, problems]
       additionalProperties: false
       properties:
+        maxBuyerPenalty: {type: string, pattern: '^[0-9]+\.[0-9]{2}$', x-implementation: planned}
+        maxSellerPenalty: {type: string, pattern: '^[0-9]+\.[0-9]{2}$', x-implementation: planned}
         total: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
         buyerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
         sellerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
@@ -2717,7 +3569,6 @@ components:
     ContractFileRow:
       type: object
       required: [fileId, kind, milestoneId, fileName, contentType, sizeBytes, status, createdAt]
-      additionalProperties: false
       properties:
         fileId: {type: string, format: uuid, description: documentId when kind is CONTRACT_DOCUMENT.}
         kind: {enum: [CONTRACT_DOCUMENT, MILESTONE_EVIDENCE, INSPECTION_REPORT]}
@@ -2783,6 +3634,8 @@ components:
       minProperties: 1
       additionalProperties: false
       properties:
+        province: {type: string, x-implementation: planned}
+        about: {type: string, maxLength: 1000, x-implementation: planned}
         phone: {type: string, minLength: 1, maxLength: 20}
         address: {type: string, minLength: 1, maxLength: 500}
     ContractTermsRevisionList:
@@ -2853,6 +3706,10 @@ components:
       required: [content, page, size, totalElements, totalPages]
       additionalProperties: false
       properties:
+        statusCounts:
+          type: object
+          additionalProperties: {type: integer, minimum: 0}
+          x-implementation: planned
         content:
           type: array
           items:
@@ -2919,6 +3776,20 @@ components:
       required: [userId, organizationName, role, email, emailVerified, phone, address, verificationStatus, authorizationExpiresAt]
       additionalProperties: false
       properties:
+        province:
+          type: [string, 'null']
+          x-implementation: planned
+        about:
+          type: [string, 'null']
+          x-implementation: planned
+        logoUrl:
+          type: [string, 'null']
+          x-implementation: planned
+        pendingChange:
+          oneOf:
+          - {$ref: '#/components/schemas/ProfileChangeRequest'}
+          - {type: 'null'}
+          x-implementation: planned
         taxCode: {type: [string, 'null'], x-implementation: planned, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Vietnamese tax code.}
         businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
         userId: {type: string, format: uuid}
@@ -2936,6 +3807,11 @@ components:
       required: [content, page, size, totalElements, totalPages]
       additionalProperties: false
       properties:
+        statusCounts:
+          type: object
+          additionalProperties: {type: integer, minimum: 0}
+          description: Count per status over the caller's role, for tab badges.
+          x-implementation: planned
         content: {type: array, items: {$ref: '#/components/schemas/ContractResponse'}}
         page: {type: integer, minimum: 0}
         size: {type: integer, minimum: 1}
@@ -2946,6 +3822,15 @@ components:
       required: [userId, organizationName, role, verificationStatus]
       additionalProperties: false
       properties:
+        province:
+          type: [string, 'null']
+          x-implementation: planned
+        about:
+          type: [string, 'null']
+          x-implementation: planned
+        logoUrl:
+          type: [string, 'null']
+          x-implementation: planned
         businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
         memberSince: {type: string, format: date, x-implementation: planned, description: Day the profile was created (ICT).}
         userId: {type: string}
@@ -3066,6 +3951,47 @@ components:
       additionalProperties: false
       description: D84. Read model for the BF-04 screens; nested blocks are null until their step has happened.
       properties:
+        shipment:
+          oneOf:
+          - {$ref: '#/components/schemas/MilestoneShipment'}
+          - {type: 'null'}
+          x-implementation: planned
+        inspection:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [tier, status, inspectorOrgName, reportDueAt, reportFileId]
+          properties:
+            tier:
+              enum: [LEVEL_1_5, LEVEL_2]
+            status:
+              enum: [WAITING_INSPECTOR, ASSIGNED, REPORT_SUBMITTED, CONFIRMED, CANCELLED, EXPIRED]
+            inspectorOrgName:
+              type: [string, 'null']
+            reportDueAt:
+              type: [string, 'null']
+              format: date-time
+            reportFileId:
+              type: [string, 'null']
+              format: uuid
+          description: Where the inspection stands, for both parties.
+          x-implementation: planned
+        measured:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [measuredKg, acceptedKg, moisturePercent, foreignMatterPercent, blackBrokenBeansPercent]
+          properties:
+            measuredKg:
+              type: [number, 'null']
+            acceptedKg:
+              type: [number, 'null']
+            moisturePercent:
+              type: [number, 'null']
+            foreignMatterPercent:
+              type: [number, 'null']
+            blackBrokenBeansPercent:
+              type: [number, 'null']
+          description: Confirmed measurement to show beside the contract limits.
+          x-implementation: planned
         availableActions:
           description: >-
             Planned. What the caller may do right now, decided by the server with the same rules as the commands. The
@@ -3125,6 +4051,12 @@ components:
       additionalProperties: false
       description: D127 (#244). A force majeure claim (a FORCE_MAJEURE BreachCase) as the seller filed it and as it stands.
       properties:
+        rationale:
+          type: [string, 'null']
+          x-implementation: planned
+        sellerNote:
+          type: [string, 'null']
+          x-implementation: planned
         context:
           description: Planned. What the Arbitrator needs to recognise the case. Reputation of both parties is read with getPublicReputationSummary.
           x-implementation: planned
@@ -3218,6 +4150,12 @@ components:
       required: [issueType, flaggedAt, sellerResponseWindowClosesAt, contestedAt, contestedBy]
       additionalProperties: false
       properties:
+        note:
+          type: [string, 'null']
+          x-implementation: planned
+        responseNote:
+          type: [string, 'null']
+          x-implementation: planned
         issueType: {enum: [QUANTITY, QUALITY]}
         flaggedAt: {type: string, format: date-time}
         sellerResponseWindowClosesAt: {type: string, format: date-time, description: flaggedAt + sellerResponseWindowDays business days.}
@@ -3272,6 +4210,8 @@ components:
       required: [issueType, consent]
       additionalProperties: false
       properties:
+        note: {type: string, minLength: 1, maxLength: 1000, description: 'What is wrong, in the buyer''s words. Display only, outside
+            the consent hash; today''s backend rejects it.', x-implementation: planned}
         issueType: {enum: [QUANTITY, QUALITY], description: "QUANTITY disputes the weight only; QUALITY disputes quality, the inspection checks quantity and metrics (D82)."}
         consent: {$ref: '#/components/schemas/ConsentInput'}
     BuyerReceivedRequest:
@@ -3318,6 +4258,8 @@ components:
       additionalProperties: false
       description: "D127. Statement RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR 1.0; the ARBITRATOR approves or rejects the claim exactly as filed (remainingQuantityKg is not edited)."
       properties:
+        rationale: {type: string, minLength: 1, maxLength: 2000, description: 'Why, shown to both parties. Today''s backend rejects
+            it.', x-implementation: planned}
         decision: {enum: [APPROVED, REJECTED]}
         consent: {$ref: '#/components/schemas/ConsentInput'}
     AuditRecordList:
@@ -3387,6 +4329,10 @@ components:
       required: [recordId, globalSeq, subjectType, subjectId, sourceType, sourceEventType, sourceEventId, content, recordHash, prevHashSubject, prevHashGlobal, createdAt]
       additionalProperties: false
       properties:
+        subjectLabel:
+          type: [string, 'null']
+          description: Product or organisation name of the subject when the caller may read it.
+          x-implementation: planned
         recordId: {type: string, format: uuid}
         globalSeq: {type: integer, minimum: 1}
         subjectType: {enum: [CONTRACT, USER_PAIR, SYSTEM]}
