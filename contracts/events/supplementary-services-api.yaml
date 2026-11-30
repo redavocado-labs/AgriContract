@@ -81,6 +81,22 @@ paths:
         "403": { description: Caller is not a SELLER }
 
   /api/v1/plots/{registryEntryId}:
+    get:
+      operationId: getMyPlot
+      x-implementation: planned
+      summary: One plot of the seller with its shape, review and the listings that use it
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The plot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPlotDetail' }
+        "403": { description: Not a SELLER or not the owner }
+        "404": { description: Unknown registryEntryId }
     patch:
       operationId: updatePlot
       summary: SELLER changes the shape or declared province of one of their plots (D111)
@@ -2231,6 +2247,14 @@ components:
         size: { type: integer, minimum: 1 }
         totalElements: { type: integer, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
+    MyPlotDetail:
+      type: object
+      additionalProperties: false
+      required: [item, geoJson, listings]
+      properties:
+        item: { $ref: '#/components/schemas/PlotRegistryItem' }
+        geoJson: { type: object, description: GeoJSON geometry, WGS84 longitude and latitude. }
+        listings: { type: array, items: { type: object, additionalProperties: false, required: [listingId, productName, status], properties: { listingId: { type: string, format: uuid }, productName: { type: string }, status: { enum: [DRAFT, AVAILABLE, PARTIALLY_COMMITTED, PAUSED, CLOSED] } } } }
     PlotFileRow:
       type: object
       additionalProperties: false
@@ -2376,6 +2400,16 @@ components:
         - type: object
           required: [listingId, sellerId, categoryId, commodity, status, quantityAvailable, legacyQualitySpecMissing, listingVersionToken, cropYear, harvestSeason, certifications]
           properties:
+            referencePrice:
+              description: Planned. Latest reference price of the province and how the asking price compares; absent when there is none.
+              x-implementation: planned
+              type: object
+              additionalProperties: false
+              required: [price, capturedAt, differencePercent]
+              properties:
+                price: { type: string, pattern: '^[0-9]+\.[0-9]{2}$' }
+                capturedAt: { type: string, format: date }
+                differencePercent: { type: number, description: Positive when the asking price is above the reference. }
             sellerOrgName: { type: [string, 'null'], x-implementation: planned, description: Seller organisation name; null on a legacy row. }
             imageUrls: { type: array, maxItems: 5, x-implementation: planned, items: { type: string, format: uri }, description: Images of the product; the first is the cover. }
             createdAt: { type: string, format: date-time, x-implementation: planned }
@@ -2447,6 +2481,17 @@ components:
       required: [content, page, size, totalElements, totalPages, first, last, empty, reputationStatus]
       additionalProperties: false
       properties:
+        facets:
+          description: Planned. Counts for the filter controls over the current search, before paging.
+          x-implementation: planned
+          type: object
+          additionalProperties: false
+          required: [provinces, coffeeTypes, minPrice, maxPrice]
+          properties:
+            provinces: { type: array, items: { type: object, additionalProperties: false, required: [value, count], properties: { value: { type: string }, count: { type: integer, minimum: 0 } } } }
+            coffeeTypes: { type: array, items: { type: object, additionalProperties: false, required: [value, count], properties: { value: { enum: [ARABICA, ROBUSTA] }, count: { type: integer, minimum: 0 } } } }
+            minPrice: { type: [string, 'null'] }
+            maxPrice: { type: [string, 'null'] }
         content: { type: array, items: { $ref: '#/components/schemas/ListingSearchItem' } }
         page: { type: integer, minimum: 0 }
         size: { type: integer, minimum: 1 }

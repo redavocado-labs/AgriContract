@@ -49,6 +49,21 @@ paths:
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1}}
       responses: {'200': {description: Participant-owned paginated contract list, content: {application/json: {schema: {$ref: '#/components/schemas/ContractPage'}}}}}
+  /api/v1/contracts/quote:
+    x-service-owner: contract-service
+    post:
+      operationId: quoteContractTerms
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        Dry run of an offer or a revision: money, dates and every problem at once. Stores and reserves nothing. Terms
+        that createContract would refuse still answer 200 with problems.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ContractQuoteRequest'}}}}
+      responses:
+        '200': {description: The quote., content: {application/json: {schema: {$ref: '#/components/schemas/ContractQuote'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/contracts/my-tasks:
     x-service-owner: contract-service
     get:
@@ -86,6 +101,22 @@ paths:
         '200': {description: Files., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ContractFileRow'}}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/contracts/{contractId}/counterparty-contact:
+    x-service-owner: contract-service
+    get:
+      operationId: getCounterpartyContact
+      x-implementation: planned
+      x-decision-needed: Disclosing phone and address between parties needs a consent line at registration (Decree 13/2023).
+      x-roles: [BUYER, SELLER]
+      x-domain-ownership-check: true
+      description: The other party's phone and address, to arrange delivery. Only while the contract is ACTIVE; every read is logged.
+      parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Contact., content: {application/json: {schema: {$ref: '#/components/schemas/ContractContact'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/v1/contracts/{contractId}/terms-revisions:
     x-service-owner: contract-service
     get:
@@ -560,6 +591,19 @@ paths:
         '200': {description: One page of claims., content: {application/json: {schema: {$ref: '#/components/schemas/ForceMajeureClaimPage'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/arbitration/contracts/{contractId}:
+    x-service-owner: contract-service
+    get:
+      operationId: getContractForArbitration
+      x-implementation: planned
+      x-roles: [ARBITRATOR]
+      description: Read-only contract with its signed terms, for an Arbitrator. Only contracts that have a breach case or a force majeure claim; availableActions is empty.
+      parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The contract., content: {application/json: {schema: {$ref: '#/components/schemas/ContractResponse'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/arbitration/breach-cases:
     x-service-owner: contract-service
     get:
@@ -1499,6 +1543,17 @@ paths:
         '401': {$ref: '#/components/responses/ExternalSignatureInvalid'}
         '409': {$ref: '#/components/responses/SystemNotLocked'}
         '413': {$ref: '#/components/responses/ExternalPayloadTooLarge'}
+  /api/v1/escrows/summary:
+    x-service-owner: escrow-service
+    get:
+      operationId: getMyEscrowSummary
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Money of the caller across every contract, calendar month in ICT.
+      responses:
+        '200': {description: Summary., content: {application/json: {schema: {$ref: '#/components/schemas/EscrowSummary'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/escrows/contracts/{contractId}:
     x-service-owner: escrow-service
     get:
@@ -1840,6 +1895,20 @@ components:
       required: [contractId, listingId, reservedQuantity, buyerId, sellerId, status, terms, signedContentHash, milestones]
       additionalProperties: false
       properties:
+        availableActions:
+          description: >-
+            Planned. What the caller may do right now, decided by the server with the same rules as the commands. The
+            client shows exactly these; a command may still answer 409 if the state moved. Empty for a read-only viewer.
+          x-implementation: planned
+          type: array
+          uniqueItems: true
+          items: {enum: [EDIT_TERMS, SIGN, WITHDRAW, RETRY_DEPOSIT_LOCK, CANCEL_ACTIVATION, PROPOSE_TERMINATION, CONFIRM_TERMINATION, TERMINATE_FOR_BREACH, PROPOSE_REPLACEMENT, CONFIRM_REPLACEMENT]}
+        nextStep:
+          description: Planned. Whose turn it is and until when, in one line for lists and headers; null when nothing is pending.
+          x-implementation: planned
+          oneOf:
+            - {$ref: '#/components/schemas/NextStep'}
+            - {type: 'null'}
         contractId: {type: string, format: uuid}
         listingId: {type: string, format: uuid}
         reservedQuantity: {type: number, exclusiveMinimum: 0, readOnly: true, description: Product-service reservation snapshot in canonical kilograms (kg); must equal the sum of milestone committedQuantity before SIGNED. Contract-service never treats this as an inventory counter.}
@@ -2224,6 +2293,7 @@ components:
       required: [userId, score, locked, lockHistory, flagOutcome]
       additionalProperties: false
       properties:
+        completedWithViewer: {type: integer, minimum: 0, x-implementation: planned, description: Contracts this user completed with the signed-in viewer.}
         userId: {type: string, format: uuid}
         score:
           type: [number, 'null']
@@ -2526,9 +2596,84 @@ components:
       oneOf:
         - {$ref: '#/components/schemas/BreachReasonCode'}
         - {type: 'null'}
+    NextStep:
+      type: object
+      required: [waitingOn, type, dueAt, milestoneId]
+      additionalProperties: false
+      properties:
+        waitingOn: {enum: [BUYER, SELLER, BOTH, SYSTEM, INSPECTOR, ARBITRATOR, OPERATOR]}
+        type: {enum: [SIGN, DEPOSIT_LOCK, FUNDING, WEIGH, RECEIVE, CONFIRM_OR_FLAG, RESPOND_TO_FLAG, INSPECTION, DECISION, CONTEST_WINDOW, CURE_FUNDING, CONFIRM_TERMINATION, CONFIRM_REPLACEMENT, REFUND]}
+        dueAt: {type: [string, 'null'], format: date-time}
+        milestoneId: {type: [string, 'null'], format: uuid}
+    ContractQuoteRequest:
+      type: object
+      required: [listingId, terms]
+      additionalProperties: false
+      properties:
+        listingId: {type: string, format: uuid}
+        terms: {$ref: '#/components/schemas/ContractTermsInput'}
+    ContractQuote:
+      type: object
+      required: [total, buyerDeposit, sellerDeposit, milestones, problems]
+      additionalProperties: false
+      properties:
+        total: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        buyerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        sellerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        milestones:
+          type: array
+          items:
+            type: object
+            required: [milestoneIndex, amount, fundingDate, deliveryDeadline, fundedAtActivation]
+            additionalProperties: false
+            properties:
+              milestoneIndex: {type: integer, minimum: 1}
+              amount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+              fundingDate: {type: string, format: date}
+              deliveryDeadline: {type: string, format: date, description: Expected date plus grace.}
+              fundedAtActivation: {type: boolean, description: True when the funding date is today or the contract would fund on activation.}
+        problems:
+          type: array
+          description: The same checks as createContract, as a list, so the form can show them beside the fields.
+          items:
+            type: object
+            required: [field, code, message]
+            additionalProperties: false
+            properties:
+              field: {type: [string, 'null'], description: JSON Pointer into the request.}
+              code: {type: string}
+              message: {type: string}
+    EscrowSummary:
+      type: object
+      required: [locked, releasedThisMonth, receivedThisMonth, nextPayouts]
+      additionalProperties: false
+      properties:
+        locked: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        releasedThisMonth: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        receivedThisMonth: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        nextPayouts:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [contractId, milestoneId, amount, expectedAt]
+            additionalProperties: false
+            properties:
+              contractId: {type: string, format: uuid}
+              milestoneId: {type: string, format: uuid}
+              amount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+              expectedAt: {type: [string, 'null'], format: date}
+    ContractContact:
+      type: object
+      required: [organizationName, phone, address]
+      additionalProperties: false
+      properties:
+        organizationName: {type: string}
+        phone: {type: [string, 'null']}
+        address: {type: [string, 'null']}
     MyContractTasks:
       type: object
-      required: [tasks, counts]
+      required: [tasks, counts, upcoming]
       additionalProperties: false
       properties:
         tasks:
@@ -2545,6 +2690,21 @@ components:
               productName: {type: [string, 'null']}
               counterpartyOrgName: {type: [string, 'null']}
               dueAt: {type: [string, 'null'], format: date-time}
+        upcoming:
+          type: array
+          maxItems: 20
+          description: Deliveries and funding of the next 14 days that need nothing from the caller yet, soonest first.
+          items:
+            type: object
+            required: [type, contractId, milestoneId, productName, counterpartyOrgName, date]
+            additionalProperties: false
+            properties:
+              type: {enum: [FUNDING, DELIVERY]}
+              contractId: {type: string, format: uuid}
+              milestoneId: {type: string, format: uuid}
+              productName: {type: [string, 'null']}
+              counterpartyOrgName: {type: [string, 'null']}
+              date: {type: string, format: date}
         counts:
           type: object
           required: [active, awaitingSignature, inDispute, completed]
@@ -2906,6 +3066,34 @@ components:
       additionalProperties: false
       description: D84. Read model for the BF-04 screens; nested blocks are null until their step has happened.
       properties:
+        availableActions:
+          description: >-
+            Planned. What the caller may do right now, decided by the server with the same rules as the commands. The
+            client shows exactly these; a command may still answer 409 if the state moved. Empty for a read-only viewer.
+          x-implementation: planned
+          type: array
+          uniqueItems: true
+          items: {enum: [WEIGH, CORRECT_WEIGHT, RECEIVE, CONFIRM, FLAG, RESPOND_TO_FLAG, CONCEDE, PROPOSE_SETTLEMENT, CONFIRM_SETTLEMENT, CONTEST, ADD_CONTEST_EVIDENCE, CLAIM_FORCE_MAJEURE, REPORT_BREACH]}
+        nextStep:
+          description: Planned. See ContractResponse.nextStep.
+          x-implementation: planned
+          oneOf:
+            - {$ref: '#/components/schemas/NextStep'}
+            - {type: 'null'}
+        outcomePreview:
+          description: >-
+            Planned. What each choice open to the caller would pay, computed by the settlement code, so the screen can
+            say it before the button is pressed. Never a promise: a dispute result can differ.
+          x-implementation: planned
+          type: array
+          items:
+            type: object
+            required: [action, sellerAmount, buyerRefundAmount]
+            additionalProperties: false
+            properties:
+              action: {enum: [CONFIRM, CONCEDE, NO_RESPONSE, CONFIRM_SETTLEMENT]}
+              sellerAmount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+              buyerRefundAmount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
         contractId: {type: string, format: uuid}
         milestone: {$ref: '#/components/schemas/MilestoneResponse'}
         sellerDeclaration:
