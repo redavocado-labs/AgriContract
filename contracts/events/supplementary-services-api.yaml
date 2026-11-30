@@ -67,6 +67,17 @@ paths:
       x-owner: product-service
       x-auth: SELLER
       parameters:
+        - name: geoVerificationStatus
+          in: query
+          required: false
+          schema:
+            enum: [PENDING, CHECKED, UNVERIFIED]
+          x-implementation: planned
+        - name: reviewStatus
+          in: query
+          required: false
+          schema: {type: string}
+          x-implementation: planned
         - { name: q, in: query, required: false, x-implementation: planned, description: Household label (contains)., schema: { type: string, minLength: 1, maxLength: 100 } }
         - { name: geoRiskLevel, in: query, required: false, x-implementation: planned, schema: { enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE] } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
@@ -316,6 +327,12 @@ paths:
       x-owner: inspection-service
       x-auth: OPERATOR
       parameters:
+        - name: q
+          in: query
+          required: false
+          description: Contains, case-insensitive.
+          schema: {type: string, minLength: 1, maxLength: 100}
+          x-implementation: planned
         - { name: status, in: query, required: false, schema: { enum: [REQUESTED, CASE_ID_CONFIRMED, REPORT_UNDER_REVIEW, CONFIRMED] } }
       responses:
         "200":
@@ -659,6 +676,17 @@ paths:
       x-owner: product-service
       x-auth: OPERATOR
       parameters:
+        - name: q
+          in: query
+          required: false
+          description: Contains, case-insensitive.
+          schema: {type: string, minLength: 1, maxLength: 100}
+          x-implementation: planned
+        - name: reason
+          in: query
+          required: false
+          schema: {$ref: '#/components/schemas/PlotReviewReason'}
+          x-implementation: planned
         - { name: status, in: query, required: false, schema: { type: array, items: { $ref: '#/components/schemas/PlotReviewStatus' } }, style: form, explode: false }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
@@ -1250,6 +1278,32 @@ paths:
         filter. A reputation outage never fails or empties the search; it only sets
         reputationStatus to UNAVAILABLE. lockHistory is never exposed here.
       parameters:
+        - name: minPrice
+          in: query
+          required: false
+          schema: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+          x-implementation: planned
+        - name: maxPrice
+          in: query
+          required: false
+          schema: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+          x-implementation: planned
+        - name: minQuantityKg
+          in: query
+          required: false
+          schema: {type: number, minimum: 0}
+          x-implementation: planned
+        - name: availableBy
+          in: query
+          required: false
+          schema: {type: string, format: date}
+          x-implementation: planned
+        - name: verifiedPlotsOnly
+          in: query
+          required: false
+          description: Every plot is LOW_RISK or verified by field photo.
+          schema: {type: boolean}
+          x-implementation: planned
         - { name: q, in: query, required: false, x-implementation: planned, description: "Product name, region text or seller organisation name (contains, accent- and case-insensitive).", schema: { type: string, minLength: 1, maxLength: 100 } }
         - { name: province, in: query, required: false, x-implementation: planned, description: At least one plot of the listing declares this province code., schema: { type: string, pattern: '^[A-Z_]+$' } }
         - { name: coffeeType, in: query, required: false, x-implementation: planned, schema: { enum: [ARABICA, ROBUSTA] } }
@@ -1815,8 +1869,581 @@ paths:
         "409": { description: "FILE_FAILED: the file was rejected by the virus scan and cannot be attached" }
         "503": { description: "FILE_METADATA_UNAVAILABLE; safe to retry" }
 
+  # ---------- added from the screen review: what each user needs to see (planned) ----------
+  /api/v1/reference/provinces:
+    get:
+      operationId: listProvinces
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: public
+      summary: Province codes and names, one source for every form and filter
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ProvinceRow'}
+  /api/v1/reference/business-days:
+    get:
+      operationId: listBusinessDays
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: public
+      summary: Vietnam business days, so date pickers offer only dates that work
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: true
+        description: At most 366 days after from.
+        schema: {type: string, format: date}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/BusinessDay'}
+                maxItems: 367
+        '400': {description: Validation failure}
+  /api/v1/public/stats:
+    get:
+      operationId: getPlatformStats
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: public
+      summary: Real marketplace counts for the public home page
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformStats'}
+  /api/v1/listings/suggestions:
+    get:
+      operationId: suggestListings
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: public
+      summary: 'Search box suggestions: product names and regions'
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema: {type: string, minLength: 2, maxLength: 50}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [text, kind]
+                  properties:
+                    text: {type: string}
+                    kind:
+                      enum: [PRODUCT, REGION, SELLER]
+                maxItems: 10
+        '400': {description: Validation failure}
+  /api/v1/listings/saved:
+    get:
+      operationId: listSavedListings
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: BUYER
+      summary: The buyer's saved listings, newest first; a closed one stays with its status
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListingSearchPage'}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+  /api/v1/listings/{listingId}/saved:
+    put:
+      operationId: saveListing
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: BUYER
+      summary: Save a listing
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '204': {description: OK}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+    delete:
+      operationId: unsaveListing
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: BUYER
+      summary: Remove a saved listing
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '204': {description: OK}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/listings/{listingId}/reopen:
+    post:
+      operationId: reopenListing
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: SELLER
+      summary: Take offers again on a seller-closed listing that still has quantity
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '204': {description: OK}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/admin/listings:
+    get:
+      operationId: searchListingsForStaff
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: OPERATOR
+      summary: Every listing, any status, for support and takedown
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Contains, case-insensitive.
+        schema: {type: string, minLength: 1, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string}
+      - name: suspended
+        in: query
+        required: false
+        schema: {type: boolean}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/StaffListingRow'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+  /api/v1/admin/listings/{listingId}/suspend:
+    post:
+      operationId: suspendListing
+      x-implementation: planned
+      x-decision-needed: New OPERATOR permission.
+      x-owner: product-service
+      x-auth: OPERATOR
+      summary: Hide a listing that breaks the rules or is broken; contracts that hold a reservation are untouched
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '204': {description: OK}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/admin/listings/{listingId}/unsuspend:
+    post:
+      operationId: unsuspendListing
+      x-implementation: planned
+      x-decision-needed: New OPERATOR permission.
+      x-owner: product-service
+      x-auth: OPERATOR
+      summary: Show it again
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '204': {description: OK}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/products/{productId}/archive:
+    post:
+      operationId: archiveProduct
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: SELLER
+      summary: Hide a product from the picker; listings and contracts that use it are untouched
+      parameters:
+      - name: productId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '204': {description: OK}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/plots/import-preview:
+    post:
+      operationId: previewPlotImport
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: SELLER
+      summary: Parse a KML and show its shapes and problems without saving
+      parameters:
+      - name: declaredProvince
+        in: query
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlotImportPreview'}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+      requestBody:
+        required: true
+        content:
+          application/vnd.google-earth.kml+xml:
+            schema: {type: string}
+  /api/v1/prices/overview:
+    get:
+      operationId: listPriceOverview
+      x-implementation: planned
+      x-owner: pricing-service
+      x-auth: public
+      summary: Latest price of every province with its 30 day change
+      parameters:
+      - name: commodity
+        in: query
+        required: true
+        schema: {const: COFFEE}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PriceOverviewRow'}
+        '400': {description: Validation failure}
+  /api/v1/admin/inspections/assignments:
+    get:
+      operationId: listInspectionAssignmentsForStaff
+      x-implementation: planned
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      summary: Level 1.5 assignments, overdue first, to chase late reports
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          enum: [PENDING, SUBMITTED, CANCELLED, EXPIRED]
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      - name: size
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: {$ref: '#/components/schemas/StaffInspectionRow'}
+                  page: {type: integer, minimum: 0}
+                  size: {type: integer, minimum: 1}
+                  totalElements: {type: integer, minimum: 0}
+                  totalPages: {type: integer, minimum: 0}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+  /api/v1/inspector/assignments/{commissionId}/decline:
+    post:
+      operationId: declineInspectionAssignment
+      x-implementation: planned
+      x-decision-needed: Not in the Level 1.5 assignment design.
+      x-owner: inspection-service
+      x-auth: INSPECTOR
+      summary: Conflict of interest or unable to attend; the assignment returns to the waiting queue
+      parameters:
+      - name: commissionId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '204': {description: OK}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/notifications/preferences:
+    get:
+      operationId: getMyNotificationPreferences
+      x-implementation: planned
+      x-owner: notification-service
+      x-auth: JWT
+      summary: Email preferences; OTP and legal notices are always sent
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPreferences'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+    put:
+      operationId: updateMyNotificationPreferences
+      x-implementation: planned
+      x-owner: notification-service
+      x-auth: JWT
+      summary: Change email preferences
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationPreferences'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPreferences'}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+
 components:
   schemas:
+    ProvinceRow:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: {type: string}
+        name: {type: string}
+    BusinessDay:
+      type: object
+      additionalProperties: false
+      required: [date, businessDay]
+      properties:
+        date: {type: string, format: date}
+        businessDay: {type: boolean}
+    PlatformStats:
+      type: object
+      additionalProperties: false
+      required: [availableListings, sellersWithListings, provinces, asOf]
+      properties:
+        availableListings: {type: integer, minimum: 0}
+        sellersWithListings: {type: integer, minimum: 0}
+        provinces: {type: integer, minimum: 0}
+        asOf: {type: string, format: date-time}
+    StaffListingRow:
+      type: object
+      additionalProperties: false
+      required: [listingId, productName, sellerId, sellerOrgName, status, suspended, createdAt]
+      properties:
+        listingId: {type: string, format: uuid}
+        productName: {type: string}
+        sellerId: {type: string, format: uuid}
+        sellerOrgName:
+          type: [string, 'null']
+        status: {type: string}
+        suspended: {type: boolean}
+        createdAt: {type: string, format: date-time}
+    PlotImportPreview:
+      type: object
+      additionalProperties: false
+      required: [plots]
+      properties:
+        plots:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [placemark, ok, reason, geoJson, areaHectares]
+            properties:
+              placemark: {type: string}
+              ok: {type: boolean}
+              reason:
+                type: [string, 'null']
+              geoJson:
+                type: [object, 'null']
+              areaHectares:
+                type: [number, 'null']
+    PriceOverviewRow:
+      type: object
+      additionalProperties: false
+      required: [province, itemName, price, capturedAt, changePercent30d]
+      properties:
+        province: {type: string}
+        itemName: {type: string}
+        price: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        capturedAt: {type: string, format: date}
+        changePercent30d:
+          type: [number, 'null']
+    StaffInspectionRow:
+      type: object
+      additionalProperties: false
+      required: [commissionId, contractId, milestoneId, inspectorId, inspectorOrgName, assignedAt, reportDueAt, status]
+      properties:
+        commissionId: {type: string, format: uuid}
+        contractId: {type: string, format: uuid}
+        milestoneId: {type: string, format: uuid}
+        inspectorId: {type: string, format: uuid}
+        inspectorOrgName:
+          type: [string, 'null']
+        assignedAt: {type: string, format: date-time}
+        reportDueAt: {type: string, format: date-time}
+        status:
+          enum: [PENDING, SUBMITTED, CANCELLED, EXPIRED]
+    NotificationPreferences:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: object
+          additionalProperties: false
+          required: [contract, delivery, dispute, money]
+          properties:
+            contract: {type: boolean}
+            delivery: {type: boolean}
+            dispute: {type: boolean}
+            money: {type: boolean}
     Level2Organisation:
       type: object
       additionalProperties: false
@@ -2050,6 +2677,7 @@ components:
       additionalProperties: false
       required: [commissionId, contractId, milestoneId, assignedAt, reportDueAt, endedAt, status]
       properties:
+        declineAllowed: {type: boolean, x-implementation: planned}
         goods:
           description: Planned. What to inspect. No party names, accusation text or reputation, so the inspector stays neutral.
           x-implementation: planned
@@ -2252,6 +2880,20 @@ components:
       additionalProperties: false
       required: [item, geoJson, listings]
       properties:
+        geoCheck:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [level, checkedAt, explanation]
+          properties:
+            level:
+              type: [string, 'null']
+            checkedAt: {type: string, format: date-time}
+            explanation: {type: string}
+          description: Why the plot got its label, in words.
+          x-implementation: planned
+        nextAction:
+          enum: [NONE, WAIT, UPLOAD_EXTRACT, TAKE_FIELD_PHOTO, FIX_PROVINCE]
+          x-implementation: planned
         item: { $ref: '#/components/schemas/PlotRegistryItem' }
         geoJson: { type: object, description: GeoJSON geometry, WGS84 longitude and latitude. }
         listings: { type: array, items: { type: object, additionalProperties: false, required: [listingId, productName, status], properties: { listingId: { type: string, format: uuid }, productName: { type: string }, status: { enum: [DRAFT, AVAILABLE, PARTIALLY_COMMITTED, PAUSED, CLOSED] } } } }
@@ -2283,6 +2925,9 @@ components:
       additionalProperties: false
       required: [categoryId, name, status, rejectionReason, proposedBy, commodity]
       properties:
+        proposedByOrgName:
+          type: [string, 'null']
+          x-implementation: planned
         categoryId: { type: string }
         name: { type: string, minLength: 1 }
         status: { enum: [PENDING, APPROVED, REJECTED, ARCHIVED], description: ARCHIVED is planned. }
@@ -2328,6 +2973,10 @@ components:
       additionalProperties: false
       required: [content, page, size, totalElements, totalPages, first, last, empty]
       properties:
+        statusCounts:
+          type: object
+          additionalProperties: {type: integer, minimum: 0}
+          x-implementation: planned
         content: { type: array, items: { $ref: '#/components/schemas/ListingResponse' } }
         page: { type: integer, minimum: 0 }
         size: { type: integer, minimum: 1 }
@@ -2341,6 +2990,11 @@ components:
       additionalProperties: false
       required: [productId, name, unit, categoryId, images, cropYear, harvestSeason, certifications]
       properties:
+        categoryName:
+          type: [string, 'null']
+          x-implementation: planned
+        archived: {type: boolean, x-implementation: planned}
+        openListingCount: {type: integer, minimum: 0, x-implementation: planned}
         productId: { type: string, format: uuid }
         name: { type: string, minLength: 1 }
         unit: { const: kg, description: Canonical kilogram (product design §8b). }
@@ -2400,6 +3054,11 @@ components:
         - type: object
           required: [listingId, sellerId, categoryId, commodity, status, quantityAvailable, legacyQualitySpecMissing, listingVersionToken, cropYear, harvestSeason, certifications]
           properties:
+            saved: {type: boolean, x-implementation: planned, description: Saved by the signed-in buyer.}
+            suspended: {type: boolean, x-implementation: planned, description: Owner and OPERATOR only.}
+            suspendedReason:
+              type: [string, 'null']
+              x-implementation: planned
             referencePrice:
               description: Planned. Latest reference price of the province and how the asking price compares; absent when there is none.
               x-implementation: planned
