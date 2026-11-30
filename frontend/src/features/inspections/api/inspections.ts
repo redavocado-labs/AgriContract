@@ -8,6 +8,28 @@ export const storedReportFileSchema = z.object({
 })
 export type StoredReportFile = z.infer<typeof storedReportFileSchema>
 
+/** InspectorAssignment (#749): the signed-in inspector's own Level 1.5 assignments. */
+export const inspectorAssignmentSchema = z.object({
+  commissionId: z.string().min(1),
+  contractId: z.string().min(1),
+  milestoneId: z.string().min(1),
+  assignedAt: z.string().min(1),
+  reportDueAt: z.string().min(1),
+  endedAt: z.string().nullable(),
+  status: z.enum(["PENDING", "SUBMITTED", "CANCELLED", "EXPIRED"]),
+})
+export type InspectorAssignment = z.infer<typeof inspectorAssignmentSchema>
+
+export async function listInspectorAssignments(
+  signal?: AbortSignal
+): Promise<InspectorAssignment[]> {
+  const { data } = await apiClient.get<unknown>(
+    "/api/v1/inspector/assignments",
+    { signal }
+  )
+  return z.array(inspectorAssignmentSchema).parse(data)
+}
+
 export const ALLOWED_REPORT_MIME_TYPES = [
   "image/jpeg",
   "image/png",
@@ -142,7 +164,7 @@ export function inspectionErrorMessage(error: unknown): string {
     return "Bạn không có phân công giám định hợp lệ cho đợt giao này."
   }
   if (parsed.status === 413)
-    return "Tệp vượt quá giới hạn dung lượng của Gateway (mặc định 1 MB)."
+    return "Tệp vượt quá giới hạn dung lượng cho phép (tối đa 10 MiB)."
   if (parsed.status >= 500)
     return "Dịch vụ giám định tạm thời gặp sự cố. Vui lòng thử lại sau."
   if (error instanceof Error && !parsed.status) return error.message

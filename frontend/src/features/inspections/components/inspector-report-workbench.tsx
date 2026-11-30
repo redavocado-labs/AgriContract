@@ -18,6 +18,7 @@ import {
   validateSettlementResultDraft,
   type SettlementResultDraft,
 } from "../lib/settlement-result"
+import { InspectorAssignmentList } from "./inspector-assignment-list"
 import { InspectionSettlementResultFields } from "./settlement-result-fields"
 
 export function InspectorReportWorkbench({
@@ -136,9 +137,20 @@ export function InspectorReportWorkbench({
 
   return (
     <div className="space-y-6">
-      <Banner variant="info">
-        Dịch vụ giám định hiện chưa có API liệt kê danh sách phân công; nhập mã hợp đồng và mã đợt giao từ thông báo phân công để tải tệp và ký nộp biên bản.
-      </Banner>
+      <section className="space-y-3 rounded-md border border-border bg-surface p-4 sm:p-5">
+        <h2 className="text-base font-medium">Phân công của bạn</h2>
+        <InspectorAssignmentList
+          selected={{
+            contractId: contractId.trim(),
+            milestoneId: milestoneId.trim(),
+          }}
+          onSelect={(assignment) => {
+            setContractId(assignment.contractId)
+            setMilestoneId(assignment.milestoneId)
+            setSubmitted(false)
+          }}
+        />
+      </section>
 
       {import.meta.env.VITE_MOCK_API === "bf04" && (
         <div className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-surface-muted px-3 py-2 text-xs">

@@ -8,6 +8,33 @@ export function handleInspectorMock(
   body: unknown,
   viewer: AppRole
 ): { status: number; data?: unknown } | null {
+  if (method === "get" && path === "/api/v1/inspector/assignments") {
+    if (viewer !== "INSPECTOR") return { status: 403, data: { status: 403, code: "FORBIDDEN" } }
+    const day = 24 * 60 * 60 * 1000
+    return {
+      status: 200,
+      data: [
+        {
+          commissionId: "c1500000-0000-4000-8000-000000000001",
+          contractId: "44444444-4444-4444-8444-444444444444",
+          milestoneId: "10000000-0000-4000-8000-000000000001",
+          assignedAt: new Date(Date.now() - day).toISOString(),
+          reportDueAt: new Date(Date.now() + 2 * day).toISOString(),
+          endedAt: null,
+          status: "PENDING",
+        },
+        {
+          commissionId: "c1500000-0000-4000-8000-000000000002",
+          contractId: "44444444-4444-4444-8444-444444444444",
+          milestoneId: "10000000-0000-4000-8000-000000000002",
+          assignedAt: new Date(Date.now() - 10 * day).toISOString(),
+          reportDueAt: new Date(Date.now() - 7 * day).toISOString(),
+          endedAt: new Date(Date.now() - 8 * day).toISOString(),
+          status: "SUBMITTED",
+        },
+      ],
+    }
+  }
   if (!path.startsWith("/api/v1/inspections/")) return null
 
   if (viewer !== "INSPECTOR") {

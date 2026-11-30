@@ -243,7 +243,7 @@ describe("BF-04 roles and contest window", () => {
     await user.click(screen.getByRole("button", { name: "Gửi phản đối" }))
     expect(stub.post).toHaveBeenCalledWith(
       expect.stringMatching(/\/contest$/),
-      { reason: "Cần kiểm tra lại", evidenceFileIds: [], tier: "LEVEL_1_5" },
+      { reason: "Cần kiểm tra lại", evidenceFileIds: [] },
       { headers: { "Idempotency-Key": expect.any(String) } }
     )
     expect((await screen.findByRole("alert")).textContent).toContain(

@@ -162,6 +162,36 @@ describe("contract read adapters (mock HTTP)", () => {
       )
     ).toThrow()
   })
+  it("reads the D128 supersede refund as terminalDecision SUPERSEDED", () => {
+    const mapped = mapContract(
+      {
+        ...coffee,
+        status: "SUPERSEDE_REFUND_PENDING",
+        supersededByContractId: "c0ffee05-2026-4142-8000-000000000999",
+        terminalDecision: {
+          targetStatus: "SUPERSEDED",
+          moneyCleared: false,
+          remedyDecision: {
+            remedyDecisionId: "d1280000-0000-4000-8000-000000000001",
+            status: "FINALIZED",
+            decisionSource: "MUTUAL",
+            finalBreachingRole: null,
+            breachReasonCode: null,
+            qualityDisposition: null,
+            penaltyAmount: "0.00",
+            penaltyDebtAmount: "0.00",
+            inspectionFeeParty: null,
+            settledMilestoneCount: 0,
+            createdAt: "2026-11-30T01:00:00Z",
+            finalizedAt: "2026-11-30T01:00:00Z",
+            remedyLegs: [],
+          },
+        },
+      },
+      "buyer-test"
+    )
+    expect(mapped.terminalDecision?.targetStatus).toBe("SUPERSEDED")
+  })
   it("recognizes a null hash as Phase 2 without granting signing or editing", () => {
     expect(
       mapContract({ ...coffee, signedContentHash: null }, "buyer-test")

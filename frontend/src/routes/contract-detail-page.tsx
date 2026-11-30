@@ -165,7 +165,13 @@ function Detail({ id }: { id: string }) {
                 )}
               </Banner>
             )}
-            {contract.terminalDecision ? (
+            {contract.terminalDecision?.targetStatus === "SUPERSEDED" ? (
+              // D128: the replacement banner above already says where the old contract stands.
+              <RemedyDecisionDetails
+                decision={contract.terminalDecision.remedyDecision}
+                title="Quyết định hoàn tiền để thay thế hợp đồng"
+              />
+            ) : contract.terminalDecision ? (
               <>
                 <Banner
                   variant={

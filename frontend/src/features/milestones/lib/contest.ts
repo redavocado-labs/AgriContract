@@ -124,12 +124,16 @@ export function buildContestPayload(params: {
   tier?: ContestTier
   level2CostAcknowledged: boolean
 }) {
+  // LEVEL_1_5 is the API default: sent only as an absent key, since contract-service
+  // rejects unknown contest keys until it implements the D114 tier choice.
   return {
     reason: params.reason.trim(),
     evidenceFileIds: params.evidenceFileIds,
-    ...(params.tier ? { tier: params.tier } : {}),
     ...(params.tier === "LEVEL_2"
-      ? { level2CostAcknowledged: params.level2CostAcknowledged }
+      ? {
+          tier: params.tier,
+          level2CostAcknowledged: params.level2CostAcknowledged,
+        }
       : {}),
   }
 }

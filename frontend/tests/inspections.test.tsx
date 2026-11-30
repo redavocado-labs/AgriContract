@@ -12,6 +12,7 @@ import { ToastProvider } from "@/shared/ui/toast"
 
 const stub = vi.hoisted(() => ({
   post: vi.fn(),
+  get: vi.fn(),
   ensureFreshLogin: vi.fn(),
   handleStepUpError: vi.fn(),
   consumeIntent: vi.fn(),
@@ -19,7 +20,7 @@ const stub = vi.hoisted(() => ({
 
 vi.mock("@/shared/api/client", () => ({
   newIdempotencyKey: () => "22222222-2222-4222-8222-222222222222",
-  apiClient: { post: stub.post },
+  apiClient: { post: stub.post, get: stub.get },
 }))
 vi.mock("@/features/auth", () => ({
   useFreshLogin: () => ({
@@ -47,6 +48,7 @@ function show(
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route element={<RequireRole roles={["INSPECTOR"]} />}>
+              <Route path="/inspections" element={<InspectorReportPage />} />
               <Route
                 path="/inspections/:contractId/:milestoneId"
                 element={<InspectorReportPage />}
@@ -60,8 +62,19 @@ function show(
   )
 }
 
+const assignment = {
+  commissionId: "c1500000-0000-4000-8000-000000000001",
+  contractId: "55555555-5555-4555-8555-555555555555",
+  milestoneId: "20000000-0000-4000-8000-000000000002",
+  assignedAt: "2026-11-29T01:00:00Z",
+  reportDueAt: "2026-12-02T01:00:00Z",
+  endedAt: null,
+  status: "PENDING",
+}
+
 beforeEach(() => {
   stub.post.mockReset()
+  stub.get.mockReset().mockResolvedValue({ data: [] })
   stub.ensureFreshLogin.mockReset().mockResolvedValue(true)
   stub.handleStepUpError.mockReset().mockResolvedValue(false)
   stub.consumeIntent.mockReset()
@@ -106,6 +119,35 @@ describe("Inspector report submission (BF-04 step 15)", () => {
     expect(inconclusive.normalizedResult.inconclusiveReasons).toEqual([
       "Mẫu bị trộn lẫn",
     ])
+  })
+
+  it("lists the inspector's assignments from #749 and fills the ids on Chọn", async () => {
+    stub.get.mockResolvedValueOnce({
+      data: [
+        assignment,
+        {
+          ...assignment,
+          commissionId: "c1500000-0000-4000-8000-000000000003",
+          milestoneId: "20000000-0000-4000-8000-000000000003",
+          endedAt: "2026-11-20T01:00:00Z",
+          status: "SUBMITTED",
+        },
+      ],
+    })
+    show("/inspections")
+    expect(await screen.findByText("Chờ nộp biên bản")).toBeTruthy()
+    expect(screen.getByText("Đã nộp")).toBeTruthy()
+    expect(stub.get).toHaveBeenCalledWith("/api/v1/inspector/assignments", {
+      signal: expect.anything(),
+    })
+    expect(screen.getAllByRole("button", { name: "Chọn" })).toHaveLength(1)
+    await userEvent.setup().click(screen.getByRole("button", { name: "Chọn" }))
+    expect(
+      (screen.getByLabelText(/Mã hợp đồng/) as HTMLInputElement).value
+    ).toBe(assignment.contractId)
+    expect(
+      (screen.getByLabelText(/Mã đợt giao/) as HTMLInputElement).value
+    ).toBe(assignment.milestoneId)
   })
 
   it("blocks OPERATOR without INSPECTOR role", () => {

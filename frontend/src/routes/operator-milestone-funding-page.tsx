@@ -92,10 +92,8 @@ export function OperatorMilestoneFundingPage() {
     enabled: isOperator && !!userId,
     retry: false,
   })
-  const items = query.data?.items ?? []
-  const totalPages = query.data
-    ? Math.ceil(query.data.totalElements / query.data.size)
-    : 0
+  const items = query.data?.content ?? []
+  const totalPages = query.data?.totalPages ?? 0
 
   return (
     <ContractsLayout

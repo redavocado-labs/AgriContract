@@ -339,10 +339,11 @@ export async function listFailedMilestoneFundings(
   )
   return z
     .object({
-      items: z.array(failedFundingItemSchema),
+      content: z.array(failedFundingItemSchema),
       page: z.number().int().nonnegative(),
       size: z.number().int().positive(),
       totalElements: z.number().int().nonnegative(),
+      totalPages: z.number().int().nonnegative(),
     })
     .parse(data)
 }
@@ -531,9 +532,11 @@ export function contestBreachCase(
     {
       reason,
       evidenceFileIds,
-      ...(options?.tier ? { tier: options.tier } : {}),
       ...(options?.tier === "LEVEL_2"
-        ? { level2CostAcknowledged: Boolean(options.level2CostAcknowledged) }
+        ? {
+            tier: options.tier,
+            level2CostAcknowledged: Boolean(options.level2CostAcknowledged),
+          }
         : {}),
     },
     key

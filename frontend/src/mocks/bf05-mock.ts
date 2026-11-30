@@ -322,10 +322,11 @@ export function handleFundingMock(
     return {
       status: 200,
       data: {
-        items: failed.slice(page * size, (page + 1) * size),
+        content: failed.slice(page * size, (page + 1) * size),
         page,
         size,
         totalElements: failed.length,
+        totalPages: Math.ceil(failed.length / size),
       },
     }
   }

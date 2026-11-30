@@ -93,7 +93,6 @@ describe("contest Level 2 pure logic", () => {
     ).toEqual({
       reason: "Lý do",
       evidenceFileIds: ["f1"],
-      tier: "LEVEL_1_5",
     })
 
     expect(

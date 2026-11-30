@@ -141,7 +141,7 @@ describe("#239 milestone funding failure cure and operator queue", () => {
   it("renders OPERATOR failed-funding queue from /api/v1/contracts/milestone-funding-failures and blocks non-OPERATOR", async () => {
     stub.get.mockResolvedValueOnce({
       data: {
-        items: [
+        content: [
           {
             contractId: CONTRACT_ID,
             milestoneId: "a1100000-0000-4000-8000-000000000008",
@@ -159,6 +159,7 @@ describe("#239 milestone funding failure cure and operator queue", () => {
         page: 0,
         size: 20,
         totalElements: 1,
+        totalPages: 1,
       },
     })
 

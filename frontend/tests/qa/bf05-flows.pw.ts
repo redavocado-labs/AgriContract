@@ -150,7 +150,7 @@ test("BF-05 #239 OPERATOR opens failed funding queue, views detail, and retries 
     (request, path) => {
       if (path === "/api/v1/contracts/milestone-funding-failures" && request.method() === "GET") {
         return json(200, {
-          items: [
+          content: [
             {
               contractId,
               milestoneId,
@@ -168,6 +168,7 @@ test("BF-05 #239 OPERATOR opens failed funding queue, views detail, and retries 
           page: 0,
           size: 20,
           totalElements: 1,
+        totalPages: 1,
         })
       }
       if (path === milestonePath && request.method() === "GET") {
