@@ -8,6 +8,8 @@ For whoever redesigns the frontend. The contracts are the source of truth; this 
 - One primary action per screen, at the top. Signing is a dialog. UUIDs are never shown as the name of something.
 - A contract without `signedContentHash` in the body is a legacy row: read only, hidden by default, no actions.
 - Planned parameters are ignored by today's backend: do not show a search box as working until it is.
+- Files: fetch the bytes with the token, show JPG/PNG/PDF from a blob URL in one shared preview dialog with a Download
+  button; revoke the URL on close. `PROCESSING` shows "scanning" and no open button, `FAILED` shows the reason.
 
 | Screen | Read | Act |
 |---|---|---|
@@ -32,4 +34,19 @@ For whoever redesigns the frontend. The contracts are the source of truth; this 
 | ADMIN audit | `listAuditRecordsForAdmin` (`contractId`*, `eventType`*, `from`*, `to`*) | none |
 | ADMIN accounts | `searchAccounts`* | `assignUserRole` |
 
-`*` = planned.
+## Files
+
+| File | Upload | List | Open / download |
+|---|---|---|---|
+| KYC, own | `uploadMyKycDocument`* | `listMyKycDocuments`* | `downloadMyKycDocument`* |
+| KYC, OPERATOR | none | `listKycDocumentsForReview`* | `downloadKycDocument`* |
+| Milestone evidence | `uploadMilestoneEvidence` | `getMilestoneDetail` | `readMilestoneEvidence` |
+| Contract PDF | none | `listContractDocuments` (#235) | `previewContractDocument`, `getContractDocument` (#235) |
+| All files of a contract | none | `listContractFiles`* | by kind |
+| Inspection report | `uploadInspectionReportFile` | `getMyInspectionReport`* | `readInspectionReportFile`* |
+| Level 2 report | `uploadLevel2ManualReportFile` | `listPendingLevel2Reports` | `downloadLevel2ReportFile`* |
+| Plot files | `uploadCadastralExtract`, `submitFieldPhoto` | `listMyPlotFiles`* | `downloadMyPlotFile`*, OPERATOR `downloadPlotReviewFile`* |
+| Product image | `uploadProductImage`* | in the product | `getProductImage`* |
+| Escrow statement | none | none | `exportEscrowStatement` (CSV today, PDF #793) |
+
+`*` = planned. #235 operations are in the contract but not implemented yet.
