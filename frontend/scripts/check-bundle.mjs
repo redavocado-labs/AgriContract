@@ -36,9 +36,11 @@ console.log(JSON.stringify(summary, null, 2))
 
 // D110: tightened from temporary 420 KB to measured ~388.1 KB + ~5 KB margin after adding lazy routes
 // for KYC, seller catalog, inspector report, Level 2 inspection, and reputation maker-checker (#752).
+// Raised to measured ~417.2 KB + ~5 KB margin once the BF-05 lazy screens landed (#753); the initial and
+// per-chunk limits are unchanged, so the first page load costs the same.
 const initialLimit = 205_000
 const deferredLimit = 30_000
-const totalLimit = 395_000
+const totalLimit = 423_000
 if (
   summary.initial.gzip > initialLimit ||
   summary.largestDeferredGzip > deferredLimit ||
