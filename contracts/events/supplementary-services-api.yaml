@@ -67,6 +67,8 @@ paths:
       x-owner: product-service
       x-auth: SELLER
       parameters:
+        - { name: q, in: query, required: false, x-implementation: planned, description: Household label (contains)., schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: geoRiskLevel, in: query, required: false, x-implementation: planned, schema: { enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE] } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -176,6 +178,24 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/InspectorAssignment' } }
         "401": { description: No valid token }
         "403": { description: Caller is not an INSPECTOR }
+  /api/v1/inspector/assignments/{commissionId}/report:
+    get:
+      operationId: getMyInspectionReport
+      x-implementation: planned
+      summary: INSPECTOR reads back the report they submitted
+      x-owner: inspection-service
+      x-auth: INSPECTOR
+      parameters:
+        - { name: commissionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The normalized result and the report file id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyInspectionReport' }
+        "403": { description: Not the assigned inspector }
+        "404": { description: No report submitted on this assignment }
+
   /api/v1/inspections/level2-organisations:
     get:
       operationId: listLevel2Organisations
@@ -609,6 +629,370 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/CategorySummary' }
         "401": { description: No signed-in caller }
+    post:
+      operationId: proposeCategory
+      summary: Seller proposes a category (existing)
+      x-owner: product-service
+      x-auth: SELLER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1 } } }
+      responses:
+        "201":
+          description: PENDING proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDetail' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not a SELLER }
+
+  # ---------- notification-service in-app list (planned) ----------
+  /api/v1/notifications/mine:
+    get:
+      operationId: listMyNotifications
+      x-implementation: planned
+      summary: In-app notifications of the caller, newest first
+      description: >-
+        Only business notification types on an allow list. OTP and email verification messages are never returned, and
+        the email body is never returned; the client renders the text from type and links.
+      x-owner: notification-service
+      x-auth: JWT
+      parameters:
+        - { name: unread, in: query, required: false, schema: { type: boolean } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: One page plus the unread count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        "401": { description: No signed-in caller }
+
+  /api/v1/notifications/mine/read:
+    post:
+      operationId: markMyNotificationsRead
+      x-implementation: planned
+      summary: Mark some or all of the caller's notifications read
+      x-owner: notification-service
+      x-auth: JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { notificationIds: { type: array, maxItems: 100, items: { type: string, format: uuid }, description: Omit to mark all. } } }
+      responses:
+        "204": { description: Marked; ids of other users are ignored }
+        "401": { description: No signed-in caller }
+
+  # ---------- user-service KYC documents (#748, planned) ----------
+  /api/v1/users/me/kyc-documents:
+    get:
+      operationId: listMyKycDocuments
+      x-implementation: planned
+      summary: The caller's own KYC documents
+      x-owner: user-service
+      x-auth: BUYER, SELLER
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/KycDocument' } }
+        "403": { description: Not a BUYER or SELLER }
+    post:
+      operationId: uploadMyKycDocument
+      x-implementation: planned
+      summary: Upload one KYC document
+      description: >-
+        Raw body stored through file-service storeOnBehalfOf. Allowed while the profile is PENDING or REJECTED; at
+        most 10 documents. At least one READY BUSINESS_LICENSE is required before verifyUser succeeds.
+      x-owner: user-service
+      x-auth: BUYER, SELLER
+      x-idempotency: required
+      parameters:
+        - { name: type, in: query, required: true, schema: { $ref: '#/components/schemas/KycDocumentType' } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary, maxLength: 10485760 } }
+          image/png: { schema: { type: string, format: binary, maxLength: 10485760 } }
+          application/pdf: { schema: { type: string, format: binary, maxLength: 10485760 } }
+      responses:
+        "202":
+          description: Stored, virus scan pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KycDocument' }
+        "400": { description: Validation failure }
+        "403": { description: Not a BUYER or SELLER }
+        "409": { description: "PROFILE_VERIFIED, or 10 documents already" }
+        "413": { description: Larger than 10 MiB }
+
+  /api/v1/users/me/kyc-documents/{documentId}:
+    delete:
+      operationId: deleteMyKycDocument
+      x-implementation: planned
+      summary: Remove a document before the profile is verified
+      x-owner: user-service
+      x-auth: BUYER, SELLER
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Removed }
+        "404": { description: Unknown or not the caller's }
+        "409": { description: PROFILE_VERIFIED }
+
+  /api/v1/users/me/kyc/resubmit:
+    post:
+      operationId: resubmitMyKyc
+      x-implementation: planned
+      summary: A REJECTED profile goes back to PENDING after new documents
+      x-owner: user-service
+      x-auth: BUYER, SELLER
+      x-idempotency: required
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Back in the KYC queue }
+        "409": { description: Profile is not REJECTED or has no READY BUSINESS_LICENSE }
+
+  /api/v1/admin/users/{userId}/kyc-documents:
+    get:
+      operationId: listKycDocumentsForReview
+      x-implementation: planned
+      summary: OPERATOR lists the KYC documents of a profile
+      description: Restricted read, writes one kyc_read_audit entry before data is returned (#155).
+      x-owner: user-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/KycDocument' } }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown userId }
+
+  /api/v1/admin/users/{userId}/kyc-documents/{documentId}:
+    get:
+      operationId: downloadKycDocument
+      x-implementation: planned
+      summary: OPERATOR opens one KYC document
+      description: Streams a READY file. Restricted read, one kyc_read_audit entry per open; no data if the audit write fails.
+      x-owner: user-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The file
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown document of this user }
+        "409": { description: FILE_NOT_READY }
+
+  /api/v1/categories/mine:
+    get:
+      operationId: listMyCategoryProposals
+      x-implementation: planned
+      summary: The seller's own category proposals with status and rejection reason (#747)
+      x-owner: product-service
+      x-auth: SELLER
+      responses:
+        "200":
+          description: Newest first, not paged
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CategoryDetail' } }
+        "403": { description: Caller is not a SELLER }
+
+  /api/v1/admin/categories:
+    get:
+      operationId: listCategoriesForReview
+      x-implementation: planned
+      summary: OPERATOR queue and catalog of categories
+      description: Oldest first while status is PENDING, otherwise by name.
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: status, in: query, required: false, schema: { enum: [PENDING, APPROVED, REJECTED, ARCHIVED] } }
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: One page of categories
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryPage' }
+        "403": { description: Caller is not an OPERATOR }
+
+  /api/v1/admin/categories/{categoryId}:
+    put:
+      operationId: renameCategory
+      x-implementation: planned
+      summary: OPERATOR renames a category
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDetail' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown categoryId }
+        "409": { description: The category is not in a state that allows this }
+
+  /api/v1/admin/categories/{categoryId}/approve:
+    put:
+      operationId: approveCategory
+      summary: OPERATOR approves a proposal and maps its commodity (existing)
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [commodity], properties: { commodity: { const: COFFEE } } }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDetail' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown categoryId }
+        "409": { description: The category is not in a state that allows this }
+
+  /api/v1/admin/categories/{categoryId}/reject:
+    put:
+      operationId: rejectCategory
+      summary: OPERATOR rejects a proposal (existing)
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 1 } } }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDetail' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown categoryId }
+        "409": { description: The category is not in a state that allows this }
+
+  /api/v1/admin/categories/{categoryId}/commodity:
+    put:
+      operationId: assignCategoryCommodity
+      summary: OPERATOR maps a legacy category (existing)
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [commodity], properties: { commodity: { const: COFFEE } } }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDetail' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown categoryId }
+        "409": { description: The category is not in a state that allows this }
+
+  /api/v1/admin/categories/{categoryId}/archive:
+    post:
+      operationId: archiveCategory
+      x-implementation: planned
+      summary: OPERATOR hides a category from sellers; products and listings that use it stay readable
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDetail' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown categoryId }
+        "409": { description: The category is not in a state that allows this }
+
+  /api/v1/products:
+    post:
+      operationId: createProduct
+      summary: Seller creates a product
+      description: Existing endpoint, recorded here. Images are 1 to 5 URLs; the service assigns productId.
+      x-owner: product-service
+      x-auth: SELLER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductWrite' }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not a SELLER }
+
+  /api/v1/products/mine:
+    get:
+      operationId: listMyProducts
+      x-implementation: planned
+      summary: The calling seller's own products, newest first (#747)
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: One page of products
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        "403": { description: Caller is not a SELLER }
 
   /api/v1/products/{productId}:
     get:
@@ -627,6 +1011,31 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProductResponse' }
+        "404": { description: Unknown productId }
+    put:
+      operationId: updateProduct
+      x-implementation: planned
+      summary: Seller edits their own product
+      description: Replaces the writable fields. Existing contracts keep the goods snapshot they froze.
+      x-owner: product-service
+      x-auth: SELLER
+      x-idempotency: required
+      parameters:
+        - { name: productId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductWrite' }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        "400": { description: Validation failure }
+        "403": { description: Not a SELLER or not the owner }
         "404": { description: Unknown productId }
 
   /api/v1/listings:
@@ -675,6 +1084,11 @@ paths:
         filter. A reputation outage never fails or empties the search; it only sets
         reputationStatus to UNAVAILABLE. lockHistory is never exposed here.
       parameters:
+        - { name: q, in: query, required: false, x-implementation: planned, description: "Product name, region text or seller organisation name (contains, accent- and case-insensitive).", schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: province, in: query, required: false, x-implementation: planned, description: At least one plot of the listing declares this province code., schema: { type: string, pattern: '^[A-Z_]+$' } }
+        - { name: coffeeType, in: query, required: false, x-implementation: planned, schema: { enum: [ARABICA, ROBUSTA] } }
+        - { name: sellerId, in: query, required: false, x-implementation: planned, description: Other listings of one seller., schema: { type: string, format: uuid } }
+        - { name: sort, in: query, required: false, x-implementation: planned, description: "Applied in the database with listingId as tie-break, so paging is stable. q, province, coffeeType and sellerId also filter in the database; only minSellerScore filters the page.", schema: { enum: [NEWEST, PRICE_ASC, PRICE_DESC], default: NEWEST } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
         - name: minSellerScore
@@ -691,7 +1105,63 @@ paths:
         "400": { description: "Validation failure: page, size or minSellerScore out of range" }
         "401": { description: minSellerScore sent without a signed-in viewer }
 
+  /api/v1/listings/seller:
+    get:
+      operationId: listSellerListings
+      summary: The calling seller's own listings, every status
+      description: Existing endpoint, recorded here. Page shape is the usual one; q, status and sort are planned.
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: q, in: query, required: false, x-implementation: planned, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: status, in: query, required: false, x-implementation: planned, schema: { enum: [DRAFT, AVAILABLE, PARTIALLY_COMMITTED, PAUSED, CLOSED] } }
+        - { name: sort, in: query, required: false, x-implementation: planned, schema: { enum: [NEWEST, OLDEST], default: NEWEST } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: One page of the caller's listings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SellerListingPage' }
+        "403": { description: Caller is not a SELLER }
+
+  /api/v1/listings/{listingId}/close:
+    post:
+      operationId: closeListing
+      x-implementation: planned
+      summary: Seller stops taking new offers on a listing
+      description: >-
+        Sets CLOSED with closeReason SELLER_CLOSED. New reservations are refused; offers and contracts that already
+        hold a reservation are untouched, and their release never reopens the listing. Reopen by updateListing.
+        Idempotent on an already seller-closed listing. Replaces the Phase 1 close endpoint dropped in #424.
+      x-owner: product-service
+      x-auth: SELLER
+      x-idempotency: required
+      parameters:
+        - { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Closed }
+        "403": { description: Not a SELLER or not the owner }
+        "404": { description: Unknown listingId }
+
   /api/v1/listings/{listingId}:
+    get:
+      operationId: getListing
+      summary: Public listing detail
+      description: Existing endpoint, recorded here. Public; no seller contact data.
+      x-owner: product-service
+      x-auth: public
+      parameters:
+        - { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The listing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListingResponse' }
+        "404": { description: Unknown listingId }
     put:
       operationId: updateListing
       summary: Edit or republish a seller listing
@@ -846,6 +1316,26 @@ paths:
         - { name: item, in: query, required: false, schema: { type: string } }
       responses:
         "200": { description: Price quote }
+        "404": { description: No quote for commodity/province/item }
+  /api/v1/prices/{commodity}/{province}/history:
+    get:
+      operationId: getPriceHistory
+      x-implementation: planned
+      summary: Daily reference prices for a chart
+      description: One point per day (latest ingested of that day) from price_history, oldest first; days without a price are absent.
+      x-owner: pricing-service
+      x-auth: public
+      parameters:
+        - { name: commodity, in: path, required: true, schema: { type: string, const: COFFEE } }
+        - { name: province, in: path, required: true, schema: { type: string } }
+        - { name: item, in: query, required: false, schema: { type: string } }
+        - { name: days, in: query, required: false, schema: { type: integer, enum: [30, 90, 365], default: 30 } }
+      responses:
+        "200":
+          description: Points
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PriceHistory' }
         "404": { description: No quote for commodity/province/item }
   /api/v1/prices/{commodity}/{province}/items:
     get:
@@ -1370,6 +1860,19 @@ components:
       additionalProperties: false
       required: [commissionId, contractId, milestoneId, assignedAt, reportDueAt, endedAt, status]
       properties:
+        goods:
+          description: Planned. What to inspect. No party names, accusation text or reputation, so the inspector stays neutral.
+          x-implementation: planned
+          type: object
+          additionalProperties: false
+          required: [productName, milestoneIndex, committedQuantityKg, issueType, warehouseLocation, qualityLimits]
+          properties:
+            productName: { type: string }
+            milestoneIndex: { type: integer, minimum: 1 }
+            committedQuantityKg: { type: number, exclusiveMinimum: 0 }
+            issueType: { type: [string, 'null'], enum: [QUANTITY, QUALITY, null], description: null for a mandatory inspection. }
+            warehouseLocation: { type: [string, 'null'] }
+            qualityLimits: { $ref: '#/components/schemas/CoffeeQualitySpec' }
         commissionId: { type: string, format: uuid }
         contractId: { type: string, format: uuid }
         milestoneId: { type: string, format: uuid }
@@ -1496,6 +1999,125 @@ components:
         size: { type: integer, minimum: 1 }
         totalElements: { type: integer, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
+    PriceHistory:
+      type: object
+      additionalProperties: false
+      required: [commodity, province, itemName, points]
+      properties:
+        commodity: { const: COFFEE }
+        province: { type: string }
+        itemName: { type: string }
+        points:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, price]
+            properties:
+              date: { type: string, format: date }
+              price: { type: string, pattern: '^[0-9]+\.[0-9]{2}$', description: VND per kg. }
+    MyInspectionReport:
+      type: object
+      additionalProperties: false
+      required: [commissionId, reportFileId, submittedAt, normalizedResult]
+      properties:
+        commissionId: { type: string, format: uuid }
+        reportFileId: { type: string, format: uuid }
+        submittedAt: { type: string, format: date-time }
+        normalizedResult: { type: object, description: InspectionSettlementResultV1 as submitted. }
+    NotificationPage:
+      type: object
+      additionalProperties: false
+      required: [content, unreadCount, page, size, totalElements, totalPages]
+      properties:
+        unreadCount: { type: integer, minimum: 0 }
+        content:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [notificationId, type, contractId, milestoneId, createdAt, readAt]
+            properties:
+              notificationId: { type: string, format: uuid }
+              type: { type: string }
+              contractId: { type: [string, 'null'], format: uuid }
+              milestoneId: { type: [string, 'null'], format: uuid }
+              createdAt: { type: string, format: date-time }
+              readAt: { type: [string, 'null'], format: date-time }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    KycDocumentType: { enum: [BUSINESS_LICENSE, AUTHORIZATION_LETTER, OTHER], description: "AUTHORIZATION_LETTER when the signer is not the legal representative." }
+    KycDocument:
+      type: object
+      additionalProperties: false
+      required: [documentId, type, contentType, sizeBytes, status, uploadedAt]
+      properties:
+        documentId: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/KycDocumentType' }
+        contentType: { enum: [image/jpeg, image/png, application/pdf] }
+        sizeBytes: { type: integer, minimum: 1, maximum: 10485760 }
+        status: { enum: [PROCESSING, READY, FAILED] }
+        uploadedAt: { type: string, format: date-time }
+    CategoryDetail:
+      type: object
+      additionalProperties: false
+      required: [categoryId, name, status, rejectionReason, proposedBy, commodity]
+      properties:
+        categoryId: { type: string }
+        name: { type: string, minLength: 1 }
+        status: { enum: [PENDING, APPROVED, REJECTED, ARCHIVED], description: ARCHIVED is planned. }
+        rejectionReason: { type: [string, 'null'] }
+        proposedBy: { type: [string, 'null'], description: User id; the client resolves the name with getPublicUser. }
+        commodity: { type: [string, 'null'], enum: [COFFEE, null] }
+        createdAt: { type: string, format: date-time, x-implementation: planned }
+        productCount: { type: integer, minimum: 0, x-implementation: planned }
+    CategoryPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/CategoryDetail' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    ProductWrite:
+      type: object
+      additionalProperties: false
+      required: [name, unit, categoryId, imageUrls]
+      properties:
+        name: { type: string, minLength: 1 }
+        unit: { type: string, minLength: 1 }
+        categoryId: { type: string, minLength: 1 }
+        imageUrls: { type: array, minItems: 1, maxItems: 5, items: { type: string, format: uri } }
+        cropYear: { type: integer, minimum: 2000, maximum: 2100 }
+        harvestSeason: { type: string, maxLength: 100 }
+        certifications: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 200 } }
+    ProductPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/ProductResponse' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    SellerListingPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages, first, last, empty]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/ListingResponse' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+        first: { type: boolean }
+        last: { type: boolean }
+        empty: { type: boolean }
     ProductResponse:
       type: object
       additionalProperties: false
@@ -1560,6 +2182,10 @@ components:
         - type: object
           required: [listingId, sellerId, categoryId, commodity, status, quantityAvailable, legacyQualitySpecMissing, listingVersionToken, cropYear, harvestSeason, certifications]
           properties:
+            sellerOrgName: { type: [string, 'null'], x-implementation: planned, description: Seller organisation name; null on a legacy row. }
+            imageUrls: { type: array, maxItems: 5, x-implementation: planned, items: { type: string, format: uri }, description: Images of the product; the first is the cover. }
+            createdAt: { type: string, format: date-time, x-implementation: planned }
+            reservedOffers: { type: integer, minimum: 0, x-implementation: planned, description: Open reservations; present only for the owner in listSellerListings. }
             listingId: { type: string, format: uuid }
             categoryId: { type: string, format: uuid, readOnly: true, description: Read-only field derived from Product at creation. }
             commodity: { const: COFFEE, readOnly: true, description: Read-only field derived from Category at creation. }
