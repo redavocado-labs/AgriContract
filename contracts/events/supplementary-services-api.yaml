@@ -1872,7 +1872,16 @@ components:
             committedQuantityKg: { type: number, exclusiveMinimum: 0 }
             issueType: { type: [string, 'null'], enum: [QUANTITY, QUALITY, null], description: null for a mandatory inspection. }
             warehouseLocation: { type: [string, 'null'] }
-            qualityLimits: { $ref: '#/components/schemas/CoffeeQualitySpec' }
+            qualityLimits:
+              type: object
+              description: The signed CoffeeQualitySpec limits, written out so this schema has no reference.
+              additionalProperties: false
+              required: [type, moisturePercent, foreignMatterPercent, blackBrokenBeansPercent]
+              properties:
+                type: { enum: [ARABICA, ROBUSTA] }
+                moisturePercent: { type: number, minimum: 0, maximum: 100 }
+                foreignMatterPercent: { type: number, minimum: 0, maximum: 100 }
+                blackBrokenBeansPercent: { type: number, minimum: 0, maximum: 100 }
         commissionId: { type: string, format: uuid }
         contractId: { type: string, format: uuid }
         milestoneId: { type: string, format: uuid }
