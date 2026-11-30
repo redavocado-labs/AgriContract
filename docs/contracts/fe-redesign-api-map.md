@@ -50,3 +50,16 @@ For whoever redesigns the frontend. The contracts are the source of truth; this 
 | Escrow statement | none | none | `exportEscrowStatement` (CSV today, PDF #793) |
 
 `*` = planned. #235 operations are in the contract but not implemented yet.
+
+## Added by the page specs (`fe-redesign-page-specs.md`)
+
+| Need | API |
+|---|---|
+| Whose turn, which buttons | `getContract` and `getMilestoneDetail`: `nextStep`*, `availableActions`* |
+| What a choice pays | `getMilestoneDetail`: `outcomePreview`* |
+| Try terms before sending | `quoteContractTerms`* |
+| Money across contracts | `getMyEscrowSummary`* |
+| Arbitrator reads the contract | `getContractForArbitration`* |
+| Price against the market, filter counts | `searchListings`: `referencePrice`*, `facets`* |
+| One plot with its shape | `getMyPlot`* |
+| Call the other party | `getCounterpartyContact`* (not decided) |
