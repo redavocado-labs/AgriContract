@@ -159,7 +159,8 @@ export function useMilestoneCommand(
   const [error, setError] = useState("")
   async function run(
     fingerprint: string | null,
-    action: (key: string) => Promise<void>
+    action: (key: string) => Promise<void>,
+    formatError: (error: unknown) => string = contractError
   ) {
     if (!userId) return false
     setError("")
@@ -180,7 +181,7 @@ export function useMilestoneCommand(
       })
       return useAuthStore.getState().userId === userId
     } catch (failure) {
-      setError(contractError(failure))
+      setError(formatError(failure))
       return false
     } finally {
       void Promise.allSettled([

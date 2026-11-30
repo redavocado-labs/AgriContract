@@ -416,7 +416,7 @@ async function route(
   )
   if (fmReply) {
     return fmReply.status >= 400
-      ? fail(fmReply.status, fmReply.code ?? "ERROR", path)
+      ? fail(fmReply.status, fmReply.code ?? "ERROR", path, fmReply.message)
       : new Reply(fmReply.status, fmReply.data)
   }
 

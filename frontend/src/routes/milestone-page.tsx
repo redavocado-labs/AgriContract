@@ -407,7 +407,15 @@ function Action({
           <>
             <WaitingPanel
               detail={detail}
-              title="Chờ xét bất khả kháng"
+              title={
+                detail.forceMajeure?.status === "UNDER_REVIEW" &&
+                detail.forceMajeure.contestStatus === "CONTESTED"
+                  ? "Đang chờ Arbitrator khác xét lại"
+                  : detail.forceMajeure?.status === "RESOLVED" &&
+                      detail.forceMajeure.contestStatus === "OPEN"
+                    ? "Đang trong thời hạn phản đối kết luận bất khả kháng"
+                    : "Đang chờ Arbitrator xét bất khả kháng"
+              }
               text="Hạn giao tạm dừng trong lúc chờ xét. Tiền đợt vẫn được khoá đúng lịch trong lúc Trọng tài viên xem xét bằng chứng."
             />
             {(detail.forceMajeure?.heldBreachCaseId || detail.breachCaseId) && (

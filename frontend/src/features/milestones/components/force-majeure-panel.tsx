@@ -1,4 +1,6 @@
 import { useState } from "react"
+import { contractError } from "@/features/contracts"
+import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
@@ -22,7 +24,6 @@ import {
   useMilestoneBreachCase,
   useMilestoneCommand,
 } from "../hooks/use-milestone"
-import { isBreachPending } from "../lib/contest"
 import {
   displayKg,
   milestoneConsent,
@@ -31,12 +32,12 @@ import {
   type ForceMajeureDecision,
 } from "../lib/milestone-consent"
 import {
-  addVietnamBusinessDays,
   canReadMilestoneCase,
-  isVietnamDayPassed,
   vietnamTodayYmd,
 } from "../lib/presentation"
 import { ConsentCheckbox, EvidenceGallery, Panel } from "./milestone-parts"
+
+const WEIGHT_3_DECIMALS = /^\d+(?:\.\d{1,3})?$/
 
 export function ForceMajeureClaimPanel({
   detail,
@@ -48,7 +49,6 @@ export function ForceMajeureClaimPanel({
   const m = detail.milestone
   const fm = detail.forceMajeure
   const slot = useEvidenceSlot(detail)
-  const breach = useMilestoneBreachCase(detail)
   const command = useMilestoneCommand(detail, "force-majeure-claim")
   const toast = useToast()
 
@@ -57,6 +57,7 @@ export function ForceMajeureClaimPanel({
   const [eventKnownOn, setEventKnownOn] = useState("")
   const [remainingText, setRemainingText] = useState("0")
   const [lateReason, setLateReason] = useState("")
+  const [lateReasonError, setLateReasonError] = useState("")
   const [files, setFiles] = useState<string[]>([])
   const [accepted, setAccepted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -73,28 +74,26 @@ export function ForceMajeureClaimPanel({
     ...new Set([...files, ...(slot.fileId ? [slot.fileId] : [])]),
   ]
 
-  const parsedRemaining = Number(remainingText)
+  const trimmedRemaining = remainingText.trim()
+  const parsedRemaining = Number(trimmedRemaining)
   const remainingValid =
-    remainingText.trim() !== "" &&
+    trimmedRemaining !== "" &&
+    WEIGHT_3_DECIMALS.test(trimmedRemaining) &&
     Number.isFinite(parsedRemaining) &&
     parsedRemaining >= 0 &&
     parsedRemaining <= m.committedQuantity
 
-  const anchorWindowDays =
-    Number.isFinite(reportWindowDays) && reportWindowDays >= 1
-      ? Math.floor(reportWindowDays)
-      : 3
-  // Only before submitting does FE compute the draft deadline to decide lateReason visibility.
-  const draftDeadlineYmd = /^\d{4}-\d{2}-\d{2}$/.test(eventKnownOn)
-    ? addVietnamBusinessDays(eventKnownOn, anchorWindowDays)
-    : null
-  const isLate = Boolean(draftDeadlineYmd && isVietnamDayPassed(draftDeadlineYmd))
-  const lateReasonValid = !isLate || lateReason.trim().length > 0
+  const trimmedLateReason = lateReason.trim()
+  const lateReasonValue = trimmedLateReason.length > 0 ? trimmedLateReason : null
+  const lateReasonWithinLimit = trimmedLateReason.length <= 1000
+  const todayYmd = vietnamTodayYmd()
+  const knownOnValid =
+    /^\d{4}-\d{2}-\d{2}$/.test(eventKnownOn) && eventKnownOn <= todayYmd
 
   const validInputs =
-    /^\d{4}-\d{2}-\d{2}$/.test(eventKnownOn) &&
+    knownOnValid &&
     remainingValid &&
-    lateReasonValid &&
+    lateReasonWithinLimit &&
     selectedFiles.length >= 1 &&
     selectedFiles.length <= 10 &&
     !slot.pending &&
@@ -106,35 +105,14 @@ export function ForceMajeureClaimPanel({
           action: "CLAIM_FORCE_MAJEURE_AS_SELLER",
           milestoneId: m.milestoneId,
           eventKnownOn,
-          remainingQuantityKg: parsedRemaining,
+          remainingQuantityKg: trimmedRemaining,
+          lateReason: lateReasonValue,
           evidenceFileIds: selectedFiles,
-          lateReason: isLate ? lateReason.trim() : "",
         }
       : null
   )
 
-  const breachBlocksFm = Boolean(
-    detail.breachCaseId &&
-      (breach.isPending ||
-        breach.isError ||
-        (breach.data &&
-          (detail.settlement != null ||
-            (isBreachPending(breach.data) &&
-              breach.data.breachReasonCode !== "NON_DELIVERY" &&
-              breach.data.breachReasonCode !== "FAILURE_TO_RECEIVE") ||
-            (!isBreachPending(breach.data) &&
-              breach.data.finalBreachingRole !== null &&
-              breach.data.breachReasonCode !== "FORCE_MAJEURE"))))
-  )
-
-  const pendingClaimExists = Boolean(fm && fm.decision === null)
-  if (
-    !canClaimStatus ||
-    claimsLeft === 0 ||
-    pendingClaimExists ||
-    fm?.decision === "APPROVED" ||
-    breachBlocksFm
-  ) {
+  if (!canClaimStatus || claimsLeft === 0) {
     return null
   }
 
@@ -142,14 +120,14 @@ export function ForceMajeureClaimPanel({
 
   async function submit() {
     if (!validInputs || !hash || !accepted || command.busy) return
-    const payloadLateReason = isLate ? lateReason.trim() : null
+    setLateReasonError("")
     const consent = await milestoneConsent({
       action: "CLAIM_FORCE_MAJEURE_AS_SELLER",
       milestoneId: m.milestoneId,
       eventKnownOn,
-      remainingQuantityKg: parsedRemaining,
+      remainingQuantityKg: trimmedRemaining,
+      lateReason: lateReasonValue,
       evidenceFileIds: selectedFiles,
-      lateReason: payloadLateReason ?? "",
     })
     const ok = await command.run(
       JSON.stringify([
@@ -157,7 +135,7 @@ export function ForceMajeureClaimPanel({
         eventKnownOn,
         parsedRemaining,
         selectedFiles,
-        payloadLateReason,
+        lateReasonValue,
         consent.presentedContentHash,
       ]),
       (key) =>
@@ -167,17 +145,33 @@ export function ForceMajeureClaimPanel({
           {
             eventKnownOn,
             remainingQuantityKg: parsedRemaining,
-            lateReason: payloadLateReason,
+            lateReason: lateReasonValue,
             evidenceFileIds: selectedFiles,
             consent,
           },
           key
-        )
+        ),
+      (failure) => {
+        const { status, code, message } = parseApiError(failure)
+        if (status === 400 && message.trim()) {
+          setConfirmOpen(false)
+          if (/lateReason|late claim/i.test(message)) {
+            setLateReasonError(message.trim())
+          }
+          return message.trim()
+        }
+        if (code === "MILESTONE_ACTION_NOT_ALLOWED" || status === 409) {
+          return contractError(failure)
+        }
+        return contractError(failure)
+      }
     )
     if (!ok) return
     setConfirmOpen(false)
     setExpanded(false)
     setAccepted(false)
+    setLateReason("")
+    setLateReasonError("")
     setFiles([])
     slot.clear()
     toast.add({
@@ -189,15 +183,15 @@ export function ForceMajeureClaimPanel({
   if (isReclaim && !expanded) {
     return (
       <Panel
-        title="Khai lại bất khả kháng"
-        description="Yêu cầu trước đã bị bác; bạn còn 1 lần khai lại bổ sung bằng chứng cho đợt này."
+        title="Báo lại bất khả kháng"
+        description="Yêu cầu trước đã bị bác; bạn còn 1 lần báo lại bổ sung bằng chứng cho đợt này."
       >
         <Button
           variant="outline"
           className="w-full sm:w-auto"
           onClick={() => setExpanded(true)}
         >
-          Khai lại
+          Báo bất khả kháng
         </Button>
       </Panel>
     )
@@ -205,11 +199,11 @@ export function ForceMajeureClaimPanel({
 
   return (
     <Panel
-      title={isReclaim ? "Khai lại bất khả kháng" : "Khai sự kiện bất khả kháng"}
+      title={isReclaim ? "Báo lại bất khả kháng" : "Báo sự kiện bất khả kháng"}
       description="Áp dụng khi thiên tai lớn, dịch bệnh hoặc lệnh cấm của cơ quan nhà nước khiến không thể giao hàng."
     >
       <Banner variant="info">
-        Bạn khai cho từng đợt bị ảnh hưởng (chưa bắt đầu, đang giao, hoặc đã cân — kể cả khi đang có hồ sơ quá hạn chưa chạy tiền). Trong lúc chờ xét, hạn giao tạm dừng và tiền đợt vẫn khoá đúng lịch.
+        Bạn khai cho từng đợt bị ảnh hưởng (chưa bắt đầu, đang giao, hoặc đã cân). Trong lúc chờ xét, hạn giao tạm dừng và tiền đợt vẫn khoá đúng lịch.
       </Banner>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -224,12 +218,13 @@ export function ForceMajeureClaimPanel({
             id="fm-known-on"
             type="date"
             required
-            max={vietnamTodayYmd()}
+            max={todayYmd}
             disabled={command.busy}
             value={eventKnownOn}
             onChange={(event) => {
               setEventKnownOn(event.target.value)
               setAccepted(false)
+              command.setError("")
             }}
             className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           />
@@ -247,41 +242,44 @@ export function ForceMajeureClaimPanel({
             type="number"
             min={0}
             max={m.committedQuantity}
-            step="any"
+            step="0.001"
             required
             disabled={command.busy}
             value={remainingText}
             onChange={(event) => {
               setRemainingText(event.target.value)
               setAccepted(false)
+              command.setError("")
             }}
             className="h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           />
           <p className="text-xs text-text-secondary">
-            Nhập 0 nếu mất trắng (cam kết đợt: {displayKg(m.committedQuantity)} kg).
+            Nhập 0 nếu mất trắng, tối đa 3 chữ số thập phân (cam kết đợt:{" "}
+            {displayKg(m.committedQuantity)} kg).
           </p>
         </div>
       </div>
 
-      {isLate && (
-        <div className="space-y-2">
-          <Banner variant="warning">
-            Đã quá hạn khai ({vietnamTime(draftDeadlineYmd!)}). Bạn vẫn nộp được nhưng bắt buộc nêu lý do báo trễ để Arbitrator xem xét.
-          </Banner>
-          <Textarea
-            id="fm-late-reason"
-            label="Lý do báo trễ"
-            required
-            maxLength={1000}
-            disabled={command.busy}
-            value={lateReason}
-            onChange={(event) => {
-              setLateReason(event.target.value)
-              setAccepted(false)
-            }}
-          />
-        </div>
-      )}
+      <div className="space-y-1.5">
+        <Textarea
+          id="fm-late-reason"
+          label="Lý do báo trễ (tuỳ chọn)"
+          maxLength={1000}
+          disabled={command.busy}
+          value={lateReason}
+          error={lateReasonError}
+          placeholder="Nhập lý do nếu báo sau hạn thông thường để Trọng tài viên xem xét…"
+          onChange={(event) => {
+            setLateReason(event.target.value)
+            setLateReasonError("")
+            command.setError("")
+            setAccepted(false)
+          }}
+        />
+        <p className="text-xs text-text-secondary">
+          Không bắt buộc nếu còn trong hạn báo ({reportWindowDays} ngày làm việc kể từ ngày biết sự kiện); máy chủ sẽ kiểm tra và yêu cầu nhập nếu đã quá hạn.
+        </p>
+      </div>
 
       {files.length > 0 && (
         <div className="space-y-2">
@@ -354,7 +352,7 @@ export function ForceMajeureClaimPanel({
           disabled={!ready}
           onClick={() => setConfirmOpen(true)}
         >
-          Khai bất khả kháng cho đợt này
+          Báo bất khả kháng
         </Button>
       </div>
 
@@ -429,9 +427,13 @@ export function ForceMajeureReviewPanel({
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const pendingReview =
-    m.status === "FORCE_MAJEURE_PENDING_REVIEW" ||
     fm?.status === "REPORTED" ||
-    fm?.status === "UNDER_REVIEW"
+    fm?.status === "UNDER_REVIEW" ||
+    (m.status === "FORCE_MAJEURE_PENDING_REVIEW" && fm?.status !== "RESOLVED")
+  const isContestOpen = Boolean(
+    fm && fm.status === "RESOLVED" && fm.contestStatus === "OPEN"
+  )
+  const isFinal = Boolean(fm && fm.status === "RESOLVED" && !isContestOpen)
   const sameArbitratorLocked = Boolean(
     arbitrator &&
       isContestedReview &&
@@ -439,10 +441,11 @@ export function ForceMajeureReviewPanel({
       fmCase.data.resolvedBy === userId
   )
   const hash = useConsentHash(
-    arbitrator && pendingReview && !sameArbitratorLocked
+    arbitrator && pendingReview && !sameArbitratorLocked && fm?.forceMajeureClaimId
       ? {
           action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
           milestoneId: m.milestoneId,
+          forceMajeureClaimId: fm.forceMajeureClaimId,
           decision,
         }
       : null
@@ -457,6 +460,7 @@ export function ForceMajeureReviewPanel({
       !arbitrator ||
       !pendingReview ||
       sameArbitratorLocked ||
+      !fm?.forceMajeureClaimId ||
       !hash ||
       !accepted ||
       command.busy
@@ -465,10 +469,16 @@ export function ForceMajeureReviewPanel({
     const consent = await milestoneConsent({
       action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
       milestoneId: m.milestoneId,
+      forceMajeureClaimId: fm.forceMajeureClaimId,
       decision,
     })
     const ok = await command.run(
-      JSON.stringify([m.milestoneId, decision, consent.presentedContentHash]),
+      JSON.stringify([
+        m.milestoneId,
+        fm.forceMajeureClaimId,
+        decision,
+        consent.presentedContentHash,
+      ]),
       (key) =>
         resolveForceMajeure(
           detail.contractId,
@@ -559,22 +569,39 @@ export function ForceMajeureReviewPanel({
         />
       )}
 
-      {fm?.decision === "APPROVED" && remaining === 0 && (
+      {isContestedReview && (
+        <Banner variant="info">
+          Đang chờ Arbitrator khác xét lại.
+        </Banner>
+      )}
+      {isContestOpen && fm && (
+        <Banner variant={fm.decision === "APPROVED" ? "info" : "warning"}>
+          {fm.decision === "APPROVED"
+            ? remaining === 0
+              ? "Quyết định hiện tại: Chấp nhận bất khả kháng (0 kg — hoàn tiền đợt cho bên mua)."
+              : `Quyết định hiện tại: Chấp nhận bất khả kháng (Mức cam kết mới: ${displayKg(remaining)} kg).`
+            : "Quyết định hiện tại: Bác yêu cầu bất khả kháng."}{" "}
+          {fm.contestDeadline
+            ? `Kết luận có hiệu lực sau ${vietnamTime(fm.contestDeadline)} nếu không ai phản đối.`
+            : ""}
+        </Banner>
+      )}
+      {isFinal && fm?.decision === "APPROVED" && remaining === 0 && (
         <Banner variant="info">
           Đợt kết thúc do bất khả kháng: hoàn tiền đợt cho bên mua, không bên nào bị phạt.
         </Banner>
       )}
-      {fm?.decision === "APPROVED" && remaining > 0 && (
+      {isFinal && fm?.decision === "APPROVED" && remaining > 0 && (
         <Banner variant="info">
-          Đợt tiếp tục với khối lượng cam kết mới {displayKg(remaining)} kg; phần thiếu được miễn phạt.
+          Mức cam kết mới: {displayKg(remaining)} kg (miễn phạt phần thiếu).
         </Banner>
       )}
-      {fm?.decision === "REJECTED" && (
+      {isFinal && fm?.decision === "REJECTED" && (
         <Banner variant="warning">
           Yêu cầu bất khả kháng bị bác; đợt tiếp tục theo hợp đồng. Hạn giao mới: {vietnamTime(m.effectiveDeliveryDeadline)}.
         </Banner>
       )}
-      {fm?.status === "RESOLVED" && fm.contestStatus === "CONTESTED" && (
+      {isFinal && fm?.contestStatus === "CONTESTED" && (
         <Banner variant="info">
           Kết luận lần 2 là quyết định cuối cùng. Muốn khiếu nại tiếp: trọng tài VIAC hoặc toà án.
         </Banner>

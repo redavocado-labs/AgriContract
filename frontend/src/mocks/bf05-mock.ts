@@ -364,7 +364,7 @@ export async function handleForceMajeureMock(
   details: Detail[],
   breachCases: BreachCase[],
   actorUserId: string
-): Promise<{ status: number; code?: string; data?: unknown } | null> {
+): Promise<{ status: number; code?: string; message?: string; data?: unknown } | null> {
   if (method === "get" && path === "/api/v1/arbitration/force-majeure") {
     if (viewer !== "ARBITRATOR") return { status: 403, code: "FORBIDDEN" }
     const pending =
@@ -476,7 +476,11 @@ export async function handleForceMajeureMock(
     const late = isVietnamDayPassed(reportDeadline)
     const lateReason = payload.lateReason ?? null
     if (late && (!lateReason || !lateReason.trim())) {
-      return { status: 400, code: "VALIDATION_ERROR" }
+      return {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: `The report window closed on ${reportDeadline}; lateReason is required for a late claim`,
+      }
     }
     const fileIds = payload.evidenceFileIds ?? []
     if (
@@ -499,8 +503,8 @@ export async function handleForceMajeureMock(
         milestoneId: detail.milestone.milestoneId,
         eventKnownOn,
         remainingQuantityKg: remainingKg,
+        lateReason,
         evidenceFileIds: fileIds,
-        lateReason: late ? lateReason : "",
       })
     )
     if (payload.consent?.presentedContentHash !== expected) {
@@ -574,6 +578,7 @@ export async function handleForceMajeureMock(
     consentContent({
       action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
       milestoneId: detail.milestone.milestoneId,
+      forceMajeureClaimId: currentFm.forceMajeureClaimId,
       decision,
     })
   )

@@ -297,7 +297,7 @@ test("BF-05 #244 ARBITRATOR reviews ForceMajeureClaimPage queue and resolves cla
 
   await expect(page.getByText("Đã chấp nhận").first()).toBeVisible()
   await expect(
-    page.getByText("Đợt kết thúc do bất khả kháng: hoàn tiền đợt cho bên mua, không bên nào bị phạt.")
+    page.getByText(/Kết luận có hiệu lực sau .* nếu không ai phản đối\./)
   ).toBeVisible()
   assert.equal(resolvedDecision, "APPROVED")
 })

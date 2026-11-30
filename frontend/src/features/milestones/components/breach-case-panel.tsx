@@ -102,22 +102,36 @@ function BreachDetail({
   level2InspectorOrg?: string | null
 }) {
   const [expiredDeadline, setExpiredDeadline] = useState<string | null>(null)
-  const fmDecision = detail.forceMajeure?.decision ?? null
-  const action = canAct
-    ? contestAction(
-        breach,
-        detail.milestone.status,
-        role,
-        undefined,
-        fmDecision
-      )
-    : null
+  const fm = detail.forceMajeure
+  const fmNotFinal = Boolean(
+    fm &&
+      (fm.status !== "RESOLVED" ||
+        fm.contestStatus === "OPEN" ||
+        fm.contestStatus === "CONTESTED")
+  )
+  const isHeldByFm = Boolean(fmNotFinal && fm?.heldBreachCaseId === breach.breachCaseId)
+  const fmDecision = fm?.decision ?? null
+  const action =
+    canAct && !isHeldByFm
+      ? contestAction(
+          breach,
+          detail.milestone.status,
+          role,
+          undefined,
+          fmDecision
+        )
+      : null
   const report = breach.computedResolution
   return (
     <Panel
       title="Hồ sơ tranh chấp"
       description={breachStatusLabel[breach.status]}
     >
+      {isHeldByFm && (
+        <Banner variant="warning">
+          Kết luận đang tạm giữ chờ xét bất khả kháng.
+        </Banner>
+      )}
       <KeyValueList
         items={[
           {
