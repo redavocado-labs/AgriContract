@@ -68,6 +68,24 @@ paths:
       operationId: getContract
       parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses: {'200': {description: Participant-owned contract detail, content: {application/json: {schema: {$ref: '#/components/schemas/ContractResponse'}}}}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}}
+  /api/v1/contracts/{contractId}/files:
+    x-service-owner: contract-service
+    get:
+      operationId: listContractFiles
+      x-implementation: planned
+      x-roles: [BUYER, SELLER, ARBITRATOR]
+      x-domain-ownership-check: true
+      description: >-
+        Every document of one contract in one list: contract PDFs, milestone evidence and inspection reports, newest
+        first. Metadata only; the client opens a row with the operation its kind names (getContractDocument,
+        readMilestoneEvidence, readInspectionReportFile).
+      parameters:
+        - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: kind, in: query, required: false, schema: {enum: [CONTRACT_DOCUMENT, MILESTONE_EVIDENCE, INSPECTION_REPORT]}}
+      responses:
+        '200': {description: Files., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ContractFileRow'}}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/contracts/{contractId}/terms-revisions:
     x-service-owner: contract-service
     get:
@@ -2536,6 +2554,19 @@ components:
             awaitingSignature: {type: integer, minimum: 0}
             inDispute: {type: integer, minimum: 0}
             completed: {type: integer, minimum: 0}
+    ContractFileRow:
+      type: object
+      required: [fileId, kind, milestoneId, fileName, contentType, sizeBytes, status, createdAt]
+      additionalProperties: false
+      properties:
+        fileId: {type: string, format: uuid, description: documentId when kind is CONTRACT_DOCUMENT.}
+        kind: {enum: [CONTRACT_DOCUMENT, MILESTONE_EVIDENCE, INSPECTION_REPORT]}
+        milestoneId: {type: [string, 'null'], format: uuid}
+        fileName: {type: string}
+        contentType: {enum: [image/jpeg, image/png, application/pdf]}
+        sizeBytes: {type: integer, minimum: 1}
+        status: {enum: [PROCESSING, READY, FAILED]}
+        createdAt: {type: string, format: date-time}
     ContractEscrow:
       type: object
       required: [contractId, totals, deposits, milestones]
@@ -3011,6 +3042,9 @@ components:
       required: [fileId, uploadedByRole, status, uploadedAt]
       additionalProperties: false
       properties:
+        fileName: {type: string, x-implementation: planned, maxLength: 255}
+        contentType: {enum: [image/jpeg, image/png, application/pdf], x-implementation: planned}
+        sizeBytes: {type: integer, minimum: 1, x-implementation: planned}
         fileId: {type: string, format: uuid}
         uploadedByRole: {enum: [BUYER, SELLER]}
         status: {enum: [PROCESSING, READY, FAILED]}

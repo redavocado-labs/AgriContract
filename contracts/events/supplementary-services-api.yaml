@@ -372,6 +372,28 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Level2PendingReport' } }
         "403": { description: Caller is not an OPERATOR }
+  /api/v1/admin/inspections/level2/reports/{reportId}/file:
+    get:
+      operationId: downloadLevel2ReportFile
+      x-implementation: planned
+      summary: OPERATOR opens the report file before reviewing it
+      description: "A report must be opened before it can be confirmed. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      x-owner: inspection-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: reportId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "403": { description: Caller may not read this file }
+        "404": { description: Unknown file of this resource }
+        "409": { description: "FILE_NOT_READY while scanning, FILE_REJECTED when the scan failed" }
+        "503": { description: file-service unavailable; safe to retry }
+
   /api/v1/admin/inspections/level2/reports/{reportId}/review:
     post:
       operationId: reviewLevel2Report
@@ -484,6 +506,70 @@ paths:
                   name: { type: string }
         "401": { description: Missing or wrong X-Internal-Secret }
         "404": { description: "LEVEL2_ORG_NOT_ALLOWED: no active organisation with this name" }
+  /api/v1/plots/{registryEntryId}/files:
+    get:
+      operationId: listMyPlotFiles
+      x-implementation: planned
+      summary: Cadastral extracts and field photos of one of the seller's plots
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlotFileRow' } }
+        "403": { description: Not a SELLER or not the owner }
+        "404": { description: Unknown registryEntryId }
+
+  /api/v1/plots/{registryEntryId}/files/{fileId}:
+    get:
+      operationId: downloadMyPlotFile
+      x-implementation: planned
+      summary: Seller opens a file of their own plot
+      description: "Owner only. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      x-owner: product-service
+      x-auth: SELLER
+      parameters:
+        - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "403": { description: Caller may not read this file }
+        "404": { description: Unknown file of this resource }
+        "409": { description: "FILE_NOT_READY while scanning, FILE_REJECTED when the scan failed" }
+        "503": { description: file-service unavailable; safe to retry }
+
+  /api/v1/admin/plot-reviews/{reviewId}/files/{fileId}:
+    get:
+      operationId: downloadPlotReviewFile
+      x-implementation: planned
+      summary: OPERATOR opens the evidence of a plot review
+      description: "Files of the reviewed plot only. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "403": { description: Caller may not read this file }
+        "404": { description: Unknown file of this resource }
+        "409": { description: "FILE_NOT_READY while scanning, FILE_REJECTED when the scan failed" }
+        "503": { description: file-service unavailable; safe to retry }
+
   /api/v1/plots/{registryEntryId}/cadastral-extract:
     post:
       operationId: uploadCadastralExtract
@@ -733,6 +819,26 @@ paths:
         "413": { description: Larger than 10 MiB }
 
   /api/v1/users/me/kyc-documents/{documentId}:
+    get:
+      operationId: downloadMyKycDocument
+      x-implementation: planned
+      summary: The caller opens one of their own KYC documents
+      description: "Own documents only. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      x-owner: user-service
+      x-auth: BUYER, SELLER
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "403": { description: Caller may not read this file }
+        "404": { description: Unknown file of this resource }
+        "409": { description: "FILE_NOT_READY while scanning, FILE_REJECTED when the scan failed" }
+        "503": { description: file-service unavailable; safe to retry }
     delete:
       operationId: deleteMyKycDocument
       x-implementation: planned
@@ -953,6 +1059,50 @@ paths:
         "403": { description: Caller is not an OPERATOR }
         "404": { description: Unknown categoryId }
         "409": { description: The category is not in a state that allows this }
+
+  /api/v1/product-images:
+    post:
+      operationId: uploadProductImage
+      x-implementation: planned
+      summary: Seller uploads a product image instead of pasting a link
+      description: Raw body, virus scanned. The returned imageUrl goes into ProductWrite.imageUrls and resolves once the scan passes.
+      x-owner: product-service
+      x-auth: SELLER
+      x-idempotency: required
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary, maxLength: 5242880 } }
+          image/png: { schema: { type: string, format: binary, maxLength: 5242880 } }
+      responses:
+        "202":
+          description: Stored, scan pending
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: false, required: [imageId, imageUrl, status], properties: { imageId: { type: string, format: uuid }, imageUrl: { type: string, format: uri }, status: { enum: [PROCESSING, READY, FAILED] } } }
+        "400": { description: Not a JPEG or PNG }
+        "403": { description: Caller is not a SELLER }
+        "413": { description: Larger than 5 MiB }
+
+  /api/v1/product-images/{imageId}:
+    get:
+      operationId: getProductImage
+      x-implementation: planned
+      summary: Public product image
+      description: READY images only; 404 otherwise. Cacheable, the image never changes.
+      x-owner: product-service
+      x-auth: public
+      parameters:
+        - { name: imageId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The image
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "404": { description: Unknown or not READY }
 
   /api/v1/products:
     post:
@@ -1407,6 +1557,30 @@ paths:
         "403": { description: "Not ADMIN (no fallback, data-governance 5.4)" }
 
   # ---------- inspection-service (Level 1.5 report submission) ----------
+  /api/v1/inspections/{contractId}/milestones/{milestoneId}/report-files/{fileId}:
+    get:
+      operationId: readInspectionReportFile
+      x-implementation: planned
+      summary: Open a submitted inspection report
+      description: "BUYER and SELLER must be a party; INSPECTOR must be the one assigned. Parties see only a confirmed report. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      x-owner: inspection-service
+      x-auth: BUYER, SELLER, ARBITRATOR, OPERATOR, INSPECTOR
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: milestoneId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "403": { description: Caller may not read this file }
+        "404": { description: Unknown file of this resource }
+        "409": { description: "FILE_NOT_READY while scanning, FILE_REJECTED when the scan failed" }
+        "503": { description: file-service unavailable; safe to retry }
+
   /api/v1/inspections/{contractId}/milestones/{milestoneId}/report-files:
     post:
       operationId: uploadInspectionReportFile
@@ -2057,12 +2231,23 @@ components:
         size: { type: integer, minimum: 1 }
         totalElements: { type: integer, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
+    PlotFileRow:
+      type: object
+      additionalProperties: false
+      required: [fileId, kind, contentType, status, uploadedAt]
+      properties:
+        fileId: { type: string, format: uuid }
+        kind: { enum: [CADASTRAL_EXTRACT, FIELD_PHOTO] }
+        contentType: { enum: [image/jpeg, image/png, application/pdf] }
+        status: { enum: [PROCESSING, READY, FAILED] }
+        uploadedAt: { type: string, format: date-time }
     KycDocumentType: { enum: [BUSINESS_LICENSE, AUTHORIZATION_LETTER, OTHER], description: "AUTHORIZATION_LETTER when the signer is not the legal representative." }
     KycDocument:
       type: object
       additionalProperties: false
       required: [documentId, type, contentType, sizeBytes, status, uploadedAt]
       properties:
+        fileName: { type: string, maxLength: 255 }
         documentId: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/KycDocumentType' }
         contentType: { enum: [image/jpeg, image/png, application/pdf] }
