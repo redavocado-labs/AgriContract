@@ -37,18 +37,50 @@ paths:
         '503': {description: Eligibility or product reservation dependency unavailable; create offer fails closed and no unreserved OFFERED contract is persisted.}
     get:
       operationId: listContracts
+      description: >-
+        Contracts the caller is a party of. q, sort and needsMySignature are planned (x-implementation on each
+        parameter); until then contract-service ignores them. Filters run in the database, so totalElements is exact.
       parameters:
         - {name: role, in: query, required: false, schema: {enum: [BUYER, SELLER]}}
         - {name: status, in: query, required: false, schema: {type: string}}
+        - {name: q, in: query, required: false, x-implementation: planned, description: "Product name or the other party's organisation name (contains, case-insensitive).", schema: {type: string, minLength: 1, maxLength: 100}}
+        - {name: needsMySignature, in: query, required: false, x-implementation: planned, description: 'true keeps OFFERED/NEGOTIATING contracts the caller has not signed on the current signedContentHash.', schema: {type: boolean}}
+        - {name: sort, in: query, required: false, x-implementation: planned, schema: {enum: [NEWEST, OLDEST, NEXT_DELIVERY], default: NEWEST}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1}}
       responses: {'200': {description: Participant-owned paginated contract list, content: {application/json: {schema: {$ref: '#/components/schemas/ContractPage'}}}}}
+  /api/v1/contracts/my-tasks:
+    x-service-owner: contract-service
+    get:
+      operationId: listMyContractTasks
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        Home screen work list of the caller: what they must do now on their contracts, soonest deadline first, tasks
+        without a deadline last. Derived from current state, nothing is stored. counts are over the caller's contracts.
+      responses:
+        '200': {description: Tasks and counts., content: {application/json: {schema: {$ref: '#/components/schemas/MyContractTasks'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/contracts/{contractId}:
     x-service-owner: contract-service
     get:
       operationId: getContract
       parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses: {'200': {description: Participant-owned contract detail, content: {application/json: {schema: {$ref: '#/components/schemas/ContractResponse'}}}}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}}
+  /api/v1/contracts/{contractId}/terms-revisions:
+    x-service-owner: contract-service
+    get:
+      operationId: listContractTermsRevisions
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      x-domain-ownership-check: true
+      description: Who changed which term, newest first. Needs a new append-only table; revisions before it are not reconstructed.
+      parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Revisions., content: {application/json: {schema: {$ref: '#/components/schemas/ContractTermsRevisionList'}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/contracts/{contractId}/document-preview:
     x-service-owner: contract-service
     get:
@@ -522,6 +554,10 @@ paths:
       parameters:
         - {name: status, in: query, required: false, schema: {enum: [REPORTED, UNDER_REVIEW, RESOLVED]}}
         - {name: awaitingApproval, in: query, required: false, schema: {type: boolean}}
+        - {name: q, in: query, required: false, x-implementation: planned, description: Product or party organisation name (contains)., schema: {type: string, minLength: 1, maxLength: 100}}
+        - {name: resolvedByMe, in: query, required: false, x-implementation: planned, schema: {type: boolean}}
+        - {name: breachReasonCode, in: query, required: false, x-implementation: planned, schema: {$ref: '#/components/schemas/BreachReasonCode'}}
+        - {name: sort, in: query, required: false, x-implementation: planned, schema: {enum: [NEWEST, OLDEST], default: NEWEST}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
       responses:
@@ -1006,6 +1042,7 @@ paths:
     post:
       operationId: registerUser
       security: [{bearerAuth: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterUserRequest'}}}}
       responses:
         '2XX': {description: 'Idempotent registration; exact success status is not frozen. The body email is stored unverified (#344) and receives no notification until confirmed. A new profile is emailed its first verification code right after it is stored, and the response adds verificationEmailSent (boolean) and, when true, verificationCodeExpiresAt (date-time); registration still succeeds with verificationEmailSent false when the email could not be sent, and the client offers a resend. An existing profile is returned without these fields and gets no new code.'}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -1057,7 +1094,17 @@ paths:
     get:
       operationId: getMyProfile
       responses:
-        '2XX': {description: Full participant profile; exact response wire shape is not frozen.}
+        '2XX': {description: Full participant profile., content: {application/json: {schema: {$ref: '#/components/schemas/MyProfile'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      operationId: updateMyProfile
+      x-implementation: planned
+      description: Phone and address only; no new KYC review. Organisation name, tax code and type need a new review and are not editable here.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MyProfileUpdate'}}}}
+      responses:
+        '200': {description: The updated profile., content: {application/json: {schema: {$ref: '#/components/schemas/MyProfile'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/v1/users/{userId}:
     x-service-owner: user-service
@@ -1160,15 +1207,41 @@ paths:
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses: {'200': {description: One page of pairs, content: {application/json: {schema: {$ref: '#/components/schemas/ElevatedRiskPairPage'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/admin/accounts:
+    x-service-owner: user-service
+    get:
+      operationId: searchAccounts
+      x-implementation: planned
+      x-roles: [ADMIN, OPERATOR, ARBITRATOR]
+      description: >-
+        Staff lookup by organisation name, so no staff screen asks for a UUID. No contact data. ADMIN uses it to find
+        the account for assignUserRole; it gives no other permission.
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 100}}
+        - {name: role, in: query, required: false, schema: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: One page of accounts., content: {application/json: {schema: {$ref: '#/components/schemas/AccountPage'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/admin/users:
     x-service-owner: user-service
     get:
       operationId: listPendingUsers
       x-roles: [OPERATOR]
       security: [{bearerAuth: []}]
-      parameters: [{name: verificationStatus, in: query, required: false, schema: {enum: [PENDING, VERIFIED, REJECTED]}}]
+      parameters:
+        - {name: verificationStatus, in: query, required: false, schema: {enum: [PENDING, VERIFIED, REJECTED]}}
+        - {name: q, in: query, required: false, x-implementation: planned, description: 'Organisation name only (contains). Contact data is never searchable here: rows are not a Restricted read (#155).', schema: {type: string, minLength: 1, maxLength: 100}}
+        - {name: role, in: query, required: false, x-implementation: planned, schema: {enum: [BUYER, SELLER]}}
+        - {name: sort, in: query, required: false, x-implementation: planned, schema: {enum: [OLDEST, NEWEST], default: OLDEST}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
-        '2XX': {description: KYC queue; exact response wire shape is not frozen. Rows carry no contact or decision detail; listing is not a Restricted read (#155).}
+        '2XX':
+          description: KYC queue. Rows carry no contact or decision detail; listing is not a Restricted read (#155).
+          content: {application/json: {schema: {$ref: '#/components/schemas/KycQueuePage'}}}
         '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/admin/users/{userId}:
     x-service-owner: user-service
@@ -1180,7 +1253,7 @@ paths:
         {actorId, role, resourceType, resourceId, timestamp} before data is returned; if the
         audit write fails, no profile data is returned (data-governance design 8).
       parameters: [{name: userId, in: path, required: true, schema: {type: string}}]
-      responses: {'2XX': {description: KYC profile; exact response wire shape is not frozen.}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}}
+      responses: {'2XX': {description: KYC profile., content: {application/json: {schema: {$ref: '#/components/schemas/KycProfile'}}}}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}}
   /api/v1/admin/users/{userId}/verify:
     x-service-owner: user-service
     post:
@@ -1353,6 +1426,10 @@ paths:
         GLOBAL, the filter and page) in the same transaction.
       parameters:
         - {name: subjectType, in: query, required: false, schema: {enum: [CONTRACT, USER_PAIR, SYSTEM]}}
+        - {name: contractId, in: query, required: false, x-implementation: planned, schema: {type: string, format: uuid}}
+        - {name: eventType, in: query, required: false, x-implementation: planned, schema: {type: string, maxLength: 100}}
+        - {name: from, in: query, required: false, x-implementation: planned, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, x-implementation: planned, schema: {type: string, format: date-time}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -1404,6 +1481,37 @@ paths:
         '401': {$ref: '#/components/responses/ExternalSignatureInvalid'}
         '409': {$ref: '#/components/responses/SystemNotLocked'}
         '413': {$ref: '#/components/responses/ExternalPayloadTooLarge'}
+  /api/v1/escrows/contracts/{contractId}:
+    x-service-owner: escrow-service
+    get:
+      operationId: getContractEscrow
+      x-implementation: planned
+      x-roles: [BUYER, SELLER, OPERATOR]
+      x-domain-ownership-check: true
+      description: >-
+        Where the money of one contract stands: both deposits and every milestone lock, with totals. BUYER and SELLER
+        must be a party. Read from escrow-service legs; the ledger stays the source of truth. Failure reasons are
+        returned to OPERATOR only.
+      parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Escrow position., content: {application/json: {schema: {$ref: '#/components/schemas/ContractEscrow'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/escrows/failed-legs:
+    x-service-owner: escrow-service
+    get:
+      operationId: listFailedMoneyLegs
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: "Queue of failed deposit locks, remedy legs and settlement legs (#750), so the retry screens stop asking for a contract id. Oldest failure first."
+      parameters:
+        - {name: kind, in: query, required: false, schema: {enum: [DEPOSIT_LOCK, REMEDY_LEG, SETTLEMENT_LEG]}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: One page., content: {application/json: {schema: {$ref: '#/components/schemas/FailedMoneyLegPage'}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /api/v1/escrows/statements:
     x-service-owner: escrow-service
     get:
@@ -1736,6 +1844,35 @@ components:
             depositLockFailedAt: {type: string, format: date-time, description: First escrow.deposit_lock_failed of the contract (UTC).}
             oneSidedCancelAllowedFrom: {type: string, format: date-time, description: depositLockFailedAt + 5 business days; from then one party's request is enough. Never moved by RetryDepositLock.}
             cancelRequestedBy: {type: array, uniqueItems: true, maxItems: 2, items: {enum: [BUYER, SELLER]}}
+        productName: {type: [string, 'null'], x-implementation: planned, description: Snapshot taken with the offer.}
+        buyerOrgName: {type: [string, 'null'], x-implementation: planned, description: Snapshot taken with the offer.}
+        sellerOrgName: {type: [string, 'null'], x-implementation: planned, description: Snapshot taken with the offer.}
+        signedBy:
+          description: >-
+            Planned. Signatures on the current signedContentHash, both parties see both. Empty before the first
+            signature. The client derives "waiting for you" from the caller's role being absent.
+          x-implementation: planned
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            required: [role, signedAt]
+            additionalProperties: false
+            properties:
+              role: {enum: [BUYER, SELLER]}
+              signedAt: {type: string, format: date-time}
+        amounts:
+          description: Planned. VND computed by the server from the current terms; the client never multiplies money.
+          x-implementation: planned
+          type: object
+          required: [total, buyerDeposit, sellerDeposit]
+          additionalProperties: false
+          properties:
+            total: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+            buyerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+            sellerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        createdAt: {type: string, format: date-time, x-implementation: planned}
+        updatedAt: {type: string, format: date-time, x-implementation: planned}
         replacesContractId:
           type: [string, 'null']
           format: uuid
@@ -1915,6 +2052,18 @@ components:
       required: [breachCaseId, contractId, milestoneId, requestedBy, allegedBreachingRole, breachReasonCode, severity, evidenceFileIds, finalBreachingRole, decisionSource, status, contestStatus, contestDeadline, computedResolution, reportedAt, resolvedAt]
       additionalProperties: false
       properties:
+        context:
+          description: Planned. What the Arbitrator needs to recognise the case. Reputation of both parties is read with getPublicReputationSummary.
+          x-implementation: planned
+          type: object
+          required: [productName, buyerOrgName, sellerOrgName, milestoneIndex, amountAtStake]
+          additionalProperties: false
+          properties:
+            productName: {type: [string, 'null']}
+            buyerOrgName: {type: [string, 'null']}
+            sellerOrgName: {type: [string, 'null']}
+            milestoneIndex: {type: [integer, 'null'], minimum: 1}
+            amountAtStake: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{2}$', description: Locked milestone amount; null for a contract-level case.}
         breachCaseId: {type: string, format: uuid}
         contractId: {type: string, format: uuid}
         milestoneId: {type: [string, 'null'], format: uuid}
@@ -2078,6 +2227,49 @@ components:
           properties:
             unsuccessful: {type: integer, minimum: 0, description: 'Facts with resolutionFavors = SELLER (seller won, or the buyer withdrew the flag by conceding).'}
             total: {type: integer, minimum: 0, description: 'All facts; unsuccessful <= total.'}
+        stats:
+          description: >-
+            Planned. Counts over the same insert-only facts as score, all time. distinctPartners counts different
+            counterparties of completed contracts and never names them. Never affects score or locks.
+          x-implementation: planned
+          type: object
+          required: [completedTotal, completedAsBuyer, completedAsSeller, completedLast12Months, lockCount, lastLockedAt, distinctPartners]
+          additionalProperties: false
+          properties:
+            completedTotal: {type: integer, minimum: 0}
+            completedAsBuyer: {type: integer, minimum: 0}
+            completedAsSeller: {type: integer, minimum: 0}
+            completedLast12Months: {type: integer, minimum: 0}
+            lockCount: {type: integer, minimum: 0}
+            lastLockedAt: {type: [string, 'null'], format: date-time}
+            distinctPartners: {type: integer, minimum: 0}
+        monthly:
+          description: Planned. The last 12 calendar months (ICT) oldest first, months without facts included as zeros.
+          x-implementation: planned
+          type: array
+          minItems: 12
+          maxItems: 12
+          items:
+            type: object
+            required: [month, completed, locks]
+            additionalProperties: false
+            properties:
+              month: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+              completed: {type: integer, minimum: 0}
+              locks: {type: integer, minimum: 0}
+        recentEvents:
+          description: Planned. The 5 newest facts, newest first. No contractId, counterparty, amount or score delta.
+          x-implementation: planned
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [type, occurredAt, role]
+            additionalProperties: false
+            properties:
+              type: {enum: [CONTRACT_COMPLETED, LOCKED, UNLOCKED_EARLY, FLAG_UNSUCCESSFUL]}
+              occurredAt: {type: string, format: date-time}
+              role: {enum: [BUYER, SELLER], description: The role this user had.}
         lockHistory:
           type: array
           description: Newest first. No contractId, remedyDecisionId, multipliers or override reasons.
@@ -2147,6 +2339,7 @@ components:
       required: [lockEntryId, userId, penalizedRole, lockedAt, lockedUntil, remedyDecisionId, pendingActionId]
       additionalProperties: false
       properties:
+        breachReasonCode: {oneOf: [{$ref: '#/components/schemas/BreachReasonCode'}, {type: 'null'}], x-implementation: planned, description: The fault behind the lock.}
         lockEntryId: {type: string, format: uuid}
         userId: {type: string, format: uuid}
         penalizedRole: {enum: [BUYER, SELLER]}
@@ -2315,6 +2508,238 @@ components:
       oneOf:
         - {$ref: '#/components/schemas/BreachReasonCode'}
         - {type: 'null'}
+    MyContractTasks:
+      type: object
+      required: [tasks, counts]
+      additionalProperties: false
+      properties:
+        tasks:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [type, contractId, milestoneId, productName, counterpartyOrgName, dueAt]
+            additionalProperties: false
+            properties:
+              type: {enum: [SIGN, CONFIRM_REPLACEMENT, CONFIRM_TERMINATION, WEIGH, RECEIVE, CONFIRM_OR_FLAG, RESPOND_TO_FLAG, CURE_FUNDING]}
+              contractId: {type: string, format: uuid}
+              milestoneId: {type: [string, 'null'], format: uuid}
+              productName: {type: [string, 'null']}
+              counterpartyOrgName: {type: [string, 'null']}
+              dueAt: {type: [string, 'null'], format: date-time}
+        counts:
+          type: object
+          required: [active, awaitingSignature, inDispute, completed]
+          additionalProperties: false
+          properties:
+            active: {type: integer, minimum: 0}
+            awaitingSignature: {type: integer, minimum: 0}
+            inDispute: {type: integer, minimum: 0}
+            completed: {type: integer, minimum: 0}
+    ContractEscrow:
+      type: object
+      required: [contractId, totals, deposits, milestones]
+      additionalProperties: false
+      properties:
+        contractId: {type: string, format: uuid}
+        totals:
+          type: object
+          required: [locked, released, refunded]
+          additionalProperties: false
+          properties:
+            locked: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+            released: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+            refunded: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        deposits:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            required: [role, amount, status]
+            additionalProperties: false
+            properties:
+              role: {enum: [BUYER, SELLER]}
+              amount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+              status: {$ref: '#/components/schemas/EscrowPositionStatus'}
+              failureReason: {type: [string, 'null'], description: OPERATOR only.}
+        milestones:
+          type: array
+          items:
+            type: object
+            required: [milestoneId, milestoneIndex, amount, status, lockedAt, settledAt]
+            additionalProperties: false
+            properties:
+              milestoneId: {type: string, format: uuid}
+              milestoneIndex: {type: integer, minimum: 1}
+              amount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+              status: {$ref: '#/components/schemas/EscrowPositionStatus'}
+              lockedAt: {type: [string, 'null'], format: date-time}
+              settledAt: {type: [string, 'null'], format: date-time}
+              failureReason: {type: [string, 'null'], description: OPERATOR only.}
+    EscrowPositionStatus: {enum: [NOT_REQUESTED, LOCK_PENDING, LOCKED, LOCK_FAILED, PAYOUT_PENDING, CLOSED], description: Display status mapped from escrow legs; CLOSED means nothing is locked any more.}
+    RegisterUserRequest:
+      type: object
+      required: [organizationName, email]
+      properties:
+        organizationName: {type: string, minLength: 1}
+        email: {type: string, format: email}
+        phone: {type: string}
+        address: {type: string}
+        taxCode: {type: string, x-implementation: planned, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Required for COMPANY and COOPERATIVE once implemented.}
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
+    MyProfileUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        phone: {type: string, minLength: 1, maxLength: 20}
+        address: {type: string, minLength: 1, maxLength: 500}
+    ContractTermsRevisionList:
+      type: array
+      items:
+        type: object
+        required: [revisedAt, revisedBy, changes]
+        additionalProperties: false
+        properties:
+          revisedAt: {type: string, format: date-time}
+          revisedBy: {enum: [BUYER, SELLER]}
+          changes:
+            type: array
+            items:
+              type: object
+              required: [field, from, to]
+              additionalProperties: false
+              properties:
+                field: {type: string, description: JSON Pointer into the terms.}
+                from: {type: [string, 'null']}
+                to: {type: [string, 'null']}
+    AccountRow:
+      type: object
+      required: [userId, organizationName, role, verificationStatus]
+      additionalProperties: false
+      properties:
+        userId: {type: string, format: uuid}
+        organizationName: {type: string}
+        role: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
+        verificationStatus: {enum: [PENDING, VERIFIED, REJECTED]}
+    AccountPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/AccountRow'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    FailedMoneyLegPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      additionalProperties: false
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            required: [kind, contractId, milestoneId, amount, failureReason, failedAttempts, nextAttemptAt, buyerOrgName, sellerOrgName]
+            additionalProperties: false
+            properties:
+              kind: {enum: [DEPOSIT_LOCK, REMEDY_LEG, SETTLEMENT_LEG]}
+              contractId: {type: string, format: uuid}
+              milestoneId: {type: [string, 'null'], format: uuid}
+              amount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+              failureReason: {type: [string, 'null']}
+              failedAttempts: {type: integer, minimum: 0}
+              nextAttemptAt: {type: [string, 'null'], format: date-time}
+              buyerOrgName: {type: [string, 'null']}
+              sellerOrgName: {type: [string, 'null']}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    KycQueuePage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      additionalProperties: false
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            required: [userId, organizationName, role, verificationStatus]
+            additionalProperties: false
+            properties:
+              userId: {type: string, format: uuid}
+              organizationName: {type: string}
+              role: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
+              verificationStatus: {enum: [PENDING, VERIFIED, REJECTED]}
+              submittedAt: {type: string, format: date-time, x-implementation: planned}
+              documentCount: {type: integer, minimum: 0, x-implementation: planned}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    KycProfile:
+      type: object
+      required: [userId, organizationName, role, email, phone, verificationStatus, authorizationExpiresAt, verifiedByActorId, verifiedAt, rejectionReason]
+      additionalProperties: false
+      properties:
+        duplicateOf:
+          description: Planned. Other profiles with the same phone or tax code; a warning for the Operator, never a block.
+          x-implementation: planned
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [userId, organizationName, match]
+            additionalProperties: false
+            properties:
+              userId: {type: string, format: uuid}
+              organizationName: {type: string}
+              match: {enum: [PHONE, TAX_CODE]}
+        decisionHistory:
+          description: Planned. Earlier KYC decisions, newest first.
+          x-implementation: planned
+          type: array
+          items:
+            type: object
+            required: [decision, decidedAt, reason]
+            additionalProperties: false
+            properties:
+              decision: {enum: [VERIFIED, REJECTED]}
+              decidedAt: {type: string, format: date-time}
+              reason: {type: [string, 'null']}
+        taxCode: {type: [string, 'null'], x-implementation: planned, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Vietnamese tax code.}
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
+        userId: {type: string, format: uuid}
+        organizationName: {type: string}
+        role: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
+        email: {type: string}
+        phone: {type: [string, 'null']}
+        verificationStatus: {enum: [PENDING, VERIFIED, REJECTED]}
+        authorizationExpiresAt: {type: [string, 'null'], format: date-time}
+        verifiedByActorId: {type: [string, 'null']}
+        verifiedAt: {type: [string, 'null'], format: date-time}
+        rejectionReason: {type: [string, 'null']}
+        address: {type: [string, 'null'], x-implementation: planned}
+        submittedAt: {type: string, format: date-time, x-implementation: planned}
+    MyProfile:
+      type: object
+      required: [userId, organizationName, role, email, emailVerified, phone, address, verificationStatus, authorizationExpiresAt]
+      additionalProperties: false
+      properties:
+        taxCode: {type: [string, 'null'], x-implementation: planned, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Vietnamese tax code.}
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
+        userId: {type: string, format: uuid}
+        organizationName: {type: string}
+        role: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
+        email: {type: string}
+        emailVerified: {type: boolean}
+        phone: {type: [string, 'null']}
+        address: {type: [string, 'null']}
+        verificationStatus: {enum: [PENDING, VERIFIED, REJECTED]}
+        authorizationExpiresAt: {type: [string, 'null'], format: date-time}
+        rejectionReason: {type: [string, 'null'], x-implementation: planned, description: Why the last review rejected the profile; shown with the resubmit action.}
     ContractPage:
       type: object
       required: [content, page, size, totalElements, totalPages]
@@ -2330,6 +2755,8 @@ components:
       required: [userId, organizationName, role, verificationStatus]
       additionalProperties: false
       properties:
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
+        memberSince: {type: string, format: date, x-implementation: planned, description: Day the profile was created (ICT).}
         userId: {type: string}
         organizationName: {type: string}
         role: {enum: [BUYER, SELLER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
@@ -2479,6 +2906,18 @@ components:
       additionalProperties: false
       description: D127 (#244). A force majeure claim (a FORCE_MAJEURE BreachCase) as the seller filed it and as it stands.
       properties:
+        context:
+          description: Planned. What the Arbitrator needs to recognise the case. Reputation of both parties is read with getPublicReputationSummary.
+          x-implementation: planned
+          type: object
+          required: [productName, buyerOrgName, sellerOrgName, milestoneIndex, amountAtStake]
+          additionalProperties: false
+          properties:
+            productName: {type: [string, 'null']}
+            buyerOrgName: {type: [string, 'null']}
+            sellerOrgName: {type: [string, 'null']}
+            milestoneIndex: {type: [integer, 'null'], minimum: 1}
+            amountAtStake: {type: [string, 'null'], pattern: '^[0-9]+\.[0-9]{2}$', description: Locked milestone amount; null for a contract-level case.}
         forceMajeureClaimId: {type: string, format: uuid}
         contractId: {type: string, format: uuid}
         milestoneId: {type: string, format: uuid}
