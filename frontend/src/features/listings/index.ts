@@ -1,3 +1,6 @@
+export { getListing, searchListings } from "./api/listings"
+export type { Listing, ListingPlot, MarketplaceListing } from "./api/listings"
+export { canReserveListing } from "./presentation"
 export { FilterPanel } from "./components/filter-panel"
 export type {
   FilterOption,
