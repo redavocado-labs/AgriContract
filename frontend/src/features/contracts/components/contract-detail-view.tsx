@@ -15,11 +15,14 @@ import { useContract } from "../hooks/use-contracts"
 import { getContractAvailableActions } from "../lib/available-actions"
 import type { Contract } from "../types/contract"
 import { activationMessage } from "../types/presentation"
+import { ActivationRecoveryPanel } from "./activation-recovery-panel"
 import { ContractBadge, ContractFailure, ContractLoading } from "./contract-state"
 import { ContractTerms } from "./contract-terms"
 import { NegotiationForm } from "./negotiation-form"
 import { RemedyDecisionDetails } from "./remedy-decision"
+import { ReplacementPanel } from "./replacement-panel"
 import { SigningPanel } from "./signing-panel"
+import { TerminationPanel } from "./termination-panel"
 import { WithdrawOffer } from "./withdraw-offer"
 
 export function ContractDetailView({
@@ -222,6 +225,9 @@ export function ContractDetailView({
           )}
 
           {renderMilestones(contract)}
+          <ActivationRecoveryPanel contract={contract} />
+          <TerminationPanel contract={contract} />
+          <ReplacementPanel contract={contract} />
           <ContractTerms contract={contract} />
 
           {contract.generation === "coffee" && actions.canSign ? (

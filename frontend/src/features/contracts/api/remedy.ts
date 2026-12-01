@@ -51,7 +51,7 @@ export const remedyDecisionSchema = z.object({
 })
 
 export const terminalDecisionSchema = z.object({
-  targetStatus: z.enum(["SETTLED", "TERMINATED"]),
+  targetStatus: z.enum(["SETTLED", "TERMINATED", "SUPERSEDED"]),
   moneyCleared: z.boolean(),
   remedyDecision: remedyDecisionSchema,
 })

@@ -1,4 +1,5 @@
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { Level2StatusCard } from "@/features/level2-inspection"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
@@ -11,11 +12,13 @@ import { retryMilestoneFunding, type MilestoneDetail } from "../api/milestones"
 import { displayKg } from "../lib/milestone-consent"
 import {
   canReadMilestoneCase,
+  fundingFailureReasonLabel,
   fundingLabel,
   issueTypeLabel,
   settlementPathLabel,
 } from "../lib/presentation"
 import { useMilestoneBreachCase, useMilestoneCommand } from "../hooks/use-milestone"
+import { contestTierBannerLabel } from "../lib/contest"
 import { MilestoneDeltas } from "./delta-rows"
 import { EvidenceGallery, Panel, ServerDeadline } from "./milestone-parts"
 
@@ -78,13 +81,17 @@ export function FundingPanel({
   operator: boolean
 }) {
   const m = detail.milestone
+  const cure = m.fundingCure ?? null
+  const failureReason = m.fundingFailureReason ?? null
   const toast = useToast()
   const command = useMilestoneCommand(detail, "funding")
   const failed = m.fundingStatus === "FUNDING_FAILED"
+  const hasFailureContext =
+    failed || (m.fundingStatus === "FUNDING_PENDING" && (!!failureReason || !!cure))
   return (
     <Panel
       title="Chờ khoá tiền đợt"
-      description="Bên bán chưa phải giao hàng cho tới khi tiền của đợt này được khoá."
+      description="Bên bán không bị tính trễ hạn giao khi tiền đợt chưa khoá xong; hạn giao tự động lùi trong hạn giao cuối."
     >
       <KeyValueList
         items={[
@@ -104,16 +111,44 @@ export function FundingPanel({
               "Chốt khi yêu cầu khoá"
             ),
           },
+          ...(hasFailureContext && failureReason
+            ? [
+                {
+                  label: "Lý do khoá thất bại",
+                  value: fundingFailureReasonLabel(failureReason),
+                },
+              ]
+            : []),
         ]}
       />
-      {failed && (
+      {hasFailureContext && cure?.status === "RUNNING" && cure.deadline && (
+        <ServerDeadline
+          label="Hạn bên mua khắc phục nộp tiền"
+          closesAt={cure.deadline}
+        />
+      )}
+      {hasFailureContext &&
+        (cure?.status === "PAUSED" ||
+          (failed && !cure && failureReason !== "INSUFFICIENT_BALANCE")) && (
+          <Banner variant="info">
+            Đang lỗi ngân hàng hoặc hệ thống — đồng hồ khắc phục tạm dừng, không tính vào hạn của bên mua.
+          </Banner>
+        )}
+      {hasFailureContext && cure?.status === "BREACH_DECIDED" && (
         <Banner variant="danger">
-          Khoá tiền đợt chưa thành công sau các lần thử tự động. Hạn giao của
-          bên bán tạm dừng cho tới khi khoá được.
+          Đã quá hạn khắc phục: hệ thống tự động kết luận bên mua vi phạm nghĩa vụ nạp tiền (uy tín bên mua bị ảnh hưởng). Bên bán có quyền chấm dứt hợp đồng hoặc chờ thêm; nhân viên vận hành vẫn có thể thử khoá lại tiền đợt.
+        </Banner>
+      )}
+      {failed && cure?.status !== "BREACH_DECIDED" && (
+        <Banner variant="danger">
+          Khoá tiền đợt chưa thành công sau các lần thử tự động. Nếu quá hạn khắc phục mà tiền đợt vẫn chưa khoá được, hệ thống tự động quy lỗi bên mua (không nạp tiền đúng hạn) và bên bán có quyền chấm dứt hợp đồng.
         </Banner>
       )}
       {failed && operator && (
         <div className="space-y-3">
+          <p className="text-xs text-text-secondary">
+            Thử khoá lại gửi yêu cầu tới ngân hàng và giữ nguyên thời hạn khắc phục còn lại nếu bên mua vẫn thiếu tiền (D117).
+          </p>
           {command.error && (
             <Banner role="alert" variant="danger">
               {command.error}
@@ -154,23 +189,28 @@ const steps = [
 
 export function InspectionPendingPanel({
   detail,
+  level2InspectorOrg,
 }: {
   detail: MilestoneDetail
+  level2InspectorOrg?: string | null
 }) {
   const flag = detail.flag
   const breach = useMilestoneBreachCase(detail)
   const canRead = useAuthStore((state) => canReadMilestoneCase(state.roles))
   const resolved = breach.data?.status === "RESOLVED"
   const reinspection = resolved && breach.data?.contestStatus === "CONTESTED"
+  const isLevel2 = reinspection && breach.data?.contestTier === "LEVEL_2"
   const decided = resolved && !reinspection
   const reported = !!breach.data?.computedResolution && !reinspection
   const title = decided
     ? "Đã có quyết định"
-    : reinspection
-      ? "Chờ giám định lại"
-      : reported
-        ? "Chờ trọng tài duyệt"
-        : "Đang giám định độc lập"
+    : isLevel2
+      ? contestTierBannerLabel("LEVEL_2", level2InspectorOrg)
+      : reinspection
+        ? "Đang giám định lại cấp 1.5"
+        : reported
+          ? "Chờ trọng tài duyệt"
+          : "Đang giám định độc lập"
   return (
     <Panel
       title={title}
@@ -183,17 +223,26 @@ export function InspectionPendingPanel({
       <Banner variant="info">
         {decided
           ? "Xem quyết định và hạn phản đối trong hồ sơ tranh chấp bên dưới."
-          : reinspection
-            ? "Đã ghi nhận phản đối. Đợt đang chờ kết quả giám định lần hai."
-            : "Tiền đợt vẫn được giữ. Trọng tài duyệt kết quả hệ thống tính từ báo cáo giám định Level 1.5."}
+          : isLevel2
+            ? "Đã ghi nhận phản đối và gửi yêu cầu giám định cấp 2. Theo dõi tiến độ xử lý hồ sơ bên dưới."
+            : reinspection
+              ? "Đã ghi nhận phản đối. Đợt đang chờ kết quả giám định lại cấp 1.5."
+              : "Tiền đợt vẫn được giữ. Trọng tài duyệt kết quả hệ thống tính từ báo cáo giám định Level 1.5."}
       </Banner>
+      {isLevel2 && canRead && (
+        <Level2StatusCard
+          contractId={detail.contractId}
+          milestoneId={detail.milestone.milestoneId}
+          fallbackOrg={level2InspectorOrg}
+          showPartyNote
+        />
+      )}
       {canRead &&
         !decided &&
         (breach.isLoading ? (
           <Skeleton className="h-40" />
         ) : (
-          <Stepper
-            orientation="vertical"
+          <Stepper orientation="vertical"
             steps={steps}
             currentStep={reported ? 3 : 2}
             currentBadgeLabel="Đang xử lý"

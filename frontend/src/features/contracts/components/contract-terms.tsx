@@ -50,6 +50,7 @@ const labels: Record<string, string> = {
   sellerPenaltyRate: "Tỷ lệ phạt bên bán",
   forceMajeureReportWindowDays: "Hạn báo bất khả kháng (ngày)",
   buyerConfirmWindowDays: "Hạn xác nhận (ngày làm việc)",
+  fundingLeadBusinessDays: "Số ngày làm việc khoá tiền trước hạn giao",
   buyerDepositRate: "Tỷ lệ cọc bên mua",
   sellerDepositRate: "Tỷ lệ cọc bên bán",
   disputeFloorReleaseRate: "Tỷ lệ giải ngân sàn",

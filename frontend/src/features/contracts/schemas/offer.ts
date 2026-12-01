@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { Fields } from "../types/contract"
+import type { Contract, Fields } from "../types/contract"
 
 const price = z
   .string()
@@ -55,6 +55,11 @@ export const offerSchema = z
       "NONE_UNLESS_DISPUTED",
       "MANDATORY_BEFORE_SETTLEMENT",
     ]),
+    level2InspectorOrg: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((value) => value?.trim() || null),
   })
   .refine(
     (v) =>
@@ -138,7 +143,7 @@ export function offerTerms(v: OfferOutput): Fields {
     buyerDepositRate: rate(v.buyerDepositRate),
     disputeFloorReleaseRate: 0.5,
     sellerDepositRate: rate(v.sellerDepositRate),
-    level2InspectorOrg: null,
+    level2InspectorOrg: v.level2InspectorOrg ?? null,
     legalProfile: {
       governingLaw: "VN_COMMERCIAL_LAW",
       contractType: "COFFEE_SALE",
@@ -186,5 +191,103 @@ export function offerDefaults(listing: {
     buyerConfirmWindowDays: 3,
     fundingLeadBusinessDays: 7,
     inspectionRequirement: "NONE_UNLESS_DISPUTED",
+    level2InspectorOrg: "",
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function formatPrice2(value: unknown, fallback: string): string {
+  if (typeof value === "string" && /^\d+(\.\d{1,2})?$/.test(value)) {
+    const n = Number(value)
+    if (Number.isFinite(n)) return n.toFixed(2)
+  }
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+    return value.toFixed(2)
+  }
+  return fallback
+}
+
+function asPercent(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Number((value * 100).toFixed(2))
+    : fallback
+}
+
+function asNum(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback
+}
+
+/** Pre-fill the replacement offer form from the active contract's terms & milestones. */
+export function offerDefaultsFromContract(contract: Contract): OfferValues {
+  const terms = contract.terms
+  const agreedPrice = formatPrice2(terms.agreedPrice, "95000.00")
+  const asking = Number(agreedPrice)
+  const priceBand = asRecord(terms.priceBand)
+  const band = (factor: number) => Math.round(asking * factor).toFixed(2)
+  const qualityTerms = asRecord(terms.qualityTerms)
+  const committedSpec = asRecord(qualityTerms?.committedSpec)
+  const inspectionTerms = asRecord(terms.inspectionTerms)
+  const schedule = Array.isArray(terms.milestoneSchedule)
+    ? terms.milestoneSchedule
+        .map(asRecord)
+        .filter((item): item is Record<string, unknown> => item !== null)
+    : []
+  const fallbackMilestones = [...contract.milestones]
+    .sort((a, b) => a.milestoneIndex - b.milestoneIndex)
+    .map((m) => ({
+      committedQuantity: m.committedQuantity,
+      expectedDeliveryDate: m.expectedDeliveryDate,
+      graceDays: m.graceDays,
+    }))
+  const milestones =
+    schedule.length > 0
+      ? schedule.map((m, idx) => {
+          const fb = fallbackMilestones[idx]
+          return {
+            committedQuantity: asNum(
+              m.committedQuantity,
+              fb?.committedQuantity ?? 1000
+            ),
+            expectedDeliveryDate:
+              typeof m.expectedDeliveryDate === "string"
+                ? m.expectedDeliveryDate
+                : (fb?.expectedDeliveryDate ?? ""),
+            graceDays: asNum(m.graceDays, fb?.graceDays ?? 2),
+          }
+        })
+      : fallbackMilestones.length > 0
+        ? fallbackMilestones
+        : [{ committedQuantity: 1000, expectedDeliveryDate: "", graceDays: 2 }]
+
+  return {
+    agreedPrice,
+    minimumUnitPrice: formatPrice2(priceBand?.minimumUnitPrice, band(0.9)),
+    maximumUnitPrice: formatPrice2(priceBand?.maximumUnitPrice, band(1.1)),
+    milestones,
+    coffeeType: committedSpec?.type === "ARABICA" ? "ARABICA" : "ROBUSTA",
+    moisturePercent: asNum(committedSpec?.moisturePercent, 12.5),
+    foreignMatterPercent: asNum(committedSpec?.foreignMatterPercent, 0.5),
+    blackBrokenBeansPercent: asNum(committedSpec?.blackBrokenBeansPercent, 5),
+    toleranceRate: asPercent(terms.toleranceRate, 5),
+    shortfallPenaltyThreshold: asPercent(terms.shortfallPenaltyThreshold, 5),
+    buyerPenaltyRate: asPercent(terms.buyerPenaltyRate, 8),
+    sellerPenaltyRate: asPercent(terms.sellerPenaltyRate, 6),
+    buyerDepositRate: asPercent(terms.buyerDepositRate, 5),
+    sellerDepositRate: asPercent(terms.sellerDepositRate, 3),
+    buyerConfirmWindowDays: asNum(terms.buyerConfirmWindowDays, 3),
+    fundingLeadBusinessDays: asNum(terms.fundingLeadBusinessDays, 7),
+    inspectionRequirement:
+      inspectionTerms?.requirement === "MANDATORY_BEFORE_SETTLEMENT"
+        ? "MANDATORY_BEFORE_SETTLEMENT"
+        : "NONE_UNLESS_DISPUTED",
+    level2InspectorOrg:
+      typeof terms.level2InspectorOrg === "string"
+        ? terms.level2InspectorOrg
+        : "",
   }
 }
