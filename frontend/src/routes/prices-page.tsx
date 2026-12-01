@@ -1,12 +1,15 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "react-router-dom"
 
 import {
   getPriceItems,
   getPriceQuote,
 } from "@/features/listings/api/public-catalog"
 import { parseApiError } from "@/shared/api/errors"
-import { PublicShell } from "@/shared/layout"
+import { PublicShell, TwoColumn } from "@/shared/layout"
+import { cn } from "@/shared/lib/utils"
+import { buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
@@ -36,15 +39,19 @@ const date = new Intl.DateTimeFormat("vi-VN", {
 export function PricesPage() {
   const [province, setProvince] = useState("dak-lak")
   const [selectedItem, setSelectedItem] = useState("")
+
   const items = useQuery({
     queryKey: ["price-items", province],
     queryFn: ({ signal }) => getPriceItems(province, signal),
     retry: false,
   })
+  const sortedItems = items.data
+    ? [...items.data].sort((a, b) => a.itemName.localeCompare(b.itemName, "vi"))
+    : []
   const activeItem =
-    items.data?.find((item) => item.itemSlug === selectedItem) ??
-    items.data?.[0]
+    sortedItems.find((item) => item.itemSlug === selectedItem) ?? sortedItems[0]
   const itemSlug = activeItem?.itemSlug ?? ""
+
   const quote = useQuery({
     queryKey: ["price-quote", province, itemSlug],
     queryFn: ({ signal }) => getPriceQuote(province, itemSlug, signal),
@@ -55,54 +62,82 @@ export function PricesPage() {
   const missingQuote =
     failure?.status === 404 && failure.code === "PRICE_NOT_FOUND"
 
+  function chooseProvince(nextProvince: string) {
+    setProvince(nextProvince)
+    setSelectedItem("")
+  }
+
   return (
     <PublicShell header={<PublicHeader />}>
       <title>Bảng giá tham khảo — AgriContract</title>
 
       <PageHeader
+        badges={[<StatusBadge key="1" variant="neutral">Dữ liệu thị trường</StatusBadge>]}
         title="Bảng giá tham khảo"
-        subtitle="Giá tham khảo cho cà phê. Giá giao dịch do hai bên thỏa thuận trong hợp đồng."
+        subtitle="Giá cà phê tham khảo trực tiếp từ hệ thống theo từng tỉnh. Giá giao dịch thực tế do hai bên thoả thuận trong hợp đồng."
       />
 
-      <div className="flex flex-wrap gap-4 rounded-lg border border-border bg-surface p-5">
-        <label className="flex flex-wrap items-center gap-2 text-body-sm font-semibold text-text-primary">
-          <span>Tỉnh</span>
-          <select
-            className="h-11 rounded-md border border-border-strong bg-surface px-3 text-body text-text-primary"
-            value={province}
-            onChange={(event) => {
-              setProvince(event.target.value)
-              setSelectedItem("")
-            }}
-          >
-            {PROVINCES.map(({ slug, label }) => (
-              <option key={slug} value={slug}>
+      {/* QUICK PROVINCE TABS + STRUCTURED SELECTORS */}
+      <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          {PROVINCES.map(({ slug, label }) => {
+            const active = slug === province
+            return (
+              <button
+                key={slug}
+                type="button"
+                onClick={() => chooseProvince(slug)}
+                className={cn(
+                  "min-h-11 shrink-0 rounded-full px-4 text-meta font-semibold whitespace-nowrap transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-surface-muted text-text-secondary hover:text-text-primary"
+                )}
+              >
                 {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {items.isSuccess && items.data.length > 0 ? (
-          <label className="flex flex-wrap items-center gap-2 text-body-sm font-semibold text-text-primary">
-            <span>Mặt hàng</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 border-t border-border-soft pt-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5 text-body-sm font-semibold text-text-primary">
+            <span>Tỉnh</span>
             <select
-              className="h-11 max-w-full rounded-md border border-border-strong bg-surface px-3 text-body text-text-primary"
-              value={itemSlug}
-              onChange={(event) => setSelectedItem(event.target.value)}
+              className="h-11 rounded-md border border-border-strong bg-surface px-3 text-body text-text-primary"
+              value={province}
+              onChange={(event) => chooseProvince(event.target.value)}
             >
-              {items.data.map((item) => (
-                <option key={item.itemSlug} value={item.itemSlug}>
-                  {item.itemName}
+              {PROVINCES.map(({ slug, label }) => (
+                <option key={slug} value={slug}>
+                  {label}
                 </option>
               ))}
             </select>
           </label>
-        ) : null}
-      </div>
+
+          {items.isSuccess && sortedItems.length > 0 ? (
+            <label className="flex flex-col gap-1.5 text-body-sm font-semibold text-text-primary">
+              <span>Mặt hàng</span>
+              <select
+                className="h-11 rounded-md border border-border-strong bg-surface px-3 text-body text-text-primary"
+                value={itemSlug}
+                onChange={(event) => setSelectedItem(event.target.value)}
+              >
+                {sortedItems.map((item) => (
+                  <option key={item.itemSlug} value={item.itemSlug}>
+                    {item.itemName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      </section>
 
       {items.isPending ? (
         <div role="status" aria-label="Đang tải mặt hàng của tỉnh">
-          <Skeleton className="h-32" />
+          <Skeleton className="h-36" />
         </div>
       ) : null}
 
@@ -145,48 +180,73 @@ export function PricesPage() {
       ) : null}
 
       {items.isSuccess && quote.isSuccess ? (
-        <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
-          <h2 className="text-h2 font-bold text-text-primary">
-            {`${quote.data.itemName} · ${quote.data.province}`}
-          </h2>
-          <div className="flex flex-wrap items-center gap-3">
-            <MoneyDisplay
-              amount={quote.data.price}
-              unit="₫/kg"
-              emphasis="large"
+        <TwoColumn
+          aside={
+            <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
+              <h2 className="text-h2 font-bold text-text-primary">
+                Đối chiếu nguồn hàng
+              </h2>
+              <p className="text-meta text-text-secondary">
+                Xem các tin bán cà phê đang mở trên sàn để so sánh giá chào bán và vùng trồng.
+              </p>
+              <Link
+                to="/listings"
+                className={buttonVariants({ size: "lg", fullWidth: true })}
+              >
+                <span>Xem sàn nguồn hàng</span>
+              </Link>
+            </section>
+          }
+        >
+          <section className="space-y-5 rounded-lg border border-border bg-surface p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-h2 font-bold text-text-primary">
+                {`${quote.data.itemName} · ${quote.data.province}`}
+              </h2>
+              {quote.data.stale ? (
+                <StatusBadge variant="warning">Giá này đã cũ</StatusBadge>
+              ) : (
+                <StatusBadge variant="success">Đang cập nhật</StatusBadge>
+              )}
+            </div>
+
+            <div className="text-money-lg font-bold text-text-primary whitespace-nowrap tabular-nums">
+              <MoneyDisplay
+                amount={quote.data.price}
+                unit="₫/kg"
+                emphasis="large"
+              />
+            </div>
+
+            <KeyValueList
+              items={[
+                {
+                  label: "Nguồn",
+                  value:
+                    quote.data.source === "VNSAT_SCRAPE"
+                      ? "VNSAT"
+                      : quote.data.referenceSource || "Điều phối viên nhập",
+                },
+                {
+                  label: "Ngày ghi nhận giá",
+                  value: (
+                    <time dateTime={quote.data.capturedAt}>
+                      {date.format(new Date(quote.data.capturedAt))}
+                    </time>
+                  ),
+                },
+                {
+                  label: "Hệ thống cập nhật",
+                  value: (
+                    <time dateTime={quote.data.ingestedAt}>
+                      {dateTime.format(new Date(quote.data.ingestedAt))}
+                    </time>
+                  ),
+                },
+              ]}
             />
-            {quote.data.stale ? (
-              <StatusBadge variant="warning">Giá này đã cũ</StatusBadge>
-            ) : null}
-          </div>
-          <KeyValueList
-            items={[
-              {
-                label: "Nguồn",
-                value:
-                  quote.data.source === "VNSAT_SCRAPE"
-                    ? "VNSAT"
-                    : quote.data.referenceSource || "Điều phối viên nhập",
-              },
-              {
-                label: "Ngày ghi nhận giá",
-                value: (
-                  <time dateTime={quote.data.capturedAt}>
-                    {date.format(new Date(quote.data.capturedAt))}
-                  </time>
-                ),
-              },
-              {
-                label: "Hệ thống cập nhật",
-                value: (
-                  <time dateTime={quote.data.ingestedAt}>
-                    {dateTime.format(new Date(quote.data.ingestedAt))}
-                  </time>
-                ),
-              },
-            ]}
-          />
-        </section>
+          </section>
+        </TwoColumn>
       ) : null}
     </PublicShell>
   )
