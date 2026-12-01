@@ -9,6 +9,8 @@ interface TwoColumnProps {
   asideWidth?: 340 | 384
   /** Place the side column above the main column below lg. */
   asideFirstOnMobile?: boolean
+  /** Keep the side column pinned while scrolling on desktop. */
+  stickyAside?: boolean
   className?: string
 }
 
@@ -17,6 +19,7 @@ function TwoColumn({
   aside,
   asideWidth = 340,
   asideFirstOnMobile = false,
+  stickyAside = false,
   className,
 }: TwoColumnProps) {
   return (
@@ -34,7 +37,8 @@ function TwoColumn({
       <aside
         className={cn(
           "min-w-0 space-y-6",
-          asideFirstOnMobile && "order-first lg:order-none"
+          asideFirstOnMobile && "order-first lg:order-none",
+          stickyAside && "lg:sticky lg:top-20"
         )}
       >
         {aside}
