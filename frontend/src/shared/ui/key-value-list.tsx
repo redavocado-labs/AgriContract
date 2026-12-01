@@ -26,9 +26,16 @@ interface KeyValueItem {
 
 interface KeyValueListProps extends Omit<ComponentProps<"div">, "children"> {
   items: KeyValueItem[]
+  /** Use "stacked" when values are multi-word prose sentences so labels never collide. */
+  layout?: "inline" | "stacked"
 }
 
-function KeyValueList({ items, className, ...props }: KeyValueListProps) {
+function KeyValueList({
+  items,
+  layout = "inline",
+  className,
+  ...props
+}: KeyValueListProps) {
   return (
     <div
       data-slot="key-value-list"
@@ -39,26 +46,36 @@ function KeyValueList({ items, className, ...props }: KeyValueListProps) {
       {...props}
     >
       {items.map((item, index) => {
+        const isStacked = layout === "stacked"
         const stack = item.stackOnNarrow ?? true
         return (
           <div
             key={item.key ?? item.label}
             className={cn(
               "grid gap-x-4 gap-y-1 py-3 text-meta",
-              stack
-                ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline"
-                : "grid-cols-[minmax(0,1fr)_auto] items-baseline",
+              isStacked
+                ? "grid-cols-1"
+                : stack
+                  ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline"
+                  : "grid-cols-[minmax(0,1fr)_auto] items-baseline",
               index < items.length - 1 && "border-b border-border-soft"
             )}
           >
-            <span className="min-w-0 text-text-secondary">{item.label}</span>
+            <span
+              className={cn(
+                "min-w-0 text-text-secondary",
+                isStacked && "text-caption font-medium"
+              )}
+            >
+              {item.label}
+            </span>
             <span
               className={cn(
                 "min-w-0 tabular-nums",
-                item.wrapValue
+                isStacked || item.wrapValue
                   ? "break-words"
                   : "whitespace-nowrap",
-                stack ? "sm:text-right" : "text-right",
+                !isStacked && (stack ? "sm:text-right" : "text-right"),
                 toneClass[item.tone ?? "default"]
               )}
             >
