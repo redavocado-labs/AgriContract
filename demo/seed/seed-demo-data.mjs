@@ -456,11 +456,11 @@ async function main() {
     cropYear: 2026, harvestSeason: '2026/27', certifications: ['4C'],
   });
   const robustaXo = await product('seller1', {
-    name: 'Cà phê nhân Robusta xô – Ea Tu', imageUrls: [IMAGES + '/robusta-xo.jpg'],
+    name: 'Cà phê nhân Robusta xô – Ea Tu', imageUrls: [IMAGES + '/robusta-xo.jpg', IMAGES + '/robusta-hat-sau-phoi.jpg', IMAGES + '/vuon-robusta-xen-canh.jpg'],
     cropYear: 2026, harvestSeason: '2026/27', certifications: [],
   });
   const robusta18 = await product('seller2', {
-    name: "Cà phê nhân Robusta sàng 18 – Cư M'gar", imageUrls: [IMAGES + '/robusta-sang-18.jpg'],
+    name: "Cà phê nhân Robusta sàng 18 – Cư M'gar", imageUrls: [IMAGES + '/robusta-sang-18.jpg', IMAGES + '/robusta-chum-qua.jpg', IMAGES + '/robusta-cay-trong-vuon.jpg'],
     cropYear: 2026, harvestSeason: '2026/27', certifications: ['VietGAP'],
   });
 
@@ -500,7 +500,7 @@ async function main() {
     price: '95500.00', band: ['92000.00', '99000.00'], batches: [[2000, soon]],
   }));
   await deliverClean('seller1', settled, await fundedMilestone(settled, 1), 2000,
-    '3-giao-hang-sach/seller-phieu-can-1000kg.jpg', '3-giao-hang-sach/buyer-phieu-can-1000kg.jpg');
+    '3-giao-hang-sach/seller-phieu-can-2000kg.jpg', '3-giao-hang-sach/buyer-phieu-can-2000kg.jpg');
   await poll(() => api(tokens.buyer1, 'GET', '/api/v1/contracts/' + settled),
     ({ data }) => data.status === 'SETTLED', 'contract settlement', 90);
   log('SETTLED', settled);

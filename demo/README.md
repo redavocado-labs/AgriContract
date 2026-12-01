@@ -15,7 +15,15 @@ Dữ liệu seed:
 - **SQL**, file `backend/scripts/seed/01-product-db.sql` và `02-user-db.sql`: chỉ hồ sơ 7 tài khoản và 1 ngành Cà phê. CI `e2e.yml` cũng dùng 2 file này, nên giữ ở `backend`.
 - **API**, file `demo/seed/seed-demo-data.mjs`: mọi thứ còn lại, đi đúng luồng thật để các service khớp nhau (kiểm tra rừng, ký OTP, khoá tiền, ledger, quét virus file).
 
-Mọi file trong `demo/files/` có watermark "DỮ LIỆU DEMO"; người, công ty và số giấy tờ đều bịa.
+Giấy tờ mang dấu dữ liệu demo, dùng tên và số hiệu giả định. [Nguồn ảnh thực địa và sự cố](assets/CREDITS.md) ghi tác giả, địa điểm gốc và giấy phép.
+
+| Khi trình diễn | Chọn file trong `demo/files/` |
+|---|---|
+| Cân giao nhận | Thư mục `3-giao-hang-sach/` có cặp phiếu 2.000 kg cho HĐ #1 và 1.000 kg cho HĐ #2. Biên bản nhập kho đối chiếu với cặp 1.000 kg. |
+| Tranh chấp số lượng | HĐ #6 dùng bộ Cư M’gar ngay trong `4-tranh-chap/`. HĐ #2 dùng phiếu và báo cáo Ea Tu trong thư mục con `ea-tu/`. Bên mua có thể bổ sung biên bản kiểm đếm và ảnh bao. |
+| Giám định cấp 2 | OPERATOR chọn `4-tranh-chap/level-2-ket-qua-do-lai.pdf` khi nhập thủ công kết quả của một yêu cầu cấp 2 đang mở. |
+| Bất khả kháng | Bảng kê tồn kho ghi 1.000 kg còn có thể giao trong đợt cam kết 3.000 kg của HĐ #7. |
+| Kiểm tra ảnh thực địa | Trên lô HIGH_RISK, hai JPEG trong `6-tep-bi-tu-choi/` minh hoạ lỗi thiếu GPS và vị trí ngoài lô. |
 
 ## Dữ liệu có sẵn sau khi seed
 
@@ -57,6 +65,8 @@ Xếp cửa sổ: trái = BUYER, phải = SELLER, tab dưới = OPERATOR / INSPE
 
 > Nói khi mở: **ADMIN không làm thay OPERATOR/ARBITRATOR** (không fallback role). Thử mở `/disputes` bằng admin1 → bị chặn.
 
+Hai nhánh đã có mẫu cho API đang được đánh dấu `planned`: hồ sơ pháp lý thửa 112 nằm trong `2-lo-dat/ho-so-phap-ly/`; ba đơn thu hồi, phủ nhận hoặc tạm đình chỉ nằm trong `1-dang-ky-tai-khoan/seller-moi/`, dùng kèm CCCD giám đốc. Mỗi đơn là một kịch bản độc lập.
+
 ## Cảnh 1 — BF-02 Lô đất + niêm yết (SELLER, OPERATOR) ~4'
 
 1. **seller1** `/seller/plots`: tạo lô bằng ghim tay hoặc KML.
@@ -89,8 +99,8 @@ Trên hợp đồng #2, đợt 2 (đã khoá tiền). File: `demo/files/3-giao-h
 
 ## Cảnh 4 — Tranh chấp → giám định → phán xử (BUYER, SELLER, INSPECTOR, ARBITRATOR) ~7'
 
-Live: hợp đồng #2 đợt 2 (file `demo/files/4-tranh-chap/`). Không kịp thì mở luôn hợp đồng #6 (đã có biên bản, nhảy tới bước 4).
-1. **seller1** khai cân, **buyer1** khai nhận ít hơn → **buyer1** gắn cờ `QUANTITY` (hoặc `QUALITY`) → `AWAITING_SELLER_RESPONSE`.
+Live: hợp đồng #2 đợt 2 (phiếu cân và biên bản giám định trong `demo/files/4-tranh-chap/ea-tu/`). Nếu đã tất toán đợt 2 ở cảnh 3, mở hợp đồng #6 đã có biên bản và bắt đầu ở bước 4.
+1. **seller1** khai cân, **buyer1** khai nhận 920 kg và gắn cờ `QUANTITY`. Nếu chọn nhánh `QUALITY`, hai bên dùng cặp phiếu 1.000 kg của cảnh 3, khai nhận đủ và gắn cờ chất lượng. Khi giám định nhánh này, dùng `ea-tu/inspector-giam-dinh-do-am.pdf`: đo được và chấp nhận 1.000 kg, độ ẩm 13,7 %, tạp chất 0,5 %, hạt đen vỡ 3,0 %.
 2. **seller1** phản đối → `CONTESTED` → hệ thống yêu cầu giám định Level 1.5.
 3. **inspector1** `/inspections`: danh sách **Phân công của bạn** (mới, #749) → **Chọn** → tải biên bản (PDF/JPG) → nhập kết quả (khối lượng chấp nhận, độ ẩm, tạp chất, đen vỡ) → ký nộp (yêu cầu đăng nhập lại gần đây).
 4. **arbitrator1** `/disputes` → mở case → thấy `computedResolution` tính sẵn từ biên bản → **chỉ duyệt**, không sửa số.
