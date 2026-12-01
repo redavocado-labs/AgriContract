@@ -31,7 +31,7 @@ function AppTopBar({
     <header
       data-slot="app-top-bar"
       className={cn(
-        "flex min-h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2 sm:px-6",
+        "@container flex min-h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2 @2xl:px-6",
         className
       )}
     >
@@ -43,7 +43,7 @@ function AppTopBar({
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
             onClick={onMenuClick}
-            className="lg:hidden"
+            className="@5xl:hidden"
           >
             <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>

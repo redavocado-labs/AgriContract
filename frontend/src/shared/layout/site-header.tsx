@@ -34,11 +34,11 @@ function SiteHeader({
     <header
       data-slot="site-header"
       className={cn(
-        "sticky top-0 z-20 border-b border-border bg-surface",
+        "@container sticky top-0 z-20 border-b border-border bg-surface",
         className
       )}
     >
-      <div className="mx-auto flex min-h-16 w-full max-w-(--container-public) items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex min-h-16 w-full max-w-(--container-public) items-center justify-between gap-4 px-4 @sm:px-6">
         <div className="flex items-center gap-6">
           <Link
             to="/"
@@ -50,7 +50,7 @@ function SiteHeader({
 
           <nav
             aria-label="Điều hướng chính"
-            className="hidden items-center gap-6 text-meta text-text-secondary md:flex"
+            className="hidden items-center gap-6 text-meta text-text-secondary @3xl:flex"
           >
             {links.map((link) => {
               const isActive =
@@ -80,7 +80,7 @@ function SiteHeader({
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
             onClick={() => setMenuOpen((open) => !open)}
-            className="md:hidden"
+            className="@3xl:hidden"
           >
             <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
@@ -91,7 +91,7 @@ function SiteHeader({
       {menuOpen ? (
         <nav
           aria-label="Điều hướng di động"
-          className="border-t border-border-soft bg-surface px-4 py-3 md:hidden"
+          className="border-t border-border-soft bg-surface px-4 py-3 @3xl:hidden"
         >
           <div className="flex flex-col gap-1">
             {links.map((link) => {
