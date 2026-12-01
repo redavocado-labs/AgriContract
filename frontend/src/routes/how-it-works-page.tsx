@@ -180,11 +180,12 @@ export function HowItWorksPage() {
         <TwoColumn
           aside={
             <KeyValueList
+              layout="stacked"
               items={[
-                { label: "Đầu vào", value: current.input, wrapValue: true },
-                { label: "Hệ thống kiểm tra", value: current.systemCheck, wrapValue: true },
-                { label: "Bằng chứng", value: current.evidence, tone: "primary", wrapValue: true },
-                { label: "Kết quả", value: current.outcome, tone: "ok", wrapValue: true },
+                { label: "Đầu vào", value: current.input },
+                { label: "Hệ thống kiểm tra", value: current.systemCheck },
+                { label: "Bằng chứng", value: current.evidence, tone: "primary" },
+                { label: "Kết quả", value: current.outcome, tone: "ok" },
               ]}
             />
           }
@@ -218,15 +219,20 @@ export function HowItWorksPage() {
               >
                 <span>← Bước trước</span>
               </Button>
-              <Button
-                type="button"
-                disabled={activeIndex === STEPS.length - 1}
-                onClick={() =>
-                  setActiveIndex((i) => Math.min(STEPS.length - 1, i + 1))
-                }
-              >
-                <span>Bước tiếp theo →</span>
-              </Button>
+              {activeIndex === STEPS.length - 1 ? (
+                <Link to="/marketplace" className={buttonVariants()}>
+                  <span>Hoàn thành</span>
+                </Link>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={() =>
+                    setActiveIndex((i) => Math.min(STEPS.length - 1, i + 1))
+                  }
+                >
+                  <span>Bước tiếp theo →</span>
+                </Button>
+              )}
             </div>
           </div>
         </TwoColumn>
@@ -298,7 +304,7 @@ export function HowItWorksPage() {
                 <h3 className="text-h3 font-bold text-text-primary">{group.role}</h3>
                 <StatusBadge variant={group.tone}>{group.badge}</StatusBadge>
               </div>
-              <KeyValueList items={group.items} />
+              <KeyValueList layout="stacked" items={group.items} />
             </div>
           ))}
         </div>
