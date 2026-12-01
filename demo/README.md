@@ -34,6 +34,8 @@ Giấy tờ mang dấu dữ liệu demo, dùng tên và số hiệu giả địn
 | `seller2` | Hộ kinh doanh Cà phê Cư M'gar (Nguyễn Văn Thành) |
 | `inspector1` | Công ty CP Giám định Cà phê và Hàng hóa Đắk Lắk |
 | `operator1`, `arbitrator1`, `admin1` | Ban Vận hành / Ban Trọng tài / Quản trị hệ thống AgriContract |
+| `inspector2` | Công ty TNHH Kiểm định Nông sản Buôn Ma Thuột — giám định viên thứ hai, để giao lại khi inspector1 trễ hạn |
+| `operator2`, `arbitrator2` | Người thứ hai của Ban Vận hành / Ban Trọng tài: duyệt 2 người (hồ sơ tổ chức, quyền ký) và xét lại bởi Arbitrator khác (phản đối quyết định vi phạm D125, bất khả kháng D127) |
 
 - **Sản phẩm + listing:** 13 listing Robusta của seller1/seller2, gồm sàng 14/16/18, xô, honey, phơi giàn, quả chín và các lô tuyển. Hai seller có nhiều mức giá, sản lượng và trạng thái giao dịch.
 - **Lô đất:** 4 lô dùng cho listing và 10 lô HIGH_RISK đang chờ OPERATOR review, kèm trích lục địa chính; lô Hộ Y Thắng Mlô có thêm 2 ảnh thực địa có GPS.
