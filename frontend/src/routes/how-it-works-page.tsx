@@ -1,8 +1,10 @@
+import { useState } from "react"
 import { Link } from "react-router-dom"
 
-import { PublicShell } from "@/shared/layout"
+import { PublicShell, TwoColumn } from "@/shared/layout"
+import { cn } from "@/shared/lib/utils"
 import { Banner } from "@/shared/ui/banner"
-import { buttonVariants } from "@/shared/ui/button"
+import { Button, buttonVariants } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { PageHeader } from "@/shared/ui/page-header"
 import { StatTile } from "@/shared/ui/stat-tile"
@@ -13,53 +15,77 @@ import { PublicHeader } from "./layouts/public-header"
 const STEPS = [
   {
     num: "01",
+    short: "Thoả thuận",
     icon: "forum",
     role: "Bên mua & Bên bán",
     title: "Thoả thuận điều khoản",
-    body: "Hai bên đàm phán khối lượng, đơn giá, lịch chia đợt, tiêu chuẩn chất lượng (độ ẩm, tạp chất, hạt đen vỡ) và mức phạt vi phạm. Mỗi lần chỉnh sửa sinh một mã vân tay nội dung mới.",
+    body: "Hai bên đàm phán khối lượng, đơn giá, lịch chia đợt, tiêu chuẩn chất lượng (độ ẩm, tạp chất, hạt đen vỡ) và mức phạt vi phạm ngay trên nền tảng. Mỗi lần sửa sinh mã vân tay nội dung mới.",
+    input: "Đề nghị hợp đồng từ nguồn hàng đang mở bán",
+    systemCheck: "Kiểm tra biên chất lượng, khối lượng khả dụng và phiên bản tin bán",
     evidence: "Mã vân tay điều khoản (SHA-256) lưu bất biến",
+    outcome: "Hợp đồng ở trạng thái Đang đàm phán (OFFERED / NEGOTIATING)",
   },
   {
     num: "02",
+    short: "Ký & khoá cọc",
     icon: "lock",
     role: "Hai bên + Ngân hàng",
     title: "Ký OTP & khoá cọc kích hoạt",
     body: "Cả hai bên ký xác thực bằng OTP trên đúng cùng một mã vân tay. Hợp đồng chỉ chuyển sang Đang thực hiện sau khi tiền cọc được khoá thành công vào tài khoản bảo chứng.",
+    input: "Mã OTP xác thực + chấp thuận điều khoản trên cùng mã vân tay",
+    systemCheck: "Đối khớp 2 chữ ký cùng hash và xác nhận khoá cọc từ ngân hàng",
     evidence: "Chữ ký OTP + bút toán khoá cọc trên sổ cái",
+    outcome: "Đủ 2 chữ ký → Đã ký (SIGNED) → Khoá cọc xong → Đang thực hiện (ACTIVE)",
   },
   {
     num: "03",
+    short: "Giao từng đợt",
     icon: "local_shipping",
     role: "Bên bán → Bên mua",
     title: "Giao hàng & cân đo từng đợt",
-    body: "Trước ngày giao, tiền hàng của đợt được khoá sẵn. Bên bán ghi nhận khối lượng cân thực tế kèm phiếu cân/ảnh hàng; bên mua xác nhận đã nhận hàng tại kho.",
+    body: "Trước ngày giao, tiền hàng của đợt được khoá sẵn. Bên bán ghi nhận khối lượng cân thực tế kèm phiếu cân/ảnh hàng (cho sửa trong 1 giờ, giữ đủ lịch sử); bên mua xác nhận đã nhận hàng.",
+    input: "Khối lượng cân thực tế, phiếu cân, ảnh thực địa",
+    systemCheck: "Quét an toàn tệp bằng chứng và ghi nhận thời điểm theo giờ VN",
     evidence: "Phiếu cân, ảnh thực địa, lịch sử chỉnh sửa trong 1 giờ",
+    outcome: "Đợt chuyển Đang giao → Đã cân → Người mua đã nhận",
   },
   {
     num: "04",
+    short: "Giám định",
     icon: "verified",
     role: "Đơn vị giám định độc lập",
     title: "Giám định khi có bất đồng",
     body: "Nếu bên mua báo vấn đề chất lượng/khối lượng và hai bên không tự thoả thuận được, hệ thống điều phối giám định viên Level 1.5 (và cho phép nâng Level 2 nếu bên bị quy lỗi phản đối).",
+    input: "Báo vấn đề có bằng chứng hoặc yêu cầu phản đối kết quả 1.5",
+    systemCheck: "Phân công giám định viên mù (không thấy tên hai bên, không thấy cáo buộc)",
     evidence: "Biên bản giám định ký số + mã băm báo cáo",
+    outcome: "Hồ sơ chuyển Trọng tài duyệt phán quyết trên cơ sở biên bản độc lập",
   },
   {
     num: "05",
+    short: "Giải ngân",
     icon: "payments",
     role: "Hệ thống tự động",
     title: "Giải ngân ngay khi đợt hoàn tất",
     body: "Khi đợt giao được xác nhận đạt hoặc có phán quyết cuối sau cửa sổ phản đối 2 ngày làm việc, hệ thống tự động giải ngân đúng phần tiền bên bán được hưởng và hoàn phần dư cho bên mua.",
-    evidence: "Lệnh chuyển khoản + đối soát số dư đợt về 0 ₫",
+    input: "Xác nhận hàng đạt hoặc phán quyết cuối cùng đã qua cửa sổ phản đối",
+    systemCheck: "Tính toán giải ngân/hoàn trả/chế tài và đối soát số dư đợt về 0 ₫",
+    evidence: "Lệnh chuyển khoản + bút toán sổ cái chỉ ghi thêm",
+    outcome: "Đợt giao hoàn tất (SETTLED), tiền về tài khoản bên thụ hưởng",
   },
   {
     num: "06",
+    short: "Tất toán & uy tín",
     icon: "gavel",
     role: "Trọng tài & Kiểm toán",
     title: "Bất khả kháng, chấm dứt & uy tín",
     body: "Trường hợp thiên tai/bất khả kháng hoặc cần thay thế/chấm dứt hợp đồng đều có quy trình riêng minh bạch. Mọi phán quyết đều ghi vào chuỗi kiểm toán chống sửa đổi.",
+    input: "Hồ sơ bất khả kháng, đề nghị chấm dứt/thay thế, hoặc hoàn tất đợt cuối",
+    systemCheck: "Đảm bảo tổng tiền đang khoá của hợp đồng về đúng 0 ₫ trước khi đóng",
     evidence: "Chuỗi nhật ký bằng chứng có thể kiểm chứng độc lập",
+    outcome: "Hợp đồng đóng sạch và cập nhật điểm uy tín công bằng",
   },
-]
+] as const
 
 const ROLE_RESPONSIBILITIES = [
   {
@@ -95,14 +121,17 @@ const ROLE_RESPONSIBILITIES = [
 ]
 
 export function HowItWorksPage() {
+  const [activeIndex, setActiveIndex] = useState(0)
+  const current = STEPS[activeIndex] ?? STEPS[0]
+
   return (
     <PublicShell header={<PublicHeader />}>
       <title>Cách hoạt động — AgriContract</title>
 
       <PageHeader
-        badges={[<StatusBadge key="1" variant="info">Quy trình 6 bước</StatusBadge>]}
+        badges={[<StatusBadge key="1" variant="info">Quy trình tương tác 6 bước</StatusBadge>]}
         title="Sáu bước từ lúc bắt tay đến khi tiền về tài khoản"
-        subtitle="Mỗi hợp đồng đi qua vòng đời rõ ràng, mỗi bước đều gắn bằng chứng và mốc thời gian cụ thể để không bên nào có thể lật kèo giữa chừng."
+        subtitle="Bấm vào từng bước bên dưới để xem rõ ai làm gì, hệ thống kiểm tra gì và bằng chứng sinh ra ở mỗi giai đoạn."
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -112,49 +141,141 @@ export function HowItWorksPage() {
         <StatTile label="Chống sửa đổi" value="Audit chain" tone="ok" note="Kiểm chứng toàn chuỗi" />
       </div>
 
-      <section className="rounded-lg border border-border bg-surface p-6">
+      {/* INTERACTIVE STEP BAR + LIVE STEPPER */}
+      <section className="space-y-5 rounded-lg border border-border bg-surface p-6">
+        <div
+          role="tablist"
+          aria-label="Chọn bước trong vòng đời hợp đồng"
+          className="no-scrollbar flex gap-2 overflow-x-auto pb-1"
+        >
+          {STEPS.map((step, index) => {
+            const isActive = index === activeIndex
+            return (
+              <button
+                key={step.num}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveIndex(index)}
+                className={cn(
+                  "flex min-h-11 shrink-0 items-center gap-2 rounded-md border px-4 text-meta font-semibold whitespace-nowrap transition-colors",
+                  isActive
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border-strong bg-surface text-text-primary hover:bg-surface-muted"
+                )}
+              >
+                <span className="font-mono">{step.num}</span>
+                <span>{step.short}</span>
+              </button>
+            )
+          })}
+        </div>
+
         <Stepper
-          steps={[
-            { label: "Thoả thuận" },
-            { label: "Ký & khoá cọc" },
-            { label: "Giao từng đợt" },
-            { label: "Giám định (nếu cần)" },
-            { label: "Giải ngân" },
-            { label: "Tất toán" },
-          ]}
-          current={3}
+          steps={STEPS.map((s) => ({ label: s.short }))}
+          current={activeIndex + 1}
         />
+
+        {/* ACTIVE STEP DETAIL PANEL */}
+        <TwoColumn
+          aside={
+            <KeyValueList
+              items={[
+                { label: "Đầu vào", value: current.input, wrapValue: true },
+                { label: "Hệ thống kiểm tra", value: current.systemCheck, wrapValue: true },
+                { label: "Bằng chứng", value: current.evidence, tone: "primary", wrapValue: true },
+                { label: "Kết quả", value: current.outcome, tone: "ok", wrapValue: true },
+              ]}
+            />
+          }
+        >
+          <div className="space-y-4 rounded-lg border border-border-soft bg-surface-subtle p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <span className="flex size-11 items-center justify-center rounded-md bg-primary-tint text-primary">
+                  <span className="ms text-2xl">{current.icon}</span>
+                </span>
+                <div>
+                  <div className="font-mono text-caption font-semibold text-primary">
+                    {`Bước ${current.num} / 06`}
+                  </div>
+                  <h2 className="text-h2 font-bold text-text-primary">
+                    {current.title}
+                  </h2>
+                </div>
+              </div>
+              <StatusBadge variant="info">{current.role}</StatusBadge>
+            </div>
+
+            <p className="text-body text-text-secondary">{current.body}</p>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={activeIndex === 0}
+                onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+              >
+                <span>← Bước trước</span>
+              </Button>
+              <Button
+                type="button"
+                disabled={activeIndex === STEPS.length - 1}
+                onClick={() =>
+                  setActiveIndex((i) => Math.min(STEPS.length - 1, i + 1))
+                }
+              >
+                <span>Bước tiếp theo →</span>
+              </Button>
+            </div>
+          </div>
+        </TwoColumn>
       </section>
 
+      {/* CLICKABLE 6-CARD OVERVIEW */}
       <section className="space-y-4">
         <h2 className="text-h2 font-bold text-text-primary">
-          Chi tiết từng bước trong vòng đời hợp đồng
+          Toàn cảnh 6 bước (bấm để xem chi tiết)
         </h2>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {STEPS.map((step) => (
-            <article
-              key={step.num}
-              className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface p-6"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="flex size-11 items-center justify-center rounded-md bg-primary-tint text-primary">
-                    <span className="ms text-2xl">{step.icon}</span>
-                  </span>
-                  <span className="font-mono text-h2 font-bold text-text-muted">
-                    {step.num}
-                  </span>
+          {STEPS.map((step, index) => {
+            const isActive = index === activeIndex
+            return (
+              <button
+                key={step.num}
+                type="button"
+                onClick={() => setActiveIndex(index)}
+                className={cn(
+                  "flex flex-col justify-between gap-4 rounded-lg bg-surface p-6 text-left transition-colors",
+                  isActive
+                    ? "border-2 border-primary"
+                    : "border border-border hover:border-border-strong"
+                )}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="flex size-11 items-center justify-center rounded-md bg-primary-tint text-primary">
+                      <span className="ms text-2xl">{step.icon}</span>
+                    </span>
+                    <span className="font-mono text-h2 font-bold text-text-muted">
+                      {step.num}
+                    </span>
+                  </div>
+                  <StatusBadge variant={isActive ? "info" : "neutral"}>
+                    {step.role}
+                  </StatusBadge>
+                  <div className="text-h3 font-bold text-text-primary">
+                    {step.title}
+                  </div>
+                  <p className="text-meta text-text-secondary">{step.body}</p>
                 </div>
-                <StatusBadge variant="neutral">{step.role}</StatusBadge>
-                <h3 className="text-h3 font-bold text-text-primary">{step.title}</h3>
-                <p className="text-meta text-text-secondary">{step.body}</p>
-              </div>
-              <div className="rounded-md bg-surface-subtle px-3 py-2 text-caption text-text-secondary">
-                <span className="font-semibold text-text-primary">Bằng chứng: </span>
-                {step.evidence}
-              </div>
-            </article>
-          ))}
+                <div className="rounded-md bg-surface-subtle px-3 py-2 text-caption text-text-secondary">
+                  <span className="font-semibold text-text-primary">Bằng chứng: </span>
+                  {step.evidence}
+                </div>
+              </button>
+            )
+          })}
         </div>
       </section>
 
@@ -169,7 +290,10 @@ export function HowItWorksPage() {
         </h2>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {ROLE_RESPONSIBILITIES.map((group) => (
-            <div key={group.role} className="space-y-3 rounded-lg border border-border bg-surface p-5">
+            <div
+              key={group.role}
+              className="space-y-3 rounded-lg border border-border bg-surface p-5"
+            >
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-h3 font-bold text-text-primary">{group.role}</h3>
                 <StatusBadge variant={group.tone}>{group.badge}</StatusBadge>
