@@ -32,6 +32,8 @@ import { MoneyInput } from "@/shared/ui/money-input"
 import { MultiSelect } from "@/shared/ui/multi-select"
 import { NotificationItem } from "@/shared/ui/notification-item"
 import { OTPInput } from "@/shared/ui/otp-input"
+import { FilterPanel, ListingCard, PriceStrip, QuotePanel } from "@/features/listings"
+import { PlotRow } from "@/features/plots"
 import { AppShell, AppTopBar, PublicShell, SiteHeader, TwoColumn } from "@/shared/layout"
 import { ActionRow } from "@/shared/ui/action-row"
 import { NextStep } from "@/shared/ui/next-step"
@@ -971,6 +973,82 @@ function ComponentShowcase() {
         </div>
       </Section>
 
+
+      <Section title="Domain blocks — Listings & Plots (G3.7)">
+        <div className="space-y-6">
+          <PriceStrip
+            items={[
+              { id: "r1", label: "Robusta Đắk Lắk", priceVnd: 118_900, unit: "/ kg", deltaPercent: 1.4 },
+              { id: "r2", label: "Robusta Gia Lai", priceVnd: 118_200, unit: "/ kg", deltaPercent: -0.5 },
+              { id: "a1", label: "Arabica Cầu Đất", priceVnd: 162_000, unit: "/ kg", deltaPercent: 2.1 },
+            ]}
+          />
+          <ListingCard
+            id="demo-1"
+            title="Cà phê Robusta nhân xô sàng 18 · Buôn Hồ"
+            sellerName="HTX Cà phê Buôn Hồ"
+            region="Đắk Lắk"
+            quantityAvailableKg={18_000}
+            minOrderKg={5_000}
+            unitPriceVnd={118_900}
+            eudrStatus="PASS"
+            reputationScore={92}
+            onToggleSave={() => {}}
+          />
+          <TwoColumn
+            asideWidth={384}
+            aside={
+              <QuotePanel
+                unitPriceVnd={118_900}
+                minOrderKg={5_000}
+                availableKg={18_000}
+                quantityKg="12000"
+                onQuantityChange={() => {}}
+                milestoneCount={3}
+                onMilestoneCountChange={() => {}}
+                quote={{
+                  totalValueVnd: 1_426_800_000,
+                  depositVnd: 142_680_000,
+                  lockPerMilestoneVnd: 475_600_000,
+                  maxPenaltyVnd: 71_340_000,
+                }}
+                onSubmit={() => {}}
+              />
+            }
+          >
+            <div className="space-y-4">
+              <FilterPanel
+                value={{ query: "", provinces: ["DAK_LAK"], eudrOnly: true }}
+                provinceOptions={[
+                  { value: "DAK_LAK", label: "Đắk Lắk" },
+                  { value: "GIA_LAI", label: "Gia Lai" },
+                  { value: "LAM_DONG", label: "Lâm Đồng" },
+                ]}
+                onChange={() => {}}
+                onReset={() => {}}
+              />
+              <div className="overflow-hidden rounded-lg border border-border bg-surface divide-y divide-border-soft">
+                <PlotRow
+                  name="Lô Hộ Y Blưk Niê — Cư M’gar"
+                  province="Đắk Lắk"
+                  areaHectares={3.4}
+                  eudrStatus="PASS"
+                  sourceLabel="Đa giác KML"
+                  to="/seller/plots"
+                />
+                <PlotRow
+                  name="Lô Hộ H’Hen — Buôn Hồ"
+                  province="Đắk Lắk"
+                  areaHectares={1.8}
+                  eudrStatus="VERIFYING"
+                  sourceLabel="Ghim GPS"
+                  onSelect={() => {}}
+                />
+              </div>
+            </div>
+          </TwoColumn>
+        </div>
+      </Section>
 
       <Section title="Button — kích thước chuẩn G1 (≥ 44 px, fullWidth)">
         <Row label="Variant (default h-11 = 44 px)">
