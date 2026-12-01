@@ -19,7 +19,7 @@ export function ContractMilestones({ contract }: { contract: Contract }) {
       title="Đợt giao"
       description="Mỗi đợt được khoá tiền, cân, nhận và tất toán riêng."
     >
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="space-y-3">
         {milestones.map((m) => (
           <RecordCard
             key={m.milestoneId}
