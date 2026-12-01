@@ -66,7 +66,7 @@ Căn cứ đề xuất là ý kiến sản phẩm; điều khoản chính thức
 | Giấy tờ lô đất (trích lục, sổ đỏ, công văn) | Tên, số giấy tờ của người đứng tên (có thể không phải seller) | Seller bấm upload là xong, không có cam kết về người thứ ba | Seller cam kết đã được người đứng tên đồng ý | Dòng cam kết bắt buộc ở form upload (consent hành động `UPLOAD_THIRD_PARTY_DOCUMENT`, tầng vận hành); chia sẻ cho buyer chỉ qua `SHARE_ORIGINAL_DOCUMENTS` |
 | Ảnh thực địa (UC11) | Vị trí GPS + thời điểm chụp | Không có thông báo | Thực hiện dịch vụ xác minh lô | Dòng thông báo ở nút chụp: "Ảnh và vị trí GPS được lưu làm bằng chứng của lô" |
 | Chat (conversation-service) | Nội dung trao đổi, tên người gửi | Mới | Thực hiện dịch vụ; lưu làm bằng chứng | Câu cố định ở khung chat: tin không sửa/xoá được, OPERATOR/ARBITRATOR chỉ đọc khi tranh chấp |
-| Analytics lưu toàn bộ event thô (`analytics_ingested_event`) | `buyerId`/`sellerId`, giá, lượng | **Chưa có thời hạn lưu** | Lợi ích hợp pháp (thống kê) | Thêm vào retention matrix của data-governance; cắt định danh khi quá hạn (issue Minh) |
+| Analytics lưu toàn bộ event thô (`analytics_ingested_event`) | `buyerId`/`sellerId`, giá, lượng | Thời hạn **đã có** ở data-governance §8 (2 năm, 29/11/2026) nhưng **chưa có job xoá** | Lợi ích hợp pháp (thống kê) | Viết job xoá khi quá hạn |
 | Gửi hồ sơ cho tổ chức giám định Level 2 qua email | Tên tổ chức, thông tin hợp đồng, liên lạc | Có trong hợp đồng đã ký (`level2InspectorOrg`) | Thực hiện hợp đồng | OK — ghi trong `TERMS_OF_USE` |
 | Uy tín công khai cho đối tác | Lịch sử khoá | Đã authenticated (gateway §3.2), từ D132 theo tổ chức | Quy chế hoạt động | Ghi trong Quy chế |
 | Chuỗi hash bất biến | Định danh trong bản ghi | data-governance §6 đã xử lý (băm/tách định danh) | | OK |
@@ -84,5 +84,5 @@ Căn cứ đề xuất là ý kiến sản phẩm; điều khoản chính thức
    - `TERMINATE_FOR_BREACH`: "Tôi yêu cầu chấm dứt hợp đồng có mã vân tay hiển thị bên dưới do bên kia vi phạm theo quyết định đã có hiệu lực. Tôi hiểu bên vi phạm mất toàn bộ tiền cọc và chịu phạt theo hợp đồng, tiền cọc của tôi được hoàn, tiền các đợt đã khoá chưa cân hoàn bên mua, việc này không làm lại được, và đồng ý xác nhận bằng mã OTP gửi tới email của tôi."
 3. user-service: sổ consent + `TERMS_OF_USE` ở đăng ký.
 4. product-service + FE: cam kết người thứ ba khi upload giấy tờ lô; thông báo GPS ở ảnh thực địa.
-5. analytics: thời hạn lưu event thô (cùng data-governance retention).
+5. analytics: job xoá `analytics_ingested_event` quá thời hạn ở data-governance §8.
 6. `SIGN_CONTRACT` 2.0: làm cùng code đổi bên hợp đồng sang tổ chức (Cường).
