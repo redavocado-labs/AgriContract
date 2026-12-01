@@ -17,6 +17,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 const DEMO = resolve(ROOT, 'demo/files');
 const API = process.env.API_URL ?? 'http://localhost:8080';
+const MAILHOG = process.env.MAILHOG_URL ?? 'http://localhost:8025';
 const KEYCLOAK = (process.env.KEYCLOAK_URL ?? 'http://localhost:8180') + '/realms/agricontract/protocol/openid-connect';
 // Product pictures (demo/files/0-anh-san-pham, Wikimedia Commons): put in the object storage, in the bucket that
 // infra/seaweedfs/s3.json opens for anonymous reads, so the browser can show them.
