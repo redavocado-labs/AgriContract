@@ -133,7 +133,7 @@ export function PlotReviewPanel({ review }: { review: PlotReviewDetail }) {
             {review.history.map((entry, index) => (
               <li key={`${entry.decidedAt}-${index}`} className="rounded-sm border border-border p-3">
                 <div className="font-medium">{plotReviewDecisionLabel[entry.decision]}</div>
-                <div className="text-[13px] text-text-secondary">{vietnamTime(entry.decidedAt)}</div>
+                <div className="text-caption text-text-secondary">{vietnamTime(entry.decidedAt)}</div>
                 <p className="mt-1 whitespace-pre-wrap break-words">{entry.note}</p>
               </li>
             ))}
@@ -152,7 +152,7 @@ export function PlotReviewPanel({ review }: { review: PlotReviewDetail }) {
             onChange={(event) => setNote(event.target.value)}
             placeholder="Ví dụ: hộ chung vườn, đã đối chiếu trích lục…"
           />
-          <p className="text-[13px] text-text-secondary">
+          <p className="text-caption text-text-secondary">
             Kết quả chỉ là nhãn cho bên mua, không chặn nguồn hàng. “Yêu cầu bổ sung” gửi email cho bên bán kèm ghi chú.
           </p>
           {error && <Banner variant="warning" role="alert">{error}</Banner>}

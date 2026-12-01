@@ -54,7 +54,7 @@ export function canNegotiate(contract: Contract, verified: boolean) {
     PRE_SIGNATURE.includes(contract.status)
   )
 }
-/** Withdraw before the second signature; legacy rows included (#233). */
+/** Withdraw before the second signature; legacy rows included (issue 233). */
 export function canWithdraw(contract: Contract, verified: boolean) {
   return (
     capabilities.withdraw.enabled &&

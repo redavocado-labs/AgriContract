@@ -60,7 +60,7 @@ function BlobImage({ load, cacheKey, alt, className }: BlobImageProps) {
           "flex flex-col items-center justify-center gap-1 p-3 text-center"
         )}
       >
-        <span className="ms text-[22px] text-text-muted">broken_image</span>
+        <span className="ms text-money text-text-muted">broken_image</span>
         <span className="text-xs text-text-secondary">Chưa tải được ảnh</span>
       </div>
     )
@@ -75,7 +75,7 @@ function BlobImage({ load, cacheKey, alt, className }: BlobImageProps) {
           "flex flex-col items-center justify-center gap-1 p-3"
         )}
       >
-        <span className="ms text-[22px] text-text-secondary">description</span>
+        <span className="ms text-money text-text-secondary">description</span>
         <span className="text-xs text-primary underline">Mở PDF</span>
       </a>
     )

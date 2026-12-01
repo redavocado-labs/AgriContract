@@ -36,7 +36,7 @@ function SelectDropdown({
   return (
     <div className={cn("flex flex-col", className)}>
       {label ? (
-        <label htmlFor={id} className="mb-1.5 text-[13px] text-text-primary">
+        <label htmlFor={id} className="mb-1.5 text-caption text-text-primary">
           {label} {required ? <span className="text-danger">*</span> : null}
         </label>
       ) : null}
@@ -79,7 +79,7 @@ function SelectDropdown({
           </SelectPrimitive.Positioner>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
-      {error ? <div className="mt-1 text-[13px] text-danger">{error}</div> : null}
+      {error ? <div className="mt-1 text-caption text-danger">{error}</div> : null}
     </div>
   )
 }

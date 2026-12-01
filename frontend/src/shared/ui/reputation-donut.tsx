@@ -35,7 +35,7 @@ function ReputationDonut({ score, label, size = 64, className, ...props }: Reput
           {score}
         </div>
       </div>
-      {label ? <div className="text-[13px] font-medium text-primary">{label}</div> : null}
+      {label ? <div className="text-caption font-medium text-primary">{label}</div> : null}
     </div>
   )
 }

@@ -32,7 +32,7 @@ function SegmentedControl({ options, value, onChange, className, ...props }: Seg
             aria-selected={isActive}
             onClick={() => onChange?.(option.key)}
             className={cn(
-              "rounded-[6px] px-3.5 py-1.5 text-[13px] font-medium",
+              "rounded-[6px] px-3.5 py-1.5 text-caption font-medium",
               isActive ? "bg-primary text-white" : "text-text-secondary"
             )}
           >

@@ -327,7 +327,7 @@ export function AuditRecordList({
       <div className="hidden overflow-x-auto rounded-md border-[0.5px] border-border bg-surface md:block">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
-            <tr className="bg-surface-muted text-[13px] font-medium text-text-secondary">
+            <tr className="bg-surface-muted text-caption font-medium text-text-secondary">
               <th className="px-3 py-2.5">{isGlobal ? "Seq" : "#"}</th>
               {mode === "admin-contract" && <th className="px-3 py-2.5">Seq</th>}
               <th className="px-3 py-2.5">Thời điểm (VN)</th>
@@ -461,7 +461,7 @@ export function AuditRecordList({
                 Mã: {truncateAuditHash(row.recordHash)}
               </div>
               {isAdmin && adminRow && (
-                <div className="space-y-0.5 font-mono text-[11px] text-text-muted break-all">
+                <div className="space-y-0.5 font-mono text-micro text-text-muted break-all">
                   <div>
                     Nối chủ thể:{" "}
                     {adminRow.prevHashSubject

@@ -1,7 +1,7 @@
 import type { PlotGeometryView } from "../api/plot-reviews"
 
-const REVIEWED = "#b45309"
-const OTHER = "#2563eb"
+const REVIEWED = "var(--color-warning)"
+const OTHER = "var(--color-info)"
 const SIZE = 320
 const PAD = 16
 const EARTH_RADIUS_M = 6_378_137
@@ -68,7 +68,7 @@ export default function PlotMap({ plot, others }: { plot: PlotGeometryView; othe
         {others.map((other) => shape(other, OTHER, `${other.householdLabel} · chồng ${other.overlapPercent}%`))}
         {shape(plot, REVIEWED, plot.householdLabel)}
       </svg>
-      <figcaption className="flex flex-wrap gap-4 text-[13px] text-text-secondary">
+      <figcaption className="flex flex-wrap gap-4 text-caption text-text-secondary">
         <span><span className="mr-1 inline-block size-2.5 rounded-full" style={{ background: REVIEWED }} />Lô đang xem xét</span>
         <span><span className="mr-1 inline-block size-2.5 rounded-full" style={{ background: OTHER }} />Lô của người bán khác</span>
         <span>Khung hình rộng khoảng {metres.toLocaleString("vi-VN")} m</span>

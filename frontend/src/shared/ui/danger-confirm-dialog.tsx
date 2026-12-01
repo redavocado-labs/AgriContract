@@ -46,12 +46,11 @@ function DangerConfirmDialog({
       titleClassName="text-danger"
       footer={
         <>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             Huỷ
           </Button>
           <Button
             variant="destructive-solid"
-            size="sm"
             disabled={!isMatch}
             onClick={() => {
               onConfirm()
@@ -64,7 +63,7 @@ function DangerConfirmDialog({
       }
     >
       <div className="mb-4">{description}</div>
-      <label className="mb-1.5 block text-[13px] text-text-secondary">
+      <label className="mb-1.5 block text-caption text-text-secondary">
         Gõ lại <span className="font-mono text-text-primary">{confirmKeyword}</span> để xác nhận
       </label>
       <input

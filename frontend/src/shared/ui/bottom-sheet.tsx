@@ -27,7 +27,7 @@ function BottomSheet({ open, onOpenChange, title, description, children, classNa
         >
           <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-border" />
           {title ? (
-            <Dialog.Title className="mb-1.5 text-[17px] font-medium text-text-primary">{title}</Dialog.Title>
+            <Dialog.Title className="mb-1.5 text-h2 font-medium text-text-primary">{title}</Dialog.Title>
           ) : null}
           {description ? (
             <Dialog.Description className="mb-4.5 text-sm leading-relaxed text-text-secondary">

@@ -8,7 +8,13 @@ function getPasswordStrength(password: string): number {
   return score
 }
 
-const strengthColors = ["#E2E8F0", "#DC2626", "#D97706", "#22C55E", "#15803D"]
+const strengthColors = [
+  "var(--color-border)",
+  "var(--color-danger)",
+  "var(--color-warning)",
+  "var(--color-success)",
+  "var(--color-primary)",
+]
 const strengthLabels = ["", "Yếu", "Trung bình", "Khá", "Mạnh"]
 
 export { getPasswordStrength, strengthColors, strengthLabels }

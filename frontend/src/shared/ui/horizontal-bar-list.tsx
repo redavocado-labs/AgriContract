@@ -22,7 +22,7 @@ function HorizontalBarList({ items, scaleLabels, className }: HorizontalBarListP
     <div className={cn("flex flex-col gap-3.5", className)}>
       {items.map((item) => (
         <div key={item.key ?? item.label}>
-          <div className="mb-1.5 flex items-center justify-between text-[13px]">
+          <div className="mb-1.5 flex items-center justify-between text-caption">
             <span className="whitespace-nowrap">{item.label}</span>
             <span
               className={cn(
@@ -42,7 +42,7 @@ function HorizontalBarList({ items, scaleLabels, className }: HorizontalBarListP
         </div>
       ))}
       {scaleLabels ? (
-        <div className="mt-1 flex justify-between font-mono text-[11px] text-text-muted">
+        <div className="mt-1 flex justify-between font-mono text-micro text-text-muted">
           {scaleLabels.map((label) => (
             <span key={label}>{label}</span>
           ))}

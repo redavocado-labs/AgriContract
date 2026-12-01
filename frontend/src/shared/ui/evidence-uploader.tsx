@@ -64,7 +64,7 @@ function EvidenceUploader({
       data-slot="evidence-uploader"
       className={cn("flex flex-col gap-2", className)}
     >
-      <label htmlFor={inputId} className="text-[13px] text-text-primary">
+      <label htmlFor={inputId} className="text-caption text-text-primary">
         {label} {required ? <span className="text-danger">*</span> : null}
       </label>
       <input
@@ -87,7 +87,7 @@ function EvidenceUploader({
             type="button"
             disabled={disabled}
             onClick={() => input.current?.click()}
-            className="self-start text-[13px] text-primary underline disabled:text-text-muted disabled:no-underline"
+            className="self-start text-caption text-primary underline disabled:text-text-muted disabled:no-underline"
           >
             Chọn ảnh khác
           </button>
@@ -105,7 +105,7 @@ function EvidenceUploader({
               : "cursor-pointer hover:bg-surface-muted"
           )}
         >
-          <span className="ms text-[28px] text-text-secondary">
+          <span className="ms text-3xl text-text-secondary">
             add_a_photo
           </span>
           <span className="text-sm text-text-primary">Chụp hoặc chọn ảnh</span>

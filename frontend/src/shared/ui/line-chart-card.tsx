@@ -39,7 +39,7 @@ function LineChartCard({
   return (
     <div className={cn("rounded-md border-[0.5px] border-border bg-surface px-6 py-5", className)}>
       <div className="mb-1 flex items-baseline justify-between">
-        <div className="text-[15px] font-medium text-text-primary">{title}</div>
+        <div className="text-body-sm font-medium text-text-primary">{title}</div>
         {trendLabel ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-medium text-primary">
             <span className="ms text-sm">trending_up</span>
@@ -48,7 +48,7 @@ function LineChartCard({
         ) : null}
       </div>
       {currentValue !== undefined || averageValue !== undefined ? (
-        <div className="mb-3.5 text-[13px] text-text-secondary">
+        <div className="mb-3.5 text-caption text-text-secondary">
           {currentValue !== undefined ? (
             <>
               Hiện tại <span className="font-mono text-text-primary">{currentValue}</span>

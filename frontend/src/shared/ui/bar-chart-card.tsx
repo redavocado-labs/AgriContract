@@ -25,8 +25,8 @@ function BarChartCard({
 }: BarChartCardProps) {
   return (
     <div className={cn("rounded-md border-[0.5px] border-border bg-surface px-6 py-5", className)}>
-      <div className="mb-1 text-[15px] font-medium text-text-primary">{title}</div>
-      {description ? <div className="mb-3.5 text-[13px] text-text-secondary">{description}</div> : null}
+      <div className="mb-1 text-body-sm font-medium text-text-primary">{title}</div>
+      {description ? <div className="mb-3.5 text-caption text-text-secondary">{description}</div> : null}
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--color-surface-muted)" />

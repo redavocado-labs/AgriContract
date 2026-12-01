@@ -22,7 +22,7 @@ function Textarea({
   return (
     <div className={cn("flex flex-col", containerClassName)}>
       {label ? (
-        <label htmlFor={id} className="mb-1.5 text-[13px] text-text-primary">
+        <label htmlFor={id} className="mb-1.5 text-caption text-text-primary">
           {label} {required ? <span className="text-danger">*</span> : null}
         </label>
       ) : null}
@@ -37,7 +37,7 @@ function Textarea({
         )}
         {...props}
       />
-      {error ? <div className="mt-1 text-[13px] text-danger">{error}</div> : null}
+      {error ? <div className="mt-1 text-caption text-danger">{error}</div> : null}
     </div>
   )
 }
