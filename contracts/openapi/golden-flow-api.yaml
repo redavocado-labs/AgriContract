@@ -2970,6 +2970,37 @@ paths:
         '200': {description: Summary., content: {application/json: {schema: {$ref: '#/components/schemas/ReputationPublicSummary'}}}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/contracts/consent-statements:
+    x-service-owner: contract-service
+    get:
+      operationId: listActiveActionConsentStatements
+      x-implementation: planned
+      x-roles: [BUYER, SELLER, ARBITRATOR]
+      description: >-
+        Consent audit §2. The action-bound statements in force (code, role, version, text with [X] placeholders,
+        hash of the template). The client shows exactly this text, fills placeholders from server figures, and
+        sends back the version; it never hard-codes statement text.
+      parameters:
+        - {name: action, in: query, required: false, schema: {type: string, description: 'A ConsentActionType, e.g. SIGN_CONTRACT.'}}
+      responses:
+        '200':
+          description: Active statements.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [code, actionType, role, statementVersion, text, templateHash]
+                  properties:
+                    code: {type: string, description: 'e.g. SIGN_CONTRACT_AS_BUYER'}
+                    actionType: {type: string}
+                    role: {enum: [BUYER, SELLER, ARBITRATOR]}
+                    statementVersion: {type: string}
+                    text: {type: string}
+                    templateHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
