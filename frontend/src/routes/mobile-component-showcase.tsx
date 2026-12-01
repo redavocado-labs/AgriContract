@@ -18,7 +18,7 @@ import { PublicMobileNav } from "@/shared/ui/public-mobile-nav"
 import { RecordCard } from "@/shared/ui/record-card"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
-import { VerticalStepper } from "@/shared/ui/vertical-stepper"
+import { Stepper } from "@/shared/ui/stepper"
 
 function Frame({ label, note, children }: { label: string; note: string; children: React.ReactNode }) {
   return (
@@ -127,10 +127,12 @@ function MobileComponentShowcase() {
           </div>
         </Frame>
 
-        <Frame label="6 · VerticalStepper" note="5 bước ngang tràn màn. Xoay dọc: đường nối chạy dọc, nhãn dài thoải mái.">
+        <Frame label="6 · Stepper (orientation=vertical)" note="5 bước ngang tràn màn. Xoay dọc: đường nối chạy dọc, nhãn dài thoải mái.">
           <div className="p-5">
-            <div className="mb-4 text-[13px] text-text-muted">Tạo hợp đồng · bước 3/5</div>
-            <VerticalStepper
+            <div className="mb-4 text-caption text-text-muted">Tạo hợp đồng · bước 3/5</div>
+            <Stepper
+              orientation="vertical"
+              currentBadgeLabel="Đang nhập"
               currentStep={3}
               steps={[
                 "Thông tin chung",
