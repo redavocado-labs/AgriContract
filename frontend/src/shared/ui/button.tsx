@@ -28,8 +28,6 @@ const buttonVariants = cva(
         /** Only allowed inside desktop DataTable rows (rule A-02). */
         sm: "h-9 gap-1.5 px-3 text-meta",
         icon: "size-11",
-        /** @deprecated Public pages migrate to size="lg" in G4.12. */
-        cta: "h-12 gap-2 px-6 text-body-sm",
       },
       fullWidth: {
         true: "w-full",
