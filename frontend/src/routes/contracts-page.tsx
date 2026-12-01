@@ -1,28 +1,29 @@
 import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
-import { useAuthStore } from "@/shared/auth/auth-store"
-import { useContracts } from "@/features/contracts/hooks/use-contracts"
-import { AppPageShell } from "@/routes/layouts/app-page-shell"
+import { useNavigate } from "react-router-dom"
+
 import {
   ContractBadge,
   ContractFailure,
   ContractLoading,
 } from "@/features/contracts/components/contract-state"
-import {
-  filterStatusOptions,
-  decimalMoney,
-} from "@/features/contracts/types/presentation"
+import { useContracts } from "@/features/contracts/hooks/use-contracts"
 import type {
   Contract,
   ParticipantRole,
 } from "@/features/contracts/types/contract"
-import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { EmptyState } from "@/shared/ui/empty-state"
-import { Pagination } from "@/shared/ui/pagination"
-import { DataTable } from "@/shared/ui/data-table"
-import { RecordCard } from "@/shared/ui/record-card"
-import { MoneyDisplay } from "@/shared/ui/money-display"
+import {
+  decimalMoney,
+  filterStatusOptions,
+} from "@/features/contracts/types/presentation"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
+import { useAuthStore } from "@/shared/auth/auth-store"
+import { ActionRow } from "@/shared/ui/action-row"
 import { Button } from "@/shared/ui/button"
+import { EmptyState } from "@/shared/ui/empty-state"
+import { MoneyDisplay } from "@/shared/ui/money-display"
+import { PageHeader } from "@/shared/ui/page-header"
+import { Pagination } from "@/shared/ui/pagination"
+import { SelectDropdown } from "@/shared/ui/select-dropdown"
 
 export function ContractsPage() {
   const { roles } = useAuthStore()
@@ -33,39 +34,37 @@ export function ContractsPage() {
   const [status, setStatus] = useState("")
   const [page, setPage] = useState(0)
   const query = useContracts(role, status, page)
-  const partner = (item: Contract) =>
+
+  const partnerName = (item: Contract) =>
     (role === "BUYER" ? item.sellerName : item.buyerName) ??
     "Chưa có tên đối tác"
-  const money = (item: Contract) => {
+
+  const moneyNode = (item: Contract) => {
     const total = decimalMoney(item.terms.totalContractValue)
     return total === null ? (
       "Chưa được cung cấp"
     ) : (
-      <MoneyDisplay amount={total} className="break-all text-sm" />
+      <MoneyDisplay amount={total} />
     )
   }
-  const open = (item: Contract) => (
-    <Link
-      className="break-all text-primary underline"
-      to={`/contracts/${encodeURIComponent(item.id)}`}
-    >
-      {item.id}
-    </Link>
-  )
+
   return (
-    <AppPageShell title="Hợp đồng của tôi">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-text-secondary">
-          Theo dõi đề nghị, điều khoản và trạng thái kích hoạt của các hợp đồng
-          bạn tham gia.
-        </p>
-        {roles.includes("BUYER") && (
-          <Button onClick={() => navigate("/contracts/new")}>
-            Tạo đề nghị hợp đồng
-          </Button>
-        )}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <AppPageShell crumbs={[{ label: "Hợp đồng" }]}>
+      <title>Hợp đồng của tôi — AgriContract</title>
+
+      <PageHeader
+        title="Hợp đồng của tôi"
+        subtitle="Theo dõi đề nghị, điều khoản và trạng thái kích hoạt của các hợp đồng bạn tham gia."
+        action={
+          roles.includes("BUYER") ? (
+            <Button size="lg" onClick={() => navigate("/contracts/new")}>
+              <span>Tạo đề nghị hợp đồng</span>
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2">
         <SelectDropdown
           id="contract-role"
           label="Vai trò của bạn"
@@ -97,6 +96,7 @@ export function ContractsPage() {
           }}
         />
       </div>
+
       {query.isPending ? (
         <ContractLoading />
       ) : query.isError ? (
@@ -110,48 +110,36 @@ export function ContractsPage() {
           description="Không có hợp đồng phù hợp với vai trò và bộ lọc hiện tại."
         />
       ) : (
-        <>
-          <DataTable
-            className="hidden lg:block"
-            rowKey={(item) => item.id}
-            rows={query.data.content}
-            columns={[
-              { key: "id", header: "Mã hợp đồng", render: open },
-              {
-                key: "partner",
-                header: "Đối tác",
-                render: (item) => (
-                  <span className="break-words">{partner(item)}</span>
-                ),
-              },
-              { key: "money", header: "Tổng giá trị", render: money },
-              {
-                key: "status",
-                header: "Trạng thái",
-                render: (item) => <ContractBadge status={item.status} />,
-              },
-            ]}
-          />
-          <div className="space-y-3 lg:hidden">
-            {query.data.content.map((item) => (
-              <RecordCard
-                key={item.id}
-                code={open(item)}
-                badge={<ContractBadge status={item.status} />}
-                subtitle={partner(item)}
-                highlight={money(item)}
-              />
-            ))}
-          </div>
-        </>
+        <section className="overflow-hidden rounded-lg border border-border bg-surface divide-y divide-border-soft">
+          {query.data.content.map((item) => (
+            <ActionRow
+              key={item.id}
+              lead={<span className="ms text-xl">description</span>}
+              title={
+                <span className="font-mono text-body-sm">{item.id}</span>
+              }
+              badge={<ContractBadge status={item.status} />}
+              meta={
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>{partnerName(item)}</span>
+                  <span>·</span>
+                  <span>{moneyNode(item)}</span>
+                </span>
+              }
+              cta="Xem hợp đồng"
+              to={`/contracts/${encodeURIComponent(item.id)}`}
+            />
+          ))}
+        </section>
       )}
-      {query.data && !query.isError && query.data.totalPages > 0 && (
+
+      {query.data && !query.isError && query.data.totalPages > 0 ? (
         <Pagination
           page={page + 1}
           totalPages={query.data.totalPages}
           onPageChange={(p) => setPage(p - 1)}
         />
-      )}
+      ) : null}
     </AppPageShell>
   )
 }
