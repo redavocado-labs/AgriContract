@@ -3096,6 +3096,75 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/organizations/reviews/{reviewId}/tax-lookup:
+    x-service-owner: user-service
+    post:
+      operationId: recheckReviewTaxCode
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        User-service §11. Calls Casso again for the tax code of the review (e.g. after SOURCE_UNAVAILABLE) and stores the
+        result on the review. Covered by the applicant's TAX_LOOKUP consent for this application. Logged with the operator.
+      parameters:
+        - {name: reviewId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200': {description: Result stored., content: {application/json: {schema: {$ref: '#/components/schemas/TaxLookupResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/organizations/reviews/{reviewId}/tax-lookup/manual:
+    x-service-owner: user-service
+    post:
+      operationId: recordManualTaxLookup
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        User-service §11. When Casso cannot answer, the OPERATOR records a lookup done by hand on the official portal:
+        source, URL or lookup code, time and result. Stored with method OPERATOR_MANUAL and a 30-day expiry.
+      parameters:
+        - {name: reviewId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [taxStatus, legalName, source, lookupReference, checkedAt]
+              properties:
+                taxStatus: {enum: [VALID_ACTIVE, INVALID, INACTIVE]}
+                legalName: {type: string, minLength: 1, maxLength: 300}
+                address: {type: [string, 'null'], maxLength: 500}
+                registryStatusText: {type: [string, 'null'], maxLength: 200}
+                source: {type: string, minLength: 1, maxLength: 200, description: 'e.g. the tax authority portal.'}
+                lookupReference: {type: string, minLength: 1, maxLength: 500}
+                checkedAt: {type: string, format: date-time}
+      responses:
+        '200': {description: Result stored., content: {application/json: {schema: {$ref: '#/components/schemas/TaxLookupResult'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/organizations/{organizationId}/tax-lookup:
+    x-service-owner: user-service
+    post:
+      operationId: recheckOrganizationTaxCode
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        User-service §11. Rechecks a verified organization's tax code (typically EXPIRED_RECHECK_REQUIRED). A result other
+        than VALID_ACTIVE opens a review in the queue; it never suspends the organization by itself. Basis: periodic
+        verification stated in the terms of use. Logged with the operator.
+      parameters:
+        - {name: organizationId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200': {description: Result stored., content: {application/json: {schema: {$ref: '#/components/schemas/TaxLookupResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -5279,7 +5348,11 @@ components:
         internationalName: {type: [string, 'null']}
         shortName: {type: [string, 'null']}
         address: {type: [string, 'null']}
-        taxStatus: {enum: [VALID_ACTIVE, INVALID, INACTIVE, SOURCE_UNAVAILABLE]}
+        taxStatus: {enum: [VALID_ACTIVE, INVALID, INACTIVE, SOURCE_UNAVAILABLE, EXPIRED_RECHECK_REQUIRED], description: 'EXPIRED_RECHECK_REQUIRED once expiresAt has passed (30 days after checkedAt).'}
+        method: {enum: [CASSO, OPERATOR_MANUAL], description: 'OPERATOR_MANUAL is a lookup an OPERATOR did by hand on the official portal; never shown as automatic verification.'}
+        expiresAt: {type: [string, 'null'], format: date-time}
+        checkedByOperatorId: {type: [string, 'null'], format: uuid, description: Set for an OPERATOR recheck or a manual lookup.}
+        lookupReference: {type: [string, 'null'], maxLength: 500, description: 'Manual lookup: portal URL or lookup code. Casso: requestId.'}
         registryStatusText: {type: [string, 'null'], description: 'As returned, e.g. "NNT đang hoạt động".'}
         checkedAt: {type: string, format: date-time}
         source: {type: string, description: Data source named by the provider (tax authority portal).}
