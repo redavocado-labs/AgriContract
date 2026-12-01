@@ -110,5 +110,5 @@ Prompt for the agent (change the numbers):
 | G3.5 Deadline | done | feat/fe-redesign |
 | G3.6 AppTopBar, SiteHeader | done | feat/fe-redesign |
 | G3.7 listings, plots components | done | feat/fe-redesign |
-| G4.1 – G4.12 | not started | |
+| G4.1 – G4.12 | done | feat/fe-redesign |
 | G5 | not started | |
