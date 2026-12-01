@@ -14,9 +14,9 @@ import {
   issueTypeLabel,
 } from "@/features/milestones/lib/presentation"
 import { useAuthStore } from "@/shared/auth/auth-store"
-import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { EmptyState } from "@/shared/ui/empty-state"
+import { ErrorState } from "@/shared/ui/error-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { QueueListWithPanel } from "@/shared/ui/queue-list-with-panel"
 import { RecordCard } from "@/shared/ui/record-card"
@@ -32,25 +32,6 @@ const caseTitle = (item: BreachCase) =>
 const caseSubtitle = (item: BreachCase) =>
   `HĐ ${item.contractId.slice(0, 8)} · ${vietnamTime(item.reportedAt).replace(" (giờ Việt Nam)", "")}`
 
-function Failure({ error, retry }: { error: unknown; retry: () => void }) {
-  if (parseApiError(error).status === 403)
-    return (
-      <EmptyState
-        icon="lock"
-        title="Bạn không có quyền xem hàng đợi tranh chấp"
-        description="Chỉ tài khoản Trọng tài viên mới duyệt được kết quả giám định."
-      />
-    )
-  return (
-    <EmptyState
-      variant="error"
-      title="Chưa tải được tranh chấp"
-      description={contractError(error)}
-      actionLabel="Thử lại"
-      onAction={retry}
-    />
-  )
-}
 
 export function DisputesPage() {
   const { breachCaseId } = useParams()
@@ -87,7 +68,14 @@ export function DisputesPage() {
   ) : single.isPending && breachCaseId && contractId ? (
     <Skeleton className="h-96" />
   ) : single.isError ? (
-    <Failure error={single.error} retry={() => void single.refetch()} />
+    <ErrorState
+      error={single.error}
+      title="Chưa tải được tranh chấp"
+      description={contractError(single.error)}
+      forbiddenTitle="Bạn không có quyền xem hàng đợi tranh chấp"
+      forbiddenDescription="Chỉ tài khoản Trọng tài viên mới duyệt được kết quả giám định."
+      onRetry={() => void single.refetch()}
+    />
   ) : (
     <EmptyState
       icon="gavel"
@@ -121,7 +109,14 @@ export function DisputesPage() {
           <Skeleton className="hidden h-96 lg:block" />
         </div>
       ) : queue.isError ? (
-        <Failure error={queue.error} retry={() => void queue.refetch()} />
+        <ErrorState
+          error={queue.error}
+          title="Chưa tải được tranh chấp"
+          description={contractError(queue.error)}
+          forbiddenTitle="Bạn không có quyền xem hàng đợi tranh chấp"
+          forbiddenDescription="Chỉ tài khoản Trọng tài viên mới duyệt được kết quả giám định."
+          onRetry={() => void queue.refetch()}
+        />
       ) : !items.length && !breachCaseId ? (
         <EmptyState
           icon="task_alt"
