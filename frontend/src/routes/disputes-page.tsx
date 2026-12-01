@@ -92,7 +92,7 @@ export function DisputesPage() {
               { label: "Tranh chấp", to: "/disputes" },
               { label: "Hồ sơ vụ việc" },
             ]
-          : [{ label: "Tranh chấp" }]
+          : []
       }
     >
       <p className="text-sm text-text-secondary">

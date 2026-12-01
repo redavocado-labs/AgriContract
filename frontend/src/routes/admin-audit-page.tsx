@@ -47,7 +47,6 @@ export function AdminAuditPage() {
   return (
     <AppPageShell
       title="Nhật ký bằng chứng"
-      crumbs={[{ label: "Nhật ký bằng chứng" }]}
     >
       <Banner variant="info">
         Mỗi lần bạn mở nhật ký, hệ thống ghi lại một bản ghi không xoá được.

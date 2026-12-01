@@ -49,7 +49,7 @@ export function SellerPlotsPage() {
   )
 
   return (
-    <AppPageShell crumbs={[{ label: "Lô đất của tôi" }]}>
+    <AppPageShell>
       <title>Lô đất của tôi — AgriContract</title>
 
       <PageHeader

@@ -32,7 +32,7 @@ export function OperationsPage() {
   const oldestItems = plotReviewsQuery.data?.content ?? []
 
   return (
-    <AppPageShell crumbs={[{ label: "Vận hành" }]}>
+    <AppPageShell>
       <title>Tổng quan vận hành — AgriContract</title>
 
       <PageHeader

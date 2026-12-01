@@ -4,25 +4,24 @@ import { useOrganizationProfile } from "../hooks/use-organization-profile"
 import { useOrganizationPermissions } from "../hooks/use-organization-permissions"
 import { ProfileError, ProfileLoading } from "./profile-state"
 import { Banner } from "@/shared/ui/banner"
-import { OrganizationLayout } from "./organization-layout"
 
 // Mounted inside Phase B RequireAuth. Pending/rejected profiles may still view pages.
 export function RequireOrganizationProfile() {
   const profile = useOrganizationProfile()
   if (profile.isPending)
     return (
-      <OrganizationLayout title="Cài đặt tài khoản">
+      <main className="mx-auto min-h-screen w-full max-w-(--container-app) bg-page-bg px-4 py-8 lg:px-8">
         <ProfileLoading />
-      </OrganizationLayout>
+      </main>
     )
   if (profile.isError && !profile.data)
     return (
-      <OrganizationLayout title="Cài đặt tài khoản">
+      <main className="mx-auto min-h-screen w-full max-w-(--container-app) bg-page-bg px-4 py-8 lg:px-8">
         <ProfileError
           error={profile.error}
           retry={() => void profile.refetch()}
         />
-      </OrganizationLayout>
+      </main>
     )
   if (profile.data === null) return <Navigate to="/onboarding" replace />
   return <Outlet />
