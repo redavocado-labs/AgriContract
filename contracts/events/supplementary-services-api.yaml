@@ -2665,10 +2665,15 @@ paths:
       x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
-      summary: Messages in sequence order; afterSequence fetches what a dropped websocket missed
+      summary: Messages in sequence order; afterSequence fetches what a dropped websocket missed, beforeSequence pages back through history
+      description: >-
+        At most one of afterSequence and beforeSequence (400 otherwise). afterSequence returns the next messages in
+        ascending order; beforeSequence returns the limit messages just before it, still in ascending order; neither
+        returns the latest limit messages.
       parameters:
       - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: afterSequence, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: beforeSequence, in: query, required: false, schema: {type: integer, minimum: 1}}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
       responses:
         '200':
@@ -2762,6 +2767,7 @@ paths:
       - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: reason, in: query, required: true, schema: {type: string, minLength: 10, maxLength: 500}}
       - {name: afterSequence, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: beforeSequence, in: query, required: false, schema: {type: integer, minimum: 1, description: Same rules as listConversationMessages.}}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
       responses:
         '200':
@@ -2908,10 +2914,10 @@ paths:
       x-implementation: planned
       x-owner: audit-service
       x-auth: BUYER, SELLER, OPERATOR
-      summary: Download the PDF, GeoJSON or CSV of a FINAL package; every download is logged
+      summary: Download the PDF, GeoJSON or CSV of a FINAL package, or the original documents of a supplement as ZIP; every download is logged
       parameters:
         - { name: packageId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: format, in: path, required: true, schema: { enum: [PDF, GEOJSON, CSV] } }
+        - { name: format, in: path, required: true, schema: { enum: [PDF, GEOJSON, CSV, ORIGINALS_ZIP] }, description: 'ORIGINALS_ZIP only for an ORIGINAL_DOCUMENTS_SUPPLEMENT package (409 otherwise): the approved original files with a manifest of name, plot and SHA-256.' }
       responses:
         "200":
           description: The file
@@ -2919,6 +2925,7 @@ paths:
             application/pdf: { schema: { type: string, format: binary } }
             application/geo+json: { schema: { type: string, format: binary } }
             text/csv: { schema: { type: string, format: binary } }
+            application/zip: { schema: { type: string, format: binary } }
         "401": { description: No signed-in caller }
         "403": { description: 'Not a member of a party organization, and not OPERATOR' }
         "404": { description: Not found }
@@ -4026,12 +4033,27 @@ components:
     RfqMatchItem:
       type: object
       additionalProperties: false
-      required: [listingId, listingVersionToken, sellerOrganizationId, score, displayScore, criteria, rfqVersion]
+      required: [listingId, listingVersionToken, sellerOrganizationId, listing, score, displayScore, criteria, rfqVersion]
       properties:
         listingId: {type: string, format: uuid}
         listingVersionToken: {type: string}
         sellerOrganizationId: {type: string, format: uuid}
         sellerOrganizationName: {type: string}
+        listing:
+          type: object
+          additionalProperties: false
+          required: [productName, coffeeType, askingUnitPrice, quantityAvailable, minOrderQuantity, plotProvinceCodes, eudrStatus]
+          description: Listing summary as scored, so the result page needs no getListing per row.
+          properties:
+            productName: {type: string}
+            coffeeType: {enum: [ARABICA, ROBUSTA]}
+            coverImageUrl: {type: ['null', string]}
+            askingUnitPrice: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+            quantityAvailable: {type: number, minimum: 0}
+            minOrderQuantity: {type: number, exclusiveMinimum: 0}
+            estimatedAvailabilityDate: {type: ['null', string], format: date}
+            plotProvinceCodes: {type: array, items: {type: string}}
+            eudrStatus: {$ref: '#/components/schemas/EudrStatus'}
         sellerReputation:
           oneOf:
             - {$ref: '#/components/schemas/SellerReputation'}
@@ -4306,7 +4328,7 @@ components:
             additionalProperties: false
             required: [format, sha256]
             properties:
-              format: { enum: [PDF, GEOJSON, CSV] }
+              format: { enum: [PDF, GEOJSON, CSV, ORIGINALS_ZIP] }
               sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
         eudrStatusAtFreeze: { $ref: '#/components/schemas/EudrStatus' }
         includesOriginalDocuments: { type: boolean }
