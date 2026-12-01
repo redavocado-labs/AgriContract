@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Placemark><name>Hộ Y Thắng Mlô</name><ExtendedData><Data name="area_ha"><value>0.43</value></Data></ExtendedData><Polygon><outerBoundaryIs><LinearRing><coordinates>108.130000,12.730000,0 108.130600,12.730000,0 108.130600,12.730600,0 108.130000,12.730600,0 108.130000,12.730000,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+</Document></kml>
