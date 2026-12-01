@@ -32,6 +32,8 @@ oneOf:
   - {$ref: "#/$defs/mutualTerminationProposedRequested"}
   - {$ref: "#/$defs/escrowRemedyLegAlertRequested"}
   - {$ref: "#/$defs/escrowRemedyRejectedRequested"}
+  - {$ref: "#/$defs/organizationAuthorityNoticeRequested"}
+  - {$ref: "#/$defs/organizationInvitationRequested"}
 $defs:
   uuid: {type: string, format: uuid}
   nullableUuid:
@@ -685,3 +687,51 @@ $defs:
               proposedAt: {type: string, format: date-time}
               expiresAt: {type: string, format: date-time}
               proposalNumber: {type: integer, minimum: 1, maximum: 3, description: Which of the proposer's 3 proposals this is.}
+  organizationAuthorityNoticeRequested:
+    x-publisher: user-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: user-service-phase2-design.md sections 10.4 and 10.5 (D132)
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.organization_authority_notice_requested}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [organizationId, organizationName, noticeType, recipientContact, recipientKind]
+            additionalProperties: false
+            properties:
+              organizationId: {$ref: "#/$defs/uuid"}
+              organizationName: {type: string}
+              noticeType: {enum: [AUTHORITY_GRANTED, AUTHORIZATION_EXPIRING_7_DAYS, AUTHORIZATION_EXPIRING_2_DAYS, AUTHORIZATION_EXPIRED, CONTRACT_SIGNED_ON_BEHALF, NO_SIGNER_LEFT, MEMBER_REMOVED]}
+              recipientKind: {enum: [LEGAL_REPRESENTATIVE, MEMBER, ADMINISTRATOR]}
+              recipientContact: {type: string, minLength: 5, description: Email or phone; a legal representative may have no account.}
+              memberName: {type: [string, "null"]}
+              permissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}
+              expiresAt: {type: [string, "null"], format: date-time}
+              contractId: {$ref: "#/$defs/nullableUuid"}
+              pendingSigningTasks: {type: [integer, "null"], minimum: 0}
+              revokeLinkToken: {type: [string, "null"], description: 'Single-use token for the "Không phải tôi ủy quyền / Thu hồi ngay" link (legal representative notices only).'}
+  organizationInvitationRequested:
+    x-publisher: user-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: user-service-phase2-design.md section 10.6 (D132)
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.organization_invitation_requested}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [invitationId, organizationName, recipientEmail, permissions, expiresAt]
+            additionalProperties: false
+            properties:
+              invitationId: {$ref: "#/$defs/uuid"}
+              organizationName: {type: string}
+              recipientEmail: {type: string, format: email}
+              permissions: {type: array, items: {enum: [TRADE, ADMINISTER]}}
+              expiresAt: {type: string, format: date-time}

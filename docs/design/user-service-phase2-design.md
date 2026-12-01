@@ -20,6 +20,8 @@ Phase 1 có `UserProfile` tối giản (`organizationName`, `role`, contact info
 
 ## 2. Domain Model — `UserProfile`
 
+> **Sửa 02/12/2026 (D132):** bên giao dịch chuyển sang `Organization` + `Membership` (§10). `organizationName` và `authorizationExpiresAt` theo tài khoản dưới đây là mô hình cũ, thay bằng hồ sơ tổ chức và giấy ủy quyền theo thành viên; role BUYER/SELLER của tài khoản phải trùng vai trò của tổ chức.
+
 | Field | Loại | Ghi chú |
 |---|---|---|
 | `userId` | String/UUID | Keycloak `sub`, identity ổn định |
@@ -242,6 +244,9 @@ Không thêm credential, password hoặc Keycloak token vào `user_db`.
 - **Không có tính năng đổi email (13/11/2026, D47).** Người dùng không tự đổi được; gõ sai lúc đăng ký thì đăng ký lại. Đổi email đúng nghĩa cần OTP tới địa chỉ mới và đồng bộ Keycloak — hướng phát triển (§2.3).
 - **Tài khoản chưa xác minh giữ tối đa 24 giờ.** Trong khoảng đó chủ thật của địa chỉ bị chiếm chỗ không đăng ký được; họ được báo thử lại sau 24 giờ (§2.3).
 
+- **Không viết code chuyển dữ liệu sang mô hình tổ chức (D132):** chưa có người dùng thật, seed demo viết lại. Khi có dữ liệu thật: mỗi user cũ → tổ chức tạm chờ bổ sung MST, xung đột (trùng tên công ty, thiếu MST, xung đột đại diện) vào hàng chờ OPERATOR; giữ lịch sử hợp đồng và người ký.
+- v1 mỗi tài khoản thuộc đúng một tổ chức; tổ chức không vừa mua vừa bán.
+
 ## 9. Status — User-service Design
 
 **Chốt:** user-service sở hữu profile/KYC/authorization và cache lock; Keycloak sở hữu credential; contract-service sở hữu Signature. Public/internal DTO tách hẳn để đóng KI-3. Enforcement ở use-case, không ở Gateway; `sign()` fail-closed. Events KYC và lock đủ dữ liệu cho notification nhưng không làm notification gọi sync ngược. **Cập nhật 17/07/2026:** `reputation.unlocked` mang `effectiveLockedUntil` do reputation-service tính lại từ các `lock_entry` còn hiệu lực — đóng edge case user có nhiều lock chồng nhau bị mở khoá nhầm khi unlock sớm 1 lock; cả 2 event lock/unlock thêm `occurredAt` cho ordering (§2.2, §5, §7).
@@ -249,3 +254,109 @@ Không thêm credential, password hoặc Keycloak token vào `user_db`.
 ---
 
 *Design bổ sung: 16/07/2026 · Sync role SRS v1.6: 12/10/2026 ·  Rà soát cross-service + sửa: 17/07/2026 · Chưa code · Sẵn sàng đồng bộ vào SDS/Architecture ở lần regenerate kế tiếp.*
+
+---
+
+## 10. Tổ chức, thành viên và quyền ký (mới 02/12/2026 — D132)
+
+**Bên giao dịch là tổ chức, không phải tài khoản.** Hợp đồng ký giữa 2 tổ chức; người bấm ký là thành viên có quyền ký, tên và căn cứ đại diện của họ được ghi vào chữ ký. Uy tín, khoá uy tín, tiền cọc và tài khoản ngân hàng đều theo tổ chức. Nhân viên nghỉ việc thì hợp đồng vẫn thuộc công ty, đồng nghiệp theo dõi tiếp.
+
+Mô hình này thay cho `UserProfile.organizationName` (chữ tự do) và `authorizationExpiresAt` theo tài khoản ở §2. Dữ liệu cũ không chuyển: chưa có người dùng thật, seed demo viết lại theo mô hình tổ chức cho cả buyer lẫn seller rồi reset DB. Khi có dữ liệu thật thì chuyển theo cách "mỗi user cũ → tổ chức tạm chờ MST, xung đột vào hàng chờ OPERATOR" (Known Limitation §8).
+
+### 10.1 `Organization`
+
+| Field | Ghi chú |
+|---|---|
+| `organizationId` | UUID |
+| `taxCode` | MST chuẩn hoá (`^[0-9]{10}(-[0-9]{3})?$`), **UNIQUE** kể cả hai hồ sơ nộp cùng lúc |
+| `type` | `ENTERPRISE` (doanh nghiệp/HTX — ĐKKD) \| `HOUSEHOLD` (hộ kinh doanh/cá nhân — giấy ĐK hộ KD hoặc CCCD; chủ hộ là đại diện) |
+| `tradingRole` | `BUYER \| SELLER` — **vai trò gắn với tổ chức**, mọi thành viên theo vai trò này, chọn lúc đăng ký, đổi phải OPERATOR duyệt. Không có tổ chức vừa mua vừa bán |
+| `legalName`, `address` | Theo giấy tờ đã duyệt |
+| `legalRepresentative` | Tên, số giấy tờ (đã che bớt khi hiển thị), email/SĐT liên hệ do người nộp khai; `userId` nullable — **không bắt buộc có tài khoản** (§10.5) |
+| `status` | `PENDING_REVIEW \| VERIFIED \| REJECTED \| SUSPENDED` |
+| `taxVerification` | Kết quả Casso gần nhất (§11) |
+| `bankAccountRef` | Tài khoản nhận/trả tiền của tổ chức (bank-service mock theo tổ chức — #797) |
+
+Tài khoản Keycloak vẫn mang realm role `BUYER`/`SELLER`, nhưng role phải **trùng `tradingRole` của tổ chức** mà tài khoản là thành viên. v1: mỗi tài khoản thuộc đúng một tổ chức.
+
+### 10.2 `Membership` và 3 quyền
+
+| Quyền | Được làm | Ai cấp |
+|---|---|---|
+| `ADMINISTER` (quản trị) | Mời, gỡ thành viên; gán/thu hồi quyền giao dịch | Người đại diện theo pháp luật, hoặc qua giấy ủy quyền đã duyệt |
+| `TRADE` (giao dịch) | RFQ, chat, tạo offer, xác nhận cân/nhận hàng, mở tranh chấp, nộp bằng chứng | Quản trị bấm trên app, **không cần OPERATOR** |
+| `SIGN` (ký) | Ký hợp đồng; đồng ý sửa điều khoản sau ký, điều chỉnh giá; chấm dứt/thay thế hợp đồng; đồng ý tất toán tranh chấp | **Chỉ** qua hồ sơ ủy quyền được 2 OPERATOR duyệt (maker-checker, §10.4) — quản trị không tự cấp |
+
+Một người giữ được nhiều quyền. **Mọi thành viên xem hết** hợp đồng, RFQ, chat, gói bằng chứng của tổ chức; quyền chỉ quyết định bấm nút gì. Không có "người phụ trách hợp đồng": thông báo việc cần làm gửi cho mọi thành viên có quyền làm việc đó.
+
+Ví dụ: Cty Tây Nguyên có Hùng (đại diện theo pháp luật: cả 3 quyền), Nam (quản trị + giao dịch, theo giấy ủy quyền), Lan và Tú (giao dịch). Tú nghỉ → Lan hoặc Hùng bấm nhận hàng thay ngay; quyền giao dịch không gắn với từng hợp đồng.
+
+**Người đại diện theo pháp luật** đã xác minh luôn có đủ 3 quyền và không ai trong tổ chức gỡ được; đổi người đại diện phải nộp ĐKKD mới, 2 OPERATOR duyệt. Tổ chức vì vậy không bao giờ "không còn ai".
+
+### 10.3 Quyền xét tại đúng lúc thao tác
+
+Server kiểm quyền **mỗi lần** thao tác (kể cả phiên đăng nhập còn hạn): còn là thành viên không, còn quyền đó không, giấy ủy quyền còn hạn không, tổ chức có bị khoá uy tín không. contract-service, rfq-service, conversation-service gọi `checkOrganizationAuthorityInternal` (fail-closed, như lock check hiện có).
+
+- Chữ ký/hành động làm lúc còn quyền **ràng buộc tổ chức mãi**, kể cả khi sau đó bị thu hồi.
+- Hợp đồng đang chạy **không dừng** và **không "chuyển" cho ai** khi người ký mất quyền: hợp đồng vốn thuộc tổ chức. Việc cần quyền ký thì thành viên khác còn quyền làm; việc giao hàng hằng ngày chỉ cần quyền giao dịch.
+- Tổ chức không còn ai có quyền ký: tổ chức tự xử lý (nộp ủy quyền mới). Hạn vẫn chạy như bên không làm nghĩa vụ — **không dừng hạn**, để không ai cố ý để hết hạn ủy quyền nhằm kéo dài thời gian. Hệ thống báo quản trị "không còn người ký, có N việc chờ ký".
+
+### 10.4 Ủy quyền: cấp, hết hạn, thu hồi
+
+- **Cấp quyền ký / quản trị qua giấy ủy quyền:** người nộp tải giấy ủy quyền (phạm vi, thời hạn). Một OPERATOR lập, một OPERATOR khác kiểm (maker-checker; người kiểm không có quan hệ lợi ích đã khai). Ghi lý do override nếu chấp nhận khi dữ liệu nguồn không khớp.
+- **Giấy ủy quyền bắt buộc có hạn, tối đa 12 tháng.** Không nhận "vô thời hạn". Báo trước **7 ngày** và nhắc lại **2 ngày** cho người được ủy quyền, quản trị và người đại diện theo pháp luật. Đúng hạn tự chặn. Giấy mới duyệt lại như lần đầu; trong lúc chờ duyệt không ký được.
+- **Thu hồi / gỡ thành viên:** quản trị hoặc người đại diện bấm trên app, **hiệu lực ngay, không cần OPERATOR** (chỉ làm giảm quyền). Gỡ thành viên = mất mọi quyền và quyền xem dữ liệu tổ chức. Việc đã làm giữ nguyên trong lịch sử, đứng tên người đó. Khoảng trống trước lúc bấm là rủi ro của tổ chức (Quy chế).
+- Quản trị gỡ được thành viên khác nhưng không gỡ được người đại diện theo pháp luật.
+
+### 10.5 Người đại diện theo pháp luật không bắt buộc có tài khoản
+
+Giống ngân hàng: giám đốc ký giấy ủy quyền, nhân viên đi làm thủ tục.
+
+- Người nộp (vd Nam) **phải khai email hoặc SĐT của người đại diện** (vd Hùng). Hệ thống gửi cho Hùng dù Hùng không có tài khoản: khi Nam được cấp quyền ("Nam vừa được cấp quyền ký thay công ty" — chặn giấy giả), khi giấy sắp hết hạn, và (tuỳ chọn) khi có hợp đồng ký nhân danh công ty. Mỗi thông báo có link "Không phải tôi ủy quyền / Thu hồi ngay".
+- **Thu hồi không cần tài khoản:** Hùng gửi công văn thu hồi có chữ ký qua form công khai `submitRepresentativeRequest` (hoặc email). OPERATOR đối chiếu tên + CCCD khớp người đại diện trên ĐKKD → **khoá ngay** người bị thu hồi (1 OPERATOR là đủ vì chỉ giảm quyền), ghi log + căn cứ.
+- Hùng tạo tài khoản lúc nào cũng được: xác minh khớp ĐKKD → thành người gốc, đủ 3 quyền.
+- Đổi người đại diện (thay giám đốc): nộp ĐKKD mới, 2 OPERATOR duyệt; trong lúc chờ, công ty có thể yêu cầu OPERATOR **tạm khoá khẩn cấp** người đại diện cũ (kèm căn cứ, ghi log).
+
+### 10.6 Đăng ký lần đầu và lời mời
+
+```text
+Tạo tài khoản + xác minh email (D45/D47)
+   ├─ email có lời mời → xem tên tổ chức + quyền được mời → chấp nhận → thành viên (xong)
+   └─ không có lời mời
+        → nhập MST → Casso trả tên/trạng thái → người nộp xác nhận "đúng công ty tôi"
+        → chọn "Tôi là người đại diện theo pháp luật" | "Tôi được tổ chức ủy quyền"
+        → tải ĐKKD (+ giấy ủy quyền, + email/SĐT người đại diện nếu được ủy quyền)
+        → LUÔN trả "Đã nhận yêu cầu. Bạn có thể theo dõi tiến độ trong hồ sơ cá nhân."
+        → OPERATOR duyệt (2 người với quyền ký) → tổ chức VERIFIED
+```
+
+- **Phản hồi thống nhất:** với mọi MST hợp lệ, API và giao diện trả cùng một câu; người nộp chỉ thấy tiến độ yêu cầu của mình. Không lộ MST nào đã có trên sàn (chống dò danh sách khách hàng). Tên công ty Casso trả là dữ liệu sổ thuế công khai, không phải thông tin "đã có trên sàn".
+- MST đã có tổ chức VERIFIED: OPERATOR xử lý yêu cầu như **xin gia nhập**, dùng lại hồ sơ pháp nhân, chỉ xét quan hệ + phạm vi ủy quyền của người nộp. Pháp nhân chưa xác minh: OPERATOR xác minh pháp nhân lần đầu (nhân viên được ủy quyền được phép mở hồ sơ lần đầu).
+- Lời mời gắn email đã xác minh, có hạn 7 ngày; người nhận không nhập lại MST hay ĐKKD. Lời mời chỉ cấp `TRADE` (và `ADMINISTER` nếu người mời là người đại diện); không bao giờ cấp `SIGN`.
+- Trạng thái hồ sơ để người dùng biết bước tiếp: `SUBMITTED`, `NEEDS_MORE_DOCUMENTS` (OPERATOR chỉ rõ chứng từ thiếu), `APPROVED`, `REJECTED`.
+
+### 10.7 Audit và chống hồ sơ giả
+
+Mọi thao tác trên tổ chức, thành viên, ủy quyền, giấy tờ là audit event append-only (ai, vai trò, thời điểm, tổ chức, hành động, trước/sau ở mức cần, nguồn kiểm tra, lý do, mã yêu cầu); sửa = event điều chỉnh mới. Lưu hash file bằng chứng đã xem. Dấu hiệu bất thường (nhiều tài khoản cùng MST, giấy trùng hash, người đại diện không khớp, email/địa chỉ dùng cho nhiều pháp nhân, đổi thông tin liên tục) → hàng chờ enhanced review; không tự kết luận từ một tín hiệu.
+
+### 10.8 Ảnh hưởng sang service khác
+
+| Service | Thay đổi |
+|---|---|
+| contract-service | Bên hợp đồng = `buyerOrganizationId`/`sellerOrganizationId`; `sign()` và mọi hành động cần `SIGN` gọi `checkOrganizationAuthorityInternal` ở initiate **và** verify (signature §5); chữ ký lưu người ký + căn cứ đại diện; chặn buyer và seller cùng tổ chức |
+| escrow / bank | Tiền cọc, thanh toán từ và về tài khoản của tổ chức (#797 đổi từ mỗi user sang mỗi tổ chức) |
+| reputation-service | Điểm và khoá theo tổ chức; `reputation.locked/unlocked` mang `organizationId` |
+| product-service | Listing thuộc tổ chức seller; `ListingResponse.sellerOrganizationId` |
+| rfq / conversation | Mọi kiểm quyền dùng membership + quyền `TRADE` |
+
+## 11. Casso — tra MST (mới 02/12/2026 — D133)
+
+Casso (API `GET https://api.vietqr.io/v2/business/{MST}`, key do nhóm đã đăng ký) trả **MST, tên doanh nghiệp (kèm tên quốc tế/viết tắt nếu có), địa chỉ, trạng thái người nộp thuế** ("NNT đang hoạt động"…) cùng metadata nguồn (Cục Thuế, dữ liệu có thể trễ ~3 tuần). **Không có người đại diện hay chủ sở hữu.**
+
+- Backend gọi (user-service), key nằm ở biến môi trường, **không** ở frontend. Gọi khi người nộp nhập MST trong luồng §10.6, sau khi người nộp tick đồng ý cho AgriContract tra cứu (`TAX_LOOKUP`, sổ consent §12).
+- Lưu tối thiểu: MST, tên, trạng thái, `requestId`/thời điểm tra, nguồn, phiên bản tích hợp. Không lưu nguyên response; không trả raw response ra FE.
+- Kết quả có hạn **30 ngày**, quá hạn → `EXPIRED_RECHECK_REQUIRED`. Casso lỗi → `SOURCE_UNAVAILABLE`, OPERATOR tra tay trên nguồn chính thức và ghi nguồn, URL/mã tra cứu, thời điểm, người tra, kết quả (`OPERATOR_VERIFIED`, không gọi là xác minh tự động).
+- `tax_status: VALID_ACTIVE | INVALID | INACTIVE | SOURCE_UNAVAILABLE | EXPIRED_RECHECK_REQUIRED`.
+- **Casso không thay OPERATOR:** chỉ chứng minh MST có thật, đang hoạt động, đúng tên. Người đại diện, quyền quản trị, quyền ký, giấy ủy quyền vẫn do OPERATOR đối chiếu ĐKKD/CCCD. Dữ liệu trễ nên công ty vừa giải thể vẫn có thể hiện "đang hoạt động".
+- Không crawl MST hàng loạt, không có ô tìm MST tự do cho người ngoài.
+- TODO: quota và điều khoản lưu dữ liệu theo hợp đồng key (chưa có tài liệu công khai — Cường kiểm dashboard).

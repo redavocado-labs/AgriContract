@@ -2287,6 +2287,458 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  # ---------- user-service: organizations, membership, signing authority (D132, 02/12/2026) ----------
+  /api/v1/organizations/tax-lookup:
+    x-service-owner: user-service
+    post:
+      operationId: lookupTaxCode
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        User-service design §11. Calls Casso from the backend after the caller has given the TAX_LOOKUP
+        consent. Returns only the public tax-registry facts so the caller can confirm "this is my company";
+        never says whether the tax code already has an organization on the platform. No legal
+        representative is returned (Casso does not provide one).
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [taxCode]
+              properties:
+                taxCode: {type: string, pattern: '^[0-9]{10}(-[0-9]{3})?$'}
+      responses:
+        '200': {description: Tax registry facts., content: {application/json: {schema: {$ref: '#/components/schemas/TaxLookupResult'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/applications:
+    x-service-owner: user-service
+    post:
+      operationId: submitOrganizationApplication
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        User-service design §10.6. Opens a new organization or asks to join an existing one by tax code.
+        Every valid tax code gets the same 202 body and message; whether the organization already exists
+        is decided internally by the OPERATOR review. The caller's realm role must equal tradingRole.
+        An authorized applicant must give the legal representative's email or phone.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationApplicationRequest'}}}}
+      responses:
+        '202': {description: Always "Đã nhận yêu cầu. Bạn có thể theo dõi tiến độ trong hồ sơ cá nhân.", content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationApplicationReceipt'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/applications/mine:
+    x-service-owner: user-service
+    get:
+      operationId: listMyOrganizationApplications
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: The caller's own applications and their progress; never shows other applicants.
+      responses:
+        '200': {description: Applications., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationApplicationStatus'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/organizations/applications/{applicationId}/documents:
+    x-service-owner: user-service
+    post:
+      operationId: addOrganizationApplicationDocuments
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Answers NEEDS_MORE_DOCUMENTS with the documents the OPERATOR asked for; the application goes back to review.
+      parameters:
+        - {name: applicationId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [documentIds]
+              properties:
+                documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}}
+      responses:
+        '202': {description: Back in review.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/me:
+    x-service-owner: user-service
+    get:
+      operationId: getMyOrganization
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: The caller's organization and the caller's own permissions right now; 404 when the caller has none yet.
+      responses:
+        '200': {description: Organization., content: {application/json: {schema: {$ref: '#/components/schemas/MyOrganization'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/organizations/me/members:
+    x-service-owner: user-service
+    get:
+      operationId: listMyOrganizationMembers
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Every member sees every member with permissions and authorization expiry.
+      responses:
+        '200': {description: Members., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationMember'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/organizations/me/members/{userId}:
+    x-service-owner: user-service
+    delete:
+      operationId: removeOrganizationMember
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        ADMINISTER or the legal representative. Effective immediately, no OPERATOR step: the member loses
+        every permission and all read access to the organization's data. Past actions stay in history.
+        The legal representative cannot be removed (409).
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/me/members/{userId}/trade-permission:
+    x-service-owner: user-service
+    put:
+      operationId: setMemberTradePermission
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: ADMINISTER grants or revokes TRADE on the spot. SIGN and ADMINISTER are never granted here.
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [granted]
+              properties:
+                granted: {type: boolean}
+      responses:
+        '204': {description: Saved.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/organizations/me/members/{userId}/authorization/revoke:
+    x-service-owner: user-service
+    post:
+      operationId: revokeMemberAuthorization
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: ADMINISTER or the legal representative withdraws SIGN and/or ADMINISTER given by an authorization letter; effective immediately.
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [permissions]
+              properties:
+                permissions: {type: array, minItems: 1, uniqueItems: true, items: {enum: [SIGN, ADMINISTER]}}
+                reason: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '204': {description: Revoked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/me/authorizations:
+    x-service-owner: user-service
+    get:
+      operationId: listMyOrganizationAuthorizations
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      responses:
+        '200': {description: Authorization letters and their review state., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationAuthorization'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      operationId: submitOrganizationAuthorization
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        Sends an authorization letter that gives a member SIGN and/or ADMINISTER. The letter must have an
+        expiry at most 12 months ahead. Two different OPERATORs review it (maker-checker); the legal
+        representative is notified when it is granted.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationAuthorizationRequest'}}}}
+      responses:
+        '202': {description: In review., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationAuthorization'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/me/invitations:
+    x-service-owner: user-service
+    get:
+      operationId: listMyOrganizationInvitations
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      responses:
+        '200': {description: Pending and past invitations., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationInvitation'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: inviteOrganizationMember
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: ADMINISTER invites an email; valid 7 days. An invitation gives TRADE (ADMINISTER only when the inviter is the legal representative), never SIGN.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, permissions]
+              properties:
+                email: {type: string, format: email}
+                permissions: {type: array, minItems: 1, uniqueItems: true, items: {enum: [TRADE, ADMINISTER]}}
+      responses:
+        '201': {description: Invited., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationInvitation'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/me/invitations/{invitationId}:
+    x-service-owner: user-service
+    delete:
+      operationId: cancelOrganizationInvitation
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      parameters:
+        - {name: invitationId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '204': {description: Cancelled.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/organizations/invitations/received:
+    x-service-owner: user-service
+    get:
+      operationId: listReceivedOrganizationInvitations
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Invitations sent to the caller's verified email; shows the organization name and the offered permissions.
+      responses:
+        '200': {description: Invitations., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationInvitation'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/organizations/invitations/{invitationId}/accept:
+    x-service-owner: user-service
+    post:
+      operationId: acceptOrganizationInvitation
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: The caller's verified email must equal the invited email and the caller's role the organization's tradingRole; the caller must not belong to another organization (v1 one organization per account).
+      parameters:
+        - {name: invitationId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '204': {description: Joined.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/public/organizations/representative-requests:
+    x-service-owner: user-service
+    post:
+      operationId: submitRepresentativeRequest
+      x-implementation: planned
+      security: []
+      description: >-
+        User-service design §10.5. A legal representative without an account withdraws or denies an
+        authorization ("Không phải tôi ủy quyền / Thu hồi ngay" link, or the public form) with a signed
+        letter and an ID document. An OPERATOR checks name and ID against the business registration and
+        suspends the member at once. Same 202 for every request; rate limited per IP at the gateway.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [taxCode, representativeName, contact, requestType, letter]
+              properties:
+                taxCode: {type: string, pattern: '^[0-9]{10}(-[0-9]{3})?$'}
+                representativeName: {type: string, minLength: 1, maxLength: 200}
+                contact: {type: string, minLength: 5, maxLength: 200, description: Email or phone.}
+                requestType: {enum: [REVOKE_AUTHORIZATION, DENY_AUTHORIZATION, SUSPEND_MEMBER]}
+                memberName: {type: string, maxLength: 200}
+                noticeToken: {type: string, maxLength: 200, description: Token from the notice link, when the request starts there.}
+                letter: {type: string, format: binary, description: Signed letter, PDF or image, at most 10 MB.}
+                identityDocument: {type: string, format: binary}
+      responses:
+        '202': {description: Received; an OPERATOR verifies it.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/admin/organizations/reviews:
+    x-service-owner: user-service
+    get:
+      operationId: listOrganizationReviews
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: Queue of organization applications, authorization letters, representative changes and representative requests.
+      parameters:
+        - {name: kind, in: query, required: false, schema: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST]}}
+        - {name: stage, in: query, required: false, schema: {enum: [WAITING_MAKER, WAITING_CHECKER, NEEDS_MORE_DOCUMENTS, ENHANCED_REVIEW]}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: Queue., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationReviewPage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/organizations/reviews/{reviewId}:
+    x-service-owner: user-service
+    get:
+      operationId: getOrganizationReview
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: Full file with documents, tax lookup and anomaly signals; every read is read-audited.
+      parameters: [{name: reviewId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Review., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationReview'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/organizations/reviews/{reviewId}/proposal:
+    x-service-owner: user-service
+    post:
+      operationId: proposeOrganizationReviewDecision
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        Maker step. Records what was checked (source, URL or lookup code, time, result) and the proposed
+        outcome. APPROVE of an application or authorization needs a second OPERATOR (approveOrganizationReview);
+        REQUEST_DOCUMENTS and REJECT take effect at once. A REPRESENTATIVE_REQUEST that is verified suspends
+        the member immediately with one OPERATOR (it only reduces rights).
+      parameters:
+        - {name: reviewId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationReviewProposal'}}}}
+      responses:
+        '200': {description: Recorded., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationReview'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/organizations/reviews/{reviewId}/approval:
+    x-service-owner: user-service
+    post:
+      operationId: approveOrganizationReview
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: Checker step. A different OPERATOR from the maker, with no declared conflict of interest (409 SAME_OPERATOR); approves or sends back.
+      parameters:
+        - {name: reviewId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approve]
+              properties:
+                approve: {type: boolean}
+                note: {type: [string, 'null'], maxLength: 1000}
+                overrideReason: {type: [string, 'null'], maxLength: 1000, description: Required when approving although the source data does not match.}
+      responses:
+        '200': {description: Decided., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationReview'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/organizations/{organizationId}/members/{userId}/emergency-suspension:
+    x-service-owner: user-service
+    post:
+      operationId: suspendOrganizationMemberEmergency
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: Temporary suspension on a verified request from the legal representative, e.g. while a change of representative is in review. Requires the request reference and a reason; audited.
+      parameters:
+        - {name: organizationId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reviewId, reason]
+              properties:
+                reviewId: {type: string, format: uuid, description: The verified REPRESENTATIVE_REQUEST or REPRESENTATIVE_CHANGE.}
+                reason: {type: string, minLength: 10, maxLength: 1000}
+      responses:
+        '204': {description: Suspended.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /internal/v1/organizations/members/{userId}:
+    x-service-owner: user-service
+    get:
+      x-internal: true
+      x-implementation: planned
+      operationId: getOrganizationMembershipInternal
+      security: [{serviceAuth: []}]
+      description: Membership, permissions in effect now, organization status and lock; short cache allowed for read checks only.
+      parameters: [{name: userId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Membership., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationMembershipInternal'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /internal/v1/organizations/authority-checks:
+    x-service-owner: user-service
+    post:
+      x-internal: true
+      x-implementation: planned
+      operationId: checkOrganizationAuthorityInternal
+      security: [{serviceAuth: []}]
+      description: >-
+        Fail-closed check at the moment of an action (user-service §10.3): member of the organization,
+        permission in effect, authorization letter not expired, organization VERIFIED and not locked.
+        contract-service calls it at sign initiate and verify; the returned basis is stored with the signature.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId, organizationId, permission]
+              properties:
+                userId: {type: string, format: uuid}
+                organizationId: {type: string, format: uuid}
+                permission: {enum: [TRADE, SIGN, ADMINISTER]}
+      responses:
+        '200': {description: Decision., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationAuthorityDecision'}}}}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -2751,6 +3203,8 @@ components:
         reservedQuantity: {type: number, exclusiveMinimum: 0, readOnly: true, description: Product-service reservation snapshot in canonical kilograms (kg); must equal the sum of milestone committedQuantity before SIGNED. Contract-service never treats this as an inventory counter.}
         buyerId: {type: string, format: uuid}
         sellerId: {type: string, format: uuid}
+        buyerOrganizationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D132. Contract party; null only on pre-organization rows.'}
+        sellerOrganizationId: {type: [string, 'null'], format: uuid, x-implementation: planned}
         rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned}
         conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: Opens the chat for this contract.}
         status: {enum: [OFFERED, NEGOTIATING, SIGNED, ACTIVE, REPLACEMENT_PENDING, SUPERSEDE_REFUND_PENDING, ACTIVATION_REFUND_PENDING, SETTLED, TERMINATED, WITHDRAWN, SUPERSEDED, ACTIVATION_FAILED]}
@@ -2787,6 +3241,10 @@ components:
             properties:
               role: {enum: [BUYER, SELLER]}
               signedAt: {type: string, format: date-time}
+              signerDisplayName: {type: [string, 'null'], x-implementation: planned, description: D132. The member who signed for the organization.}
+              representationBasis: {type: [string, 'null'], enum: [LEGAL_REPRESENTATIVE, AUTHORIZATION_LETTER, null], x-implementation: planned}
+              authorizationLetterNumber: {type: [string, 'null'], x-implementation: planned}
+              authorizationExpiresAt: {type: [string, 'null'], format: date-time, x-implementation: planned}
         amounts:
           description: Planned. VND computed by the server from the current terms; the client never multiplies money.
           x-implementation: planned
@@ -3806,6 +4264,8 @@ components:
         verificationStatus: {enum: [PENDING, VERIFIED, REJECTED]}
         authorizationExpiresAt: {type: [string, 'null'], format: date-time}
         rejectionReason: {type: [string, 'null'], x-implementation: planned, description: Why the last review rejected the profile; shown with the resubmit action.}
+        organizationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: D132. Null until the caller belongs to an organization; organizationName/authorizationExpiresAt above are the pre-organization model.}
+        organizationPermissions: {type: array, uniqueItems: true, items: {enum: [TRADE, SIGN, ADMINISTER]}, x-implementation: planned}
     ContractPage:
       type: object
       required: [content, page, size, totalElements, totalPages]
@@ -4439,6 +4899,209 @@ components:
         path: {type: string}
         traceId: {type: string}
       additionalProperties: false
+    TaxLookupResult:
+      type: object
+      additionalProperties: false
+      required: [taxCode, taxStatus, checkedAt, source]
+      description: User-service §11. Public tax-registry facts only; never says whether the organization exists on the platform.
+      properties:
+        taxCode: {type: string}
+        legalName: {type: [string, 'null']}
+        internationalName: {type: [string, 'null']}
+        shortName: {type: [string, 'null']}
+        address: {type: [string, 'null']}
+        taxStatus: {enum: [VALID_ACTIVE, INVALID, INACTIVE, SOURCE_UNAVAILABLE]}
+        registryStatusText: {type: [string, 'null'], description: 'As returned, e.g. "NNT đang hoạt động".'}
+        checkedAt: {type: string, format: date-time}
+        source: {type: string, description: Data source named by the provider (tax authority portal).}
+        sourceUpdatedAt: {type: [string, 'null'], format: date-time, description: The provider's data may lag several weeks.}
+    OrganizationApplicationRequest:
+      type: object
+      additionalProperties: false
+      required: [taxCode, organizationType, tradingRole, applicantCapacity, documentIds, confirmedTaxLookup]
+      properties:
+        taxCode: {type: string, pattern: '^[0-9]{10}(-[0-9]{3})?$'}
+        organizationType: {enum: [ENTERPRISE, HOUSEHOLD]}
+        tradingRole: {enum: [BUYER, SELLER], description: Must equal the caller's realm role.}
+        applicantCapacity: {enum: [LEGAL_REPRESENTATIVE, AUTHORIZED_PERSON]}
+        documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}, description: Business registration or household registration/ID, plus the authorization letter for AUTHORIZED_PERSON (uploaded through the KYC document API).}
+        confirmedTaxLookup: {type: boolean, description: The caller confirmed the Casso name is their company.}
+        legalRepresentative:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [fullName, contact]
+          description: Required for AUTHORIZED_PERSON; the representative is notified even without an account.
+          properties:
+            fullName: {type: string, minLength: 1, maxLength: 200}
+            contact: {type: string, minLength: 5, maxLength: 200, description: Email or phone.}
+        requestedPermissions: {type: array, uniqueItems: true, items: {enum: [TRADE, ADMINISTER, SIGN]}, description: For AUTHORIZED_PERSON, what the letter grants; SIGN still needs maker-checker.}
+        authorizationExpiresOn: {type: [string, 'null'], format: date, description: Required for AUTHORIZED_PERSON; at most 12 months ahead.}
+    OrganizationApplicationReceipt:
+      type: object
+      additionalProperties: false
+      required: [applicationId, message]
+      properties:
+        applicationId: {type: string, format: uuid}
+        message: {const: 'Đã nhận yêu cầu. Bạn có thể theo dõi tiến độ trong hồ sơ cá nhân.'}
+    OrganizationApplicationStatus:
+      type: object
+      additionalProperties: false
+      required: [applicationId, taxCode, status, submittedAt]
+      properties:
+        applicationId: {type: string, format: uuid}
+        taxCode: {type: string}
+        status: {enum: [SUBMITTED, NEEDS_MORE_DOCUMENTS, APPROVED, REJECTED]}
+        requestedDocuments: {type: array, items: {type: string}, description: What the OPERATOR asked for, in plain words.}
+        rejectionReason: {type: [string, 'null']}
+        submittedAt: {type: string, format: date-time}
+        decidedAt: {type: [string, 'null'], format: date-time}
+    MyOrganization:
+      type: object
+      additionalProperties: false
+      required: [organizationId, legalName, taxCode, organizationType, tradingRole, status, myPermissions, isLegalRepresentative]
+      properties:
+        organizationId: {type: string, format: uuid}
+        legalName: {type: string}
+        taxCode: {type: string}
+        organizationType: {enum: [ENTERPRISE, HOUSEHOLD]}
+        tradingRole: {enum: [BUYER, SELLER]}
+        status: {enum: [PENDING_REVIEW, VERIFIED, REJECTED, SUSPENDED]}
+        lockedUntil: {type: [string, 'null'], format: date-time, description: Reputation lock of the organization.}
+        legalRepresentativeName: {type: string}
+        legalRepresentativeHasAccount: {type: boolean}
+        isLegalRepresentative: {type: boolean}
+        myPermissions: {type: array, uniqueItems: true, items: {enum: [TRADE, SIGN, ADMINISTER]}, description: In effect right now; the server checks again on every action.}
+        myAuthorizationExpiresAt: {type: [string, 'null'], format: date-time}
+        signersInEffect: {type: integer, minimum: 0, description: 0 means "no one can sign"; pending signing tasks wait.}
+        taxVerification: {oneOf: [{$ref: '#/components/schemas/TaxLookupResult'}, {type: 'null'}]}
+    OrganizationMember:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName, permissions, isLegalRepresentative, joinedAt]
+      properties:
+        userId: {type: string, format: uuid}
+        displayName: {type: string}
+        email: {type: [string, 'null'], description: Shown to ADMINISTER only.}
+        permissions: {type: array, uniqueItems: true, items: {enum: [TRADE, SIGN, ADMINISTER]}}
+        isLegalRepresentative: {type: boolean}
+        authorizationExpiresAt: {type: [string, 'null'], format: date-time}
+        suspended: {type: boolean}
+        joinedAt: {type: string, format: date-time}
+    OrganizationAuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [memberUserId, permissions, documentId, expiresOn]
+      properties:
+        memberUserId: {type: string, format: uuid}
+        permissions: {type: array, minItems: 1, uniqueItems: true, items: {enum: [SIGN, ADMINISTER]}}
+        documentId: {type: string, format: uuid, description: The signed authorization letter.}
+        letterNumber: {type: [string, 'null'], maxLength: 100}
+        expiresOn: {type: string, format: date, description: At most 12 months ahead; a letter without expiry is refused.}
+    OrganizationAuthorization:
+      type: object
+      additionalProperties: false
+      required: [authorizationId, memberUserId, permissions, status, expiresAt]
+      properties:
+        authorizationId: {type: string, format: uuid}
+        memberUserId: {type: string, format: uuid}
+        permissions: {type: array, items: {enum: [SIGN, ADMINISTER]}}
+        letterNumber: {type: [string, 'null']}
+        status: {enum: [IN_REVIEW, NEEDS_MORE_DOCUMENTS, ACTIVE, EXPIRED, REVOKED, REJECTED]}
+        expiresAt: {type: string, format: date-time, description: 23:59:59.999 ICT of the letter's date, stored UTC.}
+        revokedAt: {type: [string, 'null'], format: date-time}
+        revokedBy: {type: [string, 'null'], enum: [ADMINISTER, LEGAL_REPRESENTATIVE, OPERATOR_ON_REPRESENTATIVE_REQUEST, null]}
+    OrganizationInvitation:
+      type: object
+      additionalProperties: false
+      required: [invitationId, organizationId, organizationName, email, permissions, status, expiresAt]
+      properties:
+        invitationId: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        organizationName: {type: string}
+        email: {type: string, format: email}
+        permissions: {type: array, items: {enum: [TRADE, ADMINISTER]}}
+        status: {enum: [PENDING, ACCEPTED, CANCELLED, EXPIRED]}
+        expiresAt: {type: string, format: date-time}
+    OrganizationReviewProposal:
+      type: object
+      additionalProperties: false
+      required: [outcome, checks]
+      properties:
+        outcome: {enum: [APPROVE, REQUEST_DOCUMENTS, REJECT, SEND_TO_ENHANCED_REVIEW]}
+        checks:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [subject, source, result, checkedAt]
+            properties:
+              subject: {enum: [LEGAL_ENTITY, LEGAL_REPRESENTATIVE, AUTHORIZATION_SCOPE, AUTHORIZATION_EXPIRY, APPLICANT_IDENTITY]}
+              source: {type: string, maxLength: 500, description: Portal, URL or lookup code, or the document checked.}
+              result: {enum: [MATCH, MISMATCH, UNAVAILABLE]}
+              checkedAt: {type: string, format: date-time}
+        requestedDocuments: {type: array, items: {type: string, maxLength: 300}}
+        reason: {type: [string, 'null'], maxLength: 1000}
+    OrganizationReview:
+      type: object
+      additionalProperties: false
+      required: [reviewId, kind, stage, taxCode, createdAt]
+      properties:
+        reviewId: {type: string, format: uuid}
+        kind: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST]}
+        stage: {enum: [WAITING_MAKER, WAITING_CHECKER, NEEDS_MORE_DOCUMENTS, ENHANCED_REVIEW, APPROVED, REJECTED]}
+        taxCode: {type: string}
+        existingOrganizationId: {type: [string, 'null'], format: uuid, description: Visible to OPERATOR only; set when the tax code already has an organization.}
+        applicantUserId: {type: [string, 'null'], format: uuid}
+        documentIds: {type: array, items: {type: string, format: uuid}}
+        taxVerification: {oneOf: [{$ref: '#/components/schemas/TaxLookupResult'}, {type: 'null'}]}
+        anomalySignals: {type: array, items: {enum: [SHARED_TAX_CODE_ACCOUNTS, DUPLICATE_DOCUMENT_HASH, REPRESENTATIVE_MISMATCH, SHARED_CONTACT, FREQUENT_CHANGES]}}
+        makerOperatorId: {type: [string, 'null'], format: uuid}
+        proposal: {oneOf: [{$ref: '#/components/schemas/OrganizationReviewProposal'}, {type: 'null'}]}
+        checkerOperatorId: {type: [string, 'null'], format: uuid}
+        createdAt: {type: string, format: date-time}
+        decidedAt: {type: [string, 'null'], format: date-time}
+    OrganizationReviewPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/OrganizationReview'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    OrganizationMembershipInternal:
+      type: object
+      additionalProperties: false
+      required: [userId, organizationId, tradingRole, organizationStatus, permissions, suspended]
+      properties:
+        userId: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        organizationName: {type: string}
+        tradingRole: {enum: [BUYER, SELLER]}
+        organizationStatus: {enum: [PENDING_REVIEW, VERIFIED, REJECTED, SUSPENDED]}
+        lockedUntil: {type: [string, 'null'], format: date-time}
+        permissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}
+        suspended: {type: boolean}
+    OrganizationAuthorityDecision:
+      type: object
+      additionalProperties: false
+      required: [allowed]
+      properties:
+        allowed: {type: boolean}
+        reason: {type: [string, 'null'], enum: [NOT_A_MEMBER, PERMISSION_MISSING, AUTHORIZATION_EXPIRED, MEMBER_SUSPENDED, ORGANIZATION_NOT_VERIFIED, ORGANIZATION_LOCKED, null]}
+        basis:
+          type: [object, 'null']
+          additionalProperties: false
+          description: Stored with the signature when allowed for SIGN.
+          properties:
+            kind: {enum: [LEGAL_REPRESENTATIVE, AUTHORIZATION_LETTER]}
+            signerDisplayName: {type: string}
+            organizationName: {type: string}
+            authorizationId: {type: [string, 'null'], format: uuid}
+            letterNumber: {type: [string, 'null']}
+            authorizationExpiresAt: {type: [string, 'null'], format: date-time}
   responses:
     BadRequest: {description: Validation failure, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
     Unauthorized: {description: Authentication or API-key failure, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}

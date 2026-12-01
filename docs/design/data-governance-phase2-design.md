@@ -116,6 +116,21 @@ Muốn gian phải mua **hai người khác nhau đúng cặp**, cả 2 để v�
 
 Không có cột "fallback": ô ❌ là ❌ thật, kể cả với ADMIN.
 
+### 5.4b Quyền trong tổ chức Buyer/Seller (mới 02/12/2026, D132)
+
+Cột "Buyer/Seller" ở §5.4 từ nay nghĩa là **thành viên của tổ chức** bên hợp đồng, với quyền cụ thể:
+
+| Use case | Mọi thành viên | `TRADE` | `SIGN` | `ADMINISTER` |
+|---|---|---|---|---|
+| Xem hợp đồng, RFQ, chat, gói bằng chứng của tổ chức | ✅ | ✅ | ✅ | ✅ |
+| Tạo RFQ, chat, tạo offer, xác nhận cân/nhận hàng, mở tranh chấp, nộp bằng chứng | ❌ | ✅ | — | — |
+| Ký; đồng ý sửa điều khoản sau ký/điều chỉnh giá; chấm dứt/thay thế; tất toán tranh chấp | ❌ | ❌ | ✅ | ❌ |
+| Mời/gỡ thành viên, gán quyền `TRADE` | ❌ | ❌ | ❌ | ✅ |
+| Cấp quyền `SIGN`/`ADMINISTER` theo giấy ủy quyền | chỉ 2 OPERATOR (maker-checker) | | | |
+| Thu hồi quyền / gỡ thành viên | quản trị hoặc người đại diện theo pháp luật, hiệu lực ngay | | | |
+
+Người đại diện theo pháp luật đã xác minh luôn đủ 3 quyền, không ai trong tổ chức gỡ được. Chi tiết: user-service §10.
+
 ### 5.5 Delta kỹ thuật (cost thật nằm ở đây)
 
 1. Keycloak: realm role `OPERATOR` + `ARBITRATOR`.

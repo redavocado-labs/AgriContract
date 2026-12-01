@@ -253,6 +253,8 @@ Tính lại mỗi lần cần từ `lock_entry` + `completed_contract_fact` + `d
 
 ### 6.1 `user-service` — enforcement
 
+**Cập nhật 02/12/2026 (D132): uy tín và khoá theo tổ chức.** Bên hợp đồng là tổ chức nên fact, điểm, `lock_entry` và cặp rủi ro tính theo `organizationId` (khoá chính đổi từ người sang tổ chức). Tổ chức bị khoá thì **mọi thành viên** không tạo offer/listing hay ký được — nếu tính theo người, công ty bị khoá chỉ cần đổi nhân viên ký là lách. `reputation.locked/unlocked` mang thêm `organizationId`; user-service chiếu khoá lên tổ chức.
+
 **Chốt (04/07/2026):** không thể chặn ở tầng Gateway/Keycloak — Keycloak chỉ cấp JWT (identity + role), không biết business lock state. `UserContextInjectionFilter` (api-gateway) không gọi `user-service` để hỏi trạng thái — verify thuần chữ ký JWT.
 
 Check phải nằm ở đúng use case tạo nghĩa vụ mới:

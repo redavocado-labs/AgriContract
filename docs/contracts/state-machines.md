@@ -196,3 +196,14 @@ sellerVisible: false (auto introduction) --buyer's first message--> true
 
 Messages are insert-only with a per-conversation hash chain; no edit or delete. Staff read only while a linked contract has an open dispute, with a reason, read-audited.
 
+## Organization and authority (D132, 02/12/2026)
+
+```text
+Organization: PENDING_REVIEW --2 OPERATORs--> VERIFIED --(suspend)--> SUSPENDED
+                            \--reject------> REJECTED
+Authorization letter: IN_REVIEW --maker+checker--> ACTIVE --expiresAt--> EXPIRED
+                               \--> NEEDS_MORE_DOCUMENTS      \--revoke--> REVOKED (immediate)
+```
+
+Authority is checked at the moment of each action. An action taken while the authority was in effect binds the organization even after a later revocation or expiry. Contracts never pause and are never reassigned when a member loses authority; deadlines keep running. The verified legal representative always holds TRADE, SIGN and ADMINISTER and cannot be removed inside the organization.
+
