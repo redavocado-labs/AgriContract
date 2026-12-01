@@ -134,7 +134,7 @@ export function OrganizationForm() {
           />
         </fieldset>
       </section>
-      <OrganizationDocuments disabled={busy} />
+      <OrganizationDocuments />
       {mutation.isError && (
         <Banner role="alert" variant="danger">
           {organizationErrorMessage(mutation.error)}

@@ -28,11 +28,18 @@ interface KeyValueListProps extends Omit<ComponentProps<"div">, "children"> {
   items: KeyValueItem[]
   /** Use "stacked" when values are multi-word prose sentences so labels never collide. */
   layout?: "inline" | "stacked"
+  /**
+   * "card" draws its own border (standalone use). "plain" drops border and
+   * padding so the list can sit inside an existing card (layout.md §3: never
+   * nest a card inside a card).
+   */
+  variant?: "card" | "plain"
 }
 
 function KeyValueList({
   items,
   layout = "inline",
+  variant = "card",
   className,
   ...props
 }: KeyValueListProps) {
@@ -40,7 +47,7 @@ function KeyValueList({
     <div
       data-slot="key-value-list"
       className={cn(
-        "rounded-lg border border-border bg-surface px-5 py-2",
+        variant === "card" && "rounded-lg border border-border bg-surface px-5 py-2",
         className
       )}
       {...props}

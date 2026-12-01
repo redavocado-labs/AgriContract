@@ -11,6 +11,7 @@ import {
 } from "@/features/milestones/api/milestones"
 import {
   breachStatusLabel,
+  breachStatusVariant,
   issueTypeLabel,
 } from "@/features/milestones/lib/presentation"
 import { useAuthStore } from "@/shared/auth/auth-store"
@@ -132,7 +133,7 @@ export function DisputesPage() {
               title: caseTitle(item),
               subtitle: caseSubtitle(item),
               badge: (
-                <StatusBadge variant="warning" className="mt-1">
+                <StatusBadge variant={breachStatusVariant[item.status]} className="mt-1">
                   {breachStatusLabel[item.status]}
                 </StatusBadge>
               ),
@@ -155,7 +156,7 @@ export function DisputesPage() {
                   key={item.breachCaseId}
                   code={caseTitle(item)}
                   badge={
-                    <StatusBadge variant="warning">
+                    <StatusBadge variant={breachStatusVariant[item.status]}>
                       {breachStatusLabel[item.status]}
                     </StatusBadge>
                   }

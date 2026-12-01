@@ -3,17 +3,10 @@ import { Link, useNavigate } from "react-router-dom"
 
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { logout } from "@/shared/auth/keycloak"
+import { roleHomeHref } from "@/shared/auth/role-home"
 import { Avatar } from "@/shared/ui/avatar"
 import { DropdownMenu, type DropdownMenuItem } from "@/shared/ui/dropdown-menu"
 import { useOrganizationProfile } from "../hooks/use-organization-profile"
-
-function workspaceHref(roles: string[]) {
-  if (roles.includes("OPERATOR")) return "/operations"
-  if (roles.includes("ARBITRATOR")) return "/disputes"
-  if (roles.includes("INSPECTOR")) return "/inspections"
-  if (roles.includes("ADMIN")) return "/admin/audit"
-  return "/workspace"
-}
 
 export function AccountMenu() {
   const { authenticated, email, roles } = useAuthStore()
@@ -39,7 +32,7 @@ export function AccountMenu() {
       key: "workspace",
       label: "Không gian làm việc",
       icon: "dashboard",
-      onSelect: () => navigate(workspaceHref(roles)),
+      onSelect: () => navigate(roleHomeHref(roles)),
     },
     ...(isParty
       ? [
@@ -73,7 +66,7 @@ export function AccountMenu() {
         triggerText={
           <span className="inline-flex items-center gap-2">
             <Avatar name={displayName} size={24} />
-            <span className="truncate">{displayName}</span>
+            <span className="hidden max-w-44 truncate md:inline">{displayName}</span>
           </span>
         }
         items={items}

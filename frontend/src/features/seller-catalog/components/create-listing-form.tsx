@@ -94,7 +94,7 @@ export function CreateListingForm() {
       return
     }
     if (!Number.isFinite(priceNum) || priceNum <= 0) {
-      setError("Nhập đơn giá chào bán hợp lệ (VNĐ/kg).")
+      setError("Nhập đơn giá chào bán hợp lệ (₫/kg).")
       return
     }
     if (selectedPlots.length === 0) {
@@ -196,7 +196,7 @@ export function CreateListingForm() {
           />
           <TextInput
             id="listing-price"
-            label="Đơn giá chào bán (VNĐ/kg)"
+            label="Đơn giá chào bán (₫/kg)"
             inputMode="numeric"
             placeholder="118000"
             value={askingPrice}
@@ -386,13 +386,15 @@ export function CreateListingForm() {
         </Banner>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>
           <span>{busy ? "Đang tạo tin bán…" : "Đăng tin bán"}</span>
         </Button>
         <Button
           type="button"
           variant="outline"
+          size="lg"
+          className="w-full sm:w-auto"
           onClick={() => navigate("/seller/listings")}
           disabled={busy}
         >

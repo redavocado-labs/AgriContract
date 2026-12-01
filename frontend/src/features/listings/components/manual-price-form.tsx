@@ -40,7 +40,7 @@ export function ManualPriceForm() {
     const cleanedPrice = priceInput.replace(/[.,\s]/g, "")
     const numericPrice = Number(cleanedPrice)
     if (!Number.isFinite(numericPrice) || numericPrice <= 0 || numericPrice > 99_999_999) {
-      setError("Nhập đơn giá hợp lệ (VNĐ/kg, lớn hơn 0).")
+      setError("Nhập đơn giá hợp lệ (₫/kg, lớn hơn 0).")
       return
     }
     if (!itemName.trim() || !province.trim() || !referenceSource.trim() || !reason.trim()) {
@@ -102,7 +102,7 @@ export function ManualPriceForm() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextInput
           id="manual-price-vnd"
-          label="Đơn giá (VNĐ/kg)"
+          label="Đơn giá (₫/kg)"
           inputMode="numeric"
           placeholder="120500"
           value={priceInput}

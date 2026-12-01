@@ -23,7 +23,7 @@ const STEPS = [
     input: "Đề nghị hợp đồng từ nguồn hàng đang mở bán",
     systemCheck: "Kiểm tra biên chất lượng, khối lượng khả dụng và phiên bản tin bán",
     evidence: "Mã vân tay điều khoản (SHA-256) lưu bất biến",
-    outcome: "Hợp đồng ở trạng thái Đang đàm phán (OFFERED / NEGOTIATING)",
+    outcome: "Hợp đồng ở trạng thái Đang đàm phán",
   },
   {
     num: "02",

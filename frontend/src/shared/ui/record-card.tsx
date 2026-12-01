@@ -44,17 +44,15 @@ function RecordCard({
   onClick,
   className,
 }: RecordCardProps) {
-  return (
-    <div
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onClick={onClick}
-      className={cn(
-        "flex w-full items-start gap-3 rounded-lg border-[0.5px] bg-surface px-3.5 py-3.5 text-left",
-        selected ? "border-[1.5px] border-primary" : "border-border",
-        className
-      )}
-    >
+  const cardClass = cn(
+    "flex w-full items-start gap-3 rounded-lg border-[0.5px] bg-surface px-3.5 py-3.5 text-left transition-colors",
+    onClick && "cursor-pointer hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+    selected ? "border-[1.5px] border-primary" : "border-border",
+    className
+  )
+
+  const content = (
+    <>
       {checkbox}
       <div className="min-w-0 flex-1">
         {code || badge ? (
@@ -88,8 +86,18 @@ function RecordCard({
       {chevron ? (
         <span className="ms mt-0.5 shrink-0 text-2xl text-border-strong">chevron_right</span>
       ) : null}
-    </div>
+    </>
   )
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={cardClass}>
+        {content}
+      </button>
+    )
+  }
+
+  return <div className={cardClass}>{content}</div>
 }
 
 export { RecordCard }

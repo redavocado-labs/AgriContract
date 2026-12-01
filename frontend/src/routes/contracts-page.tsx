@@ -183,7 +183,12 @@ export function ContractsPage() {
               key={item.id}
               lead={<span className="ms text-xl">description</span>}
               title={
-                <span className="font-mono text-body-sm">{item.id}</span>
+                <span
+                  className="font-mono text-body-sm whitespace-nowrap"
+                  title={item.id}
+                >
+                  {`HĐ ${item.id.slice(0, 8)}`}
+                </span>
               }
               badge={<ContractBadge status={item.status} />}
               meta={

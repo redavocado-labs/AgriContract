@@ -156,6 +156,7 @@ export function WorkspacePage() {
                 Tổng quan hợp đồng
               </h2>
               <KeyValueList
+                variant="plain"
                 items={[
                   {
                     label: "Chờ đàm phán / ký",

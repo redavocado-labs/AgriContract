@@ -49,7 +49,7 @@ function SelectDropdown({
         <SelectPrimitive.Trigger
           id={id}
           className={cn(
-            "flex items-center justify-between rounded-sm border-[0.5px] bg-surface px-3 py-2.5 text-sm text-text-primary data-[popup-open]:border-primary data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20",
+            "flex min-h-11 items-center justify-between rounded-sm border-[0.5px] bg-surface px-3 py-2 text-sm text-text-primary data-[popup-open]:border-primary data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20",
             error ? "border-danger" : "border-border"
           )}
         >

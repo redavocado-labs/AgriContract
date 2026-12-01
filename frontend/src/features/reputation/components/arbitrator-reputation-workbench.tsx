@@ -130,7 +130,7 @@ export function ArbitratorReputationWorkbench() {
             <KeyValueList
               items={[
                 {
-                  label: "Người đề xuất (OPERATOR)",
+                  label: "Người đề xuất (Điều phối viên)",
                   stackOnNarrow: true,
                   value: (
                     <span className="font-mono text-xs">

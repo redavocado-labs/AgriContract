@@ -106,6 +106,17 @@ export function MilestoneDetailView({
             ? [<MilestoneBadge key="status" status={detail.data.milestone.status} />]
             : undefined
         }
+        action={
+          detail.data && !blockingFailure ? (
+            <Button
+              variant="outline"
+              disabled={detail.isFetching}
+              onClick={() => void detail.refetch()}
+            >
+              <span>Tải lại trạng thái</span>
+            </Button>
+          ) : undefined
+        }
       />
       {loading ? (
         <TwoColumn
@@ -135,15 +146,6 @@ export function MilestoneDetailView({
             }
           >
             <div className="min-w-0 space-y-5">
-              <div className="flex justify-end">
-                <Button
-                  variant="outline"
-                  disabled={detail.isFetching}
-                  onClick={() => void detail.refetch()}
-                >
-                  Tải lại trạng thái
-                </Button>
-              </div>
               {failure && (
                 <Banner variant="warning" actionLabel="Tải lại đợt giao" onAction={retry}>
                   Chưa tải được trạng thái mới. {contractError(failure)}
@@ -230,7 +232,7 @@ function Summary({ detail }: { detail: MilestoneDetail }) {
   return (
     <Panel title="Thông tin đợt">
       <KeyValueList
-        className="px-4 py-2"
+        variant="plain"
         items={[
           {
             label: "Khối lượng cam kết",

@@ -15,6 +15,7 @@ export { EvidenceGallery } from "./components/milestone-parts"
 export { displayKg } from "./lib/milestone-consent"
 export {
   breachStatusLabel,
+  breachStatusVariant,
   fundingFailureReasonLabel,
   issueTypeLabel,
 } from "./lib/presentation"

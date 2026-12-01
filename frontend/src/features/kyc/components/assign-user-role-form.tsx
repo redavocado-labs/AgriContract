@@ -15,12 +15,12 @@ import {
 } from "../api/kyc"
 
 const ROLE_LABELS: Record<AssignableRole, string> = {
-  BUYER: "Bên mua (BUYER)",
-  SELLER: "Bên bán (SELLER)",
-  INSPECTOR: "Giám định viên (INSPECTOR)",
-  OPERATOR: "Điều phối vận hành (OPERATOR)",
-  ARBITRATOR: "Trọng tài phân xử (ARBITRATOR)",
-  ADMIN: "Quản trị hệ thống (ADMIN)",
+  BUYER: "Bên mua",
+  SELLER: "Bên bán",
+  INSPECTOR: "Giám định viên",
+  OPERATOR: "Điều phối viên vận hành",
+  ARBITRATOR: "Trọng tài viên phân xử",
+  ADMIN: "Quản trị viên hệ thống",
 }
 
 export function AssignUserRoleForm() {

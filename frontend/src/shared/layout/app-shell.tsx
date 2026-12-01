@@ -86,9 +86,9 @@ function AppShell({
         )}
       >
         <div className="sticky top-0 flex min-h-screen flex-col">
-          <div className="flex h-16 items-center border-b border-border-soft px-5">
+          <div className="flex min-h-16 items-center border-b border-border-soft px-5 py-3">
             <Link to="/" aria-label="AgriContract">
-              <BrandLogo inverted={consoleTheme} />
+              <BrandLogo inverted={consoleTheme} showTagline />
             </Link>
           </div>
           <AppSidebar

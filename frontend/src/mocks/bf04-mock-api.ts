@@ -118,7 +118,7 @@ class Reply {
   }
 }
 const fail = (status: number, code: string, path: string) =>
-  new Reply(status, envelope(status, code, `${code} (mock)`, path))
+  new Reply(status, envelope(status, code, "Không tìm thấy dữ liệu yêu cầu.", path))
 
 function contractResponse(contractId: string) {
   const milestones = details

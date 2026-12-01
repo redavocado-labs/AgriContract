@@ -172,6 +172,12 @@ export const breachStatusLabel = {
   RESOLVED: "Đã duyệt",
 } as const
 
+export const breachStatusVariant = {
+  REPORTED: "warning",
+  UNDER_REVIEW: "info",
+  RESOLVED: "success",
+} as const satisfies Record<keyof typeof breachStatusLabel, BadgeVariant>
+
 export function canReadMilestoneCase(roles: readonly string[]) {
   return roles.some(
     (role) => role === "BUYER" || role === "SELLER" || role === "ARBITRATOR"

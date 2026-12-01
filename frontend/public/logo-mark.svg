@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">AgriContract symbol</title>
+  <g id="symbol">
+    <path fill="#123E35" d="M64 9 C79 18 96 22 111 24 Q116 25 116 31 V59 C116 86 96 109 68 122 Q64 124 60 122 C32 109 12 86 12 59 V31 Q12 25 17 24 C32 22 49 18 64 9Z"/>
+    <path fill="#F5FAEF" d="M30 52 C45 52 56 59 64 70 L53 82 C39 75 31 65 30 52Z"/>
+    <path fill="#A9E878" d="M54 90 C64 66 82 47 101 35 C99 62 84 84 64 97 Q59 95 54 90Z"/>
+  </g>
+</svg>

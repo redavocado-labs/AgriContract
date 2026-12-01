@@ -38,7 +38,7 @@ function TabsUnderline({ tabs, value, onChange, scrollable, className, ...props 
             aria-selected={isActive}
             onClick={() => onChange?.(tab.key)}
             className={cn(
-              "border-b-2 pb-2.5 text-sm",
+              "inline-flex min-h-11 items-center border-b-2 text-sm",
               scrollable && "shrink-0 whitespace-nowrap",
               isActive
                 ? "border-primary font-medium text-primary"
