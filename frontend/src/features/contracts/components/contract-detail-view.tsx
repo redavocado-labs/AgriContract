@@ -3,9 +3,12 @@ import { useSearchParams } from "react-router-dom"
 
 import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { TwoColumn } from "@/shared/layout"
+import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
+import { KeyValueList } from "@/shared/ui/key-value-list"
 import { NextStep } from "@/shared/ui/next-step"
 import { PageHeader } from "@/shared/ui/page-header"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
@@ -24,6 +27,20 @@ import { ReplacementPanel } from "./replacement-panel"
 import { SigningPanel } from "./signing-panel"
 import { TerminationPanel } from "./termination-panel"
 import { WithdrawOffer } from "./withdraw-offer"
+
+type DetailTab = "overview" | "terms" | "sign" | "lifecycle" | "evidence"
+
+function resolveInitialTab(raw: string | null): DetailTab {
+  if (
+    raw === "terms" ||
+    raw === "sign" ||
+    raw === "lifecycle" ||
+    raw === "evidence"
+  ) {
+    return raw
+  }
+  return "overview"
+}
 
 export function ContractDetailView({
   id,
@@ -44,23 +61,20 @@ export function ContractDetailView({
   const [changed, setChanged] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const roles = useAuthStore((state) => state.roles)
-  const showEvidenceTab =
-    roles.includes("BUYER") || roles.includes("SELLER")
-  const [tab, setTab] = useState<"overview" | "evidence">(
-    showEvidenceTab && searchParams.get("tab") === "evidence"
-      ? "evidence"
-      : "overview"
+  const showEvidenceTab = roles.includes("BUYER") || roles.includes("SELLER")
+  const [tab, setTab] = useState<DetailTab>(() =>
+    resolveInitialTab(searchParams.get("tab"))
   )
   const toast = useToast()
 
   function changeTab(next: string) {
-    const resolved = next === "evidence" ? "evidence" : "overview"
+    const resolved = resolveInitialTab(next)
     setTab(resolved)
     setSearchParams(
       (prev) => {
         const copy = new URLSearchParams(prev)
-        if (resolved === "evidence") copy.set("tab", "evidence")
-        else copy.delete("tab")
+        if (resolved === "overview") copy.delete("tab")
+        else copy.set("tab", resolved)
         return copy
       },
       { replace: true }
@@ -88,6 +102,47 @@ export function ContractDetailView({
   if (!contract) return null
 
   const actions = getContractAvailableActions(contract, roles)
+  const showSignTab = contract.generation === "coffee" && actions.canSign
+  const showLifecycleTab =
+    contract.status === "ACTIVE" ||
+    contract.status === "REPLACEMENT_PENDING" ||
+    contract.status === "SUPERSEDE_REFUND_PENDING" ||
+    contract.status === "TERMINATED" ||
+    contract.status === "SUPERSEDED" ||
+    Boolean(contract.mutualTerminationProposal) ||
+    Boolean(contract.replacementProposal) ||
+    (contract.terminationRights?.length ?? 0) > 0
+
+  const tabs: Array<{ key: DetailTab; label: string }> = [
+    { key: "overview", label: "Tổng quan" },
+    { key: "terms", label: "Điều khoản" },
+    ...(showSignTab ? [{ key: "sign" as const, label: "Đàm phán & ký" }] : []),
+    ...(showLifecycleTab
+      ? [{ key: "lifecycle" as const, label: "Chấm dứt & thay thế" }]
+      : []),
+    ...(showEvidenceTab
+      ? [{ key: "evidence" as const, label: "Tài liệu & bằng chứng" }]
+      : []),
+  ]
+
+  const activeTab: DetailTab = tabs.some((item) => item.key === tab)
+    ? tab
+    : "overview"
+
+  const totalQuantity = contract.milestones.reduce(
+    (sum, item) => sum + item.committedQuantity,
+    0
+  )
+  const totalValue = contract.milestones.reduce((sum, item) => {
+    const amount = Number(item.batchAmount)
+    return Number.isFinite(amount) ? sum + amount : sum
+  }, 0)
+  const unitPrice =
+    contract.milestones[0]?.effectiveUnitPrice ??
+    (typeof contract.terms.unitPrice === "string" ||
+    typeof contract.terms.unitPrice === "number"
+      ? String(contract.terms.unitPrice)
+      : null)
 
   return (
     <div className="space-y-6">
@@ -119,95 +174,139 @@ export function ContractDetailView({
           heading={actions.nextStep.heading}
           detail={actions.nextStep.detail}
           cta={actions.nextStep.cta}
-          onAction={() => void query.refetch()}
+          onAction={() => {
+            if (showSignTab) changeTab("sign")
+            else void query.refetch()
+          }}
         />
       ) : null}
 
-      {showEvidenceTab ? (
-        <TabsUnderline
-          tabs={[
-            { key: "overview", label: "Tổng quan hợp đồng" },
-            { key: "evidence", label: "Bằng chứng" },
-          ]}
-          value={tab}
-          onChange={changeTab}
-          scrollable
-        />
-      ) : null}
+      <TabsUnderline
+        tabs={tabs}
+        value={activeTab}
+        onChange={changeTab}
+        scrollable
+      />
 
-      {showEvidenceTab && tab === "evidence" ? (
-        renderAuditTab(contract.id, true)
-      ) : (
-        <div className="space-y-6">
-          {changed ? (
-            <Banner variant="warning">
-              Điều khoản vừa thay đổi. Hãy đọc lại nội dung và mã vân tay mới;
-              bản đề xuất và xác nhận cũ đã được bỏ.
-            </Banner>
-          ) : null}
+      {activeTab === "overview" ? (
+        <TwoColumn
+          aside={
+            <div className="space-y-4">
+              <KeyValueList
+                items={[
+                  {
+                    label: "Số đợt giao",
+                    value: `${contract.milestones.length} đợt`,
+                  },
+                  {
+                    label: "Tổng khối lượng",
+                    value:
+                      totalQuantity > 0
+                        ? `${new Intl.NumberFormat("vi-VN").format(totalQuantity)} kg`
+                        : "—",
+                  },
+                  {
+                    label: "Đơn giá",
+                    value: unitPrice
+                      ? `${formatDecimalVnd(unitPrice)} ₫ / kg`
+                      : "—",
+                  },
+                  {
+                    label: "Tổng giá trị",
+                    value:
+                      totalValue > 0
+                        ? `${formatDecimalVnd(String(totalValue))} ₫`
+                        : "—",
+                    tone: "primary",
+                  },
+                  {
+                    label: "Mã vân tay",
+                    value: contract.hash ? contract.hash.slice(0, 12) : "Chưa có",
+                  },
+                ]}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => changeTab("terms")}
+              >
+                <span>Xem toàn bộ điều khoản</span>
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-5">
+            {changed ? (
+              <Banner variant="warning">
+                Điều khoản vừa thay đổi. Hãy đọc lại nội dung và mã vân tay mới;
+                bản đề xuất và xác nhận cũ đã được bỏ.
+              </Banner>
+            ) : null}
 
-          {actions.canNegotiate ? (
-            <Banner variant="warning">
-              CHƯA CÓ HIỆU LỰC — thông tin điều khoản dưới đây không phải PDF
-              hợp đồng do máy chủ phát hành.
-            </Banner>
-          ) : null}
-
-          {contract.terminalDecision ? (
-            <>
+            {contract.terminalDecision ? (
+              <>
+                <Banner
+                  variant={
+                    contract.terminalDecision.moneyCleared ? "success" : "info"
+                  }
+                >
+                  {contract.terminalDecision.moneyCleared
+                    ? contract.terminalDecision.targetStatus === "SETTLED"
+                      ? "Đã hoàn tất"
+                      : "Đã chấm dứt hợp đồng"
+                    : "Đang chờ trả cọc/tiền về"}
+                </Banner>
+                <RemedyDecisionDetails
+                  decision={contract.terminalDecision.remedyDecision}
+                  title="Quyết định tiền cuối hợp đồng"
+                />
+              </>
+            ) : (
               <Banner
                 variant={
-                  contract.terminalDecision.moneyCleared ? "success" : "info"
+                  contract.status === "ACTIVE" || contract.status === "SETTLED"
+                    ? "success"
+                    : "info"
                 }
               >
-                {contract.terminalDecision.moneyCleared
-                  ? contract.terminalDecision.targetStatus === "SETTLED"
-                    ? "Đã hoàn tất"
-                    : "Đã chấm dứt hợp đồng"
-                  : "Đang chờ trả cọc/tiền về"}
+                {contract.status === "SETTLED"
+                  ? "Đã hoàn tất"
+                  : activationMessage(contract.status)}
               </Banner>
-              <RemedyDecisionDetails
-                decision={contract.terminalDecision.remedyDecision}
-                title="Quyết định tiền cuối hợp đồng"
-              />
-            </>
-          ) : (
-            <Banner
-              variant={
-                contract.status === "ACTIVE" || contract.status === "SETTLED"
-                  ? "success"
-                  : "info"
-              }
-            >
-              {contract.status === "SETTLED"
-                ? "Đã hoàn tất"
-                : activationMessage(contract.status)}
-            </Banner>
-          )}
+            )}
 
-          {query.activationCheck === "pending" ? (
-            <p role="status" className="text-caption text-text-secondary">
-              Tự kiểm tra trạng thái mỗi 5 giây, tối đa 2 phút.
-            </p>
-          ) : null}
+            {query.activationCheck === "pending" ? (
+              <p role="status" className="text-caption text-text-secondary">
+                Tự kiểm tra trạng thái mỗi 5 giây, tối đa 2 phút.
+              </p>
+            ) : null}
 
-          {query.activationCheck === "timed-out" ||
-          query.activationCheck === "interrupted" ? (
-            <Banner variant="warning" role="status">
-              {query.activationCheck === "timed-out"
-                ? "Đã hết thời gian kiểm tra tự động."
-                : "Không tải được trạng thái mới từ máy chủ."}{" "}
-              Chưa có xác nhận kích hoạt. Dùng “Tải lại trạng thái” để kiểm tra.
-            </Banner>
-          ) : null}
+            {query.activationCheck === "timed-out" ||
+            query.activationCheck === "interrupted" ? (
+              <Banner variant="warning" role="status">
+                {query.activationCheck === "timed-out"
+                  ? "Đã hết thời gian kiểm tra tự động."
+                  : "Không tải được trạng thái mới từ máy chủ."}{" "}
+                Chưa có xác nhận kích hoạt. Dùng “Tải lại trạng thái” để kiểm tra.
+              </Banner>
+            ) : null}
 
-          {contract.generation === "legacy" ? (
-            <Banner variant="info">
-              Hợp đồng theo định dạng cũ — chỉ xem thông tin, không đàm phán
-              hoặc ký theo quy trình mới.
-            </Banner>
-          ) : null}
+            {contract.generation === "legacy" ? (
+              <Banner variant="info">
+                Hợp đồng theo định dạng cũ — chỉ xem thông tin, không đàm phán
+                hoặc ký theo quy trình mới.
+              </Banner>
+            ) : null}
 
+            {renderMilestones(contract)}
+            <ActivationRecoveryPanel contract={contract} />
+          </div>
+        </TwoColumn>
+      ) : null}
+
+      {activeTab === "terms" ? (
+        <div className="space-y-6">
           {contract.hash ? (
             <div className="rounded-lg border border-border bg-surface p-5">
               <p className="mb-2 text-meta font-semibold text-text-primary">
@@ -223,29 +322,42 @@ export function ContractDetailView({
               Chưa có mã vân tay nội dung.
             </p>
           )}
+          <ContractTerms contract={contract} />
+        </div>
+      ) : null}
 
-          {renderMilestones(contract)}
-          <ActivationRecoveryPanel contract={contract} />
+      {activeTab === "sign" && showSignTab ? (
+        <div id="signing-panel" className="space-y-6">
+          {actions.canNegotiate ? (
+            <Banner variant="warning">
+              CHƯA CÓ HIỆU LỰC — thông tin điều khoản dưới đây không phải PDF
+              hợp đồng do máy chủ phát hành.
+            </Banner>
+          ) : null}
+          <NegotiationForm
+            key={`terms-${contract.hash}`}
+            contract={contract}
+          />
+          <SigningPanel
+            key={`sign-${contract.hash}`}
+            contract={contract}
+          />
+        </div>
+      ) : null}
+
+      {activeTab === "lifecycle" && showLifecycleTab ? (
+        <div className="space-y-6">
           <TerminationPanel contract={contract} />
           <ReplacementPanel contract={contract} />
-          <ContractTerms contract={contract} />
+        </div>
+      ) : null}
 
-          {contract.generation === "coffee" && actions.canSign ? (
-            <div id="signing-panel" className="space-y-6">
-              <NegotiationForm
-                key={`terms-${contract.hash}`}
-                contract={contract}
-              />
-              <SigningPanel
-                key={`sign-${contract.hash}`}
-                contract={contract}
-              />
-            </div>
-          ) : null}
-
+      {activeTab === "evidence" && showEvidenceTab ? (
+        <div className="space-y-6">
+          {renderAuditTab(contract.id, true)}
           <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
             <h2 className="text-h2 font-bold text-text-primary">
-              Tài liệu &amp; lịch sử
+              Tài liệu hợp đồng
             </h2>
             {!capabilities.documents.enabled ? (
               <Banner variant="info">{capabilities.documents.reason}</Banner>
@@ -266,7 +378,7 @@ export function ContractDetailView({
             </div>
           </section>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }
