@@ -1,9 +1,11 @@
 import type { ReactNode } from "react"
 import { useLocation } from "react-router-dom"
 
-import { AccountMenu, useOrganizationProfile } from "@/features/organization"
+import { useOrganizationProfile } from "@/features/organization"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { logout } from "@/shared/auth/keycloak"
 import { AppShell, type ShellCrumb } from "@/shared/layout"
+import { Button } from "@/shared/ui/button"
 import { buildAppNavItems } from "./app-nav"
 
 interface AppPageShellProps {
@@ -28,7 +30,19 @@ function AppPageShell({
     <AppShell
       items={items}
       organizationName={profile.data?.organizationName ?? undefined}
-      accountSlot={<AccountMenu />}
+      accountSlot={
+        <Button
+          type="button"
+          variant="outline"
+          className="gap-2 lg:w-full"
+          onClick={() => void logout()}
+        >
+          <span className="ms text-lg" aria-hidden="true">
+            logout
+          </span>
+          <span>Đăng xuất</span>
+        </Button>
+      }
       title={title}
       crumbs={crumbs}
       aside={aside}
