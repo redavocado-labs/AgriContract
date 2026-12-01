@@ -7,7 +7,7 @@ import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { OTPInput } from "@/shared/ui/otp-input"
-import { Countdown } from "@/shared/ui/countdown"
+import { Deadline } from "@/shared/ui/deadline"
 import { Stepper } from "@/shared/ui/stepper"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { parseApiError } from "@/shared/api/errors"
@@ -203,7 +203,8 @@ export function SigningPanel({ contract }: { contract: Contract }) {
           <p className="text-sm">
             Mã hết hạn lúc {vietnamTime(session.challenge.expiresAt)}
           </p>
-          <Countdown
+          <Deadline
+            format="inline"
             key={session.challenge.otpId}
             seconds={Math.max(
               0,
@@ -236,7 +237,8 @@ export function SigningPanel({ contract }: { contract: Contract }) {
             Gửi lại mã
           </Button>
           {session.resendAfter > now && (
-            <Countdown
+            <Deadline
+              format="inline"
               key={`resend-${session.resendAfter}`}
               seconds={Math.ceil((session.resendAfter - now) / 1000)}
               onExpire={() => setNow(Date.now())}
@@ -260,7 +262,8 @@ export function SigningPanel({ contract }: { contract: Contract }) {
         </Button>
       )}
       {session && !session.challenge && session.resendAfter > now && (
-        <Countdown
+        <Deadline
+          format="inline"
           key={`retry-${session.resendAfter}`}
           seconds={Math.max(0, Math.ceil((session.resendAfter - now) / 1000))}
           onExpire={() => setNow(Date.now())}

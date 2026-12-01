@@ -15,7 +15,7 @@ import type { ParticipantRole } from "@/features/contracts"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { Countdown } from "@/shared/ui/countdown"
+import { Deadline } from "@/shared/ui/deadline"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { OTPInput } from "@/shared/ui/otp-input"
@@ -317,7 +317,8 @@ function DisputeOtp({
         {challenge ? "Gửi lại mã" : "Gửi mã OTP"}
       </Button>
       {now < flow.resendAt && (
-        <Countdown
+        <Deadline
+          format="inline"
           key={flow.resendAt}
           seconds={Math.ceil((flow.resendAt - now) / 1000)}
           onExpire={() => setNow(Date.now())}

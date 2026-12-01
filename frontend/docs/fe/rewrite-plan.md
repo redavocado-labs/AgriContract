@@ -107,7 +107,7 @@ Prompt for the agent (change the numbers):
 | G3.2 ActionRow, KeyValueList | done | feat/fe-redesign |
 | G3.3 NextStep | done | feat/fe-redesign |
 | G3.4 Stepper | done | feat/fe-redesign |
-| G3.5 Deadline | not started | |
+| G3.5 Deadline | done | feat/fe-redesign |
 | G3.6 AppTopBar, SiteHeader | not started | |
 | G3.7 listings, plots components | not started | |
 | G4.1 – G4.12 | not started | |

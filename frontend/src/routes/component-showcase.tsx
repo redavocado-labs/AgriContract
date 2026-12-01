@@ -9,12 +9,11 @@ import { Breadcrumb } from "@/shared/ui/breadcrumb"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
-import { Countdown } from "@/shared/ui/countdown"
+import { Deadline } from "@/shared/ui/deadline"
 import { DangerConfirmDialog } from "@/shared/ui/danger-confirm-dialog"
 import { DataTable } from "@/shared/ui/data-table"
 import { DatePicker } from "@/shared/ui/date-picker"
 import { DateRangePicker } from "@/shared/ui/date-range-picker"
-import { DeadlinePill } from "@/shared/ui/deadline-pill"
 import { DeltaComparisonBlock } from "@/shared/ui/delta-comparison-block"
 import { Drawer } from "@/shared/ui/drawer"
 import { DropdownMenu } from "@/shared/ui/dropdown-menu"
@@ -773,11 +772,14 @@ function ComponentShowcase() {
         </Row>
       </Section>
 
-      <Section title="DeadlinePill">
-        <Row label="3 trạng thái hạn">
-          <DeadlinePill status="due-soon" days={2} />
-          <DeadlinePill status="overdue" days={1} />
-          <DeadlinePill status="on-time" />
+      <Section title="Deadline (G3.5 — gộp DeadlinePill + Countdown)">
+        <Row label="Pill & inline từ mốc thời gian">
+          <Deadline dueAt={new Date(Date.now() + 2 * 86_400_000)} label="Hạn giao" />
+          <Deadline dueAt={new Date(Date.now() - 86_400_000)} />
+          <Deadline dueAt={new Date(Date.now() + 5 * 86_400_000)} format="inline" label="Đợt 3" />
+        </Row>
+        <Row label="Đồng hồ đếm ngược OTP">
+          <Deadline seconds={292} format="inline" label="Mã OTP" />
         </Row>
       </Section>
 
@@ -912,11 +914,6 @@ function ComponentShowcase() {
         </div>
       </Section>
 
-      <Section title="Countdown">
-        <Row label="OTP 05:00 (đang chạy thật, mở devtools mà chờ)">
-          <Countdown seconds={292} />
-        </Row>
-      </Section>
 
       <Section title="Button — kích thước chuẩn G1 (≥ 44 px, fullWidth)">
         <Row label="Variant (default h-11 = 44 px)">
