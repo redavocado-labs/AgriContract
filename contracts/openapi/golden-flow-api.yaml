@@ -273,9 +273,12 @@ paths:
         terminating, has a milestone in delivery (SELLER_WEIGHED until SETTLED, or funding REQUESTED), the other party
         has an open proposal, or the party used its 3 proposals. Emails the other party
         (notification.mutual_termination_proposed_requested).
+        D137 (planned): operational consent tier: checkbox PROPOSE_MUTUAL_TERMINATION recorded as ConsentEvidence
+        with the proposal; no OTP, because the other party still has to confirm.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, x-implementation: planned, content: {application/json: {schema: {$ref: '#/components/schemas/ContractConsentInput'}}}}
       responses:
         '204': {description: Mutual termination proposal recorded; the counterparty must confirm.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -293,12 +296,70 @@ paths:
         409, and so are the same blocking states as propose. Records a no-fault contract-level decision (MUTUAL,
         MUTUAL_EXIT, FINALIZED): deposits back to their owners, milestones locked but not weighed refunded to the
         buyer, no penalty, no reputation.
+        D137 (planned): high consent tier like signing. The party first calls confirmMutualTerminationInitiate
+        (checkbox CONFIRM_MUTUAL_TERMINATION + fresh login + emailed OTP); this call then carries otpId + otpCode and
+        is the step that ends the contract.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, x-implementation: planned, content: {application/json: {schema: {$ref: '#/components/schemas/VerifyOtpAndSignRequest'}}}}
       responses:
         '204': {description: Mutual termination accepted; remedy.finalized is emitted and contract.terminated follows only after zero-lock reconciliation.}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/contracts/{contractId}/termination/mutual/confirm/initiate:
+    x-service-owner: contract-service
+    post:
+      operationId: confirmMutualTerminationInitiate
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      x-domain-ownership-check: true
+      description: >-
+        D137. Same checks as confirmMutualTermination, then records the CONFIRM_MUTUAL_TERMINATION consent bound to the
+        current signedContentHash, requires a fresh login (auth_time within 300 s) and emails an OTP with purpose
+        CONFIRM_MUTUAL_TERMINATION. Nothing ends until confirmMutualTermination with the code.
+      parameters:
+        - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ContractConsentInput'}}}}
+      responses:
+        '200': {description: OTP email accepted., content: {application/json: {schema: {$ref: '#/components/schemas/InitiateSignResponse'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/contracts/{contractId}/termination/execute/initiate:
+    x-service-owner: contract-service
+    post:
+      operationId: executeTerminationInitiate
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      x-domain-ownership-check: true
+      description: >-
+        D137. Same checks as executeTermination, then records the TERMINATE_FOR_BREACH consent (statement states the
+        breaching party forfeits its deposit and pays the penalty, and the contract ends) bound to the current
+        signedContentHash, requires a fresh login and emails an OTP with purpose TERMINATE_FOR_BREACH.
+      parameters:
+        - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/ContractConsentInput'}
+                - type: object
+                  required: [attributionDecisionId]
+                  properties:
+                    attributionDecisionId: {type: string, format: uuid}
+                    breachCaseId: {type: [string, 'null'], format: uuid}
+              unevaluatedProperties: false
+      responses:
+        '200': {description: OTP email accepted., content: {application/json: {schema: {$ref: '#/components/schemas/InitiateSignResponse'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -470,6 +531,7 @@ paths:
         breaching party forfeits its whole deposit; the other deposit goes back to its owner; every milestone locked
         but not weighed is refunded to the buyer; the penalty is the breaching party's rate x the batchAmount of the
         abandoned milestones, less the forfeited deposit, and what is left is penaltyDebtAmount (evidence only).
+        D137 (planned): high consent tier; call executeTerminationInitiate first, then this call carries otpId + otpCode.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -3735,6 +3797,16 @@ components:
         terminationType: {enum: [MUTUAL_TERMINATION, MUTUAL_REPLACEMENT, TERMINATION_FOR_BREACH, TERMINATION_FOR_FORCE_MAJEURE, ACTIVATION_FAILURE]}
         attributionDecisionId: {type: string, format: uuid}
         breachCaseId: {type: [string, 'null'], format: uuid}
+        otpId: {type: string, format: uuid, x-implementation: planned, description: D137. From executeTerminationInitiate; required once D137 ships.}
+        otpCode: {type: string, pattern: '^[0-9]{6}$', x-implementation: planned}
+    ContractConsentInput:
+      type: object
+      required: [consentStatementVersion, presentedContentHash]
+      additionalProperties: false
+      description: D137. Checkbox statement version the party saw and the signedContentHash shown with it; the server resolves the statement and rejects an outdated version.
+      properties:
+        consentStatementVersion: {type: string, minLength: 1}
+        presentedContentHash: {type: string, pattern: '^[a-f0-9]{64}$'}
     ReputationBatchSummaryRequest:
       type: object
       required: [userIds]
@@ -4499,7 +4571,7 @@ components:
       required: [requestId, recipientUserId, recipientEmail, otpCode, expiresAt]
       description: >-
         contractId and signedContentHash are required for the contract purposes (SIGN_CONTRACT, CANCEL_ACTIVATION,
-        CONCEDE_DISPUTE, SETTLE_DISPUTE, or purpose absent) and must be absent for VERIFY_EMAIL (#344).
+        CONCEDE_DISPUTE, SETTLE_DISPUTE, CONFIRM_MUTUAL_TERMINATION, TERMINATE_FOR_BREACH, or purpose absent) and must be absent for VERIFY_EMAIL (#344).
       properties:
         requestId: {type: string}
         recipientUserId: {type: string}
@@ -4508,7 +4580,7 @@ components:
         otpCode: {type: string, pattern: '^[0-9]{6}$'}
         signedContentHash: {type: string, pattern: '^[a-f0-9]{64}$'}
         expiresAt: {type: string, format: date-time, description: UTC OTP expiry instant derived from the owner service system timestamp.}
-        purpose: {enum: [SIGN_CONTRACT, CANCEL_ACTIVATION, VERIFY_EMAIL, CONCEDE_DISPUTE, SETTLE_DISPUTE], default: SIGN_CONTRACT, description: 'Which action the code confirms; selects the email template. Absent means SIGN_CONTRACT. VERIFY_EMAIL (#344) is sent by user-service to prove the register email. CONCEDE_DISPUTE and SETTLE_DISPUTE (D57) confirm ending a milestone dispute.'}
+        purpose: {enum: [SIGN_CONTRACT, CANCEL_ACTIVATION, VERIFY_EMAIL, CONCEDE_DISPUTE, SETTLE_DISPUTE, CONFIRM_MUTUAL_TERMINATION, TERMINATE_FOR_BREACH], default: SIGN_CONTRACT, description: 'Which action the code confirms; selects the email template. Absent means SIGN_CONTRACT. VERIFY_EMAIL (#344) is sent by user-service to prove the register email. CONCEDE_DISPUTE and SETTLE_DISPUTE (D57) confirm ending a milestone dispute. CONFIRM_MUTUAL_TERMINATION and TERMINATE_FOR_BREACH are planned (D137).'}
       if:
         required: [purpose]
         properties: {purpose: {const: VERIFY_EMAIL}}
