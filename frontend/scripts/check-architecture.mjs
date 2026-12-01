@@ -9,6 +9,7 @@ const featureDependencies = new Map([
   ["audit", []],
   ["auth", ["organization"]],
   ["contracts", ["auth", "listings", "organization"]],
+  ["escrow", ["contracts", "milestones"]],
   ["listings", ["organization", "plots"]],
   ["milestones", ["auth", "contracts"]],
   ["seller-catalog", ["plots"]],

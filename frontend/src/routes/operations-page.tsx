@@ -1,0 +1,126 @@
+import { useQuery } from "@tanstack/react-query"
+import { Link, useNavigate } from "react-router-dom"
+
+import { listPlotReviews } from "@/features/plots/api/plot-reviews"
+import { plotReviewReasonLabel } from "@/features/plots/lib/presentation"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
+import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { ActionRow } from "@/shared/ui/action-row"
+import { Button } from "@/shared/ui/button"
+import { EmptyState } from "@/shared/ui/empty-state"
+import { ErrorState } from "@/shared/ui/error-state"
+import { PageHeader } from "@/shared/ui/page-header"
+import { Skeleton } from "@/shared/ui/skeleton"
+import { StatTile } from "@/shared/ui/stat-tile"
+
+export function OperationsPage() {
+  const navigate = useNavigate()
+  const plotReviewsQuery = useQuery({
+    queryKey: ["operations-overview", "plot-reviews"],
+    queryFn: ({ signal }) => listPlotReviews(["OPEN", "NEEDS_EVIDENCE"], 0, signal),
+    retry: false,
+  })
+
+  const openPlotReviewsCount = plotReviewsQuery.data?.totalElements ?? 0
+  const oldestItems = plotReviewsQuery.data?.content ?? []
+
+  return (
+    <AppPageShell crumbs={[{ label: "Vận hành" }]}>
+      <title>Tổng quan vận hành — AgriContract</title>
+
+      <PageHeader
+        title="Hàng đợi hôm nay"
+        subtitle="Theo dõi các hàng đợi vận hành và ưu tiên xử lý hồ sơ tồn lâu nhất."
+        action={
+          <Button
+            variant="outline"
+            onClick={() => navigate("/operations/remedy")}
+          >
+            <span>Tìm hợp đồng</span>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Link to="/operations/plot-reviews" className="block">
+          <StatTile
+            label="Review lô đất chờ duyệt"
+            value={plotReviewsQuery.isPending ? "…" : openPlotReviewsCount}
+            tone={openPlotReviewsCount > 0 ? "warn" : "ok"}
+            note="Mở hàng đợi lô đất"
+          />
+        </Link>
+        <Link to="/operations/remedy" className="block">
+          <StatTile
+            label="Lệnh tiền cần gửi lại"
+            value="Mở"
+            tone="locked"
+            note="Nhập mã hợp đồng"
+          />
+        </Link>
+        <StatTile
+          label="Hồ sơ KYC chờ duyệt"
+          value="—"
+          note="Sắp có (queue KYC)"
+        />
+        <StatTile
+          label="Đợt khoá tiền thất bại"
+          value="—"
+          note="Sắp có (funding cure)"
+        />
+      </div>
+
+      <section className="overflow-hidden rounded-lg border border-border bg-surface">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center border-b border-border-soft px-5 py-4">
+          <h2 className="text-h2 font-bold text-text-primary">
+            Việc cũ nhất trên mọi hàng đợi
+          </h2>
+          <Link
+            to="/operations/plot-reviews"
+            className="text-meta font-semibold text-primary hover:underline"
+          >
+            Xem hàng đợi lô đất
+          </Link>
+        </div>
+
+        {plotReviewsQuery.isPending ? (
+          <div className="space-y-3 p-5" role="status" aria-label="Đang tải hàng đợi">
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
+          </div>
+        ) : plotReviewsQuery.isError ? (
+          <div className="p-5">
+            <ErrorState
+              error={plotReviewsQuery.error}
+              title="Chưa tải được hàng đợi vận hành"
+              onRetry={() => void plotReviewsQuery.refetch()}
+            />
+          </div>
+        ) : oldestItems.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              icon="task_alt"
+              title="Không có hồ sơ tồn đọng"
+              description="Tất cả hồ sơ review lô đất hiện đã được xử lý."
+            />
+          </div>
+        ) : (
+          <div className="divide-y divide-border-soft">
+            {oldestItems.map((item) => (
+              <ActionRow
+                key={item.reviewId}
+                lead={<span className="ms text-xl">map</span>}
+                title={item.householdLabel}
+                badge={item.reasons.map((r) => plotReviewReasonLabel[r]).join(" · ")}
+                tone="warning"
+                meta={`Mở lúc ${vietnamTime(item.openedAt)}`}
+                cta="Xem hồ sơ"
+                to={`/operations/plot-reviews/${encodeURIComponent(item.reviewId)}`}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </AppPageShell>
+  )
+}
