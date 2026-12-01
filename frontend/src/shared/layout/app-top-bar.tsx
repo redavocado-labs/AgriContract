@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
+import { BrandLogo } from "@/shared/ui/brand-logo"
 import { Button } from "@/shared/ui/button"
 
 interface AppTopBarProps {
@@ -55,12 +56,8 @@ function AppTopBar({
             {title}
           </div>
         ) : (
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-h3 font-bold text-primary whitespace-nowrap"
-          >
-            <span className="size-2.5 rounded-full bg-brand-cherry" />
-            <span>AgriContract</span>
+          <Link to="/" aria-label="AgriContract">
+            <BrandLogo size="sm" />
           </Link>
         )}
 

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
 import { AppSidebar, type SidebarItem } from "@/shared/ui/app-sidebar"
+import { BrandLogo } from "@/shared/ui/brand-logo"
 import { Button } from "@/shared/ui/button"
 
 interface ShellCrumb {
@@ -58,8 +59,8 @@ function AppShell({
             <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
           </Button>
-          <Link to="/" className="text-h3 font-bold text-primary">
-            AgriContract
+          <Link to="/" aria-label="AgriContract">
+            <BrandLogo size="sm" />
           </Link>
         </div>
         {accountSlot}
@@ -86,15 +87,8 @@ function AppShell({
       >
         <div className="sticky top-0 flex min-h-screen flex-col">
           <div className="flex h-16 items-center border-b border-border-soft px-5">
-            <Link
-              to="/"
-              className={cn(
-                "flex items-center gap-2 text-h2 font-bold",
-                consoleTheme ? "text-primary-foreground" : "text-primary"
-              )}
-            >
-              <span className="size-2.5 rounded-full bg-brand-cherry" />
-              <span>AgriContract</span>
+            <Link to="/" aria-label="AgriContract">
+              <BrandLogo inverted={consoleTheme} />
             </Link>
           </div>
           <AppSidebar
