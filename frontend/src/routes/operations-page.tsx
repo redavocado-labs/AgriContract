@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
 
+import { listFailedMilestoneFundings } from "@/features/milestones"
 import { listPlotReviews } from "@/features/plots/api/plot-reviews"
 import { plotReviewReasonLabel } from "@/features/plots/lib/presentation"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
@@ -20,8 +21,14 @@ export function OperationsPage() {
     queryFn: ({ signal }) => listPlotReviews(["OPEN", "NEEDS_EVIDENCE"], 0, signal),
     retry: false,
   })
+  const failedFundingQuery = useQuery({
+    queryKey: ["operations-overview", "failed-fundings"],
+    queryFn: ({ signal }) => listFailedMilestoneFundings(0, signal),
+    retry: false,
+  })
 
   const openPlotReviewsCount = plotReviewsQuery.data?.totalElements ?? 0
+  const failedFundingCount = failedFundingQuery.data?.totalElements ?? 0
   const oldestItems = plotReviewsQuery.data?.content ?? []
 
   return (
@@ -58,16 +65,22 @@ export function OperationsPage() {
             note="Nhập mã hợp đồng"
           />
         </Link>
-        <StatTile
-          label="Hồ sơ KYC chờ duyệt"
-          value="—"
-          note="Sắp có (queue KYC)"
-        />
-        <StatTile
-          label="Đợt khoá tiền thất bại"
-          value="—"
-          note="Sắp có (funding cure)"
-        />
+        <Link to="/operations/kyc" className="block">
+          <StatTile
+            label="Hồ sơ KYC chờ duyệt"
+            value="Mở"
+            tone="primary"
+            note="Mở hàng đợi KYC"
+          />
+        </Link>
+        <Link to="/operations/milestone-funding" className="block">
+          <StatTile
+            label="Đợt khoá tiền thất bại"
+            value={failedFundingQuery.isPending ? "…" : failedFundingCount}
+            tone={failedFundingCount > 0 ? "fail" : "ok"}
+            note="Mở hàng đợi khoá tiền"
+          />
+        </Link>
       </div>
 
       <section className="overflow-hidden rounded-lg border border-border bg-surface">
