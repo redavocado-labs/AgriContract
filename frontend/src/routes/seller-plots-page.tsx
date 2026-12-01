@@ -7,12 +7,15 @@ import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { PROVINCE_LABELS } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { cn } from "@/shared/lib/utils"
+import { BottomSheet } from "@/shared/ui/bottom-sheet"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
+import { FilterBar, type FilterChip } from "@/shared/ui/filter-bar"
 import { NextStep } from "@/shared/ui/next-step"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
+import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { Skeleton } from "@/shared/ui/skeleton"
 
 type PlotFilter = "ALL" | "PASS" | "VERIFYING" | "NOT_PASS"
@@ -36,14 +39,28 @@ const FILTERS: { key: PlotFilter; label: string }[] = [
 export function SellerPlotsPage() {
   const [page, setPage] = useState(0)
   const [filter, setFilter] = useState<PlotFilter>("ALL")
+  const [search, setSearch] = useState("")
+  const [filterOpen, setFilterOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const query = useMyPlots(page)
 
   const allItems = query.data?.content ?? []
-  const items =
-    filter === "ALL"
-      ? allItems
-      : allItems.filter((item) => mapPlotEudr(item) === filter)
+  const normalizedSearch = search.trim().toLowerCase()
+  const items = allItems.filter((item) => {
+    if (filter !== "ALL" && mapPlotEudr(item) !== filter) return false
+    if (!normalizedSearch) return true
+    const provinceLabel = PROVINCE_LABELS[item.declaredProvince] ?? item.declaredProvince
+    return (
+      item.householdLabel.toLowerCase().includes(normalizedSearch) ||
+      item.registryEntryId.toLowerCase().includes(normalizedSearch) ||
+      provinceLabel.toLowerCase().includes(normalizedSearch)
+    )
+  })
+  const activeFilterLabel = FILTERS.find((f) => f.key === filter)?.label
+  const chips: FilterChip[] =
+    filter !== "ALL" && activeFilterLabel
+      ? [{ key: "eudr", label: activeFilterLabel, removable: true }]
+      : []
   const needsAttention = allItems.some(
     (item) => mapPlotEudr(item) === "NOT_PASS" || mapPlotEudr(item) === "VERIFYING"
   )
@@ -71,6 +88,49 @@ export function SellerPlotsPage() {
           onAction={() => setFilter("VERIFYING")}
         />
       ) : null}
+
+      <FilterBar
+        searchPlaceholder="Tìm theo tên lô, mã lô hoặc tỉnh..."
+        searchValue={search}
+        onSearchChange={setSearch}
+        activeFilterCount={filter !== "ALL" ? 1 : 0}
+        onFilterClick={() => setFilterOpen(true)}
+        chips={chips}
+        onChipRemove={(key) => {
+          if (key === "eudr") setFilter("ALL")
+        }}
+        resultsSummary={
+          allItems.length > 0
+            ? `Hiển thị ${items.length} / ${allItems.length} lô đất`
+            : undefined
+        }
+      />
+
+      <BottomSheet
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        title="Lọc lô đất theo sàng lọc rừng"
+      >
+        <div className="space-y-4">
+          <SelectDropdown
+            id="seller-plot-eudr"
+            label="Trạng thái EUDR"
+            value={filter}
+            options={FILTERS.map((f) => ({ value: f.key, label: f.label }))}
+            onChange={(value) => setFilter((value as PlotFilter) ?? "ALL")}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            {filter !== "ALL" ? (
+              <Button variant="outline" onClick={() => setFilter("ALL")}>
+                <span>Xoá lọc</span>
+              </Button>
+            ) : null}
+            <Button onClick={() => setFilterOpen(false)}>
+              <span>Áp dụng</span>
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
 
       <section className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="no-scrollbar flex gap-2 overflow-x-auto border-b border-border-soft px-5 py-3">

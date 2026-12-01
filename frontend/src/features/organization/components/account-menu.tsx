@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom"
 
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { logout } from "@/shared/auth/keycloak"
+import { Avatar } from "@/shared/ui/avatar"
 import { DropdownMenu, type DropdownMenuItem } from "@/shared/ui/dropdown-menu"
 import { useOrganizationProfile } from "../hooks/use-organization-profile"
 
@@ -69,7 +70,12 @@ export function AccountMenu() {
     <div className="flex items-center gap-2">
       <DropdownMenu
         triggerLabel={`Menu tài khoản ${displayName}`}
-        triggerText={displayName}
+        triggerText={
+          <span className="inline-flex items-center gap-2">
+            <Avatar name={displayName} size={24} />
+            <span className="truncate">{displayName}</span>
+          </span>
+        }
         items={items}
       />
       {error && (

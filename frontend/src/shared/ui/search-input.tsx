@@ -8,15 +8,17 @@ function SearchInput({ className, placeholder = "Tìm kiếm...", ...props }: Se
   return (
     <div
       className={cn(
-        "flex h-9 items-center gap-2 rounded-sm border-[0.5px] border-border bg-surface px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20",
+        "flex h-11 items-center gap-2 rounded-md border border-border bg-surface px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20",
         className
       )}
     >
-      <span className="ms text-lg text-text-muted">search</span>
+      <span className="ms text-lg text-text-muted" aria-hidden="true">
+        search
+      </span>
       <input
         type="search"
         placeholder={placeholder}
-        className="w-full bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
+        className="w-full bg-transparent text-body-sm text-text-primary outline-none placeholder:text-text-muted"
         {...props}
       />
     </div>

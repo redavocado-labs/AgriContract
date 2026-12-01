@@ -11,7 +11,9 @@ interface FilterChip {
 
 interface FilterBarProps {
   searchPlaceholder?: string
-  activeFilterCount: number
+  searchValue?: string
+  onSearchChange?: (value: string) => void
+  activeFilterCount?: number
   onFilterClick?: () => void
   chips?: FilterChip[]
   onChipRemove?: (key: string) => void
@@ -19,10 +21,12 @@ interface FilterBarProps {
   className?: string
 }
 
-/** Thay thanh lọc nhiều dropdown trên mobile — gom vào 1 nút mở sheet (brief Mobile §12). */
+/** Thanh tìm kiếm + nút mở bộ lọc + chip đang chọn, dùng thống nhất trên các danh sách. */
 function FilterBar({
   searchPlaceholder = "Tìm kiếm...",
-  activeFilterCount,
+  searchValue,
+  onSearchChange,
+  activeFilterCount = 0,
   onFilterClick,
   chips,
   onChipRemove,
@@ -32,20 +36,29 @@ function FilterBar({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex gap-2.5">
-        <SearchInput placeholder={searchPlaceholder} className="flex-1" />
-        <button
-          type="button"
-          onClick={onFilterClick}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-sm border-[0.5px] border-border bg-surface px-3.5 text-sm font-medium text-text-primary"
-        >
-          <span className="ms text-lg text-text-secondary">tune</span>
-          Bộ lọc
-          {activeFilterCount > 0 ? (
-            <span className="flex size-[18px] items-center justify-center rounded-full bg-primary text-micro font-medium text-white">
-              {activeFilterCount}
+        <SearchInput
+          placeholder={searchPlaceholder}
+          value={searchValue}
+          onChange={onSearchChange ? (e) => onSearchChange(e.target.value) : undefined}
+          className="flex-1"
+        />
+        {onFilterClick ? (
+          <button
+            type="button"
+            onClick={onFilterClick}
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-body-sm font-medium text-text-primary transition-colors hover:bg-surface-muted"
+          >
+            <span className="ms text-lg text-text-secondary" aria-hidden="true">
+              tune
             </span>
-          ) : null}
-        </button>
+            <span>Bộ lọc</span>
+            {activeFilterCount > 0 ? (
+              <span className="flex size-5 items-center justify-center rounded-full bg-primary text-micro font-medium text-primary-foreground">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
       </div>
       {chips?.length ? (
         <div className="flex gap-2 overflow-x-auto">
@@ -54,7 +67,7 @@ function FilterBar({
               key={chip.key}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-tint px-3 py-1.5 text-caption font-medium text-primary"
             >
-              {chip.label}
+              <span>{chip.label}</span>
               {chip.removable ? (
                 <button
                   type="button"

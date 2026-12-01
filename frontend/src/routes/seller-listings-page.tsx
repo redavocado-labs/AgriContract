@@ -6,20 +6,38 @@ import { ProductImagesDialog } from "@/features/seller-catalog/components/produc
 import { useSellerListings } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { ActionRow } from "@/shared/ui/action-row"
+import { BottomSheet } from "@/shared/ui/bottom-sheet"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
+import { FilterBar, type FilterChip } from "@/shared/ui/filter-bar"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
+import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { Skeleton } from "@/shared/ui/skeleton"
 
 export function SellerListingsPage() {
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
+  const [search, setSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [filterOpen, setFilterOpen] = useState(false)
   const [imagesOpen, setImagesOpen] = useState(false)
   const query = useSellerListings(page)
   const items = query.data?.content ?? []
+
+  const normalizedSearch = search.trim().toLowerCase()
+  const visibleItems = items.filter((item) => {
+    if (statusFilter !== "ALL" && item.status !== statusFilter) return false
+    if (!normalizedSearch) return true
+    return (item.productName ?? "").toLowerCase().includes(normalizedSearch)
+  })
+
+  const chips: FilterChip[] =
+    statusFilter !== "ALL"
+      ? [{ key: "status", label: `Trạng thái: ${listingStatusLabel(statusFilter)}`, removable: true }]
+      : []
 
   return (
     <AppPageShell>
@@ -42,6 +60,52 @@ export function SellerListingsPage() {
         }
       />
 
+      {items.length > 0 ? (
+        <FilterBar
+          searchPlaceholder="Tìm theo tên sản phẩm..."
+          searchValue={search}
+          onSearchChange={setSearch}
+          activeFilterCount={statusFilter !== "ALL" ? 1 : 0}
+          onFilterClick={() => setFilterOpen(true)}
+          chips={chips}
+          onChipRemove={(key) => {
+            if (key === "status") setStatusFilter("ALL")
+          }}
+          resultsSummary={`Hiển thị ${visibleItems.length} / ${items.length} tin bán`}
+        />
+      ) : null}
+
+      <BottomSheet
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        title="Lọc tin bán"
+      >
+        <div className="space-y-4">
+          <SelectDropdown
+            id="seller-listing-status"
+            label="Trạng thái tin bán"
+            value={statusFilter}
+            options={[
+              { value: "ALL", label: "Tất cả trạng thái" },
+              { value: "AVAILABLE", label: listingStatusLabel("AVAILABLE") },
+              { value: "PAUSED", label: listingStatusLabel("PAUSED") },
+              { value: "SOLD_OUT", label: listingStatusLabel("SOLD_OUT") },
+            ]}
+            onChange={(value) => setStatusFilter(value ?? "ALL")}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            {statusFilter !== "ALL" ? (
+              <Button variant="outline" onClick={() => setStatusFilter("ALL")}>
+                <span>Xoá lọc</span>
+              </Button>
+            ) : null}
+            <Button onClick={() => setFilterOpen(false)}>
+              <span>Áp dụng</span>
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
+
       {query.isPending ? (
         <div className="space-y-3" role="status" aria-label="Đang tải tin bán">
           <Skeleton className="h-24" />
@@ -61,9 +125,20 @@ export function SellerListingsPage() {
           actionLabel="Mở quản lý lô đất"
           onAction={() => navigate("/seller/plots")}
         />
+      ) : visibleItems.length === 0 ? (
+        <EmptyState
+          icon="search_off"
+          title="Không tìm thấy tin bán phù hợp"
+          description="Thử từ khoá khác hoặc xoá bộ lọc trạng thái."
+          actionLabel="Xoá lọc"
+          onAction={() => {
+            setSearch("")
+            setStatusFilter("ALL")
+          }}
+        />
       ) : (
         <section className="overflow-hidden rounded-lg border border-border bg-surface divide-y divide-border-soft">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <ActionRow
               key={item.listingId}
               lead={<span className="ms text-xl">storefront</span>}
