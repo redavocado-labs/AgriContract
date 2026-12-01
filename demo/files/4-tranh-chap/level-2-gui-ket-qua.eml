@@ -4,9 +4,9 @@ Cc: buyer1@test.com, seller2@test.com
 Message-ID: <gui-ket-qua.demo-l2-0077@giamdinh.example>
 Subject: =?utf-8?b?S+G6v3QgcXXhuqMgZ2nDoW0gxJHhu4tuaA==?= / Case: DEMO-L2-0077
 MIME-Version: 1.0
-Content-Type: multipart/mixed; boundary="===============8269432184410678132=="
+Content-Type: multipart/mixed; boundary="===============7312912042504718346=="
 
---===============8269432184410678132==
+--===============7312912042504718346==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: 8bit
 
@@ -14,7 +14,7 @@ Kính gửi các bên,
 
 Xin gửi báo cáo giám định trong tệp đính kèm.
 
---===============8269432184410678132==
+--===============7312912042504718346==
 Content-Type: application/pdf
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="level-2-ket-qua-do-lai.pdf"
@@ -1745,11 +1745,11 @@ Pgo+PgovTWVkaWFCb3ggWyAwIDAgNTk1LjIgODQxLjkyIF0KL0NvbnRlbnRzIDMgMCBSCi9UeXBl
 IC9QYWdlCi9QYXJlbnQgNSAwIFIKPj5lbmRvYmoKMyAwIG9iajw8Ci9MZW5ndGggNDcKPj5zdHJl
 YW0KcSA1OTUuMjAwMDAwIDAgMCA4NDEuOTIwMDAwIDAgMCBjbSAvaW1hZ2UgRG8gUQoKZW5kc3Ry
 ZWFtCmVuZG9iago2IDAgb2JqPDwKL1RpdGxlICj+/wBsAGUAdgBlAGwALQAyAC0AawBlAHQALQBx
-AHUAYQAtAGQAbwAtAGwAYQBpKQovQ3JlYXRpb25EYXRlIChEOjIwMjYxMjAxMjAwNjI2WikKL01v
-ZERhdGUgKEQ6MjAyNjEyMDEyMDA2MjZaKQo+PmVuZG9iagp4cmVmCjAgNwowMDAwMDAwMDAwIDY1
+AHUAYQAtAGQAbwAtAGwAYQBpKQovQ3JlYXRpb25EYXRlIChEOjIwMjYxMjAxMjEyMzU0WikKL01v
+ZERhdGUgKEQ6MjAyNjEyMDEyMTIzNTRaKQo+PmVuZG9iagp4cmVmCjAgNwowMDAwMDAwMDAwIDY1
 NTM2IGYgCjAwMDAwMDAxNDQgMDAwMDAgbiAKMDAwMDA5ODAyMSAwMDAwMCBuIAowMDAwMDk4MTg0
 IDAwMDAwIG4gCjAwMDAwMDAwNDAgMDAwMDAgbiAKMDAwMDAwMDA4NyAwMDAwMCBuIAowMDAwMDk4
 Mjc5IDAwMDAwIG4gCnRyYWlsZXIKPDwKL1Jvb3QgNCAwIFIKL1NpemUgNwovSW5mbyA2IDAgUgo+
 PgpzdGFydHhyZWYKOTg0MTcKJSVFT0Y=
 
---===============8269432184410678132==--
+--===============7312912042504718346==--
