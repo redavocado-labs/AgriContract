@@ -49,7 +49,7 @@ export function WorkspacePage() {
   }, 0)
 
   return (
-    <AppPageShell crumbs={[{ label: "Không gian làm việc" }]}>
+    <AppPageShell>
       <title>Không gian làm việc — AgriContract</title>
 
       <PageHeader

@@ -91,7 +91,7 @@ export function PlotReviewsPage() {
       title="Review lô đất"
       crumbs={reviewId
         ? [{ label: "Review lô đất", to: "/operations/plot-reviews" }, { label: "Hồ sơ lô" }]
-        : [{ label: "Review lô đất" }]}
+        : []}
     >
       <p className="text-sm text-text-secondary">
         Lô trùng hoặc chồng với lô của người bán khác, hoặc có rủi ro rừng. Kết quả là nhãn cho bên mua, không chặn
