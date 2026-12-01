@@ -105,7 +105,7 @@ Prompt for the agent (change the numbers):
 | G2 | done | feat/fe-redesign |
 | G3.1 PageHeader, ErrorState, StatTile | done | feat/fe-redesign |
 | G3.2 ActionRow, KeyValueList | done | feat/fe-redesign |
-| G3.3 NextStep | not started | |
+| G3.3 NextStep | done | feat/fe-redesign |
 | G3.4 Stepper | not started | |
 | G3.5 Deadline | not started | |
 | G3.6 AppTopBar, SiteHeader | not started | |
