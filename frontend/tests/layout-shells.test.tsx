@@ -28,6 +28,7 @@ describe("G2 page shells and app navigation", () => {
       "/operations/remedy",
       "/operations/level2",
       "/operations/reputation",
+      "/operations/manual-price",
       "/account",
     ])
     expect(operatorItems[2]?.active).toBe(true)

@@ -91,6 +91,27 @@ export async function verifyKycUser(
   return kycDecisionSchema.parse(data)
 }
 
+export const assignableRoles = [
+  "BUYER",
+  "SELLER",
+  "INSPECTOR",
+  "OPERATOR",
+  "ARBITRATOR",
+  "ADMIN",
+] as const
+export type AssignableRole = (typeof assignableRoles)[number]
+
+export async function assignUserRole(
+  userId: string,
+  role: AssignableRole
+): Promise<AdminUserProfile> {
+  const { data } = await apiClient.put<unknown>(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/role`,
+    { role }
+  )
+  return adminUserProfileSchema.parse(data)
+}
+
 export async function rejectKycUser(
   userId: string,
   reason: string

@@ -3,15 +3,22 @@ import {
   addPlotManually,
   createProduct,
   createSellerListing,
+  deletePlot,
   importPlotsKml,
   listApprovedCategories,
   listMyPlots,
   listSellerListings,
   proposeCategory,
+  submitFieldPhoto,
+  updatePlotWithKml,
+  updatePlotWithPin,
+  updateProductImages,
   updateSellerListing,
+  uploadCadastralExtract,
   type AddPlotManuallyInput,
   type CreateOrUpdateListingInput,
   type CreateProductInput,
+  type UpdatePlotPinInput,
 } from "../api/catalog"
 import type { ProvinceCode } from "../lib/provinces"
 
@@ -114,6 +121,101 @@ export function useUpdateSellerListing() {
       input: CreateOrUpdateListingInput
       idempotencyKey: string
     }) => updateSellerListing(listingId, input, idempotencyKey),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["seller-listings"] })
+    },
+  })
+}
+
+export function useUpdatePlotWithPin() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      registryEntryId,
+      input,
+      idempotencyKey,
+    }: {
+      registryEntryId: string
+      input: UpdatePlotPinInput
+      idempotencyKey: string
+    }) => updatePlotWithPin(registryEntryId, input, idempotencyKey),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["seller-plots"] })
+    },
+  })
+}
+
+export function useUpdatePlotWithKml() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      registryEntryId,
+      declaredProvince,
+      kmlContent,
+      idempotencyKey,
+    }: {
+      registryEntryId: string
+      declaredProvince: ProvinceCode
+      kmlContent: string
+      idempotencyKey: string
+    }) => updatePlotWithKml(registryEntryId, declaredProvince, kmlContent, idempotencyKey),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["seller-plots"] })
+    },
+  })
+}
+
+export function useDeletePlot() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: (registryEntryId: string) => deletePlot(registryEntryId),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["seller-plots"] })
+    },
+  })
+}
+
+export function useUploadCadastralExtract() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      registryEntryId,
+      file,
+      idempotencyKey,
+    }: {
+      registryEntryId: string
+      file: File
+      idempotencyKey: string
+    }) => uploadCadastralExtract(registryEntryId, file, idempotencyKey),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["seller-plots"] })
+    },
+  })
+}
+
+export function useSubmitFieldPhoto() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      registryEntryId,
+      file,
+      idempotencyKey,
+    }: {
+      registryEntryId: string
+      file: File
+      idempotencyKey: string
+    }) => submitFieldPhoto(registryEntryId, file, idempotencyKey),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["seller-plots"] })
+    },
+  })
+}
+
+export function useUpdateProductImages() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: ({ productId, imageUrls }: { productId: string; imageUrls: string[] }) =>
+      updateProductImages(productId, imageUrls),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ["seller-listings"] })
     },
