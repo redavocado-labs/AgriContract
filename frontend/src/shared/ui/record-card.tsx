@@ -50,7 +50,7 @@ function RecordCard({
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
       className={cn(
-        "flex w-full items-start gap-3 rounded-[14px] border-[0.5px] bg-surface px-3.5 py-3.5 text-left",
+        "flex w-full items-start gap-3 rounded-lg border-[0.5px] bg-surface px-3.5 py-3.5 text-left",
         selected ? "border-[1.5px] border-primary" : "border-border",
         className
       )}
@@ -71,7 +71,7 @@ function RecordCard({
           </div>
         ) : null}
         {highlight ? <div className="mb-3">{highlight}</div> : null}
-        {subtitle ? <div className="truncate text-[13px] text-text-secondary">{subtitle}</div> : null}
+        {subtitle ? <div className="truncate text-caption text-text-secondary">{subtitle}</div> : null}
         {rows?.map((row, index) => (
           <div
             key={row.key ?? row.label}

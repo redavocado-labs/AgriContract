@@ -41,7 +41,7 @@ function FilterBar({
           <span className="ms text-lg text-text-secondary">tune</span>
           Bộ lọc
           {activeFilterCount > 0 ? (
-            <span className="flex size-[18px] items-center justify-center rounded-full bg-primary text-[11px] font-medium text-white">
+            <span className="flex size-[18px] items-center justify-center rounded-full bg-primary text-micro font-medium text-white">
               {activeFilterCount}
             </span>
           ) : null}
@@ -52,7 +52,7 @@ function FilterBar({
           {chips.map((chip) => (
             <span
               key={chip.key}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-tint px-3 py-1.5 text-[13px] font-medium text-primary"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary-tint px-3 py-1.5 text-caption font-medium text-primary"
             >
               {chip.label}
               {chip.removable ? (
@@ -70,7 +70,7 @@ function FilterBar({
         </div>
       ) : null}
       {resultsSummary ? (
-        <div className="text-[13px] text-text-secondary">{resultsSummary}</div>
+        <div className="text-caption text-text-secondary">{resultsSummary}</div>
       ) : null}
     </div>
   )

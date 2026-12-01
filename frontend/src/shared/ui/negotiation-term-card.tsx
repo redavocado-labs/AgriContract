@@ -37,8 +37,8 @@ function NegotiationTermCard({
   return (
     <div
       className={cn(
-        "rounded-[14px] border-[0.5px] p-4",
-        changed ? "border-[#FDE68A] bg-[#FEFCE8]" : "border-border bg-surface",
+        "rounded-lg border-[0.5px] p-4",
+        changed ? "border-warning-border bg-warning-tint" : "border-border bg-surface",
         className
       )}
     >
@@ -55,8 +55,8 @@ function NegotiationTermCard({
       </div>
       <div>
         <div className="mb-2 flex items-baseline justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary">
-            <span className="ms text-[15px]">person</span> Bạn đề xuất
+          <span className="inline-flex items-center gap-1.5 text-caption font-medium text-primary">
+            <span className="ms text-body-sm">person</span> Bạn đề xuất
           </span>
           <span className="font-mono text-lg font-medium text-text-primary">{yourValue}</span>
         </div>
@@ -69,7 +69,7 @@ function NegotiationTermCard({
           onChange={(event) => onSliderChange(Number(event.target.value))}
           className="w-full accent-primary"
         />
-        <div className="mt-1 flex justify-between font-mono text-[11px] text-text-muted">
+        <div className="mt-1 flex justify-between font-mono text-micro text-text-muted">
           <span>{floorLabel}</span>
           <span>{ceilingLabel}</span>
         </div>
@@ -77,11 +77,11 @@ function NegotiationTermCard({
       <div
         className={cn(
           "mt-3.5 flex items-baseline justify-between border-t-[0.5px] pt-3",
-          changed ? "border-[#FDE68A]" : "border-border"
+          changed ? "border-warning-border" : "border-border"
         )}
       >
-        <span className="inline-flex items-center gap-1.5 text-[13px] text-text-secondary">
-          <span className="ms text-[15px]">handshake</span> Đối tác đề xuất
+        <span className="inline-flex items-center gap-1.5 text-caption text-text-secondary">
+          <span className="ms text-body-sm">handshake</span> Đối tác đề xuất
         </span>
         <span className="text-right">
           <span
@@ -93,7 +93,7 @@ function NegotiationTermCard({
             {partnerValue}
           </span>
           {partnerPreviousValue ? (
-            <span className="block text-[11.5px] text-text-muted">
+            <span className="block text-micro text-text-muted">
               {changed ? `trước đó ${partnerPreviousValue}` : partnerPreviousValue}
             </span>
           ) : null}

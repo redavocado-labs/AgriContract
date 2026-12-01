@@ -33,7 +33,7 @@ function DataTable<T>({ columns, rows, rowKey, zebra = true, className }: DataTa
       className={cn("overflow-hidden rounded-md border-[0.5px] border-border bg-surface", className)}
     >
       <div
-        className="grid items-center bg-surface-muted px-5 py-2.5 text-[13px] text-text-secondary"
+        className="grid items-center bg-surface-muted px-5 py-2.5 text-caption text-text-secondary"
         style={{ gridTemplateColumns }}
       >
         {columns.map((column) => (

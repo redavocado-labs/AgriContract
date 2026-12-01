@@ -64,7 +64,7 @@ export function OrganizationLayout({
     { label: "Trang chủ", icon: "home", href: "/" },
   ]
   return (
-    <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-4 p-4 md:flex-row md:gap-6 md:p-6">
+    <div className="mx-auto flex min-h-screen max-w-(--container-public) flex-col gap-4 p-4 md:flex-row md:gap-6 md:p-6">
       <AppSidebar
         items={items}
         organizationName={profile.data?.organizationName ?? undefined}
@@ -79,7 +79,7 @@ export function OrganizationLayout({
           className="rounded-lg border"
         />
         <main className="min-w-0">
-          <h1 className="text-[22px]">{title}</h1>
+          <h1 className="text-money">{title}</h1>
           <p className="mt-1 mb-6 text-sm text-text-secondary">
             {onboarding
               ? "Bổ sung thông tin tổ chức để gửi hồ sơ xác minh."

@@ -41,7 +41,7 @@ function ToastList() {
             <span className={cn("ms mt-0.5 text-lg", toastColor[variant])}>{toastIcon[variant]}</span>
             <div className="min-w-0 flex-1">
               <ToastPrimitive.Title className="text-sm font-medium text-text-primary" />
-              <ToastPrimitive.Description className="text-[13px] text-text-secondary" />
+              <ToastPrimitive.Description className="text-caption text-text-secondary" />
             </div>
             <ToastPrimitive.Close
               aria-label="Đóng"

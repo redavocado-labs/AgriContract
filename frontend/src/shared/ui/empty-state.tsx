@@ -44,13 +44,13 @@ function EmptyState({
       )}
       {...props}
     >
-      <span className={cn("ms mb-3 inline-block text-[40px]", config.iconClassName)}>
+      <span className={cn("ms mb-3 inline-block text-4xl", config.iconClassName)}>
         {icon ?? config.icon}
       </span>
-      <div className="mb-1 text-[15px] font-medium text-text-primary">{title}</div>
-      <div className="mb-4 text-[13px] text-text-secondary">{description}</div>
+      <div className="mb-1 text-body-sm font-medium text-text-primary">{title}</div>
+      <div className="mb-4 text-caption text-text-secondary">{description}</div>
       {actionLabel ? (
-        <Button variant={config.buttonVariant} size="sm" onClick={onAction}>
+        <Button variant={config.buttonVariant} onClick={onAction}>
           {actionLabel}
         </Button>
       ) : null}

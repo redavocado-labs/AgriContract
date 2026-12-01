@@ -46,7 +46,7 @@ function QueueListWithPanel({ items, activeKey, onSelect, detail, className }: Q
                 {item.title}
               </div>
               {item.subtitle ? (
-                <div className="text-[13px] text-text-secondary">{item.subtitle}</div>
+                <div className="text-caption text-text-secondary">{item.subtitle}</div>
               ) : null}
               {item.badge}
             </button>

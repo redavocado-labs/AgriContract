@@ -33,7 +33,7 @@ function MilestoneTimeline({ nodes, className }: MilestoneTimelineProps) {
                   isUpcoming && "bg-neutral"
                 )}
               >
-                {node.status === "done" ? <span className="ms text-[11px]">check</span> : null}
+                {node.status === "done" ? <span className="ms text-micro">check</span> : null}
               </div>
               {!isLast ? <div className="mt-1 w-px flex-1 bg-border" /> : null}
             </div>
@@ -46,7 +46,7 @@ function MilestoneTimeline({ nodes, className }: MilestoneTimelineProps) {
               >
                 {node.title}
               </div>
-              <div className={cn("text-[13px]", isUpcoming ? "text-text-muted" : "text-text-secondary")}>
+              <div className={cn("text-caption", isUpcoming ? "text-text-muted" : "text-text-secondary")}>
                 {node.meta}
               </div>
             </div>

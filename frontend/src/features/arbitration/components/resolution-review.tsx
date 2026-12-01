@@ -244,7 +244,7 @@ export function ResolutionReview({
             </Banner>
           )}
           <Button className="w-full sm:w-auto" onClick={() => setOpen(true)}>
-            <span className="ms text-[18px]">gavel</span> Duyệt kết quả
+            <span className="ms text-h2">gavel</span> Duyệt kết quả
           </Button>
         </div>
       )}

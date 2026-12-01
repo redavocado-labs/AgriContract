@@ -14,7 +14,7 @@ import {
 } from "../hooks/use-organization-profile"
 
 /**
- * Contact email verification (user-service #344): OTP for contract signing
+ * Contact email verification (user-service issue 344): OTP for contract signing
  * and notifications only reach a verified address.
  */
 export function EmailVerification({

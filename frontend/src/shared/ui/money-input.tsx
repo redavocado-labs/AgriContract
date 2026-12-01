@@ -39,7 +39,7 @@ function MoneyInput({
   return (
     <div className={cn("flex flex-col", className)}>
       {label ? (
-        <label htmlFor={id} className="mb-1.5 text-[13px] text-text-primary">
+        <label htmlFor={id} className="mb-1.5 text-caption text-text-primary">
           {label} {required ? <span className="text-danger">*</span> : null}
         </label>
       ) : null}
@@ -63,11 +63,11 @@ function MoneyInput({
         <span className="shrink-0 pl-2 text-sm text-text-muted">{unit}</span>
       </div>
       {error ? (
-        <div className="mt-1 text-[13px] text-danger">{error}</div>
+        <div className="mt-1 text-caption text-danger">{error}</div>
       ) : hint ? (
-        <div className="mt-1 text-[11px] text-text-muted">{hint}</div>
+        <div className="mt-1 text-micro text-text-muted">{hint}</div>
       ) : value > 0 ? (
-        <div className="mt-1 text-[11px] text-text-muted">{numberToVietnameseWords(value)}</div>
+        <div className="mt-1 text-micro text-text-muted">{numberToVietnameseWords(value)}</div>
       ) : null}
     </div>
   )

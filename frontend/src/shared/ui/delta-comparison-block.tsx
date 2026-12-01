@@ -32,7 +32,7 @@ function DeltaComparisonBlock({ rows, layout = "table", className, ...props }: D
         {rows.map((row) => (
           <div
             key={row.key ?? row.label}
-            className="rounded-[14px] border-[0.5px] border-border bg-surface px-4 py-3.5"
+            className="rounded-lg border-[0.5px] border-border bg-surface px-4 py-3.5"
           >
             <div className="mb-2.5 flex items-center justify-between">
               <span className="text-sm font-medium text-text-primary">{row.label}</span>
@@ -45,12 +45,12 @@ function DeltaComparisonBlock({ rows, layout = "table", className, ...props }: D
                 {row.delta}
               </span>
             </div>
-            <div className="mb-3 font-mono text-[13px] text-text-secondary">
+            <div className="mb-3 font-mono text-caption text-text-secondary">
               {row.before} → {row.after}
             </div>
             <span
               className={cn(
-                "inline-flex rounded-full px-2.5 py-1 text-[12.5px] font-medium",
+                "inline-flex rounded-full px-2.5 py-1 text-caption font-medium",
                 row.consequence === "danger"
                   ? "bg-danger-tint text-danger"
                   : "bg-neutral-tint text-text-secondary"
@@ -96,7 +96,7 @@ function DeltaComparisonBlock({ rows, layout = "table", className, ...props }: D
           <div>
             <span
               className={cn(
-                "inline-flex rounded-full px-2 py-1 text-[13px] whitespace-nowrap",
+                "inline-flex rounded-full px-2 py-1 text-caption whitespace-nowrap",
                 row.consequence === "danger"
                   ? "bg-danger-tint text-danger"
                   : "bg-neutral-tint text-text-secondary"

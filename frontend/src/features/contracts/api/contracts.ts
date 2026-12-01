@@ -210,7 +210,7 @@ export async function patchTerms(
   return contract
 }
 
-/** WITHDRAW_OFFER (#233): either party, before the second signature. 204, no body. */
+/** WITHDRAW_OFFER (issue 233): either party, before the second signature. 204, no body. */
 export async function withdrawOffer(id: string, key: string) {
   const response = await apiClient.post(`${path(id)}/withdraw`, undefined, {
     headers: { "Idempotency-Key": key },
@@ -219,7 +219,7 @@ export async function withdrawOffer(id: string, key: string) {
     throw new Error("Chưa nhận được xác nhận rút đề nghị. Vui lòng tải lại.")
 }
 
-/** createContract (#232): BUYER offers on a listing; 201 with ContractResponse. */
+/** createContract (issue 232): BUYER offers on a listing; 201 with ContractResponse. */
 export async function createContract(
   request: { listingId: string; listingVersionToken: string; terms: Fields },
   key: string,

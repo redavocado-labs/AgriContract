@@ -76,7 +76,7 @@ export function TerminationReportPanel() {
   return (
     <section className="space-y-4" aria-label="Báo cáo chấm dứt hợp đồng theo ngành hàng">
       <YearField id="termination-year" value={yearText} onChange={setYearText} />
-      <p className="text-[13px] text-text-secondary">
+      <p className="text-caption text-text-secondary">
         Vi phạm được tính theo bên có lỗi sau phân xử, không theo bên yêu cầu chấm dứt. Hai bên thoả thuận dừng và
         chấm dứt không do lỗi (bất khả kháng, không kích hoạt được) báo riêng, không vào tỷ lệ vi phạm.
         Tỷ lệ = số vi phạm ÷ (hoàn tất + vi phạm của bán + vi phạm của mua).
@@ -107,7 +107,7 @@ export function TerminationReportPanel() {
             ) : (
               <EmptyState title={NO_DATA} description="Năm này chưa có hợp đồng nào hoàn tất hoặc chấm dứt." />
             )}
-            <p className="text-[13px] text-text-secondary">
+            <p className="text-caption text-text-secondary">
               Offer rút trước khi ký trong năm: <strong>{report.withdrawnOffers}</strong> (chưa thành hợp đồng, không
               tính là chấm dứt).
             </p>
@@ -187,7 +187,7 @@ export function ForceMajeureTrendsPanel() {
               role="group"
               aria-label="Số đợt bất khả kháng theo tháng"
             >
-              <div className="mb-3 text-[15px] font-medium text-text-primary">Số đợt bất khả kháng theo tháng</div>
+              <div className="mb-3 text-body-sm font-medium text-text-primary">Số đợt bất khả kháng theo tháng</div>
               <HorizontalBarList
                 items={report.byMonth.map((m) => {
                   const peak = Math.max(...report.byMonth.map((x) => x.incidents))
