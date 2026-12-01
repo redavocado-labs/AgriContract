@@ -2425,7 +2425,7 @@ paths:
               additionalProperties: false
               required: [documentIds]
               properties:
-                documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}}
+                documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}, description: 'Uploaded first with uploadMyKycDocument.'}
       responses:
         '202': {description: Back in review.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -2807,13 +2807,14 @@ paths:
     get:
       operationId: getConsentStatement
       x-implementation: planned
-      x-roles: [BUYER, SELLER]
-      description: The active wording of a toggleable consent, its version and hash; the client shows exactly this text.
+      security: []
+      description: >-
+        The active wording of a toggleable consent, its version and hash; the client shows exactly this text. Public: the
+        wording is not personal data, and the terms of use (TERMS_OF_USE, documentUrl) must be readable before signing in.
       parameters:
         - {name: code, in: path, required: true, schema: {$ref: '#/components/schemas/ConsentCode'}}
       responses:
         '200': {description: Statement., content: {application/json: {schema: {$ref: '#/components/schemas/ConsentStatement'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/consents:
     x-service-owner: user-service
@@ -2951,7 +2952,7 @@ paths:
                 newRepresentativeName: {type: string, minLength: 1, maxLength: 200}
                 newRepresentativeUserId: {type: [string, 'null'], format: uuid, description: 'Set when the new representative already has an account in the organization.'}
                 newRepresentativeContact: {type: [string, 'null'], maxLength: 200}
-                documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}}
+                documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}, description: 'The new business registration and supporting papers, uploaded first with uploadMyKycDocument (type BUSINESS_LICENSE or OTHER).'}
       responses:
         '202': {description: In review., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationApplicationReceipt'}}}}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -3054,6 +3055,45 @@ paths:
                   address: {type: string}
                   idNumber: {type: string}
                   phone: {type: [string, 'null']}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/organizations/reviews/{reviewId}/documents/{documentId}:
+    x-service-owner: user-service
+    get:
+      operationId: downloadOrganizationReviewDocument
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        A file attached to a review: business registration, authorization letter, ID or the signed letter of a public
+        representative request (which belongs to no account). Only documents listed on that review; every read is
+        read-audited.
+      parameters:
+        - {name: reviewId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: documentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/pdf: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/organizations/invitations/{invitationId}/decline:
+    x-service-owner: user-service
+    post:
+      operationId: declineOrganizationInvitation
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: The invited person refuses; the invitation becomes DECLINED at once and the inviter can see it. Same email check as accept.
+      parameters:
+        - {name: invitationId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '204': {description: Declined.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
 components:
@@ -5323,7 +5363,7 @@ components:
       properties:
         memberUserId: {type: string, format: uuid}
         permissions: {type: array, minItems: 1, uniqueItems: true, items: {enum: [SIGN, ADMINISTER]}}
-        documentId: {type: string, format: uuid, description: The signed authorization letter.}
+        documentId: {type: string, format: uuid, description: 'The signed authorization letter, uploaded first with uploadMyKycDocument (type AUTHORIZATION_LETTER).'}
         letterNumber: {type: [string, 'null'], maxLength: 100}
         expiresOn: {type: string, format: date, description: At most 12 months ahead; a letter without expiry is refused.}
     OrganizationAuthorization:
@@ -5349,7 +5389,7 @@ components:
         organizationName: {type: string}
         email: {type: string, format: email}
         permissions: {type: array, items: {enum: [TRADE, ADMINISTER]}}
-        status: {enum: [PENDING, ACCEPTED, CANCELLED, EXPIRED]}
+        status: {enum: [PENDING, ACCEPTED, DECLINED, CANCELLED, EXPIRED]}
         expiresAt: {type: string, format: date-time}
     OrganizationReviewProposal:
       type: object
@@ -5382,7 +5422,7 @@ components:
         taxCode: {type: string}
         existingOrganizationId: {type: [string, 'null'], format: uuid, description: Visible to OPERATOR only; set when the tax code already has an organization.}
         applicantUserId: {type: [string, 'null'], format: uuid}
-        documentIds: {type: array, items: {type: string, format: uuid}}
+        documentIds: {type: array, items: {type: string, format: uuid}, description: 'Files of the review, including those of a public representative request; open them with downloadOrganizationReviewDocument.'}
         taxVerification: {oneOf: [{$ref: '#/components/schemas/TaxLookupResult'}, {type: 'null'}]}
         anomalySignals: {type: array, items: {enum: [SHARED_TAX_CODE_ACCOUNTS, DUPLICATE_DOCUMENT_HASH, REPRESENTATIVE_MISMATCH, SHARED_CONTACT, FREQUENT_CHANGES]}}
         makerOperatorId: {type: [string, 'null'], format: uuid}

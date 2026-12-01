@@ -53,6 +53,7 @@ Public request không được inject identity giả. Nếu JWT optional nhưng 
 | `GET /api/v1/prices/**` | pricing-service | Reference data |
 | `GET /api/v1/product-images/{imageId}` | product-service | **Bổ sung 02/12/2026:** ảnh sản phẩm đã quét xong (`getProductImage`, #830), cache được |
 | `GET /api/v1/security/audit-hash` | audit-service | `X-Api-Key` + rate limit; hash read-only. **Sửa 17/07/2026:** data (`audit_record`) thuộc audit-service nên audit-service serve trực tiếp — bank-service chỉ giữ lock/unlock (bank §3.5.1), không tạo Feign bank→audit chỉ để đọc hộ |
+| `GET /api/v1/consents/statements/{code}` | user-service | **Mới 02/12/2026:** câu chữ consent đang hiệu lực, gồm điều khoản sử dụng — đọc được trước khi đăng nhập |
 | `POST /api/v1/public/organizations/representative-requests` | user-service | **Mới 02/12/2026 (D132):** người đại diện theo pháp luật chưa có tài khoản gửi công văn thu hồi/từ chối ủy quyền; rate limit per-IP, OPERATOR xác minh thủ công |
 | `/actuator/health`, `/actuator/info` | Gateway | Public operational probe; không expose env/config |
 
