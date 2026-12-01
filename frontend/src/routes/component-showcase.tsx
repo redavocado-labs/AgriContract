@@ -722,14 +722,15 @@ function ComponentShowcase() {
         />
       </Section>
 
-      <Section title="StatusBadge — 6 màu semantic">
-        <Row label="Trạng thái cột mốc (§3.3)">
+      <Section title="StatusBadge — 7 màu semantic (gồm locked)">
+        <Row label="Trạng thái cột mốc & ký quỹ (style.md §2, §6)">
           <StatusBadge variant="neutral">Chưa bắt đầu</StatusBadge>
-          <StatusBadge variant="info">Đang chuẩn bị hàng</StatusBadge>
-          <StatusBadge variant="warning">Đã nhận, chờ xác nhận</StatusBadge>
-          <StatusBadge variant="danger">Đang tranh chấp</StatusBadge>
-          <StatusBadge variant="success">Đã tất toán</StatusBadge>
-          <StatusBadge variant="primary">Đang thực hiện</StatusBadge>
+          <StatusBadge variant="info">Đến lượt bạn cân hàng</StatusBadge>
+          <StatusBadge variant="locked">Tiền đã khoá</StatusBadge>
+          <StatusBadge variant="warning">Đang tranh chấp</StatusBadge>
+          <StatusBadge variant="danger">Khoá tiền thất bại</StatusBadge>
+          <StatusBadge variant="success">Đang thực hiện</StatusBadge>
+          <StatusBadge variant="primary">Đã xác minh</StatusBadge>
         </Row>
       </Section>
 
@@ -749,16 +750,19 @@ function ComponentShowcase() {
         </Row>
       </Section>
 
-      <Section title="Banner — 4 biến thể">
-        <div className="flex flex-col gap-2.5">
+      <Section title="Banner — 5 biến thể (gồm locked)">
+        <div className="flex flex-col gap-3">
           <Banner variant="info">Hợp đồng HĐ-2026-0142 đã được ký bởi cả hai bên.</Banner>
+          <Banner variant="locked">
+            Đã khoá ký quỹ <MoneyDisplay amount={5_000_000_000} sign="neutral" /> trong tài khoản
+            bảo chứng.
+          </Banner>
           <Banner variant="warning">Cột mốc đang chờ rà soát bổ sung trước khi tất toán.</Banner>
           <Banner variant="danger" actionLabel="Thử khoá lại">
             Hợp đồng đã ký nhưng chưa khoá được ký quỹ.
           </Banner>
           <Banner variant="success">
-            Đã khoá ký quỹ <MoneyDisplay amount={5_000_000_000} sign="neutral" /> . Hợp đồng bắt
-            đầu thực hiện.
+            Đợt giao đã tất toán đầy đủ theo biên bản nghiệm thu.
           </Banner>
         </div>
       </Section>
@@ -844,13 +848,27 @@ function ComponentShowcase() {
         </Row>
       </Section>
 
-      <Section title="Button (đã có sẵn — tham chiếu để so variant)">
-        <Row label="4 variant">
+      <Section title="Button — kích thước chuẩn G1 (≥ 44 px, fullWidth)">
+        <Row label="Variant (default h-11 = 44 px)">
           <Button>Ký hợp đồng</Button>
           <Button variant="outline">Xem chi tiết</Button>
           <Button variant="ghost">Tính lại</Button>
           <Button variant="destructive">Huỷ hợp đồng</Button>
+          <Button variant="link">Điều khoản</Button>
+          <Button disabled>Ít nhất 5.000 kg</Button>
         </Row>
+        <Row label="Kích thước: lg (48 px), default (44 px), icon (44×44 px)">
+          <Button size="lg">Gửi đề nghị · 48 px</Button>
+          <Button size="default">Xác nhận · 44 px</Button>
+          <Button size="icon" variant="outline" aria-label="Tải xuống">
+            <span className="ms text-xl">download</span>
+          </Button>
+        </Row>
+        <div className="max-w-sm">
+          <Button size="lg" fullWidth>
+            Nút toàn chiều rộng (fullWidth)
+          </Button>
+        </div>
       </Section>
     </div>
   )

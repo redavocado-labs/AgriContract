@@ -200,16 +200,21 @@ function MobileComponentShowcase() {
             description="Nhập mã OTP gửi tới số điện thoại đăng ký để hoàn tất ký hợp đồng."
           >
             <OTPInput value={otp} onChange={setOtp} className="mb-5" />
-            <Button className="mb-2 w-full">Xác nhận</Button>
-            <Button variant="ghost" className="w-full" onClick={() => setSheetOpen(false)}>
+            <Button size="lg" fullWidth className="mb-2">
+              Xác nhận
+            </Button>
+            <Button variant="ghost" fullWidth onClick={() => setSheetOpen(false)}>
               Huỷ
             </Button>
           </BottomSheet>
         </Frame>
 
         <Frame label="10 · Banner responsive (thu hẹp khung xem thử)" note="Desktop đặt nút bên phải. Dưới breakpoint nút xuống hàng, full-width.">
-          <div className="p-4">
-            <div className="mb-3 text-[13px] text-text-muted">Banner cảnh báo</div>
+          <div className="space-y-3 p-4">
+            <div className="text-caption text-text-muted">Banner cảnh báo &amp; tiền đã khoá</div>
+            <Banner variant="locked">
+              Tiền đợt giao đã được khoá trong tài khoản bảo chứng.
+            </Banner>
             <Banner variant="danger" actionLabel="Thử khoá lại">
               Hợp đồng đã ký nhưng chưa khoá được ký quỹ.
             </Banner>
