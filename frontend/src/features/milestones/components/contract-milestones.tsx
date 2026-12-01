@@ -42,6 +42,19 @@ export function ContractMilestones({ contract }: { contract: Contract }) {
                 label: "Hạn giao",
                 value: vietnamTime(m.effectiveDeliveryDeadline),
               },
+              ...(m.fundingStatus === "FUNDING_FAILED"
+                ? [
+                    {
+                      label: "Khoá tiền",
+                      value:
+                        m.fundingCure?.status === "BREACH_DECIDED"
+                          ? "Thất bại — đã quá hạn quy lỗi bên mua"
+                          : m.fundingCure?.status === "PAUSED"
+                            ? "Thất bại — tạm dừng do lỗi hệ thống"
+                            : "Khoá tiền đợt thất bại",
+                    },
+                  ]
+                : []),
             ]}
             chevron
             onClick={() =>

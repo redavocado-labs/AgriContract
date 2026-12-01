@@ -148,6 +148,8 @@ export function useMilestoneCommand(
     | "breach-contest"
     | "dispute-exit"
     | "dispute-otp"
+    | "force-majeure-claim"
+    | "force-majeure-resolve"
 ) {
   const userId = useAuthStore((state) => state.userId)
   const cache = useQueryClient()
@@ -157,7 +159,8 @@ export function useMilestoneCommand(
   const [error, setError] = useState("")
   async function run(
     fingerprint: string | null,
-    action: (key: string) => Promise<void>
+    action: (key: string) => Promise<void>,
+    formatError: (error: unknown) => string = contractError
   ) {
     if (!userId) return false
     setError("")
@@ -178,7 +181,7 @@ export function useMilestoneCommand(
       })
       return useAuthStore.getState().userId === userId
     } catch (failure) {
-      setError(contractError(failure))
+      setError(formatError(failure))
       return false
     } finally {
       void Promise.allSettled([
@@ -186,6 +189,7 @@ export function useMilestoneCommand(
         cache.invalidateQueries({ queryKey: ["contract", userId, contractId] }),
         cache.invalidateQueries({ queryKey: ["breach-case", contractId] }),
         cache.invalidateQueries({ queryKey: ["contracts", userId] }),
+        cache.invalidateQueries({ queryKey: ["arbitration"] }),
       ])
     }
   }
@@ -344,13 +348,17 @@ export function useConsentHash(
   return content && hash?.content === content ? hash.hash : null
 }
 
-export function useMilestoneBreachCase(detail: MilestoneDetail) {
+export function useMilestoneBreachCase(
+  detail: MilestoneDetail,
+  overrideId?: string | null
+) {
   const { userId, roles } = useAuthStore()
+  const targetId = overrideId === undefined ? detail.breachCaseId : overrideId
   return useQuery({
-    queryKey: ["breach-case", detail.contractId, detail.breachCaseId, userId],
+    queryKey: ["breach-case", detail.contractId, targetId, userId],
     queryFn: ({ signal }) =>
-      getBreachCase(detail.contractId, detail.breachCaseId!, signal),
-    enabled: !!userId && !!detail.breachCaseId && canReadMilestoneCase(roles),
+      getBreachCase(detail.contractId, targetId!, signal),
+    enabled: !!userId && !!targetId && canReadMilestoneCase(roles),
     retry: false,
   })
 }

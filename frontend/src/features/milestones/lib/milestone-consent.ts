@@ -10,8 +10,11 @@ export type MilestoneConsentAction =
   | "CONFIRM_CLEAN_RECEIPT"
   | "FLAG_MILESTONE_ISSUE"
   | "CONTEST_MILESTONE_FLAG"
+  | "CLAIM_FORCE_MAJEURE_AS_SELLER"
+  | "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
 
 export type IssueType = "QUANTITY" | "QUALITY"
+export type ForceMajeureDecision = "APPROVED" | "REJECTED"
 
 export function milestoneStatementVersion(action: MilestoneConsentAction) {
   return action === "FLAG_MILESTONE_ISSUE" ? "1.1" : "1.0"
@@ -32,6 +35,7 @@ export function milestoneStatement(
     s?: number | string
     b?: number | string
     issueType?: IssueType
+    decision?: ForceMajeureDecision
   } = {}
 ) {
   switch (action) {
@@ -45,6 +49,10 @@ export function milestoneStatement(
       return `Tôi báo lô hàng của đợt giao này có vấn đề về ${values.issueType === "QUALITY" ? "chất lượng" : "khối lượng"}. Tôi hiểu đây mới là báo lỗi: tiền của đợt vẫn được giữ cho tới khi bên bán phản hồi hoặc có kết quả giám định. Tôi cam kết giữ riêng lô hàng này, không sử dụng hay trộn với hàng khác, cho tới khi giám định xong.`
     case "CONTEST_MILESTONE_FLAG":
       return "Tôi không đồng ý với báo lỗi của bên mua và yêu cầu giám định độc lập. Tôi hiểu kết quả giám định là căn cứ tất toán đợt này, và bên không được kết quả giám định ủng hộ chịu phí giám định."
+    case "CLAIM_FORCE_MAJEURE_AS_SELLER":
+      return "Tôi xác nhận đợt giao này bị ảnh hưởng bởi sự kiện bất khả kháng như đã khai; ngày tôi biết sự kiện, khối lượng còn giao được và lý do báo trễ (nếu có) là đúng sự thật, và bằng chứng đính kèm là thật. Tôi hiểu bất khả kháng chỉ được công nhận sau khi Arbitrator xem xét; nếu bị bác, đợt giao tiếp tục theo hợp đồng và tôi chỉ được khai lại một lần. Khai sai sự thật có thể bị xử lý theo hợp đồng và pháp luật."
+    case "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR":
+      return "Tôi đã xem xét bằng chứng của yêu cầu bất khả kháng này đối chiếu với điều khoản hợp đồng đã ký, và quyết định trên là đánh giá độc lập của tôi. Tôi hiểu các bên được phản đối quyết định này trong 2 ngày làm việc, khi đó một Arbitrator khác sẽ xem xét lại."
   }
 }
 
@@ -102,6 +110,20 @@ type Parts =
       buyerReceivedWeight: number | string
       issueType: IssueType
     }
+  | {
+      action: "CLAIM_FORCE_MAJEURE_AS_SELLER"
+      milestoneId: string
+      eventKnownOn: string
+      remainingQuantityKg: number | string
+      lateReason?: string | null
+      evidenceFileIds: string[]
+    }
+  | {
+      action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
+      milestoneId: string
+      forceMajeureClaimId: string
+      decision: ForceMajeureDecision
+    }
 
 /** The `ACTION|field|...` string of the §3.2.3 recipe table. */
 export function consentContent(parts: Parts) {
@@ -146,6 +168,24 @@ export function consentContent(parts: Parts) {
         kg3(parts.sellerDeclaredWeight),
         kg3(parts.buyerReceivedWeight),
         parts.issueType,
+      ].join("|")
+    // PR issue 824: CLAIM_FORCE_MAJEURE|<milestoneId>|<eventKnownOn>|<remainingQuantityKg.3>|<lateReason or "">|<sorted evidenceFileIds>
+    case "CLAIM_FORCE_MAJEURE_AS_SELLER":
+      return [
+        "CLAIM_FORCE_MAJEURE",
+        uuid(parts.milestoneId),
+        parts.eventKnownOn,
+        kg3(parts.remainingQuantityKg),
+        parts.lateReason ?? "",
+        [...parts.evidenceFileIds].map(uuid).sort().join(","),
+      ].join("|")
+    // PR issue 824: RESOLVE_FORCE_MAJEURE|<milestoneId>|<forceMajeureClaimId>|<decision>
+    case "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR":
+      return [
+        "RESOLVE_FORCE_MAJEURE",
+        uuid(parts.milestoneId),
+        uuid(parts.forceMajeureClaimId),
+        parts.decision,
       ].join("|")
   }
 }

@@ -5,13 +5,17 @@ import ts from "typescript"
 // APIs through their own index.ts. Routes can compose feature internals directly.
 const featureDependencies = new Map([
   ["analytics", []],
-  ["arbitration", ["contracts", "milestones"]],
+  ["arbitration", ["contracts", "milestones", "level2-inspection"]],
   ["audit", []],
   ["auth", ["organization"]],
-  ["contracts", ["auth", "listings", "organization"]],
+  ["contracts", ["auth", "listings", "organization", "level2-inspection"]],
   ["escrow", ["contracts", "milestones"]],
+  ["inspections", ["auth"]],
+  ["kyc", []],
+  ["level2-inspection", ["inspections"]],
   ["listings", ["organization", "plots"]],
-  ["milestones", ["auth", "contracts"]],
+  ["milestones", ["auth", "contracts", "level2-inspection"]],
+  ["reputation", []],
   ["seller-catalog", ["plots"]],
 ])
 

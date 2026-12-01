@@ -31,7 +31,14 @@ export type MilestoneStatus =
 export type FundingStatus =
   "NOT_REQUESTED" | "FUNDING_PENDING" | "LOCKED" | "FUNDING_FAILED"
 
-/** MilestoneResponse of golden-flow-api.yaml. Money stays a decimal string. */
+export type FundingCureStatus = "RUNNING" | "PAUSED" | "BREACH_DECIDED"
+
+export interface FundingCure {
+  status: FundingCureStatus
+  deadline: string | null
+}
+
+/** MilestoneResponse of golden-flow-api.yaml (+ issue 239 fundingCure extension). Money stays a decimal string. */
 export interface Milestone {
   milestoneId: string
   milestoneIndex: number
@@ -46,12 +53,44 @@ export interface Milestone {
   graceDays: number
   fundingDelayBusinessDays: number
   effectiveDeliveryDeadline: string
+  fundingFailureReason?: string | null
+  fundingCure?: FundingCure | null
 }
 
 export interface ActivationRecovery {
   depositLockFailedAt: string
   oneSidedCancelAllowedFrom: string
   cancelRequestedBy: ParticipantRole[]
+}
+
+export interface MutualTerminationProposal {
+  proposedBy: ParticipantRole
+  proposedAt: string
+  expiresAt: string
+}
+
+export interface ProposalsUsed {
+  BUYER: number
+  SELLER: number
+}
+
+export type MutualTerminationProposalsUsed = ProposalsUsed
+
+export interface ReplacementProposal {
+  replacementContractId: string
+  proposedBy: ParticipantRole
+  proposedAt: string
+  expiresAt: string
+  confirmedAt: string | null
+}
+
+export interface TerminationRight {
+  attributionDecisionId: string
+  breachCaseId: string | null
+  holderRole: ParticipantRole
+  breachReasonCode: string
+  expiresAt: string | null
+  blocked: boolean
 }
 
 export interface Contract {
@@ -72,6 +111,13 @@ export interface Contract {
   milestones: Milestone[]
   activationRecovery?: ActivationRecovery
   terminalDecision?: TerminalDecision
+  mutualTerminationProposal?: MutualTerminationProposal
+  mutualTerminationProposalsUsed?: ProposalsUsed
+  terminationRights?: TerminationRight[]
+  replacesContractId?: string
+  supersededByContractId?: string
+  replacementProposal?: ReplacementProposal
+  replacementProposalsUsed?: ProposalsUsed
 }
 export interface ContractPage {
   content: Contract[]
