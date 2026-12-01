@@ -94,21 +94,50 @@ async function browserToken(username) {
 
 // ------------------------------------------------------------------ api
 
+const tokenOwner = new Map();
+const tokenFetchedAt = new Map();
+const TOKEN_REFRESH_MS = 210_000;
+
+async function refreshToken(user) {
+  const fresh = await passwordToken(user);
+  tokens[user] = fresh;
+  tokenOwner.set(fresh, user);
+  tokenFetchedAt.set(user, Date.now());
+  return fresh;
+}
+
 async function api(token, method, path, { body, raw, contentType, key, expect = [200, 201, 202, 204] } = {}) {
-  const headers = { Authorization: 'Bearer ' + token };
-  if (method !== 'GET') headers['Idempotency-Key'] = key ?? randomUUID();
-  let payload;
-  if (raw) {
-    payload = raw;
-    headers['Content-Type'] = contentType;
-    headers['Content-Length'] = String(raw.length);
-  } else if (body !== undefined) {
-    payload = JSON.stringify(body);
-    headers['Content-Type'] = 'application/json';
+  const user = tokenOwner.get(token);
+  let activeToken = token;
+  if (user) {
+    if (Date.now() - (tokenFetchedAt.get(user) ?? 0) > TOKEN_REFRESH_MS) {
+      activeToken = await refreshToken(user);
+    } else {
+      activeToken = tokens[user];
+    }
   }
-  const res = await fetch(API + path, { method, headers, body: payload });
-  const text = await res.text();
-  const data = text ? (() => { try { return JSON.parse(text); } catch { return text; } })() : null;
+  const send = async (bearer) => {
+    const headers = { Authorization: 'Bearer ' + bearer };
+    if (method !== 'GET') headers['Idempotency-Key'] = key ?? randomUUID();
+    let payload;
+    if (raw) {
+      payload = raw;
+      headers['Content-Type'] = contentType;
+      headers['Content-Length'] = String(raw.length);
+    } else if (body !== undefined) {
+      payload = JSON.stringify(body);
+      headers['Content-Type'] = 'application/json';
+    }
+    const res = await fetch(API + path, { method, headers, body: payload });
+    const text = await res.text();
+    const data = text ? (() => { try { return JSON.parse(text); } catch { return text; } })() : null;
+    return { res, data };
+  };
+  let { res, data } = await send(activeToken);
+  if (res.status === 401 && user) {
+    activeToken = await refreshToken(user);
+    ({ res, data } = await send(activeToken));
+  }
   if (expect && !expect.includes(res.status)) {
     throw new Error(`${method} ${path} → ${res.status} ${typeof data === 'string' ? data : JSON.stringify(data)}`);
   }
@@ -426,7 +455,25 @@ function uploadProductImages() {
 // ------------------------------------------------------------------ main
 
 async function main() {
-  for (const user of ['buyer1', 'seller1', 'seller2']) tokens[user] = await passwordToken(user);
+  for (const user of ['buyer1', 'seller1', 'seller2']) await refreshToken(user);
+
+  if (process.env.SEED_ONLY === 'review-only') {
+    const reviewCoordinates = [
+      [12.744, 108.127], [12.751, 108.134], [12.758, 108.141], [12.764, 108.119],
+      [12.731, 108.137], [12.747, 108.106], [12.736, 108.129], [12.755, 108.112],
+    ];
+    for (let i = 0; i < reviewCoordinates.length; i++) {
+      const [latitude, longitude] = reviewCoordinates[i];
+      const reviewPlot = await plot('seller1', {
+        householdLabel: 'Hộ hồ sơ review bổ sung ' + String(i + 4).padStart(2, '0') + ' – giáp rừng',
+        latitude, longitude, areaHectares: 0.5 + i * 0.03,
+      });
+      await plotFile('seller1', reviewPlot, 'cadastral-extract',
+        resolve(DEMO, '2-lo-dat/trich-luc-ban-do-dia-chinh.pdf'), 'application/pdf');
+    }
+    console.log('Finished review queue.');
+    return;
+  }
 
   // SEED_ONLY=dispute,force-majeure re-runs only those scenarios on a stack that already has the catalog.
   if (process.env.SEED_ONLY) {
@@ -484,7 +531,7 @@ async function main() {
   });
   const listingXo = await listing('seller1', {
     productId: robustaXo, productName: 'Cà phê nhân Robusta xô – Ea Tu', offeredQuantity: 20000,
-    minOrderQuantity: 2000, askingUnitPrice: '92000.00', registryEntryIds: [plotB],
+    minOrderQuantity: 1000, askingUnitPrice: '92000.00', registryEntryIds: [plotB],
     regionText: 'Xã Ea Tu, TP. Buôn Ma Thuột, Đắk Lắk',
   });
   const listing18 = await listing('seller2', {
@@ -516,8 +563,8 @@ async function main() {
     ['seller1', 'Robusta phơi giàn', 'Ea Tu', '93000.00', 'ca-phe-robusta-phoi.jpg', plotB],
     ['seller1', 'Robusta quả chín', 'Ea Tu', '91500.00', 'ca-phe-robusta-tren-cay.jpg', plotB],
     ['seller1', 'Robusta honey lot nhỏ', 'Ea Tu', '100500.00', 'robusta-hat-sau-phoi.jpg', plotA],
-    ['seller2', 'Robusta sàng 16 Cư Mgar', "Cư M'gar", '96500.00', 'robusta-sang-18.jpg', plotC],
-    ['seller2', 'Robusta tuyển hạt xanh', "Cư M'gar", '103000.00', 'arabica-ca-phe-nhan.jpg', plotC],
+    ['seller2', 'Robusta sàng 16', "Cư M'gar", '96500.00', 'robusta-sang-18.jpg', plotC],
+    ['seller2', 'Robusta tuyển hạt xanh', "Cư M'gar", '103000.00', 'robusta-hat-sau-phoi.jpg', plotC],
     ['seller2', 'Robusta sân phơi mới', "Cư M'gar", '94500.00', 'san-phoi-hat-ca-phe.jpg', plotD],
     ['seller2', 'Robusta vụ sớm', "Cư M'gar", '93500.00', 'robusta-chum-qua.jpg', plotD],
   ];
@@ -608,7 +655,7 @@ async function main() {
     price: '100000.00', band: ['96000.00', '104000.00'],
     batches: [[1000, businessDaysFromToday(12)], [1000, businessDaysFromToday(28)]],
   }));
-  log('OFFERED', queuedOffer.contractId, '(second buyer offer for operator review)');
+  log('OFFERED', queuedOffer.contractId, '(second offer on the honey lot, 2 batches)');
   const queuedWithdrawn = await offer(listingXo, coffeeTerms({
     price: '89000.00', band: ['85000.00', '95000.00'],
     batches: [[2000, businessDaysFromToday(18)]],
@@ -641,10 +688,15 @@ async function main() {
     [12.721, 108.101], [12.728, 108.109], [12.735, 108.116], [12.744, 108.127],
     [12.751, 108.134], [12.758, 108.141], [12.764, 108.119], [12.731, 108.137], [12.747, 108.106],
   ];
+  const reviewHouseholds = [
+    'Hộ Y Khoa Niê – rẫy suối Ea Tu', 'Hộ H’Lan Êban – rẫy cuối buôn Kô Tam', 'Hộ Nguyễn Văn Lộc – rẫy đồi thông',
+    'Hộ Ama Thuột – rẫy giáp suối', 'Hộ Lê Thị Hoa – rẫy Buôn Ky', 'Hộ Y Brơm Mlô – rẫy giáp khu bảo tồn',
+    'Hộ Trần Văn Bình – rẫy dốc Ea Kao', 'Hộ H’Nga Byă – rẫy ven đồi', 'Hộ Phan Văn Tài – rẫy thôn 7',
+  ];
   for (let i = 0; i < reviewCoordinates.length; i++) {
     const [latitude, longitude] = reviewCoordinates[i];
     const reviewPlot = await plot('seller1', {
-      householdLabel: 'Hộ hồ sơ cần rà soát ' + String(i + 2).padStart(2, '0') + ' – giáp rừng',
+      householdLabel: reviewHouseholds[i],
       latitude, longitude, areaHectares: 0.4 + i * 0.03,
     });
     await plotFile('seller1', reviewPlot, 'cadastral-extract',
