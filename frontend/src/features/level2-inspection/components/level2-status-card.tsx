@@ -7,6 +7,7 @@ import { useLevel2InspectionStatus } from "../hooks/use-level2-intake"
 import {
   formatLevel2StatusHeadline,
   LEVEL2_COMMISSION_STATUS_LABEL,
+  LEVEL2_COMMISSION_STATUS_VARIANT,
   level2PartyNote,
 } from "../lib/level2-status"
 
@@ -44,9 +45,7 @@ export function Level2StatusCard({
             : `Đang giám định cấp 2 – ${org ?? "Tổ chức quốc tế"}`}
         </p>
         {data && (
-          <StatusBadge
-            variant={data.status === "CONFIRMED" ? "success" : "warning"}
-          >
+          <StatusBadge variant={LEVEL2_COMMISSION_STATUS_VARIANT[data.status]}>
             {LEVEL2_COMMISSION_STATUS_LABEL[data.status]}
           </StatusBadge>
         )}

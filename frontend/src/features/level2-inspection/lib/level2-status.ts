@@ -50,9 +50,9 @@ export const EXTERNAL_VERIFICATION_OPTIONS: ReadonlyArray<{
   label: string
 }> = [
   { value: "", label: "Không chọn" },
-  { value: "VERIFIED", label: "Đã xác minh trên cổng tổ chức (VERIFIED)" },
-  { value: "NOT_VERIFIED", label: "Chưa xác minh được (NOT_VERIFIED)" },
-  { value: "NOT_AVAILABLE", label: "Tổ chức không có cổng tra cứu (NOT_AVAILABLE)" },
+  { value: "VERIFIED", label: "Đã xác minh trên cổng tổ chức" },
+  { value: "NOT_VERIFIED", label: "Chưa xác minh được" },
+  { value: "NOT_AVAILABLE", label: "Tổ chức không có cổng tra cứu" },
 ]
 
 export const LEVEL2_COMMISSION_STATUS_LABEL: Record<
@@ -63,6 +63,16 @@ export const LEVEL2_COMMISSION_STATUS_LABEL: Record<
   CASE_ID_CONFIRMED: "Đã xác nhận mã hồ sơ",
   REPORT_UNDER_REVIEW: "Báo cáo chờ duyệt",
   CONFIRMED: "Đã xác nhận kết quả",
+}
+
+export const LEVEL2_COMMISSION_STATUS_VARIANT: Record<
+  Level2CommissionStatus,
+  "info" | "warning" | "success"
+> = {
+  REQUESTED: "info",
+  CASE_ID_CONFIRMED: "info",
+  REPORT_UNDER_REVIEW: "warning",
+  CONFIRMED: "success",
 }
 
 export function formatLevel2StatusHeadline(

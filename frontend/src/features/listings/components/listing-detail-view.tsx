@@ -20,6 +20,7 @@ import {
   listingPriceUnit,
   listingQuantity,
   listingStatusLabel,
+  listingStatusVariant,
 } from "../presentation"
 
 const UNKNOWN_TEXT = "Chưa có thông tin"
@@ -205,7 +206,7 @@ export function ListingDetailView({
           { label: title },
         ]}
         badges={[
-          <StatusBadge key="status" variant="neutral">
+          <StatusBadge key="status" variant={listingStatusVariant(listing.status)}>
             {listingStatusLabel(listing.status)}
           </StatusBadge>,
         ]}

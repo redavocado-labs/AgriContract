@@ -22,6 +22,7 @@ import { Level2StatusCard } from "@/features/level2-inspection"
 import {
   approveComputedResolution,
   breachStatusLabel,
+  breachStatusVariant,
   displayKg,
   EvidenceGallery,
   getMilestoneDetail,
@@ -203,9 +204,7 @@ export function ResolutionReview({
             {" · "}mở lúc {vietnamTime(breachCase.reportedAt)}
           </p>
         </div>
-        <StatusBadge
-          variant={breachCase.status === "RESOLVED" ? "success" : "warning"}
-        >
+        <StatusBadge variant={breachStatusVariant[breachCase.status]}>
           {breachStatusLabel[breachCase.status]}
         </StatusBadge>
       </div>

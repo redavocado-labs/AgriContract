@@ -8,9 +8,26 @@ const statusLabels: Record<string, string> = {
   DRAFT: "Bản nháp",
 }
 
+type ListingBadgeVariant = "success" | "info" | "warning" | "neutral"
+
+const statusVariants: Record<string, ListingBadgeVariant> = {
+  AVAILABLE: "success",
+  PARTIALLY_COMMITTED: "info",
+  PAUSED: "warning",
+  CLOSED: "neutral",
+  DRAFT: "neutral",
+}
+
 export function listingStatusLabel(status: string) {
   const label = Object.hasOwn(statusLabels, status) ? statusLabels[status] : undefined
   return label ?? "Chưa xác định"
+}
+
+export function listingStatusVariant(status: string): ListingBadgeVariant {
+  const variant = Object.hasOwn(statusVariants, status)
+    ? statusVariants[status]
+    : undefined
+  return variant ?? "neutral"
 }
 
 export function canReserveListing(listing: Listing) {
