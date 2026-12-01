@@ -207,3 +207,16 @@ Authorization letter: IN_REVIEW --maker+checker--> ACTIVE --expiresAt--> EXPIRED
 
 Authority is checked at the moment of each action. An action taken while the authority was in effect binds the organization even after a later revocation or expiry. Contracts never pause and are never reassigned when a member loses authority; deadlines keep running. The verified legal representative always holds TRADE, SIGN and ADMINISTER and cannot be removed inside the organization.
 
+## EUDR plot screening (D134) and evidence package (D135)
+
+```text
+layer 1 LOW_RISK ------------------------------------------> PASS
+layer 1 other -> layer 2: NONE ----------------------------> PASS
+                          DETECTED ----> review EUDR_CHANGE -> NOT_DEFORESTATION (imagery) -> PASS
+                                                          \-> DEFORESTATION_CONFIRMED ------> NOT_PASS
+                          INSUFFICIENT_DATA -> review -------> PASS | NOT_PASS | INCONCLUSIVE
+Evidence package: contract.signed -> FROZEN --contract.settled--> FINAL (| GENERATION_FAILED -> retry -> FINAL)
+```
+
+Screening labels never block selling. A frozen package's content and hash never change; regeneration only rebuilds files.
+

@@ -99,7 +99,7 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `/api/v1/inspector/**` | INSPECTOR | inspection-service |
 | `/api/v1/admin/conversations/**` | OPERATOR, ARBITRATOR | conversation-service — **mới 02/12/2026:** chỉ đọc khi hợp đồng gắn cuộc đang có dispute, bắt buộc lý do, read-audit (conversation design §2.4) |
 | `/api/v1/admin/organizations/**` | OPERATOR | user-service — **mới 02/12/2026 (D132):** duyệt hồ sơ tổ chức/ủy quyền (maker-checker 2 OPERATOR), tạm khoá khẩn cấp thành viên theo yêu cầu người đại diện |
-| `/api/v1/admin/plots/**/eudr-review` | OPERATOR | product-service — **mới 02/12/2026 (D134):** kết luận lớp 3 EUDR |
+| `/api/v1/admin/eudr/**` | OPERATOR | audit-service — **mới 02/12/2026 (D135):** hàng chờ gói bằng chứng sinh lỗi, sinh lại. Kết luận lớp 3 EUDR đi qua `/api/v1/admin/plot-reviews/**` (product-service, D134) |
 
 Gateway role gate là lớp coarse-grained; service vẫn kiểm tra role + resource assignment.
 

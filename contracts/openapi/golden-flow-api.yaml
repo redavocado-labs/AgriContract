@@ -2587,8 +2587,8 @@ paths:
                 contact: {type: string, minLength: 5, maxLength: 200, description: Email or phone.}
                 requestType: {enum: [REVOKE_AUTHORIZATION, DENY_AUTHORIZATION, SUSPEND_MEMBER]}
                 memberName: {type: string, maxLength: 200}
-                noticeToken: {type: string, maxLength: 200, description: Token from the notice link, when the request starts there.}
-                letter: {type: string, format: binary, description: Signed letter, PDF or image, at most 10 MB.}
+                noticeToken: {type: string, maxLength: 200, description: 'Token from the notice link, when the request starts there.'}
+                letter: {type: string, format: binary, description: 'Signed letter, PDF or image, at most 10 MB.'}
                 identityDocument: {type: string, format: binary}
       responses:
         '202': {description: Received; an OPERATOR verifies it.}
@@ -3091,7 +3091,7 @@ components:
         - type: object
           properties:
             buyerDepositRate: {type: number, minimum: 0.03, maximum: 0.10, default: 0.05, description: "Negotiated per contract within the [3%, 10%] band for new create/PATCH input."}
-            fundingLeadBusinessDays: {type: integer, minimum: 3, maximum: 60, default: 7, description: Omitted on create/PATCH means 7; the server stores the resolved value, so the snapshot always carries it.}
+            fundingLeadBusinessDays: {type: integer, minimum: 3, maximum: 60, default: 7, description: 'Omitted on create/PATCH means 7; the server stores the resolved value, so the snapshot always carries it.'}
       unevaluatedProperties: false
     ContractTermsSnapshot:
       description: Full immutable terms returned by the server and canonicalized into signedContentHash.
@@ -3373,7 +3373,7 @@ components:
             replacementContractId: {type: string, format: uuid}
             proposedBy: {enum: [BUYER, SELLER]}
             proposedAt: {type: string, format: date-time}
-            expiresAt: {type: string, format: date-time, description: proposedAt + 3 Vietnam business days; unsigned by then, the draft is WITHDRAWN and this contract stays ACTIVE.}
+            expiresAt: {type: string, format: date-time, description: 'proposedAt + 3 Vietnam business days; unsigned by then, the draft is WITHDRAWN and this contract stays ACTIVE.'}
             confirmedAt: {type: [string, 'null'], format: date-time, description: Set when the other party confirms; signing of the draft opens only then.}
         replacementProposalsUsed:
           description: D128. Replacement proposals each party has made on this contract, expired ones included; the limit is 3.
@@ -3439,7 +3439,7 @@ components:
         milestoneIndex: {type: integer, minimum: 1}
         status: {enum: [CREATED, IN_PROGRESS, SELLER_WEIGHED, BUYER_RECEIVED, AWAITING_SELLER_RESPONSE, CONTESTED, FORCE_MAJEURE_PENDING_REVIEW, SETTLED], description: Normally CREATED until escrow.milestone_funded. An early force majeure claim may enter review while funding is outstanding. The seller has no delivery obligation before funding is locked.}
         fundingStatus: {enum: [NOT_REQUESTED, FUNDING_PENDING, LOCKED, FUNDING_FAILED], description: NOT_REQUESTED before fundingScheduledDate; FUNDING_PENDING once milestone.funding_requested is emitted.}
-        fundingScheduledDate: {type: string, format: date, description: Vietnam business day that is fundingLeadBusinessDays before expectedDeliveryDate; the request goes out on that day, or at activation when the contract becomes ACTIVE later.}
+        fundingScheduledDate: {type: string, format: date, description: 'Vietnam business day that is fundingLeadBusinessDays before expectedDeliveryDate; the request goes out on that day, or at activation when the contract becomes ACTIVE later.'}
         committedQuantity: {type: number, exclusiveMinimum: 0, maximum: 1000000, description: "Committed quantity in canonical kilograms (kg); technical maximum 1,000,000 kg per milestone."}
         batchAmount:
           oneOf:
@@ -3839,7 +3839,7 @@ components:
         lockedAt: {type: string, format: date-time}
         lockedUntil: {type: string, format: date-time}
         remedyDecisionId: {type: [string, 'null'], format: uuid}
-        pendingActionId: {type: [string, 'null'], format: uuid, description: A PROPOSED action on this lock, if any.}
+        pendingActionId: {type: [string, 'null'], format: uuid, description: 'A PROPOSED action on this lock, if any.'}
     ReputationActiveLockPage:
       type: object
       required: [content, page, size, totalElements]
@@ -3866,7 +3866,7 @@ components:
         lastDetectedAt: {type: string, format: date-time}
         reviewDueAt: {type: string, format: date-time, description: "lastDetectedAt + elevatedRiskReviewMonths (6); the pair is cleared automatically then if nothing new was detected (D116)."}
         contractCount: {type: integer, minimum: 1, description: Contracts in the latest detected pattern.}
-        pendingActionId: {type: [string, 'null'], format: uuid, description: A PROPOSED CLEAR_ELEVATED_RISK action for this pair, if any.}
+        pendingActionId: {type: [string, 'null'], format: uuid, description: 'A PROPOSED CLEAR_ELEVATED_RISK action for this pair, if any.'}
     ElevatedRiskPairPage:
       type: object
       required: [content, page, size, totalElements]
@@ -4481,7 +4481,7 @@ components:
       type: object
       required: [consentStatementVersion, presentedContentHash]
       properties:
-        consentStatementVersion: {type: string, minLength: 1, description: Active server-owned CONCEDE_DISPUTE checkbox statement version displayed to the party, stating the accepted amount and its consequences.}
+        consentStatementVersion: {type: string, minLength: 1, description: 'Active server-owned CONCEDE_DISPUTE checkbox statement version displayed to the party, stating the accepted amount and its consequences.'}
         presentedContentHash: {type: string, pattern: '^[a-f0-9]{64}$', description: signedContentHash displayed to the party; must equal the contract's.}
       additionalProperties: false
     InitiateDisputeSettlementRequest:
@@ -5023,7 +5023,7 @@ components:
         organizationType: {enum: [ENTERPRISE, HOUSEHOLD]}
         tradingRole: {enum: [BUYER, SELLER], description: Must equal the caller's realm role.}
         applicantCapacity: {enum: [LEGAL_REPRESENTATIVE, AUTHORIZED_PERSON]}
-        documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}, description: Business registration or household registration/ID, plus the authorization letter for AUTHORIZED_PERSON (uploaded through the KYC document API).}
+        documentIds: {type: array, minItems: 1, maxItems: 10, items: {type: string, format: uuid}, description: 'Business registration or household registration/ID, plus the authorization letter for AUTHORIZED_PERSON (uploaded through the KYC document API).'}
         confirmedTaxLookup: {type: boolean, description: The caller confirmed the Casso name is their company.}
         legalRepresentative:
           type: [object, 'null']
@@ -5033,7 +5033,7 @@ components:
           properties:
             fullName: {type: string, minLength: 1, maxLength: 200}
             contact: {type: string, minLength: 5, maxLength: 200, description: Email or phone.}
-        requestedPermissions: {type: array, uniqueItems: true, items: {enum: [TRADE, ADMINISTER, SIGN]}, description: For AUTHORIZED_PERSON, what the letter grants; SIGN still needs maker-checker.}
+        requestedPermissions: {type: array, uniqueItems: true, items: {enum: [TRADE, ADMINISTER, SIGN]}, description: 'For AUTHORIZED_PERSON, what the letter grants; SIGN still needs maker-checker.'}
         authorizationExpiresOn: {type: [string, 'null'], format: date, description: Required for AUTHORIZED_PERSON; at most 12 months ahead.}
     OrganizationApplicationReceipt:
       type: object
@@ -5050,7 +5050,7 @@ components:
         applicationId: {type: string, format: uuid}
         taxCode: {type: string}
         status: {enum: [SUBMITTED, NEEDS_MORE_DOCUMENTS, APPROVED, REJECTED]}
-        requestedDocuments: {type: array, items: {type: string}, description: What the OPERATOR asked for, in plain words.}
+        requestedDocuments: {type: array, items: {type: string}, description: 'What the OPERATOR asked for, in plain words.'}
         rejectionReason: {type: [string, 'null']}
         submittedAt: {type: string, format: date-time}
         decidedAt: {type: [string, 'null'], format: date-time}
@@ -5106,7 +5106,7 @@ components:
         permissions: {type: array, items: {enum: [SIGN, ADMINISTER]}}
         letterNumber: {type: [string, 'null']}
         status: {enum: [IN_REVIEW, NEEDS_MORE_DOCUMENTS, ACTIVE, EXPIRED, REVOKED, REJECTED]}
-        expiresAt: {type: string, format: date-time, description: 23:59:59.999 ICT of the letter's date, stored UTC.}
+        expiresAt: {type: string, format: date-time, description: '23:59:59.999 ICT of the letter''s date, stored UTC.'}
         revokedAt: {type: [string, 'null'], format: date-time}
         revokedBy: {type: [string, 'null'], enum: [ADMINISTER, LEGAL_REPRESENTATIVE, OPERATOR_ON_REPRESENTATIVE_REQUEST, null]}
     OrganizationInvitation:
@@ -5136,7 +5136,7 @@ components:
             required: [subject, source, result, checkedAt]
             properties:
               subject: {enum: [LEGAL_ENTITY, LEGAL_REPRESENTATIVE, AUTHORIZATION_SCOPE, AUTHORIZATION_EXPIRY, APPLICANT_IDENTITY]}
-              source: {type: string, maxLength: 500, description: Portal, URL or lookup code, or the document checked.}
+              source: {type: string, maxLength: 500, description: 'Portal, URL or lookup code, or the document checked.'}
               result: {enum: [MATCH, MISMATCH, UNAVAILABLE]}
               checkedAt: {type: string, format: date-time}
         requestedDocuments: {type: array, items: {type: string, maxLength: 300}}
