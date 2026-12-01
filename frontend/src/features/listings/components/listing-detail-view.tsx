@@ -215,6 +215,7 @@ export function ListingDetailView({
 
       <TwoColumn
         asideWidth={384}
+        stickyAside
         aside={
           <>
             <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
