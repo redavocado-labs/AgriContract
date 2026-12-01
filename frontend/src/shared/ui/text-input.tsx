@@ -37,7 +37,7 @@ function TextInput({
   return (
     <div className={cn("flex flex-col", containerClassName)}>
       {label ? (
-        <label htmlFor={id} className="mb-1.5 text-[13px] text-text-primary">
+        <label htmlFor={id} className="mb-1.5 text-caption text-text-primary">
           {label} {required ? <span className="text-danger">*</span> : null}
         </label>
       ) : null}
@@ -66,7 +66,7 @@ function TextInput({
             className="ml-2 shrink-0 text-text-muted hover:text-text-secondary cursor-pointer"
             aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
           >
-            <span className="ms text-[19px]">
+            <span className="ms text-h2">
               {showPassword ? "visibility" : "visibility_off"}
             </span>
           </button>
@@ -77,9 +77,9 @@ function TextInput({
         ) : null}
       </div>
       {error ? (
-        <div className="mt-1 text-[13px] text-danger">{error}</div>
+        <div className="mt-1 text-caption text-danger">{error}</div>
       ) : hint ? (
-        <div className="mt-1 text-[11px] text-text-muted">{hint}</div>
+        <div className="mt-1 text-micro text-text-muted">{hint}</div>
       ) : null}
     </div>
   )

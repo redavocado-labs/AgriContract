@@ -28,7 +28,7 @@ export function MilestoneDeltas({
       before: kg(committed),
       after: kg(seller),
       delta: diff(seller - committed),
-      // D78: a shortfall is not a penalty here; a breach case for it is #240.
+      // D78: a shortfall is not a penalty here; a breach case for it is issue 240.
       consequence: "neutral",
       consequenceLabel:
         seller < committed

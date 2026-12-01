@@ -49,7 +49,7 @@ function FileUpload({ files, className }: FileUploadProps) {
               {file.name}
             </div>
             {failed ? (
-              <div role="status" className="text-[11px] text-danger">
+              <div role="status" className="text-micro text-danger">
                 {file.status === "upload-failed"
                   ? "Chưa tải tệp lên thành công."
                   : file.status === "rejected"
@@ -58,23 +58,23 @@ function FileUpload({ files, className }: FileUploadProps) {
                 {file.failureReason}
               </div>
             ) : file.status === "scan-timeout" ? (
-              <div role="status" className="text-[11px] text-warning">
+              <div role="status" className="text-micro text-warning">
                 Đã hết thời gian kiểm tra tự động. Chưa có kết quả kiểm tra an toàn.
               </div>
             ) : file.sizeLabel ? (
-              <div className="text-[11px] text-text-muted">
+              <div className="text-micro text-text-muted">
                 {file.sizeLabel}
               </div>
             ) : null}
           </div>
             {pending ? (
-              <span role="status" className="flex shrink-0 items-center gap-1.5 text-[13px] text-warning">
+              <span role="status" className="flex shrink-0 items-center gap-1.5 text-caption text-warning">
                 <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-warning-tint border-t-warning" />
                 {file.status === "uploading" ? "Đang tải lên" : "Đang kiểm tra"}
               </span>
             ) : file.status === "ready" ? (
-              <span role="status" className="flex shrink-0 items-center gap-1 text-[13px] text-success">
-                <span aria-hidden className="ms text-[15px]">check_circle</span>
+              <span role="status" className="flex shrink-0 items-center gap-1 text-caption text-success">
+                <span aria-hidden className="ms text-body-sm">check_circle</span>
                 Sẵn sàng
               </span>
             ) : file.status === "local" ? (
@@ -86,7 +86,7 @@ function FileUpload({ files, className }: FileUploadProps) {
                 type="button"
                 onClick={file.onRecheck}
                 disabled={file.checking}
-                className="shrink-0 text-[13px] text-primary underline disabled:text-text-muted"
+                className="shrink-0 text-caption text-primary underline disabled:text-text-muted"
               >
                 {file.checking ? "Đang kiểm tra…" : "Kiểm tra lại"}
               </button>
@@ -94,7 +94,7 @@ function FileUpload({ files, className }: FileUploadProps) {
               <button
                 type="button"
                 onClick={file.onRetry}
-                className="shrink-0 text-[13px] text-danger underline"
+                className="shrink-0 text-caption text-danger underline"
               >
                 Thử lại
               </button>

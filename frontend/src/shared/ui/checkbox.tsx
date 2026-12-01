@@ -19,7 +19,7 @@ function Checkbox({ label, className, ...props }: CheckboxProps) {
         {...props}
       >
         <CheckboxPrimitive.Indicator className="flex text-white">
-          <span className="ms text-[13px]">check</span>
+          <span className="ms text-caption">check</span>
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
       {label}

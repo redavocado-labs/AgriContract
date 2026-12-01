@@ -203,7 +203,7 @@ function WeighForm({
                 hint="Phiếu xuất kho hoặc biên bản giao nhận, chỉ dùng làm bằng chứng."
               />
               {certificate.item && !certificate.uploading && (
-                <Button type="button" size="sm" variant="ghost" onClick={certificate.clear}>
+                <Button type="button" variant="ghost" onClick={certificate.clear}>
                   Bỏ phiếu giao hàng
                 </Button>
               )}
@@ -543,7 +543,7 @@ export function BuyerDecisionPanel({
           </div>
           {mode === "flag" && (
             <div className="space-y-2">
-              <p id="issue-type" className="text-[13px]">
+              <p id="issue-type" className="text-caption">
                 Loại vấn đề <span className="text-danger">*</span>
               </p>
               <RadioGroup
@@ -647,7 +647,7 @@ function ChoiceCard({
       className={`flex items-start gap-3 rounded-md bg-surface p-4 text-left ${selected ? "border-[1.5px] border-primary" : "border border-border hover:bg-surface-muted"}`}
     >
       <span
-        className={`ms text-[22px] ${selected ? "text-primary" : "text-text-secondary"}`}
+        className={`ms text-money ${selected ? "text-primary" : "text-text-secondary"}`}
       >
         {icon}
       </span>

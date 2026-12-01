@@ -6,11 +6,11 @@ import type { Consent, Contract, ParticipantRole } from "../types/contract"
  * button. Flip a flag when the backend ships the endpoint, never by guessing.
  */
 export const capabilities = {
-  /** POST /api/v1/contracts (#232). */
+  /** POST /api/v1/contracts (issue 232). */
   create: { enabled: true },
   /** PATCH /{id}/terms before the first signature (#93). */
   negotiate: { enabled: true },
-  /** POST /{id}/withdraw (#233). */
+  /** POST /{id}/withdraw (issue 233). */
   withdraw: { enabled: true },
   /** POST /{id}/sign/initiate + /sign/verify. */
   sign: { enabled: true },

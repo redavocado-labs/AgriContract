@@ -26,7 +26,7 @@ function DatePicker({
   return (
     <div className={cn("flex flex-col", containerClassName)}>
       {label ? (
-        <label htmlFor={id} className="mb-1.5 text-[13px] text-text-primary">
+        <label htmlFor={id} className="mb-1.5 text-caption text-text-primary">
           {label} {required ? <span className="text-danger">*</span> : null}
         </label>
       ) : null}
@@ -49,7 +49,7 @@ function DatePicker({
         />
         <span className="ms shrink-0 pl-2 text-lg text-text-muted">calendar_today</span>
       </div>
-      {error ? <div className="mt-1 text-[13px] text-danger">{error}</div> : null}
+      {error ? <div className="mt-1 text-caption text-danger">{error}</div> : null}
     </div>
   )
 }
