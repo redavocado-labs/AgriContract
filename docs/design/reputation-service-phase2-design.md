@@ -320,6 +320,7 @@ Thiết kế:
 - Endpoint riêng `GET /api/v1/reputation/{userId}/credit-export`, JSON theo 4 nhóm phổ quát (lịch sử thanh toán đúng hạn, quy mô/tần suất giao dịch, vi phạm/nợ xấu, thâm niên hoạt động — bao gồm `firstContractDate`/`activeMonthsSpan`, không chỉ đếm số lượng).
 - **Chỉ chạy khi seller chủ động yêu cầu** (consent rõ ràng), không phải endpoint mở tự động đẩy dữ liệu ra ngoài — đúng cơ chế CIC vận hành (người vay tự tra cứu mang đi).
 - **Gate theo counterparty diversity** trước khi cho export — seller chỉ giao dịch với 1-2 đối tác dù đủ 5+ hợp đồng "sạch" cũng không đủ điều kiện, giảm động cơ tạo hợp đồng giả để làm đẹp hồ sơ vay vốn (xem §7).
+- **Cập nhật 02/12/2026 (D132):** export theo **tổ chức** của người gọi: `GET /api/v1/reputation/me/credit-export` (thay `{userId}`), SELLER có quyền `ADMINISTER` hoặc là người đại diện theo pháp luật. Gọi API = seller chủ động yêu cầu; mỗi lần export ghi audit. Không đủ đa dạng đối tác → 409 `COUNTERPARTY_DIVERSITY_NOT_MET`.
 
 ---
 
