@@ -79,6 +79,8 @@ Statement phải đặc thù theo hành vi, không dùng một câu “Tôi đ�
 
 Client gửi `statementVersion` và `presentedContentHash`; server resolve `statementCode`, tính lại `statementHash`, kiểm tra version đang active và kiểm tra `presentedContentHash` đúng subject hiện hành. Sai action, subject, version hoặc hash đều reject và không tạo side effect.
 
+**Rà soát 02/12/2026:** kết quả đối chiếu từng câu chữ với hành vi backend, các checkbox chỉ có ở FE (chấm dứt theo thoả thuận, chấm dứt do vi phạm — chưa có bản ghi dù bảng trên xếp tầng cao) và các bản câu chữ mới: `consent-audit-phase2.md`.
+
 **Bổ sung 02/12/2026 (D136):** bảng trên là consent **gắn hành động** (xác nhận một lần, không rút). Consent **bật/tắt được** — điều khoản sử dụng, nhận giới thiệu RFQ, cho gửi thay listing, chia sẻ giấy tờ gốc, tra MST — nằm ở sổ consent của user-service (`user-service-phase2-design.md` §12), có lịch sử đồng ý/rút, các service kiểm qua API nội bộ trước khi làm và mỗi thay đổi vào chuỗi hash qua `consent.changed`.
 
 ## 5. Vòng đời tài liệu
