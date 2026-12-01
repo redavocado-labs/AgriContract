@@ -358,6 +358,7 @@ Casso (API `GET https://api.vietqr.io/v2/business/{MST}`, key do nhóm đã đă
 - Kết quả có hạn **30 ngày**, quá hạn → `EXPIRED_RECHECK_REQUIRED`. Casso lỗi → `SOURCE_UNAVAILABLE`, OPERATOR tra tay trên nguồn chính thức và ghi nguồn, URL/mã tra cứu, thời điểm, người tra, kết quả (`OPERATOR_VERIFIED`, không gọi là xác minh tự động).
 - `tax_status: VALID_ACTIVE | INVALID | INACTIVE | SOURCE_UNAVAILABLE | EXPIRED_RECHECK_REQUIRED`.
 - **Casso không thay OPERATOR:** chỉ chứng minh MST có thật, đang hoạt động, đúng tên. Người đại diện, quyền quản trị, quyền ký, giấy ủy quyền vẫn do OPERATOR đối chiếu ĐKKD/CCCD. Dữ liệu trễ nên công ty vừa giải thể vẫn có thể hiện "đang hoạt động".
+- **OPERATOR tra lại (02/12/2026):** trong hồ sơ đang duyệt, OPERATOR bấm tra lại Casso (`recheckReviewTaxCode`, nằm trong consent `TAX_LOOKUP` của người nộp) hoặc nhập kết quả tra tay khi Casso lỗi (`recordManualTaxLookup`, `method = OPERATOR_MANUAL`: nguồn, link/mã tra cứu, thời điểm, người tra). Với tổ chức đã xác minh, OPERATOR tra lại khi quá hạn 30 ngày (`recheckOrganizationTaxCode`, căn cứ: xác minh định kỳ ghi trong Điều khoản sử dụng); kết quả khác `VALID_ACTIVE` mở hồ sơ duyệt lại, không tự khoá tổ chức. Luật "trả cùng một câu" chỉ áp cho người nộp, không áp cho OPERATOR. Mọi lần tra ghi log.
 - Không crawl MST hàng loạt, không có ô tìm MST tự do cho người ngoài.
 - TODO: quota và điều khoản lưu dữ liệu theo hợp đồng key (chưa có tài liệu công khai — Cường kiểm dashboard).
 
