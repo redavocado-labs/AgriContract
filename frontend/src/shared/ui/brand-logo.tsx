@@ -15,17 +15,27 @@ function BrandLogo({
   return (
     <span
       data-slot="brand-logo"
-      className={cn("inline-flex items-center", className)}
+      className={cn("inline-flex items-center gap-2.5", className)}
     >
       <img
         src="/logo-mark.png"
-        alt="AgriContract"
+        alt=""
+        aria-hidden="true"
         className={cn(
           "shrink-0 object-contain",
           size === "sm" ? "h-8 w-auto" : "h-9 w-auto",
           inverted && "rounded-sm bg-surface p-0.5"
         )}
       />
+      <span
+        className={cn(
+          "font-bold tracking-tight whitespace-nowrap",
+          size === "sm" ? "text-base" : "text-h3",
+          inverted ? "text-primary-foreground" : "text-primary"
+        )}
+      >
+        AgriContract
+      </span>
     </span>
   )
 }

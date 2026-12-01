@@ -12,36 +12,52 @@ interface DropdownMenuItem {
 }
 
 interface DropdownMenuProps {
-  /** aria-label cho nút trigger — luôn bắt buộc, nút chỉ có icon. */
+  /** aria-label cho nút trigger — luôn bắt buộc. */
   triggerLabel: string
   /** Material Symbols ligature name. Mặc định "more_horiz". */
   triggerIcon?: string
+  /** Optional visible text label; renders a text + chevron button instead of icon-only. */
+  triggerText?: ReactNode
   items: DropdownMenuItem[]
 }
 
 /**
- * Dùng cho hành động phụ trên hàng bảng (brief §6.5). Tự vẽ nút trigger (style
- * giống IconButton) thay vì nhận component nút từ ngoài — Menu.Trigger tự render
- * ra <button>, nhét thêm 1 <button> khác vào làm children sẽ bị lồng button.
+ * Dùng cho hành động phụ trên hàng bảng (brief §6.5) hoặc menu tài khoản. Tự vẽ
+ * nút trigger vì Menu.Trigger tự render ra <button>.
  */
-function DropdownMenu({ triggerLabel, triggerIcon = "more_horiz", items }: DropdownMenuProps) {
+function DropdownMenu({
+  triggerLabel,
+  triggerIcon = "more_horiz",
+  triggerText,
+  items,
+}: DropdownMenuProps) {
   return (
     <MenuPrimitive.Root>
       <MenuPrimitive.Trigger
         aria-label={triggerLabel}
-        className="inline-flex size-9 items-center justify-center rounded-sm border-[0.5px] border-border bg-surface text-text-secondary transition-colors hover:bg-surface-muted"
+        className={cn(
+          "inline-flex items-center justify-center rounded-md border border-border bg-surface text-text-primary transition-colors hover:bg-surface-muted",
+          triggerText ? "min-h-10 gap-2 px-3 text-meta font-medium" : "size-9 text-text-secondary"
+        )}
       >
-        <span className="ms text-lg">{triggerIcon}</span>
+        {triggerText ? (
+          <>
+            <span className="max-w-52 truncate">{triggerText}</span>
+            <span className="ms text-base text-text-secondary">expand_more</span>
+          </>
+        ) : (
+          <span className="ms text-lg">{triggerIcon}</span>
+        )}
       </MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
-        <MenuPrimitive.Positioner sideOffset={4} align="end" className="z-50">
-          <MenuPrimitive.Popup className="min-w-40 overflow-hidden rounded-sm border-[0.5px] border-border bg-surface py-1 shadow-lg">
+        <MenuPrimitive.Positioner sideOffset={6} align="end" className="z-50">
+          <MenuPrimitive.Popup className="min-w-48 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg">
             {items.map((item) => (
               <MenuPrimitive.Item
                 key={item.key}
                 onClick={item.onSelect}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 px-3 py-2 text-sm data-[highlighted]:bg-surface-muted",
+                  "flex cursor-pointer items-center gap-2.5 px-3 py-2 text-meta data-[highlighted]:bg-surface-muted",
                   item.danger ? "text-danger" : "text-text-primary"
                 )}
               >
