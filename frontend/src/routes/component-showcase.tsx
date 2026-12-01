@@ -23,7 +23,9 @@ import { FileUpload } from "@/shared/ui/file-upload"
 import { IconButton } from "@/shared/ui/icon-button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { LineChartCard } from "@/shared/ui/line-chart-card"
-import { MetricCard } from "@/shared/ui/metric-card"
+import { ErrorState } from "@/shared/ui/error-state"
+import { PageHeader } from "@/shared/ui/page-header"
+import { StatTile } from "@/shared/ui/stat-tile"
 import { MilestoneTimeline } from "@/shared/ui/milestone-timeline"
 import { Modal } from "@/shared/ui/modal"
 import { MoneyDisplay } from "@/shared/ui/money-display"
@@ -816,15 +818,47 @@ function ComponentShowcase() {
         </Row>
       </Section>
 
-      <Section title="MetricCard">
-        <div className="grid grid-cols-4 gap-4">
-          <MetricCard label="Hợp đồng đang hoạt động" value="14" />
-          <MetricCard
-            label="Tổng giá trị ký quỹ đang khoá"
-            value={<MoneyDisplay amount={32_400_000_000} sign="neutral" emphasis="large" />}
+      <Section title="PageHeader (G3.1)">
+        <div className="rounded-lg border border-border bg-page-bg p-5">
+          <PageHeader
+            crumbs={[
+              { label: "Hợp đồng", to: "/contracts" },
+              { label: "HĐ-2026-0142", mono: true },
+            ]}
+            badges={[
+              <StatusBadge key="status" variant="success">
+                Đang thực hiện
+              </StatusBadge>,
+              <StatusBadge key="escrow" variant="locked">
+                Tiền đã khoá
+              </StatusBadge>,
+            ]}
+            title="Hợp đồng cà phê Robusta Buôn Hồ"
+            subtitle="Đối tác: HTX Cà phê Buôn Hồ · 12.000 kg · 3 đợt giao"
+            action={<Button size="lg">Ghi nhận cân hàng</Button>}
+            menu={
+              <DropdownMenu
+                triggerLabel="Thao tác khác"
+                items={[
+                  { key: "replace", label: "Đề nghị thay thế hợp đồng" },
+                  { key: "terminate", label: "Đề nghị chấm dứt", danger: true },
+                ]}
+              />
+            }
           />
-          <MetricCard label="Việc cần xử lý" value="3" valueClassName="text-warning" />
-          <MetricCard label="Điểm uy tín" value="92" valueClassName="text-primary" />
+        </div>
+      </Section>
+
+      <Section title="StatTile (G3.1 — thay MetricCard, số luôn nowrap)">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatTile label="Hợp đồng đang hoạt động" value="14" note="3 đợt giao trong tuần" />
+          <StatTile
+            label="Tổng ký quỹ đang khoá"
+            value={<MoneyDisplay amount={32_400_000_000} sign="neutral" emphasis="large" />}
+            tone="locked"
+          />
+          <StatTile label="Việc cần xử lý" value="3" tone="warn" />
+          <StatTile label="Điểm uy tín" value="92/100" tone="primary" />
         </div>
       </Section>
 
@@ -863,18 +897,17 @@ function ComponentShowcase() {
         </div>
       </Section>
 
-      <Section title="EmptyState / ErrorState">
-        <div className="grid grid-cols-2 gap-4">
+      <Section title="EmptyState / ErrorState (G3.1)">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <EmptyState
             title="Chưa có hợp đồng nào"
             description="Bắt đầu bằng cách tìm nguồn hàng phù hợp."
             actionLabel="Tìm nguồn hàng"
           />
-          <EmptyState
-            variant="error"
+          <ErrorState
+            error={new Error("network")}
             title="Không tải được dữ liệu"
-            description="Kiểm tra kết nối rồi thử lại."
-            actionLabel="Thử lại"
+            onRetry={() => {}}
           />
         </div>
       </Section>
