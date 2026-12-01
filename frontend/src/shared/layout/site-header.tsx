@@ -41,7 +41,7 @@ function SiteHeader({
     >
       <div className="mx-auto flex min-h-16 w-full max-w-(--container-public) items-center justify-between gap-4 px-4 @sm:px-6">
         <div className="flex items-center gap-6">
-          <Link to="/" aria-label="AgriContract">
+          <Link to="/" aria-label="AgriContract" className="inline-flex items-center">
             <BrandLogo />
           </Link>
 

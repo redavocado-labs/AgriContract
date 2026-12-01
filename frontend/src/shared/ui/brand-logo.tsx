@@ -29,7 +29,7 @@ function BrandLogo({
       />
       <span
         className={cn(
-          "font-bold tracking-tight whitespace-nowrap",
+          "font-bold leading-none tracking-tight whitespace-nowrap",
           size === "sm" ? "text-base" : "text-h3",
           inverted ? "text-primary-foreground" : "text-primary"
         )}
