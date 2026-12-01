@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Placemark><name>Hộ Phạm Văn Hùng</name><ExtendedData><Data name="area_ha"><value>1.2</value></Data></ExtendedData><Point><coordinates>108.07,12.69,0</coordinates></Point></Placemark>
+<Placemark><name>Hộ lỗi (đường thẳng, không phải vùng)</name><ExtendedData><Data name="area_ha"><value>1.0</value></Data></ExtendedData><LineString><coordinates>108.07,12.69 108.08,12.70</coordinates></LineString></Placemark>
+</Document></kml>
