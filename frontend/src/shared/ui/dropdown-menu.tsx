@@ -37,7 +37,7 @@ function DropdownMenu({
         aria-label={triggerLabel}
         className={cn(
           "inline-flex items-center justify-center rounded-md border border-border bg-surface text-text-primary transition-colors hover:bg-surface-muted",
-          triggerText ? "min-h-10 gap-2 px-3 text-meta font-medium" : "size-9 text-text-secondary"
+          triggerText ? "min-h-11 gap-2 px-3 text-meta font-medium" : "size-11 text-text-secondary"
         )}
       >
         {triggerText ? (

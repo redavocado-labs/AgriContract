@@ -6,6 +6,9 @@ import { searchMarketplace } from "@/features/listings/api/listings"
 import { useRegionalCoffeePrices } from "@/features/listings/hooks/use-reference-prices"
 import { listingPriceUnit, listingStatusLabel } from "@/features/listings/presentation"
 import { PublicShell } from "@/shared/layout"
+import { useAuthStore } from "@/shared/auth/auth-store"
+import { roleHomeHref } from "@/shared/auth/role-home"
+import { BRAND_TAGLINE } from "@/shared/ui/brand-logo"
 import { buttonVariants } from "@/shared/ui/button"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
@@ -46,6 +49,7 @@ const PILLARS = [
 ]
 
 export function HomePage() {
+  const { authenticated, roles } = useAuthStore()
   const listingsQuery = useQuery({
     queryKey: ["home-featured-listings"],
     queryFn: ({ signal }) => searchMarketplace(0, undefined, undefined, signal),
@@ -61,9 +65,12 @@ export function HomePage() {
 
       {/* 1. HERO (FULL WIDTH, NO NESTED CARDS, NO MOCKUP) */}
       <section className="space-y-6 rounded-lg border border-border bg-surface p-6 lg:p-10">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusBadge variant="locked">Ký quỹ bảo chứng</StatusBadge>
           <StatusBadge variant="success">Sàng lọc vùng trồng EUDR</StatusBadge>
+          <span className="text-caption font-semibold text-primary">
+            {BRAND_TAGLINE}
+          </span>
         </div>
 
         <div className="max-w-3xl space-y-3">
@@ -82,10 +89,10 @@ export function HomePage() {
             <span>Khám phá sàn nguồn hàng</span>
           </Link>
           <Link
-            to="/register"
+            to={authenticated ? roleHomeHref(roles) : "/register"}
             className={buttonVariants({ variant: "outline", size: "lg" })}
           >
-            <span>Đăng ký doanh nghiệp</span>
+            <span>{authenticated ? "Vào không gian làm việc" : "Đăng ký doanh nghiệp"}</span>
           </Link>
           <Link
             to="/how-it-works"
@@ -272,7 +279,10 @@ export function HomePage() {
             </p>
           </div>
           <div>
-            <Link to="/listings" className={buttonVariants({ size: "lg" })}>
+            <Link
+              to="/listings"
+              className={buttonVariants({ variant: "outline", size: "lg" })}
+            >
               <span>Vào sàn nguồn hàng</span>
             </Link>
           </div>
@@ -290,10 +300,10 @@ export function HomePage() {
           </div>
           <div>
             <Link
-              to="/register"
+              to={authenticated ? roleHomeHref(roles) : "/register"}
               className={buttonVariants({ variant: "outline", size: "lg" })}
             >
-              <span>Đăng ký mở bán ngay</span>
+              <span>{authenticated ? "Vào không gian làm việc" : "Đăng ký mở bán ngay"}</span>
             </Link>
           </div>
         </div>

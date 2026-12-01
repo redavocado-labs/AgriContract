@@ -20,7 +20,7 @@ export function InspectorReportPage() {
                 { label: "Phân công giám định", to: "/inspections" },
                 { label: "Nộp biên bản" },
               ]
-            : [{ label: "Phân công giám định" }]
+            : undefined
         }
         title={isDetail ? "Nộp biên bản giám định" : "Phân công giám định"}
         subtitle="Kiểm định độc lập chất lượng và khối lượng lô hàng, không hiển thị tên bên tranh chấp."

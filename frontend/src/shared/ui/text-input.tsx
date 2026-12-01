@@ -43,7 +43,7 @@ function TextInput({
       ) : null}
       <div
         className={cn(
-          "flex items-center justify-between rounded-sm border-[0.5px] bg-surface px-3 py-2.5 focus-within:ring-2",
+          "flex min-h-11 items-center justify-between rounded-sm border-[0.5px] bg-surface px-3 py-2 focus-within:ring-2",
           error
             ? "border-danger focus-within:ring-danger/20"
             : "border-border focus-within:border-primary focus-within:ring-primary/20"

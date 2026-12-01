@@ -18,7 +18,7 @@ function SegmentedControl({ options, value, onChange, className, ...props }: Seg
     <div
       data-slot="segmented-control"
       role="tablist"
-      className={cn("inline-flex rounded-sm border-[0.5px] border-border p-0.5", className)}
+      className={cn("inline-flex max-w-full overflow-x-auto rounded-md border border-border p-1", className)}
       {...props}
     >
       {options.map((option) => {
@@ -32,8 +32,8 @@ function SegmentedControl({ options, value, onChange, className, ...props }: Seg
             aria-selected={isActive}
             onClick={() => onChange?.(option.key)}
             className={cn(
-              "rounded-[6px] px-3.5 py-1.5 text-caption font-medium",
-              isActive ? "bg-primary text-white" : "text-text-secondary"
+              "inline-flex min-h-11 shrink-0 items-center justify-center rounded-sm px-3.5 text-caption font-medium whitespace-nowrap transition-colors",
+              isActive ? "bg-primary text-white" : "text-text-secondary hover:text-text-primary"
             )}
           >
             {option.label}

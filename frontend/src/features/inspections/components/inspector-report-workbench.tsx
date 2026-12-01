@@ -143,6 +143,7 @@ export function InspectorReportWorkbench({
       <section className="space-y-3 rounded-md border border-border bg-surface p-4 sm:p-5">
         <h2 className="text-base font-medium">Phân công của bạn</h2>
         <InspectorAssignmentList
+          compact
           selected={{
             contractId: contractId.trim(),
             milestoneId: milestoneId.trim(),

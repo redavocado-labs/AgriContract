@@ -6,8 +6,8 @@ function Footer() {
   return (
     <footer className="bg-console-bg text-primary-foreground/80">
       <div className="mx-auto flex w-full max-w-(--container-public) flex-wrap items-start justify-between gap-8 px-4 py-10 sm:px-6">
-        <div className="space-y-2">
-          <BrandLogo inverted size="sm" />
+        <div className="space-y-3">
+          <BrandLogo inverted size="md" showTagline />
           <p className="max-w-xs text-caption text-primary-foreground/75">
             Giao dịch cà phê theo hợp đồng có ký quỹ bảo chứng.
           </p>

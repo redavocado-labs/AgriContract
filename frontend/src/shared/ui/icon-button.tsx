@@ -14,7 +14,7 @@ function IconButton({ icon, className, ...props }: IconButtonProps) {
       type="button"
       data-slot="icon-button"
       className={cn(
-        "inline-flex size-9 items-center justify-center rounded-sm border-[0.5px] border-border bg-surface text-text-secondary transition-colors hover:bg-surface-muted",
+        "inline-flex size-11 items-center justify-center rounded-sm border-[0.5px] border-border bg-surface text-text-secondary transition-colors hover:bg-surface-muted",
         className
       )}
       {...props}

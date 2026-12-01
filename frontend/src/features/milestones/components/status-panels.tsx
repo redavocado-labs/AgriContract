@@ -290,6 +290,7 @@ export function SettlementResult({ detail }: { detail: MilestoneDetail }) {
         </div>
       </div>
       <KeyValueList
+        variant="plain"
         items={[
           ...(d
             ? [

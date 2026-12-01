@@ -177,7 +177,7 @@ export function ContractDetailView({
         title="Chi tiết hợp đồng"
         subtitle={<span className="font-mono text-caption">{contract.id}</span>}
         action={
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row [&>button]:w-full sm:[&>button]:w-auto">
             <Button
               variant="outline"
               disabled={query.isFetching}
@@ -230,7 +230,7 @@ export function ContractDetailView({
                   {
                     label: "Đơn giá",
                     value: unitPrice
-                      ? `${formatDecimalVnd(unitPrice)} ₫ / kg`
+                      ? `${formatDecimalVnd(unitPrice)} ₫/kg`
                       : "—",
                   },
                   {
@@ -373,7 +373,7 @@ export function ContractDetailView({
                     {
                       label: "Đơn giá chốt",
                       value: unitPrice
-                        ? `${formatDecimalVnd(unitPrice)} ₫ / kg`
+                        ? `${formatDecimalVnd(unitPrice)} ₫/kg`
                         : "—",
                       tone: "primary",
                     },

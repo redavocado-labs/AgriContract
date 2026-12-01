@@ -142,7 +142,7 @@ export function kycErrorMessage(error: unknown): string {
   if (parsed.status === 401)
     return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
   if (parsed.status === 403)
-    return "Chỉ tài khoản Điều phối viên (OPERATOR) mới được duyệt hoặc từ chối hồ sơ KYC."
+    return "Chỉ tài khoản Điều phối viên mới được duyệt hoặc từ chối hồ sơ KYC."
   if (parsed.status === 404) return "Không tìm thấy hồ sơ doanh nghiệp."
   if (parsed.status === 409)
     return "Hồ sơ vừa thay đổi trạng thái. Vui lòng tải lại danh sách."

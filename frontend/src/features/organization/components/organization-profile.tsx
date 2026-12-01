@@ -45,7 +45,7 @@ export function OrganizationProfile({ profile }: { profile: Profile }) {
           </StatusBadge>
         </div>
         <p className="text-sm text-text-secondary">
-          Thông tin hồ sơ được cung cấp bởi hệ thống. Liên hệ Operator nếu cần
+          Thông tin hồ sơ được cung cấp bởi hệ thống. Liên hệ Điều phối viên nếu cần
           cập nhật.
         </p>
         {!profile.organizationName && (

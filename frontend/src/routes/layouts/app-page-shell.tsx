@@ -34,13 +34,14 @@ function AppPageShell({
         <Button
           type="button"
           variant="outline"
-          className="gap-2 lg:w-full"
+          aria-label="Đăng xuất"
+          className="gap-2 px-3 lg:w-full"
           onClick={() => void logout()}
         >
           <span className="ms text-lg" aria-hidden="true">
             logout
           </span>
-          <span>Đăng xuất</span>
+          <span className="hidden sm:inline">Đăng xuất</span>
         </Button>
       }
       title={title}

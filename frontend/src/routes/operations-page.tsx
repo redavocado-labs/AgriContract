@@ -60,16 +60,14 @@ export function OperationsPage() {
         <Link to="/operations/remedy" className="block">
           <StatTile
             label="Lệnh tiền cần gửi lại"
-            value="Mở"
-            tone="locked"
-            note="Nhập mã hợp đồng"
+            value="—"
+            note="Tra theo mã hợp đồng"
           />
         </Link>
         <Link to="/operations/kyc" className="block">
           <StatTile
             label="Hồ sơ KYC chờ duyệt"
-            value="Mở"
-            tone="primary"
+            value="—"
             note="Mở hàng đợi KYC"
           />
         </Link>

@@ -481,7 +481,7 @@ export function catalogErrorMessage(error: unknown): string {
   if (parsed.status === 401)
     return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
   if (parsed.status === 403)
-    return "Chỉ tài khoản Bên bán (SELLER) đã xác minh mới được thực hiện thao tác này."
+    return "Chỉ tài khoản Bên bán đã xác minh mới được thực hiện thao tác này."
   if (parsed.status === 413)
     return "Tệp vượt quá giới hạn dung lượng của cổng API (mặc định 1 MB trên Gateway)."
   if (parsed.status >= 500)
