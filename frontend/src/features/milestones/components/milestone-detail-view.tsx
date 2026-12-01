@@ -29,7 +29,13 @@ import {
 } from "../lib/presentation"
 import { BreachCasePanel } from "./breach-case-panel"
 import { DisputeExitPanel } from "./dispute-exit-panel"
+import {
+  ForceMajeureClaimPanel,
+  ForceMajeureReviewPanel,
+} from "./force-majeure-panel"
 import { MilestoneBadge, Panel } from "./milestone-parts"
+import { OtherBreachPanel } from "./other-breach-panel"
+import { OverdueBreachPanel } from "./overdue-breach-panel"
 import {
   BuyerDecisionPanel,
   BuyerReceiptPanel,
@@ -157,6 +163,24 @@ export function MilestoneDetailView({
                       "MANDATORY_BEFORE_SETTLEMENT"
                   }
                 />
+                {detail.data.forceMajeure?.heldBreachCaseId ? (
+                  <Banner variant="warning">
+                    Kết luận vi phạm đang tạm giữ chờ xét bất khả kháng.
+                  </Banner>
+                ) : null}
+                {viewer === "SELLER" ? (
+                  <ForceMajeureClaimPanel detail={detail.data} />
+                ) : null}
+                <ForceMajeureReviewPanel
+                  detail={detail.data}
+                  arbitrator={viewer === "ARBITRATOR"}
+                />
+                {viewer === "BUYER" || viewer === "SELLER" ? (
+                  <>
+                    <OverdueBreachPanel detail={detail.data} role={viewer} />
+                    <OtherBreachPanel detail={detail.data} role={viewer} />
+                  </>
+                ) : null}
               </EvidenceScanContext.Provider>
             </div>
           </TwoColumn>

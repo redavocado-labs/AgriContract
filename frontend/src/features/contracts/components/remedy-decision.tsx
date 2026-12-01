@@ -1,4 +1,9 @@
 import type { RemedyDecision } from "../api/remedy"
+import {
+  breachReasonLabel,
+  decisionSourceLabels,
+} from "../types/presentation"
+import { Banner } from "@/shared/ui/banner"
 import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
 import { KeyValueList, type KeyValueItem } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
@@ -54,6 +59,18 @@ export function RemedyDecisionDetails({
 }) {
   const pending = decision.status === "PENDING_CONTEST"
   const items: KeyValueItem[] = [
+    {
+      label: "Nguồn quyết định",
+      value: decisionSourceLabels[decision.decisionSource],
+    },
+    ...(decision.breachReasonCode
+      ? [
+          {
+            label: "Lý do",
+            value: breachReasonLabel(decision.breachReasonCode),
+          },
+        ]
+      : []),
     ...(decision.finalBreachingRole
       ? [
           {
@@ -96,6 +113,11 @@ export function RemedyDecisionDetails({
           {pending ? "Chờ hết hạn phản đối" : "Đã chốt quyết định"}
         </StatusBadge>
       </div>
+      {decision.decisionSource === "SYSTEM" && decision.finalBreachingRole && (
+        <Banner variant="info">
+          Quyết định quy lỗi tự động do quá hạn hợp đồng ({breachReasonLabel(decision.breachReasonCode)}).
+        </Banner>
+      )}
       {items.length > 0 && <KeyValueList items={items} />}
       {decision.remedyLegs.length > 0 && (
         <>

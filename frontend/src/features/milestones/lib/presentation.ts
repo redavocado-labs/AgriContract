@@ -39,12 +39,23 @@ export const fundingLabel: Record<Milestone["fundingStatus"], string> = {
   FUNDING_FAILED: "Khoá tiền đợt thất bại",
 }
 
+const fundingFailureReasonLabels: Record<string, string> = {
+  INSUFFICIENT_BALANCE: "Tài khoản bên mua không đủ số dư",
+  BANK_UNAVAILABLE: "Kết nối ngân hàng đang gián đoạn",
+  SYSTEM_LOCK_ACTIVE: "Hệ thống thanh toán đang tạm khoá an toàn",
+}
+
+export function fundingFailureReasonLabel(reason: string | null | undefined) {
+  if (!reason) return "Chưa rõ nguyên nhân từ ngân hàng"
+  return fundingFailureReasonLabels[reason] ?? reason
+}
+
 export const settlementPathLabel: Record<SettlementPath, string> = {
   CLEAN_CONFIRMED: "Bên mua xác nhận đúng",
   CLEAN_AUTO_CONFIRMED: "Tự xác nhận khi hết hạn",
   SELLER_SILENT_QUANTITY: "Bên bán không phản hồi báo thiếu cân",
   INSPECTED_CONFORMING: "Giám định bắt buộc xác nhận hàng đạt",
-  DISPUTE_RESOLVED: "Theo quyết định giải quyết tranh chấp",
+  DISPUTE_RESOLVED: "Đã xử lý theo kết luận vi phạm",
   INSPECTION_RESOLVED: "Theo kết quả giám định",
   CONCEDED: "Bên bán chấp nhận số bên mua",
   MUTUAL_SETTLEMENT: "Hai bên thoả thuận",
@@ -84,7 +95,13 @@ export function milestoneTimeline(detail: MilestoneDetail): TimelineNode[] {
     : ["CREATED", "IN_PROGRESS", "SELLER_WEIGHED", "BUYER_RECEIVED", "SETTLED"]
   const current =
     m.status === "FORCE_MAJEURE_PENDING_REVIEW"
-      ? order.indexOf(sellerDeclaration ? "SELLER_WEIGHED" : "IN_PROGRESS")
+      ? order.indexOf(
+          sellerDeclaration
+            ? "SELLER_WEIGHED"
+            : m.fundingStatus === "LOCKED"
+              ? "IN_PROGRESS"
+              : "CREATED"
+        )
       : order.indexOf(m.status)
   const meta: Partial<Record<MilestoneStatus, string>> = {
     CREATED: `Khoá tiền dự kiến ${vietnamTime(m.fundingScheduledDate)}`,
@@ -124,6 +141,29 @@ export function daysLeft(deadline: string, now = Date.now()) {
 }
 export function secondsLeft(deadline: string, now = Date.now()) {
   return Math.max(0, Math.floor((Date.parse(deadline) - now) / 1000))
+}
+/** A date-only deadline (YYYY-MM-DD) expires at 23:59:59.999 Asia/Ho_Chi_Minh. */
+export function isVietnamDayPassed(dateYmd: string, now = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd)) return false
+  return now > Date.parse(`${dateYmd}T23:59:59.999+07:00`)
+}
+
+/** Today's YYYY-MM-DD in Asia/Ho_Chi_Minh (UTC+7). */
+export function vietnamTodayYmd(now = Date.now()): string {
+  return new Date(now + 7 * 3_600_000).toISOString().slice(0, 10)
+}
+
+/** Adds N Vietnam business days (Mon-Fri) to a YYYY-MM-DD anchor (fallback when server deadline omitted in mock). */
+export function addVietnamBusinessDays(dateYmd: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd) || days <= 0) return dateYmd
+  let cur = new Date(`${dateYmd}T12:00:00Z`)
+  let left = days
+  while (left > 0) {
+    cur = new Date(cur.getTime() + 86_400_000)
+    const dow = cur.getUTCDay()
+    if (dow !== 0 && dow !== 6) left -= 1
+  }
+  return cur.toISOString().slice(0, 10)
 }
 
 export const breachStatusLabel = {

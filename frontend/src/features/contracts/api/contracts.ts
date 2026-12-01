@@ -5,6 +5,7 @@ import type {
   Contract,
   ContractPage,
   Fields,
+  FundingCure,
   Milestone,
   ParticipantRole,
 } from "../types/contract"
@@ -42,10 +43,55 @@ export const milestoneSchema = z.object({
   fundingDelayBusinessDays: z.number().int().nonnegative(),
   effectiveDeliveryDeadline: date,
 })
+// issue 239 milestone read-model extension (kept separate from milestoneSchema so frozen-contracts.test.ts
+// keeps checking the frozen MilestoneResponse keys until issue 239 docs PR merges).
+export const milestoneFundingExtensionSchema = z.object({
+  fundingFailureReason: z.string().min(1).nullable().optional(),
+  fundingCure: z
+    .object({
+      status: z.enum(["RUNNING", "PAUSED", "BREACH_DECIDED"]),
+      deadline: z.string().min(1).nullable(),
+    })
+    .nullable()
+    .optional(),
+})
+export function mapMilestone(value: unknown): Milestone {
+  const base = milestoneSchema.parse(value)
+  const ext = milestoneFundingExtensionSchema.parse(value)
+  return {
+    ...base,
+    fundingFailureReason: ext.fundingFailureReason ?? null,
+    fundingCure: (ext.fundingCure as FundingCure | null | undefined) ?? null,
+  }
+}
 const activationRecovery = z.object({
   depositLockFailedAt: z.string(),
   oneSidedCancelAllowedFrom: z.string(),
   cancelRequestedBy: z.array(z.enum(["BUYER", "SELLER"])),
+})
+const mutualTerminationProposal = z.object({
+  proposedBy: z.enum(["BUYER", "SELLER"]),
+  proposedAt: z.string(),
+  expiresAt: z.string(),
+})
+const proposalsUsed = z.object({
+  BUYER: z.number().int().min(0).max(3),
+  SELLER: z.number().int().min(0).max(3),
+})
+const replacementProposal = z.object({
+  replacementContractId: z.string().min(1),
+  proposedBy: z.enum(["BUYER", "SELLER"]),
+  proposedAt: z.string(),
+  expiresAt: z.string(),
+  confirmedAt: z.string().nullable(),
+})
+const terminationRight = z.object({
+  attributionDecisionId: z.string().min(1),
+  breachCaseId: z.string().nullable(),
+  holderRole: z.enum(["BUYER", "SELLER"]),
+  breachReasonCode: z.string().min(1),
+  expiresAt: z.string().nullable(),
+  blocked: z.boolean(),
 })
 /**
  * ContractResponse for a coffee contract; a Phase 1 row answers its old body
@@ -67,9 +113,16 @@ const wire = z.object({
     .regex(/^[a-f0-9]{64}$/)
     .nullish(),
   reservedQuantity: z.union([z.number().finite(), z.string()]).nullish(),
-  milestones: z.array(milestoneSchema).optional(),
+  milestones: z.array(z.unknown()).optional(),
   activationRecovery: activationRecovery.nullish(),
   terminalDecision: terminalDecisionSchema.nullish(),
+  mutualTerminationProposal: mutualTerminationProposal.nullish(),
+  mutualTerminationProposalsUsed: proposalsUsed.nullish(),
+  terminationRights: z.array(terminationRight).nullish(),
+  replacesContractId: z.string().min(1).nullish(),
+  supersededByContractId: z.string().min(1).nullish(),
+  replacementProposal: replacementProposal.nullish(),
+  replacementProposalsUsed: proposalsUsed.nullish(),
 })
 
 export function mapContract(value: unknown, userId: string): Contract {
@@ -94,9 +147,17 @@ export function mapContract(value: unknown, userId: string): Contract {
     hash: data.signedContentHash ?? null,
     reservedQuantity:
       data.reservedQuantity == null ? undefined : String(data.reservedQuantity),
-    milestones: (data.milestones ?? []) as Milestone[],
+    milestones: (data.milestones ?? []).map(mapMilestone),
     activationRecovery: data.activationRecovery ?? undefined,
     terminalDecision: data.terminalDecision ?? undefined,
+    mutualTerminationProposal: data.mutualTerminationProposal ?? undefined,
+    mutualTerminationProposalsUsed:
+      data.mutualTerminationProposalsUsed ?? undefined,
+    terminationRights: data.terminationRights ?? undefined,
+    replacesContractId: data.replacesContractId ?? undefined,
+    supersededByContractId: data.supersededByContractId ?? undefined,
+    replacementProposal: data.replacementProposal ?? undefined,
+    replacementProposalsUsed: data.replacementProposalsUsed ?? undefined,
   }
 }
 export function mapContractPage(
@@ -189,6 +250,15 @@ export function termsInput(snapshot: Fields, agreedPrice: string): Fields {
   input.agreedPrice = agreedPrice
   return input
 }
+export function assertTermsAllowlist(terms: Fields) {
+  if (
+    Object.keys(terms).some(
+      (field) => !inputKeys.includes(field as (typeof inputKeys)[number])
+    )
+  )
+    throw new Error("Không được gửi trường do máy chủ quản lý.")
+}
+
 /** PATCH /terms before the first signature (#93); 409 CONTRACT_TERMS_FROZEN after it. */
 export async function patchTerms(
   id: string,
@@ -196,12 +266,7 @@ export async function patchTerms(
   key: string,
   userId: string
 ) {
-  if (
-    Object.keys(input).some(
-      (field) => !inputKeys.includes(field as (typeof inputKeys)[number])
-    )
-  )
-    throw new Error("Không được gửi trường do máy chủ quản lý.")
+  assertTermsAllowlist(input)
   const response = await apiClient.patch(`${path(id)}/terms`, input, {
     headers: { "Idempotency-Key": key },
   })
@@ -225,12 +290,7 @@ export async function createContract(
   key: string,
   userId: string
 ) {
-  if (
-    Object.keys(request.terms).some(
-      (field) => !inputKeys.includes(field as (typeof inputKeys)[number])
-    )
-  )
-    throw new Error("Không được gửi trường do máy chủ quản lý.")
+  assertTermsAllowlist(request.terms)
   const response = await apiClient.post("/api/v1/contracts", request, {
     headers: { "Idempotency-Key": key },
   })
