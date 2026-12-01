@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { useLocation } from "react-router-dom"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { AppSidebar, type SidebarItem } from "@/shared/ui/app-sidebar"
-import { TopBar } from "@/shared/ui/top-bar"
+import { AppTopBar } from "@/shared/layout"
 import { useOrganizationProfile } from "../hooks/use-organization-profile"
 import { AccountMenu } from "./account-menu"
 
@@ -71,12 +71,12 @@ export function OrganizationLayout({
         className="w-full md:w-60"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <TopBar
-          avatar={<AccountMenu />}
+        <AppTopBar
+          accountSlot={<AccountMenu />}
           searchPlaceholder={
             profile.data?.organizationName || "Tài khoản AgriContract"
           }
-          className="h-auto min-h-16 flex-wrap py-3"
+          className="rounded-lg border"
         />
         <main className="min-w-0">
           <h1 className="text-[22px]">{title}</h1>

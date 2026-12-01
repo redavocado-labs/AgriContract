@@ -3,13 +3,13 @@ import { Link } from "react-router-dom"
 import { cn } from "@/shared/lib/utils"
 import { buttonVariants } from "@/shared/ui/button"
 import { Footer } from "@/shared/ui/footer"
-import { PublicNav } from "./layouts/public-nav"
+import { PublicHeader } from "./layouts/public-header"
 
 function EscrowPage() {
   return (
     <div className="flex min-h-screen flex-col bg-page-bg text-text-primary">
       <title>Về ký quỹ — AgriContract</title>
-      <PublicNav />
+      <PublicHeader />
 
       {/* HERO */}
       <div className="border-b-[0.5px] border-border bg-surface">

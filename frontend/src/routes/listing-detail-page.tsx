@@ -16,7 +16,7 @@ import { Footer } from "@/shared/ui/footer"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { PublicNav } from "./layouts/public-nav"
+import { PublicHeader } from "./layouts/public-header"
 
 function OfferAction({ listing }: { listing: Listing }) {
   const { authenticated, roles, userId } = useAuthStore()
@@ -178,7 +178,7 @@ export function ListingDetailPage() {
   return (
     <div className="flex min-h-screen flex-col bg-page-bg text-text-primary">
       <title>Chi tiết nguồn hàng — AgriContract</title>
-      <PublicNav />
+      <PublicHeader />
       <main className="mx-auto w-full max-w-[1200px] flex-1 space-y-5 px-4 py-8 sm:px-8">
         <Link to="/listing" className="text-sm text-primary underline">Về sàn nguồn hàng</Link>
         {missing && (

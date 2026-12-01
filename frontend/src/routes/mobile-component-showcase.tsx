@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { AppTopBar, SiteHeader } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
 import { BottomSheet } from "@/shared/ui/bottom-sheet"
 import { BottomTabBar } from "@/shared/ui/bottom-tab-bar"
@@ -8,13 +9,11 @@ import { Button } from "@/shared/ui/button"
 import { DeltaComparisonBlock } from "@/shared/ui/delta-comparison-block"
 import { FilterBar } from "@/shared/ui/filter-bar"
 import { HorizontalBarList } from "@/shared/ui/horizontal-bar-list"
-import { MobileHeader } from "@/shared/ui/mobile-header"
 import { MobileStickyCta } from "@/shared/ui/mobile-sticky-cta"
-import { MobileTopBar } from "@/shared/ui/mobile-top-bar"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { NegotiationTermCard } from "@/shared/ui/negotiation-term-card"
 import { OTPInput } from "@/shared/ui/otp-input"
-import { PublicMobileNav } from "@/shared/ui/public-mobile-nav"
+import { PageHeader } from "@/shared/ui/page-header"
 import { RecordCard } from "@/shared/ui/record-card"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
@@ -34,7 +33,6 @@ function Frame({ label, note, children }: { label: string; note: string; childre
 
 function MobileComponentShowcase() {
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [navOpen, setNavOpen] = useState(false)
   const [otp, setOtp] = useState("427")
   const [sliderValue, setSliderValue] = useState(2)
   const [ctaExpanded, setCtaExpanded] = useState(false)
@@ -56,8 +54,8 @@ function MobileComponentShowcase() {
       </div>
 
       <div className="flex flex-wrap items-start gap-11">
-        <Frame label="1 · MobileTopBar + BottomTabBar" note="Sidebar 240px → top bar có ☰ + tab dưới đáy.">
-          <MobileTopBar title="Tổng quan" hasUnreadNotifications />
+        <Frame label="1 · AppTopBar + BottomTabBar" note="Sidebar 264px → AppTopBar có nút Menu + tab dưới đáy.">
+          <AppTopBar title="Tổng quan" hasUnreadNotifications onMenuClick={() => {}} onNotificationClick={() => {}} />
           <div className="flex flex-col gap-3 p-4">
             <div className="rounded-xl bg-surface-muted px-3.5 py-3">
               <div className="mb-1.5 text-[13px] text-text-secondary">Hợp đồng đang hoạt động</div>
@@ -223,20 +221,14 @@ function MobileComponentShowcase() {
           </div>
         </Frame>
 
-        <Frame label="11 · MobileHeader" note="Chuỗi breadcrumb 3 cấp không vừa 1 dòng — rút thành nút Quay lại + dải rút gọn.">
-          <MobileHeader
-            title="Cột mốc 2"
-            crumbs={[
-              { label: "Hợp đồng" },
-              { label: "…", collapsed: true },
-              { label: "Cột mốc 2" },
-            ]}
-          />
-          <div className="flex flex-col gap-2 p-4">
-            <div className="flex justify-between text-sm">
-              <span className="text-text-secondary">Trạng thái</span>
-              <span>Chờ xác nhận</span>
-            </div>
+        <Frame label="11 · PageHeader (390 px)" note="Nút chính rớt xuống full-width trên điện thoại.">
+          <div className="p-4">
+            <PageHeader
+              crumbs={[{ label: "Hợp đồng", to: "/contracts" }, { label: "Cột mốc 2" }]}
+              badges={[<StatusBadge key="1" variant="info">Đến lượt bạn</StatusBadge>]}
+              title="Cột mốc 2"
+              action={<Button size="lg">Ghi nhận cân</Button>}
+            />
           </div>
         </Frame>
 
@@ -294,28 +286,9 @@ function MobileComponentShowcase() {
           </div>
         </Frame>
 
-        <Frame label="16 · PublicMobileNav (bấm để mở thật)" note="Drawer app chỉ dành cho sidebar 240px — trang marketing cần ☰ riêng.">
-          <div className="flex h-14 items-center justify-between border-b-[0.5px] border-border bg-surface px-4">
-            <span className="text-[17px] font-medium text-primary">AgriContract</span>
-            <button
-              type="button"
-              onClick={() => setNavOpen(true)}
-              className="flex size-10 items-center justify-center rounded-[10px] border-[0.5px] border-border"
-            >
-              <span className="ms text-2xl">menu</span>
-            </button>
-          </div>
-          <div className="p-4 text-[13px] text-text-muted">Nội dung trang chủ...</div>
-          <PublicMobileNav
-            open={navOpen}
-            onOpenChange={setNavOpen}
-            links={[
-              { key: "market", label: "Sàn nguồn hàng" },
-              { key: "prices", label: "Bảng giá tham khảo" },
-              { key: "how", label: "Cách hoạt động" },
-              { key: "escrow", label: "Về ký quỹ" },
-            ]}
-          />
+        <Frame label="16 · SiteHeader (G3.6)" note="Header công khai thống nhất — bấm Menu để mở điều hướng di động.">
+          <SiteHeader />
+          <div className="p-4 text-caption text-text-muted">Nội dung trang chủ...</div>
         </Frame>
 
         <Frame label="18 · BulkActionBar" note="Bảng chọn hàng loạt → thẻ có checkbox; thanh hành động trượt lên từ đáy khi có mục chọn.">
