@@ -507,6 +507,33 @@ async function main() {
     registryEntryIds: [plotD], regionText: "Xã Quảng Hiệp, huyện Cư M'gar, Đắk Lắk",
   });
 
+  // Keep the catalogue busy enough for marketplace, operator and analytics screens.
+  const expansionListings = [];
+  const catalogueRows = [
+    ['seller1', 'Robusta sàng 14', 'Ea Tu', '94000.00', 'robusta-sang-16.jpg', plotA],
+    ['seller1', 'Robusta sàng 16 tuyển', 'Ea Tu', '97500.00', 'robusta-sang-16.jpg', plotA],
+    ['seller1', 'Robusta phơi giàn', 'Ea Tu', '93000.00', 'ca-phe-robusta-phoi.jpg', plotB],
+    ['seller1', 'Robusta quả chín', 'Ea Tu', '91500.00', 'ca-phe-robusta-tren-cay.jpg', plotB],
+    ['seller1', 'Robusta honey lot nhỏ', 'Ea Tu', '100500.00', 'robusta-hat-sau-phoi.jpg', plotA],
+    ['seller2', 'Robusta sàng 16 Cư Mgar', "Cư M'gar", '96500.00', 'robusta-sang-18.jpg', plotC],
+    ['seller2', 'Robusta tuyển hạt xanh', "Cư M'gar", '103000.00', 'arabica-ca-phe-nhan.jpg', plotC],
+    ['seller2', 'Robusta sân phơi mới', "Cư M'gar", '94500.00', 'san-phoi-hat-ca-phe.jpg', plotD],
+    ['seller2', 'Robusta vụ sớm', "Cư M'gar", '93500.00', 'robusta-chum-qua.jpg', plotD],
+  ];
+  for (const [seller, label, region, price, image, registryEntryId] of catalogueRows) {
+    const productId = await product(seller, {
+      name: 'Cà phê ' + label + ' – ' + region,
+      imageUrls: [IMAGES + '/' + image, IMAGES + '/robusta-cay-trong-vuon.jpg'],
+      cropYear: 2026, harvestSeason: '2026/27', certifications: [],
+    });
+    expansionListings.push(await listing(seller, {
+      productId, productName: 'Cà phê ' + label + ' – ' + region,
+      offeredQuantity: 5000, minOrderQuantity: 500,
+      askingUnitPrice: price, registryEntryIds: [registryEntryId],
+      regionText: region === 'Ea Tu' ? 'Xã Ea Tu, TP. Buôn Ma Thuột, Đắk Lắk' : "Xã Quảng Hiệp, huyện Cư M'gar, Đắk Lắk",
+    }));
+  }
+
   const soon = businessDaysFromToday(3);
   const later = businessDaysFromToday(15);
 
@@ -588,6 +615,19 @@ async function main() {
   await api(tokens.buyer1, 'POST', '/api/v1/contracts/' + queuedWithdrawn.contractId + '/withdraw');
   log('WITHDRAWN', queuedWithdrawn.contractId, '(additional history)');
 
+  const contractQueueTerms = [
+    ['96000.00', 12], ['97200.00', 14], ['98500.00', 16], ['100000.00', 18],
+    ['94500.00', 20], ['101500.00', 22], ['93000.00', 24], ['99000.00', 26], ['97500.00', 28],
+  ];
+  for (let i = 0; i < expansionListings.length; i++) {
+    const [price, days] = contractQueueTerms[i];
+    const queued = await offer(expansionListings[i], coffeeTerms({
+      price, band: ['90000.00', '106000.00'],
+      batches: [[500 + i * 100, businessDaysFromToday(days)]],
+    }));
+    log('OFFERED', queued.contractId, 'catalogue queue ' + (i + 1) + '/9');
+  }
+
   console.log('==> Plot under forest review (OPERATOR sees the extract and the field photos)');
   const risky = await plot('seller1', {
     householdLabel: 'Hộ Y Thắng Mlô – rẫy giáp rừng', latitude: 12.7403, longitude: 108.1203, areaHectares: 0.43,
@@ -595,6 +635,19 @@ async function main() {
   await plotFile('seller1', risky, 'cadastral-extract', resolve(DEMO, '2-lo-dat/trich-luc-ban-do-dia-chinh.pdf'), 'application/pdf');
   for (const photo of ['2-lo-dat/anh-thuc-dia-vuon-ca-phe.jpg', '2-lo-dat/anh-thuc-dia-ranh-gioi.jpg']) {
     await plotFile('seller1', risky, 'field-photos', fieldPhoto(photo, 12.7403, 108.1203), 'image/jpeg');
+  }
+  const reviewCoordinates = [
+    [12.721, 108.101], [12.728, 108.109], [12.735, 108.116], [12.744, 108.127],
+    [12.751, 108.134], [12.758, 108.141], [12.764, 108.119], [12.731, 108.137], [12.747, 108.106],
+  ];
+  for (let i = 0; i < reviewCoordinates.length; i++) {
+    const [latitude, longitude] = reviewCoordinates[i];
+    const reviewPlot = await plot('seller1', {
+      householdLabel: 'Hộ hồ sơ cần rà soát ' + String(i + 2).padStart(2, '0') + ' – giáp rừng',
+      latitude, longitude, areaHectares: 0.4 + i * 0.03,
+    });
+    await plotFile('seller1', reviewPlot, 'cadastral-extract',
+      resolve(DEMO, '2-lo-dat/trich-luc-ban-do-dia-chinh.pdf'), 'application/pdf');
   }
 
   await disputeScenario(listing18, soon);
