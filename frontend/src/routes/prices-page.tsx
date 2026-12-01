@@ -8,7 +8,7 @@ import { Footer } from "@/shared/ui/footer"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { PublicNav } from "./layouts/public-nav"
+import { PublicHeader } from "./layouts/public-header"
 
 const provinces = [
   { slug: "dak-lak", label: "Đắk Lắk" },
@@ -44,7 +44,7 @@ export function PricesPage() {
   return (
     <div className="flex min-h-screen flex-col bg-page-bg text-text-primary">
       <title>Bảng giá tham khảo — AgriContract</title>
-      <PublicNav />
+      <PublicHeader />
       <main className="mx-auto w-full max-w-[1000px] flex-1 space-y-5 px-4 py-8 sm:px-8">
         <header>
           <h1 className="text-2xl font-medium">Bảng giá tham khảo</h1>

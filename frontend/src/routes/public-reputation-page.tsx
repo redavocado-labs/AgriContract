@@ -12,7 +12,7 @@ import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Footer } from "@/shared/ui/footer"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { PublicNav } from "./layouts/public-nav"
+import { PublicHeader } from "./layouts/public-header"
 
 const lockStatus = {
   ACTIVE: "Đang khoá",
@@ -97,7 +97,7 @@ export function PublicReputationPage() {
   return (
     <div className="flex min-h-screen flex-col bg-page-bg text-text-primary">
       <title>Hồ sơ uy tín — AgriContract</title>
-      <PublicNav />
+      <PublicHeader />
       <main className="mx-auto w-full max-w-[900px] flex-1 space-y-5 px-4 py-8 sm:px-8">
         <Link to="/listing" className="text-sm text-primary underline">Về sàn nguồn hàng</Link>
         <h1 className="text-2xl font-medium">Hồ sơ uy tín</h1>

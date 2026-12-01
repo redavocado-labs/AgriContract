@@ -32,7 +32,9 @@ import { MoneyInput } from "@/shared/ui/money-input"
 import { MultiSelect } from "@/shared/ui/multi-select"
 import { NotificationItem } from "@/shared/ui/notification-item"
 import { OTPInput } from "@/shared/ui/otp-input"
-import { AppShell, PublicShell, TwoColumn } from "@/shared/layout"
+import { AppShell, AppTopBar, PublicShell, SiteHeader, TwoColumn } from "@/shared/layout"
+import { ActionRow } from "@/shared/ui/action-row"
+import { NextStep } from "@/shared/ui/next-step"
 import { Pagination } from "@/shared/ui/pagination"
 import { PartnerCard } from "@/shared/ui/partner-card"
 import { ProgressBar } from "@/shared/ui/progress-bar"
@@ -54,7 +56,6 @@ import { TextInput } from "@/shared/ui/text-input"
 import { Textarea } from "@/shared/ui/textarea"
 import { Toggle } from "@/shared/ui/toggle"
 import { Tooltip } from "@/shared/ui/tooltip"
-import { TopBar } from "@/shared/ui/top-bar"
 import { useToast } from "@/shared/ui/toast"
 import { VerifyChip } from "@/shared/ui/verify-chip"
 
@@ -503,8 +504,64 @@ function ComponentShowcase() {
         </div>
       </Section>
 
-      <Section title="TopBar">
-        <TopBar reputationScore={88} hasUnreadNotifications />
+      <Section title="AppTopBar & SiteHeader (G3.6)">
+        <div className="space-y-4">
+          <div className="overflow-hidden rounded-lg border border-border">
+            <AppTopBar
+              title="Hợp đồng"
+              reputationScore={92}
+              hasUnreadNotifications
+              onNotificationClick={() => {}}
+              onMenuClick={() => {}}
+            />
+          </div>
+          <div className="overflow-hidden rounded-lg border border-border">
+            <SiteHeader />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="NextStep & ActionRow (G3.2, G3.3)">
+        <div className="space-y-4">
+          <NextStep
+            tone="action"
+            heading="Đến lượt bạn cân hàng đợt 2"
+            detail="Hạn giao: 17:00 thứ Tư 02/12 (giờ VN)"
+            cta="Ghi nhận cân"
+            to="/contracts"
+          />
+          <NextStep
+            tone="warn"
+            heading="Đang xác minh biến động lô đất"
+            detail="Bổ sung ảnh thực địa để rút ngắn thời gian duyệt."
+            cta="Xem hồ sơ lô"
+            onAction={() => {}}
+          />
+          <div className="overflow-hidden rounded-lg border border-border divide-y divide-border-soft">
+            <ActionRow
+              lead={<span className="ms">scale</span>}
+              title="Đợt 2 · HĐ-2026-0142"
+              badge="Đến lượt bạn cân hàng"
+              tone="info"
+              meta="12.000 kg · Robusta Buôn Hồ"
+              due="còn 22 giờ"
+              dueTone="warn"
+              cta="Ghi nhận cân"
+              ctaVariant="default"
+              to="/contracts"
+              highlight
+            />
+            <ActionRow
+              lead={<span className="ms">description</span>}
+              title="HĐ-2026-0118 · HTX Ea Kar"
+              badge="Tiền đã khoá"
+              tone="locked"
+              meta="8.500 kg · 1.010.650.000 ₫"
+              cta="Xem hợp đồng"
+              to="/contracts"
+            />
+          </div>
+        </div>
       </Section>
 
       <Section title="AppShell + TwoColumn (G2 — 264 px menu + 1160 px main + 340 px aside)">
