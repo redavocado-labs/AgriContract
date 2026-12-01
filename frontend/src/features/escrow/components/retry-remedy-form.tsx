@@ -42,20 +42,21 @@ export function RetryRemedyForm({ initialId }: { initialId: string }) {
 
   return (
     <form
-      className="max-w-(--container-form) space-y-4 rounded-lg border border-border bg-surface p-5"
+      className="space-y-4 rounded-lg border border-border bg-surface p-5"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
       }}
     >
       <p className="text-meta text-text-secondary">
-        Nhập mã hợp đồng từ thông báo lỗi. Hệ thống chỉ gửi lại các lệnh tiền đã
-        thất bại của hợp đồng đang có hiệu lực.
+        Nhập mã hợp đồng từ email cảnh báo lỗi lệnh tiền. Hệ thống chỉ gửi lại
+        các lệnh tiền đã thất bại của hợp đồng đang có hiệu lực.
       </p>
       <TextInput
         id="remedy-contract-id"
         className="font-mono text-caption sm:text-meta"
         label="Mã hợp đồng"
+        placeholder="00000000-0000-0000-0000-000000000000"
         value={id}
         required
         disabled={status === "sending"}

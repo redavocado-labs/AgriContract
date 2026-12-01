@@ -4,7 +4,7 @@ import { useLocation } from "react-router-dom"
 import { AccountMenu, useOrganizationProfile } from "@/features/organization"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { AppShell, type ShellCrumb } from "@/shared/layout"
-import { buildAppNavItems, isConsoleRoute } from "./app-nav"
+import { buildAppNavItems } from "./app-nav"
 
 interface AppPageShellProps {
   title?: ReactNode
@@ -32,7 +32,6 @@ function AppPageShell({
       title={title}
       crumbs={crumbs}
       aside={aside}
-      consoleTheme={isConsoleRoute(pathname)}
     >
       {children}
     </AppShell>
