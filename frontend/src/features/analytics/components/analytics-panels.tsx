@@ -3,7 +3,7 @@ import { Banner } from "@/shared/ui/banner"
 import { DataTable } from "@/shared/ui/data-table"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { HorizontalBarList } from "@/shared/ui/horizontal-bar-list"
-import { MetricCard } from "@/shared/ui/metric-card"
+import { StatTile } from "@/shared/ui/stat-tile"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { TextInput } from "@/shared/ui/text-input"
 import { analyticsError, type TerminationReport } from "../api/analytics"
@@ -144,12 +144,12 @@ export function EscrowEffectivenessPanel() {
       >
         {metrics ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <MetricCard label="Số đợt đã kết thúc trong tháng" value={metrics.milestoneCount} />
-            <MetricCard label="Tổng tiền đã khoá" value={formatSignedVnd(metrics.totalLockedVolume)} />
-            <MetricCard label="Tổng tiền thực chi" value={formatSignedVnd(metrics.totalActualDisbursed)} />
-            <MetricCard label="Chênh lệch khoá − thực chi" value={formatSignedVnd(metrics.totalShortfallDelta)} />
-            <MetricCard label="Hiệu quả ký quỹ (thực chi ÷ đã khoá)" value={formatRate(metrics.escrowEfficiencyRate)} />
-            <MetricCard label="Chênh lệch do bất khả kháng" value={formatSignedVnd(metrics.forceMajeureImpact)} />
+            <StatTile label="Số đợt đã kết thúc trong tháng" value={metrics.milestoneCount} />
+            <StatTile label="Tổng tiền đã khoá" value={formatSignedVnd(metrics.totalLockedVolume)} />
+            <StatTile label="Tổng tiền thực chi" value={formatSignedVnd(metrics.totalActualDisbursed)} />
+            <StatTile label="Chênh lệch khoá − thực chi" value={formatSignedVnd(metrics.totalShortfallDelta)} />
+            <StatTile label="Hiệu quả ký quỹ (thực chi ÷ đã khoá)" value={formatRate(metrics.escrowEfficiencyRate)} />
+            <StatTile label="Chênh lệch do bất khả kháng" value={formatSignedVnd(metrics.forceMajeureImpact)} />
           </div>
         ) : null}
       </ReportState>
@@ -176,8 +176,8 @@ export function ForceMajeureTrendsPanel() {
         {report ? (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <MetricCard label="Số đợt được duyệt bất khả kháng" value={report.totalIncidents} />
-              <MetricCard
+              <StatTile label="Số đợt được duyệt bất khả kháng" value={report.totalIncidents} />
+              <StatTile
                 label="Tháng cao điểm"
                 value={report.peakMonths.map(monthLabel).join(", ") || "—"}
               />

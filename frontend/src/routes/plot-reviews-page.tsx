@@ -16,11 +16,11 @@ import {
   plotReviewStatusLabel,
   plotReviewStatusVariant,
 } from "@/features/plots/lib/presentation"
-import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { useMediaQuery } from "@/shared/hooks/use-media-query"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { EmptyState } from "@/shared/ui/empty-state"
+import { ErrorState } from "@/shared/ui/error-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { QueueListWithPanel } from "@/shared/ui/queue-list-with-panel"
 import { RecordCard } from "@/shared/ui/record-card"
@@ -40,25 +40,6 @@ const itemSubtitle = (item: PlotReviewItem) =>
     vietnamTime(item.openedAt).replace(" (giờ Việt Nam)", ""),
   ].filter(Boolean).join(" · ")
 
-function Failure({ error, retry }: { error: unknown; retry: () => void }) {
-  if (parseApiError(error).status === 403)
-    return (
-      <EmptyState
-        icon="lock"
-        title="Bạn không có quyền xem hàng chờ review lô"
-        description="Chỉ tài khoản Operator mới xử lý được hồ sơ lô đất."
-      />
-    )
-  return (
-    <EmptyState
-      variant="error"
-      title="Chưa tải được hồ sơ"
-      description={plotReviewError(error)}
-      actionLabel="Thử lại"
-      onAction={retry}
-    />
-  )
-}
 
 /** UC12 (D104): the Operator's queue of overlapping, duplicate and forest-risk plots, oldest first. */
 export function PlotReviewsPage() {
@@ -93,7 +74,14 @@ export function PlotReviewsPage() {
   ) : detail.isPending ? (
     <Skeleton className="h-96" />
   ) : detail.isError ? (
-    <Failure error={detail.error} retry={() => void detail.refetch()} />
+    <ErrorState
+      error={detail.error}
+      title="Chưa tải được hồ sơ"
+      description={plotReviewError(detail.error)}
+      forbiddenTitle="Bạn không có quyền xem hàng chờ review lô"
+      forbiddenDescription="Chỉ tài khoản Operator mới xử lý được hồ sơ lô đất."
+      onRetry={() => void detail.refetch()}
+    />
   ) : (
     <PlotReviewPanel key={detail.data.reviewId} review={detail.data} />
   )
@@ -124,7 +112,14 @@ export function PlotReviewsPage() {
           <Skeleton className="hidden h-96 lg:block" />
         </div>
       ) : queue.isError ? (
-        <Failure error={queue.error} retry={() => void queue.refetch()} />
+        <ErrorState
+          error={queue.error}
+          title="Chưa tải được hồ sơ"
+          description={plotReviewError(queue.error)}
+          forbiddenTitle="Bạn không có quyền xem hàng chờ review lô"
+          forbiddenDescription="Chỉ tài khoản Operator mới xử lý được hồ sơ lô đất."
+          onRetry={() => void queue.refetch()}
+        />
       ) : !items.length && !reviewId ? (
         <EmptyState
           icon="task_alt"
