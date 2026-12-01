@@ -5,7 +5,7 @@ import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { useToast } from "@/shared/ui/toast"
-import { VerticalStepper } from "@/shared/ui/vertical-stepper"
+import { Stepper } from "@/shared/ui/stepper"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { retryMilestoneFunding, type MilestoneDetail } from "../api/milestones"
 import { displayKg } from "../lib/milestone-consent"
@@ -192,7 +192,8 @@ export function InspectionPendingPanel({
         (breach.isLoading ? (
           <Skeleton className="h-40" />
         ) : (
-          <VerticalStepper
+          <Stepper
+            orientation="vertical"
             steps={steps}
             currentStep={reported ? 3 : 2}
             currentBadgeLabel="Đang xử lý"
