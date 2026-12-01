@@ -15,6 +15,30 @@ import { RequireOrganizationProfile } from "@/features/organization/components/o
 const OperationsPage = lazy(() =>
   import("@/routes/operations-page").then((module) => ({ default: module.OperationsPage }))
 )
+const OperatorKycPage = lazy(() =>
+  import("@/routes/operator-kyc-page").then((module) => ({ default: module.OperatorKycPage }))
+)
+const OperatorLevel2Page = lazy(() =>
+  import("@/routes/operator-level2-page").then((module) => ({ default: module.OperatorLevel2Page }))
+)
+const OperatorMilestoneFundingPage = lazy(() =>
+  import("@/routes/operator-milestone-funding-page").then((module) => ({ default: module.OperatorMilestoneFundingPage }))
+)
+const OperatorReputationPage = lazy(() =>
+  import("@/routes/operator-reputation-page").then((module) => ({ default: module.OperatorReputationPage }))
+)
+const ArbitratorForceMajeurePage = lazy(() =>
+  import("@/routes/arbitrator-force-majeure-page").then((module) => ({ default: module.ArbitratorForceMajeurePage }))
+)
+const ArbitratorReputationPage = lazy(() =>
+  import("@/routes/arbitrator-reputation-page").then((module) => ({ default: module.ArbitratorReputationPage }))
+)
+const AdminLevel2OrganisationsPage = lazy(() =>
+  import("@/routes/admin-level2-organisations-page").then((module) => ({ default: module.AdminLevel2OrganisationsPage }))
+)
+const InspectorReportPage = lazy(() =>
+  import("@/routes/inspector-report-page").then((module) => ({ default: module.InspectorReportPage }))
+)
 const RemedyRetryPage = lazy(() =>
   import("@/routes/remedy-retry-page").then((module) => ({ default: module.RemedyRetryPage }))
 )
@@ -122,16 +146,27 @@ function RouteContent() {
             </Route>
             <Route element={<RequireRole roles={["OPERATOR"]} />}>
               <Route path="/operations" element={<OperationsPage />} />
+              <Route path="/operations/kyc" element={<OperatorKycPage />} />
+              <Route path="/operations/level2" element={<OperatorLevel2Page />} />
+              <Route path="/operations/milestone-funding" element={<OperatorMilestoneFundingPage />} />
+              <Route path="/operations/reputation" element={<OperatorReputationPage />} />
               <Route path="/operations/remedy" element={<RemedyRetryPage />} />
               <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
               <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />
             </Route>
+            <Route element={<RequireRole roles={["INSPECTOR"]} />}>
+              <Route path="/inspections" element={<InspectorReportPage />} />
+              <Route path="/inspections/:contractId/:milestoneId" element={<InspectorReportPage />} />
+            </Route>
             <Route element={<RequireRole roles={["ADMIN"]} />}>
               <Route path="/admin/audit" element={<AdminAuditPage />} />
               <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
+              <Route path="/admin/level2-organisations" element={<AdminLevel2OrganisationsPage />} />
             </Route>
             <Route element={<RequireRole roles={["ARBITRATOR"]} />}>
               <Route path="/disputes" element={<DisputesPage />} />
+              <Route path="/disputes/force-majeure" element={<ArbitratorForceMajeurePage />} />
+              <Route path="/disputes/reputation-actions" element={<ArbitratorReputationPage />} />
               <Route
                 path="/disputes/:breachCaseId"
                 element={<DisputesPage />}
