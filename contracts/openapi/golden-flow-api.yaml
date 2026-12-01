@@ -4602,7 +4602,7 @@ components:
       required: [requestId, recipientUserId, recipientEmail, otpCode, expiresAt]
       description: >-
         contractId and signedContentHash are required for the contract purposes (SIGN_CONTRACT, CANCEL_ACTIVATION,
-        CONCEDE_DISPUTE, SETTLE_DISPUTE, CONFIRM_MUTUAL_TERMINATION, TERMINATE_FOR_BREACH, or purpose absent) and must be absent for VERIFY_EMAIL (#344).
+        CONCEDE_DISPUTE, SETTLE_DISPUTE, or purpose absent; the planned D137 purposes follow the same rule) and must be absent for VERIFY_EMAIL (#344).
       properties:
         requestId: {type: string}
         recipientUserId: {type: string}
@@ -4611,7 +4611,7 @@ components:
         otpCode: {type: string, pattern: '^[0-9]{6}$'}
         signedContentHash: {type: string, pattern: '^[a-f0-9]{64}$'}
         expiresAt: {type: string, format: date-time, description: UTC OTP expiry instant derived from the owner service system timestamp.}
-        purpose: {enum: [SIGN_CONTRACT, CANCEL_ACTIVATION, VERIFY_EMAIL, CONCEDE_DISPUTE, SETTLE_DISPUTE, CONFIRM_MUTUAL_TERMINATION, TERMINATE_FOR_BREACH], default: SIGN_CONTRACT, description: 'Which action the code confirms; selects the email template. Absent means SIGN_CONTRACT. VERIFY_EMAIL (#344) is sent by user-service to prove the register email. CONCEDE_DISPUTE and SETTLE_DISPUTE (D57) confirm ending a milestone dispute. CONFIRM_MUTUAL_TERMINATION and TERMINATE_FOR_BREACH are planned (D137).'}
+        purpose: {enum: [SIGN_CONTRACT, CANCEL_ACTIVATION, VERIFY_EMAIL, CONCEDE_DISPUTE, SETTLE_DISPUTE], default: SIGN_CONTRACT, description: 'Which action the code confirms; selects the email template. Absent means SIGN_CONTRACT. VERIFY_EMAIL (#344) is sent by user-service to prove the register email. CONCEDE_DISPUTE and SETTLE_DISPUTE (D57) confirm ending a milestone dispute.', x-planned-values: {values: [CONFIRM_MUTUAL_TERMINATION, TERMINATE_FOR_BREACH], decision: D137, note: 'Added to enum together with the notification templates (#841); notification-service freezes this enum against its templates.'}}
       if:
         required: [purpose]
         properties: {purpose: {const: VERIFY_EMAIL}}

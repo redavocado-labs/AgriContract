@@ -2839,7 +2839,7 @@ paths:
       x-implementation: planned
       x-owner: product-service
       x-auth: OPERATOR
-      summary: Layer 3 conclusion on an EUDR_CHANGE review, three separate labels
+      summary: Layer 3 conclusion on a FOREST_RISK review of a layer-2 DETECTED or INSUFFICIENT_DATA plot, three separate labels
       description: >-
         Product design §2.2.6. NOT_DEFORESTATION needs at least one imagery evidence item (historical satellite
         imagery or a geotagged field photo); documents alone are refused (400 IMAGERY_EVIDENCE_REQUIRED).
@@ -2858,7 +2858,7 @@ paths:
         "400": { description: "VALIDATION_ERROR or IMAGERY_EVIDENCE_REQUIRED" }
         "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
         "404": { description: "PLOT_REVIEW_NOT_FOUND" }
-        "409": { description: "Review is not an open EUDR_CHANGE review" }
+        "409": { description: "Review is not an open FOREST_RISK review of a plot whose layer 2 is DETECTED or INSUFFICIENT_DATA" }
   /internal/v1/eudr/contracts/{contractId}/plot-evidence:
     get:
       operationId: getContractPlotEudrEvidence
@@ -3382,7 +3382,7 @@ components:
         reportDueAt: { type: string, format: date-time }
         endedAt: { type: ['string', 'null'], format: date-time, description: "When the assignment ended; null while active." }
         status: { enum: [PENDING, SUBMITTED, CANCELLED, EXPIRED], description: "Derived, see listMyInspectionAssignments." }
-    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH, EUDR_CHANGE], description: "PROVINCE_MISMATCH added by D107: the coordinates touch no part of the declared province. EUDR_CHANGE (planned, D134): layer 2 DETECTED or INSUFFICIENT_DATA, concluded with concludePlotEudrReview." }
+    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH], description: "PROVINCE_MISMATCH added by D107: the coordinates touch no part of the declared province. FOREST_RISK also covers EUDR layer 3 (D134): a plot whose layer 2 is DETECTED or INSUFFICIENT_DATA opens or joins a FOREST_RISK review, concluded with concludePlotEudrReview." }
     PlotReviewSummary:
       type: object
       additionalProperties: false
@@ -3579,7 +3579,7 @@ components:
       required: [fileId, kind, contentType, status, uploadedAt]
       properties:
         fileId: { type: string, format: uuid }
-        kind: { enum: [CADASTRAL_EXTRACT, FIELD_PHOTO, LAND_USE_CERTIFICATE, LOCAL_AUTHORITY_LETTER], description: 'LAND_USE_CERTIFICATE and LOCAL_AUTHORITY_LETTER planned (D134).' }
+        kind: { enum: [CADASTRAL_EXTRACT, FIELD_PHOTO], x-planned-values: { values: [LAND_USE_CERTIFICATE, LOCAL_AUTHORITY_LETTER], decision: D134, note: 'Added to the enum with the layer-3 code (#844).' } }
         contentType: { enum: [image/jpeg, image/png, application/pdf] }
         status: { enum: [PROCESSING, READY, FAILED] }
         uploadedAt: { type: string, format: date-time }

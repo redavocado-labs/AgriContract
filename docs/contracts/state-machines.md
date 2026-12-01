@@ -212,7 +212,7 @@ Authority is checked at the moment of each action. An action taken while the aut
 ```text
 layer 1 LOW_RISK ------------------------------------------> PASS
 layer 1 other -> layer 2: NONE ----------------------------> PASS
-                          DETECTED ----> review EUDR_CHANGE -> NOT_DEFORESTATION (imagery) -> PASS
+                          DETECTED ----> review FOREST_RISK -> NOT_DEFORESTATION (imagery) -> PASS
                                                           \-> DEFORESTATION_CONFIRMED ------> NOT_PASS
                           INSUFFICIENT_DATA -> review -------> PASS | NOT_PASS | INCONCLUSIVE
 Evidence package: contract.signed -> FROZEN --contract.settled--> FINAL (| GENERATION_FAILED -> retry -> FINAL)
