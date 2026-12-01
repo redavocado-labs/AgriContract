@@ -724,7 +724,14 @@ Mọi termination phải phân biệt:
 - **Cùng transaction:** commit `WITHDRAWN`; giết mọi OTP challenge còn dùng được của hợp đồng (dọn — chặn chính vẫn là khoá dòng + kiểm trạng thái); ghi outbox `contract.withdrawn` (product-service release reservation), `contract.terminated` (`WITHDRAW_OFFER`, `requestedBy`, mọi field attribution/remedy/supersede `null` — publish ngay vì lock = 0 theo cấu trúc) và `notification.contract_terminated_requested` gửi **bên kia** (`remedyLegs: []`).
 - **Idempotency:** cùng `Idempotency-Key` → `204`, không ghi lại; key mới trên hợp đồng đã `WITHDRAWN` → `409`.
 - **Mức bằng chứng:** chỉ authenticated session + là bên của hợp đồng; không checkbox, không OTP (contract-document-consent §4).
-- **Known Limitation:** buyer có thể giữ hàng của listing bằng một offer treo rồi rút; seller tự gỡ được bằng cách rút offer đó. Chưa có hết hạn tự động hay giới hạn số offer đang mở của một buyer.
+- ~~Known Limitation: offer treo giữ hàng vô thời hạn~~ — **đóng bởi D139 (02/12/2026), xem "Offer tự hết hạn" ngay dưới.** Vẫn không giới hạn số offer đang mở của một buyer (RFQ D130 cho gửi nhiều offer; hết hạn tự động là chốt chặn).
+
+**Offer tự hết hạn (D139, 02/12/2026):**
+- Hợp đồng chưa đủ 2 chữ ký (`OFFERED`/`NEGOTIATING`) có `offerExpiresAt` = **5 ngày làm việc Việt Nam** (§1.1, cuối ngày làm việc thứ 5, giờ VN) tính từ lần **tạo hoặc sửa điều khoản gần nhất**. Mỗi lần `PATCH` terms (bên nào sửa cũng vậy) đặt lại hạn. Ký không đặt lại hạn.
+- Buyer chọn được hạn ngắn hơn lúc tạo offer: `offerValidityBusinessDays` 1–5 (mặc định 5); áp cho cả các lần đặt lại sau đó.
+- Job `ExpireOffersJob` (`@Scheduled`, như các job hạn khác) lấy hợp đồng quá `offerExpiresAt` và chạy **đúng đường `WITHDRAW_OFFER`** ở trên với `requestedBy = SYSTEM`: khoá dòng + kiểm trạng thái (đua với chữ ký thứ hai: bên nào khoá trước thắng; đã `SIGNED` thì job bỏ qua), `WITHDRAWN`, giết OTP, outbox `contract.withdrawn` (trả hàng giữ) + `contract.terminated` (`WITHDRAW_OFFER`, `requestedBy = SYSTEM`) + `notification.contract_terminated_requested` gửi **cả hai bên**. Không phạt, không uy tín.
+- `ContractResponse.offerExpiresAt` để FE hiện "Offer hết hạn lúc …"; `nextStep` nhắc khi còn ≤ 1 ngày làm việc.
+- Không thêm enum hay event mới: dùng lại `requestedBy = SYSTEM` đã có trong taxonomy (enum-ownership "Attribution roles").
 
 **Pro-rata (áp cho mọi nhánh có tác động milestone):** chỉ đụng milestone **chưa `SETTLED`**. Milestone đã xong giữ nguyên, không truy thu. Penalty (nếu có) tính trên `batchAmount` phần bị vi phạm — **là "phần nghĩa vụ bị vi phạm" theo LTM Điều 301** (§2.1b), không phải `totalAmount`.
 
@@ -1208,6 +1215,21 @@ Các mẫu nghiệp vụ dưới đây được literature/standard-contract xá
 - Pricing: cover in-band/out-of-band, self-accept, stale proposal/cutoff, fallback base, funding theo effective price, không true-up settlement; deposit luôn dựa nominal `totalContractValue` dù effective price tăng/giảm.
 - Compatibility: contract legacy signed vẫn read/operate; draft legacy/non-coffee không được ký thành Phase 2 mới. OpenAPI 3.1 và JSON Schema 2020-12 phải validate coffee-only examples.
 
+
+## 8e. Bảng kê thu mua nông sản không có hoá đơn — mẫu 02/TNDN (mới 02/12/2026, D139)
+
+**Vì sao:** seller hộ kinh doanh/cá nhân (`HOUSEHOLD`, D132) thường không xuất được hoá đơn. Doanh nghiệp mua nông sản trực tiếp của người sản xuất muốn tính vào chi phí được trừ thì phải lập **bảng kê thu mua theo mẫu 02/TNDN** (Thông tư 20/2026/TT-BTC, thay mẫu 01/TNDN của Thông tư 78/2014; căn cứ điểm b khoản 1 Điều 9 Nghị định 320/2025/NĐ-CP), có chứng từ thanh toán, và mỗi lần thanh toán từ 5 triệu đồng phải không dùng tiền mặt. Tiền trên AgriContract đi qua escrow/ngân hàng nên điều kiện không dùng tiền mặt có sẵn bằng chứng (sao kê, §5b bank). **Kiểm văn bản gốc Thông tư 20/2026 (ngày hiệu lực, đúng cột) trước khi code** — nguồn hiện tại là bài hướng dẫn của MISA/VnEconomy.
+
+**Ai xuất:** thành viên tổ chức buyer (quyền `TRADE` trở lên), theo khoảng thời gian (tối đa 1 năm). AgriContract **chỉ dựng sẵn bảng kê**, không ký thay: người lập và người đại diện theo pháp luật/người được ủy quyền của doanh nghiệp tự ký trên bản in.
+
+**Dữ liệu (contract-service sở hữu bảng kê):**
+- Chỉ các đợt giao `SETTLED` của hợp đồng mà **seller là tổ chức `HOUSEHOLD`**. Một dòng = một đợt tất toán.
+- Header: tên doanh nghiệp, MST, địa chỉ trụ sở, SĐT (hồ sơ tổ chức buyer); "Địa chỉ nơi tổ chức thu mua" = nơi giao hàng của hợp đồng (`deliveryTerms`); ngày lập.
+- Dòng: ngày mua (= ngày tất toán đợt, giờ VN), tên người bán (chủ hộ — người đại diện của tổ chức seller), địa chỉ, **số căn cước**, SĐT (nếu có), tên hàng (tên sản phẩm + loại cà phê), số lượng (kg tính tiền), đơn giá (VND/kg hiệu lực của đợt), thành tiền (tiền seller thực nhận của đợt); cột ghi chú = mã hợp đồng + mã đợt + mã giao dịch ngân hàng.
+- Cuối: tổng giá trị bằng số và bằng chữ; chỗ ký người lập + đại diện theo pháp luật/người được ủy quyền.
+- Tên, địa chỉ, số căn cước của chủ hộ lấy từ user-service qua API nội bộ lúc xuất (không lưu thêm bản sao ở contract-service). Căn cứ chia sẻ cho buyer: nghĩa vụ thuế của buyer với giao dịch chính chủ hộ đã ký; mỗi lần xuất ghi log (ai, tổ chức, khoảng thời gian).
+
+**Định dạng:** **PDF** theo bố cục mẫu để in, ký, lưu hồ sơ; **XLSX** cùng dữ liệu để kế toán nhập sổ. Danh sách khác của hệ thống (hợp đồng, sao kê, nhật ký bằng chứng) dùng **CSV UTF-8 có BOM** để Excel mở đúng tiếng Việt.
 
 ## 9. Status — Milestone Escrow Design
 
