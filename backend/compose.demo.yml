@@ -12,3 +12,43 @@ services:
     environment:
       # D122: lets the demo make a buyer run out of money (scripts/demo/README.md, "Buyer out of money").
       BANK_DEMO_CONTROLS_ENABLED: "true"
+  # Every MySQL: "mysqladmin ping -h localhost" uses the socket and already answers while the image runs its
+  # temporary init server (no TCP) on the first start; services and migrators that connect right then get
+  # ECONNREFUSED when that server restarts (seen on pricing-migrate, analytics-migrate, audit-service,
+  # reputation-service). Ping over TCP so "healthy" means the real server is up.
+  user-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  product-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  contract-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  escrow-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  notification-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  inspection-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  reputation-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  bank-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  audit-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  analytics-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  file-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
+  pricing-db:
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--protocol=TCP" ]
