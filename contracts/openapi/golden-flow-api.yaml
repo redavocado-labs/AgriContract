@@ -1710,7 +1710,7 @@ paths:
             Read-only ledger statement of the caller (D121). Rows are the caller's own ledger entries (direction LOCKED
             or IN) plus DEPOSIT_FORFEITURE, CONTRACTUAL_PENALTY and DAMAGES_COMPENSATION entries of the caller's
             contracts paid to the other party (direction OUT). from/to span at most 366 days. CSV columns:
-            created_at,contract_id,milestone_id,entry_type,fund_type,direction,amount,remedy_decision_id. PDF carries the
+            created_at,contract_id,milestone_id,entry_type,fund_type,direction,amount,remedy_decision_id (UTF-8 with BOM). PDF carries the
             same rows with Vietnamese labels and IN/OUT totals.
           headers:
             Content-Disposition: {schema: {type: string}}
@@ -1926,7 +1926,7 @@ paths:
       operationId: exportMyContracts
       x-implementation: planned
       x-roles: [BUYER, SELLER]
-      description: CSV of the caller's contracts with the same filters as listContracts.
+      description: CSV (UTF-8 with BOM so Excel shows Vietnamese correctly) of the caller's contracts with the same filters as listContracts.
       parameters:
       - name: role
         in: query
@@ -2326,7 +2326,7 @@ paths:
       operationId: exportAuditRecords
       x-implementation: planned
       x-roles: [ADMIN]
-      description: CSV of listAuditRecordsForAdmin with the same filters; appends one AUDIT_VIEWED record.
+      description: CSV (UTF-8 with BOM) of listAuditRecordsForAdmin with the same filters; appends one AUDIT_VIEWED record.
       parameters:
       - name: contractId
         in: query
@@ -3001,6 +3001,59 @@ paths:
                     text: {type: string}
                     templateHash: {type: string, pattern: '^[0-9a-f]{64}$'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/contracts/purchase-listings:
+    x-service-owner: contract-service
+    get:
+      operationId: exportPurchaseListing
+      x-implementation: planned
+      x-roles: [BUYER]
+      description: >-
+        D139, milestone-escrow §8e. Purchase listing without invoices, form 02/TNDN (Thông tư 20/2026/TT-BTC): one row per
+        SETTLED milestone of the caller organization's contracts whose seller organization is HOUSEHOLD. PDF follows the
+        form layout with blank signature lines (AgriContract never signs it); XLSX carries the same rows for bookkeeping.
+        Needs TRADE; at most 366 days; every export is logged.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+        - {name: format, in: query, required: true, schema: {enum: [PDF, XLSX]}}
+      responses:
+        '200':
+          description: The listing.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/pdf: {schema: {type: string, format: binary}}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /internal/v1/organizations/{organizationId}/representative-identity:
+    x-service-owner: user-service
+    get:
+      x-internal: true
+      x-implementation: planned
+      operationId: getRepresentativeIdentityInternal
+      security: [{serviceAuth: []}]
+      description: >-
+        D139. Name, address, ID number and phone of a HOUSEHOLD organization's representative, for contract-service's
+        purchase listing only. Not cached by the caller; 409 for a non-HOUSEHOLD organization.
+      parameters: [{name: organizationId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200':
+          description: Identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [fullName, address, idNumber]
+                properties:
+                  fullName: {type: string}
+                  address: {type: string}
+                  idNumber: {type: string}
+                  phone: {type: [string, 'null']}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -3215,6 +3268,7 @@ components:
           description: Opaque token returned by ListingResponse; Phase 2 backs it with canonical UTC Listing.updatedAt. A mismatch returns 409 LISTING_VERSION_MISMATCH and no contract is created or reserved.
         terms: {$ref: '#/components/schemas/ContractTermsInput'}
         rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D130. The RFQ the buyer is answering; must belong to the caller''s organization. Stored and echoed in contract.created only; contract-service never calls rfq-service.'}
+        offerValidityBusinessDays: {type: integer, minimum: 1, maximum: 5, default: 5, x-implementation: planned, description: 'D139. Vietnam business days the offer stays open after its creation or last terms change; then it is withdrawn automatically (requestedBy SYSTEM).'}
         conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D131. The conversation the offer was sent from; null for an offer sent straight from the marketplace (conversation-service then opens a DIRECT_OFFER conversation).'}
     ContractTermsBase:
       type: object
@@ -3467,6 +3521,7 @@ components:
         sellerId: {type: string, format: uuid}
         buyerOrganizationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D132. Contract party; null only on pre-organization rows.'}
         sellerOrganizationId: {type: [string, 'null'], format: uuid, x-implementation: planned}
+        offerExpiresAt: {type: [string, 'null'], format: date-time, x-implementation: planned, description: 'D139. While OFFERED or NEGOTIATING: when the offer is withdrawn automatically; reset by every terms change. Null otherwise.'}
         rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned}
         conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: Opens the chat for this contract.}
         status: {enum: [OFFERED, NEGOTIATING, SIGNED, ACTIVE, REPLACEMENT_PENDING, SUPERSEDE_REFUND_PENDING, ACTIVATION_REFUND_PENDING, SETTLED, TERMINATED, WITHDRAWN, SUPERSEDED, ACTIVATION_FAILED]}
