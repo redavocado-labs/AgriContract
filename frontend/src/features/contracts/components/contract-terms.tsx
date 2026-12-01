@@ -90,6 +90,7 @@ const labels: Record<string, string> = {
 
 const values: Record<string, string> = {
   COFFEE: "Cà phê",
+  COFFEE_SALE: "Mua bán cà phê",
   VND: "VND",
   KG: "kg",
   ARABICA: "Arabica",
@@ -478,17 +479,17 @@ export function ContractTerms({ contract }: { contract: Contract }) {
 
       {/* 4. ESCROW, PENALTIES & DEADLINES (2-COL) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <h2 className="text-h3 font-bold text-text-primary">
             Ký quỹ &amp; chế tài
           </h2>
-          <KeyValueList items={escrowAndPenaltyItems} />
+          <KeyValueList className="flex-1" items={escrowAndPenaltyItems} />
         </div>
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <h2 className="text-h3 font-bold text-text-primary">
             Thời hạn &amp; điều chỉnh giá
           </h2>
-          <KeyValueList items={timelineAndRuleItems} />
+          <KeyValueList className="flex-1" items={timelineAndRuleItems} />
         </div>
       </div>
 
@@ -498,21 +499,21 @@ export function ContractTerms({ contract }: { contract: Contract }) {
       legalItems.length > 0 ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {deliveryItems.length > 0 ? (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <h2 className="text-h3 font-bold text-text-primary">Giao nhận</h2>
-              <KeyValueList layout="stacked" items={deliveryItems} />
+              <KeyValueList className="flex-1" layout="stacked" items={deliveryItems} />
             </div>
           ) : null}
           {inspectionItems.length > 0 ? (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <h2 className="text-h3 font-bold text-text-primary">Kiểm định</h2>
-              <KeyValueList layout="stacked" items={inspectionItems} />
+              <KeyValueList className="flex-1" layout="stacked" items={inspectionItems} />
             </div>
           ) : null}
           {legalItems.length > 0 ? (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <h2 className="text-h3 font-bold text-text-primary">Pháp lý</h2>
-              <KeyValueList layout="stacked" items={legalItems} />
+              <KeyValueList className="flex-1" layout="stacked" items={legalItems} />
             </div>
           ) : null}
         </div>
