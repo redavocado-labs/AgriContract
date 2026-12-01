@@ -34,8 +34,8 @@ describe("G3.7 listings and plots domain components", () => {
     )
 
     expect(screen.getByText("Đạt sàng lọc rừng")).toBeTruthy()
-    expect(screen.getByText("Uy tín 92/100")).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Xem chi tiết" })).toBeTruthy()
+    expect(screen.getByText("Điểm uy tín 92/100")).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Xem chi tiết Robusta sàng 18" })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Lưu tin" }))
     expect(onSave).toHaveBeenCalledTimes(1)
   })

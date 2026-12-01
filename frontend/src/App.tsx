@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react"
-import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom"
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { RenderErrorBoundary } from "@/shared/ui/render-error-boundary"
 
 import { AuthPage } from "@/routes/auth-page"
@@ -134,7 +134,8 @@ function RouteContent() {
             </Route>
           </Route>
           <Route path="/" element={<HomePage />} />
-          <Route path="/listing" element={<MarketplacePage />} />
+          <Route path="/listings" element={<MarketplacePage />} />
+          <Route path="/listing" element={<Navigate to="/listings" replace />} />
           <Route path="/listings/:id" element={<ListingDetailPage />} />
           <Route path="/prices" element={<PricesPage />} />
           <Route

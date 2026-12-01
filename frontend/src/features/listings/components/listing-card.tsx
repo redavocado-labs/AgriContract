@@ -20,14 +20,19 @@ const eudrMeta: Record<
 interface ListingCardProps {
   id: string
   title: string
-  sellerName: string
-  region: string
+  sellerName?: string
+  region?: string | null
   quantityAvailableKg: number
   minOrderKg?: number | null
   unitPriceVnd: string | number
+  unitLabel?: string
+  statusLabel?: string
   imageUrl?: string | null
   eudrStatus?: EudrScreeningStatus | null
   reputationScore?: number | null
+  reputationLocked?: boolean
+  reputationUnknown?: boolean
+  sellerReputationHref?: string
   to?: string
   saved?: boolean
   onToggleSave?: () => void
@@ -46,9 +51,14 @@ function ListingCard({
   quantityAvailableKg,
   minOrderKg,
   unitPriceVnd,
+  unitLabel = "/ kg tham khảo",
+  statusLabel,
   imageUrl,
   eudrStatus,
   reputationScore,
+  reputationLocked = false,
+  reputationUnknown = false,
+  sellerReputationHref,
   to,
   saved = false,
   onToggleSave,
@@ -60,6 +70,7 @@ function ListingCard({
     minOrderKg != null
       ? `Còn ${formatKg(quantityAvailableKg)} · Tối thiểu ${formatKg(minOrderKg)}`
       : `Còn ${formatKg(quantityAvailableKg)}`
+  const subtitleParts = [sellerName, region].filter(Boolean)
 
   return (
     <article
@@ -92,22 +103,41 @@ function ListingCard({
             {title}
           </Link>
         </h3>
-        <div className="text-meta text-text-secondary">
-          {`${sellerName} · ${region}`}
-        </div>
+        {subtitleParts.length > 0 ? (
+          <div className="text-meta text-text-secondary">
+            {subtitleParts.join(" · ")}
+          </div>
+        ) : null}
         <div className="text-caption text-text-muted tabular-nums">
           {qtyText}
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-1">
+          {statusLabel ? (
+            <StatusBadge variant="neutral">{statusLabel}</StatusBadge>
+          ) : null}
           {eudr ? (
             <StatusBadge variant={eudr.variant}>{eudr.label}</StatusBadge>
           ) : null}
           {typeof reputationScore === "number" ? (
-            <StatusBadge variant="neutral">
-              {`Uy tín ${reputationScore}/100`}
+            <StatusBadge variant={reputationLocked ? "danger" : "neutral"}>
+              {reputationLocked
+                ? `Điểm uy tín ${reputationScore}/100 · Đang bị khoá giao dịch`
+                : `Điểm uy tín ${reputationScore}/100`}
             </StatusBadge>
+          ) : reputationUnknown ? (
+            <StatusBadge variant="neutral">Chưa có điểm uy tín</StatusBadge>
           ) : null}
         </div>
+        {sellerReputationHref ? (
+          <div className="pt-1">
+            <Link
+              to={sellerReputationHref}
+              className="text-caption font-semibold text-primary hover:underline"
+            >
+              Xem uy tín bên bán
+            </Link>
+          </div>
+        ) : null}
       </div>
 
       {/* Price + actions */}
@@ -117,13 +147,14 @@ function ListingCard({
             <MoneyDisplay amount={unitPriceVnd} sign="neutral" />
           </div>
           <span className="text-caption text-text-muted whitespace-nowrap">
-            / kg tham khảo
+            {unitLabel}
           </span>
         </div>
 
         <div className="flex flex-col gap-2">
           <Link
             to={detailHref}
+            aria-label={`Xem chi tiết ${title}`}
             className={buttonVariants({
               variant: "default",
               size: "default",
