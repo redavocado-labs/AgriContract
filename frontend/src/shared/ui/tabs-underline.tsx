@@ -21,8 +21,8 @@ function TabsUnderline({ tabs, value, onChange, scrollable, className, ...props 
       data-slot="tabs-underline"
       role="tablist"
       className={cn(
-        "flex gap-6 border-b-[0.5px] border-border",
-        scrollable && "overflow-x-auto",
+        "flex gap-6 border-b border-border",
+        scrollable && "no-scrollbar overflow-x-auto overflow-y-hidden",
         className
       )}
       {...props}
@@ -38,7 +38,7 @@ function TabsUnderline({ tabs, value, onChange, scrollable, className, ...props 
             aria-selected={isActive}
             onClick={() => onChange?.(tab.key)}
             className={cn(
-              "-mb-px border-b-2 pb-2.5 text-sm",
+              "border-b-2 pb-2.5 text-sm",
               scrollable && "shrink-0 whitespace-nowrap",
               isActive
                 ? "border-primary font-medium text-primary"
