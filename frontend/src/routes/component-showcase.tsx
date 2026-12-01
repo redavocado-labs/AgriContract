@@ -15,7 +15,9 @@ import {
   TwoColumn,
 } from "@/shared/layout"
 import { ActionRow } from "@/shared/ui/action-row"
+import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
+import { BottomSheet } from "@/shared/ui/bottom-sheet"
 import { BrandLogo } from "@/shared/ui/brand-logo"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -23,9 +25,11 @@ import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { DangerConfirmDialog } from "@/shared/ui/danger-confirm-dialog"
 import { DataTable } from "@/shared/ui/data-table"
 import { Deadline } from "@/shared/ui/deadline"
+import { Drawer } from "@/shared/ui/drawer"
 import { DropdownMenu } from "@/shared/ui/dropdown-menu"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
+import { FilterBar, type FilterChip } from "@/shared/ui/filter-bar"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { Modal } from "@/shared/ui/modal"
 import { MoneyDisplay } from "@/shared/ui/money-display"
@@ -56,6 +60,13 @@ export function ComponentShowcase() {
   const [segment, setSegment] = useState("2")
   const [modalOpen, setModalOpen] = useState(false)
   const [dangerOpen, setDangerOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [filterSearch, setFilterSearch] = useState("")
+  const [filterChips, setFilterChips] = useState<FilterChip[]>([
+    { key: "province", label: "Tỉnh: Đắk Lắk", removable: true },
+    { key: "eudr", label: "Đạt sàng lọc rừng", removable: true },
+  ])
   const [otp, setOtp] = useState("482")
   const [page, setPage] = useState(1)
 
@@ -386,13 +397,59 @@ export function ComponentShowcase() {
           <ErrorState error={new Error("offline")} title="Không tải được dữ liệu" onRetry={() => {}} />
         </div>
 
+        <div className="space-y-4 rounded-lg border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <Avatar name="HTX Ea Kar" size={28} />
+            <Avatar name="Công ty Xuất khẩu Sài Gòn" size={36} />
+            <Avatar name="Ban Vận hành AgriContract" size={44} />
+          </div>
+          <FilterBar
+            searchPlaceholder="Tìm theo mã hợp đồng, tên đối tác hoặc lô đất..."
+            searchValue={filterSearch}
+            onSearchChange={setFilterSearch}
+            activeFilterCount={filterChips.length}
+            onFilterClick={() => setSheetOpen(true)}
+            chips={filterChips}
+            onChipRemove={(key) =>
+              setFilterChips((prev) => prev.filter((chip) => chip.key !== key))
+            }
+            resultsSummary="Hiển thị 12 / 12 bản ghi mẫu"
+          />
+        </div>
+
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => setModalOpen(true)}>Mở Modal</Button>
+          <Button variant="outline" onClick={() => setDrawerOpen(true)}>Mở Drawer</Button>
+          <Button variant="outline" onClick={() => setSheetOpen(true)}>Mở BottomSheet</Button>
           <Button variant="destructive" onClick={() => setDangerOpen(true)}>Mở DangerConfirmDialog</Button>
         </div>
         <Modal open={modalOpen} onOpenChange={setModalOpen} title="Xác nhận">
           <p className="text-meta text-text-secondary">Nội dung hộp thoại.</p>
         </Modal>
+        <Drawer
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          title="Chi tiết vùng trồng"
+          footer={
+            <Button variant="outline" onClick={() => setDrawerOpen(false)}>
+              <span>Đóng</span>
+            </Button>
+          }
+        >
+          <p>Drawer trượt từ cạnh phải để xem chi tiết mà không rời trang danh sách.</p>
+        </Drawer>
+        <BottomSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          title="Bộ lọc nhanh"
+          description="BottomSheet neo đáy màn hình, dùng cho bộ lọc và xác nhận trên di động."
+        >
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setSheetOpen(false)}>
+              <span>Áp dụng</span>
+            </Button>
+          </div>
+        </BottomSheet>
         <DangerConfirmDialog
           open={dangerOpen}
           onOpenChange={setDangerOpen}

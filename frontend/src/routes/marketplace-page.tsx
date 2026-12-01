@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useSearchParams } from "react-router-dom"
 
@@ -7,10 +8,14 @@ import { listingPriceUnit, listingStatusLabel } from "@/features/listings/presen
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { PublicShell } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
+import { BottomSheet } from "@/shared/ui/bottom-sheet"
+import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
+import { FilterBar, type FilterChip } from "@/shared/ui/filter-bar"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
+import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { PublicHeader } from "./layouts/public-header"
 
@@ -21,6 +26,8 @@ export function MarketplacePage() {
     state.authenticated ? state.userId : undefined
   )
   const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState("")
+  const [filterOpen, setFilterOpen] = useState(false)
   const requestedPage = Number(params.get("page") ?? "1")
   const page =
     Number.isInteger(requestedPage) &&
@@ -51,6 +58,19 @@ export function MarketplacePage() {
     setParams(next)
   }
 
+  const normalizedSearch = search.trim().toLowerCase()
+  const visibleListings = (query.data?.content ?? []).filter((item) => {
+    if (!normalizedSearch) return true
+    return (
+      (item.productName ?? "").toLowerCase().includes(normalizedSearch) ||
+      (item.regionText ?? "").toLowerCase().includes(normalizedSearch)
+    )
+  })
+
+  const chips: FilterChip[] = score
+    ? [{ key: "score", label: `Điểm uy tín ≥ ${score}`, removable: true }]
+    : []
+
   return (
     <PublicShell header={<PublicHeader />}>
       <title>Sàn nguồn hàng — AgriContract</title>
@@ -60,29 +80,7 @@ export function MarketplacePage() {
         subtitle="Tìm nguồn cà phê mở bán theo hợp đồng có ký quỹ bảo chứng."
       />
 
-      {viewerId ? (
-        <div className="space-y-2 rounded-lg border border-border bg-surface p-5">
-          <label className="flex flex-wrap items-center gap-3 text-body-sm font-semibold text-text-primary">
-            <span>Điểm uy tín tối thiểu</span>
-            <select
-              className="h-11 rounded-md border border-border-strong bg-surface px-3 text-body text-text-primary"
-              value={score}
-              onChange={(event) => setFilter(1, event.target.value)}
-              aria-describedby="marketplace-score-help"
-            >
-              <option value="">Tất cả</option>
-              {SCORE_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p id="marketplace-score-help" className="text-caption text-text-muted">
-            Bộ lọc áp dụng trên từng trang. Nguồn hàng chưa có điểm uy tín vẫn xuất hiện.
-          </p>
-        </div>
-      ) : (
+      {!viewerId ? (
         <Banner>
           <span>
             <Link className="font-semibold underline" to="/login">
@@ -91,7 +89,59 @@ export function MarketplacePage() {
             để xem uy tín bên bán và gửi đề nghị hợp đồng.
           </span>
         </Banner>
-      )}
+      ) : null}
+
+      <FilterBar
+        searchPlaceholder="Tìm theo tên nguồn hàng hoặc vùng trồng..."
+        searchValue={search}
+        onSearchChange={setSearch}
+        activeFilterCount={score ? 1 : 0}
+        onFilterClick={viewerId ? () => setFilterOpen(true) : undefined}
+        chips={chips}
+        onChipRemove={(key) => {
+          if (key === "score") setFilter(1, "")
+        }}
+        resultsSummary={
+          query.data
+            ? `Hiển thị ${visibleListings.length} / ${query.data.content.length} nguồn hàng trên trang này`
+            : undefined
+        }
+      />
+
+      {viewerId ? (
+        <BottomSheet
+          open={filterOpen}
+          onOpenChange={setFilterOpen}
+          title="Lọc nguồn hàng"
+          description="Bộ lọc áp dụng trên từng trang. Nguồn hàng chưa có điểm uy tín vẫn xuất hiện."
+        >
+          <div className="space-y-4">
+            <SelectDropdown
+              id="marketplace-score"
+              label="Điểm uy tín tối thiểu"
+              value={score || "ALL"}
+              options={[
+                { value: "ALL", label: "Tất cả" },
+                ...SCORE_OPTIONS.map((value) => ({
+                  value,
+                  label: `Từ ${value} điểm trở lên`,
+                })),
+              ]}
+              onChange={(value) => setFilter(1, value === "ALL" ? "" : (value ?? ""))}
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              {score ? (
+                <Button variant="outline" onClick={() => setFilter(1, "")}>
+                  <span>Xoá lọc</span>
+                </Button>
+              ) : null}
+              <Button onClick={() => setFilterOpen(false)}>
+                <span>Áp dụng</span>
+              </Button>
+            </div>
+          </div>
+        </BottomSheet>
+      ) : null}
 
       {query.isPending ? (
         <div role="status" aria-label="Đang tải nguồn hàng" className="space-y-4">
@@ -122,9 +172,9 @@ export function MarketplacePage() {
             </Banner>
           ) : null}
 
-          {query.data.content.length > 0 ? (
+          {visibleListings.length > 0 ? (
             <div className="space-y-4">
-              {query.data.content.map((listing) => {
+              {visibleListings.map((listing) => {
                 const rep = viewerId ? listing.sellerReputation : null
                 return (
                   <ListingCard

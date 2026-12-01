@@ -2,6 +2,7 @@ import type { ComponentProps } from "react"
 import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
+import { Avatar } from "@/shared/ui/avatar"
 
 interface SidebarItem {
   key?: string
@@ -42,14 +43,17 @@ function AppSidebar({
       {...props}
     >
       {organizationName && (
-        <p
-          className={cn(
-            "break-words px-4 pb-3 text-meta font-semibold",
-            consoleTheme ? "text-primary-foreground/80" : "text-text-secondary"
-          )}
-        >
-          {organizationName}
-        </p>
+        <div className="flex items-center gap-2.5 px-4 pb-3">
+          <Avatar name={organizationName} size={32} />
+          <p
+            className={cn(
+              "min-w-0 break-words text-meta font-semibold",
+              consoleTheme ? "text-primary-foreground/80" : "text-text-secondary"
+            )}
+          >
+            {organizationName}
+          </p>
+        </div>
       )}
       {items.map((item) => {
         const showSectionHeader =
