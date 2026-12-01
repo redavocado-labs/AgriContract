@@ -4,7 +4,7 @@ Only the owning service defines and persists a business enum. Consumers use the 
 
 | Enum / value family | Owner | Canonical values / source |
 |---|---|---|
-| Application roles | user-service / Keycloak | `BUYER`, `SELLER`, `ADMIN`, `INSPECTOR`, `OPERATOR`; user design §2, governance §5 |
+| Application roles | user-service / Keycloak | `BUYER`, `SELLER`, `ADMIN`, `INSPECTOR`, `OPERATOR`, `ARBITRATOR`; user design §2, governance §5. A BUYER/SELLER account's role equals its organization's trading role (D132) |
 | KYC state | user-service | `PENDING`, `VERIFIED`, `REJECTED`; user design §2 |
 | Contract state | contract-service | `OFFERED`, `NEGOTIATING`, `SIGNED`, `ACTIVE`, `REPLACEMENT_PENDING`, `SUPERSEDE_REFUND_PENDING`, `ACTIVATION_REFUND_PENDING`, `SETTLED`, `TERMINATED`, `WITHDRAWN`, `SUPERSEDED`, `ACTIVATION_FAILED`; milestone design §3.1/§6.6 |
 | Termination taxonomy | contract-service | `WITHDRAW_OFFER`, `MUTUAL_TERMINATION`, `MUTUAL_REPLACEMENT`, `TERMINATION_FOR_BREACH`, `TERMINATION_FOR_FORCE_MAJEURE`, `ACTIVATION_FAILURE`; milestone design §6.1 |
@@ -18,6 +18,11 @@ Only the owning service defines and persists a business enum. Consumers use the 
 | Listing reservation state | product-service | `RESERVED`, `SIGNED_RELEASABLE`, `COMMITTED`, `RELEASED`; product §8b.2 |
 | Coffee type | product/contract declaration, inspection measurement | `ARABICA`, `ROBUSTA`; exact mismatch may reject |
 | Delivery allocation | contract-service | Responsibility `SELLER_DELIVERS|BUYER_COLLECTS`; risk/title transfer and cost-bearer values from `DeliveryTerms` OpenAPI |
+| Organization | user-service | type `ENTERPRISE`, `HOUSEHOLD`; trading role `BUYER`, `SELLER` (one per organization); status `PENDING_REVIEW`, `VERIFIED`, `REJECTED`, `SUSPENDED`; user design §10 (D132) |
+| Organization permission | user-service | `TRADE`, `SIGN`, `ADMINISTER`; `SIGN` only through a maker-checker authorization letter; user design §10.2 |
+| Authorization letter | user-service | `IN_REVIEW`, `NEEDS_MORE_DOCUMENTS`, `ACTIVE`, `EXPIRED`, `REVOKED`, `REJECTED`; expiry ≤ 12 months; user design §10.4 |
+| Representation basis | user-service (decides) / contract-service (stores on `Signature`) | `LEGAL_REPRESENTATIVE`, `AUTHORIZATION_LETTER`; signature §5 |
+| Tax status | user-service | `VALID_ACTIVE`, `INVALID`, `INACTIVE`, `SOURCE_UNAVAILABLE`, `EXPIRED_RECHECK_REQUIRED`; user design §11 (Casso) |
 | RFQ state | rfq-service | `DRAFT`, `OPEN`, `CLOSED`; close reason `BUYER_CLOSED`, `EXPIRED`; rfq design §2.1 (D130) |
 | RFQ match criterion | rfq-service | `QUALITY` 40, `PRICE` 30, `AVAILABILITY_DATE` 15, `PROVINCE` 10, `QUANTITY` 5; threshold 75 on the unrounded score; rfq design §3 |
 | Conversation | conversation-service | origin `RFQ`, `DIRECT_OFFER`; status `OPEN`, `READ_ONLY`; message type `TEXT`, `LISTING_CARD`, `AUTO_INTRODUCTION`, `SYSTEM`; conversation design §2 (D131) |

@@ -42,6 +42,10 @@ Phase 2 thay thế hoàn toàn bằng **Milestone Escrow** — lock/release theo
 
 ---
 
+### 1.2 Bên hợp đồng là tổ chức (mới 02/12/2026, D132)
+
+`Contract` lưu `buyerOrganizationId`/`sellerOrganizationId` (cùng snapshot tên tổ chức đang có); `buyerId`/`sellerId` theo tài khoản trở thành "người tạo offer"/"người đại diện ký" để tương thích. Mọi kiểm quyền theo membership + quyền (`TRADE` cho việc giao hàng, `SIGN` cho ký và các quyết định ràng buộc — user-service §10.2), hỏi user-service tại đúng lúc thao tác. Hợp đồng không dừng và không chuyển người khi một thành viên mất quyền; hạn vẫn chạy. `createContract` chặn buyer và seller cùng tổ chức (409). Tiền cọc/thanh toán đi từ và về tài khoản ngân hàng của tổ chức. Hợp đồng ghi `rfqId`/`conversationId` nếu offer đến từ RFQ/chat (D130/D131).
+
 ## 2. Domain Model Changes
 
 ### 2.1 `ContractTerms` (Value Object — cập nhật)

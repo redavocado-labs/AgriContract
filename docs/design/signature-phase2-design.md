@@ -114,6 +114,8 @@ Chỉ khi **cả 2 cùng lúc** bị lộ (password lẫn quyền truy cập mai
 
 **Cập nhật 08/11/2026 (D37):** hồ sơ, uỷ quyền và reputation lock vẫn được hỏi lại user-service ở **cả** initiate **và** verify, cho **cả hai bên** (§6 bước -1), vì giữa lúc phát mã và lúc nhập mã (tối đa 300s), hoặc giữa chữ ký thứ nhất và thứ hai, trạng thái có thể đổi. Câu trên nói về việc không có cờ "đã verify" riêng trên account, không phải miễn kiểm tra lúc ký.
 
+
+**Cập nhật 02/12/2026 (D132) — thẩm quyền theo tổ chức:** bên ký là **tổ chức**; người bấm ký phải là thành viên có quyền `SIGN` còn hiệu lực đúng lúc đó (user-service §10.2–§10.4). `sign()` hỏi `checkOrganizationAuthorityInternal(userId, organizationId, SIGN)` ở cả initiate và verify (cùng chỗ D37 đang hỏi lock). Quyền xét **tại thời điểm ký**: chữ ký làm lúc còn quyền ràng buộc tổ chức kể cả khi sau đó bị thu hồi hay hết hạn; chữ ký thứ nhất đang chờ chữ ký thứ hai giữ nguyên. `Signature` lưu thêm `signerOrganizationId`, `signerDisplayName` và căn cứ đại diện (`LEGAL_REPRESENTATIVE`, hoặc `AUTHORIZATION_LETTER` + số giấy + hạn) để hợp đồng ghi "Nguyễn Văn Nam ký thay Cty CP Cà phê Tây Nguyên theo giấy ủy quyền số …, hạn …". Giấy ủy quyền bắt buộc có hạn ≤ 12 tháng — thay quy tắc `authorizationExpiresAt` `NULL` = vô thời hạn ở trên. Cùng kiểm quyền áp cho mọi hành động cần `SIGN` (đồng ý sửa điều khoản sau ký, điều chỉnh giá, chấm dứt/thay thế, tất toán tranh chấp).
 ---
 
 ## 6. Verify logic tại `sign()` (cập nhật 03/07/2026 — thêm OTP layer, §4.1)

@@ -1286,6 +1286,7 @@ $defs:
               lockedUntil: {type: string, format: date-time}
               reasonCode: {$ref: "#/$defs/breachReasonCode"}
               lockRevision: {type: integer, minimum: 1}
+              organizationId: {$ref: "#/$defs/uuid", description: "Planned (D132). Reputation and locks are per organization; user-service applies the lock to the organization."}
               occurredAt: {type: string, format: date-time}
         x-publisher: reputation-service
         x-consumers: [user-service]
@@ -1306,6 +1307,7 @@ $defs:
               effectiveLockedUntil: {oneOf: [{type: string, format: date-time}, {type: "null"}]}
               reasonCode: {enum: [EXPIRED, UNLOCKED_EARLY]}
               lockRevision: {type: integer, minimum: 1}
+              organizationId: {$ref: "#/$defs/uuid", description: "Planned (D132). Reputation and locks are per organization; user-service applies the lock to the organization."}
               occurredAt: {type: string, format: date-time}
         x-publisher: reputation-service
         x-consumers: [user-service]

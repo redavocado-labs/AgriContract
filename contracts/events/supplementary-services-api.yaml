@@ -2374,7 +2374,7 @@ paths:
       summary: Create a DRAFT RFQ for the caller's organization
       description: >-
         rfq-service design §2. The caller needs the trading permission of a verified buyer
-        organization (user-service §11). Delivery point and contract terms are not part of an
+        organization (user-service §10). Delivery point and contract terms are not part of an
         RFQ; the buyer fills them when creating an offer.
       parameters:
       - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
