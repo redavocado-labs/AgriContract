@@ -1,0 +1,152 @@
+import { Link } from "react-router-dom"
+
+import { cn } from "@/shared/lib/utils"
+import { Button, buttonVariants } from "@/shared/ui/button"
+import { MoneyDisplay } from "@/shared/ui/money-display"
+import { StatusBadge } from "@/shared/ui/status-badge"
+
+type EudrScreeningStatus = "PASS" | "VERIFYING" | "NOT_PASS" | "INCONCLUSIVE"
+
+const eudrMeta: Record<
+  EudrScreeningStatus,
+  { label: string; variant: "success" | "warning" | "danger" | "neutral" }
+> = {
+  PASS: { label: "Đạt sàng lọc rừng", variant: "success" },
+  VERIFYING: { label: "Đang xác minh biến động", variant: "warning" },
+  NOT_PASS: { label: "Chưa đạt sàng lọc EUDR", variant: "danger" },
+  INCONCLUSIVE: { label: "Chưa đủ dữ liệu", variant: "neutral" },
+}
+
+interface ListingCardProps {
+  id: string
+  title: string
+  sellerName: string
+  region: string
+  quantityAvailableKg: number
+  minOrderKg?: number | null
+  unitPriceVnd: string | number
+  imageUrl?: string | null
+  eudrStatus?: EudrScreeningStatus | null
+  reputationScore?: number | null
+  to?: string
+  saved?: boolean
+  onToggleSave?: () => void
+  className?: string
+}
+
+function formatKg(kg: number): string {
+  return `${new Intl.NumberFormat("vi-VN").format(kg)} kg`
+}
+
+function ListingCard({
+  id,
+  title,
+  sellerName,
+  region,
+  quantityAvailableKg,
+  minOrderKg,
+  unitPriceVnd,
+  imageUrl,
+  eudrStatus,
+  reputationScore,
+  to,
+  saved = false,
+  onToggleSave,
+  className,
+}: ListingCardProps) {
+  const detailHref = to ?? `/listings/${encodeURIComponent(id)}`
+  const eudr = eudrStatus ? eudrMeta[eudrStatus] : null
+  const qtyText =
+    minOrderKg != null
+      ? `Còn ${formatKg(quantityAvailableKg)} · Tối thiểu ${formatKg(minOrderKg)}`
+      : `Còn ${formatKg(quantityAvailableKg)}`
+
+  return (
+    <article
+      data-slot="listing-card"
+      className={cn(
+        "grid grid-cols-[72px_minmax(0,1fr)] gap-4 rounded-lg border border-border bg-surface p-5 lg:grid-cols-[112px_minmax(0,1fr)_232px] lg:items-center",
+        className
+      )}
+    >
+      {/* Thumbnail */}
+      <div className="flex size-18 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-muted lg:size-28">
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={title}
+            className="size-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <span className="ms text-3xl text-text-muted" aria-hidden="true">
+            eco
+          </span>
+        )}
+      </div>
+
+      {/* Main info */}
+      <div className="min-w-0 space-y-1.5">
+        <h3 className="text-h3 font-bold text-text-primary">
+          <Link to={detailHref} className="hover:text-primary hover:underline">
+            {title}
+          </Link>
+        </h3>
+        <div className="text-meta text-text-secondary">
+          {`${sellerName} · ${region}`}
+        </div>
+        <div className="text-caption text-text-muted tabular-nums">
+          {qtyText}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {eudr ? (
+            <StatusBadge variant={eudr.variant}>{eudr.label}</StatusBadge>
+          ) : null}
+          {typeof reputationScore === "number" ? (
+            <StatusBadge variant="neutral">
+              {`Uy tín ${reputationScore}/100`}
+            </StatusBadge>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Price + actions */}
+      <div className="col-span-full flex flex-col gap-3 border-t border-border-soft pt-3 lg:col-span-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+        <div className="flex items-baseline justify-between gap-2 lg:flex-col lg:items-end lg:gap-0.5">
+          <div className="text-money font-bold text-text-primary whitespace-nowrap tabular-nums">
+            <MoneyDisplay amount={unitPriceVnd} sign="neutral" />
+          </div>
+          <span className="text-caption text-text-muted whitespace-nowrap">
+            / kg tham khảo
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Link
+            to={detailHref}
+            className={buttonVariants({
+              variant: "default",
+              size: "default",
+              fullWidth: true,
+            })}
+          >
+            <span>Xem chi tiết</span>
+          </Link>
+          {onToggleSave ? (
+            <Button
+              type="button"
+              variant="outline"
+              fullWidth
+              onClick={onToggleSave}
+            >
+              <span>{saved ? "Đã lưu tin" : "Lưu tin"}</span>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export { ListingCard }
+export type { EudrScreeningStatus, ListingCardProps }
