@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import {
   AdminContractAuditPanel,
   AdminGlobalAuditPanel,
@@ -45,7 +45,7 @@ export function AdminAuditPage() {
   }
 
   return (
-    <ContractsLayout
+    <AppPageShell
       title="Nhật ký bằng chứng"
       crumbs={[{ label: "Nhật ký bằng chứng" }]}
     >
@@ -69,6 +69,6 @@ export function AdminAuditPage() {
           onChangeContractId={changeContractId}
         />
       )}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { z } from "zod"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { contractError } from "@/features/contracts/types/presentation"
 import { retryRemedyLegs } from "@/features/milestones/api/milestones"
 import { newIdempotencyKey } from "@/shared/api/client"
@@ -47,7 +47,7 @@ function RetryForm({ initialId }: { initialId: string }) {
   }
 
   return (
-    <ContractsLayout
+    <AppPageShell
       title="Gửi lại lệnh tiền"
       crumbs={[{ label: "Vận hành" }, { label: "Gửi lại lệnh tiền" }]}
     >
@@ -94,6 +94,6 @@ function RetryForm({ initialId }: { initialId: string }) {
           {status === "sending" ? "Đang gửi…" : "Gửi lại lệnh tiền lỗi"}
         </Button>
       </form>
-    </ContractsLayout>
+    </AppPageShell>
   )
 }

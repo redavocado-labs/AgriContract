@@ -37,8 +37,8 @@ vi.mock("@/features/auth/hooks/use-fresh-login", () => ({
     consumeIntent: stub.consume,
   }),
 }))
-vi.mock("@/features/contracts/components/contracts-layout", () => ({
-  ContractsLayout: ({ children }: { children: React.ReactNode }) => (
+vi.mock("@/routes/layouts/app-page-shell", () => ({
+  AppPageShell: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
 }))

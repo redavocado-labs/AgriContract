@@ -15,8 +15,8 @@ vi.mock("@/shared/api/client", () => ({
   newIdempotencyKey: () => crypto.randomUUID(),
   apiClient: { get: stub.get },
 }))
-vi.mock("@/features/contracts/components/contracts-layout", () => ({
-  ContractsLayout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+vi.mock("@/routes/layouts/app-page-shell", () => ({
+  AppPageShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 
 function show(path = "/admin/analytics") {

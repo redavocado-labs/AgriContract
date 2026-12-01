@@ -19,8 +19,8 @@ vi.mock("@/shared/api/client", () => ({
   apiClient: { get: stub.get, post: stub.post },
 }))
 vi.mock("@/features/listings/api/public-catalog", () => ({ readPublicCatalog: stub.catalog }))
-vi.mock("@/features/contracts/components/contracts-layout", () => ({
-  ContractsLayout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+vi.mock("@/routes/layouts/app-page-shell", () => ({
+  AppPageShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 vi.mock("@/features/organization", () => ({
   AccountMenu: () => null,
