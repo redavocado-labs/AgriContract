@@ -111,9 +111,13 @@ $defs:
               listingId: {$ref: "#/$defs/uuid"}
               reservedQuantity: {$ref: "#/$defs/positiveQuantityKg"}
               createdAt: {type: string, format: date-time}
+              rfqId: {$ref: "#/$defs/nullableUuid", description: "Planned (D130). RFQ the offer came from; rfq-service sums offered quantity."}
+              conversationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D131). Conversation the offer was sent from; null opens a DIRECT_OFFER conversation."}
+              buyerOrganizationId: {$ref: "#/$defs/uuid", description: "Planned (D132). Contract party is the organization."}
+              sellerOrganizationId: {$ref: "#/$defs/uuid", description: "Planned (D132)."}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [product-service]
+        x-consumers: [product-service, rfq-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md sections 2.1d and 7.2; product-phase2-design.md section 8b.2
         x-verification-matrix: [11r, 28]
         x-side-effect-boundary: Confirms the synchronous product reservation is attached to a persisted OFFERED contract; product-service MUST NOT decrement inventory again.
@@ -134,7 +138,7 @@ $defs:
               withdrawnAt: {type: string, format: date-time}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [product-service]
+        x-consumers: [product-service, rfq-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md sections 2.1d, 6.1 and 7.2; product-phase2-design.md section 8b.2
         x-verification-matrix: [11r, 28b]
         x-side-effect-boundary: Inventory-only lifecycle signal for pre-sign release; contract.terminated WITHDRAW_OFFER remains the audit/analytics lifecycle observation.
@@ -162,7 +166,7 @@ $defs:
               signedAt: {type: string, format: date-time}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [product-service, escrow-service, analytics-service, audit-service]
+        x-consumers: [product-service, escrow-service, analytics-service, audit-service, rfq-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md sections 2.1d and 7.2
         x-verification-matrix: [3, 11c, 11f, 11s]
         x-inventory-semantics: Product-service moves RESERVED to SIGNED_RELEASABLE; SIGNED is not the hard inventory commit point.
@@ -183,7 +187,7 @@ $defs:
               activationFailedAt: {type: string, format: date-time}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [product-service]
+        x-consumers: [product-service, rfq-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md sections 2.1d, 3.1 and 7.2; product-phase2-design.md section 8b.2
         x-verification-matrix: [11b, 11r, 11s, 28b]
         x-terminal-guard: Published only after partial deposit refunds reconcile and the contract commits terminal ACTIVATION_FAILED.
@@ -204,7 +208,7 @@ $defs:
               activatedAt: {type: string, format: date-time}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [product-service]
+        x-consumers: [product-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md sections 2.1d, 3.1 and 7.2; product-phase2-design.md section 8b.2
         x-verification-matrix: [11s]
         x-inventory-semantics: Hard commit point; product-service moves SIGNED_RELEASABLE to COMMITTED and later activation-failure release is invalid.
@@ -692,7 +696,7 @@ $defs:
               sellerId: {$ref: "#/$defs/uuid"}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [reputation-service, analytics-service]
+        x-consumers: [reputation-service, analytics-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md section 7.2; existing ContractSettledEvent
         x-verification-matrix: [8]
         x-side-effect-boundary: Lifecycle/positive-history event only. Normal completion first emits the existing SYSTEM/no-fault remedy.finalized owner-return legs; this event is published only after escrow.contract_lock_cleared names the normal-completion decision (D93), and must not be consumed by escrow-service for money.
@@ -722,7 +726,7 @@ $defs:
               replacesContractId: {$ref: "#/$defs/nullableUuid"}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [audit-service, analytics-service]
+        x-consumers: [audit-service, analytics-service, rfq-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md sections 6.1, 6.6, 6.7 and 7.2
         x-verification-matrix: [8, 11h, 11i, 11l, 11p, 26g]
         x-side-effect-boundary: Lifecycle/audit/analytics/notification only. Escrow and reputation MUST NOT consume this event for consequences.
@@ -1691,6 +1695,53 @@ $defs:
         x-publisher: file-service
         x-consumers: [inspection-service]
         x-source: file-service-phase2-design.md sections 4.1 and 5
+  listingChanged:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: listing.changed}
+          producer: {const: product-service}
+          payload:
+            type: object
+            required: [listingId, listingVersionToken, changeType, coffeeType, occurredAt]
+            additionalProperties: false
+            properties:
+              listingId: {$ref: "#/$defs/uuid"}
+              listingVersionToken: {type: string, minLength: 1}
+              changeType: {enum: [CREATED, UPDATED, REOPENED, CLOSED, SUSPENDED, UNSUSPENDED, EUDR_STATUS_CHANGED]}
+              coffeeType: {enum: [ARABICA, ROBUSTA]}
+              occurredAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: product-service
+        x-consumers: [rfq-service]
+        x-source: product-phase2-design.md section 8d; rfq-service-phase2-design.md section 3
+        x-side-effect-boundary: Thin event; rfq-service re-reads match-candidates instead of trusting listing fields from the event.
+  rfqListingIntroduced:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: rfq.listing_introduced}
+          producer: {const: rfq-service}
+          payload:
+            type: object
+            required: [introductionId, rfqId, rfqVersion, buyerOrganizationId, sellerOrganizationId, listingId, score, occurredAt]
+            additionalProperties: false
+            properties:
+              introductionId: {$ref: "#/$defs/uuid"}
+              rfqId: {$ref: "#/$defs/uuid"}
+              rfqVersion: {type: integer, minimum: 1}
+              buyerOrganizationId: {$ref: "#/$defs/uuid"}
+              sellerOrganizationId: {$ref: "#/$defs/uuid"}
+              listingId: {$ref: "#/$defs/uuid"}
+              score: {type: string, pattern: "^[0-9]{1,3}\\.[0-9]+$"}
+              occurredAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: rfq-service
+        x-consumers: [conversation-service]
+        x-source: rfq-service-phase2-design.md section 4; conversation-service-phase2-design.md section 2.2
+        x-side-effect-boundary: Both consents and the RFQ OPEN state were checked right before publishing; conversation-service keeps the introduction visible to the buyer only until the buyer replies. At most one introduction per (rfqId, sellerOrganizationId).
 oneOf:
   - $ref: "#/$defs/contractCreated"
   - $ref: "#/$defs/contractWithdrawn"
@@ -1751,3 +1802,5 @@ oneOf:
   - $ref: "#/$defs/inspectionLevel2Requested"
   - $ref: "#/$defs/inspectionLevel2Commissioned"
   - $ref: "#/$defs/fileEmailNotice"
+  - $ref: "#/$defs/listingChanged"
+  - $ref: "#/$defs/rfqListingIntroduced"

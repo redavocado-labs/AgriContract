@@ -2346,6 +2346,434 @@ paths:
         '401': {description: No signed-in caller}
         '403': {description: Role or ownership refused}
 
+  # ---------- rfq-service (D130, 02/12/2026) ----------
+  /api/v1/rfqs:
+    get:
+      operationId: listMyRfqs
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: RFQs of the caller's organization, newest first
+      parameters:
+      - {name: status, in: query, required: false, schema: {enum: [DRAFT, OPEN, CLOSED]}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
+      - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqPage'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+    post:
+      operationId: createRfq
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: Create a DRAFT RFQ for the caller's organization
+      description: >-
+        rfq-service design §2. The caller needs the trading permission of a verified buyer
+        organization (user-service §11). Delivery point and contract terms are not part of an
+        RFQ; the buyer fills them when creating an offer.
+      parameters:
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RfqInput'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqResponse'}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+  /api/v1/rfqs/{rfqId}:
+    get:
+      operationId: getRfq
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: One RFQ of the caller's organization, latest version
+      parameters:
+      - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqResponse'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+    put:
+      operationId: updateRfq
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: Edit a DRAFT or OPEN RFQ; an OPEN edit creates a new version and re-matches
+      description: >-
+        rfq-service design §2.2. coffeeType cannot change (409 RFQ_COFFEE_TYPE_IMMUTABLE).
+        Editing an OPEN RFQ keeps the buyer's auto-introduction consent; sellers already
+        introduced are not introduced again. expiresAt may move but stays within 30 days of
+        publishedAt (400 RFQ_EXPIRY_TOO_LATE). A quantity below the offered quantity is accepted.
+      parameters:
+      - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RfqInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqResponse'}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/rfqs/{rfqId}/publish:
+    post:
+      operationId: publishRfq
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: DRAFT to OPEN; matching starts
+      description: At most 20 OPEN RFQs per buyer organization (409 RFQ_OPEN_LIMIT). expiresAt defaults to 14 days, at most 30 days after publishing.
+      parameters:
+      - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqResponse'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/rfqs/{rfqId}/close:
+    post:
+      operationId: closeRfq
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: OPEN to CLOSED (BUYER_CLOSED); stops matching and new introductions only
+      description: Existing conversations stay open and offers can still be sent from them. A closed RFQ never reopens; use copyRfq.
+      parameters:
+      - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: OK}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/rfqs/{rfqId}/copy:
+    post:
+      operationId: copyRfq
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: New DRAFT RFQ with the content of an existing one; consent and matches are not copied
+      parameters:
+      - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqResponse'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+  /api/v1/rfqs/{rfqId}/matches:
+    get:
+      operationId: listRfqMatches
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: Listings scoring at least 75 for the current RFQ version, highest first, with the per-criterion breakdown
+      description: >-
+        rfq-service design §3. Hard filters (coffee type, open with stock, minimum order within the
+        RFQ quantity, seller not locked, EUDR pass when required) drop a listing; everything else is
+        scored. The threshold compares the unrounded score; score is rounded to one decimal for display.
+      parameters:
+      - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
+      - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqMatchPage'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+  /internal/v1/rfqs/{rfqId}/summary:
+    get:
+      operationId: getRfqSummaryInternal
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: service-to-service
+      summary: Latest RFQ version for conversation-service to show a seller once the buyer has replied
+      parameters:
+      - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RfqSummary'}
+        '404': {description: Not found}
+
+  # ---------- product-service: RFQ matching candidates (D130, product design §8d) ----------
+  /internal/v1/listings/match-candidates:
+    post:
+      operationId: findListingMatchCandidates
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: service-to-service
+      summary: Listings passing the RFQ hard filters, with the fields rfq-service scores on
+      description: >-
+        Applies rfq-service design §3.1 steps 1, 2, 3 and 5. A legacy listing with a null available
+        quantity counts as sold out. Seller reputation locks are read by rfq-service, not filtered here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MatchCandidateQuery'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatchCandidatePage'}
+        '400': {description: Validation failure}
+
+  # ---------- conversation-service (D131, 02/12/2026) ----------
+  /api/v1/conversations:
+    get:
+      operationId: listMyConversations
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER, SELLER
+      summary: Conversations of the caller's organization, latest message first
+      description: A seller organization sees an RFQ conversation opened by an automatic introduction only after the buyer has replied.
+      parameters:
+      - {name: rfqId, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: contractId, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
+      - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPage'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+    post:
+      operationId: openRfqConversation
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER
+      summary: Open, or return the existing, conversation between the caller's RFQ and one seller organization
+      description: One conversation per (rfqId, sellerOrganizationId). Returns 200 with the existing one when it already exists.
+      parameters:
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rfqId, listingId]
+              properties:
+                rfqId: {type: string, format: uuid}
+                listingId: {type: string, format: uuid, description: The matched listing; its seller organization is the other party.}
+      responses:
+        '200':
+          description: Existing conversation
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationResponse'}
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationResponse'}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/conversations/unread-count:
+    get:
+      operationId: countMyUnreadMessages
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER, SELLER
+      summary: Unread messages for the caller across visible conversations
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [unread]
+                properties:
+                  unread: {type: integer, minimum: 0}
+        '401': {description: No signed-in caller}
+  /api/v1/conversations/{conversationId}:
+    get:
+      operationId: getConversation
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER, SELLER
+      summary: One conversation with the latest RFQ summary and linked contracts
+      parameters:
+      - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationResponse'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+  /api/v1/conversations/{conversationId}/messages:
+    get:
+      operationId: listConversationMessages
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER, SELLER
+      summary: Messages in sequence order; afterSequence fetches what a dropped websocket missed
+      parameters:
+      - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: afterSequence, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ConversationMessage'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+    post:
+      operationId: sendConversationMessage
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER, SELLER
+      summary: Send a text or listing-card message; messages are never edited or deleted
+      description: >-
+        conversation-service design §2.3–§4. Needs the trading permission of one of the two
+        organizations. Only the seller organization attaches its own listing. A READ_ONLY
+        conversation returns 409. The websocket only pushes; sending always goes through here.
+      parameters:
+      - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SendMessageRequest'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessage'}
+        '400': {description: Validation failure}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+  /api/v1/conversations/{conversationId}/read:
+    post:
+      operationId: markConversationRead
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER, SELLER
+      summary: Move the caller's read marker forward; never backwards
+      parameters:
+      - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lastReadSequence]
+              properties:
+                lastReadSequence: {type: integer, minimum: 0}
+      responses:
+        '204': {description: OK}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+  /ws/v1/conversations:
+    get:
+      operationId: subscribeConversationPushes
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: BUYER, SELLER
+      summary: WebSocket upgrade; the server pushes {conversationId, messageId, sequence} for visible conversations
+      description: >-
+        Push only (D131). JWT is checked at the handshake through the gateway. Clients never send
+        messages over the socket; on reconnect they call listConversationMessages with afterSequence.
+      responses:
+        '101': {description: Switching protocols}
+        '401': {description: No signed-in caller}
+  /api/v1/admin/conversations/{conversationId}/messages:
+    get:
+      operationId: readConversationForDispute
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: OPERATOR, ARBITRATOR
+      summary: Staff read of a conversation, only while a linked contract has an open dispute
+      description: >-
+        conversation-service design §2.4. Allowed only while a linked contract has a CONTESTED
+        milestone or an open breach case (409 otherwise). Every read is recorded with the reason.
+      parameters:
+      - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 10, maxLength: 500}}
+      - {name: afterSequence, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ConversationMessage'}
+        '401': {description: No signed-in caller}
+        '403': {description: Role or ownership refused}
+        '404': {description: Not found}
+        '409': {description: State does not allow this}
+
 components:
   schemas:
     ProvinceRow:
@@ -3268,3 +3696,213 @@ components:
       properties:
         reportFileId: { type: string, format: uuid }
         normalizedResult: { $ref: '#/components/schemas/InspectionSettlementResultV1' }
+    RfqInput:
+      type: object
+      additionalProperties: false
+      required: [coffeeType, maxMoisturePercent, maxForeignMatterPercent, maxBlackBrokenBeansPercent, quantityKg, priceCeiling, needByDate]
+      description: rfq-service design §2. Delivery point and contract terms are filled when creating the offer, not here.
+      properties:
+        coffeeType: {enum: [ARABICA, ROBUSTA]}
+        maxMoisturePercent: {type: number, exclusiveMinimum: 0, maximum: 100, multipleOf: 0.01}
+        maxForeignMatterPercent: {type: number, exclusiveMinimum: 0, maximum: 100, multipleOf: 0.01}
+        maxBlackBrokenBeansPercent: {type: number, exclusiveMinimum: 0, maximum: 100, multipleOf: 0.01}
+        quantityKg: {type: number, exclusiveMinimum: 0}
+        priceCeiling: {type: string, pattern: '^[0-9]+\.[0-9]{2}$', maxLength: 11, description: VND/kg; scored, not a hard filter.}
+        sourceProvinceCodes: {type: array, maxItems: 34, uniqueItems: true, items: {type: string}, description: Empty means any province.}
+        needByDate: {type: string, format: date}
+        requireEudrPass: {type: boolean, default: false}
+        expiresAt: {type: [string, 'null'], format: date-time, description: Defaults to 14 days after publishing; at most 30 days after publishing.}
+        note: {type: [string, 'null'], maxLength: 2000}
+    RfqResponse:
+      allOf:
+        - {$ref: '#/components/schemas/RfqInput'}
+        - type: object
+          required: [rfqId, buyerOrganizationId, status, version, offeredQuantityKg, signedQuantityKg, createdAt]
+          properties:
+            rfqId: {type: string, format: uuid}
+            buyerOrganizationId: {type: string, format: uuid}
+            createdByUserId: {type: string, format: uuid}
+            status: {enum: [DRAFT, OPEN, CLOSED]}
+            closeReason: {type: ['null', string], enum: [BUYER_CLOSED, EXPIRED, null]}
+            version: {type: integer, minimum: 1}
+            offeredQuantityKg: {type: number, minimum: 0, description: Offers linked to this RFQ still OFFERED or NEGOTIATING.}
+            signedQuantityKg: {type: number, minimum: 0, description: Linked contracts SIGNED, ACTIVE or SETTLED.}
+            overOffered: {type: boolean, description: offeredQuantityKg + signedQuantityKg exceeds quantityKg; a warning only.}
+            autoIntroductionEnabled: {type: boolean, description: Read from the user-service consent ledger (RFQ_AUTO_INTRODUCTION, scope this RFQ).}
+            copiedFromRfqId: {type: ['null', string], format: uuid}
+            createdAt: {type: string, format: date-time}
+            publishedAt: {type: ['null', string], format: date-time}
+            updatedAt: {type: ['null', string], format: date-time}
+            closedAt: {type: ['null', string], format: date-time}
+      unevaluatedProperties: false
+    RfqPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/RfqResponse'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    RfqSummary:
+      type: object
+      additionalProperties: false
+      required: [rfqId, version, coffeeType, quantityKg, priceCeiling, needByDate, status, updatedAt]
+      description: What a seller sees once the buyer has replied; buyer organization identity comes from the conversation.
+      properties:
+        rfqId: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        coffeeType: {enum: [ARABICA, ROBUSTA]}
+        maxMoisturePercent: {type: number}
+        maxForeignMatterPercent: {type: number}
+        maxBlackBrokenBeansPercent: {type: number}
+        quantityKg: {type: number}
+        priceCeiling: {type: string}
+        sourceProvinceCodes: {type: array, items: {type: string}}
+        needByDate: {type: string, format: date}
+        requireEudrPass: {type: boolean}
+        status: {enum: [DRAFT, OPEN, CLOSED]}
+        updatedAt: {type: string, format: date-time}
+    RfqMatchCriterion:
+      type: object
+      additionalProperties: false
+      required: [criterion, maxPoints, points]
+      properties:
+        criterion: {enum: [QUALITY, PRICE, AVAILABILITY_DATE, PROVINCE, QUANTITY]}
+        maxPoints: {type: number, description: 'QUALITY 40, PRICE 30, AVAILABILITY_DATE 15, PROVINCE 10, QUANTITY 5.'}
+        points: {type: number, minimum: 0, description: Unrounded.}
+        detail: {type: string, description: Human-readable reason, e.g. "Độ ẩm 13.0% vượt mức 12.5%".}
+    RfqMatchItem:
+      type: object
+      additionalProperties: false
+      required: [listingId, listingVersionToken, sellerOrganizationId, score, displayScore, criteria, rfqVersion]
+      properties:
+        listingId: {type: string, format: uuid}
+        listingVersionToken: {type: string}
+        sellerOrganizationId: {type: string, format: uuid}
+        sellerOrganizationName: {type: string}
+        sellerReputation:
+          oneOf:
+            - {$ref: '#/components/schemas/SellerReputation'}
+            - {type: 'null'}
+        score: {type: string, pattern: '^[0-9]{1,3}\.[0-9]+$', description: Exact decimal score compared to the threshold 75.}
+        displayScore: {type: number, minimum: 0, maximum: 100, multipleOf: 0.1}
+        criteria: {type: array, minItems: 5, maxItems: 5, items: {$ref: '#/components/schemas/RfqMatchCriterion'}}
+        rfqVersion: {type: integer, minimum: 1}
+        introducedAutomatically: {type: boolean}
+        conversationId: {type: ['null', string], format: uuid}
+    RfqMatchPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/RfqMatchItem'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    MatchCandidateQuery:
+      type: object
+      additionalProperties: false
+      required: [coffeeType, quantityKg, requireEudrPass]
+      properties:
+        coffeeType: {enum: [ARABICA, ROBUSTA]}
+        quantityKg: {type: number, exclusiveMinimum: 0}
+        requireEudrPass: {type: boolean}
+        listingIds: {type: array, maxItems: 200, items: {type: string, format: uuid}, description: Re-check only these listings (listing.changed); omit to scan all.}
+        page: {type: integer, minimum: 0, default: 0}
+        size: {type: integer, minimum: 1, maximum: 500, default: 200}
+    MatchCandidate:
+      type: object
+      additionalProperties: false
+      required: [listingId, listingVersionToken, sellerOrganizationId, askingUnitPrice, quantityAvailable, minOrderQuantity, plotProvinceCodes, eudrStatus]
+      properties:
+        listingId: {type: string, format: uuid}
+        listingVersionToken: {type: string}
+        sellerOrganizationId: {type: string, format: uuid}
+        declaredQualitySpec:
+          oneOf: [{$ref: '#/components/schemas/CoffeeQualitySpec'}, {type: 'null'}]
+        askingUnitPrice: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
+        quantityAvailable: {type: number, exclusiveMinimum: 0}
+        minOrderQuantity: {type: number, exclusiveMinimum: 0}
+        estimatedAvailabilityDate: {type: ['null', string], format: date}
+        plotProvinceCodes: {type: array, items: {type: string}}
+        eudrStatus: {enum: [PASS, NOT_PASS, INCONCLUSIVE, PENDING], description: Worst status across the listing's plots (product design §2.2.6).}
+    MatchCandidatePage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, last]
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/MatchCandidate'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        last: {type: boolean}
+    ConversationResponse:
+      type: object
+      additionalProperties: false
+      required: [conversationId, buyerOrganizationId, sellerOrganizationId, origin, status, sellerVisible, contractIds, unread]
+      properties:
+        conversationId: {type: string, format: uuid}
+        buyerOrganizationId: {type: string, format: uuid}
+        buyerOrganizationName: {type: string}
+        sellerOrganizationId: {type: string, format: uuid}
+        sellerOrganizationName: {type: string}
+        origin: {enum: [RFQ, DIRECT_OFFER]}
+        rfqId: {type: ['null', string], format: uuid}
+        rfqSummary:
+          oneOf: [{$ref: '#/components/schemas/RfqSummary'}, {type: 'null'}]
+          description: Latest RFQ version; null for DIRECT_OFFER.
+        rfqUpdatedSinceLastRead: {type: boolean, description: Drives the "Buyer đã sửa yêu cầu lúc …" banner.}
+        contractIds: {type: array, items: {type: string, format: uuid}}
+        status: {enum: [OPEN, READ_ONLY]}
+        sellerVisible: {type: boolean, description: false while an automatic introduction waits for the buyer's first reply.}
+        lastMessageAt: {type: ['null', string], format: date-time}
+        unread: {type: integer, minimum: 0}
+        bindingNotice: {const: 'Chỉ điều khoản trong hợp đồng có hiệu lực', description: Always shown in the chat frame.}
+    ConversationPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/ConversationResponse'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    SendMessageRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [type, text]
+          properties:
+            type: {const: TEXT}
+            text: {type: string, minLength: 1, maxLength: 4000}
+        - type: object
+          additionalProperties: false
+          required: [type, listingId]
+          properties:
+            type: {const: LISTING_CARD}
+            listingId: {type: string, format: uuid}
+    ConversationMessage:
+      type: object
+      additionalProperties: false
+      required: [messageId, conversationId, sequence, type, contentHash, createdAt]
+      properties:
+        messageId: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        sequence: {type: integer, minimum: 1}
+        type: {enum: [TEXT, LISTING_CARD, AUTO_INTRODUCTION, SYSTEM]}
+        senderUserId: {type: ['null', string], format: uuid}
+        senderDisplayName: {type: ['null', string]}
+        senderOrganizationId: {type: ['null', string], format: uuid}
+        text: {type: ['null', string]}
+        listingId: {type: ['null', string], format: uuid}
+        rfqVersion: {type: ['null', integer], minimum: 1}
+        matchScore: {type: ['null', number], description: AUTO_INTRODUCTION only, rounded for display.}
+        systemEvent:
+          type: ['null', string]
+          enum: [RFQ_UPDATED, OFFER_SENT, CONTRACT_SIGNED, CONTRACT_ACTIVATED, OFFER_WITHDRAWN, CONTRACT_TERMINATED, CONTRACT_SETTLED, TERMS_CHANGED, null]
+        contractId: {type: ['null', string], format: uuid}
+        contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}

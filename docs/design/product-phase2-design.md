@@ -528,6 +528,18 @@ Lý do consistency: `goodsTerms` snapshot lúc ký mang `cropYear`/`harvestSeaso
 
 ---
 
+## 8d. RFQ matching, giới thiệu tự động và listing của tổ chức mình (mới, 02/12/2026 — D130, D132)
+
+**API nội bộ cho rfq-service** — `POST /internal/v1/listings/match-candidates` (service-to-service). Nhận `coffeeType`, `quantityKg`, `requireEudrPass`, `excludeSellerOrganizationId` (tuỳ chọn), phân trang. product-service áp **điều kiện bắt buộc** ở rfq design §3.1 bước 1, 2, 3, 5 (đúng loại, đang mở và `quantityAvailable > 0` — NULL coi như hết, `minOrderQuantity ≤ quantityKg`, và nếu `requireEudrPass` thì mọi lô gắn listing có `eudr_status = PASS`). Trả các field rfq-service cần để chấm điểm: `listingId`, `listingVersionToken`, `sellerOrganizationId`, `declaredQualitySpec`, `askingUnitPrice`, `quantityAvailable`, `minOrderQuantity`, `estimatedAvailabilityDate`, tỉnh của các lô (`plotProvinceCodes`), `eudrStatus` tổng hợp. Khoá uy tín seller do rfq-service tự đọc từ reputation, product-service không lọc.
+
+**Event `listing.changed`** (product → rfq-service): phát qua outbox khi listing được tạo, sửa (`updateListing`), mở lại (`reopenListing`), đóng, bị OPERATOR tạm ngưng/bỏ tạm ngưng, hoặc `eudrStatus` tổng hợp đổi. Payload mang `listingId`, `listingVersionToken`, `changeType`, `coffeeType`, `occurredAt`; rfq-service tự gọi lại `match-candidates` khi cần, không mang nguyên listing trong event.
+
+**Cho phép gửi thay listing:** seller bật/tắt "Cho phép AgriContract tự gửi listing này đến người mua đã bật nhận giới thiệu" **theo từng listing**, mặc định tắt. Lưu ở sổ consent của user-service (`LISTING_AUTO_INTRODUCTION`, scope = listing, user-service §12) — product-service không giữ cờ riêng; rfq-service kiểm ngay trước khi gửi.
+
+**Listing của tổ chức mình trên chợ (D132):** vai trò mua/bán gắn với tổ chức nên seller không bao giờ mua được. Seller vẫn xem chợ (tham khảo giá); `ListingResponse` mang `sellerOrganizationId` để FE gắn nhãn "Của tổ chức bạn" khi trùng tổ chức người xem và ẩn nút gửi offer. Search không loại listing của chính mình.
+
+---
+
 ## 9. Cross-service Note — `Category` aggregate + quan hệ 2 tầng `commodity`/`category` (đồng bộ với Phase 1 Category redesign, 08/07/2026)
 
 **⟢ SOURCE OF TRUTH cho quan hệ `Category`/`commodity` (redesign Phase 1) là mục này.** `Category` thuộc `product-service`/Phase 1 nên quyết định `Category.commodity` (enum cứng, Operator gán lúc `approve()`, bỏ bảng mapping) chốt ở đây. Các file khác chỉ *dùng* `commodity` để gate logic của riêng chúng và tham chiếu về mục này thay vì tự mô tả lại cơ chế map: `milestone-escrow` §7.2 (đọc để publish `contract.signed`), `analytics-service` §2.1 (populate `dim_contract`). Nếu 2 file lệch nhau về cách map → bản ở đây thắng.
