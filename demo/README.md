@@ -35,8 +35,8 @@ Giấy tờ mang dấu dữ liệu demo, dùng tên và số hiệu giả địn
 | `inspector1` | Công ty CP Giám định Cà phê và Hàng hóa Đắk Lắk |
 | `operator1`, `arbitrator1`, `admin1` | Ban Vận hành / Ban Trọng tài / Quản trị hệ thống AgriContract |
 
-- **Sản phẩm + listing:** Robusta sàng 16 (seller1, 30 tấn, 96.000 đ/kg), Robusta xô (seller1, 20 tấn), Robusta sàng 18 (seller2, 15 tấn). Ảnh thật (Wikimedia Commons, xem `demo/files/0-anh-san-pham/CREDITS.md`), seed đẩy vào object storage, bucket `agricontract-public` (chỉ bucket này cho đọc ẩn danh, `backend/infra/seaweedfs/s3.json`), URL `http://localhost:8333/agricontract-public/products/…`.
-- **Lô đất:** 3 lô `LOW_RISK` gắn listing, 1 lô **`HIGH_RISK` đang chờ OPERATOR review** (Hộ Y Thắng Mlô) kèm trích lục địa chính + 2 ảnh thực địa có GPS.
+- **Sản phẩm + listing:** 13 listing Robusta của seller1/seller2, gồm sàng 14/16/18, xô, honey, phơi giàn, quả chín và các lô tuyển. Hai seller có nhiều mức giá, sản lượng và trạng thái giao dịch.
+- **Lô đất:** 4 lô dùng cho listing và 10 lô HIGH_RISK đang chờ OPERATOR review, kèm trích lục địa chính; lô Hộ Y Thắng Mlô có thêm 2 ảnh thực địa có GPS.
 - **Hợp đồng (đều với buyer1):**
 
 | # | Seller | Trạng thái | Dùng để |
