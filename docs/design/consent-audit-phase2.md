@@ -43,8 +43,8 @@ Mức: **OK** · **SỬA CÂU** (câu hứa khác việc hệ thống làm) · *
 
 | Chỗ | Hiện trạng | Mức | Việc |
 |---|---|---|---|
-| Đề nghị / xác nhận **chấm dứt theo thoả thuận** (D105) | FE có checkbox, server **không** ghi consent, không OTP. Trong khi consent design §4 xếp "mutual termination" vào tầng rủi ro cao (checkbox + step-up + OTP) | **SỬA CODE + CHỐT** | Đề xuất: xác nhận (bước làm hợp đồng chấm dứt) = tầng cao như ký (`CONFIRM_MUTUAL_TERMINATION`, OTP); đề nghị = tầng vận hành (`PROPOSE_MUTUAL_TERMINATION`, checkbox có bản ghi). Cần thêm `consentStatementVersion` + `presentedContentHash` (+ OTP) vào 2 API |
-| **Chấm dứt do vi phạm** | FE checkbox "Tôi hiểu hậu quả tiền và muốn chấm dứt hợp đồng do vi phạm", server không ghi | **SỬA CODE + CHỐT** | Đề xuất `TERMINATE_FOR_BREACH`: tầng cao (OTP) vì kéo theo mất cọc + phạt bên kia |
+| Đề nghị / xác nhận **chấm dứt theo thoả thuận** (D105) | FE có checkbox, server **không** ghi consent, không OTP, trong khi §4 consent design xếp tầng cao | **SỬA CODE — đã chốt D137** | Đề nghị: `PROPOSE_MUTUAL_TERMINATION`, tầng vận hành (checkbox có bản ghi). Xác nhận: `CONFIRM_MUTUAL_TERMINATION`, tầng cao (checkbox + đăng nhập mới + OTP) qua `confirmMutualTerminationInitiate` → `confirmMutualTermination` có OTP |
+| **Chấm dứt do vi phạm** | FE checkbox "Tôi hiểu hậu quả tiền…", server không ghi | **SỬA CODE — đã chốt D137** | `TERMINATE_FOR_BREACH`, tầng cao (OTP) qua `executeTerminationInitiate` → `executeTermination` có OTP |
 | Xác nhận **thay thế hợp đồng** | Đi qua ký bản nháp mới (`SIGN_CONTRACT` + OTP) | OK | |
 | **Rút offer** (D43) | không checkbox, có hộp xác nhận | OK (đúng design: không hệ quả tiền) | |
 
@@ -78,7 +78,10 @@ Căn cứ đề xuất là ý kiến sản phẩm; điều khoản chính thức
 
 **PR code riêng (Kai làm, D136 — kể cả service teammate), sau khi #830 merge:**
 1. contract-service: câu chữ bản mới — `CONFIRM_CLEAN_RECEIPT` 1.1, `CONTEST_MILESTONE_FLAG` 1.1, `CONCEDE_DISPUTE` 1.1, `SETTLE_DISPUTE` 1.1; API đọc câu chữ consent hành động; FE bỏ câu chép tay.
-2. contract-service + FE: consent cho chấm dứt theo thoả thuận và chấm dứt do vi phạm (sau khi Cường chốt tầng — §3).
+2. contract-service + FE + notification: consent chấm dứt theo D137 (§3), 2 mục đích OTP mới `CONFIRM_MUTUAL_TERMINATION`, `TERMINATE_FOR_BREACH`. Câu chữ đề xuất 1.0:
+   - `PROPOSE_MUTUAL_TERMINATION`: "Tôi đề nghị chấm dứt hợp đồng có mã vân tay hiển thị bên dưới theo thoả thuận. Tôi hiểu đề nghị chỉ có hiệu lực khi bên kia xác nhận trong 3 ngày làm việc; khi đó các đợt chưa tất toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã khoá chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín."
+   - `CONFIRM_MUTUAL_TERMINATION`: "Tôi đồng ý chấm dứt hợp đồng có mã vân tay hiển thị bên dưới theo đề nghị của bên kia: các đợt chưa tất toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã khoá chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Tôi hiểu việc này không làm lại được và đồng ý xác nhận bằng mã OTP gửi tới email của tôi."
+   - `TERMINATE_FOR_BREACH`: "Tôi yêu cầu chấm dứt hợp đồng có mã vân tay hiển thị bên dưới do bên kia vi phạm theo quyết định đã có hiệu lực. Tôi hiểu bên vi phạm mất toàn bộ tiền cọc và chịu phạt theo hợp đồng, tiền cọc của tôi được hoàn, tiền các đợt đã khoá chưa cân hoàn bên mua, việc này không làm lại được, và đồng ý xác nhận bằng mã OTP gửi tới email của tôi."
 3. user-service: sổ consent + `TERMS_OF_USE` ở đăng ký.
 4. product-service + FE: cam kết người thứ ba khi upload giấy tờ lô; thông báo GPS ở ảnh thực địa.
 5. analytics: thời hạn lưu event thô (cùng data-governance retention).
