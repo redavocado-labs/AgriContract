@@ -82,3 +82,13 @@ Mọi quyết định scope trả lời một câu duy nhất: *"luồng vàng �
 1. **T1 xong trước.** Không ai code T3 khi luồng vàng chưa chạy hết.
 2. **Co giãn 4/5 người chỉ được đụng T2-T3** — không bao giờ đụng T1.
 3. Mỗi tuần review đúng 1 câu: luồng vàng chạy tới bước nào, gãy ở đâu.
+
+## 6. Phân công tháng 12/2026 (D136, 02/12/2026)
+
+| Người | Việc | Design |
+|---|---|---|
+| Long | `rfq-service` (mới) + tổ chức/thành viên/ủy quyền ở user-service | rfq-service design; user-service §10 |
+| Hưng | `conversation-service` (mới, NestJS, websocket đẩy) + 2 lệnh notification tổ chức | conversation-service design; notification §4 |
+| Cường | Casso (user-service §11), engine EUDR lớp 2 (product §2.2.5), gói bằng chứng (hash-chain §8), contract/escrow đổi sang bên là tổ chức (milestone-escrow §1.2, signature §5) | như cột trái |
+| Kai | Contract/design (#830), rà và sửa consent ở mọi service (user-service §12) | |
+
