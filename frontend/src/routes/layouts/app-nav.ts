@@ -131,6 +131,12 @@ export function buildAppNavItems(
             href: "/operations/reputation",
             active: pathname.startsWith("/operations/reputation"),
           },
+          {
+            label: "Nhập giá tham khảo",
+            icon: "price_change",
+            href: "/operations/manual-price",
+            active: pathname.startsWith("/operations/manual-price"),
+          },
         ]
       : []),
     ...(roles.includes("ADMIN")
@@ -152,6 +158,12 @@ export function buildAppNavItems(
             icon: "verified_user",
             href: "/admin/level2-organisations",
             active: pathname.startsWith("/admin/level2-organisations"),
+          },
+          {
+            label: "Phân quyền tài khoản",
+            icon: "admin_panel_settings",
+            href: "/admin/roles",
+            active: pathname.startsWith("/admin/roles"),
           },
         ]
       : []),

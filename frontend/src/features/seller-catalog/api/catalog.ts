@@ -117,6 +117,115 @@ export async function importPlotsKml(
   return plotImportResultSchema.parse(data)
 }
 
+export const plotFileAcceptedSchema = z.object({
+  registryEntryId: z.string().min(1),
+  fileId: z.string().min(1),
+  verificationLevel: z.string().nullish(),
+})
+export type PlotFileAccepted = z.infer<typeof plotFileAcceptedSchema>
+
+export interface UpdatePlotPinInput {
+  householdLabel?: string
+  latitude: number
+  longitude: number
+  areaHectares: number
+  accuracyMeters?: number
+  declaredProvince: ProvinceCode
+}
+
+export async function updatePlotWithPin(
+  registryEntryId: string,
+  input: UpdatePlotPinInput,
+  idempotencyKey: string
+): Promise<PlotRegistryItem> {
+  const body = {
+    ...(input.householdLabel ? { householdLabel: input.householdLabel } : {}),
+    latitude: input.latitude,
+    longitude: input.longitude,
+    areaHectares: input.areaHectares,
+    ...(input.accuracyMeters !== undefined
+      ? { accuracyMeters: input.accuracyMeters }
+      : {}),
+    declaredProvince: input.declaredProvince,
+  }
+  const { data } = await apiClient.patch<unknown>(
+    `/api/v1/plots/${encodeURIComponent(registryEntryId)}`,
+    body,
+    {
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      },
+    }
+  )
+  return plotRegistryItemSchema.parse(data)
+}
+
+export async function updatePlotWithKml(
+  registryEntryId: string,
+  declaredProvince: ProvinceCode,
+  kmlContent: string,
+  idempotencyKey: string
+): Promise<PlotRegistryItem> {
+  const { data } = await apiClient.patch<unknown>(
+    `/api/v1/plots/${encodeURIComponent(registryEntryId)}`,
+    kmlContent,
+    {
+      params: { declaredProvince },
+      headers: {
+        "Content-Type": "application/vnd.google-earth.kml+xml",
+        "Idempotency-Key": idempotencyKey,
+      },
+    }
+  )
+  return plotRegistryItemSchema.parse(data)
+}
+
+export async function deletePlot(registryEntryId: string): Promise<void> {
+  try {
+    await apiClient.delete(`/api/v1/plots/${encodeURIComponent(registryEntryId)}`)
+  } catch (error) {
+    if (parseApiError(error).status === 404) return
+    throw error
+  }
+}
+
+export async function uploadCadastralExtract(
+  registryEntryId: string,
+  file: File,
+  idempotencyKey: string
+): Promise<PlotFileAccepted> {
+  const { data } = await apiClient.post<unknown>(
+    `/api/v1/plots/${encodeURIComponent(registryEntryId)}/cadastral-extract`,
+    file,
+    {
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        "Idempotency-Key": idempotencyKey,
+      },
+    }
+  )
+  return plotFileAcceptedSchema.parse(data)
+}
+
+export async function submitFieldPhoto(
+  registryEntryId: string,
+  file: File,
+  idempotencyKey: string
+): Promise<PlotFileAccepted> {
+  const { data } = await apiClient.post<unknown>(
+    `/api/v1/plots/${encodeURIComponent(registryEntryId)}/field-photos`,
+    file,
+    {
+      headers: {
+        "Content-Type": file.type || "image/jpeg",
+        "Idempotency-Key": idempotencyKey,
+      },
+    }
+  )
+  return plotFileAcceptedSchema.parse(data)
+}
+
 export const categorySummarySchema = z.object({
   categoryId: z.string().min(1),
   name: z.string().min(1),
@@ -190,6 +299,17 @@ export async function createProduct(
       ? { certifications: input.certifications }
       : {}),
   })
+  return productResponseSchema.parse(data)
+}
+
+export async function updateProductImages(
+  productId: string,
+  imageUrls: string[]
+): Promise<ProductResponse> {
+  const { data } = await apiClient.put<unknown>(
+    `/api/v1/products/${encodeURIComponent(productId)}/images`,
+    { imageUrls }
+  )
   return productResponseSchema.parse(data)
 }
 

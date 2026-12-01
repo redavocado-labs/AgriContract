@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import { listingStatusLabel } from "@/features/listings/presentation"
+import { ProductImagesDialog } from "@/features/seller-catalog/components/product-images-dialog"
 import { useSellerListings } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { ActionRow } from "@/shared/ui/action-row"
@@ -16,6 +17,7 @@ import { Skeleton } from "@/shared/ui/skeleton"
 export function SellerListingsPage() {
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
+  const [imagesOpen, setImagesOpen] = useState(false)
   const query = useSellerListings(page)
   const items = query.data?.content ?? []
 
@@ -27,9 +29,16 @@ export function SellerListingsPage() {
         title="Tin bán của tôi"
         subtitle="Theo dõi khối lượng mở bán, đơn giá chào bán và trạng thái các tin bán cà phê."
         action={
-          <Button variant="outline" onClick={() => navigate("/seller/plots")}>
-            <span>Quản lý lô đất</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {items.length > 0 ? (
+              <Button variant="outline" onClick={() => setImagesOpen(true)}>
+                <span>Cập nhật ảnh</span>
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={() => navigate("/seller/plots")}>
+              <span>Quản lý lô đất</span>
+            </Button>
+          </div>
         }
       />
 
@@ -86,6 +95,12 @@ export function SellerListingsPage() {
           onPageChange={(next) => setPage(next - 1)}
         />
       ) : null}
+
+      <ProductImagesDialog
+        open={imagesOpen}
+        onOpenChange={setImagesOpen}
+        listings={items}
+      />
     </AppPageShell>
   )
 }

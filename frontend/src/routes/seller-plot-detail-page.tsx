@@ -1,5 +1,10 @@
+import { useState } from "react"
 import { useParams } from "react-router-dom"
 
+import {
+  PlotEditPanel,
+  PlotEvidencePanel,
+} from "@/features/seller-catalog/components/plot-actions-panel"
 import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { PROVINCE_LABELS } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
@@ -15,7 +20,7 @@ import { StatusBadge } from "@/shared/ui/status-badge"
 
 export function SellerPlotDetailPage() {
   const { id = "" } = useParams()
-  // TODO(api): replace with getMyPlot + three-layer EUDR endpoint once live.
+  const [editing, setEditing] = useState(false)
   const query = useMyPlots(0)
   const plot = query.data?.content.find((item) => item.registryEntryId === id)
 
@@ -73,8 +78,12 @@ export function SellerPlotDetailPage() {
                 Đang trong quá trình xem xét — tạm khoá sửa lô.
               </p>
             ) : null}
-            <Button variant="outline" disabled={underReview}>
-              <span>Sửa lô</span>
+            <Button
+              variant="outline"
+              disabled={underReview}
+              onClick={() => setEditing((open) => !open)}
+            >
+              <span>{editing ? "Đóng sửa lô" : "Sửa lô"}</span>
             </Button>
           </div>
         }
@@ -186,6 +195,16 @@ export function SellerPlotDetailPage() {
             ]}
           />
         </section>
+
+        {editing ? (
+          <PlotEditPanel
+            plot={plot}
+            disabled={underReview}
+            onClose={() => setEditing(false)}
+          />
+        ) : null}
+
+        <PlotEvidencePanel plot={plot} />
       </TwoColumn>
     </AppPageShell>
   )

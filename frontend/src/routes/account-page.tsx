@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { useFreshLogin } from "@/features/auth/hooks/use-fresh-login"
+import { EscrowStatementCard } from "@/features/escrow/components/escrow-statement-card"
 import { useOrganizationProfile } from "@/features/organization/hooks/use-organization-profile"
 import { OrganizationProfile } from "@/features/organization/components/organization-profile"
 import { EmailVerification } from "@/features/organization/components/email-verification"
@@ -15,11 +16,12 @@ import { Button } from "@/shared/ui/button"
 import { PageHeader } from "@/shared/ui/page-header"
 
 export function AccountPage() {
-  const { authTime } = useAuthStore()
+  const { authTime, roles } = useAuthStore()
   const profile = useOrganizationProfile()
   const { ensureFreshLogin, pendingIntent, consumeIntent } = useFreshLogin()
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState(false)
+  const isParty = roles.includes("BUYER") || roles.includes("SELLER")
 
   return (
     <AppPageShell>
@@ -42,6 +44,7 @@ export function AccountPage() {
       {profile.data && <OrganizationProfile profile={profile.data} />}
       {profile.data && <EmailVerification profile={profile.data} />}
       <OrganizationDocuments />
+      {isParty ? <EscrowStatementCard /> : null}
 
       <section
         id="account-security"
