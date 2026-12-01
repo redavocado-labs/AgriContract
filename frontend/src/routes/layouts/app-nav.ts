@@ -64,6 +64,12 @@ export function buildAppNavItems(
     ...(roles.includes("OPERATOR")
       ? [
           {
+            label: "Tổng quan vận hành",
+            icon: "dashboard",
+            href: "/operations",
+            active: pathname === "/operations",
+          },
+          {
             label: "Gửi lại lệnh tiền",
             icon: "restart_alt",
             href: "/operations/remedy",

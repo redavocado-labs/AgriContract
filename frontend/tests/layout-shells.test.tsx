@@ -21,11 +21,12 @@ describe("G2 page shells and app navigation", () => {
 
     const operatorItems = buildAppNavItems(["OPERATOR"], "/operations/plot-reviews")
     expect(operatorItems.map((i) => i.href)).toEqual([
+      "/operations",
       "/operations/remedy",
       "/operations/plot-reviews",
       "/account",
     ])
-    expect(operatorItems[1]?.active).toBe(true)
+    expect(operatorItems[2]?.active).toBe(true)
 
     expect(isConsoleRoute("/operations/remedy")).toBe(true)
     expect(isConsoleRoute("/disputes")).toBe(true)
