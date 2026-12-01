@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { contractError } from "@/features/contracts/types/presentation"
 import { ResolutionReview } from "@/features/arbitration/components/resolution-review"
 import {
@@ -96,7 +96,7 @@ export function DisputesPage() {
     />
   )
   return (
-    <ContractsLayout
+    <AppPageShell
       title="Tranh chấp chờ duyệt"
       crumbs={
         breachCaseId
@@ -180,6 +180,6 @@ export function DisputesPage() {
           )}
         </>
       )}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }

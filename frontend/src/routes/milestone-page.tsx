@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { useContract } from "@/features/contracts/hooks/use-contracts"
 import { contractError } from "@/features/contracts"
 import { participantRole } from "@/features/contracts/types/presentation"
@@ -103,7 +103,7 @@ function Milestone({
   const retry = () =>
     void Promise.all([detail.refetch(), party && contract.refetch()])
   return (
-    <ContractsLayout
+    <AppPageShell
       title={index ? `Đợt giao ${index}` : "Đợt giao"}
       crumbs={crumbs}
       aside={
@@ -167,7 +167,7 @@ function Milestone({
           </div>
         )
       )}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }
 
