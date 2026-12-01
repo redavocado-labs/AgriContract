@@ -3,6 +3,7 @@
 # and they can all be signed in side by side.
 #   bash demo/actors.sh                 # all actors
 #   bash demo/actors.sh buyer1 seller1  # only these
+#   bash demo/actors.sh operator2 arbitrator2 inspector2  # second staff for two-person flows
 # Login: <username> / pass123. Profiles live under ~/.cache/agricontract-demo-profiles (delete to reset sessions).
 set -euo pipefail
 URL="${DEMO_URL:-http://localhost:5173/login}"

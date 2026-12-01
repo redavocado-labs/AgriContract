@@ -576,6 +576,63 @@
     "notBefore" : 0,
     "groups" : [ ]
   }, {
+    "id" : "b7d2e4a1-3c5f-4e8a-9b61-2f4d8c7a1e52",
+    "username" : "inspector2",
+    "firstName" : "Thị Mai",
+    "lastName" : "Nguyễn",
+    "email" : "inspector2@test.com",
+    "emailVerified" : true,
+    "enabled" : true,
+    "totp" : false,
+    "credentials" : [ {
+      "type" : "password",
+      "secretData" : "{\"value\":\"k1abBvTAT+SLQavVwxM8RWqatCs5lRTDTMN5Wo70T1/80HfkCa12kP91YN5q+qf75mnnj9bhYVIssYEabD7xdA==\",\"salt\":\"Ixc9fPQLye/w5CTf0bFySg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-agricontract", "INSPECTOR" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "c3e8f1b2-7a4d-4c9e-8f25-6b1a9d3e7c48",
+    "username" : "operator2",
+    "firstName" : "Quốc Huy",
+    "lastName" : "Lê",
+    "email" : "operator2@test.com",
+    "emailVerified" : true,
+    "enabled" : true,
+    "totp" : false,
+    "credentials" : [ {
+      "type" : "password",
+      "secretData" : "{\"value\":\"K2iAGuHvfDYLURgd2Xsqozvjw+qQUS+1o21Z1B722zCRM3nEigvr5bHP/Eweha52dMZOoWbz8y1aRpJU2skqsw==\",\"salt\":\"9qxRnusLq8ABP/MMnHaA3A==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-agricontract", "OPERATOR" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "d9a4c6e3-2b8f-4a1d-9e73-5c2f8b4d1a96",
+    "username" : "arbitrator2",
+    "firstName" : "Thanh Hà",
+    "lastName" : "Trịnh",
+    "email" : "arbitrator2@test.com",
+    "emailVerified" : true,
+    "enabled" : true,
+    "totp" : false,
+    "credentials" : [ {
+      "type" : "password",
+      "secretData" : "{\"value\":\"vo7R8srQsmuCcgCnKL37/BVxtnnFoUKRbNGyo+6RTg5Z1ugiEtyUcdfPWaqpGCUG2ON97JJBTONpcKxezBHwLA==\",\"salt\":\"23IK8173nqagN/pHkgjShw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-agricontract", "ARBITRATOR" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
     "username" : "service-account-user-service",
     "enabled" : true,
     "totp" : false,
