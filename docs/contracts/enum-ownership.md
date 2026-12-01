@@ -23,6 +23,7 @@ Only the owning service defines and persists a business enum. Consumers use the 
 | Authorization letter | user-service | `IN_REVIEW`, `NEEDS_MORE_DOCUMENTS`, `ACTIVE`, `EXPIRED`, `REVOKED`, `REJECTED`; expiry ≤ 12 months; user design §10.4 |
 | Representation basis | user-service (decides) / contract-service (stores on `Signature`) | `LEGAL_REPRESENTATIVE`, `AUTHORIZATION_LETTER`; signature §5 |
 | Tax status | user-service | `VALID_ACTIVE`, `INVALID`, `INACTIVE`, `SOURCE_UNAVAILABLE`, `EXPIRED_RECHECK_REQUIRED`; user design §11 (Casso) |
+| Toggleable consent | user-service | code `TERMS_OF_USE`, `TAX_LOOKUP`, `RFQ_AUTO_INTRODUCTION`, `LISTING_AUTO_INTRODUCTION`, `SHARE_ORIGINAL_DOCUMENTS`; scope `PLATFORM`, `ORGANIZATION_APPLICATION`, `RFQ`, `LISTING`, `CONTRACT`; action `GRANTED`, `WITHDRAWN`; user design §12 (D136). Action-bound consent stays with the action (contract-document-consent §4) |
 | RFQ state | rfq-service | `DRAFT`, `OPEN`, `CLOSED`; close reason `BUYER_CLOSED`, `EXPIRED`; rfq design §2.1 (D130) |
 | RFQ match criterion | rfq-service | `QUALITY` 40, `PRICE` 30, `AVAILABILITY_DATE` 15, `PROVINCE` 10, `QUANTITY` 5; threshold 75 on the unrounded score; rfq design §3 |
 | Conversation | conversation-service | origin `RFQ`, `DIRECT_OFFER`; status `OPEN`, `READ_ONLY`; message type `TEXT`, `LISTING_CARD`, `AUTO_INTRODUCTION`, `SYSTEM`; conversation design §2 (D131) |

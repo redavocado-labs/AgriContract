@@ -2739,6 +2739,105 @@ paths:
                 permission: {enum: [TRADE, SIGN, ADMINISTER]}
       responses:
         '200': {description: Decision., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationAuthorityDecision'}}}}
+  # ---------- user-service: toggleable consent ledger (D136, 02/12/2026) ----------
+  /api/v1/consents/statements/{code}:
+    x-service-owner: user-service
+    get:
+      operationId: getConsentStatement
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: The active wording of a toggleable consent, its version and hash; the client shows exactly this text.
+      parameters:
+        - {name: code, in: path, required: true, schema: {$ref: '#/components/schemas/ConsentCode'}}
+      responses:
+        '200': {description: Statement., content: {application/json: {schema: {$ref: '#/components/schemas/ConsentStatement'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/consents:
+    x-service-owner: user-service
+    get:
+      operationId: listMyConsents
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Current state per (code, scope) for the caller and the caller's organization.
+      parameters:
+        - {name: code, in: query, required: false, schema: {$ref: '#/components/schemas/ConsentCode'}}
+        - {name: scopeId, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Current consents., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ConsentState'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      operationId: setConsent
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        User-service design §12. Grants or withdraws one toggleable consent for one scope; each call appends a
+        record and emits consent.changed. Scoped consents belong to the organization: any TRADE member may
+        toggle them for the organization's RFQ, listing or contract. The server recomputes the statement hash
+        and refuses a stale version (409). TERMS_OF_USE cannot be withdrawn while the account is in use.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentChangeRequest'}}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {$ref: '#/components/schemas/ConsentState'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/consents/history:
+    x-service-owner: user-service
+    get:
+      operationId: listMyConsentHistory
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: Every grant and withdrawal for the caller and the caller's organization, newest first.
+      parameters:
+        - {name: code, in: query, required: false, schema: {$ref: '#/components/schemas/ConsentCode'}}
+        - {name: scopeId, in: query, required: false, schema: {type: string}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: History., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ConsentRecord'}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /internal/v1/consents/checks:
+    x-service-owner: user-service
+    post:
+      x-internal: true
+      x-implementation: planned
+      operationId: checkConsentInternal
+      security: [{serviceAuth: []}]
+      description: >-
+        "Is it granted right now?" Called right before acting, including queued work. Callers treat any
+        failure to answer as not granted (fail-closed). Several checks per call for one introduction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [checks]
+              properties:
+                checks:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [code, scopeType, scopeId]
+                    properties:
+                      code: {$ref: '#/components/schemas/ConsentCode'}
+                      scopeType: {$ref: '#/components/schemas/ConsentScopeType'}
+                      scopeId: {type: string}
+      responses:
+        '200':
+          description: One answer per check, same order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ConsentState'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -5102,6 +5201,61 @@ components:
             authorizationId: {type: [string, 'null'], format: uuid}
             letterNumber: {type: [string, 'null']}
             authorizationExpiresAt: {type: [string, 'null'], format: date-time}
+    ConsentCode:
+      enum: [TERMS_OF_USE, TAX_LOOKUP, RFQ_AUTO_INTRODUCTION, LISTING_AUTO_INTRODUCTION, SHARE_ORIGINAL_DOCUMENTS]
+    ConsentScopeType:
+      enum: [PLATFORM, ORGANIZATION_APPLICATION, RFQ, LISTING, CONTRACT]
+    ConsentStatement:
+      type: object
+      additionalProperties: false
+      required: [code, statementVersion, statementHash, text, scopeType]
+      properties:
+        code: {$ref: '#/components/schemas/ConsentCode'}
+        scopeType: {$ref: '#/components/schemas/ConsentScopeType'}
+        statementVersion: {type: string}
+        statementHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        text: {type: string}
+        documentUrl: {type: [string, 'null'], description: Full terms to read before agreeing (TERMS_OF_USE).}
+    ConsentChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [code, scopeType, scopeId, granted, statementVersion, presentedStatementHash]
+      properties:
+        code: {$ref: '#/components/schemas/ConsentCode'}
+        scopeType: {$ref: '#/components/schemas/ConsentScopeType'}
+        scopeId: {type: string, description: 'PLATFORM uses "platform"; ORGANIZATION_APPLICATION uses the tax code; otherwise the RFQ, listing or contract id.'}
+        granted: {type: boolean}
+        statementVersion: {type: string}
+        presentedStatementHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+    ConsentState:
+      type: object
+      additionalProperties: false
+      required: [code, scopeType, scopeId, granted]
+      properties:
+        code: {$ref: '#/components/schemas/ConsentCode'}
+        scopeType: {$ref: '#/components/schemas/ConsentScopeType'}
+        scopeId: {type: string}
+        granted: {type: boolean, description: false when never granted or last withdrawn.}
+        consentRecordId: {type: [string, 'null'], format: uuid}
+        statementVersion: {type: [string, 'null']}
+        organizationId: {type: [string, 'null'], format: uuid}
+        changedAt: {type: [string, 'null'], format: date-time}
+        changedByUserId: {type: [string, 'null'], format: uuid}
+    ConsentRecord:
+      type: object
+      additionalProperties: false
+      required: [consentRecordId, code, scopeType, scopeId, action, statementVersion, statementHash, actorUserId, recordedAt]
+      properties:
+        consentRecordId: {type: string, format: uuid}
+        code: {$ref: '#/components/schemas/ConsentCode'}
+        scopeType: {$ref: '#/components/schemas/ConsentScopeType'}
+        scopeId: {type: string}
+        action: {enum: [GRANTED, WITHDRAWN]}
+        statementVersion: {type: string}
+        statementHash: {type: string}
+        actorUserId: {type: string, format: uuid}
+        organizationId: {type: [string, 'null'], format: uuid}
+        recordedAt: {type: string, format: date-time}
   responses:
     BadRequest: {description: Validation failure, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
     Unauthorized: {description: Authentication or API-key failure, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}

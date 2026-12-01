@@ -1744,6 +1744,33 @@ $defs:
         x-consumers: [conversation-service]
         x-source: rfq-service-phase2-design.md section 4; conversation-service-phase2-design.md section 2.2
         x-side-effect-boundary: Both consents and the RFQ OPEN state were checked right before publishing; conversation-service keeps the introduction visible to the buyer only until the buyer replies. At most one introduction per (rfqId, sellerOrganizationId).
+  consentChanged:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: consent.changed}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [consentRecordId, code, scopeType, scopeId, action, statementVersion, statementHash, actorUserId, recordedAt]
+            additionalProperties: false
+            properties:
+              consentRecordId: {$ref: "#/$defs/uuid"}
+              code: {enum: [TERMS_OF_USE, TAX_LOOKUP, RFQ_AUTO_INTRODUCTION, LISTING_AUTO_INTRODUCTION, SHARE_ORIGINAL_DOCUMENTS]}
+              scopeType: {enum: [PLATFORM, ORGANIZATION_APPLICATION, RFQ, LISTING, CONTRACT]}
+              scopeId: {type: string, minLength: 1}
+              action: {enum: [GRANTED, WITHDRAWN]}
+              statementVersion: {type: string, minLength: 1}
+              statementHash: {type: string, pattern: "^[0-9a-f]{64}$"}
+              actorUserId: {$ref: "#/$defs/uuid"}
+              organizationId: {$ref: "#/$defs/nullableUuid"}
+              recordedAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: user-service
+        x-consumers: [audit-service]
+        x-source: user-service-phase2-design.md section 12; hash-chain-phase2-design.md section 2
+        x-side-effect-boundary: Evidence only. audit-service appends it to the hash chain and never answers "is it granted"; services ask user-service checkConsentInternal.
 oneOf:
   - $ref: "#/$defs/contractCreated"
   - $ref: "#/$defs/contractWithdrawn"
@@ -1806,3 +1833,4 @@ oneOf:
   - $ref: "#/$defs/fileEmailNotice"
   - $ref: "#/$defs/listingChanged"
   - $ref: "#/$defs/rfqListingIntroduced"
+  - $ref: "#/$defs/consentChanged"
