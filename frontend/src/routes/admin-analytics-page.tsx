@@ -25,7 +25,7 @@ export function AdminAnalyticsPage() {
   }
 
   return (
-    <AppPageShell title="Báo cáo phân tích" crumbs={[{ label: "Báo cáo phân tích" }]}>
+    <AppPageShell title="Báo cáo phân tích">
       <Banner variant="info">
         Số liệu lấy từ các sự kiện hệ thống đã ghi nhận, cập nhật ngay khi có sự kiện mới.
       </Banner>

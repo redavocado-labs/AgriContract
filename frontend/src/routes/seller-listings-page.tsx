@@ -20,7 +20,7 @@ export function SellerListingsPage() {
   const items = query.data?.content ?? []
 
   return (
-    <AppPageShell crumbs={[{ label: "Tin bán của tôi" }]}>
+    <AppPageShell>
       <title>Tin bán của tôi — AgriContract</title>
 
       <PageHeader

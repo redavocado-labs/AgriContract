@@ -1,27 +1,36 @@
 import { Navigate } from "react-router-dom"
-import { OrganizationLayout } from "@/features/organization/components/organization-layout"
 import { OrganizationForm } from "@/features/organization/components/organization-form"
 import {
   ProfileError,
   ProfileLoading,
 } from "@/features/organization/components/profile-state"
 import { useOrganizationProfile } from "@/features/organization/hooks/use-organization-profile"
+import { PublicHeader } from "@/routes/layouts/public-header"
+import { PublicShell } from "@/shared/layout"
+import { PageHeader } from "@/shared/ui/page-header"
 
 export function OrganizationOnboardingPage() {
   const profile = useOrganizationProfile()
   if (profile.data) return <Navigate to="/account" replace />
   return (
-    <OrganizationLayout title="Hoàn tất hồ sơ doanh nghiệp" onboarding>
-      {profile.isPending ? (
-        <ProfileLoading />
-      ) : profile.isError ? (
-        <ProfileError
-          error={profile.error}
-          retry={() => void profile.refetch()}
+    <PublicShell header={<PublicHeader />}>
+      <title>Hoàn tất hồ sơ doanh nghiệp — AgriContract</title>
+      <div className="mx-auto w-full max-w-2xl space-y-6">
+        <PageHeader
+          title="Hoàn tất hồ sơ doanh nghiệp"
+          subtitle="Bổ sung thông tin tổ chức để gửi hồ sơ xác minh."
         />
-      ) : profile.data === null ? (
-        <OrganizationForm />
-      ) : null}
-    </OrganizationLayout>
+        {profile.isPending ? (
+          <ProfileLoading />
+        ) : profile.isError ? (
+          <ProfileError
+            error={profile.error}
+            retry={() => void profile.refetch()}
+          />
+        ) : profile.data === null ? (
+          <OrganizationForm />
+        ) : null}
+      </div>
+    </PublicShell>
   )
 }

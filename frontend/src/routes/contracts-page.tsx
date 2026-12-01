@@ -49,7 +49,7 @@ export function ContractsPage() {
   }
 
   return (
-    <AppPageShell crumbs={[{ label: "Hợp đồng" }]}>
+    <AppPageShell>
       <title>Hợp đồng của tôi — AgriContract</title>
 
       <PageHeader

@@ -15,7 +15,7 @@ interface AppPageShellProps {
 
 function AppPageShell({
   title,
-  crumbs = [{ label: "Hợp đồng", to: "/contracts" }],
+  crumbs = [],
   aside,
   children,
 }: AppPageShellProps) {
