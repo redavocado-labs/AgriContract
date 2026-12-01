@@ -102,7 +102,7 @@ Prompt for the agent (change the numbers):
 |---|---|---|
 | G0 | done | feat/fe-redesign |
 | G1 | done | feat/fe-redesign |
-| G2 | not started | |
+| G2 | done | feat/fe-redesign |
 | G3.1 PageHeader, ErrorState, StatTile | not started | |
 | G3.2 ActionRow, KeyValueList | not started | |
 | G3.3 NextStep | not started | |
