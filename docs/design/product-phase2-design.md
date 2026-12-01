@@ -132,6 +132,69 @@ Rơi vào class rừng tự nhiên 2020 → `geoRiskLevel = HIGH_RISK`; rơi và
 - Lô đã `CHECKED` không kiểm lại khi đổi `dataset_version` (dữ liệu demo `demo-daklak-v1` chỉ có ở stack demo/test).
 - Repo chỉ chứa script + README (ghi nguồn cả hai bộ, CC-BY 4.0), không chứa file dữ liệu.
 
+### 2.2.5 Lớp 2 EUDR — biến động sau 31/12/2020, engine theo cây quyết định Whisp/FAO (mới 02/12/2026, D134)
+
+Lớp 1 (§2.2.4) chỉ trả lời "năm 2020 có phải rừng không". Lớp 2 trả lời "từ 2021 tới nay có bị chuyển thành đất trồng không". Đây là engine nhóm tự viết; **luật đánh giá theo cây quyết định cây lâu năm của Whisp** (FAO/Forest Data Partnership, mã nguồn MIT, ghi nguồn), **không tự đặt ngưỡng NDVI** và không dùng package Whisp (bản 3.0.0a25 còn alpha, luật đổi giữa các bản).
+
+**Khi nào chạy:** job nền `EudrChangeCheckJob` trong product-service, ngay khi lớp 1 cho kết quả **khác** `LOW_RISK` (`HIGH_RISK`, `INCONCLUSIVE`, hoặc `UNVERIFIED` vì ngoài coverage). Lớp 1 `LOW_RISK` → đạt luôn, không chạy lớp 2. Gắn lô vào listing mới mà lần kiểm lớp 2 gần nhất đã quá **90 ngày** → chạy lại. Lô sửa hình → chạy lại từ lớp 1.
+
+**Cách chạy:** job gửi ranh giới lô (POINT → hình tròn theo diện tích khai, như D109) lên Google Earth Engine (cùng project với loader lớp 1), tính tỉ lệ diện tích lô bị mỗi bộ dữ liệu phủ, nhận về các con số rồi áp cây quyết định ở server mình. Earth Engine chậm (vài giây tới vài phút/lô) và giới hạn số yêu cầu đồng thời nên job xếp hàng gửi dần; lỗi thì lô đứng `PENDING`, lần sau thử lại. Cách gọi (REST API của Earth Engine từ Java hay worker Python nhỏ trong product-service) do người code chọn, không đổi contract.
+
+**Cây quyết định (cây lâu năm, cà phê):**
+
+```text
+1. Năm 2020 có tán cây?                        không → THẤP
+2. Năm 2020 có bản đồ nông nghiệp/cây trồng?   có (≥ 50% diện tích lô) → THẤP   (vườn có trước mốc)
+3. Có biến động trước 2020?                    có (≥ 50%) → THẤP                (vườn lập trước mốc, kể cả cà phê dưới tán)
+4. Có biến động/phá rừng từ 2021?              có (≥ 10%) → CAO
+                                               không → CẦN THÊM THÔNG TIN       (vd cà phê dưới tán, không có dấu hiệu gì)
+```
+
+"Có" = một bộ dữ liệu của câu đó phủ quá tỉ lệ diện tích lô ghi trong ngoặc (mặc định Whisp 10%; 50% cho câu dẫn tới THẤP để khó lọt). Danh sách bộ dữ liệu cho từng câu (tán cây 2020, cây trồng 2020, biến động trước/sau 2020 — Hansen, JRC TMF, cảnh báo GFW…) lấy theo `layers_description.md` của phiên bản Whisp được ghim; ghi vào `rule_version` (vd `whisp-pcrop-3.0.0a25-r1`). Đổi luật/bộ dữ liệu = `rule_version` mới, lô cũ giữ kết quả cũ tới lần kiểm lại.
+
+**Kết quả lưu:** bảng append-only `plot_eudr_change_check` (lô, hash hình, `rule_version`, kết quả từng câu + tỉ lệ phủ của từng bộ dữ liệu, năm biến động nếu có — lấy từ Hansen, diện tích bị ảnh hưởng, ngày kiểm). Trên lô: `satelliteChange`:
+
+| Whisp | `satelliteChange` | Ý nghĩa |
+|---|---|---|
+| THẤP | `NONE` | đạt |
+| CAO | `DETECTED` | có biến động sau mốc → lớp 3 |
+| CẦN THÊM THÔNG TIN | `INSUFFICIENT_DATA` | chưa đủ dữ liệu → seller nộp thêm cho lớp 3 |
+
+Câu trả lời trước hội đồng: engine nhóm tự viết; dữ liệu vệ tinh của các viện (UMD, JRC, WRI…); luật đánh giá rủi ro theo phương pháp FAO/Whisp vì đó là chuẩn ngành cho EUDR.
+
+### 2.2.6 Lớp 3 EUDR, trạng thái tách bạch và hiển thị cho buyer (mới 02/12/2026, D134/D135)
+
+**Lớp 3 — OPERATOR xem lại.** Lô `DETECTED` hoặc `INSUFFICIENT_DATA` mở review lý do `EUDR_CHANGE` (cùng hàng chờ UC12 §2.3c). Seller nộp được ngay từ lúc khai lô (không bỏ qua lớp 1, 2):
+- ảnh thực địa có tọa độ (UC11 — nay mở cả cho lô `DETECTED`/`INSUFFICIENT_DATA`);
+- giấy tờ pháp lý theo lô qua `uploadPlotLegalDocument`: `LAND_USE_CERTIFICATE` (sổ đỏ), `LOCAL_AUTHORITY_LETTER` (công văn xã/huyện), `CADASTRAL_EXTRACT` vẫn qua UC10.
+
+OPERATOR kết luận bằng `concludePlotEudrReview`, **ba nhãn riêng**:
+
+| Nhãn | Giá trị | Căn cứ được dùng |
+|---|---|---|
+| `eudrConclusion` | `NOT_DEFORESTATION` (→ đạt), `DEFORESTATION_CONFIRMED` (→ không đạt), `STILL_INSUFFICIENT` | **Chỉ ảnh**: ảnh vệ tinh lịch sử độ phân giải cao 2018–nay, ảnh thực địa có tọa độ. `NOT_DEFORESTATION` chỉ khi ảnh cho thấy biến động không phải chuyển rừng thành đất trồng sau mốc (tái canh cà phê, dữ liệu vệ tinh sai, biến động có trước 2020) |
+| `sellerResponsibility` | `NOT_INVOLVED`, `INVOLVED`, `UNKNOWN` | giấy tờ + ảnh |
+| `legalLandUse` | `CONFIRMED`, `NOT_CONFIRMED`, `UNKNOWN` | giấy tờ |
+
+**Giấy tờ không bao giờ cho "đạt EUDR"** (FAQ EUDR bản 5: "không phá rừng" và "hợp pháp" là hai yêu cầu riêng; rừng xét theo hiện trạng, không theo loại đất trên giấy). Rừng chuyển thành vườn sau 2020 → không đạt, dù giấy tờ gì. Sổ đỏ không bắt buộc cho EUDR (luật nước sở tại không bắt thì EUDR không bắt); có thì dùng cho `legalLandUse`. `legalLandUse = CONFIRMED` nghĩa là **"AgriContract đã đối chiếu giấy chứng nhận số … do seller cung cấp: tên, địa chỉ thửa và vị trí khớp với lô đã khai (ngày …, operator …). Kết quả đối chiếu này không thay thế xác nhận của cơ quan nhà nước."** — sàn không xác nhận quyền sở hữu/quyền sử dụng đất (D135).
+
+**`eudrStatus` của lô** (một giá trị, tính từ các lớp):
+
+| Điều kiện | `eudrStatus` |
+|---|---|
+| Lớp 1 `LOW_RISK`, hoặc lớp 2 `NONE`, hoặc lớp 3 `NOT_DEFORESTATION` | `PASS` |
+| Lớp 2 `DETECTED` chưa có kết luận lớp 3, hoặc lớp 3 `DEFORESTATION_CONFIRMED` | `NOT_PASS` |
+| Lớp 2 `INSUFFICIENT_DATA` chưa có kết luận, hoặc lớp 3 `STILL_INSUFFICIENT` | `INCONCLUSIVE` |
+| Đang chờ lớp 1/2 | `PENDING` |
+
+Listing lấy `eudrStatus` **xấu nhất** trong các lô (`NOT_PASS` > `INCONCLUSIVE` > `PENDING` > `PASS`); đổi thì phát `listing.changed` (`EUDR_STATUS_CHANGED`).
+
+**Không chặn bán (D134):** lô không đạt hoặc chưa đủ dữ liệu vẫn bán được; listing chỉ mang nhãn. Buyer cần hàng đạt EUDR tự lọc (RFQ `requireEudrPass`, hoặc lọc ở chợ).
+
+**Hiển thị cho buyer:** nhãn chính theo `eudrStatus` — `Đạt sàng lọc`, `Đang xác minh biến động` (PENDING hoặc review lớp 3 đang mở), `Chưa đạt sàng lọc EUDR`, `Chưa đủ dữ liệu`. Nhãn phụ độc lập: `Đã đối chiếu giấy tờ sử dụng đất` (`legalLandUse = CONFIRMED`), `Seller không bị xác định là bên gây ra biến động` (`NOT_INVOLVED`), `Có biến động sau mốc EUDR` (lớp 2 `DETECTED`). Buyer xem được lớp đã chạy, ngày kiểm lần cuối, năm và diện tích biến động, nguồn dữ liệu + `rule_version`, kết luận OPERATOR. Không hiện file giấy tờ hay dữ liệu cá nhân (chỉ qua gói bằng chứng khi seller đồng ý — hash-chain §8).
+
+**Known Limitation:** bản đồ diễn biến rừng của `tnr.vnforest.gov.vn` chưa dùng (chưa rõ điều khoản dùng dữ liệu WFS); nhãn EUDR là kết quả sàng lọc hỗ trợ due diligence, không phải xác nhận tuân thủ.
+
 ### 2.2 Nguồn nhập liệu — KML import là đường chính, pin thủ công là fallback hẹp
 
 **Chốt (04/07/2026), phát hiện qua đối chiếu thực tế ngành (nguồn: cross-check độc lập giữa web search và NotebookLM podcast — 2 nguồn khác nhau ra cùng kết luận):** cán bộ địa chính, công ty xuất khẩu, hoặc NGO ở Việt Nam đã và đang đo GPS chuyên dụng cho đúng mục đích chuẩn bị EUDR, ra file KML/Excel toạ độ sẵn có. Bắt HTX tự đo lại từ đầu là làm lại việc đã có người làm.

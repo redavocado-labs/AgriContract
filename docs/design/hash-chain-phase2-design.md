@@ -34,7 +34,7 @@ metadata:
 | `milestone.cancelled_with_penalty`             | ✅         | Căn cứ tính `lockDurationDays`, penalty debt — có giá trị làm bằng chứng theo Luật TM 2005 Điều 302               |
 | `milestone.settled.local-check` (Local Outbox) | ❌         | Không phải domain event — chỉ là cơ chế sync nội bộ `Milestone`→`Contract`, không có ý nghĩa pháp lý              |
 
-**Bổ sung 02/12/2026 (D136):** `consent.changed` (user-service) ✅ vào chain — bằng chứng "lúc gửi tin/chia sẻ giấy tờ này, người đó đã đồng ý câu chữ phiên bản nào". **D135:** `eudr.evidence_package_frozen` và `eudr.evidence_package_finalized` (audit-service tự tạo) ✅ — hash gói bằng chứng EUDR lúc ký và lúc SETTLED.
+**Bổ sung 02/12/2026 (D136):** `consent.changed` (user-service) ✅ vào chain — bằng chứng "lúc gửi tin/chia sẻ giấy tờ này, người đó đã đồng ý câu chữ phiên bản nào". **D135:** audit-service tự ghi bản ghi `EUDR_PACKAGE_FROZEN` (lúc ký) và `EUDR_PACKAGE_FINALIZED` (lúc SETTLED) mang hash gói bằng chứng EUDR (§8) ✅ — không cần event qua broker vì chính audit-service tạo gói.
 
 ### 2.2 Nguồn khác (đã có sẵn ở mục 4, 6 — chỉ liệt kê, không thiết kế lại)
 
@@ -318,6 +318,33 @@ Toàn bộ thiết kế 3 lớp (hash chain + multi-location + email anchor) đ�
 **Khi hội đồng hỏi:** _"Đây là giới hạn cố hữu của mô hình trusted-operator mà nhóm chọn có chủ đích thay vì blockchain, phù hợp ràng buộc thời gian/nhân lực thật của dự án — không phải điểm mù bị bỏ sót. External Verifier kill switch thu hẹp lỗ hổng bằng cách đưa cả phát hiện lẫn phản ứng ra ngoài tầm Admin nội bộ."_
 
 ---
+
+## 8. Gói bằng chứng EUDR (mới 02/12/2026 — D135, owner audit-service, code: Cường)
+
+**Gói này hỗ trợ buyer làm tờ khai DDS, không phải DDS.** Tên hiển thị: "EUDR evidence package / DDS-supporting export". Risk assessment, mitigation và nộp DDS là việc của buyer/trader theo pháp luật EU.
+
+**Gắn với hợp đồng, không với listing:** buyer khai cho đúng lô hàng đã mua; một listing bán cho 3 buyer ra 3 gói.
+
+```text
+contract.signed  → audit-service gọi product getContractPlotEudrEvidence(contractId)
+                 → dựng gói (JSON chuẩn hoá) → packageHash → bản ghi EUDR_PACKAGE_FROZEN vào chain
+                 → status FROZEN
+contract.settled → thêm lượng thực giao từng đợt (từ milestone.settled đã có trong chain)
+                 → sinh PDF + GeoJSON + CSV qua file-service storeSystemGenerated
+                 → bản ghi EUDR_PACKAGE_FINALIZED (hash từng file) → status FINAL
+lỗi sinh file    → status GENERATION_FAILED, OPERATOR bấm sinh lại (nội dung đóng băng không đổi)
+```
+
+**Nội dung:**
+- Danh sách lô + tọa độ (GeoJSON theo định dạng hệ thống thông tin EUDR: POLYGON, hoặc POINT cho lô ≤ 4 ha), tỉnh, diện tích.
+- Kết quả từng lô: lớp 1 (`dataset_version`), lớp 2 (`rule_version`, ngày kiểm, năm/diện tích biến động), lớp 3 (kết luận OPERATOR, ngày), `eudrStatus` lúc đóng băng.
+- Giấy tờ seller đã nộp và đã được đối chiếu: **mặc định chỉ kết quả đối chiếu + hash file**, kèm câu chữ cố định "AgriContract đã đối chiếu … không thay thế xác nhận của cơ quan nhà nước". File gốc chỉ được kèm khi seller có consent `SHARE_ORIGINAL_DOCUMENTS` cho hợp đồng đó còn hiệu lực lúc sinh (user-service §12; seller tự cam kết đã được người đứng tên đồng ý). Không kèm CCCD hay dữ liệu cá nhân khác.
+- Lượng hàng thực giao từng đợt (bản FINAL).
+- `packageHash`, thời điểm đóng băng, phiên bản dữ liệu, tham chiếu bản ghi chain để ai cũng kiểm được gói không bị sửa (`/api/v1/audit/**`, §4.6).
+
+**Ai tải:** mọi thành viên của tổ chức buyer và tổ chức seller của hợp đồng, và OPERATOR. Mỗi lần tải ghi log. Buyer gửi tiếp cho cơ quan EU hay khách của họ là việc của buyer. **EU hỏi thêm giấy tờ gốc:** buyer gửi yêu cầu qua sàn, seller duyệt từng lần; duyệt → sinh bản bổ sung có file gốc, hash riêng.
+
+`goodsTerms.traceabilitySnapshot` (milestone-escrow §2.1c) giữ nullable và không dùng ở v1: gói chỉ có sau chữ ký thứ 2, liên kết qua `contractId`.
 
 ## 7. Status — Hash Chain Design
 
