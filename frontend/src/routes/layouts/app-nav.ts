@@ -51,13 +51,39 @@ export function buildAppNavItems(
           },
         ]
       : []),
+    ...(roles.includes("INSPECTOR")
+      ? [
+          {
+            label: "Phân công giám định",
+            icon: "fact_check",
+            href: "/inspections",
+            active: pathname.startsWith("/inspections"),
+          },
+        ]
+      : []),
     ...(roles.includes("ARBITRATOR")
       ? [
           {
             label: "Tranh chấp chờ duyệt",
             icon: "gavel",
             href: "/disputes",
-            active: pathname.startsWith("/disputes"),
+            active:
+              pathname === "/disputes" ||
+              (pathname.startsWith("/disputes/") &&
+                !pathname.startsWith("/disputes/force-majeure") &&
+                !pathname.startsWith("/disputes/reputation-actions")),
+          },
+          {
+            label: "Bất khả kháng chờ xét",
+            icon: "thunderstorm",
+            href: "/disputes/force-majeure",
+            active: pathname.startsWith("/disputes/force-majeure"),
+          },
+          {
+            label: "Duyệt khoá uy tín",
+            icon: "shield_person",
+            href: "/disputes/reputation-actions",
+            active: pathname.startsWith("/disputes/reputation-actions"),
           },
         ]
       : []),
@@ -70,16 +96,40 @@ export function buildAppNavItems(
             active: pathname === "/operations",
           },
           {
-            label: "Gửi lại lệnh tiền",
-            icon: "restart_alt",
-            href: "/operations/remedy",
-            active: pathname.startsWith("/operations/remedy"),
+            label: "Duyệt KYC",
+            icon: "badge",
+            href: "/operations/kyc",
+            active: pathname.startsWith("/operations/kyc"),
           },
           {
             label: "Review lô đất",
             icon: "map",
             href: "/operations/plot-reviews",
             active: pathname.startsWith("/operations/plot-reviews"),
+          },
+          {
+            label: "Đợt khoá tiền lỗi",
+            icon: "account_balance_wallet",
+            href: "/operations/milestone-funding",
+            active: pathname.startsWith("/operations/milestone-funding"),
+          },
+          {
+            label: "Gửi lại lệnh tiền",
+            icon: "restart_alt",
+            href: "/operations/remedy",
+            active: pathname.startsWith("/operations/remedy"),
+          },
+          {
+            label: "Giám định Level 2",
+            icon: "verified",
+            href: "/operations/level2",
+            active: pathname.startsWith("/operations/level2"),
+          },
+          {
+            label: "Quản trị uy tín",
+            icon: "policy",
+            href: "/operations/reputation",
+            active: pathname.startsWith("/operations/reputation"),
           },
         ]
       : []),
@@ -96,6 +146,12 @@ export function buildAppNavItems(
             icon: "monitoring",
             href: "/admin/analytics",
             active: pathname.startsWith("/admin/analytics"),
+          },
+          {
+            label: "Tổ chức Level 2",
+            icon: "verified_user",
+            href: "/admin/level2-organisations",
+            active: pathname.startsWith("/admin/level2-organisations"),
           },
         ]
       : []),
