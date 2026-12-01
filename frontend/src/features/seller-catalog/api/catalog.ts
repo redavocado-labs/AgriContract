@@ -1,0 +1,371 @@
+import { z } from "zod"
+import { apiClient } from "@/shared/api/client"
+import { parseApiError } from "@/shared/api/errors"
+import type { ProvinceCode } from "../lib/provinces"
+
+const numOrDecimal = z
+  .union([z.number(), z.string().regex(/^\d+(?:\.\d+)?$/)])
+  .transform(Number)
+
+export const plotRegistryItemSchema = z.object({
+  registryEntryId: z.string().min(1),
+  householdLabel: z.string().min(1),
+  geometryType: z.enum(["POINT", "POLYGON", "MULTIPOLYGON"]),
+  areaHectares: numOrDecimal.nullable(),
+  source: z.enum(["KML_IMPORT", "MANUAL_PIN"]),
+  declaredProvince: z.string().min(1),
+  geoVerificationStatus: z.enum(["PENDING", "CHECKED", "UNVERIFIED"]),
+  geoRiskLevel: z.enum(["LOW_RISK", "HIGH_RISK", "INCONCLUSIVE"]).nullable(),
+  importedAt: z.string(),
+})
+export type PlotRegistryItem = z.infer<typeof plotRegistryItemSchema>
+
+export const plotRegistryPageSchema = z.object({
+  content: z.array(plotRegistryItemSchema),
+  page: z.number().int().nonnegative(),
+  size: z.number().int().positive(),
+  totalElements: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+})
+export type PlotRegistryPage = z.infer<typeof plotRegistryPageSchema>
+
+export const plotResponseSchema = z.object({
+  registryEntryId: z.string().min(1),
+  householdLabel: z.string().min(1),
+  geometryType: z.enum(["POINT", "POLYGON", "MULTIPOLYGON"]),
+  geometryWkt: z.string().nullish(),
+  geometryHash: z.string().nullish(),
+  areaHectares: numOrDecimal.nullish(),
+  source: z.enum(["KML_IMPORT", "MANUAL_PIN"]),
+  accuracyMeters: numOrDecimal.nullish(),
+  verificationLevel: z.string().nullish(),
+  declaredProvince: z.string().min(1),
+  geoVerificationStatus: z.enum(["PENDING", "CHECKED", "UNVERIFIED"]),
+  geoRiskLevel: z.enum(["LOW_RISK", "HIGH_RISK", "INCONCLUSIVE"]).nullable(),
+  importedAt: z.string(),
+})
+export type PlotResponse = z.infer<typeof plotResponseSchema>
+
+export const plotImportResultSchema = z.object({
+  created: z.array(plotResponseSchema),
+  updated: z.array(plotResponseSchema).default([]),
+  rejected: z.array(
+    z.object({
+      placemark: z.string(),
+      reason: z.string(),
+    })
+  ),
+})
+export type PlotImportResult = z.infer<typeof plotImportResultSchema>
+
+export interface AddPlotManuallyInput {
+  householdLabel: string
+  latitude: number
+  longitude: number
+  areaHectares: number
+  accuracyMeters?: number
+  declaredProvince: ProvinceCode
+}
+
+export async function listMyPlots(
+  page: number,
+  size = 20,
+  signal?: AbortSignal
+): Promise<PlotRegistryPage> {
+  const { data } = await apiClient.get<unknown>("/api/v1/plots", {
+    params: { page, size },
+    signal,
+  })
+  return plotRegistryPageSchema.parse(data)
+}
+
+export async function addPlotManually(
+  input: AddPlotManuallyInput,
+  idempotencyKey: string
+): Promise<PlotResponse> {
+  const body = {
+    householdLabel: input.householdLabel.trim(),
+    latitude: input.latitude,
+    longitude: input.longitude,
+    areaHectares: input.areaHectares,
+    ...(input.accuracyMeters !== undefined
+      ? { accuracyMeters: input.accuracyMeters }
+      : {}),
+    declaredProvince: input.declaredProvince,
+  }
+  const { data } = await apiClient.post<unknown>("/api/v1/plots", body, {
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+  })
+  return plotResponseSchema.parse(data)
+}
+
+export async function importPlotsKml(
+  declaredProvince: ProvinceCode,
+  kmlContent: string,
+  idempotencyKey: string
+): Promise<PlotImportResult> {
+  const { data } = await apiClient.post<unknown>("/api/v1/plots", kmlContent, {
+    params: { declaredProvince },
+    headers: {
+      "Content-Type": "application/vnd.google-earth.kml+xml",
+      "Idempotency-Key": idempotencyKey,
+    },
+  })
+  return plotImportResultSchema.parse(data)
+}
+
+export const categorySummarySchema = z.object({
+  categoryId: z.string().min(1),
+  name: z.string().min(1),
+  commodity: z.string().nullable(),
+})
+export type CategorySummary = z.infer<typeof categorySummarySchema>
+
+export const categoryResponseSchema = z.object({
+  categoryId: z.string().min(1),
+  name: z.string().min(1),
+  status: z.enum(["PENDING", "APPROVED", "REJECTED"]),
+  rejectionReason: z.string().nullish(),
+  proposedBy: z.string().nullish(),
+  commodity: z.string().nullish(),
+})
+export type CategoryResponse = z.infer<typeof categoryResponseSchema>
+
+export async function listApprovedCategories(
+  signal?: AbortSignal
+): Promise<CategorySummary[]> {
+  const { data } = await apiClient.get<unknown>("/api/v1/categories", {
+    signal,
+  })
+  return z.array(categorySummarySchema).parse(data)
+}
+
+export async function proposeCategory(
+  name: string
+): Promise<CategoryResponse> {
+  const { data } = await apiClient.post<unknown>("/api/v1/categories", {
+    name: name.trim(),
+  })
+  return categoryResponseSchema.parse(data)
+}
+
+export const productResponseSchema = z.object({
+  productId: z.string().min(1),
+  name: z.string().min(1),
+  unit: z.string().min(1),
+  categoryId: z.string().min(1),
+  images: z.array(z.string()),
+  cropYear: z.number().int().nullable(),
+  harvestSeason: z.string().nullable(),
+  certifications: z.array(z.string()).nullable(),
+})
+export type ProductResponse = z.infer<typeof productResponseSchema>
+
+export interface CreateProductInput {
+  name: string
+  unit: string
+  categoryId: string
+  imageUrls: string[]
+  cropYear?: number
+  harvestSeason?: string
+  certifications?: string[]
+}
+
+export async function createProduct(
+  input: CreateProductInput
+): Promise<ProductResponse> {
+  const { data } = await apiClient.post<unknown>("/api/v1/products", {
+    name: input.name.trim(),
+    unit: input.unit.trim(),
+    categoryId: input.categoryId,
+    imageUrls: input.imageUrls,
+    ...(input.cropYear ? { cropYear: input.cropYear } : {}),
+    ...(input.harvestSeason?.trim()
+      ? { harvestSeason: input.harvestSeason.trim() }
+      : {}),
+    ...(input.certifications?.length
+      ? { certifications: input.certifications }
+      : {}),
+  })
+  return productResponseSchema.parse(data)
+}
+
+const qualitySpecSchema = z.object({
+  commodity: z.literal("COFFEE"),
+  type: z.enum(["ARABICA", "ROBUSTA"]),
+  moisturePercent: z.number(),
+  foreignMatterPercent: z.number(),
+  blackBrokenBeansPercent: z.number(),
+})
+
+export const sellerListingSchema = z.object({
+  listingId: z.string().min(1),
+  sellerId: z.string().min(1),
+  productId: z.string().min(1),
+  productName: z.string().min(1),
+  unitOfMeasure: z.string().min(1),
+  offeredQuantity: numOrDecimal,
+  quantityAvailable: numOrDecimal.nullable(),
+  minOrderQuantity: numOrDecimal.nullable(),
+  askingUnitPrice: z.string().regex(/^\d+\.\d{2}$/),
+  status: z.enum([
+    "DRAFT",
+    "AVAILABLE",
+    "PARTIALLY_COMMITTED",
+    "PAUSED",
+    "CLOSED",
+  ]),
+  listingVersionToken: z.string().min(1),
+  registryEntryIds: z.array(z.string()),
+  categoryId: z.string().nullish(),
+  commodity: z.string().nullish(),
+  regionText: z.string().nullish(),
+  declaredQualitySpec: qualitySpecSchema.nullish(),
+  legacyQualitySpecMissing: z.boolean().optional(),
+  cropYear: z.number().int().nullish(),
+  harvestSeason: z.string().nullish(),
+  certifications: z.array(z.string()).nullish(),
+  packagingDeclaration: z.string().nullish(),
+  warehouseLocation: z.string().nullish(),
+  estimatedAvailabilityDate: z.string().nullish(),
+  traceabilityEvidencePackageId: z.string().nullish(),
+})
+export type SellerListing = z.infer<typeof sellerListingSchema>
+
+export const sellerListingPageSchema = z.object({
+  content: z.array(sellerListingSchema),
+  page: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+  totalElements: z.number().int().nonnegative(),
+})
+export type SellerListingPage = z.infer<typeof sellerListingPageSchema>
+
+export interface CreateOrUpdateListingInput {
+  productId: string
+  productName: string
+  offeredQuantity: number
+  minOrderQuantity: number
+  askingUnitPrice: string
+  registryEntryIds: string[]
+  regionText: string
+  declaredQualitySpec: {
+    commodity: "COFFEE"
+    type: "ARABICA" | "ROBUSTA"
+    moisturePercent: number
+    foreignMatterPercent: number
+    blackBrokenBeansPercent: number
+  }
+  packagingDeclaration?: string
+  warehouseLocation?: string
+  estimatedAvailabilityDate?: string
+  traceabilityEvidencePackageId?: string
+}
+
+function listingWireBody(input: CreateOrUpdateListingInput) {
+  return {
+    productId: input.productId.trim(),
+    productName: input.productName.trim(),
+    unitOfMeasure: "KG" as const,
+    offeredQuantity: input.offeredQuantity,
+    minOrderQuantity: input.minOrderQuantity,
+    askingUnitPrice: input.askingUnitPrice,
+    registryEntryIds: input.registryEntryIds,
+    regionText: input.regionText.trim(),
+    declaredQualitySpec: input.declaredQualitySpec,
+    ...(input.packagingDeclaration?.trim()
+      ? { packagingDeclaration: input.packagingDeclaration.trim() }
+      : {}),
+    ...(input.warehouseLocation?.trim()
+      ? { warehouseLocation: input.warehouseLocation.trim() }
+      : {}),
+    ...(input.estimatedAvailabilityDate
+      ? { estimatedAvailabilityDate: input.estimatedAvailabilityDate }
+      : {}),
+    ...(input.traceabilityEvidencePackageId?.trim()
+      ? {
+          traceabilityEvidencePackageId:
+            input.traceabilityEvidencePackageId.trim(),
+        }
+      : {}),
+  }
+}
+
+export async function listSellerListings(
+  page: number,
+  size = 20,
+  signal?: AbortSignal
+): Promise<SellerListingPage> {
+  const { data } = await apiClient.get<unknown>("/api/v1/listings/seller", {
+    params: { page, size },
+    signal,
+  })
+  return sellerListingPageSchema.parse(data)
+}
+
+export async function createSellerListing(
+  input: CreateOrUpdateListingInput,
+  idempotencyKey: string
+): Promise<SellerListing> {
+  const { data } = await apiClient.post<unknown>(
+    "/api/v1/listings",
+    listingWireBody(input),
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  )
+  return sellerListingSchema.parse(data)
+}
+
+export async function updateSellerListing(
+  listingId: string,
+  input: CreateOrUpdateListingInput,
+  idempotencyKey: string
+): Promise<SellerListing> {
+  const { data } = await apiClient.put<unknown>(
+    `/api/v1/listings/${encodeURIComponent(listingId)}`,
+    listingWireBody(input),
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  )
+  return sellerListingSchema.parse(data)
+}
+
+const catalogErrors: Record<string, string> = {
+  NO_PLACEMARK_IMPORTED:
+    "Không có lô nào trong tệp KML được lưu. Kiểm tra chi tiết từng lô bên dưới.",
+  INVALID_KML: "Tệp KML không đúng cấu trúc XML/KML hợp lệ.",
+  KML_TOO_LARGE: "Tệp KML vượt quá giới hạn dung lượng 5 MB.",
+  PLOT_VERIFICATION_PENDING:
+    "Có lô đất vẫn đang chờ kiểm tra nền rừng (PENDING), chưa thể đưa vào nguồn hàng.",
+  PLOT_NOT_OWNED: "Có lô đất không thuộc tài khoản người bán hiện tại.",
+  CATEGORY_NOT_APPROVED:
+    "Ngành hàng chưa được Operator phê duyệt, chưa thể tạo sản phẩm.",
+  PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm đã chọn.",
+  LISTING_NOT_FOUND: "Không tìm thấy nguồn hàng cần sửa.",
+  LISTING_FORBIDDEN: "Bạn không có quyền sửa nguồn hàng này.",
+  INSUFFICIENT_OFFERED_QUANTITY:
+    "Tổng khối lượng chào bán mới nhỏ hơn khối lượng đã giữ hàng.",
+  IDEMPOTENCY_KEY_REUSED:
+    "Mã giao dịch đã được dùng cho nội dung khác. Vui lòng thử lại.",
+  VALIDATION_FAILED: "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường.",
+}
+
+export function catalogErrorMessage(error: unknown): string {
+  const parsed = parseApiError(error)
+  if (parsed.code === "NO_PLACEMARK_IMPORTED" && parsed.message) {
+    return parsed.message
+  }
+  if (Object.hasOwn(catalogErrors, parsed.code)) {
+    return catalogErrors[parsed.code] ?? "Yêu cầu không thành công."
+  }
+  if (parsed.status === 401)
+    return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+  if (parsed.status === 403)
+    return "Chỉ tài khoản Bên bán (SELLER) đã xác minh mới được thực hiện thao tác này."
+  if (parsed.status === 413)
+    return "Tệp vượt quá giới hạn dung lượng của cổng API (mặc định 1 MB trên Gateway)."
+  if (parsed.status >= 500)
+    return "Dịch vụ sản phẩm tạm thời không khả dụng. Vui lòng thử lại sau."
+  if (error instanceof Error && !parsed.status) return error.message
+  return parsed.message
+}
