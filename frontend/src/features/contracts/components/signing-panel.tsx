@@ -155,14 +155,8 @@ export function SigningPanel({ contract }: { contract: Contract }) {
           nghiệp trước khi ký.
         </Banner>
       )}
-      {contract.hash && (
-        <ContentHashDisplay
-          className="max-w-full break-all"
-          hash={contract.hash}
-        />
-      )}
       {consent && (
-        <>
+        <div className="space-y-2">
           <Checkbox
             label={consent.text}
             checked={accepted}
@@ -172,7 +166,18 @@ export function SigningPanel({ contract }: { contract: Contract }) {
           <p className="text-xs text-text-secondary">
             Phiên bản cam kết: {consent.version}
           </p>
-        </>
+        </div>
+      )}
+      {contract.hash && (
+        <div className="space-y-1.5 rounded-md border border-border-soft bg-surface-subtle p-3">
+          <p className="text-caption font-medium text-text-secondary">
+            Mã vân tay nội dung hợp đồng (SHA-256)
+          </p>
+          <ContentHashDisplay
+            className="max-w-full break-all"
+            hash={contract.hash}
+          />
+        </div>
       )}
       {error && (
         <Banner role="alert" variant="danger">
@@ -247,19 +252,26 @@ export function SigningPanel({ contract }: { contract: Contract }) {
           )}
         </div>
       ) : (
-        <Button
-          disabled={
-            busy ||
-            verification.pending ||
-            !allowed ||
-            !accepted ||
-            !session ||
-            Date.now() < session.resendAfter
-          }
-          onClick={() => void act("initiate")}
-        >
-          {busy ? "Đang xử lý…" : "Gửi mã OTP"}
-        </Button>
+        <div className="space-y-2">
+          <Button
+            disabled={
+              busy ||
+              verification.pending ||
+              !allowed ||
+              !accepted ||
+              !session ||
+              Date.now() < session.resendAfter
+            }
+            onClick={() => void act("initiate")}
+          >
+            {busy ? "Đang xử lý…" : "Gửi mã OTP để ký"}
+          </Button>
+          {allowed && !accepted ? (
+            <p className="text-caption text-text-secondary">
+              Tích vào ô xác nhận ở trên để nhận mã OTP và ký hợp đồng.
+            </p>
+          ) : null}
+        </div>
       )}
       {session && !session.challenge && session.resendAfter > now && (
         <Deadline

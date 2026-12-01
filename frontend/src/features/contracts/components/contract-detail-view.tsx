@@ -129,20 +129,42 @@ export function ContractDetailView({
     ? tab
     : "overview"
 
-  const totalQuantity = contract.milestones.reduce(
-    (sum, item) => sum + item.committedQuantity,
-    0
-  )
-  const totalValue = contract.milestones.reduce((sum, item) => {
-    const amount = Number(item.batchAmount)
-    return Number.isFinite(amount) ? sum + amount : sum
-  }, 0)
+  const schedule = Array.isArray(contract.terms.milestoneSchedule)
+    ? contract.terms.milestoneSchedule
+    : []
+  const milestoneCount = contract.milestones.length || schedule.length
+
+  const totalQuantity =
+    contract.milestones.length > 0
+      ? contract.milestones.reduce((sum, item) => sum + item.committedQuantity, 0)
+      : schedule.length > 0
+        ? schedule.reduce((sum, raw) => {
+            const qty =
+              raw && typeof raw === "object"
+                ? Number((raw as Record<string, unknown>).committedQuantity)
+                : 0
+            return Number.isFinite(qty) ? sum + qty : sum
+          }, 0)
+        : Number(contract.reservedQuantity ?? 0) || 0
+
+  const rawTotalValue =
+    contract.milestones.length > 0
+      ? contract.milestones.reduce((sum, item) => {
+          const amount = Number(item.batchAmount)
+          return Number.isFinite(amount) ? sum + amount : sum
+        }, 0)
+      : Number(contract.terms.totalContractValue ?? 0)
+  const totalValue = Number.isFinite(rawTotalValue) ? rawTotalValue : 0
+
   const unitPrice =
     contract.milestones[0]?.effectiveUnitPrice ??
-    (typeof contract.terms.unitPrice === "string" ||
-    typeof contract.terms.unitPrice === "number"
-      ? String(contract.terms.unitPrice)
-      : null)
+    (typeof contract.terms.agreedPrice === "string" ||
+    typeof contract.terms.agreedPrice === "number"
+      ? String(contract.terms.agreedPrice)
+      : typeof contract.terms.unitPrice === "string" ||
+          typeof contract.terms.unitPrice === "number"
+        ? String(contract.terms.unitPrice)
+        : null)
 
   return (
     <div className="space-y-6">
@@ -168,7 +190,7 @@ export function ContractDetailView({
         }
       />
 
-      {actions.nextStep ? (
+      {actions.nextStep && activeTab !== "sign" ? (
         <NextStep
           tone={actions.nextStep.tone}
           heading={actions.nextStep.heading}
@@ -196,7 +218,7 @@ export function ContractDetailView({
                 items={[
                   {
                     label: "Số đợt giao",
-                    value: `${contract.milestones.length} đợt`,
+                    value: `${milestoneCount} đợt`,
                   },
                   {
                     label: "Tổng khối lượng",
@@ -327,22 +349,73 @@ export function ContractDetailView({
       ) : null}
 
       {activeTab === "sign" && showSignTab ? (
-        <div id="signing-panel" className="space-y-6">
-          {actions.canNegotiate ? (
-            <Banner variant="warning">
-              CHƯA CÓ HIỆU LỰC — thông tin điều khoản dưới đây không phải PDF
-              hợp đồng do máy chủ phát hành.
-            </Banner>
-          ) : null}
-          <NegotiationForm
-            key={`terms-${contract.hash}`}
-            contract={contract}
-          />
-          <SigningPanel
-            key={`sign-${contract.hash}`}
-            contract={contract}
-          />
-        </div>
+        <TwoColumn
+          stickyAside
+          aside={
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <h3 className="text-h3 font-bold text-text-primary">
+                  Tóm tắt điều khoản sắp ký
+                </h3>
+                <KeyValueList
+                  items={[
+                    {
+                      label: "Số đợt giao",
+                      value: `${contract.milestones.length} đợt`,
+                    },
+                    {
+                      label: "Tổng khối lượng",
+                      value:
+                        totalQuantity > 0
+                          ? `${new Intl.NumberFormat("vi-VN").format(totalQuantity)} kg`
+                          : "—",
+                    },
+                    {
+                      label: "Đơn giá chốt",
+                      value: unitPrice
+                        ? `${formatDecimalVnd(unitPrice)} ₫ / kg`
+                        : "—",
+                      tone: "primary",
+                    },
+                    {
+                      label: "Tổng giá trị",
+                      value:
+                        totalValue > 0
+                          ? `${formatDecimalVnd(String(totalValue))} ₫`
+                          : "—",
+                      tone: "primary",
+                    },
+                  ]}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => changeTab("terms")}
+              >
+                <span>Xem toàn bộ điều khoản</span>
+              </Button>
+            </div>
+          }
+        >
+          <div id="signing-panel" className="space-y-6">
+            {actions.canNegotiate ? (
+              <Banner variant="warning">
+                CHƯA CÓ HIỆU LỰC — thông tin điều khoản dưới đây không phải PDF
+                hợp đồng do máy chủ phát hành.
+              </Banner>
+            ) : null}
+            <NegotiationForm
+              key={`terms-${contract.hash}`}
+              contract={contract}
+            />
+            <SigningPanel
+              key={`sign-${contract.hash}`}
+              contract={contract}
+            />
+          </div>
+        </TwoColumn>
       ) : null}
 
       {activeTab === "lifecycle" && showLifecycleTab ? (
