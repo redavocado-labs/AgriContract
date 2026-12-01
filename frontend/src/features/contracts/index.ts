@@ -1,3 +1,4 @@
+export { capabilities } from "./api/capabilities"
 export { milestoneSchema } from "./api/contracts"
 export { remedyDecisionSchema } from "./api/remedy"
 export type {
