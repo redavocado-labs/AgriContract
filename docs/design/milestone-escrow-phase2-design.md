@@ -1218,18 +1218,21 @@ Các mẫu nghiệp vụ dưới đây được literature/standard-contract xá
 
 ## 8e. Bảng kê thu mua nông sản không có hoá đơn — mẫu 02/TNDN (mới 02/12/2026, D139)
 
-**Vì sao:** seller hộ kinh doanh/cá nhân (`HOUSEHOLD`, D132) thường không xuất được hoá đơn. Doanh nghiệp mua nông sản trực tiếp của người sản xuất muốn tính vào chi phí được trừ thì phải lập **bảng kê thu mua theo mẫu 02/TNDN** (Thông tư 20/2026/TT-BTC, thay mẫu 01/TNDN của Thông tư 78/2014; căn cứ điểm b khoản 1 Điều 9 Nghị định 320/2025/NĐ-CP), có chứng từ thanh toán, và mỗi lần thanh toán từ 5 triệu đồng phải không dùng tiền mặt. Tiền trên AgriContract đi qua escrow/ngân hàng nên điều kiện không dùng tiền mặt có sẵn bằng chứng (sao kê, §5b bank). **Kiểm văn bản gốc Thông tư 20/2026 (ngày hiệu lực, đúng cột) trước khi code** — nguồn hiện tại là bài hướng dẫn của MISA/VnEconomy.
+**Căn cứ (đã đối chiếu bản gốc Thông tư 20/2026/TT-BTC ngày 12/03/2026, hiệu lực 12/03/2026, áp dụng từ kỳ tính thuế 2025; thay Thông tư 78/2014 và 96/2015):** điểm a khoản 13 Điều 3 — mua nông sản của người sản xuất trực tiếp bán ra, hoặc của cá nhân/hộ kinh doanh dưới ngưỡng doanh thu chịu thuế GTGT, thì hồ sơ chi phí được trừ (điểm c khoản 1 Điều 9 Luật Thuế TNDN 67/2025/QH15) gồm: chứng từ chi trả tiền theo pháp luật kế toán (**giá trị mua trong ngày của từng hộ, cá nhân từ 5 triệu đồng trở lên phải thanh toán không dùng tiền mặt**) và **bảng kê thu mua theo Mẫu 02/TNDN** do người đại diện theo pháp luật hoặc người được ủy quyền của doanh nghiệp ký và chịu trách nhiệm. Tiền trên AgriContract đi qua escrow/ngân hàng nên luôn có chứng từ không dùng tiền mặt (sao kê, bank §5b).
 
-**Ai xuất:** thành viên tổ chức buyer (quyền `TRADE` trở lên), theo khoảng thời gian (tối đa 1 năm). AgriContract **chỉ dựng sẵn bảng kê**, không ký thay: người lập và người đại diện theo pháp luật/người được ủy quyền của doanh nghiệp tự ký trên bản in.
+**Vì sao:** seller hộ kinh doanh/cá nhân (`HOUSEHOLD`, D132) thường không xuất được hoá đơn; doanh nghiệp mua cần bảng kê để tính chi phí.
+
+**Ai xuất:** thành viên tổ chức buyer (quyền `TRADE` trở lên). Kỳ xuất mặc định **theo tháng** (mẫu yêu cầu "tổng hợp bảng kê hàng tháng"); cho chọn khoảng ngày tối đa 1 năm. AgriContract **chỉ dựng sẵn bảng kê**, không ký thay.
 
 **Dữ liệu (contract-service sở hữu bảng kê):**
-- Chỉ các đợt giao `SETTLED` của hợp đồng mà **seller là tổ chức `HOUSEHOLD`**. Một dòng = một đợt tất toán.
-- Header: tên doanh nghiệp, MST, địa chỉ trụ sở, SĐT (hồ sơ tổ chức buyer); "Địa chỉ nơi tổ chức thu mua" = nơi giao hàng của hợp đồng (`deliveryTerms`); ngày lập.
-- Dòng: ngày mua (= ngày tất toán đợt, giờ VN), tên người bán (chủ hộ — người đại diện của tổ chức seller), địa chỉ, **số căn cước**, SĐT (nếu có), tên hàng (tên sản phẩm + loại cà phê), số lượng (kg tính tiền), đơn giá (VND/kg hiệu lực của đợt), thành tiền (tiền seller thực nhận của đợt); cột ghi chú = mã hợp đồng + mã đợt + mã giao dịch ngân hàng.
-- Cuối: tổng giá trị bằng số và bằng chữ; chỗ ký người lập + đại diện theo pháp luật/người được ủy quyền.
-- Tên, địa chỉ, số căn cước của chủ hộ lấy từ user-service qua API nội bộ lúc xuất (không lưu thêm bản sao ở contract-service). Căn cứ chia sẻ cho buyer: nghĩa vụ thuế của buyer với giao dịch chính chủ hộ đã ký; mỗi lần xuất ghi log (ai, tổ chức, khoảng thời gian).
+- Chỉ các đợt giao `SETTLED` của hợp đồng mà **seller là tổ chức `HOUSEHOLD`**. Một dòng = một đợt tất toán, **xếp theo thứ tự thời gian mua**.
+- Header đúng mẫu: "(Ngày … tháng … năm …)", tên doanh nghiệp, mã số thuế, địa chỉ, số điện thoại (hồ sơ tổ chức buyer), "Địa chỉ nơi tổ chức thu mua".
+- **Nhiều nơi thu mua:** mẫu ghi "từng trạm thu mua phải lập từng bảng kê riêng" và doanh nghiệp lập bảng tổng hợp chung. Nơi thu mua = địa điểm giao hàng của hợp đồng (`deliveryTerms`); mỗi địa điểm một bảng kê, cộng một bảng tổng hợp.
+- 10 cột đúng mẫu: (1) ngày tháng năm mua hàng (= ngày tất toán đợt, giờ VN); người bán: (2) tên người bán (chủ hộ), (3) địa chỉ, (4) số căn cước, (5) số điện thoại (nếu có); hàng hoá: (6) tên hàng hoá (tên sản phẩm + loại cà phê), (7) số lượng, trọng lượng (kg tính tiền), (8) đơn giá (VND/kg hiệu lực của đợt), (9) tổng giá thanh toán (tiền seller thực nhận của đợt); (10) ghi chú = mã hợp đồng + mã đợt + mã giao dịch ngân hàng.
+- Cuối: "Tổng giá trị hàng hoá, dịch vụ mua vào" bằng số và bằng chữ; "Ngày … tháng … năm …"; hai ô ký: **Người lập bảng kê** (ký, ghi rõ họ tên) và **Người đại diện hoặc người được ủy quyền của doanh nghiệp** (ký tên, đóng dấu).
+- Tên, địa chỉ, số căn cước của chủ hộ lấy từ user-service qua API nội bộ lúc xuất (không lưu bản sao ở contract-service). Căn cứ chia sẻ cho buyer: hồ sơ chi phí bắt buộc theo Thông tư 20/2026 cho giao dịch chính chủ hộ đã ký; mỗi lần xuất ghi log (ai, tổ chức, kỳ).
 
-**Định dạng:** **PDF** theo bố cục mẫu để in, ký, lưu hồ sơ; **XLSX** cùng dữ liệu để kế toán nhập sổ. Danh sách khác của hệ thống (hợp đồng, sao kê, nhật ký bằng chứng) dùng **CSV UTF-8 có BOM** để Excel mở đúng tiếng Việt.
+**Định dạng:** **PDF** theo bố cục mẫu để in, ký, đóng dấu, lưu hồ sơ; **XLSX** cùng dữ liệu (một sheet mỗi nơi thu mua + sheet tổng hợp) để kế toán nhập sổ. Danh sách khác của hệ thống (hợp đồng, sao kê, nhật ký bằng chứng) dùng **CSV UTF-8 có BOM** để Excel mở đúng tiếng Việt.
 
 ## 9. Status — Milestone Escrow Design
 

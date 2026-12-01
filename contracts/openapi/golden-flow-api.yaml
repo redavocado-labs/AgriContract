@@ -3008,10 +3008,12 @@ paths:
       x-implementation: planned
       x-roles: [BUYER]
       description: >-
-        D139, milestone-escrow §8e. Purchase listing without invoices, form 02/TNDN (Thông tư 20/2026/TT-BTC): one row per
-        SETTLED milestone of the caller organization's contracts whose seller organization is HOUSEHOLD. PDF follows the
-        form layout with blank signature lines (AgriContract never signs it); XLSX carries the same rows for bookkeeping.
-        Needs TRADE; at most 366 days; every export is logged.
+        D139, milestone-escrow §8e. Purchase listing without invoices, form 02/TNDN of Thông tư 20/2026/TT-BTC (Điều 3
+        khoản 13 điểm a): one row per SETTLED milestone of the caller organization's contracts whose seller organization is
+        HOUSEHOLD, in purchase-date order; one listing per delivery point plus a summary. PDF follows the form with blank
+        signature boxes (preparer; legal representative or authorized person, with seal) and AgriContract never signs it;
+        XLSX carries the same rows, one sheet per delivery point plus a summary sheet. Default period is one calendar month;
+        at most 366 days. Needs TRADE; every export is logged.
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date}}
         - {name: to, in: query, required: true, schema: {type: string, format: date}}
