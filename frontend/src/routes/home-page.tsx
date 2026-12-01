@@ -3,23 +3,18 @@ import { Link } from "react-router-dom"
 
 import { ListingCard, PriceStrip } from "@/features/listings"
 import { searchMarketplace } from "@/features/listings/api/listings"
+import { useRegionalCoffeePrices } from "@/features/listings/hooks/use-reference-prices"
 import { listingPriceUnit, listingStatusLabel } from "@/features/listings/presentation"
 import { PlotRow } from "@/features/plots"
 import { PublicShell, TwoColumn } from "@/shared/layout"
 import { buttonVariants } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
+import { Skeleton } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { Stepper } from "@/shared/ui/stepper"
 import { PublicHeader } from "./layouts/public-header"
-
-const REFERENCE_PRICES = [
-  { id: "dl", label: "Robusta Đắk Lắk", priceVnd: 118_900, unit: "/ kg", deltaPercent: 1.4 },
-  { id: "ld", label: "Robusta Lâm Đồng", priceVnd: 118_200, unit: "/ kg", deltaPercent: 0.8 },
-  { id: "gl", label: "Robusta Gia Lai", priceVnd: 118_500, unit: "/ kg", deltaPercent: -0.3 },
-  { id: "dn", label: "Robusta Đắk Nông", priceVnd: 118_700, unit: "/ kg", deltaPercent: 1.1 },
-]
 
 const COMPARISON_OLD = [
   "Thoả thuận miệng hoặc giấy viết tay, dễ bẻ kèo khi giá thị trường biến động.",
@@ -59,7 +54,9 @@ export function HomePage() {
     queryFn: ({ signal }) => searchMarketplace(0, undefined, undefined, signal),
     retry: false,
   })
+  const pricesQuery = useRegionalCoffeePrices()
   const featured = (listingsQuery.data?.content ?? []).slice(0, 3)
+  const regionalPrices = pricesQuery.data ?? []
 
   return (
     <PublicShell header={<PublicHeader />}>
@@ -141,12 +138,17 @@ export function HomePage() {
         </section>
       </TwoColumn>
 
-      {/* 2. REFERENCE PRICE STRIP */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-h2 font-bold text-text-primary">
-            Giá cà phê tham khảo Tây Nguyên
-          </h2>
+      {/* 2. REFERENCE PRICE STRIP (LIVE API, SORTED HIGH TO LOW) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="text-h2 font-bold text-text-primary">
+              Giá cà phê tham khảo Tây Nguyên
+            </h2>
+            <p className="text-caption text-text-secondary">
+              Cập nhật trực tiếp từ hệ thống, sắp xếp từ cao đến thấp theo tỉnh.
+            </p>
+          </div>
           <Link
             to="/prices"
             className="text-meta font-semibold text-primary hover:underline"
@@ -154,8 +156,20 @@ export function HomePage() {
             Xem bảng giá chi tiết
           </Link>
         </div>
-        <PriceStrip items={REFERENCE_PRICES} />
-      </div>
+        {pricesQuery.isPending ? (
+          <Skeleton className="h-28" />
+        ) : regionalPrices.length > 0 ? (
+          <PriceStrip items={regionalPrices} />
+        ) : (
+          <div className="rounded-lg border border-border bg-surface p-5 text-meta text-text-secondary">
+            Chưa có dữ liệu giá tham khảo hôm nay. Xem chi tiết theo từng tỉnh tại{" "}
+            <Link to="/prices" className="font-semibold text-primary hover:underline">
+              Bảng giá tham khảo
+            </Link>
+            .
+          </div>
+        )}
+      </section>
 
       {/* 3. PROBLEM VS SOLUTION + 3 PILLARS */}
       <section className="space-y-6">
