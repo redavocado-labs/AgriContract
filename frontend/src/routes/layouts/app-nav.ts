@@ -14,6 +14,12 @@ export function buildAppNavItems(
     ...(isParty
       ? [
           {
+            label: "Việc cần làm",
+            icon: "dashboard",
+            href: "/workspace",
+            active: pathname === "/workspace",
+          },
+          {
             label: "Hợp đồng của tôi",
             icon: "description",
             href: "/contracts",
@@ -22,10 +28,26 @@ export function buildAppNavItems(
           {
             label: "Sàn nguồn hàng",
             icon: "storefront",
-            href: "/listing",
+            href: "/listings",
             active:
               pathname.startsWith("/listing") ||
               pathname.startsWith("/listings"),
+          },
+        ]
+      : []),
+    ...(roles.includes("SELLER")
+      ? [
+          {
+            label: "Lô đất của tôi",
+            icon: "map",
+            href: "/seller/plots",
+            active: pathname.startsWith("/seller/plots"),
+          },
+          {
+            label: "Tin bán của tôi",
+            icon: "inventory_2",
+            href: "/seller/listings",
+            active: pathname.startsWith("/seller/listings"),
           },
         ]
       : []),

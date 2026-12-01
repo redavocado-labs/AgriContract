@@ -12,11 +12,12 @@ describe("G2 page shells and app navigation", () => {
   it("builds role-scoped navigation items and marks the active route", () => {
     const buyerItems = buildAppNavItems(["BUYER"], "/contracts/123")
     expect(buyerItems.map((i) => i.href)).toEqual([
+      "/workspace",
       "/contracts",
-      "/listing",
+      "/listings",
       "/account",
     ])
-    expect(buyerItems[0]?.active).toBe(true)
+    expect(buyerItems[1]?.active).toBe(true)
 
     const operatorItems = buildAppNavItems(["OPERATOR"], "/operations/plot-reviews")
     expect(operatorItems.map((i) => i.href)).toEqual([

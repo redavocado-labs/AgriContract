@@ -43,6 +43,15 @@ const AccountPage = lazy(() =>
 const WorkspacePage = lazy(() =>
   import("@/routes/workspace-page").then((module) => ({ default: module.WorkspacePage }))
 )
+const SellerPlotsPage = lazy(() =>
+  import("@/routes/seller-plots-page").then((module) => ({ default: module.SellerPlotsPage }))
+)
+const SellerPlotDetailPage = lazy(() =>
+  import("@/routes/seller-plot-detail-page").then((module) => ({ default: module.SellerPlotDetailPage }))
+)
+const SellerListingsPage = lazy(() =>
+  import("@/routes/seller-listings-page").then((module) => ({ default: module.SellerListingsPage }))
+)
 const OrganizationOnboardingPage = lazy(() =>
   import("@/routes/organization-onboarding-page").then((module) => ({ default: module.OrganizationOnboardingPage }))
 )
@@ -129,6 +138,11 @@ function RouteContent() {
                 <Route path="/contracts" element={<ContractsPage />} />
                 <Route path="/contracts/new" element={<CreateContractPage />} />
                 <Route path="/contracts/:id" element={<ContractDetailPage />} />
+              </Route>
+              <Route element={<RequireRole roles={["SELLER"]} />}>
+                <Route path="/seller/plots" element={<SellerPlotsPage />} />
+                <Route path="/seller/plots/:id" element={<SellerPlotDetailPage />} />
+                <Route path="/seller/listings" element={<SellerListingsPage />} />
               </Route>
               <Route path="/account" element={<AccountPage />} />
               <Route element={<RequireRole roles={APP_ROLES} />}>
