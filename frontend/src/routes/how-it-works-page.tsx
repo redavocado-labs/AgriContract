@@ -122,7 +122,13 @@ const ROLE_RESPONSIBILITIES = [
 
 export function HowItWorksPage() {
   const [activeIndex, setActiveIndex] = useState(0)
+  const [completed, setCompleted] = useState(false)
   const current = STEPS[activeIndex] ?? STEPS[0]
+
+  function selectStep(index: number) {
+    setActiveIndex(index)
+    setCompleted(false)
+  }
 
   return (
     <PublicShell header={<PublicHeader />}>
@@ -156,7 +162,7 @@ export function HowItWorksPage() {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setActiveIndex(index)}
+                onClick={() => selectStep(index)}
                 className={cn(
                   "flex min-h-11 shrink-0 items-center gap-2 rounded-md border px-4 text-meta font-semibold whitespace-nowrap transition-colors",
                   isActive
@@ -173,7 +179,7 @@ export function HowItWorksPage() {
 
         <Stepper
           steps={STEPS.map((s) => ({ label: s.short }))}
-          current={activeIndex + 1}
+          current={completed ? STEPS.length + 1 : activeIndex + 1}
         />
 
         {/* ACTIVE STEP DETAIL PANEL */}
@@ -210,24 +216,43 @@ export function HowItWorksPage() {
 
             <p className="text-body text-text-secondary">{current.body}</p>
 
+            {completed ? (
+              <Banner variant="success">
+                Bạn đã xem hết 6 bước quy trình hợp đồng ký quỹ trên AgriContract.
+              </Banner>
+            ) : null}
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <Button
                 type="button"
                 variant="outline"
                 disabled={activeIndex === 0}
-                onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                onClick={() => selectStep(Math.max(0, activeIndex - 1))}
               >
                 <span>← Bước trước</span>
               </Button>
               {activeIndex === STEPS.length - 1 ? (
-                <Link to="/marketplace" className={buttonVariants()}>
-                  <span>Hoàn thành</span>
-                </Link>
+                completed ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => selectStep(0)}
+                  >
+                    <span>Xem lại từ bước 1</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={() => setCompleted(true)}
+                  >
+                    <span>Hoàn thành</span>
+                  </Button>
+                )
               ) : (
                 <Button
                   type="button"
                   onClick={() =>
-                    setActiveIndex((i) => Math.min(STEPS.length - 1, i + 1))
+                    selectStep(Math.min(STEPS.length - 1, activeIndex + 1))
                   }
                 >
                   <span>Bước tiếp theo →</span>
@@ -250,7 +275,7 @@ export function HowItWorksPage() {
               <button
                 key={step.num}
                 type="button"
-                onClick={() => setActiveIndex(index)}
+                onClick={() => selectStep(index)}
                 className={cn(
                   "flex flex-col justify-between gap-4 rounded-lg bg-surface p-6 text-left transition-colors",
                   isActive
