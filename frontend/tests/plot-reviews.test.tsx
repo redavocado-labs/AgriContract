@@ -100,7 +100,7 @@ describe("UC12 plot review queue", () => {
     expect(stub.get).toHaveBeenCalledWith("/api/v1/admin/plot-reviews",
       expect.objectContaining({ params: { status: "OPEN,NEEDS_EVIDENCE", page: 0, size: 20 } }))
     const map = await screen.findByRole("img", { name: "Vị trí lô Hộ Lê Văn A và 1 lô của người bán khác" })
-    expect(map.querySelectorAll("path")).toHaveLength(2)
+    expect(map.querySelectorAll("path.leaflet-interactive")).toHaveLength(2)
     expect(screen.getAllByText("Trùng lô với người bán khác").length).toBeGreaterThan(0)
     expect(screen.getByText("Rủi ro rừng cao")).toBeDefined()
     expect(screen.getByText("Hộ Trần B")).toBeDefined()
