@@ -4,13 +4,14 @@ import {
   EscrowEffectivenessPanel,
   ForceMajeureTrendsPanel,
   TerminationReportPanel,
+  UserGrowthPanel,
 } from "@/features/analytics"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { Banner } from "@/shared/ui/banner"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
 
-type AnalyticsTab = "terminations" | "escrow" | "force-majeure"
-const TABS: AnalyticsTab[] = ["terminations", "escrow", "force-majeure"]
+type AnalyticsTab = "terminations" | "escrow" | "force-majeure" | "users"
+const TABS: AnalyticsTab[] = ["terminations", "escrow", "force-majeure", "users"]
 
 /** UC53 View Analytics Reports (SRS 9.1): ADMIN only. */
 export function AdminAnalyticsPage() {
@@ -34,6 +35,7 @@ export function AdminAnalyticsPage() {
           { key: "terminations", label: "Chấm dứt theo ngành hàng" },
           { key: "escrow", label: "Hiệu quả ký quỹ" },
           { key: "force-majeure", label: "Bất khả kháng" },
+          { key: "users", label: "Người dùng mới" },
         ]}
         value={tab}
         onChange={switchTab}
@@ -42,6 +44,7 @@ export function AdminAnalyticsPage() {
       {tab === "terminations" ? <TerminationReportPanel /> : null}
       {tab === "escrow" ? <EscrowEffectivenessPanel /> : null}
       {tab === "force-majeure" ? <ForceMajeureTrendsPanel /> : null}
+      {tab === "users" ? <UserGrowthPanel /> : null}
     </AppPageShell>
   )
 }

@@ -18,6 +18,7 @@ interface ChartPoint {
 
 interface LineChartCardProps {
   title: string
+  description?: string
   currentValue?: number
   averageValue?: number
   /** vd "+14" — pill trend góc phải header. */
@@ -29,6 +30,7 @@ interface LineChartCardProps {
 
 function LineChartCard({
   title,
+  description,
   currentValue,
   averageValue,
   trendLabel,
@@ -37,8 +39,8 @@ function LineChartCard({
   className,
 }: LineChartCardProps) {
   return (
-    <div className={cn("rounded-md border-[0.5px] border-border bg-surface px-6 py-5", className)}>
-      <div className="mb-1 flex items-baseline justify-between">
+    <div className={cn("rounded-md border-[0.5px] border-border bg-surface px-5 py-5", className)}>
+      <div className="mb-1 flex items-baseline justify-between gap-2">
         <div className="text-body-sm font-medium text-text-primary">{title}</div>
         {trendLabel ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-medium text-primary">
@@ -47,6 +49,9 @@ function LineChartCard({
           </span>
         ) : null}
       </div>
+      {description ? (
+        <div className="mb-2 text-caption text-text-secondary">{description}</div>
+      ) : null}
       {currentValue !== undefined || averageValue !== undefined ? (
         <div className="mb-3.5 text-caption text-text-secondary">
           {currentValue !== undefined ? (
@@ -59,7 +64,7 @@ function LineChartCard({
           ) : null}
         </div>
       ) : null}
-      <ResponsiveContainer width="100%" height={height}>
+      <ResponsiveContainer width="100%" height={height} initialDimension={{ width: 640, height }}>
         <AreaChart data={data} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
           <defs>
             <linearGradient id="lineChartCardFill" x1="0" y1="0" x2="0" y2="1">

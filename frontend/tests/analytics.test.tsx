@@ -62,7 +62,7 @@ describe("AdminAnalyticsPage (UC53)", () => {
   it("shows the termination report of the current year with rates and withdrawn offers apart", async () => {
     stub.get.mockResolvedValueOnce({ data: terminations })
     show()
-    expect(await screen.findByText("Cà phê")).toBeTruthy()
+    expect((await screen.findAllByText("Cà phê")).length).toBeGreaterThan(0)
     expect(screen.getByText("6,77%")).toBeTruthy()
     expect(screen.getByText("3,01%")).toBeTruthy()
     expect(screen.getByText("3")).toBeTruthy()
@@ -75,7 +75,7 @@ describe("AdminAnalyticsPage (UC53)", () => {
   it("reloads for another year and shows MSG36 when the year has no data", async () => {
     stub.get.mockResolvedValueOnce({ data: terminations }).mockResolvedValueOnce({ data: { year: 2024, withdrawnOffers: 0, data: [] } })
     show()
-    await screen.findByText("Cà phê")
+    await screen.findAllByText("Cà phê")
     const input = screen.getByLabelText(/Năm/)
     await userEvent.clear(input)
     await userEvent.type(input, "2024")
@@ -86,7 +86,7 @@ describe("AdminAnalyticsPage (UC53)", () => {
   it("does not request a report for an invalid year", async () => {
     stub.get.mockResolvedValue({ data: terminations })
     show()
-    await screen.findByText("Cà phê")
+    await screen.findAllByText("Cà phê")
     const calls = stub.get.mock.calls.length
     const input = screen.getByLabelText(/Năm/)
     await userEvent.clear(input)
