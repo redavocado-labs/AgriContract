@@ -1,203 +1,117 @@
 import { useState } from "react"
 
 import { AppTopBar, SiteHeader } from "@/shared/layout"
+import { ActionRow } from "@/shared/ui/action-row"
 import { Banner } from "@/shared/ui/banner"
 import { BottomSheet } from "@/shared/ui/bottom-sheet"
-import { BottomTabBar } from "@/shared/ui/bottom-tab-bar"
-import { BulkActionBar } from "@/shared/ui/bulk-action-bar"
 import { Button } from "@/shared/ui/button"
-import { DeltaComparisonBlock } from "@/shared/ui/delta-comparison-block"
-import { FilterBar } from "@/shared/ui/filter-bar"
-import { HorizontalBarList } from "@/shared/ui/horizontal-bar-list"
-import { MobileStickyCta } from "@/shared/ui/mobile-sticky-cta"
-import { MoneyDisplay } from "@/shared/ui/money-display"
-import { NegotiationTermCard } from "@/shared/ui/negotiation-term-card"
+import { NextStep } from "@/shared/ui/next-step"
 import { OTPInput } from "@/shared/ui/otp-input"
 import { PageHeader } from "@/shared/ui/page-header"
 import { RecordCard } from "@/shared/ui/record-card"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { TabsUnderline } from "@/shared/ui/tabs-underline"
 import { Stepper } from "@/shared/ui/stepper"
 
-function Frame({ label, note, children }: { label: string; note: string; children: React.ReactNode }) {
-  return (
-    <div className="w-[390px]">
-      <div className="mb-0.5 text-[15px] font-medium text-text-primary">{label}</div>
-      <div className="mb-3.5 text-[13px] leading-relaxed text-text-secondary">{note}</div>
-      <div className="w-[390px] overflow-hidden rounded-[30px] border-[0.5px] border-border-strong bg-page-bg shadow-[0_14px_44px_rgba(15,23,42,0.14)]">
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function MobileComponentShowcase() {
+export function MobileComponentShowcase() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [otp, setOtp] = useState("427")
-  const [sliderValue, setSliderValue] = useState(2)
-  const [ctaExpanded, setCtaExpanded] = useState(false)
-  const [selected, setSelected] = useState<string[]>(["a", "c"])
 
   return (
-    <div className="mx-auto max-w-[1440px] px-14 py-12">
-      <div className="mb-11 max-w-2xl">
-        <div className="mb-1.5 text-[13px] text-text-muted">AgriContract — Design System</div>
-        <div className="text-[22px] font-medium">Component cho mobile</div>
-        <div className="mt-1.5 text-sm text-text-secondary">
-          Những component không thể responsive-collapse từ bản desktop — phải đổi hẳn hình thái.
-          Không phải shared component thường, page riêng theo{" "}
-          <span className="font-mono">Mobile components.dc.html</span>. Khung 390px.
-        </div>
-        <a href="/components" className="mt-2 inline-block text-sm text-primary">
+    <div className="mx-auto max-w-(--container-public) space-y-8 px-6 py-10">
+      <title>Mobile Components (390 px) — AgriContract</title>
+
+      <header className="space-y-2 border-b border-border pb-6">
+        <div className="text-caption text-text-muted">AgriContract — Design System</div>
+        <h1 className="text-h1 font-bold text-text-primary">
+          Component cho mobile (390 px)
+        </h1>
+        <a href="/components" className="inline-block text-meta font-semibold text-primary underline">
           ← Về component library desktop
         </a>
-      </div>
+      </header>
 
-      <div className="flex flex-wrap items-start gap-11">
-        <Frame label="1 · AppTopBar + BottomTabBar" note="Sidebar 264px → AppTopBar có nút Menu + tab dưới đáy.">
-          <AppTopBar title="Tổng quan" hasUnreadNotifications onMenuClick={() => {}} onNotificationClick={() => {}} />
-          <div className="flex flex-col gap-3 p-4">
-            <div className="rounded-xl bg-surface-muted px-3.5 py-3">
-              <div className="mb-1.5 text-[13px] text-text-secondary">Hợp đồng đang hoạt động</div>
-              <div className="text-2xl font-medium">14</div>
-            </div>
+      <div className="flex flex-wrap items-start gap-8">
+        <div className="w-96 space-y-2">
+          <div className="text-body-sm font-semibold text-text-primary">1 · AppTopBar</div>
+          <div className="overflow-hidden rounded-lg border border-border-strong bg-page-bg">
+            <AppTopBar title="Tổng quan" hasUnreadNotifications onMenuClick={() => {}} onNotificationClick={() => {}} />
+            <div className="p-4 text-caption text-text-secondary">Nội dung màn hình…</div>
           </div>
-          <BottomTabBar
-            items={[
-              { key: "overview", label: "Tổng quan", icon: "dashboard", active: true },
-              { key: "contracts", label: "Hợp đồng", icon: "description" },
-              { key: "escrow", label: "Ký quỹ", icon: "account_balance_wallet" },
-              { key: "reputation", label: "Uy tín", icon: "verified" },
-            ]}
-          />
-        </Frame>
+        </div>
 
-        <Frame label="2 · RecordCard — bảng → thẻ" note="5 cột không vừa 390px. Mã HĐ + trạng thái nổi đầu, còn lại thành nhãn–giá trị.">
-          <div className="p-4">
-            <div className="mb-3 text-[13px] text-text-muted">Danh sách hợp đồng</div>
-            <div className="flex flex-col gap-3">
-              <RecordCard
-                code="HĐ-2026-0142"
-                badge={<StatusBadge variant="info">Đang thực hiện</StatusBadge>}
-                rows={[
-                  { label: "Đối tác", value: "HTX Ea Kar" },
-                  { label: "Mặt hàng", value: "Cà phê Robusta" },
-                  { label: "Giá trị", value: <MoneyDisplay amount={5_000_000_000} sign="neutral" /> },
-                ]}
-              />
-            </div>
+        <div className="w-96 space-y-2">
+          <div className="text-body-sm font-semibold text-text-primary">2 · SiteHeader (container query)</div>
+          <div className="overflow-hidden rounded-lg border border-border-strong bg-page-bg">
+            <SiteHeader />
+            <div className="p-4 text-caption text-text-secondary">Bấm Menu để mở điều hướng di động.</div>
           </div>
-        </Frame>
+        </div>
 
-        <Frame label="3 · RecordCard — ledger → thẻ" note="Số tiền là thông tin chính nên đưa lên to bằng prop highlight.">
-          <div className="p-4">
-            <div className="mb-3 text-[13px] text-text-muted">Sổ cái ký quỹ</div>
+        <div className="w-96 space-y-2">
+          <div className="text-body-sm font-semibold text-text-primary">3 · PageHeader &amp; NextStep</div>
+          <div className="space-y-4 overflow-hidden rounded-lg border border-border-strong bg-page-bg p-4">
+            <PageHeader
+              crumbs={[{ label: "Hợp đồng", to: "/contracts" }, { label: "Cột mốc 2" }]}
+              badges={[<StatusBadge key="1" variant="info">Đến lượt bạn</StatusBadge>]}
+              title="Cột mốc 2"
+              action={<Button size="lg">Ghi nhận cân</Button>}
+            />
+            <NextStep
+              tone="action"
+              heading="Đến lượt bạn cân hàng"
+              detail="Hạn: 17:00 thứ Tư 02/12 (giờ VN)"
+              cta="Ghi nhận cân"
+              onAction={() => {}}
+            />
+          </div>
+        </div>
+
+        <div className="w-96 space-y-2">
+          <div className="text-body-sm font-semibold text-text-primary">4 · ActionRow &amp; RecordCard</div>
+          <div className="space-y-3 overflow-hidden rounded-lg border border-border-strong bg-page-bg p-4">
+            <ActionRow
+              lead={<span className="ms">scale</span>}
+              title="Đợt 2 · HĐ-2026-0142"
+              badge="Đến lượt bạn"
+              tone="info"
+              cta="Ghi nhận cân"
+              ctaVariant="default"
+              onAction={() => {}}
+              highlight
+            />
             <RecordCard
-              code={
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="ms text-sm text-text-muted">lock</span> LE-8f3a91c2
-                </span>
-              }
-              badge={<StatusBadge variant="success">Đã ghi</StatusBadge>}
-              highlight={<MoneyDisplay amount={2_500_000_000} sign="positive" emphasis="large" />}
-              rows={[
-                { label: "Loại", value: "Giải ngân bên bán" },
-                { label: "Bên", value: "Bên bán" },
-                { label: "Số dư sau", value: <MoneyDisplay amount={2_500_000_000} sign="neutral" /> },
-              ]}
+              code="HĐ-2026-0142"
+              badge={<StatusBadge variant="locked">Tiền đã khoá</StatusBadge>}
+              rows={[{ label: "Đối tác", value: "HTX Ea Kar" }]}
             />
           </div>
-        </Frame>
+        </div>
 
-        <Frame label="4 · HorizontalBarList" note="Cột dọc ép nhãn xoay/cắt chữ. Xoay ngang: nhãn 1 dòng, thanh kéo theo bề rộng có sẵn.">
-          <div className="p-4">
-            <div className="mb-0.5 text-[15px] font-medium">Tỷ lệ bẻ kèo theo ngành hàng</div>
-            <div className="mb-4.5 text-[12.5px] text-text-secondary">Thanh cam = vượt ngưỡng an toàn.</div>
-            <HorizontalBarList
-              scaleLabels={["0%", "3%", "6%", "9%"]}
-              items={[
-                { label: "Cà phê", value: 45.6, displayValue: "4,1%" },
-                { label: "Gạo", value: 25.6, displayValue: "2,3%" },
-                { label: "Cao su", value: 75.6, displayValue: "6,8%", warning: true },
-                { label: "Điều", value: 38.9, displayValue: "3,5%" },
-              ]}
-            />
-          </div>
-        </Frame>
-
-        <Frame label="6 · Stepper (orientation=vertical)" note="5 bước ngang tràn màn. Xoay dọc: đường nối chạy dọc, nhãn dài thoải mái.">
-          <div className="p-5">
-            <div className="mb-4 text-caption text-text-muted">Tạo hợp đồng · bước 3/5</div>
+        <div className="w-96 space-y-2">
+          <div className="text-body-sm font-semibold text-text-primary">5 · Stepper (vertical) &amp; Banner</div>
+          <div className="space-y-4 overflow-hidden rounded-lg border border-border-strong bg-page-bg p-4">
             <Stepper
               orientation="vertical"
               currentBadgeLabel="Đang nhập"
-              currentStep={3}
-              steps={[
-                "Thông tin chung",
-                "Mặt hàng & khối lượng",
-                "Cột mốc & giao hàng",
-                "Điều khoản ký quỹ",
-                "Xem lại & ký",
-              ]}
+              current={2}
+              steps={["Khoá tiền", "Cân hàng", "Nhận hàng", "Tất toán"]}
             />
+            <Banner variant="locked">Tiền đợt giao đã được khoá trong tài khoản bảo chứng.</Banner>
           </div>
-        </Frame>
+        </div>
 
-        <Frame label="7 · TabsUnderline scrollable" note="6 tab không xuống dòng — cuộn ngang, mép phải hé lộ còn tab nữa.">
-          <div className="pt-4 pb-5">
-            <div className="mb-3.5 px-4 text-[13px] text-text-muted">Chi tiết hợp đồng</div>
-            <TabsUnderline
-              scrollable
-              value="overview"
-              className="px-4"
-              tabs={[
-                { key: "overview", label: "Tổng quan" },
-                { key: "milestones", label: "Cột mốc" },
-                { key: "escrow", label: "Ký quỹ" },
-                { key: "inspection", label: "Kiểm định" },
-                { key: "documents", label: "Chứng từ" },
-                { key: "audit", label: "Nhật ký" },
-              ]}
-            />
-          </div>
-        </Frame>
-
-        <Frame label="8 · DeltaComparisonBlock layout=&quot;cards&quot;" note="Lưới 4 cột không chịu được 390px. Mỗi delta 1 thẻ, chênh lệch nổi bật.">
-          <div className="p-4">
-            <div className="mb-3 text-[13px] text-text-muted">Đối chiếu khối lượng</div>
-            <DeltaComparisonBlock
-              layout="cards"
-              rows={[
-                {
-                  label: "Chênh lệch cam kết",
-                  before: "20.000 kg",
-                  after: "19.680 kg",
-                  delta: "− 320 kg",
-                  consequence: "danger",
-                  consequenceLabel: "Có thể tính phạt",
-                },
-                {
-                  label: "Hao hụt vận chuyển",
-                  before: "19.680 kg",
-                  after: "19.550 kg",
-                  delta: "− 130 kg",
-                  consequence: "neutral",
-                  consequenceLabel: "Không tính phạt",
-                },
-              ]}
-            />
-          </div>
-        </Frame>
-
-        <Frame label="9 · BottomSheet (bấm để mở thật)" note="Modal 560px giữa màn chật trên điện thoại. Neo đáy có thanh kéo.">
-          <div className="flex min-h-56 flex-col items-center justify-center p-5">
-            <Button onClick={() => setSheetOpen(true)}>Mở bottom sheet</Button>
+        <div className="w-96 space-y-2">
+          <div className="text-body-sm font-semibold text-text-primary">6 · BottomSheet</div>
+          <div className="flex min-h-40 items-center justify-center overflow-hidden rounded-lg border border-border-strong bg-page-bg p-4">
+            <Button size="lg" onClick={() => setSheetOpen(true)}>
+              Mở bottom sheet
+            </Button>
           </div>
           <BottomSheet
             open={sheetOpen}
             onOpenChange={setSheetOpen}
             title="Xác nhận ký hợp đồng"
-            description="Nhập mã OTP gửi tới số điện thoại đăng ký để hoàn tất ký hợp đồng."
+            description="Nhập mã OTP gửi tới số điện thoại đăng ký."
           >
             <OTPInput value={otp} onChange={setOtp} className="mb-5" />
             <Button size="lg" fullWidth className="mb-2">
@@ -207,129 +121,8 @@ function MobileComponentShowcase() {
               Huỷ
             </Button>
           </BottomSheet>
-        </Frame>
-
-        <Frame label="10 · Banner responsive (thu hẹp khung xem thử)" note="Desktop đặt nút bên phải. Dưới breakpoint nút xuống hàng, full-width.">
-          <div className="space-y-3 p-4">
-            <div className="text-caption text-text-muted">Banner cảnh báo &amp; tiền đã khoá</div>
-            <Banner variant="locked">
-              Tiền đợt giao đã được khoá trong tài khoản bảo chứng.
-            </Banner>
-            <Banner variant="danger" actionLabel="Thử khoá lại">
-              Hợp đồng đã ký nhưng chưa khoá được ký quỹ.
-            </Banner>
-          </div>
-        </Frame>
-
-        <Frame label="11 · PageHeader (390 px)" note="Nút chính rớt xuống full-width trên điện thoại.">
-          <div className="p-4">
-            <PageHeader
-              crumbs={[{ label: "Hợp đồng", to: "/contracts" }, { label: "Cột mốc 2" }]}
-              badges={[<StatusBadge key="1" variant="info">Đến lượt bạn</StatusBadge>]}
-              title="Cột mốc 2"
-              action={<Button size="lg">Ghi nhận cân</Button>}
-            />
-          </div>
-        </Frame>
-
-        <Frame label="12 · FilterBar" note="5 dropdown 1 hàng không vừa. Gom vào nút Bộ lọc, lọc đang chọn hiện thành chip cuộn.">
-          <div className="p-4">
-            <div className="mb-3 text-[13px] text-text-muted">Tìm nguồn hàng</div>
-            <FilterBar
-              activeFilterCount={2}
-              chips={[
-                { key: "coffee", label: "Cà phê", removable: true },
-                { key: "rep80", label: "Uy tín ≥ 80", removable: true },
-                { key: "eudr", label: "Rủi ro EUDR" },
-              ]}
-              resultsSummary="6 nguồn hàng · sắp xếp theo Uy tín cao nhất"
-            />
-          </div>
-        </Frame>
-
-        <Frame label="13 · MobileStickyCta" note="Cột tóm tắt 320px đẩy nút Tiếp tục khỏi tầm nhìn. Ghim CTA đáy, tóm tắt gập được.">
-          <div className="flex flex-col">
-            <div className="p-4">
-              <div className="mb-3 text-[13px] text-text-muted">Tạo hợp đồng · bước 2/5</div>
-              <div className="rounded-xl bg-surface-muted px-4 py-3.5">
-                <div className="text-sm text-text-secondary">Tổng giá trị</div>
-                <MoneyDisplay amount={2_400_000_000} sign="neutral" emphasis="large" />
-              </div>
-            </div>
-            <MobileStickyCta
-              summaryLabel="Tóm tắt hợp đồng"
-              summaryValue={<MoneyDisplay amount={2_400_000_000} sign="neutral" />}
-              expanded={ctaExpanded}
-              onToggle={() => setCtaExpanded((v) => !v)}
-              secondaryLabel="Quay lại"
-              primaryLabel="Tiếp tục"
-            />
-          </div>
-        </Frame>
-
-        <Frame label="15 · NegotiationTermCard" note="Bảng 2 cột 'Bạn | Đối tác' ép chật. Mỗi điều khoản 1 thẻ, slider full-width.">
-          <div className="flex flex-col gap-3 p-4">
-            <NegotiationTermCard
-              termLabel="Ngưỡng hao hụt vận chuyển"
-              changed
-              changeDirection="up"
-              yourValue="2,0%"
-              sliderMin={0}
-              sliderMax={10}
-              sliderValue={sliderValue}
-              onSliderChange={setSliderValue}
-              floorLabel="0% — sàn"
-              ceilingLabel="10% — trần"
-              partnerValue="3,0%"
-              partnerPreviousValue="2,0%"
-            />
-          </div>
-        </Frame>
-
-        <Frame label="16 · SiteHeader (G3.6)" note="Header công khai thống nhất — bấm Menu để mở điều hướng di động.">
-          <SiteHeader />
-          <div className="p-4 text-caption text-text-muted">Nội dung trang chủ...</div>
-        </Frame>
-
-        <Frame label="18 · BulkActionBar" note="Bảng chọn hàng loạt → thẻ có checkbox; thanh hành động trượt lên từ đáy khi có mục chọn.">
-          <div className="flex flex-col gap-2.5 p-4">
-            {[
-              { key: "a", label: "buyer1@mail.com" },
-              { key: "b", label: "buyer2@mail.com" },
-              { key: "c", label: "buyer3@mail.com" },
-            ].map((row) => (
-              <RecordCard
-                key={row.key}
-                selected={selected.includes(row.key)}
-                onClick={() =>
-                  setSelected((prev) =>
-                    prev.includes(row.key) ? prev.filter((k) => k !== row.key) : [...prev, row.key]
-                  )
-                }
-                checkbox={
-                  <span
-                    className={`ms text-xl ${selected.includes(row.key) ? "text-primary" : "text-border-strong"}`}
-                  >
-                    {selected.includes(row.key) ? "check_box" : "check_box_outline_blank"}
-                  </span>
-                }
-                subtitle={row.label}
-              />
-            ))}
-          </div>
-          {selected.length > 0 ? (
-            <BulkActionBar
-              selectedCount={selected.length}
-              actions={[
-                { key: "assign", label: "Gắn mặt hàng" },
-                { key: "retry", label: "Xử lý lại", emphasis: true },
-              ]}
-            />
-          ) : null}
-        </Frame>
+        </div>
       </div>
     </div>
   )
 }
-
-export { MobileComponentShowcase }
