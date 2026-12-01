@@ -85,6 +85,9 @@ const SellerPlotDetailPage = lazy(() =>
 const SellerListingsPage = lazy(() =>
   import("@/routes/seller-listings-page").then((module) => ({ default: module.SellerListingsPage }))
 )
+const SellerListingNewPage = lazy(() =>
+  import("@/routes/seller-listing-new-page").then((module) => ({ default: module.SellerListingNewPage }))
+)
 const OrganizationOnboardingPage = lazy(() =>
   import("@/routes/organization-onboarding-page").then((module) => ({ default: module.OrganizationOnboardingPage }))
 )
@@ -190,6 +193,7 @@ function RouteContent() {
                 <Route path="/seller/plots" element={<SellerPlotsPage />} />
                 <Route path="/seller/plots/:id" element={<SellerPlotDetailPage />} />
                 <Route path="/seller/listings" element={<SellerListingsPage />} />
+                <Route path="/seller/listings/new" element={<SellerListingNewPage />} />
               </Route>
               <Route path="/account" element={<AccountPage />} />
               <Route element={<RequireRole roles={APP_ROLES} />}>

@@ -35,8 +35,8 @@ export function SellerListingsPage() {
                 <span>Cập nhật ảnh</span>
               </Button>
             ) : null}
-            <Button variant="outline" onClick={() => navigate("/seller/plots")}>
-              <span>Quản lý lô đất</span>
+            <Button onClick={() => navigate("/seller/listings/new")}>
+              <span>Tạo tin bán mới</span>
             </Button>
           </div>
         }
