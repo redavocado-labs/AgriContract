@@ -5,7 +5,7 @@ import {
   ForceMajeureTrendsPanel,
   TerminationReportPanel,
 } from "@/features/analytics"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { Banner } from "@/shared/ui/banner"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
 
@@ -25,7 +25,7 @@ export function AdminAnalyticsPage() {
   }
 
   return (
-    <ContractsLayout title="Báo cáo phân tích" crumbs={[{ label: "Báo cáo phân tích" }]}>
+    <AppPageShell title="Báo cáo phân tích" crumbs={[{ label: "Báo cáo phân tích" }]}>
       <Banner variant="info">
         Số liệu lấy từ các sự kiện hệ thống đã ghi nhận, cập nhật ngay khi có sự kiện mới.
       </Banner>
@@ -42,6 +42,6 @@ export function AdminAnalyticsPage() {
       {tab === "terminations" ? <TerminationReportPanel /> : null}
       {tab === "escrow" ? <EscrowEffectivenessPanel /> : null}
       {tab === "force-majeure" ? <ForceMajeureTrendsPanel /> : null}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }

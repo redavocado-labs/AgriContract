@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useParams, useSearchParams } from "react-router-dom"
 import { useContract } from "@/features/contracts/hooks/use-contracts"
 import { ContractPartyAuditTab } from "@/features/audit"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import {
   ContractBadge,
   ContractFailure,
@@ -68,7 +68,7 @@ function Detail({ id }: { id: string }) {
     previous.current = { hash: contract.hash, status: contract.status }
   }, [contract, toast])
   return (
-    <ContractsLayout title="Chi tiết hợp đồng">
+    <AppPageShell title="Chi tiết hợp đồng">
       {query.isPending ? (
         <ContractLoading />
       ) : showReadFailure ? (
@@ -235,6 +235,6 @@ function Detail({ id }: { id: string }) {
           </>
         )
       )}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }

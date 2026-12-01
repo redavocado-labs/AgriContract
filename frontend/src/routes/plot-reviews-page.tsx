@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router-dom"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import {
   getPlotReview,
   listPlotReviews,
@@ -99,7 +99,7 @@ export function PlotReviewsPage() {
   )
 
   return (
-    <ContractsLayout
+    <AppPageShell
       title="Review lô đất"
       crumbs={reviewId
         ? [{ label: "Review lô đất", to: "/operations/plot-reviews" }, { label: "Hồ sơ lô" }]
@@ -176,6 +176,6 @@ export function PlotReviewsPage() {
           )}
         </>
       )}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }

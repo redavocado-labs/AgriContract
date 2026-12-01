@@ -3,7 +3,7 @@ import { Controller, useFieldArray, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { ContractFailure } from "@/features/contracts/components/contract-state"
 import { capabilities } from "@/features/contracts/api/capabilities"
 import { createContract, listContracts } from "@/features/contracts/api/contracts"
@@ -50,7 +50,7 @@ export function CreateContractPage() {
   const allowed =
     capabilities.create.enabled && canCreateOrSign && roles.includes("BUYER")
   return (
-    <ContractsLayout title="Tạo đề nghị hợp đồng cà phê">
+    <AppPageShell title="Tạo đề nghị hợp đồng cà phê">
       <Stepper
         steps={["Chọn nguồn hàng", "Điều khoản", "Gửi đề nghị"]}
         currentStep={listingId ? 2 : 1}
@@ -70,7 +70,7 @@ export function CreateContractPage() {
       ) : (
         <ListingPicker onPick={(id) => setParams({ listingId: id })} />
       )}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }
 

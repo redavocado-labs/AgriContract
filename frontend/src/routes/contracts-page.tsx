@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { useContracts } from "@/features/contracts/hooks/use-contracts"
-import { ContractsLayout } from "@/features/contracts/components/contracts-layout"
+import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import {
   ContractBadge,
   ContractFailure,
@@ -53,7 +53,7 @@ export function ContractsPage() {
     </Link>
   )
   return (
-    <ContractsLayout title="Hợp đồng của tôi">
+    <AppPageShell title="Hợp đồng của tôi">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-secondary">
           Theo dõi đề nghị, điều khoản và trạng thái kích hoạt của các hợp đồng
@@ -152,6 +152,6 @@ export function ContractsPage() {
           onPageChange={(p) => setPage(p - 1)}
         />
       )}
-    </ContractsLayout>
+    </AppPageShell>
   )
 }

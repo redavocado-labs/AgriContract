@@ -31,7 +31,7 @@ import { MoneyInput } from "@/shared/ui/money-input"
 import { MultiSelect } from "@/shared/ui/multi-select"
 import { NotificationItem } from "@/shared/ui/notification-item"
 import { OTPInput } from "@/shared/ui/otp-input"
-import { PageLayout } from "@/shared/ui/page-layout"
+import { AppShell, PublicShell, TwoColumn } from "@/shared/layout"
 import { Pagination } from "@/shared/ui/pagination"
 import { PartnerCard } from "@/shared/ui/partner-card"
 import { ProgressBar } from "@/shared/ui/progress-bar"
@@ -506,16 +506,53 @@ function ComponentShowcase() {
         <TopBar reputationScore={88} hasUnreadNotifications />
       </Section>
 
-      <Section title="PageLayout (shell đầy đủ, khung xem trước cao cố định)">
-        <div className="h-[420px] overflow-hidden rounded-md border-[0.5px] border-border">
-          <PageLayout
-            sidebar={<AppSidebar items={sidebarItems} />}
-            topBar={<TopBar reputationScore={88} hasUnreadNotifications />}
+      <Section title="AppShell + TwoColumn (G2 — 264 px menu + 1160 px main + 340 px aside)">
+        <div className="overflow-hidden rounded-lg border border-border">
+          <AppShell
+            items={sidebarItems}
+            organizationName="HTX Cà phê Buôn Hồ"
+            title="Hợp đồng HĐ-2026-0142"
+            crumbs={[
+              { label: "Hợp đồng", to: "/contracts" },
+              { label: "HĐ-2026-0142", mono: true },
+            ]}
+            aside={<StatusBadge variant="locked">Tiền đã khoá</StatusBadge>}
+            className="min-h-0"
           >
-            <div className="rounded-md border-[0.5px] border-border bg-surface p-5 text-sm text-text-secondary">
-              Content area — max-width 1440px, 12 cột.
+            <TwoColumn
+              aside={
+                <div className="rounded-lg border border-border bg-surface p-5 text-meta text-text-secondary">
+                  Cột phụ cố định 340 px (desktop) / xếp dưới cột chính ở mobile.
+                </div>
+              }
+            >
+              <div className="rounded-lg border border-border bg-surface p-5 text-meta text-text-secondary">
+                Cột chính trong container 1160 px (max-w-(--container-app)), gap 24 px.
+              </div>
+            </TwoColumn>
+          </AppShell>
+        </div>
+      </Section>
+
+      <Section title="PublicShell (G2 — container 1280 px)">
+        <div className="overflow-hidden rounded-lg border border-border">
+          <PublicShell
+            header={
+              <div className="border-b border-border bg-surface px-6 py-4 text-h3 font-bold text-primary">
+                AgriContract · Header công khai
+              </div>
+            }
+            footer={
+              <div className="border-t border-border bg-console-bg px-6 py-4 text-caption text-primary-foreground">
+                Footer công khai
+              </div>
+            }
+            className="min-h-0"
+          >
+            <div className="rounded-lg border border-border bg-surface p-5 text-meta text-text-secondary">
+              Nội dung công khai nằm trong container 1280 px (max-w-(--container-public)).
             </div>
-          </PageLayout>
+          </PublicShell>
         </div>
       </Section>
 
