@@ -2,17 +2,14 @@ import type { ReactNode } from "react"
 import { BlobImage } from "@/shared/ui/blob-image"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
-import { DeadlinePill } from "@/shared/ui/deadline-pill"
+import { Deadline } from "@/shared/ui/deadline"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { Countdown } from "@/shared/ui/countdown"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import type { MilestoneStatus } from "@/features/contracts"
 import { readEvidence, type MilestoneDetail } from "../api/milestones"
 import {
-  daysLeft,
   milestoneStatusLabel,
   milestoneStatusVariant,
-  secondsLeft,
 } from "../lib/presentation"
 
 export function MilestoneBadge({ status }: { status: MilestoneStatus }) {
@@ -61,30 +58,12 @@ export function ServerDeadline({
   closesAt: string
   onExpire?: () => void
 }) {
-  const seconds = secondsLeft(closesAt)
-  const days = daysLeft(closesAt)
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border bg-page-bg px-3 py-2.5">
-      <span className="ms text-[18px] text-text-secondary">schedule</span>
-      <span className="text-sm text-text-secondary">{label}</span>
-      {seconds <= 0 ? (
-        <DeadlinePill status="overdue" days={0} />
-      ) : seconds < 3600 ? (
-        <Countdown
-          seconds={seconds}
-          onExpire={onExpire}
-          className="text-base text-warning"
-        />
-      ) : days < 1 ? (
-        <StatusBadge variant="warning">
-          Còn {Math.floor(seconds / 3600)} giờ
-        </StatusBadge>
-      ) : days < 2 ? (
-        <DeadlinePill status="due-soon" days={days} />
-      ) : (
-        <StatusBadge variant="info">Còn {days} ngày</StatusBadge>
-      )}
-      <span className="text-xs text-text-muted sm:ml-auto">
+      <span className="ms text-lg text-text-secondary">schedule</span>
+      <span className="text-meta text-text-secondary">{label}</span>
+      <Deadline dueAt={closesAt} onExpire={onExpire} />
+      <span className="text-caption text-text-muted sm:ml-auto">
         Hạn {vietnamTime(closesAt)}
       </span>
     </div>
