@@ -164,7 +164,7 @@ Câu trả lời trước hội đồng: engine nhóm tự viết; dữ liệu v
 
 ### 2.2.6 Lớp 3 EUDR, trạng thái tách bạch và hiển thị cho buyer (mới 02/12/2026, D134/D135)
 
-**Lớp 3 — OPERATOR xem lại.** Lô `DETECTED` hoặc `INSUFFICIENT_DATA` mở review lý do `EUDR_CHANGE` (cùng hàng chờ UC12 §2.3c). Seller nộp được ngay từ lúc khai lô (không bỏ qua lớp 1, 2):
+**Lớp 3 — OPERATOR xem lại.** Lô `DETECTED` hoặc `INSUFFICIENT_DATA` mở (hoặc cộng vào) review lý do `FOREST_RISK` (cùng hàng chờ UC12 §2.3c; không thêm lý do mới để khỏi đổi enum đã đóng băng). Seller nộp được ngay từ lúc khai lô (không bỏ qua lớp 1, 2):
 - ảnh thực địa có tọa độ (UC11 — nay mở cả cho lô `DETECTED`/`INSUFFICIENT_DATA`);
 - giấy tờ pháp lý theo lô qua `uploadPlotLegalDocument`: `LAND_USE_CERTIFICATE` (sổ đỏ), `LOCAL_AUTHORITY_LETTER` (công văn xã/huyện), `CADASTRAL_EXTRACT` vẫn qua UC10.
 
