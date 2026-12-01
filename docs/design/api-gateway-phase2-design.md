@@ -51,6 +51,7 @@ Public request không được inject identity giả. Nếu JWT optional nhưng 
 | `GET /api/v1/listings/**` | product-service | Public read only |
 | `GET /api/v1/products/**` | product-service | Chỉ endpoint catalog/listing-public được permit; `/products/mine` không match rule public cụ thể |
 | `GET /api/v1/prices/**` | pricing-service | Reference data |
+| `GET /api/v1/product-images/{imageId}` | product-service | **Bổ sung 02/12/2026:** ảnh sản phẩm đã quét xong (`getProductImage`, #830), cache được |
 | `GET /api/v1/security/audit-hash` | audit-service | `X-Api-Key` + rate limit; hash read-only. **Sửa 17/07/2026:** data (`audit_record`) thuộc audit-service nên audit-service serve trực tiếp — bank-service chỉ giữ lock/unlock (bank §3.5.1), không tạo Feign bank→audit chỉ để đọc hộ |
 | `POST /api/v1/public/organizations/representative-requests` | user-service | **Mới 02/12/2026 (D132):** người đại diện theo pháp luật chưa có tài khoản gửi công văn thu hồi/từ chối ủy quyền; rate limit per-IP, OPERATOR xác minh thủ công |
 | `/actuator/health`, `/actuator/info` | Gateway | Public operational probe; không expose env/config |
@@ -62,7 +63,7 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | Prefix | Destination | Ghi chú |
 |---|---|---|
 | `/api/v1/users/**` | user-service | `/me`, register, safe public user DTO |
-| `/api/v1/products/**`, `/api/v1/listings/**`, `/api/v1/plots/**` | product-service | Write/owned reads authenticated |
+| `/api/v1/products/**`, `/api/v1/listings/**`, `/api/v1/plots/**`, `POST /api/v1/product-images` | product-service | Write/owned reads authenticated. Upload ảnh sản phẩm (`uploadProductImage`, SELLER) thay cho dán link (bổ sung 02/12/2026) |
 | `/api/v1/categories/**` | product-service | **Bổ sung 12/10/2026** (thiếu trong matrix, phát hiện ở PR #150): đọc danh mục + `POST` đề xuất category mới (BUYER/SELLER, role check ở service). Duyệt/từ chối category **không** nằm ở prefix này — canonical là `/api/v1/admin/categories/**` (OPERATOR, bảng dưới). Hai path Phase 1 `PUT /api/v1/categories/{id}/approve\|reject` (`ADMIN`) đã bỏ (#424): duyệt/từ chối chỉ còn ở `/api/v1/admin/categories/{id}/approve\|reject`, OPERATOR, path cũ trả 404. |
 | `/api/v1/contracts/**`, `/api/v1/milestones/**` | contract-service | Ownership/state ở contract-service |
 | `/api/v1/escrows/**` | escrow-service | Chỉ participant-owned read/commands đã expose |

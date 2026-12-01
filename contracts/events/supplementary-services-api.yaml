@@ -1308,6 +1308,8 @@ paths:
         - { name: province, in: query, required: false, x-implementation: planned, description: At least one plot of the listing declares this province code., schema: { type: string, pattern: '^[A-Z_]+$' } }
         - { name: coffeeType, in: query, required: false, x-implementation: planned, schema: { enum: [ARABICA, ROBUSTA] } }
         - { name: sellerId, in: query, required: false, x-implementation: planned, description: Other listings of one seller., schema: { type: string, format: uuid } }
+        - { name: eudrStatus, in: query, required: false, x-implementation: planned, description: 'D134. Only listings whose worst plot status is this value; PASS is the "Đạt sàng lọc EUDR" filter. Filters in the database.', schema: { enum: [PASS, NOT_PASS, INCONCLUSIVE, PENDING] } }
+        - { name: sellerOrganizationId, in: query, required: false, x-implementation: planned, description: 'D132. Other listings of one seller organization.', schema: { type: string, format: uuid } }
         - { name: sort, in: query, required: false, x-implementation: planned, description: "Applied in the database with listingId as tie-break, so paging is stable. q, province, coffeeType and sellerId also filter in the database; only minSellerScore filters the page.", schema: { enum: [NEWEST, PRICE_ASC, PRICE_DESC], default: NEWEST } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
