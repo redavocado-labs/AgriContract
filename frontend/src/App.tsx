@@ -12,6 +12,9 @@ import {
 import { APP_ROLES } from "@/shared/auth/auth-store"
 import { RequireOrganizationProfile } from "@/features/organization/components/organization-guards"
 
+const OperationsPage = lazy(() =>
+  import("@/routes/operations-page").then((module) => ({ default: module.OperationsPage }))
+)
 const RemedyRetryPage = lazy(() =>
   import("@/routes/remedy-retry-page").then((module) => ({ default: module.RemedyRetryPage }))
 )
@@ -118,6 +121,7 @@ function RouteContent() {
               />
             </Route>
             <Route element={<RequireRole roles={["OPERATOR"]} />}>
+              <Route path="/operations" element={<OperationsPage />} />
               <Route path="/operations/remedy" element={<RemedyRetryPage />} />
               <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
               <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />
