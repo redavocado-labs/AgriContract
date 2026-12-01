@@ -4,7 +4,11 @@ import { Link } from "react-router-dom"
 import { ListingCard, PriceStrip } from "@/features/listings"
 import { searchMarketplace } from "@/features/listings/api/listings"
 import { useRegionalCoffeePrices } from "@/features/listings/hooks/use-reference-prices"
-import { listingPriceUnit, listingStatusLabel } from "@/features/listings/presentation"
+import {
+  listingPriceUnit,
+  listingStatusLabel,
+  listingStatusVariant,
+} from "@/features/listings/presentation"
 import { PublicShell } from "@/shared/layout"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { roleHomeHref } from "@/shared/auth/role-home"
@@ -260,6 +264,7 @@ export function HomePage() {
                 unitPriceVnd={listing.askingUnitPrice}
                 unitLabel={listingPriceUnit(listing.unitOfMeasure)}
                 statusLabel={listingStatusLabel(listing.status)}
+                statusVariant={listingStatusVariant(listing.status)}
               />
             ))}
           </div>

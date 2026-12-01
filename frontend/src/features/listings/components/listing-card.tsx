@@ -27,6 +27,7 @@ interface ListingCardProps {
   unitPriceVnd: string | number
   unitLabel?: string
   statusLabel?: string
+  statusVariant?: "success" | "info" | "warning" | "neutral"
   imageUrl?: string | null
   eudrStatus?: EudrScreeningStatus | null
   reputationScore?: number | null
@@ -53,6 +54,7 @@ function ListingCard({
   unitPriceVnd,
   unitLabel = "/ kg tham khảo",
   statusLabel,
+  statusVariant = "neutral",
   imageUrl,
   eudrStatus,
   reputationScore,
@@ -113,7 +115,7 @@ function ListingCard({
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {statusLabel ? (
-            <StatusBadge variant="neutral">{statusLabel}</StatusBadge>
+            <StatusBadge variant={statusVariant}>{statusLabel}</StatusBadge>
           ) : null}
           {eudr ? (
             <StatusBadge variant={eudr.variant}>{eudr.label}</StatusBadge>

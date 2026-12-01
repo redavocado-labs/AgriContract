@@ -4,7 +4,11 @@ import { Link, useSearchParams } from "react-router-dom"
 
 import { ListingCard } from "@/features/listings"
 import { searchMarketplace } from "@/features/listings/api/listings"
-import { listingPriceUnit, listingStatusLabel } from "@/features/listings/presentation"
+import {
+  listingPriceUnit,
+  listingStatusLabel,
+  listingStatusVariant,
+} from "@/features/listings/presentation"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { PublicShell } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
@@ -187,6 +191,7 @@ export function MarketplacePage() {
                     unitPriceVnd={listing.askingUnitPrice}
                     unitLabel={listingPriceUnit(listing.unitOfMeasure)}
                     statusLabel={listingStatusLabel(listing.status)}
+                    statusVariant={listingStatusVariant(listing.status)}
                     reputationScore={rep?.score ?? null}
                     reputationLocked={Boolean(rep?.locked)}
                     reputationUnknown={Boolean(rep && rep.score === null)}
