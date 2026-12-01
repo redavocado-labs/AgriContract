@@ -373,14 +373,27 @@ async function disputedToInspection(seller, contractId, milestoneId) {
   const { data: contested } = await poll(() => api(tokens.buyer1, 'GET', path),
     ({ data }) => data.milestone?.status === 'CONTESTED' && data.breachCaseId, 'contested milestone');
 
-  // INSPECTOR (fresh login, like signing): upload the signed report, then the normalised result
-  const inspector = await browserToken('inspector1');
+  // INSPECTOR (fresh login, like signing): upload the signed report, then the normalised result.
+  // With inspector1 and inspector2 in the realm, auto-assignment may pick either one.
+  const inspectorTokens = await Promise.all(['inspector1', 'inspector2'].map(async (u) => [u, await browserToken(u)]));
   const base = `/api/v1/inspections/${contractId}/milestones/${milestoneId}`;
   const report = readFileSync(resolve(DEMO, '4-tranh-chap/inspector-bien-ban-giam-dinh.pdf'));
-  const key = randomUUID();
-  const uploaded = await poll(() => api(inspector, 'POST', base + '/report-files', {
-    raw: report, contentType: 'application/pdf', key, expect: [202, 403],
-  }), ({ status }) => status === 202, 'Level 1.5 assignment of inspector1', 60);
+  const keys = Object.fromEntries(inspectorTokens.map(([u]) => [u, randomUUID()]));
+  let assigned = null;
+  const uploaded = await poll(async () => {
+    let last;
+    for (const [u, tok] of inspectorTokens) {
+      last = await api(tok, 'POST', base + '/report-files', {
+        raw: report, contentType: 'application/pdf', key: keys[u], expect: [202, 403],
+      });
+      if (last.status === 202) {
+        assigned = [u, tok];
+        return last;
+      }
+    }
+    return last;
+  }, ({ status }) => status === 202, 'Level 1.5 assignment of inspector1/inspector2', 60);
+  const [, inspector] = assigned;
   const reportKey = randomUUID();
   await poll(() => api(inspector, 'POST', base + '/reports', {
     key: reportKey, expect: [201, 409], body: {
