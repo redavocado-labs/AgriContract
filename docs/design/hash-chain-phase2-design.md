@@ -34,6 +34,8 @@ metadata:
 | `milestone.cancelled_with_penalty`             | ✅         | Căn cứ tính `lockDurationDays`, penalty debt — có giá trị làm bằng chứng theo Luật TM 2005 Điều 302               |
 | `milestone.settled.local-check` (Local Outbox) | ❌         | Không phải domain event — chỉ là cơ chế sync nội bộ `Milestone`→`Contract`, không có ý nghĩa pháp lý              |
 
+**Bổ sung 02/12/2026 (D136):** `consent.changed` (user-service) ✅ vào chain — bằng chứng "lúc gửi tin/chia sẻ giấy tờ này, người đó đã đồng ý câu chữ phiên bản nào". **D135:** `eudr.evidence_package_frozen` và `eudr.evidence_package_finalized` (audit-service tự tạo) ✅ — hash gói bằng chứng EUDR lúc ký và lúc SETTLED.
+
 ### 2.2 Nguồn khác (đã có sẵn ở mục 4, 6 — chỉ liệt kê, không thiết kế lại)
 
 | Nguồn                        | Trigger                 | Publisher                    |

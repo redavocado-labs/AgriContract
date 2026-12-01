@@ -360,3 +360,30 @@ Casso (API `GET https://api.vietqr.io/v2/business/{MST}`, key do nhóm đã đă
 - **Casso không thay OPERATOR:** chỉ chứng minh MST có thật, đang hoạt động, đúng tên. Người đại diện, quyền quản trị, quyền ký, giấy ủy quyền vẫn do OPERATOR đối chiếu ĐKKD/CCCD. Dữ liệu trễ nên công ty vừa giải thể vẫn có thể hiện "đang hoạt động".
 - Không crawl MST hàng loạt, không có ô tìm MST tự do cho người ngoài.
 - TODO: quota và điều khoản lưu dữ liệu theo hợp đồng key (chưa có tài liệu công khai — Cường kiểm dashboard).
+
+## 12. Sổ consent bật/tắt (mới 02/12/2026 — D136)
+
+Có 2 loại consent:
+
+| Loại | Ví dụ | Lưu ở đâu |
+|---|---|---|
+| **Gắn hành động** — xác nhận 1 lần cho đúng hành động, không rút | ký, khai cân, khai bất khả kháng, tất toán tranh chấp | Giữ nguyên `ConsentEvidence` cùng hành động (contract-document-consent §4) |
+| **Bật/tắt được** — còn hiệu lực tới khi rút | Điều khoản sử dụng + Quy chế, nhận giới thiệu theo RFQ, cho gửi thay listing, chia sẻ giấy tờ gốc với buyer của hợp đồng, cho tra MST qua Casso | **Sổ consent ở user-service** (mục này) |
+
+Mã consent bật/tắt:
+
+| Mã | Phạm vi (`scopeType`) | Ai bật | Ai kiểm trước khi làm |
+|---|---|---|---|
+| `TERMS_OF_USE` | `PLATFORM` | mọi tài khoản, khi đăng ký và khi có phiên bản mới | gateway/FE chặn dùng tiếp khi phiên bản active chưa được đồng ý |
+| `TAX_LOOKUP` | `ORGANIZATION_APPLICATION` (MST) | người nộp hồ sơ | user-service trước khi gọi Casso (§11) |
+| `RFQ_AUTO_INTRODUCTION` | `RFQ` | thành viên `TRADE` của tổ chức buyer | rfq-service ngay trước khi gửi giới thiệu |
+| `LISTING_AUTO_INTRODUCTION` | `LISTING` | thành viên `TRADE` của tổ chức seller | rfq-service ngay trước khi gửi giới thiệu |
+| `SHARE_ORIGINAL_DOCUMENTS` | `CONTRACT` | thành viên `TRADE` của tổ chức seller (tự cam kết đã được người đứng tên giấy tờ đồng ý) | audit-service khi đưa file gốc vào gói bằng chứng EUDR |
+
+- Mặc định **tắt** với mọi mã trừ `TERMS_OF_USE` (bắt buộc để dùng sàn).
+- Mỗi lần bật/tắt là một dòng mới, không sửa: ai bấm (`actorUserId`), tổ chức, mã, phạm vi, câu chữ đã hiển thị (`statementCode` + `statementVersion` + `statementHash`), `GRANTED`/`WITHDRAWN`, thời điểm. Trạng thái hiện tại = dòng mới nhất theo `(code, scopeType, scopeId)`.
+- Consent theo phạm vi RFQ/listing/hợp đồng thuộc **tổ chức**, không thuộc riêng người bấm: Lan bật nhận giới thiệu cho RFQ-12 thì Nam cùng công ty tắt được.
+- Câu chữ có phiên bản; đổi câu chữ = phiên bản mới, không ghi đè. Server tính lại `statementHash`, không tin hash từ client (như §4 consent hành động).
+- **Kiểm "lúc này còn đồng ý không"** qua `checkConsentInternal` — đồng bộ, nhanh, các service gọi ngay trước khi làm (kể cả việc đã xếp hàng). user-service không trả lời được → coi như **không** đồng ý (fail-closed: không gửi giới thiệu, không chia sẻ file).
+- Mỗi thay đổi ghi outbox `consent.changed` → audit-service đưa vào chuỗi hash (bằng chứng không sửa được). audit-service **không** giữ trạng thái để tra — kho bằng chứng không thành phụ thuộc đồng bộ của luồng giao dịch. Cùng khuôn với đổi role.
+- Rút lại có hiệu lực ngay cho việc **sau** thời điểm rút; việc đã làm trước đó vẫn hợp lệ.
