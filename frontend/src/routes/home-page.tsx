@@ -5,11 +5,8 @@ import { ListingCard, PriceStrip } from "@/features/listings"
 import { searchMarketplace } from "@/features/listings/api/listings"
 import { useRegionalCoffeePrices } from "@/features/listings/hooks/use-reference-prices"
 import { listingPriceUnit, listingStatusLabel } from "@/features/listings/presentation"
-import { PlotRow } from "@/features/plots"
-import { PublicShell, TwoColumn } from "@/shared/layout"
+import { PublicShell } from "@/shared/layout"
 import { buttonVariants } from "@/shared/ui/button"
-import { KeyValueList } from "@/shared/ui/key-value-list"
-import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
 import { StatusBadge } from "@/shared/ui/status-badge"
@@ -62,83 +59,52 @@ export function HomePage() {
     <PublicShell header={<PublicHeader />}>
       <title>AgriContract — Giao dịch cà phê theo hợp đồng có ký quỹ</title>
 
-      {/* 1. HERO 2 COLUMNS */}
-      <TwoColumn
-        asideWidth={384}
-        aside={
-          <section className="space-y-4 rounded-lg border border-border bg-surface p-6">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-caption font-semibold text-text-muted">
-                HĐ-2026-0142
-              </span>
-              <StatusBadge variant="locked">Tiền đã khoá</StatusBadge>
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-h2 font-bold text-text-primary">
-                Robusta nhân xô sàng 18 · Buôn Hồ
-              </h2>
-              <p className="text-caption text-text-secondary">
-                HTX Cà phê Buôn Hồ · 3 đợt giao hàng
-              </p>
-            </div>
-            <KeyValueList
-              items={[
-                { label: "Khối lượng cam kết", value: "12.000 kg" },
-                {
-                  label: "Giá trị hợp đồng",
-                  value: <MoneyDisplay amount={1_426_800_000} sign="neutral" />,
-                  tone: "primary",
-                },
-                {
-                  label: "Tiền cọc đang khoá",
-                  value: <MoneyDisplay amount={142_680_000} sign="neutral" />,
-                  tone: "locked",
-                },
-                { label: "Sàng lọc vùng trồng", value: "Đạt sàng lọc rừng", tone: "ok" },
-              ]}
-            />
-          </section>
-        }
-      >
-        <section className="space-y-6 rounded-lg border border-border bg-surface p-6 lg:p-10">
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge variant="locked">Ký quỹ bảo chứng</StatusBadge>
-            <StatusBadge variant="success">Sàng lọc vùng trồng EUDR</StatusBadge>
-          </div>
+      {/* 1. HERO (FULL WIDTH, NO NESTED CARDS, NO MOCKUP) */}
+      <section className="space-y-6 rounded-lg border border-border bg-surface p-6 lg:p-10">
+        <div className="flex flex-wrap gap-2">
+          <StatusBadge variant="locked">Ký quỹ bảo chứng</StatusBadge>
+          <StatusBadge variant="success">Sàng lọc vùng trồng EUDR</StatusBadge>
+        </div>
 
-          <div className="space-y-3">
-            <h1 className="text-display font-bold text-text-primary">
-              Giao dịch cà phê theo hợp đồng có ký quỹ — rõ từng đợt giao, chặt từng đồng tiền
-            </h1>
-            <p className="text-body text-text-secondary">
-              Kết nối hợp tác xã, hộ trồng cà phê Tây Nguyên với nhà thu mua và xuất khẩu.
-              Tiền được khoá trước khi giao hàng, giải ngân tự động theo biên bản nghiệm thu và
-              nhật ký bằng chứng bất biến.
-            </p>
-          </div>
+        <div className="max-w-3xl space-y-3">
+          <h1 className="text-display font-bold text-text-primary">
+            Giao dịch cà phê theo hợp đồng có ký quỹ — rõ từng đợt giao, chặt từng đồng tiền
+          </h1>
+          <p className="text-body text-text-secondary">
+            Kết nối hợp tác xã, hộ trồng cà phê Tây Nguyên với nhà thu mua và xuất khẩu.
+            Tiền được khoá trước khi giao hàng, giải ngân tự động theo biên bản nghiệm thu và
+            nhật ký bằng chứng bất biến.
+          </p>
+        </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Link to="/listings" className={buttonVariants({ size: "lg" })}>
-              <span>Khám phá sàn nguồn hàng</span>
-            </Link>
-            <Link
-              to="/register"
-              className={buttonVariants({ variant: "outline", size: "lg" })}
-            >
-              <span>Đăng ký doanh nghiệp</span>
-            </Link>
-          </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Link to="/listings" className={buttonVariants({ size: "lg" })}>
+            <span>Khám phá sàn nguồn hàng</span>
+          </Link>
+          <Link
+            to="/register"
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            <span>Đăng ký doanh nghiệp</span>
+          </Link>
+          <Link
+            to="/how-it-works"
+            className={buttonVariants({ variant: "ghost", size: "lg" })}
+          >
+            <span>Xem cách hoạt động</span>
+          </Link>
+        </div>
+      </section>
 
-          <div className="grid grid-cols-2 gap-4 pt-2 sm:grid-cols-4">
-            <StatTile label="Cơ chế tiền" value="100% ký quỹ" tone="locked" />
-            <StatTile label="Phản đối" value="2 ngày" tone="primary" />
-            <StatTile label="Giám định" value="2 cấp" />
-            <StatTile label="Kiểm toán" value="Bất biến" tone="ok" />
-          </div>
-        </section>
-      </TwoColumn>
+      {/* 2. 4 EQUAL-WIDTH PLATFORM GUARANTEES */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatTile label="Cơ chế tiền" value="100% ký quỹ" tone="locked" note="Khoá trước khi giao" />
+        <StatTile label="Cửa sổ phản đối" value="2 ngày" tone="primary" note="Ngày làm việc" />
+        <StatTile label="Giám định độc lập" value="2 cấp" note="Level 1.5 & Level 2" />
+        <StatTile label="Nhật ký bằng chứng" value="Bất biến" tone="ok" note="Kiểm toán toàn chuỗi" />
+      </section>
 
-      {/* 2. REFERENCE PRICE STRIP (LIVE API, SORTED HIGH TO LOW) */}
+      {/* 3. LIVE COFFEE REFERENCE PRICES */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
@@ -171,7 +137,7 @@ export function HomePage() {
         )}
       </section>
 
-      {/* 3. PROBLEM VS SOLUTION + 3 PILLARS */}
+      {/* 4. COMPARISON & 3 PILLARS */}
       <section className="space-y-6">
         <div className="space-y-1">
           <h2 className="text-h2 font-bold text-text-primary">
@@ -232,7 +198,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4. 4-STEP LIFECYCLE OVERVIEW */}
+      {/* 5. 4-STEP LIFECYCLE OVERVIEW */}
       <section className="space-y-4 rounded-lg border border-border bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
@@ -247,7 +213,7 @@ export function HomePage() {
             to="/how-it-works"
             className="text-meta font-semibold text-primary hover:underline"
           >
-            Xem chi tiết 6 bước
+            Xem chi tiết 6 bước tương tác
           </Link>
         </div>
         <Stepper
@@ -257,11 +223,11 @@ export function HomePage() {
             { label: "Giao & nghiệm thu", when: "Cân đo theo đợt" },
             { label: "Tự động giải ngân", when: "Đối soát 0 ₫" },
           ]}
-          current={3}
+          current={4}
         />
       </section>
 
-      {/* 5. FEATURED LIVE LISTINGS (IF AVAILABLE) */}
+      {/* 6. FEATURED LIVE LISTINGS */}
       {featured.length > 0 ? (
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
@@ -292,44 +258,6 @@ export function HomePage() {
           </div>
         </section>
       ) : null}
-
-      {/* 6. EUDR TRACEABILITY PREVIEW */}
-      <section className="grid grid-cols-1 gap-6 rounded-lg border border-border bg-surface p-6 lg:grid-cols-2 lg:items-center">
-        <div className="space-y-3">
-          <StatusBadge variant="success">Truy xuất vùng trồng</StatusBadge>
-          <h2 className="text-h2 font-bold text-text-primary">
-            Ba lớp kiểm tra EUDR minh bạch cho từng lô đất
-          </h2>
-          <p className="text-meta text-text-secondary">
-            Hệ thống tách riêng 3 kết luận: sàng lọc rừng mốc 2020, biến động độ che phủ và
-            hồ sơ địa chính / ảnh thực địa. Người mua xem trực tiếp diện tích và trạng thái từng lô
-            ngay trên tin bán.
-          </p>
-          <Link
-            to="/escrow"
-            className="inline-block text-meta font-semibold text-primary hover:underline"
-          >
-            Tìm hiểu cơ chế ký quỹ &amp; bảo chứng
-          </Link>
-        </div>
-
-        <div className="overflow-hidden rounded-lg border border-border bg-page-bg divide-y divide-border-soft">
-          <PlotRow
-            name="Hộ Y Blưk Niê — Cư M’gar"
-            province="Đắk Lắk"
-            areaHectares={3.4}
-            eudrStatus="PASS"
-            sourceLabel="Đa giác KML"
-          />
-          <PlotRow
-            name="Hộ H’Hen — Buôn Hồ"
-            province="Đắk Lắk"
-            areaHectares={1.8}
-            eudrStatus="VERIFYING"
-            sourceLabel="Ghim GPS"
-          />
-        </div>
-      </section>
 
       {/* 7. DUAL-ROLE FINAL CTA */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
