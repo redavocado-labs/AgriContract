@@ -491,6 +491,21 @@ async function main() {
     minOrderQuantity: 1000, askingUnitPrice: '99000.00', registryEntryIds: [plotC],
     regionText: "Xã Quảng Hiệp, huyện Cư M'gar, Đắk Lắk",
   });
+  const robustaHoney = await product('seller2', {
+    name: "Cà phê Robusta honey sơ chế – Cư M'gar",
+    imageUrls: [IMAGES + '/robusta-chum-qua.jpg', IMAGES + '/san-phoi-hat-ca-phe.jpg',
+      IMAGES + '/robusta-hat-sau-phoi.jpg'],
+    cropYear: 2026, harvestSeason: '2026/27', certifications: [],
+  });
+  const plotD = await plot('seller2', {
+    householdLabel: "Hộ Phạm Văn Hùng – rẫy phía đông",
+    latitude: 12.7955, longitude: 108.1021, areaHectares: 2.2,
+  });
+  const listingHoney = await listing('seller2', {
+    productId: robustaHoney, productName: "Cà phê Robusta honey sơ chế – Cư M'gar",
+    offeredQuantity: 8000, minOrderQuantity: 1000, askingUnitPrice: '101000.00',
+    registryEntryIds: [plotD], regionText: "Xã Quảng Hiệp, huyện Cư M'gar, Đắk Lắk",
+  });
 
   const soon = businessDaysFromToday(3);
   const later = businessDaysFromToday(15);
@@ -539,6 +554,39 @@ async function main() {
   await poll(() => api(tokens.buyer1, 'GET', '/api/v1/contracts/' + withdrawn.contractId),
     ({ data }) => data.status === 'WITHDRAWN', 'withdrawal');
   log('WITHDRAWN', withdrawn.contractId);
+
+  console.log('==> Contracts 6-8: more reputation history and operator queues');
+  const settledSmall = await activeContract('seller2', listingHoney, coffeeTerms({
+    price: '99500.00', band: ['96000.00', '104000.00'], batches: [[1000, soon]],
+  }));
+  await deliverClean('seller2', settledSmall, await fundedMilestone(settledSmall, 1), 1000,
+    '3-giao-hang-sach/seller-phieu-can-1000kg.jpg',
+    '3-giao-hang-sach/buyer-phieu-can-1000kg.jpg');
+  await poll(() => api(tokens.buyer1, 'GET', '/api/v1/contracts/' + settledSmall),
+    ({ data }) => data.status === 'SETTLED', 'second contract settlement', 90);
+  log('SETTLED', settledSmall);
+
+  const settledSecond = await activeContract('seller1', listingXo, coffeeTerms({
+    price: '90500.00', band: ['86000.00', '95000.00'], batches: [[1500, soon]],
+  }));
+  await deliverClean('seller1', settledSecond, await fundedMilestone(settledSecond, 1), 1500,
+    '3-giao-hang-sach/seller-phieu-can-1500kg.jpg',
+    '3-giao-hang-sach/buyer-phieu-can-1500kg.jpg');
+  await poll(() => api(tokens.buyer1, 'GET', '/api/v1/contracts/' + settledSecond),
+    ({ data }) => data.status === 'SETTLED', 'third contract settlement', 90);
+  log('SETTLED', settledSecond);
+
+  const queuedOffer = await offer(listingHoney, coffeeTerms({
+    price: '100000.00', band: ['96000.00', '104000.00'],
+    batches: [[1000, businessDaysFromToday(12)], [1000, businessDaysFromToday(28)]],
+  }));
+  log('OFFERED', queuedOffer.contractId, '(second buyer offer for operator review)');
+  const queuedWithdrawn = await offer(listingXo, coffeeTerms({
+    price: '89000.00', band: ['85000.00', '95000.00'],
+    batches: [[2000, businessDaysFromToday(18)]],
+  }));
+  await api(tokens.buyer1, 'POST', '/api/v1/contracts/' + queuedWithdrawn.contractId + '/withdraw');
+  log('WITHDRAWN', queuedWithdrawn.contractId, '(additional history)');
 
   console.log('==> Plot under forest review (OPERATOR sees the extract and the field photos)');
   const risky = await plot('seller1', {

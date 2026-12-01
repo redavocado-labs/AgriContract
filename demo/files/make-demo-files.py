@@ -421,6 +421,9 @@ weigh_slip("4-tranh-chap/ea-tu/buyer-phieu-can-920kg.jpg", "BÊN MUA", "DEMO-PC-
 for side, label, ref in [("seller", "BÊN BÁN", "DEMO-PC-2026-1190"),
                          ("buyer", "BÊN MUA", "DEMO-PC-KHO-0967")]:
     weigh_slip(f"3-giao-hang-sach/{side}-phieu-can-2000kg.jpg", label, ref, 2000, 34, "47C-123.45")
+for side, label, ref in [("seller", "BÊN BÁN", "DEMO-PC-2026-1220"),
+                         ("buyer", "BÊN MUA", "DEMO-PC-KHO-1040")]:
+    weigh_slip(f"3-giao-hang-sach/{side}-phieu-can-1500kg.jpg", label, ref, 1500, 25, "47C-123.45")
 
 a4("3-giao-hang-sach/buyer-bien-ban-nhap-kho.pdf", ["KHO NHẬN • CÀ PHÊ TÂY NGUYÊN"],
    "Biên bản nhập kho", "DEMO-NK-0981", [
