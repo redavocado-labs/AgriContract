@@ -10,7 +10,7 @@ import { Footer } from "@/shared/ui/footer"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Pagination } from "@/shared/ui/pagination"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { PublicNav } from "./layouts/public-nav"
+import { PublicHeader } from "./layouts/public-header"
 
 const scoreOptions = ["80", "85", "90"]
 
@@ -81,7 +81,7 @@ export function MarketplacePage() {
   return (
     <div className="flex min-h-screen flex-col bg-page-bg text-text-primary">
       <title>Sàn nguồn hàng — AgriContract</title>
-      <PublicNav />
+      <PublicHeader />
       <main className="mx-auto w-full max-w-[1200px] flex-1 space-y-5 px-4 py-8 sm:px-8">
         <h1 className="text-[26px] font-medium">Sàn nguồn hàng</h1>
         {viewerId ? (

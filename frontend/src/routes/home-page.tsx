@@ -5,7 +5,7 @@ import { buttonVariants } from "@/shared/ui/button"
 import { Footer } from "@/shared/ui/footer"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { PublicNav } from "./layouts/public-nav"
+import { PublicHeader } from "./layouts/public-header"
 
 function Hero() {
   return (
@@ -235,7 +235,7 @@ function FinalCta() {
 function HomePage() {
   return (
     <div className="bg-page-bg text-text-primary">
-      <PublicNav />
+      <PublicHeader />
       <main>
         <Hero />
         <ProblemStatement />
