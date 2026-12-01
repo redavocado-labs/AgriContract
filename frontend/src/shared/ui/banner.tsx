@@ -5,23 +5,29 @@ import { cn } from "@/shared/lib/utils"
 import { Button } from "@/shared/ui/button"
 
 const bannerVariants = cva(
-  "flex flex-col items-stretch gap-3 rounded-md px-4.5 py-3.5 text-sm sm:flex-row sm:items-center",
+  "flex flex-col items-stretch gap-3 rounded-md px-5 py-4 text-meta sm:flex-row sm:items-center",
   {
-  variants: {
-    variant: {
-      info: "bg-info-tint text-info-strong",
-      warning: "bg-warning-tint text-warning-strong",
-      danger: "bg-danger-tint text-danger-strong",
-      success: "bg-success-tint text-success-strong",
+    variants: {
+      variant: {
+        info: "bg-info-tint text-info-strong",
+        locked: "bg-locked-tint text-locked-strong",
+        warning: "bg-warning-tint text-warning-strong",
+        danger: "bg-danger-tint text-danger-strong",
+        success: "bg-success-tint text-success-strong",
+      },
     },
-  },
-  defaultVariants: {
-    variant: "info",
-  },
-})
+    defaultVariants: {
+      variant: "info",
+    },
+  }
+)
 
-const bannerIcon: Record<"info" | "warning" | "danger" | "success", string> = {
+const bannerIcon: Record<
+  "info" | "locked" | "warning" | "danger" | "success",
+  string
+> = {
   info: "info",
+  locked: "lock",
   warning: "warning",
   danger: "error",
   success: "check_circle",
@@ -62,7 +68,6 @@ function Banner({
       {actionLabel ? (
         <Button
           variant={resolvedVariant === "danger" ? "destructive" : "outline"}
-          size="sm"
           onClick={onAction}
           className="w-full shrink-0 sm:w-auto"
         >
