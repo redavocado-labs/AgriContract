@@ -40,6 +40,9 @@ const PublicReputationPage = lazy(() =>
 const AccountPage = lazy(() =>
   import("@/routes/account-page").then((module) => ({ default: module.AccountPage }))
 )
+const WorkspacePage = lazy(() =>
+  import("@/routes/workspace-page").then((module) => ({ default: module.WorkspacePage }))
+)
 const OrganizationOnboardingPage = lazy(() =>
   import("@/routes/organization-onboarding-page").then((module) => ({ default: module.OrganizationOnboardingPage }))
 )
@@ -129,7 +132,7 @@ function RouteContent() {
               </Route>
               <Route path="/account" element={<AccountPage />} />
               <Route element={<RequireRole roles={APP_ROLES} />}>
-                <Route path="/workspace" element={<AccountPage />} />
+                <Route path="/workspace" element={<WorkspacePage />} />
               </Route>
             </Route>
           </Route>
