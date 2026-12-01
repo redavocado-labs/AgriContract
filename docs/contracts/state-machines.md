@@ -176,3 +176,23 @@ Notification: PENDING -> SENT | FAILED
 ```
 
 The second signature commits `SIGNED` plus final document `PENDING`; render/storage runs after commit and retries without changing signatures. READY is immutable, publishes `contract.document_generated`, enters audit with separate content/PDF hashes, then triggers final-PDF notification. Draft preview is not persisted as final and always says `CHƯA CÓ HIỆU LỰC`. Evidence files become usable only after `file.ready`. Notification commands remain separate from domain events and final document mail deduplicates by document + recipient + type.
+
+## RFQ (D130, 02/12/2026)
+
+```text
+DRAFT --publish--> OPEN --buyer close--> CLOSED(BUYER_CLOSED)
+                     \---expiresAt----> CLOSED(EXPIRED)
+OPEN --edit--> OPEN (version + 1, re-match; coffeeType immutable)
+```
+
+An RFQ never creates an offer and never reserves stock; only `createContract` does. `CLOSED` stops matching and new introductions; existing conversations and offers from them continue. A closed RFQ never reopens (`copyRfq` makes a new DRAFT). At most one automatic introduction per `(rfqId, sellerOrganizationId)`, checked against both consents right before publishing `rfq.listing_introduced`.
+
+## Conversation (D131, 02/12/2026)
+
+```text
+OPEN --(all linked contracts terminal) and (no RFQ or RFQ CLOSED)--> READ_ONLY
+sellerVisible: false (auto introduction) --buyer's first message--> true
+```
+
+Messages are insert-only with a per-conversation hash chain; no edit or delete. Staff read only while a linked contract has an open dispute, with a reason, read-audited.
+

@@ -2500,6 +2500,8 @@ components:
           minLength: 1
           description: Opaque token returned by ListingResponse; Phase 2 backs it with canonical UTC Listing.updatedAt. A mismatch returns 409 LISTING_VERSION_MISMATCH and no contract is created or reserved.
         terms: {$ref: '#/components/schemas/ContractTermsInput'}
+        rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D130. The RFQ the buyer is answering; must belong to the caller''s organization. Stored and echoed in contract.created only; contract-service never calls rfq-service.'}
+        conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D131. The conversation the offer was sent from; null for an offer sent straight from the marketplace (conversation-service then opens a DIRECT_OFFER conversation).'}
     ContractTermsBase:
       type: object
       required: [agreedPrice, currency, milestoneSchedule, qualityTerms, deliveryTerms, inspectionTerms, priceBand, priceAdjustmentRule, toleranceRate, shortfallPenaltyThreshold, buyerPenaltyRate, sellerPenaltyRate, forceMajeureReportWindowDays, buyerConfirmWindowDays, buyerDepositRate, disputeFloorReleaseRate, sellerDepositRate, legalProfile]
@@ -2749,6 +2751,8 @@ components:
         reservedQuantity: {type: number, exclusiveMinimum: 0, readOnly: true, description: Product-service reservation snapshot in canonical kilograms (kg); must equal the sum of milestone committedQuantity before SIGNED. Contract-service never treats this as an inventory counter.}
         buyerId: {type: string, format: uuid}
         sellerId: {type: string, format: uuid}
+        rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned}
+        conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: Opens the chat for this contract.}
         status: {enum: [OFFERED, NEGOTIATING, SIGNED, ACTIVE, REPLACEMENT_PENDING, SUPERSEDE_REFUND_PENDING, ACTIVATION_REFUND_PENDING, SETTLED, TERMINATED, WITHDRAWN, SUPERSEDED, ACTIVATION_FAILED]}
         terms: {$ref: '#/components/schemas/ContractTermsSnapshot'}
         signedContentHash:

@@ -52,6 +52,7 @@ Public request không được inject identity giả. Nếu JWT optional nhưng 
 | `GET /api/v1/products/**` | product-service | Chỉ endpoint catalog/listing-public được permit; `/products/mine` không match rule public cụ thể |
 | `GET /api/v1/prices/**` | pricing-service | Reference data |
 | `GET /api/v1/security/audit-hash` | audit-service | `X-Api-Key` + rate limit; hash read-only. **Sửa 17/07/2026:** data (`audit_record`) thuộc audit-service nên audit-service serve trực tiếp — bank-service chỉ giữ lock/unlock (bank §3.5.1), không tạo Feign bank→audit chỉ để đọc hộ |
+| `POST /api/v1/public/organizations/representative-requests` | user-service | **Mới 02/12/2026 (D132):** người đại diện theo pháp luật chưa có tài khoản gửi công văn thu hồi/từ chối ủy quyền; rate limit per-IP, OPERATOR xác minh thủ công |
 | `/actuator/health`, `/actuator/info` | Gateway | Public operational probe; không expose env/config |
 
 Public policy match theo **method + exact path pattern**, không dùng prefix rộng như Phase 1 (`startsWith("/products")`).
@@ -67,6 +68,11 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `/api/v1/escrows/**` | escrow-service | Chỉ participant-owned read/commands đã expose |
 | `/api/v1/inspections/**` | inspection-service | Role/assignment ở service |
 | `/api/v1/reputation/**` | reputation-service | Gồm `public-summary` (**đổi 17/07/2026:** authenticated, không còn public no-auth — mọi bên cần xem uy tín đối tác đều đã login; hạ exposure scraping lock-history); credit export cần consent/authorization ở service |
+| `/api/v1/rfqs/**` | rfq-service | **Mới 02/12/2026 (D130):** RFQ của tổ chức buyer; role + quyền giao dịch kiểm ở service |
+| `/api/v1/conversations/**` | conversation-service | **Mới 02/12/2026 (D131):** chat theo RFQ/hợp đồng; thành viên tổ chức kiểm ở service |
+| `GET /ws/v1/conversations` (WebSocket upgrade) | conversation-service | **Mới 02/12/2026:** chỉ đẩy tin xuống; xác thực JWT lúc bắt tay, gateway gắn `X-User-*` như HTTP; không gửi lệnh qua websocket |
+| `/api/v1/organizations/**`, `/api/v1/consents/**` | user-service | **Mới 02/12/2026 (D132, D136):** tổ chức, thành viên, lời mời, ủy quyền; sổ consent của chính người gọi |
+| `/api/v1/eudr/**` | audit-service | **Mới 02/12/2026 (D135):** gói bằng chứng EUDR của hợp đồng mình; service kiểm người gọi thuộc tổ chức bên hợp đồng |
 
 `/api/v1/notifications/**` **bị loại khỏi matrix (17/07/2026)** — notification-service không có end-user API trong Phase 2 (chỉ RabbitMQ consumer + internal OTP endpoint, `notification-service-phase2-design.md` §2/§9); không route tới API không tồn tại. Nếu sau này expose log reader, thêm endpoint + route cùng lúc.
 
@@ -91,6 +97,9 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `/api/v1/audit/**` | BUYER, SELLER | audit-service — nhật ký bằng chứng + kiểm chuỗi của hợp đồng mình (hash-chain §4.6, D97, 24/11/2026). Service kiểm người gọi là bên của hợp đồng; ADMIN dùng `/api/v1/admin/audit/**` |
 | Approve replay DLQ nhóm tiền/security/evidence | ADMIN (propose: OPERATOR) | theo service sở hữu queue — governance §8b |
 | `/api/v1/inspector/**` | INSPECTOR | inspection-service |
+| `/api/v1/admin/conversations/**` | OPERATOR, ARBITRATOR | conversation-service — **mới 02/12/2026:** chỉ đọc khi hợp đồng gắn cuộc đang có dispute, bắt buộc lý do, read-audit (conversation design §2.4) |
+| `/api/v1/admin/organizations/**` | OPERATOR | user-service — **mới 02/12/2026 (D132):** duyệt hồ sơ tổ chức/ủy quyền (maker-checker 2 OPERATOR), tạm khoá khẩn cấp thành viên theo yêu cầu người đại diện |
+| `/api/v1/admin/plots/**/eudr-review` | OPERATOR | product-service — **mới 02/12/2026 (D134):** kết luận lớp 3 EUDR |
 
 Gateway role gate là lớp coarse-grained; service vẫn kiểm tra role + resource assignment.
 
@@ -111,6 +120,7 @@ Hai endpoint này không dùng JWT user flow và không bị filter ép `X-User-
 - `/internal/v1/notifications/**`
 - File-service raw upload/download/attach APIs dành cho owning service.
 - Bank ledger command/read APIs/events (gồm đường escrow-service đọc ledger cho statement export — bank §5b.2).
+- `/internal/v1/rfqs/**`, `/internal/v1/listings/match-candidates`, `/internal/v1/organizations/**`, `/internal/v1/consents/**` (mới 02/12/2026).
 - `/internal/v1/audit/**` (read API cho `LedgerAuditReconciliationJob` — hash-chain §4.5, mới 18/07/2026).
 - Service reconciliation, outbox poller và webhook nội bộ không được liệt kê public.
 

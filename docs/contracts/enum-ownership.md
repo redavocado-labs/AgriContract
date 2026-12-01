@@ -18,6 +18,10 @@ Only the owning service defines and persists a business enum. Consumers use the 
 | Listing reservation state | product-service | `RESERVED`, `SIGNED_RELEASABLE`, `COMMITTED`, `RELEASED`; product §8b.2 |
 | Coffee type | product/contract declaration, inspection measurement | `ARABICA`, `ROBUSTA`; exact mismatch may reject |
 | Delivery allocation | contract-service | Responsibility `SELLER_DELIVERS|BUYER_COLLECTS`; risk/title transfer and cost-bearer values from `DeliveryTerms` OpenAPI |
+| RFQ state | rfq-service | `DRAFT`, `OPEN`, `CLOSED`; close reason `BUYER_CLOSED`, `EXPIRED`; rfq design §2.1 (D130) |
+| RFQ match criterion | rfq-service | `QUALITY` 40, `PRICE` 30, `AVAILABILITY_DATE` 15, `PROVINCE` 10, `QUANTITY` 5; threshold 75 on the unrounded score; rfq design §3 |
+| Conversation | conversation-service | origin `RFQ`, `DIRECT_OFFER`; status `OPEN`, `READ_ONLY`; message type `TEXT`, `LISTING_CARD`, `AUTO_INTRODUCTION`, `SYSTEM`; conversation design §2 (D131) |
+| Listing change type | product-service | `CREATED`, `UPDATED`, `REOPENED`, `CLOSED`, `SUSPENDED`, `UNSUSPENDED`, `EUDR_STATUS_CHANGED`; product §8d |
 | Inspection requirement/cost policy | contract-service | `NONE_UNLESS_DISPUTED`, `MANDATORY_BEFORE_SETTLEMENT`; required tier `LEVEL_1_5|LEVEL_2`; cost policy is only `LOSER_PAYS` in Phase 2 |
 | Price adjustment workflow | contract-service | Acceptance `BOTH_ACCEPT`; cutoff `BEFORE_FUNDING_REQUEST`; proposal `PENDING`, accepted record immutable |
 | Signature role | contract-service | `BUYER`, `SELLER`; signature design §3 |
