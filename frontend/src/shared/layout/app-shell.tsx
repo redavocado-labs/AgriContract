@@ -59,11 +59,7 @@ function AppShell({
             <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
           </Button>
-          <Link
-            to="/"
-            aria-label="AgriContract"
-            className="inline-flex items-center"
-          >
+          <Link to="/" className="inline-flex items-center">
             <BrandLogo size="sm" />
           </Link>
         </div>
@@ -91,11 +87,7 @@ function AppShell({
       >
         <div className="sticky top-0 flex min-h-screen flex-col">
           <div className="flex min-h-16 items-center border-b border-border-soft px-5 py-3">
-            <Link
-              to="/"
-              aria-label="AgriContract"
-              className="inline-flex items-center"
-            >
+            <Link to="/" className="inline-flex items-center">
               <BrandLogo inverted={consoleTheme} showTagline />
             </Link>
           </div>

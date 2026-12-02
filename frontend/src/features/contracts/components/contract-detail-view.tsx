@@ -185,13 +185,15 @@ export function ContractDetailView({
         subtitle={<span className="font-mono text-caption">{contract.id}</span>}
         action={
           <div className="flex flex-col gap-3 sm:flex-row [&>button]:w-full sm:[&>button]:w-auto">
-            <Button
-              variant="outline"
-              disabled={query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              <span>Tải lại trạng thái</span>
-            </Button>
+            {actions.nextStep?.cta !== "Tải lại trạng thái" ? (
+              <Button
+                variant="outline"
+                disabled={query.isFetching}
+                onClick={() => void query.refetch()}
+              >
+                <span>Tải lại trạng thái</span>
+              </Button>
+            ) : null}
             {actions.canWithdraw ? <WithdrawOffer contract={contract} /> : null}
           </div>
         }

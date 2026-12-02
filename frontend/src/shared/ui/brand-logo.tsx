@@ -44,6 +44,7 @@ function BrandLogo({
         </span>
         {showTagline ? (
           <span
+            aria-hidden="true"
             className={cn(
               "mt-1 text-micro font-medium tracking-normal whitespace-nowrap",
               inverted ? "text-primary-foreground/75" : "text-text-secondary"

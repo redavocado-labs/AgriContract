@@ -42,7 +42,11 @@ function PriceStrip({
       <div className="mb-3 text-micro font-semibold tracking-wider text-text-muted uppercase">
         {title}
       </div>
-      <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+      <div
+        tabIndex={0}
+        aria-label={title}
+        className="no-scrollbar flex gap-3 overflow-x-auto pb-1 focus-visible:outline-2 focus-visible:outline-ring"
+      >
         {items.map((item) => (
           <div
             key={item.id}
