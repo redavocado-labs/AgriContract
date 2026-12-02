@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 
+import { ContractExportsActions } from "@/features/contracts/components/contract-exports-actions"
 import {
   ContractBadge,
   ContractFailure,
@@ -80,11 +81,14 @@ export function ContractsPage() {
         title="Hợp đồng của tôi"
         subtitle="Theo dõi đề nghị, điều khoản và trạng thái kích hoạt của các hợp đồng bạn tham gia."
         action={
-          roles.includes("BUYER") ? (
-            <Button size="lg" onClick={() => navigate("/contracts/new")}>
-              <span>Tạo đề nghị hợp đồng</span>
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <ContractExportsActions role={role} status={status} />
+            {roles.includes("BUYER") ? (
+              <Button size="lg" onClick={() => navigate("/contracts/new")}>
+                <span>Tạo đề nghị hợp đồng</span>
+              </Button>
+            ) : null}
+          </div>
         }
       />
 

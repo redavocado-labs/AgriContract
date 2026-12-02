@@ -123,6 +123,7 @@ const wire = z.object({
   supersededByContractId: z.string().min(1).nullish(),
   replacementProposal: replacementProposal.nullish(),
   replacementProposalsUsed: proposalsUsed.nullish(),
+  offerExpiresAt: z.string().nullish(),
 })
 
 export function mapContract(value: unknown, userId: string): Contract {
@@ -158,6 +159,7 @@ export function mapContract(value: unknown, userId: string): Contract {
     supersededByContractId: data.supersededByContractId ?? undefined,
     replacementProposal: data.replacementProposal ?? undefined,
     replacementProposalsUsed: data.replacementProposalsUsed ?? undefined,
+    offerExpiresAt: data.offerExpiresAt ?? null,
   }
 }
 export function mapContractPage(
@@ -286,7 +288,12 @@ export async function withdrawOffer(id: string, key: string) {
 
 /** createContract (issue 232): BUYER offers on a listing; 201 with ContractResponse. */
 export async function createContract(
-  request: { listingId: string; listingVersionToken: string; terms: Fields },
+  request: {
+    listingId: string
+    listingVersionToken: string
+    terms: Fields
+    offerValidityBusinessDays?: number
+  },
   key: string,
   userId: string
 ) {

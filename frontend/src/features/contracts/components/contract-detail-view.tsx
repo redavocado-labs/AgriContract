@@ -5,6 +5,7 @@ import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { TwoColumn } from "@/shared/layout"
 import { formatDecimalVnd } from "@/shared/lib/decimal-display"
+import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
@@ -28,14 +29,15 @@ import { SigningPanel } from "./signing-panel"
 import { TerminationPanel } from "./termination-panel"
 import { WithdrawOffer } from "./withdraw-offer"
 
-type DetailTab = "overview" | "terms" | "sign" | "lifecycle" | "evidence"
+type DetailTab = "overview" | "terms" | "sign" | "lifecycle" | "evidence" | "eudr"
 
 function resolveInitialTab(raw: string | null): DetailTab {
   if (
     raw === "terms" ||
     raw === "sign" ||
     raw === "lifecycle" ||
-    raw === "evidence"
+    raw === "evidence" ||
+    raw === "eudr"
   ) {
     return raw
   }
@@ -45,10 +47,12 @@ function resolveInitialTab(raw: string | null): DetailTab {
 export function ContractDetailView({
   id,
   renderAuditTab,
+  renderEudrTab,
   renderMilestones,
 }: {
   id: string
   renderAuditTab: (contractId: string, active: boolean) => ReactNode
+  renderEudrTab?: (contractId: string, active: boolean) => ReactNode
   renderMilestones: (contract: Contract) => ReactNode
 }) {
   const query = useContract(id)
@@ -122,6 +126,9 @@ export function ContractDetailView({
       : []),
     ...(showEvidenceTab
       ? [{ key: "evidence" as const, label: "Tài liệu & bằng chứng" }]
+      : []),
+    ...(showEvidenceTab && renderEudrTab
+      ? [{ key: "eudr" as const, label: "Gói EUDR" }]
       : []),
   ]
 
@@ -245,6 +252,16 @@ export function ContractDetailView({
                     label: "Mã vân tay",
                     value: contract.hash ? contract.hash.slice(0, 12) : "Chưa có",
                   },
+                  ...((contract.status === "OFFERED" ||
+                    contract.status === "NEGOTIATING") &&
+                  contract.offerExpiresAt
+                    ? [
+                        {
+                          label: "Hạn hiệu lực đề nghị",
+                          value: vietnamTime(contract.offerExpiresAt),
+                        },
+                      ]
+                    : []),
                 ]}
               />
               <Button
@@ -451,6 +468,9 @@ export function ContractDetailView({
             </div>
           </section>
         </div>
+      ) : null}
+      {activeTab === "eudr" && showEvidenceTab && renderEudrTab ? (
+        <div className="space-y-6">{renderEudrTab(contract.id, true)}</div>
       ) : null}
     </div>
   )

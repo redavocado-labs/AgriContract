@@ -8,6 +8,7 @@ import { RequireRole } from "@/features/auth/components/auth-guards"
 import { ContractPartyAuditTab } from "@/features/audit"
 import { AdminAuditPage } from "@/routes/admin-audit-page"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { ToastProvider } from "@/shared/ui/toast"
 
 const stub = vi.hoisted(() => ({
   get: vi.fn(),
@@ -33,9 +34,11 @@ function show(node: React.ReactNode) {
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>{node}</MemoryRouter>
-    </QueryClientProvider>
+    <ToastProvider>
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{node}</MemoryRouter>
+      </QueryClientProvider>
+    </ToastProvider>
   )
 }
 

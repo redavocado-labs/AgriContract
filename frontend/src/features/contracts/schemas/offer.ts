@@ -51,6 +51,7 @@ export const offerSchema = z
     sellerDepositRate: percent(0, 100),
     buyerConfirmWindowDays: days(2, 10),
     fundingLeadBusinessDays: days(3, 60),
+    offerValidityBusinessDays: days(1, 5),
     inspectionRequirement: z.enum([
       "NONE_UNLESS_DISPUTED",
       "MANDATORY_BEFORE_SETTLEMENT",
@@ -190,6 +191,7 @@ export function offerDefaults(listing: {
     sellerDepositRate: 3,
     buyerConfirmWindowDays: 3,
     fundingLeadBusinessDays: 7,
+    offerValidityBusinessDays: 5,
     inspectionRequirement: "NONE_UNLESS_DISPUTED",
     level2InspectorOrg: "",
   }
@@ -281,6 +283,7 @@ export function offerDefaultsFromContract(contract: Contract): OfferValues {
     sellerDepositRate: asPercent(terms.sellerDepositRate, 3),
     buyerConfirmWindowDays: asNum(terms.buyerConfirmWindowDays, 3),
     fundingLeadBusinessDays: asNum(terms.fundingLeadBusinessDays, 7),
+    offerValidityBusinessDays: 5,
     inspectionRequirement:
       inspectionTerms?.requirement === "MANDATORY_BEFORE_SETTLEMENT"
         ? "MANDATORY_BEFORE_SETTLEMENT"

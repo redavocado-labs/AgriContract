@@ -88,9 +88,11 @@ export function OfferTermsFields({
         {milestones.map((field, index) => (
           <div
             key={field.id}
-            className="grid gap-3 rounded-sm border border-border p-3 sm:grid-cols-[auto_1fr_1fr_120px_auto] sm:items-end"
+            className="grid gap-3 rounded-sm border border-border p-3 sm:grid-cols-[auto_1fr_1fr_120px_auto] sm:items-start"
           >
-            <span className="text-sm font-medium sm:pb-3">Đợt {index + 1}</span>
+            <span className="flex items-center text-sm font-medium sm:mt-7 sm:h-11">
+              Đợt {index + 1}
+            </span>
             <TextInput
               id={`${idPrefix}-m-${index}-qty`}
               label="Khối lượng"
@@ -116,6 +118,7 @@ export function OfferTermsFields({
             <Button
               type="button"
               variant="ghost"
+              className="sm:mt-7"
               disabled={milestones.length === 1}
               onClick={() => removeMilestone(index)}
             >

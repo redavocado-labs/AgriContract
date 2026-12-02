@@ -153,6 +153,33 @@ export async function verifyGlobalAuditChain(
   return auditChainVerificationSchema.parse(data)
 }
 
+export async function exportAuditRecordsCsv(params: {
+  contractId?: string
+  from: string
+  to: string
+}): Promise<void> {
+  const response = await apiClient.get("/api/v1/admin/audit/export", {
+    params: {
+      ...(params.contractId ? { contractId: params.contractId } : {}),
+      from: params.from,
+      to: params.to,
+    },
+    responseType: "blob",
+  })
+  const blob =
+    response.data instanceof Blob
+      ? response.data
+      : new Blob([response.data], { type: "text/csv;charset=utf-8" })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `nhat-ky-bang-chung-${params.from.slice(0, 10)}_${params.to.slice(0, 10)}.csv`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 export function auditError(error: unknown): string {
   const parsed = parseApiError(error)
   if (parsed.code === "AUDIT_TRAIL_NOT_FOUND")
