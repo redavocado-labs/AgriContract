@@ -230,7 +230,7 @@ export function ResolutionReview({
       />
       {breachCase.breachReasonCode === "SHORTFALL" && breachCase.requestedBy === "SYSTEM" && (
         <Banner variant="info">
-          Đợt giao đã tất toán tiền theo số thực giao. Hồ sơ tự mở do giao thiếu vượt 5% so với cam kết; nếu kết luận bên bán có lỗi, mức phạt chỉ tính trên giá trị phần thiếu (trừ vào cọc bên bán).
+          Đợt giao đã tất toán tiền theo số thực giao. Hồ sơ tự mở do giao thiếu vượt 5 % so với cam kết; nếu kết luận bên bán có lỗi, mức phạt chỉ tính trên giá trị phần thiếu (trừ vào cọc bên bán).
         </Banner>
       )}
       {breachCase.breachReasonCode === "FAILURE_TO_RECEIVE" &&

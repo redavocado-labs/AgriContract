@@ -559,7 +559,7 @@ export function TerminationPanel({ contract }: { contract: Contract }) {
                 </li>
                 <li>
                   Phạt vi phạm tính theo tỷ lệ phạt trên các đợt bị bỏ (tối đa
-                  8%), trừ phần cọc đã mất; phần vượt quá (nếu có) là khoản phạt
+                  8 %), trừ phần cọc đã mất; phần vượt quá (nếu có) là khoản phạt
                   chưa thu được chỉ dùng làm bằng chứng trọng tài/toà án.
                 </li>
                 <li>

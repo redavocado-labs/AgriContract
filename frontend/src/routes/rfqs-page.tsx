@@ -9,6 +9,7 @@ import {
   type RfqStatus,
 } from "@/features/rfq"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
+import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { ActionRow } from "@/shared/ui/action-row"
 import { Button } from "@/shared/ui/button"
@@ -93,7 +94,7 @@ export function RfqsPage() {
           <div className="divide-y divide-border-soft">
             {items.map((rfq) => {
               const status = rfqStatusMeta(rfq.status)
-              const ceiling = Number(rfq.priceCeiling).toLocaleString("vi-VN")
+              const ceiling = formatDecimalVnd(String(rfq.priceCeiling))
               const title = `${COFFEE_TYPE_LABEL[rfq.coffeeType]} · ${formatKg(rfq.quantityKg)}`
               const meta = `Trần ${ceiling} ₫/kg · Cần trước ${vietnamTime(rfq.needByDate)} · Phiên bản ${rfq.version}${rfq.requireEudrPass ? " · Bắt buộc EUDR" : ""}`
 

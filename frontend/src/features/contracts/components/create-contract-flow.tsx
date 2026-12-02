@@ -470,7 +470,7 @@ function OfferEditor({
                 inputMode="decimal"
                 {...register("shortfallPenaltyThreshold")}
                 error={errors.shortfallPenaltyThreshold?.message}
-                hint="3–15%"
+                hint="3–15 %"
               />
               <TextInput
                 id="offer-buyer-pen"
@@ -479,7 +479,7 @@ function OfferEditor({
                 inputMode="decimal"
                 {...register("buyerPenaltyRate")}
                 error={errors.buyerPenaltyRate?.message}
-                hint="Tối đa 8%"
+                hint="Tối đa 8 %"
               />
               <TextInput
                 id="offer-seller-pen"
@@ -488,7 +488,7 @@ function OfferEditor({
                 inputMode="decimal"
                 {...register("sellerPenaltyRate")}
                 error={errors.sellerPenaltyRate?.message}
-                hint="Tối đa 8%"
+                hint="Tối đa 8 %"
               />
               <TextInput
                 id="offer-confirm"

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { PublicShell } from "@/shared/layout"
+import { formatQuantityKg } from "@/shared/lib/decimal-display"
 import { cn } from "@/shared/lib/utils"
 import { Banner } from "@/shared/ui/banner"
 import { buttonVariants } from "@/shared/ui/button"
@@ -184,7 +185,7 @@ export function EscrowPage() {
           {/* SCENARIO TABS */}
           <div className="space-y-2">
             <div className="text-caption font-semibold text-text-secondary">
-              Chọn tình huống phát sinh ở đợt giao ({milestoneKg.toLocaleString("vi-VN")} kg)
+              Chọn tình huống phát sinh ở đợt giao ({formatQuantityKg(milestoneKg)})
             </div>
             <div
               role="tablist"

@@ -9,6 +9,7 @@ import {
 import { parseApiError } from "@/shared/api/errors"
 import { PublicShell, TwoColumn } from "@/shared/layout"
 import { cn } from "@/shared/lib/utils"
+import { vietnamDate, vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
@@ -25,16 +26,6 @@ const PROVINCES = [
   { slug: "dak-nong", label: "Đắk Nông" },
   { slug: "gia-lai", label: "Gia Lai" },
 ]
-
-const dateTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-})
-const date = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-})
 
 export function PricesPage() {
   const [province, setProvince] = useState("dak-lak")
@@ -231,7 +222,7 @@ export function PricesPage() {
                   label: "Ngày ghi nhận giá",
                   value: (
                     <time dateTime={quote.data.capturedAt}>
-                      {date.format(new Date(quote.data.capturedAt))}
+                      {vietnamDate(quote.data.capturedAt)}
                     </time>
                   ),
                 },
@@ -239,7 +230,7 @@ export function PricesPage() {
                   label: "Hệ thống cập nhật",
                   value: (
                     <time dateTime={quote.data.ingestedAt}>
-                      {dateTime.format(new Date(quote.data.ingestedAt))}
+                      {vietnamDateTimeShort(quote.data.ingestedAt)}
                     </time>
                   ),
                 },

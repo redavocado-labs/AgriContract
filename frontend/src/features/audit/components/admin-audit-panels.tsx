@@ -287,14 +287,24 @@ export function AdminGlobalAuditPanel({
           variant={verify.data.status === "INTACT" ? "success" : "danger"}
         >
           {verify.data.status === "INTACT" ? (
-            <span>
-              ✔ Toàn chuỗi nguyên vẹn ({verify.data.checkedRecords} bản ghi ·
-              kiểm lúc {vietnamTime(verify.data.checkedAt)})
+            <span className="inline-flex items-center gap-1.5">
+              <span className="ms text-base" aria-hidden="true">
+                check_circle
+              </span>
+              <span>
+                Toàn chuỗi nguyên vẹn ({verify.data.checkedRecords} bản ghi ·
+                kiểm lúc {vietnamTime(verify.data.checkedAt)})
+              </span>
             </span>
           ) : (
             <div className="space-y-1">
-              <p className="font-medium">
-                ✖ Toàn chuỗi bị hỏng — {brokenReasonMessage(verify.data.brokenReason)}
+              <p className="inline-flex items-center gap-1.5 font-medium">
+                <span className="ms text-base" aria-hidden="true">
+                  cancel
+                </span>
+                <span>
+                  Toàn chuỗi bị hỏng — {brokenReasonMessage(verify.data.brokenReason)}
+                </span>
               </p>
               {verify.data.brokenRecordId && (
                 <p className="font-mono text-xs break-all">

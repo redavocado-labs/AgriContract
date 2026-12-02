@@ -223,7 +223,7 @@ export function OfferTermsFields({
             inputMode="decimal"
             {...register("shortfallPenaltyThreshold")}
             error={errors.shortfallPenaltyThreshold?.message}
-            hint="3–15%"
+            hint="3–15 %"
           />
           <TextInput
             id={`${idPrefix}-buyer-pen`}
@@ -232,7 +232,7 @@ export function OfferTermsFields({
             inputMode="decimal"
             {...register("buyerPenaltyRate")}
             error={errors.buyerPenaltyRate?.message}
-            hint="Tối đa 8%"
+            hint="Tối đa 8 %"
           />
           <TextInput
             id={`${idPrefix}-seller-pen`}
@@ -241,7 +241,7 @@ export function OfferTermsFields({
             inputMode="decimal"
             {...register("sellerPenaltyRate")}
             error={errors.sellerPenaltyRate?.message}
-            hint="Tối đa 8%"
+            hint="Tối đa 8 %"
           />
           <TextInput
             id={`${idPrefix}-confirm`}
