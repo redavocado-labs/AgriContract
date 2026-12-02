@@ -17,17 +17,13 @@ export function OrganizationProfile({ profile }: { profile: Profile }) {
     ["Vai trò", ROLE_LABELS[profile.role as AppRole] || null],
     ["Số điện thoại", profile.phone],
     ["Địa chỉ", profile.address],
-    [
-      "Trạng thái xác minh",
-      verificationLabels[profile.verificationStatus ?? ""] || "Chưa xác định",
-    ],
   ]
   return (
     <>
       <VerificationBanner status={profile.verificationStatus} />
       <section
         id="organization-profile"
-        className="space-y-5 rounded-md border border-border bg-surface p-5 sm:p-6"
+        className="space-y-5 rounded-lg border border-border bg-surface p-5 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base">Hồ sơ doanh nghiệp</h2>
