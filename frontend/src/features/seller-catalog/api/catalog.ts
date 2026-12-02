@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { apiClient } from "@/shared/api/client"
+import { apiClient, newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
 import type { ProvinceCode } from "../lib/provinces"
 
@@ -181,9 +181,15 @@ export async function updatePlotWithKml(
   return plotRegistryItemSchema.parse(data)
 }
 
-export async function deletePlot(registryEntryId: string): Promise<void> {
+export async function deletePlot(
+  registryEntryId: string,
+  idempotencyKey = newIdempotencyKey()
+): Promise<void> {
   try {
-    await apiClient.delete(`/api/v1/plots/${encodeURIComponent(registryEntryId)}`)
+    await apiClient.delete(
+      `/api/v1/plots/${encodeURIComponent(registryEntryId)}`,
+      { headers: { "Idempotency-Key": idempotencyKey } }
+    )
   } catch (error) {
     if (parseApiError(error).status === 404) return
     throw error
