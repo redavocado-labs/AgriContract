@@ -1,13 +1,19 @@
 import type { ReactNode } from "react"
 import { Navigate, Outlet } from "react-router-dom"
+import { useAuthStore } from "@/shared/auth/auth-store"
 import { useOrganizationProfile } from "../hooks/use-organization-profile"
 import { useOrganizationPermissions } from "../hooks/use-organization-permissions"
 import { ProfileError, ProfileLoading } from "./profile-state"
 import { Banner } from "@/shared/ui/banner"
 
-// Mounted inside Phase B RequireAuth. Pending/rejected profiles may still view pages.
+// Mounted inside Phase B RequireAuth. Only trading parties (BUYER / SELLER)
+// require an organization profile; internal staff roles pass straight through.
 export function RequireOrganizationProfile() {
+  const { roles } = useAuthStore()
+  const isParty = roles.includes("BUYER") || roles.includes("SELLER")
   const profile = useOrganizationProfile()
+
+  if (!isParty) return <Outlet />
   if (profile.isPending)
     return (
       <main className="mx-auto min-h-screen w-full max-w-(--container-app) bg-page-bg px-4 py-8 lg:px-8">
