@@ -2,8 +2,8 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 import { login, register } from "@/shared/auth/keycloak"
 import { useAuthStore } from "@/shared/auth/auth-store"
-import { Button } from "@/shared/ui/button"
 import { Banner } from "@/shared/ui/banner"
+import { Button } from "@/shared/ui/button"
 
 export function AuthAction({
   mode,
@@ -19,6 +19,7 @@ export function AuthAction({
       : mode === "forgot_password"
         ? "Quên mật khẩu"
         : "Đăng nhập"
+
   async function start() {
     setBusy(true)
     setError(undefined)
@@ -36,6 +37,7 @@ export function AuthAction({
       setBusy(false)
     }
   }
+
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl">{label}</h1>
@@ -62,6 +64,20 @@ export function AuthAction({
               : label}
         </Button>
       )}
+      {mode === "register" ? (
+        <p className="text-caption text-text-secondary">
+          Bạn có thể xem trước{" "}
+          <Link
+            to="/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary underline underline-offset-4 hover:text-primary-hover"
+          >
+            Điều khoản sử dụng
+          </Link>{" "}
+          (bạn sẽ xác nhận đồng ý chính thức ở bước hoàn tất hồ sơ doanh nghiệp).
+        </p>
+      ) : null}
       {authenticated && (
         <Link to="/account" className="text-primary">
           Về tài khoản đăng nhập
