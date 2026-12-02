@@ -124,7 +124,13 @@ test("FE-016 public prices expose a keyboard-accessible route without serious ax
 })
 
 test("FE-016 the public home page reflows at 320 CSS pixels", async ({ scenario, load }) => {
-  const page = await scenario(() => undefined, { actor: "GUEST" })
+  const page = await scenario((request, path) => {
+    if (request.method() !== "GET") return
+    if (path === "/api/v1/listings")
+      return json(200, { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
+    if (/^\/api\/v1\/prices\/COFFEE\/[^/]+\/items$/.test(path))
+      return json(200, { commodity: "COFFEE", province: path.split("/")[5], items: [] })
+  }, { actor: "GUEST" })
   await page.setViewportSize({ width: 320, height: 800 })
   await load(page, "/")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
