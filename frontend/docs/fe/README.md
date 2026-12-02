@@ -1,48 +1,57 @@
 # AgriContract frontend docs
 
-These docs are the source of truth for rewriting the frontend **once, properly**. Humans and agents (Codex, Antigravity) read the same set. All of it is in English; user-facing UI copy quoted inside stays Vietnamese.
+Source of truth for building and maintaining the AgriContract frontend. Humans and agents (Codex, Antigravity) read the same set. All docs are in English; user-facing UI copy quoted inside stays Vietnamese.
 
 ## Files
 
 ```
 <repo>/
-  AGENTS.md                         ← copy of frontend/AGENTS.md (Codex reads from the repo root down)
+  AGENTS.md                         ← copy of frontend/AGENTS.md (kept in sync; Antigravity & Codex read from repo root)
   .github/pull_request_template.md
   frontend/
-    AGENTS.md                       ← read automatically by Codex and Antigravity, always on
+    AGENTS.md                       ← frontend instructions for tools opened inside frontend/
     .agents/workflows/              ← /new-page, /new-component, /review-ui
-    scripts/check-tokens.mjs        ← token / one-off checker
+    scripts/check-tokens.mjs        ← token / one-off checker (strict mode)
+    scripts/sync-material-icons.mjs ← self-hosted Material Symbols woff2 subset sync & check
     docs/fe/
-      README.md        ← this file
-      audit.md         ← what is wrong today, with numbers and file names
-      rewrite-plan.md  ← phases G0 → G5, agent prompts, status table
-      rules.md         ← hard rules with IDs to cite in review
-      process.md       ← team workflow and how the design is locked in
-      spec.md          ← per-screen specs (S-01 … S-09 + template), linked to canvas artboards
-      components.md    ← current → target components (keep / change / merge / new / drop)
-      layout.md        ← breakpoints, shells, allowed Tailwind classes
-      style.md         ← tokens, mapping to src/index.css, enum copy
-      ux.md            ← users, principles, when to split pages, where things go
-      ia.md            ← routes (per App.tsx) → operationIds and API status
-      checklist.md     ← self-review before a PR
+      README.md          ← this file
+      rules.md           ← hard rules with IDs to cite in review
+      lessons-learned.md ← post-redesign CI, font, a11y, and architecture lessons
+      process.md         ← team workflow and how the design is locked in
+      spec.md            ← per-screen specs (S-01 … S-09 + template), linked to canvas artboards
+      components.md      ← shared and domain components (props, file names)
+      layout.md          ← breakpoints, shells, allowed Tailwind classes
+      style.md           ← tokens, mapping to src/index.css, enum copy
+      ux.md              ← users, principles, when to split pages, where things go
+      ia.md              ← routes (per App.tsx) → operationIds and API status
+      checklist.md       ← self-review before a PR
 ```
 
-Antigravity loads `AGENTS.md`, `GEMINI.md` and `.agents/rules/*.md` from the working directory and its parents up to the repo root; workflows in `.agents/workflows/` run as `/name`. Codex concatenates `AGENTS.md` files from the repo root down to the working directory; the closer file wins.
+Antigravity loads root `AGENTS.md` and `GEMINI.md` automatically at session start (root `AGENTS.md` first, then `GEMINI.md`); workflows in `.agents/workflows/` run as `/name`. Codex concatenates `AGENTS.md` files from the repo root down to the working directory; the closer file wins.
 
-## Installing into the current repo
+## Index by Priority
 
-1. Unzip at the repo root. You get `AGENTS.md`, `.github/pull_request_template.md` and the `frontend/` additions; nothing existing is overwritten except a previous copy of these files.
-2. In `frontend/package.json` add `"check:tokens": "node scripts/check-tokens.mjs"`. Run it once: you should see about 441 violations (the baseline in `audit.md` §4).
-3. Fix `.gitignore` (`audit.md` §0).
-4. Commit these docs **alone** in one PR (`docs(fe): rules, specs and rewrite plan`), so every later PR is reviewed against them.
-5. Make sure the design canvas link in `spec.md` is shared with everyone (and every agent account) that builds UI.
-6. Start `rewrite-plan.md` at G1. Give the agent the prompt written there, one phase item per PR.
+### Tier 1 — Always read first
+- `rules.md` — hard rules with IDs (`R-*`, `L-*`, `M-*`, `P-*`, `D-*`, `S-*`, `A-*`, `C-*`).
+- `lessons-learned.md` — CI, self-hosted Material Symbols `.woff2` subset, offline Playwright, a11y, and bundle pitfalls.
+
+### Tier 2 — Consult when building/updating a screen or component
+- `spec.md` — per-screen specs (`S-01`…`S-09`, desktop/mobile block order, canvas links).
+- `components.md` — shared and domain components (file names, props; reuse first).
+- `layout.md` — breakpoints, shells (`AppShell`, `PublicShell`, `TwoColumn`), allowed Tailwind classes.
+- `style.md` — design tokens, `src/index.css` mapping, Vietnamese enum copy, formatting rules.
+- `ia.md` — routes → `operationId`s and API availability.
+
+### Tier 3 — Context, workflow & PR self-review
+- `ux.md` — target users, UX principles, page-splitting criteria.
+- `checklist.md` — self-review checklist before opening a PR.
+- `process.md` — branching, PR workflow, and design-lock layers.
 
 ## Where to start
 
-1. Read `audit.md` (10 minutes) for the current state.
-2. Follow `rewrite-plan.md` from G0. Each item is a PR; hand it to an agent with the prompt in that file.
-3. New or rewritten screen: `/new-page` → `spec.md` → `components.md`.
+1. Read Tier 1 (`rules.md` and `lessons-learned.md`).
+2. New or updated screen: `/new-page` → `spec.md` → `components.md` → `layout.md` + `style.md` → `ia.md`.
+3. Before opening a PR: walk through `checklist.md` and run all commands in `AGENTS.md` §3 (without `.env` and without local user fonts).
 
 ## Priority when documents disagree
 
@@ -53,6 +62,5 @@ The canvas uses Vietnamese route names and a 1120 px container for illustration;
 ## Sources
 
 - Design: canvas "AgriContract — Thiết kế web" (4 pages: users and design system, sitemap and APIs, main screens, reusable components).
-- Code: `frontend/` as of 01/12/2026, PHASE-B … PHASE-G-HANDOFF.
-- API: `golden-flow-api.yaml`, `supplementary-services-api.yaml` (PR #830), `API-MOI.md`.
-- Business: business decisions of 01/12/2026; code-vs-design report of 10/11/2026.
+- Redesign baseline: G0–G5 + Waves 1–6 merged in PR #865.
+- API: `contracts/openapi/golden-flow-api.yaml`, `contracts/events/supplementary-services-api.yaml`.

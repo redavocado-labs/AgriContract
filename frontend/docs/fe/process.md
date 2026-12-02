@@ -68,7 +68,7 @@ block order: ...
 
 ## 5. Branches, commits, PRs
 
-- Branch: `fe/<ticket>-<short-desc>`. During the rewrite: `fe/rewrite-g<n>-<item>` (per `rewrite-plan.md`).
+- Branch: `fe/<ticket>-<short-desc>`.
 - Commits (English): `feat(contracts): contract overview page`, `fix(listings): full-width quote button on phones`.
 - One PR = one screen **or** one `shared` change. Never both.
 - A PR includes screenshots at 390 / 768 / 1440 and has run `npm run typecheck && npm run lint && npm run check:architecture && npm run check:tokens && npm test`.

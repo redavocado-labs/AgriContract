@@ -9,7 +9,7 @@ Every rule has an ID to cite in review ("violates M-01"). **MUST** is mandatory.
 - **R-03** A new shared component is only created when at least 2 pages need it, or the spec says so. Follow `process.md` §3 and add it to `components.md` in the same PR.
 - **R-04** Pages only compose components and fetch data. Formatting of money, dates and statuses lives in shared helpers (`shared/lib`, `features/<x>/lib`), never re-implemented in a page.
 - **R-05** MUST NOT copy-paste JSX between two pages. The second occurrence is the moment to extract a component.
-- **R-06** A file in `src/routes/` exports exactly **one** page component and only composes. MUST NOT define child components inside a route file (current violations: `marketplace-page`, `listing-detail-page`, `create-contract-page`, `milestone-page`, `disputes-page`, `plot-reviews-page`, `remedy-retry-page`).
+- **R-06** A file in `src/routes/` exports exactly **one** page component and only composes. MUST NOT define child components inside a route file.
 - **R-07** "What can the viewer do" for each domain lives in **one** function, `features/<x>/lib/available-actions.ts`. Components only read its result; they never compare `status`, `role`, `holderRole`… themselves. When the backend ships `availableActions`, only that function's body changes.
 - **R-08** A component over 300 lines MUST be split before new features are added to it.
 - **R-09** Page shells come only from `AppShell` / `PublicShell` / `TwoColumn` in `shared/layout`. MUST NOT keep a shared shell inside a feature (as `ContractsLayout` does today).
