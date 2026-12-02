@@ -56,7 +56,7 @@ export async function exportMyContractsCsv(params: {
       ...(params.role ? { role: params.role } : {}),
       ...(params.status ? { status: params.status } : {}),
     },
-    responseType: "blob",
+    responseType: "arraybuffer",
   })
   const blob =
     response.data instanceof Blob
@@ -78,7 +78,7 @@ export async function exportPurchaseListing(params: {
   if (rangeError) throw new Error(rangeError)
   const response = await apiClient.get("/api/v1/contracts/purchase-listings", {
     params,
-    responseType: "blob",
+    responseType: "arraybuffer",
   })
   const mime =
     params.format === "PDF"
