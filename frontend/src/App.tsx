@@ -55,6 +55,9 @@ const OperatorManualPricePage = lazy(() =>
 const EscrowPage = lazy(() =>
   import("@/routes/escrow-page").then((module) => ({ default: module.EscrowPage }))
 )
+const TermsPage = lazy(() =>
+  import("@/routes/terms-page").then((module) => ({ default: module.TermsPage }))
+)
 const HowItWorksPage = lazy(() =>
   import("@/routes/how-it-works-page").then((module) => ({ default: module.HowItWorksPage }))
 )
@@ -73,8 +76,29 @@ const PublicReputationPage = lazy(() =>
 const AccountPage = lazy(() =>
   import("@/routes/account-page").then((module) => ({ default: module.AccountPage }))
 )
+const NotificationsPage = lazy(() =>
+  import("@/routes/notifications-page").then((module) => ({ default: module.NotificationsPage }))
+)
 const WorkspacePage = lazy(() =>
   import("@/routes/workspace-page").then((module) => ({ default: module.WorkspacePage }))
+)
+const RfqsPage = lazy(() =>
+  import("@/routes/rfqs-page").then((module) => ({ default: module.RfqsPage }))
+)
+const RfqNewPage = lazy(() =>
+  import("@/routes/rfq-new-page").then((module) => ({ default: module.RfqNewPage }))
+)
+const RfqDetailPage = lazy(() =>
+  import("@/routes/rfq-detail-page").then((module) => ({ default: module.RfqDetailPage }))
+)
+const MessagesPage = lazy(() =>
+  import("@/routes/messages-page").then((module) => ({ default: module.MessagesPage }))
+)
+const OrganizationTeamPage = lazy(() =>
+  import("@/routes/organization-team-page").then((module) => ({ default: module.OrganizationTeamPage }))
+)
+const OperatorOrganizationsPage = lazy(() =>
+  import("@/routes/operator-organizations-page").then((module) => ({ default: module.OperatorOrganizationsPage }))
 )
 const SellerPlotsPage = lazy(() =>
   import("@/routes/seller-plots-page").then((module) => ({ default: module.SellerPlotsPage }))
@@ -156,6 +180,7 @@ function RouteContent() {
             <Route element={<RequireRole roles={["OPERATOR"]} />}>
               <Route path="/operations" element={<OperationsPage />} />
               <Route path="/operations/kyc" element={<OperatorKycPage />} />
+              <Route path="/operations/organizations" element={<OperatorOrganizationsPage />} />
               <Route path="/operations/level2" element={<OperatorLevel2Page />} />
               <Route path="/operations/milestone-funding" element={<OperatorMilestoneFundingPage />} />
               <Route path="/operations/reputation" element={<OperatorReputationPage />} />
@@ -188,6 +213,14 @@ function RouteContent() {
                 <Route path="/contracts" element={<ContractsPage />} />
                 <Route path="/contracts/new" element={<CreateContractPage />} />
                 <Route path="/contracts/:id" element={<ContractDetailPage />} />
+                <Route path="/workspace/messages" element={<MessagesPage />} />
+                <Route path="/workspace/messages/:conversationId" element={<MessagesPage />} />
+                <Route path="/workspace/organization" element={<OrganizationTeamPage />} />
+              </Route>
+              <Route element={<RequireRole roles={["BUYER"]} />}>
+                <Route path="/workspace/rfq" element={<RfqsPage />} />
+                <Route path="/workspace/rfq/new" element={<RfqNewPage />} />
+                <Route path="/workspace/rfq/:rfqId" element={<RfqDetailPage />} />
               </Route>
               <Route element={<RequireRole roles={["SELLER"]} />}>
                 <Route path="/seller/plots" element={<SellerPlotsPage />} />
@@ -196,6 +229,7 @@ function RouteContent() {
                 <Route path="/seller/listings/new" element={<SellerListingNewPage />} />
               </Route>
               <Route path="/account" element={<AccountPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route element={<RequireRole roles={APP_ROLES} />}>
                 <Route path="/workspace" element={<WorkspacePage />} />
               </Route>
@@ -212,6 +246,7 @@ function RouteContent() {
           />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/escrow" element={<EscrowPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="/login" element={<AuthPage />} />
           <Route
             path="/register"

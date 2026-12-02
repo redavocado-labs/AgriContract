@@ -6,7 +6,8 @@ import type { SidebarItem } from "@/shared/ui/app-sidebar"
  */
 export function buildAppNavItems(
   roles: readonly string[],
-  pathname: string
+  pathname: string,
+  unreadNotifications = 0
 ): SidebarItem[] {
   const isParty = roles.includes("BUYER") || roles.includes("SELLER")
 
@@ -32,6 +33,28 @@ export function buildAppNavItems(
             active:
               pathname.startsWith("/listing") ||
               pathname.startsWith("/listings"),
+          },
+          {
+            label: "Tin nhắn",
+            icon: "chat",
+            href: "/workspace/messages",
+            active: pathname.startsWith("/workspace/messages"),
+          },
+          {
+            label: "Tổ chức & thành viên",
+            icon: "groups",
+            href: "/workspace/organization",
+            active: pathname.startsWith("/workspace/organization"),
+          },
+        ]
+      : []),
+    ...(roles.includes("BUYER")
+      ? [
+          {
+            label: "Yêu cầu báo giá",
+            icon: "request_quote",
+            href: "/workspace/rfq",
+            active: pathname.startsWith("/workspace/rfq"),
           },
         ]
       : []),
@@ -102,6 +125,12 @@ export function buildAppNavItems(
             active: pathname.startsWith("/operations/kyc"),
           },
           {
+            label: "Duyệt tổ chức (2 bước)",
+            icon: "corporate_fare",
+            href: "/operations/organizations",
+            active: pathname.startsWith("/operations/organizations"),
+          },
+          {
             label: "Review lô đất",
             icon: "map",
             href: "/operations/plot-reviews",
@@ -168,8 +197,15 @@ export function buildAppNavItems(
         ]
       : []),
     {
-      label: "Hồ sơ doanh nghiệp",
-      icon: "domain",
+      label: "Thông báo",
+      icon: "notifications",
+      href: "/notifications",
+      active: pathname.startsWith("/notifications"),
+      badge: unreadNotifications > 0 ? unreadNotifications : undefined,
+    },
+    {
+      label: isParty ? "Hồ sơ doanh nghiệp" : "Tài khoản & bảo mật",
+      icon: isParty ? "domain" : "manage_accounts",
       href: "/account",
       active: pathname.startsWith("/account"),
     },
