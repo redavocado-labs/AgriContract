@@ -42,7 +42,7 @@ function AppShell({
     <div
       data-slot="app-shell"
       className={cn(
-        "grid min-h-screen grid-cols-1 bg-page-bg lg:grid-cols-[264px_minmax(0,1fr)]",
+        "flex min-h-screen flex-col bg-page-bg lg:grid lg:grid-cols-[264px_minmax(0,1fr)]",
         className
       )}
     >
@@ -59,7 +59,11 @@ function AppShell({
             <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
           </Button>
-          <Link to="/" aria-label="AgriContract">
+          <Link
+            to="/"
+            aria-label="AgriContract"
+            className="inline-flex items-center"
+          >
             <BrandLogo size="sm" />
           </Link>
         </div>
@@ -87,7 +91,11 @@ function AppShell({
       >
         <div className="sticky top-0 flex min-h-screen flex-col">
           <div className="flex min-h-16 items-center border-b border-border-soft px-5 py-3">
-            <Link to="/" aria-label="AgriContract">
+            <Link
+              to="/"
+              aria-label="AgriContract"
+              className="inline-flex items-center"
+            >
               <BrandLogo inverted={consoleTheme} showTagline />
             </Link>
           </div>
@@ -104,7 +112,7 @@ function AppShell({
       </aside>
 
       {/* Main content area */}
-      <div className="min-w-0 px-4 pt-5 pb-12 lg:p-8 lg:pb-16">
+      <div className="min-w-0 flex-1 px-4 pt-5 pb-12 lg:p-8 lg:pb-16">
         <main className="mx-auto w-full max-w-(--container-app) space-y-6">
           {crumbs && crumbs.length > 0 ? (
             <nav

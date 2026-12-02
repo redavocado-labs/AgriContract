@@ -7,6 +7,7 @@ interface DropdownMenuItem {
   key: string
   label: ReactNode
   icon?: string
+  badge?: number
   danger?: boolean
   onSelect?: () => void
 }
@@ -18,6 +19,10 @@ interface DropdownMenuProps {
   triggerIcon?: string
   /** Optional visible text label; renders a text + chevron button instead of icon-only. */
   triggerText?: ReactNode
+  /** Hiển thị chấm đỏ báo có thông báo mới ở góc trên phải của nút trigger. */
+  hasUnreadDot?: boolean
+  /** Số thông báo chưa đọc hiển thị dạng huy hiệu đỏ ở góc trên phải của nút trigger. */
+  unreadBadge?: number
   items: DropdownMenuItem[]
 }
 
@@ -29,6 +34,8 @@ function DropdownMenu({
   triggerLabel,
   triggerIcon = "more_horiz",
   triggerText,
+  hasUnreadDot = false,
+  unreadBadge,
   items,
 }: DropdownMenuProps) {
   return (
@@ -36,18 +43,35 @@ function DropdownMenu({
       <MenuPrimitive.Trigger
         aria-label={triggerLabel}
         className={cn(
-          "inline-flex items-center justify-center rounded-md border border-border bg-surface text-text-primary transition-colors hover:bg-surface-muted",
+          "relative inline-flex items-center justify-center rounded-md border border-border bg-surface text-text-primary transition-colors hover:bg-surface-muted",
           triggerText ? "min-h-11 gap-2 px-3 text-meta font-medium" : "size-11 text-text-secondary"
         )}
       >
         {triggerText ? (
           <>
             <span className="max-w-52 truncate">{triggerText}</span>
-            <span className="ms text-base text-text-secondary">expand_more</span>
+            <span className="ms text-base text-text-secondary" aria-hidden="true">
+              expand_more
+            </span>
           </>
         ) : (
-          <span className="ms text-lg">{triggerIcon}</span>
+          <span className="ms text-lg" aria-hidden="true">
+            {triggerIcon}
+          </span>
         )}
+        {unreadBadge !== undefined && unreadBadge > 0 ? (
+          <span
+            aria-label={`${unreadBadge} thông báo chưa đọc`}
+            className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-micro leading-none font-bold text-primary-foreground ring-2 ring-surface"
+          >
+            {unreadBadge > 99 ? "99+" : unreadBadge}
+          </span>
+        ) : hasUnreadDot ? (
+          <span
+            aria-label="Có thông báo chưa đọc"
+            className="absolute -top-1.5 -right-1.5 size-3.5 rounded-full bg-danger ring-2 ring-surface"
+          />
+        ) : null}
       </MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
         <MenuPrimitive.Positioner sideOffset={6} align="end" className="z-50">
@@ -61,8 +85,17 @@ function DropdownMenu({
                   item.danger ? "text-danger" : "text-text-primary"
                 )}
               >
-                {item.icon ? <span className="ms text-base">{item.icon}</span> : null}
-                {item.label}
+                {item.icon ? (
+                  <span className="ms text-base" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                ) : null}
+                <span className="flex-1">{item.label}</span>
+                {item.badge !== undefined && item.badge > 0 ? (
+                  <span className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-micro font-bold text-primary-foreground">
+                    {item.badge > 99 ? "99+" : item.badge}
+                  </span>
+                ) : null}
               </MenuPrimitive.Item>
             ))}
           </MenuPrimitive.Popup>

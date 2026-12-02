@@ -13,9 +13,11 @@ import {
 import { parseApiError } from "@/shared/api/errors"
 import { ROLE_LABELS, useAuthStore } from "@/shared/auth/auth-store"
 import { PublicShell } from "@/shared/layout"
+import { Avatar } from "@/shared/ui/avatar"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Skeleton } from "@/shared/ui/skeleton"
+import { StatusBadge } from "@/shared/ui/status-badge"
 import { PublicHeader } from "./layouts/public-header"
 
 export function PublicReputationPage() {
@@ -107,18 +109,31 @@ export function PublicReputationPage() {
       {enabled && query.isSuccess ? (
         <div className="space-y-6">
           {partner.isSuccess ? (
-            <div className="space-y-1">
-              <p className="text-h2 font-bold text-text-primary">
-                {partner.data.organizationName}
-              </p>
-              <p className="text-meta text-text-secondary">
-                {`${ROLE_LABELS[partner.data.role]}${
-                  partner.data.verificationStatus === "VERIFIED"
-                    ? " · Hồ sơ đã xác minh"
-                    : ""
-                }`}
-              </p>
-            </div>
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
+              <div className="flex items-center gap-3.5">
+                <Avatar name={partner.data.organizationName} size={48} />
+                <div className="space-y-1">
+                  <h2 className="text-h2 font-bold text-text-primary">
+                    {partner.data.organizationName}
+                  </h2>
+                  <p className="text-meta text-text-secondary">
+                    {`${ROLE_LABELS[partner.data.role]}${
+                      partner.data.verificationStatus === "VERIFIED"
+                        ? " · Hồ sơ đã xác minh"
+                        : ""
+                    }`}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge variant="neutral">
+                  {ROLE_LABELS[partner.data.role]}
+                </StatusBadge>
+                {partner.data.verificationStatus === "VERIFIED" ? (
+                  <StatusBadge variant="success">Đã xác minh KYC</StatusBadge>
+                ) : null}
+              </div>
+            </section>
           ) : (
             <p className="text-meta text-text-secondary">
               {`Mã đối tác ${userId}`}

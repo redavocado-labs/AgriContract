@@ -49,3 +49,39 @@ export function listingQuantity(value: number | null | undefined) {
 export function listingPriceUnit(unit: string | null | undefined) {
   return unit === "KG" ? "₫/kg" : "₫"
 }
+
+const REGION_COORDS: ReadonlyArray<{
+  keywords: string[]
+  label: string
+  coordinates: [number, number] // [lng, lat] GeoJSON order
+}> = [
+  { keywords: ["ea kar"], label: "Ea Kar, Đắk Lắk", coordinates: [108.45, 12.82] },
+  { keywords: ["cu mgar", "cư m’gar", "cư m'gar", "cu m'gar"], label: "Cư M’gar, Đắk Lắk", coordinates: [108.08, 12.83] },
+  { keywords: ["buon ma thuot", "buôn ma thuột"], label: "Buôn Ma Thuột, Đắk Lắk", coordinates: [108.0378, 12.6667] },
+  { keywords: ["dak lak", "đắk lắk", "đắc lắc"], label: "Đắk Lắk", coordinates: [108.05, 12.71] },
+  { keywords: ["da lat", "đà lạt", "cau dat", "cầu đất"], label: "Đà Lạt, Lâm Đồng", coordinates: [108.4583, 11.9404] },
+  { keywords: ["bao loc", "bảo lộc"], label: "Bảo Lộc, Lâm Đồng", coordinates: [107.8077, 11.548] },
+  { keywords: ["di linh"], label: "Di Linh, Lâm Đồng", coordinates: [108.074, 11.584] },
+  { keywords: ["lam dong", "lâm đồng"], label: "Lâm Đồng", coordinates: [108.1429, 11.5753] },
+  { keywords: ["pleiku", "gia lai"], label: "Gia Lai", coordinates: [108.0005, 13.9833] },
+  { keywords: ["gia nghia", "gia nghĩa", "dak nong", "đắk nông"], label: "Đắk Nông", coordinates: [107.6907, 12.0033] },
+  { keywords: ["kon tum"], label: "Kon Tum", coordinates: [108.0005, 14.3497] },
+  { keywords: ["son la", "sơn la"], label: "Sơn La", coordinates: [103.9188, 21.3256] },
+  { keywords: ["khe sanh", "quang tri", "quảng trị"], label: "Khe Sanh, Quảng Trị", coordinates: [106.7333, 16.6333] },
+]
+
+export function regionCoordinates(
+  regionText?: string | null,
+  warehouseLocation?: string | null
+): { label: string; coordinates: [number, number] } {
+  const haystack = `${regionText ?? ""} ${warehouseLocation ?? ""}`.toLowerCase()
+  for (const entry of REGION_COORDS) {
+    if (entry.keywords.some((kw) => haystack.includes(kw))) {
+      return { label: regionText || entry.label, coordinates: entry.coordinates }
+    }
+  }
+  return {
+    label: regionText || warehouseLocation || "Tây Nguyên",
+    coordinates: [108.05, 12.6667],
+  }
+}

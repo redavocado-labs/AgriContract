@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import { useFreshLogin } from "@/features/auth"
 import { newIdempotencyKey } from "@/shared/api/client"
@@ -10,6 +10,7 @@ import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import {
   inspectionErrorMessage,
+  listInspectorAssignments,
   submitInspectionReport,
   uploadInspectionReportFile,
   type StoredReportFile,
@@ -50,6 +51,19 @@ export function InspectorReportWorkbench({
   const [submitError, setSubmitError] = useState("")
   const [submitted, setSubmitted] = useState(false)
   const submitKeyRef = useRef<string | undefined>(undefined)
+
+  const assignmentsQuery = useQuery({
+    queryKey: ["inspector", "assignments"],
+    queryFn: ({ signal }) => listInspectorAssignments(signal),
+    retry: false,
+  })
+  const selectedAssignment = assignmentsQuery.data?.find(
+    (item) =>
+      item.contractId === contractId.trim() &&
+      item.milestoneId === milestoneId.trim()
+  )
+  const isAssignmentClosed =
+    selectedAssignment !== undefined && selectedAssignment.status !== "PENDING"
 
   const validPair =
     z.uuid().safeParse(contractId.trim()).success &&
@@ -156,23 +170,26 @@ export function InspectorReportWorkbench({
         />
       </section>
 
-      {import.meta.env.VITE_MOCK_API === "bf04" && (
-        <div className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-surface-muted px-3 py-2 text-xs">
-          <span className="text-text-secondary">Dữ liệu thử (DEV mock):</span>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setContractId("44444444-4444-4444-8444-444444444444")
-              setMilestoneId("10000000-0000-4000-8000-000000000001")
-            }}
-          >
-            Điền mã đợt tranh chấp mẫu
-          </Button>
-        </div>
-      )}
-
-      <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
+      {isAssignmentClosed ? (
+        <Banner
+          role="status"
+          variant={
+            selectedAssignment.status === "SUBMITTED"
+              ? "success"
+              : selectedAssignment.status === "EXPIRED"
+                ? "danger"
+                : "info"
+          }
+        >
+          {selectedAssignment.status === "SUBMITTED"
+            ? "Biên bản giám định cho đợt giao này đã được nộp. Không thể chỉnh sửa hoặc nộp lại."
+            : selectedAssignment.status === "EXPIRED"
+              ? "Phân công giám định này đã quá hạn nộp biên bản."
+              : "Phân công giám định này đã bị huỷ. Không cần nộp biên bản."}
+        </Banner>
+      ) : (
+        <>
+          <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
         <h2 className="text-base font-medium">
           1. Chọn đợt giao & tải tệp biên bản
         </h2>
@@ -289,6 +306,8 @@ export function InspectorReportWorkbench({
           </Button>
         </form>
       </section>
+        </>
+      )}
     </div>
   )
 }

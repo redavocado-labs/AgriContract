@@ -24,9 +24,9 @@ export function defaultSettlementResultDraft(
     acceptedQty: "",
     measurementStatus: "COMPLETE",
     coffeeType: "ROBUSTA",
-    moisture: "12.5",
-    foreignMatter: "0.5",
-    blackBroken: "2.0",
+    moisture: "",
+    foreignMatter: "",
+    blackBroken: "",
     inconclusiveText: "",
     determinedAt: defaultVietnamDatetimeLocal(nowMs),
   }
@@ -57,6 +57,17 @@ export function validateSettlementResultDraft(
       ok: false,
       error:
         "Khối lượng thực cân và khối lượng đạt chuẩn phải >= 0, và khối lượng đạt <= thực cân.",
+    }
+  }
+
+  if (
+    !draft.moisture.trim() ||
+    !draft.foreignMatter.trim() ||
+    !draft.blackBroken.trim()
+  ) {
+    return {
+      ok: false,
+      error: "Vui lòng nhập đầy đủ các chỉ số chất lượng (%).",
     }
   }
 

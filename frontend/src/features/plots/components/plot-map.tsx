@@ -34,7 +34,13 @@ function collectPoints(plot: PlotGeometryView): [number, number][] {
   return g.coordinates.flat().map(toLatLng)
 }
 
-function FitView({ points }: { points: [number, number][] }) {
+function FitView({
+  points,
+  pointZoom = 16,
+}: {
+  points: [number, number][]
+  pointZoom?: number
+}) {
   const map = useMap()
 
   useEffect(() => {
@@ -42,11 +48,11 @@ function FitView({ points }: { points: [number, number][] }) {
     if (!first) return
     const bounds = latLngBounds(points)
     if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
-      map.setView(first, 16)
+      map.setView(first, pointZoom)
     } else {
       map.fitBounds(bounds, { padding: [32, 32], maxZoom: 17 })
     }
-  }, [map, points])
+  }, [map, points, pointZoom])
 
   return null
 }
@@ -101,9 +107,13 @@ function renderShape(
 export default function PlotMap({
   plot,
   others,
+  pointZoom = 16,
+  caption,
 }: {
   plot: PlotGeometryView
   others: Other[]
+  pointZoom?: number
+  caption?: string
 }) {
   const [layer, setLayer] = useState<MapLayer>("satellite")
 
@@ -139,12 +149,12 @@ export default function PlotMap({
       >
         <MapContainer
           center={center}
-          zoom={16}
+          zoom={pointZoom}
           scrollWheelZoom
           className="h-full w-full"
         >
           <TileLayer key={layer} url={tile.url} attribution={tile.attribution} />
-          <FitView points={allPoints} />
+          <FitView points={allPoints} pointZoom={pointZoom} />
           {others.map((other) =>
             renderShape(
               other,
@@ -156,22 +166,28 @@ export default function PlotMap({
         </MapContainer>
       </div>
 
-      <figcaption className="flex flex-wrap gap-4 text-caption text-text-secondary">
-        <span>
-          <span
-            className="mr-1 inline-block size-2.5 rounded-full"
-            style={{ background: REVIEWED }}
-          />
-          Lô đang xem xét
-        </span>
-        <span>
-          <span
-            className="mr-1 inline-block size-2.5 rounded-full"
-            style={{ background: OTHER }}
-          />
-          Lô của người bán khác
-        </span>
-      </figcaption>
+      {caption ? (
+        <figcaption className="text-caption text-text-secondary">
+          {caption}
+        </figcaption>
+      ) : (
+        <figcaption className="flex flex-wrap gap-4 text-caption text-text-secondary">
+          <span>
+            <span
+              className="mr-1 inline-block size-2.5 rounded-full"
+              style={{ background: REVIEWED }}
+            />
+            Lô đang xem xét
+          </span>
+          <span>
+            <span
+              className="mr-1 inline-block size-2.5 rounded-full"
+              style={{ background: OTHER }}
+            />
+            Lô của người bán khác
+          </span>
+        </figcaption>
+      )}
     </figure>
   )
 }

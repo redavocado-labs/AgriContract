@@ -195,6 +195,7 @@ export function MarketplacePage() {
                     reputationScore={rep?.score ?? null}
                     reputationLocked={Boolean(rep?.locked)}
                     reputationUnknown={Boolean(rep && rep.score === null)}
+                    isOwnOrganization={Boolean(viewerId && listing.sellerId === viewerId)}
                     sellerReputationHref={`/reputation/${encodeURIComponent(listing.sellerId)}`}
                   />
                 )
