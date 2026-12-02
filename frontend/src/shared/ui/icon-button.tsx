@@ -19,7 +19,7 @@ function IconButton({ icon, className, ...props }: IconButtonProps) {
       )}
       {...props}
     >
-      <span className="ms text-lg">{icon}</span>
+      <span className="ms text-lg" aria-hidden="true">{icon}</span>
     </button>
   )
 }

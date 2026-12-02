@@ -56,7 +56,7 @@ function AppShell({
             aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
+            <span className="ms text-xl" aria-hidden="true">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
           </Button>
           <Link to="/" className="inline-flex items-center">

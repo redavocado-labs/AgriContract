@@ -19,7 +19,7 @@ const variantConfig: Record<
   EmptyStateVariant,
   { icon: string; iconClassName: string; buttonVariant: "default" | "outline" }
 > = {
-  empty: { icon: "inbox", iconClassName: "text-border-strong", buttonVariant: "default" },
+  empty: { icon: "inbox", iconClassName: "text-text-muted", buttonVariant: "default" },
   error: { icon: "error", iconClassName: "text-danger", buttonVariant: "outline" },
 }
 
@@ -44,7 +44,10 @@ function EmptyState({
       )}
       {...props}
     >
-      <span className={cn("ms mb-3 inline-block text-4xl", config.iconClassName)}>
+      <span
+        aria-hidden="true"
+        className={cn("ms mb-3 inline-block text-4xl", config.iconClassName)}
+      >
         {icon ?? config.icon}
       </span>
       <div className="mb-1 text-body-sm font-medium text-text-primary">{title}</div>

@@ -66,7 +66,7 @@ function TextInput({
             className="ml-2 shrink-0 text-text-muted hover:text-text-secondary cursor-pointer"
             aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
           >
-            <span className="ms text-h2">
+            <span className="ms text-h2" aria-hidden="true">
               {showPassword ? "visibility" : "visibility_off"}
             </span>
           </button>

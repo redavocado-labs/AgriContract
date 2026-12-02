@@ -79,7 +79,7 @@ function SiteHeader({
             onClick={() => setMenuOpen((open) => !open)}
             className="@5xl:hidden"
           >
-            <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
+            <span className="ms text-xl" aria-hidden="true">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
           </Button>
         </div>
