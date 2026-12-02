@@ -1,12 +1,15 @@
-import { useRef } from "react"
+import { useRef, useState } from "react"
+import { Link } from "react-router-dom"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { setConsent, useConsentStatement } from "@/features/consents"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
+import { Checkbox } from "@/shared/ui/checkbox"
+import { RadioButton, RadioGroup } from "@/shared/ui/radio-group"
 import { TextInput } from "@/shared/ui/text-input"
 import { Textarea } from "@/shared/ui/textarea"
-import { RadioGroup, RadioButton } from "@/shared/ui/radio-group"
-import { Banner } from "@/shared/ui/banner"
 import {
   organizationFormSchema,
   organizationErrorMessage,
@@ -19,6 +22,10 @@ import { OrganizationDocuments } from "./organization-documents"
 export function OrganizationForm() {
   const { roles, email } = useAuthStore()
   const mutation = useRegisterOrganization()
+  const termsQuery = useConsentStatement("TERMS_OF_USE")
+  const terms = termsQuery.data
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [termsError, setTermsError] = useState<string | null>(null)
   const submitting = useRef(false)
   const {
     register,
@@ -43,9 +50,28 @@ export function OrganizationForm() {
   const busy = isSubmitting || mutation.isPending
   const submit = handleSubmit(async (values) => {
     if (submitting.current) return
+    if (!acceptedTerms) {
+      setTermsError("Bạn cần đọc và đồng ý Điều khoản sử dụng trước khi gửi hồ sơ.")
+      return
+    }
+    setTermsError(null)
     submitting.current = true
     try {
       await mutation.mutateAsync(values)
+      if (terms) {
+        try {
+          await setConsent({
+            code: "TERMS_OF_USE",
+            scopeType: "PLATFORM",
+            scopeId: "platform",
+            granted: true,
+            statementVersion: terms.statementVersion,
+            presentedStatementHash: terms.statementHash,
+          })
+        } catch {
+          /* Do not roll back an already created profile if consent ledger is not shipped yet. */
+        }
+      }
     } catch {
       /* Render the mutation error below; do not claim success. */
     } finally {
@@ -135,13 +161,52 @@ export function OrganizationForm() {
         </fieldset>
       </section>
       <OrganizationDocuments />
+
+      <section className="space-y-3 rounded-md border border-border bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-text-primary">
+            Chấp thuận Điều khoản sử dụng
+            {terms ? ` (Phiên bản ${terms.statementVersion})` : ""}
+          </h2>
+          <Link
+            to="/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-meta font-semibold text-primary underline underline-offset-4 hover:text-primary-hover"
+          >
+            Đọc toàn văn điều khoản
+          </Link>
+        </div>
+        <Checkbox
+          checked={acceptedTerms}
+          disabled={busy}
+          onCheckedChange={(checked) => {
+            setAcceptedTerms(Boolean(checked))
+            if (checked) setTermsError(null)
+          }}
+          label={
+            terms?.text ??
+            "Tôi đã đọc, hiểu và đồng ý tuân thủ Điều khoản sử dụng nền tảng AgriContract."
+          }
+        />
+        {termsError ? (
+          <p role="alert" className="text-meta text-danger">
+            {termsError}
+          </p>
+        ) : null}
+      </section>
+
       {mutation.isError && (
         <Banner role="alert" variant="danger">
           {organizationErrorMessage(mutation.error)}
         </Banner>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" size="lg" disabled={busy || Boolean(roleProblem)}>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={busy || Boolean(roleProblem) || !acceptedTerms}
+        >
           {busy ? "Đang gửi hồ sơ…" : "Gửi hồ sơ doanh nghiệp"}
         </Button>
         <p className="text-xs text-text-secondary">
