@@ -65,7 +65,7 @@ export function EscrowStatementCard() {
       </div>
 
       <form
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
         onSubmit={(e) => void handleExport(e)}
       >
         <TextInput
@@ -86,7 +86,12 @@ export function EscrowStatementCard() {
           required
           disabled={busy}
         />
-        <Button type="submit" variant="outline" disabled={busy}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={busy}
+          className="w-full sm:col-span-2 xl:col-span-1 xl:w-auto"
+        >
           <span className="ms text-lg" aria-hidden="true">
             download
           </span>

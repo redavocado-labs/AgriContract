@@ -37,6 +37,7 @@ interface ListingCardProps {
   to?: string
   saved?: boolean
   onToggleSave?: () => void
+  isOwnOrganization?: boolean
   className?: string
 }
 
@@ -64,6 +65,7 @@ function ListingCard({
   to,
   saved = false,
   onToggleSave,
+  isOwnOrganization = false,
   className,
 }: ListingCardProps) {
   const detailHref = to ?? `/listings/${encodeURIComponent(id)}`
@@ -114,6 +116,9 @@ function ListingCard({
           {qtyText}
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-1">
+          {isOwnOrganization ? (
+            <StatusBadge variant="info">Của tổ chức bạn</StatusBadge>
+          ) : null}
           {statusLabel ? (
             <StatusBadge variant={statusVariant}>{statusLabel}</StatusBadge>
           ) : null}

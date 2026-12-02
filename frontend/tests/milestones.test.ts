@@ -22,7 +22,7 @@ import {
   initialBreachCases,
   initialDetails,
   terminalDecision,
-} from "../src/mocks/bf04-fixtures"
+} from "../src/mocks/fixtures/bf04"
 
 const milestoneId = "5F0C9A1E-3B2D-4C8E-9F10-2A3B4C5D6E7F"
 

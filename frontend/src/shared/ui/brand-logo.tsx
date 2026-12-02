@@ -27,7 +27,7 @@ function BrandLogo({
         alt=""
         aria-hidden="true"
         className={cn(
-          "shrink-0 object-contain",
+          "block shrink-0 object-contain",
           size === "sm" ? "size-8" : "size-9"
         )}
       />
@@ -36,6 +36,7 @@ function BrandLogo({
           className={cn(
             "font-bold tracking-tight whitespace-nowrap",
             size === "sm" ? "text-base" : "text-h3",
+            "leading-none",
             inverted ? "text-primary-foreground" : "text-primary"
           )}
         >

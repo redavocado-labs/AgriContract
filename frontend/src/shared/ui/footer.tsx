@@ -35,6 +35,9 @@ function Footer() {
             <Link to="/escrow" className="hover:text-primary-foreground">
               Ký quỹ &amp; giải ngân
             </Link>
+            <Link to="/terms" className="hover:text-primary-foreground">
+              Điều khoản sử dụng
+            </Link>
             <span>Giải quyết tranh chấp</span>
             <span>EUDR &amp; truy xuất</span>
           </div>

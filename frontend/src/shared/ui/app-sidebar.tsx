@@ -11,6 +11,8 @@ interface SidebarItem {
   icon: string
   href?: string
   active?: boolean
+  /** Số đếm chưa đọc hiển thị bên phải mục menu. */
+  badge?: number
   /** Nhóm mục theo section (dùng cho Admin sidebar, phân nhóm). Bỏ trống = danh sách phẳng. */
   section?: string
 }
@@ -73,8 +75,15 @@ function AppSidebar({
 
         const content = (
           <>
-            <span className="ms text-xl">{item.icon}</span>
-            <span>{item.label}</span>
+            <span className="ms text-xl" aria-hidden="true">
+              {item.icon}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.badge !== undefined && item.badge > 0 ? (
+              <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-micro font-bold text-primary-foreground">
+                {item.badge > 99 ? "99+" : item.badge}
+              </span>
+            ) : null}
           </>
         )
 

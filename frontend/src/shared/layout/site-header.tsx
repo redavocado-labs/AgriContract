@@ -11,7 +11,7 @@ interface SiteHeaderLink {
 }
 
 const DEFAULT_PUBLIC_LINKS: SiteHeaderLink[] = [
-  { label: "Sàn nguồn hàng", to: "/listing" },
+  { label: "Sàn nguồn hàng", to: "/listings" },
   { label: "Bảng giá tham khảo", to: "/prices" },
   { label: "Cách hoạt động", to: "/how-it-works" },
   { label: "Về ký quỹ", to: "/escrow" },
@@ -40,14 +40,14 @@ function SiteHeader({
       )}
     >
       <div className="mx-auto flex min-h-16 w-full max-w-(--container-public) items-center justify-between gap-4 px-4 @sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link to="/" aria-label="AgriContract" className="inline-flex items-center">
+        <div className="flex min-w-0 items-center gap-6">
+          <Link to="/" aria-label="AgriContract" className="inline-flex shrink-0 items-center">
             <BrandLogo />
           </Link>
 
           <nav
             aria-label="Điều hướng chính"
-            className="hidden items-center gap-6 text-meta text-text-secondary @3xl:flex"
+            className="hidden items-center gap-6 text-meta text-text-secondary @5xl:flex"
           >
             {links.map((link) => {
               const isActive =
@@ -69,7 +69,7 @@ function SiteHeader({
           </nav>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {accountSlot}
           <Button
             type="button"
@@ -77,7 +77,7 @@ function SiteHeader({
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
             onClick={() => setMenuOpen((open) => !open)}
-            className="@3xl:hidden"
+            className="@5xl:hidden"
           >
             <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
@@ -88,7 +88,7 @@ function SiteHeader({
       {menuOpen ? (
         <nav
           aria-label="Điều hướng di động"
-          className="border-t border-border-soft bg-surface px-4 py-3 @3xl:hidden"
+          className="border-t border-border-soft bg-surface px-4 py-3 @5xl:hidden"
         >
           <div className="flex flex-col gap-1">
             {links.map((link) => {
