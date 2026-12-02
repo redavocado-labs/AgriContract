@@ -1,13 +1,20 @@
 import { useState } from "react"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
+import { DatePicker } from "@/shared/ui/date-picker"
 import { EmptyState } from "@/shared/ui/empty-state"
+import { Modal } from "@/shared/ui/modal"
 import { Pagination } from "@/shared/ui/pagination"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { TextInput } from "@/shared/ui/text-input"
+import { useToast } from "@/shared/ui/toast"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
-import { auditError, type AuditSubjectType } from "../api/audit"
+import {
+  auditError,
+  exportAuditRecordsCsv,
+  type AuditSubjectType,
+} from "../api/audit"
 import {
   useAdminContractAuditTrail,
   useAdminContractVerification,
@@ -122,6 +129,19 @@ export function AdminGlobalAuditPanel({
 }) {
   const [subjectType, setSubjectType] = useState<AuditSubjectType | "ALL">("ALL")
   const [page, setPage] = useState(0)
+  const toast = useToast()
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exportFrom, setExportFrom] = useState(() => {
+    const d = new Date()
+    d.setUTCDate(d.getUTCDate() - 30)
+    return d.toISOString().slice(0, 10)
+  })
+  const [exportTo, setExportTo] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  )
+  const [exportContractId, setExportContractId] = useState("")
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState("")
   const list = useAdminGlobalAuditRecords(
     subjectType === "ALL" ? "" : subjectType,
     page,
@@ -132,6 +152,32 @@ export function AdminGlobalAuditPanel({
   function changeFilter(next: string | null) {
     setSubjectType((next ?? "ALL") as AuditSubjectType | "ALL")
     setPage(0)
+  }
+
+  async function handleExportCsv() {
+    if (exportBusy) return
+    if (!exportFrom || !exportTo || exportTo < exportFrom) {
+      setExportError("Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.")
+      return
+    }
+    setExportBusy(true)
+    setExportError("")
+    try {
+      await exportAuditRecordsCsv({
+        contractId: exportContractId.trim() || undefined,
+        from: `${exportFrom}T00:00:00Z`,
+        to: `${exportTo}T23:59:59Z`,
+      })
+      toast.add({
+        title: "Đã xuất tệp CSV nhật ký bằng chứng",
+        type: "success",
+      })
+      setExportOpen(false)
+    } catch (failure) {
+      setExportError(auditError(failure))
+    } finally {
+      setExportBusy(false)
+    }
   }
 
   return (
@@ -146,14 +192,88 @@ export function AdminGlobalAuditPanel({
             options={SUBJECT_OPTIONS}
           />
         </div>
-        <Button
-          variant="outline"
-          disabled={verify.isPending}
-          onClick={() => verify.mutate()}
-        >
-          {verify.isPending ? "Đang kiểm tra toàn chuỗi…" : "Kiểm tra toàn chuỗi"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setExportError("")
+              setExportOpen(true)
+            }}
+          >
+            <span aria-hidden="true" className="ms text-base">
+              download
+            </span>
+            <span>Xuất CSV</span>
+          </Button>
+          <Button
+            variant="outline"
+            disabled={verify.isPending}
+            onClick={() => verify.mutate()}
+          >
+            <span>
+              {verify.isPending ? "Đang kiểm tra toàn chuỗi…" : "Kiểm tra toàn chuỗi"}
+            </span>
+          </Button>
+        </div>
       </div>
+
+      <Modal
+        open={exportOpen}
+        onOpenChange={(open) => !exportBusy && setExportOpen(open)}
+        title="Xuất CSV nhật ký bằng chứng"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportBusy}
+              onClick={() => setExportOpen(false)}
+            >
+              <span>Đóng</span>
+            </Button>
+            <Button
+              type="button"
+              disabled={exportBusy}
+              onClick={() => void handleExportCsv()}
+            >
+              <span>{exportBusy ? "Đang xuất…" : "Tải tệp CSV"}</span>
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-meta text-text-secondary">
+            Tệp CSV mã hoá UTF-8 có BOM để mở đúng tiếng Việt trong Excel. Mỗi
+            lần xuất sẽ ghi thêm một bản ghi kiểm toán không xoá được.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <DatePicker
+              id="audit-export-from"
+              label="Từ ngày"
+              value={exportFrom}
+              onChange={(e) => setExportFrom(e.target.value)}
+            />
+            <DatePicker
+              id="audit-export-to"
+              label="Đến ngày"
+              value={exportTo}
+              onChange={(e) => setExportTo(e.target.value)}
+            />
+          </div>
+          <TextInput
+            id="audit-export-contract"
+            label="Mã hợp đồng (tuỳ chọn)"
+            placeholder="Để trống để xuất toàn hệ thống"
+            value={exportContractId}
+            onChange={(e) => setExportContractId(e.target.value)}
+          />
+          {exportError ? (
+            <Banner role="alert" variant="danger">
+              {exportError}
+            </Banner>
+          ) : null}
+        </div>
+      </Modal>
 
       {verify.isError && (
         <Banner role="alert" variant="danger">

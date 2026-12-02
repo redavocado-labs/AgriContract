@@ -118,6 +118,7 @@ export interface Contract {
   supersededByContractId?: string
   replacementProposal?: ReplacementProposal
   replacementProposalsUsed?: ProposalsUsed
+  offerExpiresAt?: string | null
 }
 export interface ContractPage {
   content: Contract[]

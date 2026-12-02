@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
 import { ContractFailure } from "./contract-state"
+import { capabilities } from "../api/capabilities"
 import { createContract, listContracts } from "../api/contracts"
 import {
   offerDefaults,
@@ -202,6 +203,9 @@ function OfferEditor({
       listingId: listing.listingId,
       listingVersionToken: listing.listingVersionToken,
       terms: offerTerms(values),
+      ...(capabilities.offerValidity.enabled
+        ? { offerValidityBusinessDays: values.offerValidityBusinessDays }
+        : {}),
     }
     let contract
     try {
@@ -329,9 +333,9 @@ function OfferEditor({
             {milestones.fields.map((field, index) => (
               <div
                 key={field.id}
-                className="grid gap-3 rounded-sm border border-border p-3 sm:grid-cols-[auto_1fr_1fr_120px_auto] sm:items-end"
+                className="grid gap-3 rounded-sm border border-border p-3 sm:grid-cols-[auto_1fr_1fr_120px_auto] sm:items-start"
               >
-                <span className="text-sm font-medium sm:pb-3">
+                <span className="flex items-center text-sm font-medium sm:mt-7 sm:h-11">
                   Đợt {index + 1}
                 </span>
                 <TextInput
@@ -361,6 +365,7 @@ function OfferEditor({
                 <Button
                   type="button"
                   variant="ghost"
+                  className="sm:mt-7"
                   disabled={milestones.fields.length === 1}
                   onClick={() => milestones.remove(index)}
                 >
@@ -503,6 +508,17 @@ function OfferEditor({
                 error={errors.fundingLeadBusinessDays?.message}
                 hint="3–60 ngày làm việc"
               />
+              {capabilities.offerValidity.enabled ? (
+                <TextInput
+                  id="offer-validity"
+                  label="Hiệu lực đề nghị"
+                  unit="ngày LV"
+                  inputMode="numeric"
+                  {...register("offerValidityBusinessDays")}
+                  error={errors.offerValidityBusinessDays?.message}
+                  hint="1–5 ngày làm việc (tự huỷ nếu quá hạn)"
+                />
+              ) : null}
               <Controller
                 name="inspectionRequirement"
                 control={control}

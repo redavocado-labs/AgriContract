@@ -14,6 +14,8 @@ export const capabilities = {
   withdraw: { enabled: true },
   /** POST /{id}/sign/initiate + /sign/verify. */
   sign: { enabled: true },
+  /** D139 offerValidityBusinessDays on POST /api/v1/contracts. */
+  offerValidity: { enabled: true },
   /** document-preview / documents: no controller yet. */
   documents: {
     enabled: false,

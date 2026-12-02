@@ -228,28 +228,33 @@ export function SigningPanel({ contract }: { contract: Contract }) {
             />
           </fieldset>
           {expired && <p role="status">Mã đã hết hạn. Vui lòng gửi mã mới.</p>}
-          <Button
-            disabled={busy || expired || !allowed || otp.length !== 6}
-            onClick={() => void act("verify")}
-          >
-            Xác nhận chữ ký
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy || verification.pending || !allowed || Date.now() < session.resendAfter}
-            onClick={() => void act("resend")}
-          >
-            Gửi lại mã
-          </Button>
-          {session.resendAfter > now && (
-            <Deadline
-              format="inline"
-              key={`resend-${session.resendAfter}`}
-              seconds={Math.ceil((session.resendAfter - now) / 1000)}
-              onExpire={() => setNow(Date.now())}
-              className="text-sm"
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button
+              disabled={busy || expired || !allowed || otp.length !== 6}
+              onClick={() => void act("verify")}
+            >
+              <span>Xác nhận chữ ký</span>
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy || verification.pending || !allowed || Date.now() < session.resendAfter}
+              onClick={() => void act("resend")}
+            >
+              <span>Gửi lại mã</span>
+            </Button>
+            {session.resendAfter > now && (
+              <span className="inline-flex items-center gap-1.5 text-caption text-text-secondary">
+                <span>Gửi lại sau</span>
+                <Deadline
+                  format="inline"
+                  key={`resend-${session.resendAfter}`}
+                  seconds={Math.ceil((session.resendAfter - now) / 1000)}
+                  onExpire={() => setNow(Date.now())}
+                  className="text-caption"
+                />
+              </span>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-2">
