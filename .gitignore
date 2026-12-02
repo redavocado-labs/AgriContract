@@ -19,7 +19,9 @@ node_modules/
 memory/
 CLAUDE.md
 GEMINI.md
+AGENTS.md
 .claude/
+.agents/
 backend/scripts/*
 !backend/scripts/dev-seed.sh
 !backend/scripts/seed/
