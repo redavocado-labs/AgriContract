@@ -12,6 +12,8 @@
     "typecheck": "tsc -b",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:tokens": "node scripts/check-tokens.mjs --strict",
+    "check:icons": "node scripts/sync-material-icons.mjs --check",
+    "icons:sync": "node scripts/sync-material-icons.mjs",
     "check:contracts": "vitest run tests/frozen-contracts.test.ts",
     "test:coverage": "vitest run --coverage --coverage.include=\"src/**/*.{ts,tsx}\"",
     "test:e2e": "playwright test --config tests/qa/playwright.config.ts",
