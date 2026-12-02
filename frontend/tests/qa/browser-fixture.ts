@@ -193,6 +193,21 @@ async function configureScenario(
       const response = await handleApi(request, url.pathname)
       if (response === "abort") return route.abort("failed")
       if (response) return route.fulfill(response)
+      if (
+        request.method() === "GET" &&
+        url.pathname === "/api/v1/notifications/mine" &&
+        request.headers()["authorization"]
+      ) {
+        return route.fulfill(
+          json(200, {
+            content: [],
+            page: 0,
+            size: 1,
+            totalElements: 0,
+            totalPages: 0,
+          })
+        )
+      }
       unexpected.push(`${request.method()} ${url.pathname}`)
     } catch (error) {
       unexpected.push(`${request.method()} ${url.pathname}\n${String(error)}`)
