@@ -132,4 +132,32 @@ describe("server field-level error mapping", () => {
       message: "Giá trị chưa hợp lệ. Vui lòng kiểm tra lại.",
     })
   })
+
+  it("maps nested terms.* server fields to flat react-hook-form inputs", async () => {
+    const { applyServerFieldErrors } = await import("@/shared/api/errors")
+    const error = new AxiosError("bad", "ERR_BAD_REQUEST", undefined, undefined, {
+      config: {} as never,
+      status: 400,
+      statusText: "Bad Request",
+      headers: {},
+      data: {
+        timestamp: "2026-12-02T01:00:00Z",
+        status: 400,
+        error: "Bad Request",
+        code: "VALIDATION_FAILED",
+        message: "terms.agreedPrice: must be within price bounds",
+        path: "/api/v1/contracts",
+        traceId: "trace-2",
+      },
+    })
+    const setError = vi.fn()
+    const applied = applyServerFieldErrors(error, setError, ["agreedPrice"], {
+      agreedPrice: "Đơn giá nằm ngoài biên độ giá.",
+    })
+    expect(applied).toBe(true)
+    expect(setError).toHaveBeenCalledWith("agreedPrice", {
+      type: "server",
+      message: "Đơn giá nằm ngoài biên độ giá.",
+    })
+  })
 })

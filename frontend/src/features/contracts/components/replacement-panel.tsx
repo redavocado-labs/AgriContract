@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import { useLevel2Organisations } from "@/features/level2-inspection"
 import { newIdempotencyKey } from "@/shared/api/client"
-import { parseApiError } from "@/shared/api/errors"
+import { applyServerFieldErrors, parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -13,6 +13,8 @@ import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import { confirmReplacement, proposeReplacement } from "../api/replacement"
 import {
+  OFFER_SERVER_FIELD_MESSAGES,
+  OFFER_SERVER_FIELDS,
   offerDefaultsFromContract,
   offerSchema,
   offerTerms,
@@ -48,6 +50,7 @@ function ProposalForm({
   const {
     register,
     control,
+    setError: setFormError,
     handleSubmit,
     formState: { errors },
   } = useForm<OfferValues, unknown, OfferOutput>({
@@ -86,6 +89,12 @@ function ProposalForm({
       onSuccess()
     } catch (failure) {
       const { status } = parseApiError(failure)
+      applyServerFieldErrors(
+        failure,
+        setFormError,
+        OFFER_SERVER_FIELDS,
+        OFFER_SERVER_FIELD_MESSAGES
+      )
       if (status >= 400 && status < 500) {
         keyRef.current = null
       }

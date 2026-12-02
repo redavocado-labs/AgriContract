@@ -7,6 +7,8 @@ import { ContractFailure } from "./contract-state"
 import { capabilities } from "../api/capabilities"
 import { createContract, listContracts } from "../api/contracts"
 import {
+  OFFER_SERVER_FIELD_MESSAGES,
+  OFFER_SERVER_FIELDS,
   offerDefaults,
   offerSchema,
   offerTerms,
@@ -20,7 +22,7 @@ import {
   searchListings,
   type Listing,
 } from "@/features/listings"
-import { parseApiError } from "@/shared/api/errors"
+import { applyServerFieldErrors, parseApiError } from "@/shared/api/errors"
 import { useRecoverableWrite } from "@/shared/api/operation-recovery"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Banner } from "@/shared/ui/banner"
@@ -184,6 +186,7 @@ function OfferEditor({
     register,
     control,
     watch,
+    setError: setFormError,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<OfferValues, unknown, OfferOutput>({
@@ -225,6 +228,12 @@ function OfferEditor({
       })
     } catch (failure) {
       const { code } = parseApiError(failure)
+      applyServerFieldErrors(
+        failure,
+        setFormError,
+        OFFER_SERVER_FIELDS,
+        OFFER_SERVER_FIELD_MESSAGES
+      )
       setError(contractError(failure))
       if (
         code === "LISTING_VERSION_MISMATCH" ||

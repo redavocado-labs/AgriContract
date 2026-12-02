@@ -71,6 +71,50 @@ export const offerSchema = z
 export type OfferValues = z.input<typeof offerSchema>
 export type OfferOutput = z.output<typeof offerSchema>
 
+export const OFFER_SERVER_FIELDS = [
+  "agreedPrice",
+  "minimumUnitPrice",
+  "maximumUnitPrice",
+  "milestones",
+  "coffeeType",
+  "moisturePercent",
+  "foreignMatterPercent",
+  "blackBrokenBeansPercent",
+  "toleranceRate",
+  "shortfallPenaltyThreshold",
+  "buyerPenaltyRate",
+  "sellerPenaltyRate",
+  "buyerDepositRate",
+  "sellerDepositRate",
+  "buyerConfirmWindowDays",
+  "fundingLeadBusinessDays",
+  "offerValidityBusinessDays",
+  "inspectionRequirement",
+  "level2InspectorOrg",
+] as const satisfies readonly (keyof OfferValues)[]
+
+export const OFFER_SERVER_FIELD_MESSAGES: Partial<
+  Record<(typeof OFFER_SERVER_FIELDS)[number], string>
+> = {
+  agreedPrice: "Đơn giá thoả thuận không hợp lệ hoặc nằm ngoài biên độ giá.",
+  minimumUnitPrice: "Giá tối thiểu không hợp lệ.",
+  maximumUnitPrice: "Giá tối đa không hợp lệ.",
+  milestones: "Lịch và khối lượng các đợt giao chưa hợp lệ.",
+  moisturePercent: "Độ ẩm tối đa chưa hợp lệ.",
+  foreignMatterPercent: "Tạp chất tối đa chưa hợp lệ.",
+  blackBrokenBeansPercent: "Tỷ lệ hạt đen vỡ chưa hợp lệ.",
+  toleranceRate: "Dung sai khối lượng chưa hợp lệ.",
+  shortfallPenaltyThreshold: "Ngưỡng phạt giao thiếu phải trong phạm vi cho phép.",
+  buyerPenaltyRate: "Tỷ lệ phạt bên mua vượt giới hạn cho phép.",
+  sellerPenaltyRate: "Tỷ lệ phạt bên bán vượt giới hạn cho phép.",
+  buyerDepositRate: "Tỷ lệ cọc bên mua chưa hợp lệ.",
+  sellerDepositRate: "Tỷ lệ cọc bên bán chưa hợp lệ.",
+  buyerConfirmWindowDays: "Hạn xác nhận nhận hàng chưa hợp lệ.",
+  fundingLeadBusinessDays: "Số ngày khoá tiền trước khi giao chưa hợp lệ.",
+  offerValidityBusinessDays: "Hạn hiệu lực đề nghị phải từ 1 đến 5 ngày làm việc.",
+  level2InspectorOrg: "Đơn vị giám định cấp 2 không nằm trong danh sách cho phép.",
+}
+
 const rate = (value: number) => Number((value / 100).toFixed(4))
 
 /**
