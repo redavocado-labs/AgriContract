@@ -4,9 +4,6 @@ import { z } from "zod"
 import { useFreshLogin } from "@/features/auth"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { Banner } from "@/shared/ui/banner"
-import { Button } from "@/shared/ui/button"
-import { StatusBadge } from "@/shared/ui/status-badge"
-import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import {
   inspectionErrorMessage,
@@ -21,7 +18,8 @@ import {
   type SettlementResultDraft,
 } from "../lib/settlement-result"
 import { InspectorAssignmentList } from "./inspector-assignment-list"
-import { InspectionSettlementResultFields } from "./settlement-result-fields"
+import { InspectorEvidenceUploadSection } from "./inspector-evidence-upload-section"
+import { InspectorReportSubmitSection } from "./inspector-report-submit-section"
 
 export function InspectorReportWorkbench({
   initialContractId = "",
@@ -189,123 +187,34 @@ export function InspectorReportWorkbench({
         </Banner>
       ) : (
         <>
-          <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-base font-medium">
-          1. Chọn đợt giao & tải tệp biên bản
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextInput
-            id="insp-contract-id"
-            className="font-mono text-xs"
-            label="Mã hợp đồng (contractId)"
-            required
-            value={contractId}
-            onChange={(event) => {
-              setContractId(event.target.value)
+          <InspectorEvidenceUploadSection
+            contractId={contractId}
+            milestoneId={milestoneId}
+            uploading={uploading}
+            uploadedFile={uploadedFile}
+            uploadError={uploadError}
+            onContractIdChange={(value) => {
+              setContractId(value)
               setSubmitted(false)
             }}
-          />
-          <TextInput
-            id="insp-milestone-id"
-            className="font-mono text-xs"
-            label="Mã đợt giao (milestoneId)"
-            required
-            value={milestoneId}
-            onChange={(event) => {
-              setMilestoneId(event.target.value)
+            onMilestoneIdChange={(value) => {
+              setMilestoneId(value)
               setSubmitted(false)
             }}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label
-            htmlFor="insp-report-file"
-            className="block text-caption text-text-primary"
-          >
-            Tệp biên bản giám định (JPEG, PNG hoặc PDF)
-          </label>
-          <input
-            id="insp-report-file"
-            type="file"
-            accept="image/jpeg,image/png,application/pdf"
-            disabled={uploading}
-            className="w-full rounded-sm border-[0.5px] border-border bg-surface px-3 py-2 text-sm text-text-primary"
-            onChange={(event) => void handleFileUpload(event.target.files?.[0])}
-          />
-        </div>
-
-        {uploadedFile && (
-          <div className="flex flex-wrap items-center gap-3 rounded-sm border border-border bg-page-bg px-3 py-2 text-xs">
-            <span className="font-mono text-text-primary">
-              reportFileId: {uploadedFile.fileId}
-            </span>
-            <StatusBadge
-              variant={
-                uploadedFile.status === "READY"
-                  ? "success"
-                  : uploadedFile.status === "FAILED"
-                    ? "danger"
-                    : "warning"
-              }
-            >
-              {uploadedFile.status === "READY"
-                ? "Đã quét an toàn (READY)"
-                : uploadedFile.status === "FAILED"
-                  ? "Quét tệp thất bại"
-                  : "Đang quét virus (PROCESSING)"}
-            </StatusBadge>
-          </div>
-        )}
-
-        {uploadError && (
-          <Banner role="alert" variant="danger">
-            {uploadError}
-          </Banner>
-        )}
-      </section>
-
-      <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-base font-medium">
-          2. Số liệu giám định & ký nộp kết quả
-        </h2>
-        <form
-          className="space-y-4"
-          onSubmit={(event) => void handleSubmitReport(event)}
-        >
-          <TextInput
-            id="insp-file-id"
-            className="font-mono text-xs"
-            label="Mã tệp biên bản (reportFileId)"
-            required
-            value={reportFileId}
-            onChange={(event) => setReportFileId(event.target.value)}
+            onFileUpload={(file) => void handleFileUpload(file)}
           />
 
-          <InspectionSettlementResultFields
-            idPrefix="insp"
+          <InspectorReportSubmitSection
+            reportFileId={reportFileId}
             draft={draft}
-            onChange={setDraft}
-            disabled={submitting || uploading}
+            submitting={submitting}
+            uploading={uploading}
+            submitError={submitError}
+            submitted={submitted}
+            onReportFileIdChange={setReportFileId}
+            onDraftChange={setDraft}
+            onSubmit={(event) => void handleSubmitReport(event)}
           />
-
-          {submitError && (
-            <Banner role="alert" variant="danger">
-              {submitError}
-            </Banner>
-          )}
-
-          {submitted && (
-            <Banner role="status" variant="success">
-              Biên bản giám định đã được ghi nhận. Kết quả sẽ đồng bộ về hồ sơ vi phạm của hợp đồng.
-            </Banner>
-          )}
-
-          <Button type="submit" disabled={submitting || uploading}>
-            {submitting ? "Đang nộp biên bản…" : "Xác nhận & nộp biên bản"}
-          </Button>
-        </form>
-      </section>
         </>
       )}
     </div>
