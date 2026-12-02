@@ -1,24 +1,21 @@
 import { useState } from "react"
 import { Link, Navigate, useNavigate } from "react-router-dom"
 
+import {
+  WorkspaceWorkQueue,
+  type WorkspaceFilter,
+} from "@/features/contracts/components/workspace-work-queue"
 import { useContracts } from "@/features/contracts/hooks/use-contracts"
 import type { Contract } from "@/features/contracts/types/contract"
 import { useOrganizationPermissions } from "@/features/organization"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { TwoColumn } from "@/shared/layout"
-import { ActionRow } from "@/shared/ui/action-row"
 import { Button } from "@/shared/ui/button"
-import { EmptyState } from "@/shared/ui/empty-state"
-import { ErrorState } from "@/shared/ui/error-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { NextStep } from "@/shared/ui/next-step"
 import { PageHeader } from "@/shared/ui/page-header"
-import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
-
-type WorkspaceFilter = "all" | "urgent" | "active"
 
 const STATUS_PRIORITY: Record<string, number> = {
   OFFERED: 0,
@@ -60,8 +57,8 @@ export function WorkspacePage() {
             : "/account"
     return <Navigate to={target} replace />
   }
-  const items = contractsQuery.data?.content ?? []
 
+  const items = contractsQuery.data?.content ?? []
   const urgentItems = items.filter(
     (c) => c.status === "OFFERED" || c.status === "NEGOTIATING"
   )
@@ -71,9 +68,13 @@ export function WorkspacePage() {
 
   const openItems = sortByUrgency(
     items.filter((c) =>
-      ["OFFERED", "NEGOTIATING", "SIGNED", "ACTIVATION_FAILED", "ACTIVE"].includes(
-        c.status
-      )
+      [
+        "OFFERED",
+        "NEGOTIATING",
+        "SIGNED",
+        "ACTIVATION_FAILED",
+        "ACTIVE",
+      ].includes(c.status)
     )
   )
 
@@ -140,7 +141,11 @@ export function WorkspacePage() {
           label="Cần xem & ký"
           value={String(urgentItems.length)}
           tone={urgentItems.length > 0 ? "warn" : "ok"}
-          note={urgentItems.length > 0 ? "Ưu tiên xử lý trước" : "Không có hợp đồng chờ ký"}
+          note={
+            urgentItems.length > 0
+              ? "Ưu tiên xử lý trước"
+              : "Không có hợp đồng chờ ký"
+          }
         />
         <StatTile
           label="Chờ khoá cọc"
@@ -208,10 +213,14 @@ export function WorkspacePage() {
                     className="flex min-h-11 items-center justify-between gap-3 py-2 text-meta font-medium text-text-primary transition-colors hover:text-primary"
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className="ms text-lg text-primary">{link.icon}</span>
+                      <span className="ms text-lg text-primary">
+                        {link.icon}
+                      </span>
                       <span>{link.label}</span>
                     </span>
-                    <span className="ms text-base text-text-muted">chevron_right</span>
+                    <span className="ms text-base text-text-muted">
+                      chevron_right
+                    </span>
                   </Link>
                 ))}
               </div>
@@ -219,124 +228,20 @@ export function WorkspacePage() {
           </>
         }
       >
-        <section className="overflow-hidden rounded-lg border border-border bg-surface">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft px-5 py-4">
-            <div className="space-y-0.5">
-              <h2 className="text-h2 font-bold text-text-primary">
-                Danh sách công việc
-              </h2>
-              <p className="text-caption text-text-secondary">
-                Hợp đồng chờ ký được đưa lên đầu để bạn xử lý trước.
-              </p>
-            </div>
-            <SegmentedControl
-              aria-label="Lọc danh sách công việc"
-              value={filter}
-              onChange={(next) => setFilter(next as WorkspaceFilter)}
-              options={[
-                { key: "all", label: `Tất cả (${openItems.length})` },
-                {
-                  key: "urgent",
-                  label: `Cần ký (${urgentItems.length + signedWaiting.length})`,
-                },
-                { key: "active", label: `Đang chạy (${activeItems.length})` },
-              ]}
-            />
-          </div>
-
-          {contractsQuery.isPending ? (
-            <div
-              className="space-y-3 p-5"
-              role="status"
-              aria-label="Đang tải việc cần làm"
-            >
-              <Skeleton className="h-20" />
-              <Skeleton className="h-20" />
-            </div>
-          ) : contractsQuery.isError ? (
-            <div className="p-5">
-              <ErrorState
-                error={contractsQuery.error}
-                title="Chưa tải được danh sách việc cần làm"
-                onRetry={() => void contractsQuery.refetch()}
-              />
-            </div>
-          ) : visibleItems.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                icon="task_alt"
-                title="Không có hợp đồng nào trong mục này."
-                description="Khi có hợp đồng chờ ký, khoá cọc hoặc giao hàng, công việc sẽ hiện ở đây."
-                actionLabel={isSeller ? "Xem hợp đồng" : "Tìm nguồn hàng"}
-                onAction={() => navigate(isSeller ? "/contracts" : "/listings")}
-              />
-            </div>
-          ) : (
-            <div className="divide-y divide-border-soft">
-              {visibleItems.map((item) => {
-                const partner =
-                  (activeRole === "BUYER" ? item.sellerName : item.buyerName) ??
-                  "Đối tác"
-                const needsSign =
-                  item.status === "OFFERED" || item.status === "NEGOTIATING"
-                const milestoneCount = item.milestones.length
-                const metaParts = [
-                  item.productName,
-                  milestoneCount > 0 ? `${milestoneCount} đợt giao` : null,
-                ].filter(Boolean)
-
-                return (
-                  <ActionRow
-                    key={item.id}
-                    lead={
-                      <span className="ms text-xl">
-                        {needsSign ? "draw" : "description"}
-                      </span>
-                    }
-                    title={`HĐ ${item.id.slice(0, 8)} · ${partner}`}
-                    meta={metaParts.length > 0 ? metaParts.join(" · ") : undefined}
-                    badge={
-                      needsSign
-                        ? "Chờ xem & ký"
-                        : item.status === "SIGNED"
-                          ? "Đã ký · Chờ khoá cọc"
-                          : item.status === "ACTIVATION_FAILED"
-                            ? "Lỗi khoá cọc"
-                            : "Đang thực hiện"
-                    }
-                    tone={
-                      needsSign
-                        ? "warning"
-                        : item.status === "SIGNED"
-                          ? "locked"
-                          : item.status === "ACTIVATION_FAILED"
-                            ? "danger"
-                            : "success"
-                    }
-                    cta={needsSign ? "Xem & ký" : "Mở hợp đồng"}
-                    ctaVariant={needsSign ? "default" : "outline"}
-                    to={
-                      needsSign
-                        ? `/contracts/${encodeURIComponent(item.id)}?tab=sign`
-                        : `/contracts/${encodeURIComponent(item.id)}`
-                    }
-                  />
-                )
-              })}
-            </div>
-          )}
-
-          {openItems.length > 0 ? (
-            <div className="border-t border-border-soft bg-surface-subtle px-5 py-3 text-right">
-              <Link
-                to="/contracts"
-                className="text-meta font-semibold text-primary hover:underline"
-              >
-                Xem toàn bộ danh sách hợp đồng →
-              </Link>
-            </div>
-          ) : null}
-        </section>
+        <WorkspaceWorkQueue
+          activeRole={activeRole}
+          isSeller={isSeller}
+          filter={filter}
+          onFilterChange={setFilter}
+          openCount={openItems.length}
+          urgentCount={urgentItems.length + signedWaiting.length}
+          activeCount={activeItems.length}
+          visibleItems={visibleItems}
+          isPending={contractsQuery.isPending}
+          isError={contractsQuery.isError}
+          error={contractsQuery.error}
+          onRetry={() => void contractsQuery.refetch()}
+        />
       </TwoColumn>
     </AppPageShell>
   )

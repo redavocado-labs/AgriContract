@@ -44,5 +44,6 @@ export {
   rfqStatusMeta,
   VIETNAM_COFFEE_PROVINCES,
 } from "./lib/presentation"
+export { RfqDetailAside } from "./components/rfq-detail-aside"
 export { RfqForm } from "./components/rfq-form"
 export { RfqMatchList } from "./components/rfq-match-list"

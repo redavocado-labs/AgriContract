@@ -4,10 +4,10 @@ import { useNavigate, useParams } from "react-router-dom"
 import {
   COFFEE_TYPE_LABEL,
   formatKg,
-  formatPercent,
   getRfqAvailableActions,
   provinceLabel,
   rfqCloseReasonLabel,
+  RfqDetailAside,
   RfqForm,
   RfqMatchList,
   rfqStatusMeta,
@@ -28,8 +28,6 @@ import { Button } from "@/shared/ui/button"
 import { DropdownMenu, type DropdownMenuItem } from "@/shared/ui/dropdown-menu"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
-import { KeyValueList } from "@/shared/ui/key-value-list"
-import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
@@ -232,74 +230,7 @@ export function RfqDetailPage() {
       ) : null}
 
       <TwoColumn
-        aside={
-          <>
-            <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
-              <h2 className="text-h2 font-bold text-text-primary">
-                Thông số yêu cầu
-              </h2>
-              <KeyValueList
-                items={[
-                  {
-                    label: "Giá trần mục tiêu",
-                    value: (
-                      <MoneyDisplay
-                        amount={Number(rfq.priceCeiling)}
-                        sign="neutral"
-                      />
-                    ),
-                    tone: "primary",
-                  },
-                  {
-                    label: "Độ ẩm tối đa",
-                    value: formatPercent(rfq.maxMoisturePercent),
-                  },
-                  {
-                    label: "Tạp chất tối đa",
-                    value: formatPercent(rfq.maxForeignMatterPercent),
-                  },
-                  {
-                    label: "Đen vỡ tối đa",
-                    value: formatPercent(rfq.maxBlackBrokenBeansPercent),
-                  },
-                  { label: "Tỉnh ưu tiên", value: provincesText },
-                  {
-                    label: "Cần hàng trước",
-                    value: vietnamTime(rfq.needByDate),
-                  },
-                  ...(rfq.expiresAt
-                    ? [
-                        {
-                          label: "Hạn yêu cầu",
-                          value: vietnamTime(rfq.expiresAt.slice(0, 10)),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            </section>
-
-            <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
-              <h2 className="text-h2 font-bold text-text-primary">
-                Tiến độ đặt hàng
-              </h2>
-              <KeyValueList
-                items={[
-                  { label: "Khối lượng cần", value: formatKg(rfq.quantityKg) },
-                  {
-                    label: "Đang gửi đề nghị",
-                    value: formatKg(rfq.offeredQuantityKg),
-                  },
-                  {
-                    label: "Đã ký hợp đồng",
-                    value: formatKg(rfq.signedQuantityKg),
-                    tone: "ok",
-                  },
-                ]}
-              />
-            </section>
-          </>
-        }
+        aside={<RfqDetailAside rfq={rfq} provincesText={provincesText} />}
       >
         {editing && actions.canEdit ? (
           <RfqForm
