@@ -1,9 +1,22 @@
 import { useState } from "react"
-import { Controller, useFieldArray, useForm } from "react-hook-form"
+import { useFieldArray, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
-import { ContractFailure } from "./contract-state"
+import {
+  canReserveListing,
+  getListing,
+  type Listing,
+} from "@/features/listings"
+import { applyServerFieldErrors, parseApiError } from "@/shared/api/errors"
+import { useRecoverableWrite } from "@/shared/api/operation-recovery"
+import { useAuthStore } from "@/shared/auth/auth-store"
+import { Banner } from "@/shared/ui/banner"
+import { Button } from "@/shared/ui/button"
+import { EmptyState } from "@/shared/ui/empty-state"
+import { KeyValueList } from "@/shared/ui/key-value-list"
+import { MoneyDisplay } from "@/shared/ui/money-display"
+import { Skeleton } from "@/shared/ui/skeleton"
 import { capabilities } from "../api/capabilities"
 import { createContract, listContracts } from "../api/contracts"
 import {
@@ -16,105 +29,13 @@ import {
   type OfferValues,
 } from "../schemas/offer"
 import { contractError } from "../types/presentation"
-import {
-  canReserveListing,
-  getListing,
-  searchListings,
-  type Listing,
-} from "@/features/listings"
-import { applyServerFieldErrors, parseApiError } from "@/shared/api/errors"
-import { useRecoverableWrite } from "@/shared/api/operation-recovery"
-import { useAuthStore } from "@/shared/auth/auth-store"
-import { Banner } from "@/shared/ui/banner"
-import { Button } from "@/shared/ui/button"
-import { DatePicker } from "@/shared/ui/date-picker"
-import { EmptyState } from "@/shared/ui/empty-state"
-import { KeyValueList } from "@/shared/ui/key-value-list"
-import { MoneyDisplay } from "@/shared/ui/money-display"
-import { Pagination } from "@/shared/ui/pagination"
-import { RecordCard } from "@/shared/ui/record-card"
-import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
-import { StickyFormSummary } from "@/shared/ui/sticky-form-summary"
-import { TextInput } from "@/shared/ui/text-input"
+import { ContractFailure } from "./contract-state"
+import { CreateContractFinancialSection } from "./create-contract-financial-section"
+import { CreateContractPricingSchedule } from "./create-contract-pricing-schedule"
+import { CreateContractSummarySidebar } from "./create-contract-summary-sidebar"
+import { formatOfferKg } from "./listing-picker"
 
-const kg = (value: number | null | undefined) =>
-  value == null ? "Chưa có thông tin" : `${value.toLocaleString("vi-VN")} kg`
-
-export function ListingPicker({ onPick }: { onPick: (id: string) => void }) {
-  const [page, setPage] = useState(0)
-  const viewerId = useAuthStore((state) => state.userId)
-  const query = useQuery({
-    queryKey: ["listings", viewerId, page],
-    queryFn: ({ signal }) => searchListings(page, signal),
-    enabled: !!viewerId,
-    retry: false,
-  })
-  if (query.isPending)
-    return (
-      <div
-        role="status"
-        aria-label="Đang tải nguồn hàng"
-        className="grid gap-3 md:grid-cols-2"
-      >
-        <Skeleton className="h-32" />
-        <Skeleton className="h-32" />
-      </div>
-    )
-  if (query.isError)
-    return (
-      <EmptyState
-        variant="error"
-        title="Chưa tải được nguồn hàng"
-        description={contractError(query.error)}
-        actionLabel="Thử lại"
-        onAction={() => void query.refetch()}
-      />
-    )
-  const listings = query.data.content.filter(
-    (item) => item.sellerId !== viewerId && canReserveListing(item)
-  )
-  return (
-    <section className="space-y-4">
-      <p className="text-sm text-text-secondary">
-        Chọn một nguồn hàng cà phê đang mở bán. Số lượng khả dụng và đơn giá lấy
-        từ máy chủ tại thời điểm chọn.
-      </p>
-      {listings.length === 0 ? (
-        <EmptyState
-          title="Chưa có nguồn hàng đang mở bán"
-          description="Khi bên bán đăng nguồn hàng cà phê đã được duyệt, nguồn hàng sẽ hiện ở đây."
-        />
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {listings.map((item) => (
-            <RecordCard
-              key={item.listingId}
-              code={item.productName ?? "Cà phê"}
-              subtitle={item.regionText ?? item.warehouseLocation ?? undefined}
-              highlight={
-                <MoneyDisplay amount={item.askingUnitPrice} unit="₫/kg" />
-              }
-              rows={[
-                { label: "Khả dụng", value: kg(item.quantityAvailable) },
-                { label: "Đặt tối thiểu", value: kg(item.minOrderQuantity) },
-              ]}
-              chevron
-              onClick={() => onPick(item.listingId)}
-            />
-          ))}
-        </div>
-      )}
-      {query.data.totalPages > 1 && (
-        <Pagination
-          page={page + 1}
-          totalPages={query.data.totalPages}
-          onPageChange={(p) => setPage(p - 1)}
-        />
-      )}
-    </section>
-  )
-}
+export { ListingPicker } from "./listing-picker"
 
 export function OfferForm({
   listingId,
@@ -218,7 +139,8 @@ function OfferEditor({
           // The list can be reviewed, but its rows cannot be attributed to this command.
           await cache.fetchQuery({
             queryKey: ["contracts", userId, "BUYER", "", 0],
-            queryFn: ({ signal }) => listContracts(userId, "BUYER", "", 0, signal),
+            queryFn: ({ signal }) =>
+              listContracts(userId, "BUYER", "", 0, signal),
             retry: false,
             staleTime: 0,
           })
@@ -244,7 +166,9 @@ function OfferEditor({
     }
     if (useAuthStore.getState().userId !== userId) return
     cache.setQueryData(["contract", userId, contract.id], contract)
-    void cache.invalidateQueries({ queryKey: ["contracts", userId] }).catch(() => {})
+    void cache
+      .invalidateQueries({ queryKey: ["contracts", userId] })
+      .catch(() => {})
     navigate(`/contracts/${encodeURIComponent(contract.id)}`)
   })
   return (
@@ -271,8 +195,11 @@ function OfferEditor({
                   <MoneyDisplay amount={listing.askingUnitPrice} unit="₫/kg" />
                 ),
               },
-              { label: "Khả dụng", value: kg(listing.quantityAvailable) },
-              { label: "Đặt tối thiểu", value: kg(listing.minOrderQuantity) },
+              { label: "Khả dụng", value: formatOfferKg(listing.quantityAvailable) },
+              {
+                label: "Đặt tối thiểu",
+                value: formatOfferKg(listing.minOrderQuantity),
+              },
               {
                 label: "Vùng trồng",
                 value: listing.regionText ?? "Chưa có thông tin",
@@ -295,268 +222,28 @@ function OfferEditor({
           {operation.pending && !operation.busy && (
             <Banner variant="warning" role="status">
               Chưa xác nhận được kết quả của đề nghị trước.{" "}
-              <Link to="/contracts" className="underline">Xem danh sách hợp đồng</Link>
-              {" "}để kiểm tra trước khi gửi lại.
+              <Link to="/contracts" className="underline">
+                Xem danh sách hợp đồng
+              </Link>{" "}
+              để kiểm tra trước khi gửi lại.
             </Banner>
           )}
         </section>
 
         <fieldset disabled={!allowed || busy} className="space-y-5">
-          <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-            <h2 className="text-lg">Giá</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <TextInput
-                id="offer-price"
-                label="Đơn giá thoả thuận"
-                unit="₫/kg"
-                inputMode="decimal"
-                required
-                {...register("agreedPrice")}
-                error={errors.agreedPrice?.message}
-              />
-              <TextInput
-                id="offer-min"
-                label="Giá sàn điều chỉnh"
-                unit="₫/kg"
-                inputMode="decimal"
-                {...register("minimumUnitPrice")}
-                error={errors.minimumUnitPrice?.message}
-              />
-              <TextInput
-                id="offer-max"
-                label="Giá trần điều chỉnh"
-                unit="₫/kg"
-                inputMode="decimal"
-                {...register("maximumUnitPrice")}
-                error={errors.maximumUnitPrice?.message}
-              />
-            </div>
-            <p className="text-xs text-text-secondary">
-              Giá từng đợt chỉ được điều chỉnh trong biên độ này, khi cả hai bên
-              cùng đồng ý và trước khi khoá tiền đợt.
-            </p>
-          </section>
-
-          <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-            <h2 className="text-lg">Lịch giao hàng</h2>
-            {milestones.fields.map((field, index) => (
-              <div
-                key={field.id}
-                className="grid gap-3 rounded-sm border border-border p-3 sm:grid-cols-[auto_1fr_1fr_120px_auto] sm:items-start"
-              >
-                <span className="flex items-center text-sm font-medium sm:mt-7 sm:h-11">
-                  Đợt {index + 1}
-                </span>
-                <TextInput
-                  id={`m-${index}-qty`}
-                  label="Khối lượng"
-                  unit="kg"
-                  inputMode="decimal"
-                  {...register(`milestones.${index}.committedQuantity`)}
-                  error={errors.milestones?.[index]?.committedQuantity?.message}
-                />
-                <DatePicker
-                  id={`m-${index}-date`}
-                  label="Ngày giao dự kiến"
-                  {...register(`milestones.${index}.expectedDeliveryDate`)}
-                  error={
-                    errors.milestones?.[index]?.expectedDeliveryDate?.message
-                  }
-                />
-                <TextInput
-                  id={`m-${index}-grace`}
-                  label="Ân hạn"
-                  unit="ngày"
-                  inputMode="numeric"
-                  {...register(`milestones.${index}.graceDays`)}
-                  error={errors.milestones?.[index]?.graceDays?.message}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="sm:mt-7"
-                  disabled={milestones.fields.length === 1}
-                  onClick={() => milestones.remove(index)}
-                >
-                  Xoá
-                </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                milestones.append({
-                  committedQuantity: "",
-                  expectedDeliveryDate: "",
-                  graceDays: 2,
-                })
-              }
-            >
-              + Thêm đợt giao
-            </Button>
-          </section>
-
-          <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-            <h2 className="text-lg">Chất lượng cam kết</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Controller
-                name="coffeeType"
-                control={control}
-                render={({ field }) => (
-                  <SelectDropdown
-                    id="offer-type"
-                    label="Loại cà phê"
-                    value={field.value}
-                    onChange={(v) => v && field.onChange(v)}
-                    options={[
-                      { value: "ROBUSTA", label: "Robusta" },
-                      { value: "ARABICA", label: "Arabica" },
-                    ]}
-                  />
-                )}
-              />
-              <TextInput
-                id="offer-moisture"
-                label="Độ ẩm tối đa"
-                unit="%"
-                inputMode="decimal"
-                {...register("moisturePercent")}
-                error={errors.moisturePercent?.message}
-              />
-              <TextInput
-                id="offer-foreign"
-                label="Tạp chất tối đa"
-                unit="%"
-                inputMode="decimal"
-                {...register("foreignMatterPercent")}
-                error={errors.foreignMatterPercent?.message}
-              />
-              <TextInput
-                id="offer-broken"
-                label="Hạt đen vỡ tối đa"
-                unit="%"
-                inputMode="decimal"
-                {...register("blackBrokenBeansPercent")}
-                error={errors.blackBrokenBeansPercent?.message}
-              />
-            </div>
-          </section>
-
-          <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-            <h2 className="text-lg">Ký quỹ, dung sai và chế tài</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <TextInput
-                id="offer-buyer-dep"
-                label="Cọc bên mua"
-                unit="%"
-                inputMode="decimal"
-                {...register("buyerDepositRate")}
-                error={errors.buyerDepositRate?.message}
-                hint="3–10%"
-              />
-              <TextInput
-                id="offer-seller-dep"
-                label="Cọc bên bán"
-                unit="%"
-                inputMode="decimal"
-                {...register("sellerDepositRate")}
-                error={errors.sellerDepositRate?.message}
-              />
-              <TextInput
-                id="offer-tolerance"
-                label="Dung sai hao hụt"
-                unit="%"
-                inputMode="decimal"
-                {...register("toleranceRate")}
-                error={errors.toleranceRate?.message}
-                hint="0–10%"
-              />
-              <TextInput
-                id="offer-shortfall"
-                label="Ngưỡng phạt giao thiếu"
-                unit="%"
-                inputMode="decimal"
-                {...register("shortfallPenaltyThreshold")}
-                error={errors.shortfallPenaltyThreshold?.message}
-                hint="3–15 %"
-              />
-              <TextInput
-                id="offer-buyer-pen"
-                label="Phạt bên mua"
-                unit="%"
-                inputMode="decimal"
-                {...register("buyerPenaltyRate")}
-                error={errors.buyerPenaltyRate?.message}
-                hint="Tối đa 8 %"
-              />
-              <TextInput
-                id="offer-seller-pen"
-                label="Phạt bên bán"
-                unit="%"
-                inputMode="decimal"
-                {...register("sellerPenaltyRate")}
-                error={errors.sellerPenaltyRate?.message}
-                hint="Tối đa 8 %"
-              />
-              <TextInput
-                id="offer-confirm"
-                label="Hạn xác nhận nhận hàng"
-                unit="ngày LV"
-                inputMode="numeric"
-                {...register("buyerConfirmWindowDays")}
-                error={errors.buyerConfirmWindowDays?.message}
-                hint="2–10 ngày làm việc"
-              />
-              <TextInput
-                id="offer-lead"
-                label="Khoá tiền đợt trước hạn giao"
-                unit="ngày LV"
-                inputMode="numeric"
-                {...register("fundingLeadBusinessDays")}
-                error={errors.fundingLeadBusinessDays?.message}
-                hint="3–60 ngày làm việc"
-              />
-              {capabilities.offerValidity.enabled ? (
-                <TextInput
-                  id="offer-validity"
-                  label="Hiệu lực đề nghị"
-                  unit="ngày LV"
-                  inputMode="numeric"
-                  {...register("offerValidityBusinessDays")}
-                  error={errors.offerValidityBusinessDays?.message}
-                  hint="1–5 ngày làm việc (tự huỷ nếu quá hạn)"
-                />
-              ) : null}
-              <Controller
-                name="inspectionRequirement"
-                control={control}
-                render={({ field }) => (
-                  <SelectDropdown
-                    id="offer-inspection"
-                    label="Giám định"
-                    value={field.value}
-                    onChange={(v) => v && field.onChange(v)}
-                    options={[
-                      {
-                        value: "NONE_UNLESS_DISPUTED",
-                        label: "Chỉ khi có tranh chấp",
-                      },
-                      {
-                        value: "MANDATORY_BEFORE_SETTLEMENT",
-                        label: "Bắt buộc trước tất toán",
-                      },
-                    ]}
-                  />
-                )}
-              />
-            </div>
-            <p className="text-xs text-text-secondary">
-              Phân bổ giao nhận, chính sách sai lệch chất lượng và luật áp dụng
-              theo mẫu VN_COFFEE_B2B; xem đầy đủ trong chi tiết hợp đồng trước
-              khi ký.
-            </p>
-          </section>
+          <CreateContractPricingSchedule
+            register={register}
+            control={control}
+            errors={errors}
+            milestones={milestones.fields}
+            appendMilestone={milestones.append}
+            removeMilestone={milestones.remove}
+          />
+          <CreateContractFinancialSection
+            register={register}
+            control={control}
+            errors={errors}
+          />
         </fieldset>
         {error && (
           <Banner role="alert" variant="danger">
@@ -564,37 +251,12 @@ function OfferEditor({
           </Banner>
         )}
       </div>
-      <StickyFormSummary
-        title="Tóm tắt đề nghị"
-        items={[
-          { label: "Số đợt giao", value: milestones.fields.length },
-          { label: "Tổng khối lượng", value: kg(total || null) },
-          {
-            label: "Khả dụng",
-            value: kg(listing.quantityAvailable),
-          },
-        ]}
-        footer={
-          <div className="space-y-3">
-            <p className="text-xs text-text-secondary">
-              Tổng giá trị và tiền cọc do máy chủ tính khi tạo đề nghị. Gửi đề
-              nghị sẽ giữ số lượng trên nguồn hàng cho tới khi ký hoặc rút.
-            </p>
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={!allowed || busy}
-            >
-              {busy ? "Đang gửi…" : "Gửi đề nghị"}
-            </Button>
-            <Link
-              to="/contracts"
-              className="block text-center text-sm text-primary"
-            >
-              Huỷ
-            </Link>
-          </div>
-        }
+      <CreateContractSummarySidebar
+        milestoneCount={milestones.fields.length}
+        totalQuantity={total}
+        quantityAvailable={listing.quantityAvailable}
+        allowed={allowed}
+        busy={busy}
       />
     </form>
   )
