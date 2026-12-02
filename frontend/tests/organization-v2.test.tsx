@@ -20,6 +20,11 @@ vi.mock("@/routes/layouts/app-page-shell", () => ({
   AppPageShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 
+vi.hoisted(() => {
+  vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")
+  vi.stubEnv("VITE_MOCK_API", "")
+})
+
 vi.mock("@/shared/auth/keycloak", () => ({
   keycloak: { authenticated: true },
   login: vi.fn(),

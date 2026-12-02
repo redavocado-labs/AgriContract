@@ -15,6 +15,11 @@ import { eudrHandlers, resetEudrMockStore } from "@/mocks/handlers/eudr"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { ToastProvider } from "@/shared/ui/toast"
 
+vi.hoisted(() => {
+  vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")
+  vi.stubEnv("VITE_MOCK_API", "")
+})
+
 vi.mock("@/shared/auth/keycloak", () => ({
   keycloak: { authenticated: true },
   login: vi.fn(),
