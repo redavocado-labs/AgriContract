@@ -50,11 +50,15 @@ export async function listMyNotifications(
 }
 
 export async function markMyNotificationsRead(
-  notificationIds?: string[]
+  notificationIds?: string[],
+  idempotencyKey = newIdempotencyKey()
 ): Promise<void> {
   await apiClient.post(
     "/api/v1/notifications/mine/read",
-    notificationIds && notificationIds.length > 0 ? { notificationIds } : {}
+    notificationIds && notificationIds.length > 0 ? { notificationIds } : {},
+    {
+      headers: { "Idempotency-Key": idempotencyKey },
+    }
   )
 }
 

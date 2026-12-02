@@ -1,6 +1,6 @@
 import axios from "axios"
 import { z } from "zod"
-import { apiClient } from "@/shared/api/client"
+import { apiClient, newIdempotencyKey } from "@/shared/api/client"
 import { isErrorEnvelope, parseApiError } from "@/shared/api/errors"
 import type { AppRole } from "@/shared/auth/auth-store"
 
@@ -116,11 +116,13 @@ export interface RegistrationResult {
 export async function registerOrganization(
   values: OrganizationFormValues,
   userId: string,
-  roles: readonly AppRole[]
+  roles: readonly AppRole[],
+  idempotencyKey = newIdempotencyKey()
 ): Promise<RegistrationResult> {
   const { data } = await apiClient.post(
     "/api/v1/users/register",
-    registrationRequest(values, roles)
+    registrationRequest(values, roles),
+    { headers: { "Idempotency-Key": idempotencyKey } }
   )
   const extra = z
     .object({
@@ -136,16 +138,25 @@ export async function registerOrganization(
 }
 
 export async function requestEmailVerification() {
-  const { data } = await apiClient.post("/api/v1/users/me/email-verification")
+  const { data } = await apiClient.post(
+    "/api/v1/users/me/email-verification",
+    undefined,
+    { headers: { "Idempotency-Key": newIdempotencyKey() } }
+  )
   return z.object({ expiresAt: z.string() }).parse(data)
 }
 
-export async function confirmEmailVerification(code: string, userId: string) {
+export async function confirmEmailVerification(
+  code: string,
+  userId: string,
+  idempotencyKey = newIdempotencyKey()
+) {
   if (!/^\d{6}$/.test(code))
     throw new Error("Nhập đủ 6 chữ số của mã xác minh.")
   const { data } = await apiClient.post(
     "/api/v1/users/me/email-verification/confirm",
-    { code }
+    { code },
+    { headers: { "Idempotency-Key": idempotencyKey } }
   )
   return parseProfile(data, userId)
 }

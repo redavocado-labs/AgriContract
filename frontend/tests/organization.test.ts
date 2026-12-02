@@ -1,7 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { AxiosError, AxiosHeaders } from "axios"
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
-vi.mock("@/shared/api/client", () => ({ apiClient: http }))
+vi.mock("@/shared/api/client", () => ({
+  apiClient: http,
+  newIdempotencyKey: () => "test-idem-key",
+}))
 import {
   getOrganizationProfile,
   isMissingProfile,
@@ -95,12 +98,16 @@ describe("organization profile API", () => {
       },
     })
     const result = await registerOrganization(values, userId, ["BUYER"])
-    expect(http.post).toHaveBeenCalledWith("/api/v1/users/register", {
-      organizationName: "Doanh nghiệp kiểm thử",
-      email: "lien-he@example.test",
-      phone: null,
-      address: "Địa chỉ thử",
-    })
+    expect(http.post).toHaveBeenCalledWith(
+      "/api/v1/users/register",
+      {
+        organizationName: "Doanh nghiệp kiểm thử",
+        email: "lien-he@example.test",
+        phone: null,
+        address: "Địa chỉ thử",
+      },
+      { headers: { "Idempotency-Key": "test-idem-key" } }
+    )
     expect(result.profile.verificationStatus).toBe("PENDING")
     expect(result.profile.emailVerified).toBe(false)
     expect(result.verificationEmailSent).toBe(true)
@@ -111,7 +118,8 @@ describe("organization profile API", () => {
     const [, body, config] = http.post.mock.calls[0]
     expect(body.email).toBe("lien-he@example.test")
     // the email travels in RegisterUserRequest only; user-service no longer reads a header (#314)
-    expect(config).toBeUndefined()
+    expect(config?.headers?.["X-User-Email"]).toBeUndefined()
+    expect(config?.headers?.["Idempotency-Key"]).toBe("test-idem-key")
   })
   it("treats a retry for an existing profile as success, without claiming a new code was sent", async () => {
     // registerUser is idempotent: an existing profile comes back as stored, without the verification fields
