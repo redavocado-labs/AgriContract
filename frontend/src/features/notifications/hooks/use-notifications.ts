@@ -45,6 +45,9 @@ export function useUnreadNotificationCount() {
     },
     enabled: authenticated,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     retry: false,
   })
 }
