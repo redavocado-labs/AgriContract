@@ -150,7 +150,7 @@ function BreachDetail({
       />
       {breach.breachReasonCode === "SHORTFALL" && breach.requestedBy === "SYSTEM" && (
         <Banner variant="info">
-          Hệ thống tự mở hồ sơ do giao thiếu vượt 5% so với cam kết. Tiền theo số thực giao đã tất toán; nếu Trọng tài viên kết luận bên bán có lỗi, mức phạt chỉ tính trên giá trị phần thiếu.
+          Hệ thống tự mở hồ sơ do giao thiếu vượt 5 % so với cam kết. Tiền theo số thực giao đã tất toán; nếu Trọng tài viên kết luận bên bán có lỗi, mức phạt chỉ tính trên giá trị phần thiếu.
         </Banner>
       )}
       {(breach.breachReasonCode === "LATE_DELIVERY" ||

@@ -5,6 +5,7 @@ import { listingStatusLabel } from "@/features/listings/presentation"
 import { ProductImagesDialog } from "@/features/seller-catalog/components/product-images-dialog"
 import { useSellerListings } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
+import { formatQuantityKg } from "@/shared/lib/decimal-display"
 import { ActionRow } from "@/shared/ui/action-row"
 import { BottomSheet } from "@/shared/ui/bottom-sheet"
 import { Button } from "@/shared/ui/button"
@@ -152,7 +153,7 @@ export function SellerListingsPage() {
                   </span>
                   <span>·</span>
                   <span className="whitespace-nowrap">
-                    {`Còn ${new Intl.NumberFormat("vi-VN").format(item.quantityAvailable ?? 0)} kg`}
+                    {`Còn ${formatQuantityKg(item.quantityAvailable)}`}
                   </span>
                 </span>
               }

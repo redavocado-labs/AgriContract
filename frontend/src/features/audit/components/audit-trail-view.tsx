@@ -88,7 +88,9 @@ export function AuditChainSummary({
             <span className="text-text-secondary">Đang kiểm tra…</span>
           ) : verification?.status === "INTACT" ? (
             <span className="inline-flex flex-wrap items-center gap-1.5 font-medium text-success">
-              <span aria-hidden="true">✔</span>
+              <span className="ms text-base" aria-hidden="true">
+                check_circle
+              </span>
               <span>Nguyên vẹn</span>
               <span className="font-normal text-xs text-text-secondary">
                 (kiểm lúc {vietnamTime(verification.checkedAt)})
@@ -96,7 +98,9 @@ export function AuditChainSummary({
             </span>
           ) : verification?.status === "BROKEN" ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-danger">
-              <span aria-hidden="true">✖</span>
+              <span className="ms text-base" aria-hidden="true">
+                cancel
+              </span>
               <span>Chuỗi bị hỏng</span>
             </span>
           ) : verifyError ? (

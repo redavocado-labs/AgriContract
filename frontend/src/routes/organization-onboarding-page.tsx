@@ -28,7 +28,7 @@ export function OrganizationOnboardingPage() {
   return (
     <PublicShell header={<PublicHeader />}>
       <title>Hoàn tất hồ sơ doanh nghiệp — AgriContract</title>
-      <div className="mx-auto w-full max-w-2xl space-y-6">
+      <div className="mx-auto w-full max-w-(--container-form) space-y-6">
         <PageHeader
           title="Hoàn tất hồ sơ doanh nghiệp"
           subtitle="Bổ sung thông tin tổ chức để gửi hồ sơ xác minh."

@@ -16,3 +16,20 @@ export function vietnamTime(value?: string) {
     }).format(new Date(value)) + " (giờ Việt Nam)"
   )
 }
+
+export function vietnamDate(value?: string) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "Chưa có thông tin"
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(value))
+}
+
+export function vietnamDateTimeShort(value?: string) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "Chưa có thông tin"
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(value))
+}
