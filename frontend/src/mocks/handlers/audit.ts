@@ -10,7 +10,7 @@ import {
   CONTRACT_ID,
   FINISHED_CONTRACT_ID,
   SELLER_ID,
-} from "./bf04-fixtures"
+} from "../fixtures/bf04"
 
 const h = (digit: string, tag = "") => {
   const clean = tag.replace(/[^a-f0-9]/g, "")
