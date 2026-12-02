@@ -19,6 +19,7 @@ function getInitials(name: string) {
 function Avatar({ src, name, size = 36, className, ...props }: AvatarProps) {
   return (
     <span
+      aria-hidden={props["aria-label"] ? undefined : true}
       className={cn(
         "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-muted font-medium text-text-secondary",
         className

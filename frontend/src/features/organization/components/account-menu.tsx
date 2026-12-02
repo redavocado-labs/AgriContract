@@ -72,7 +72,11 @@ export function AccountMenu() {
   return (
     <div className="flex items-center gap-2">
       <DropdownMenu
-        triggerLabel={`Menu tài khoản ${displayName}`}
+        triggerLabel={
+          unreadCount > 0
+            ? `Menu tài khoản ${displayName} (${unreadCount} thông báo chưa đọc)`
+            : `Menu tài khoản ${displayName}`
+        }
         unreadBadge={unreadCount > 0 ? unreadCount : undefined}
         triggerText={
           <span className="inline-flex items-center gap-2">
@@ -80,6 +84,10 @@ export function AccountMenu() {
             <span className="hidden max-w-44 truncate md:inline">
               {displayName}
             </span>
+            <span className="sr-only md:hidden">{`Menu tài khoản ${displayName}`}</span>
+            {unreadCount > 0 ? (
+              <span className="sr-only">{` (${unreadCount} thông báo chưa đọc)`}</span>
+            ) : null}
           </span>
         }
         items={items}

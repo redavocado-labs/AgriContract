@@ -41,7 +41,7 @@ function DropdownMenu({
   return (
     <MenuPrimitive.Root>
       <MenuPrimitive.Trigger
-        aria-label={triggerLabel}
+        aria-label={triggerText ? undefined : triggerLabel}
         className={cn(
           "relative inline-flex items-center justify-center rounded-md border border-border bg-surface text-text-primary transition-colors hover:bg-surface-muted",
           triggerText ? "min-h-11 gap-2 px-3 text-meta font-medium" : "size-11 text-text-secondary"
@@ -61,14 +61,14 @@ function DropdownMenu({
         )}
         {unreadBadge !== undefined && unreadBadge > 0 ? (
           <span
-            aria-label={`${unreadBadge} thông báo chưa đọc`}
+            aria-hidden="true"
             className="absolute -top-2 -right-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-micro leading-none font-bold text-primary-foreground ring-2 ring-surface"
           >
             {unreadBadge > 99 ? "99+" : unreadBadge}
           </span>
         ) : hasUnreadDot ? (
           <span
-            aria-label="Có thông báo chưa đọc"
+            aria-hidden="true"
             className="absolute -top-1.5 -right-1.5 size-3.5 rounded-full bg-danger ring-2 ring-surface"
           />
         ) : null}

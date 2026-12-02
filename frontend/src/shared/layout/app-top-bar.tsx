@@ -56,11 +56,7 @@ function AppTopBar({
             {title}
           </div>
         ) : (
-          <Link
-            to="/"
-            aria-label="AgriContract"
-            className="inline-flex items-center"
-          >
+          <Link to="/" className="inline-flex items-center">
             <BrandLogo size="sm" />
           </Link>
         )}
