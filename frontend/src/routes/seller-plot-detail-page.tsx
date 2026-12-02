@@ -2,6 +2,13 @@ import { useState } from "react"
 import { useParams } from "react-router-dom"
 
 import {
+  eudrStatusMeta,
+  legalLandUseMeta,
+  PlotEudrLayersPanel,
+  sellerResponsibilityMeta,
+  usePlotEudrAssessment,
+} from "@/features/eudr"
+import {
   PlotEditPanel,
   PlotEvidencePanel,
 } from "@/features/seller-catalog/components/plot-actions-panel"
@@ -23,6 +30,10 @@ export function SellerPlotDetailPage() {
   const [editing, setEditing] = useState(false)
   const query = useMyPlots(0)
   const plot = query.data?.content.find((item) => item.registryEntryId === id)
+  const eudrQuery = usePlotEudrAssessment(
+    plot?.registryEntryId ?? "",
+    Boolean(plot)
+  )
 
   if (query.isPending) {
     return (
@@ -59,6 +70,20 @@ export function SellerPlotDetailPage() {
   const underReview = plot.geoVerificationStatus === "PENDING"
   const provinceLabel =
     PROVINCE_LABELS[plot.declaredProvince] ?? plot.declaredProvince
+  const eudrLabels = eudrQuery.data?.labels
+  const overallMeta = eudrLabels
+    ? eudrStatusMeta(eudrLabels.eudrStatus)
+    : plot.geoRiskLevel === "LOW_RISK"
+      ? { label: "Đạt sàng lọc EUDR", variant: "success" as const }
+      : plot.geoRiskLevel === "HIGH_RISK"
+        ? { label: "Chưa đạt sàng lọc EUDR", variant: "danger" as const }
+        : { label: "Đang xác minh biến động", variant: "warning" as const }
+  const landMeta = eudrLabels
+    ? legalLandUseMeta(eudrLabels.legalLandUse)
+    : { label: "Chưa đối chiếu giấy tờ", variant: "neutral" as const }
+  const respMeta = eudrLabels
+    ? sellerResponsibilityMeta(eudrLabels.sellerResponsibility)
+    : { label: "Chưa xác định", variant: "neutral" as const }
 
   return (
     <AppPageShell crumbs={[]}>
@@ -72,12 +97,7 @@ export function SellerPlotDetailPage() {
         title={plot.householdLabel}
         subtitle={`${provinceLabel} · ${plot.source === "KML_IMPORT" ? "Đa giác KML" : "Ghim GPS"}`}
         action={
-          <div className="space-y-1">
-            {underReview ? (
-              <p className="text-caption text-text-muted">
-                Đang trong quá trình xem xét — tạm khoá sửa lô.
-              </p>
-            ) : null}
+          <div className="flex flex-col gap-1 sm:items-end">
             <Button
               variant="outline"
               disabled={underReview}
@@ -85,6 +105,11 @@ export function SellerPlotDetailPage() {
             >
               <span>{editing ? "Đóng sửa lô" : "Sửa lô"}</span>
             </Button>
+            {underReview ? (
+              <p className="text-caption text-text-muted">
+                Đang xem xét — tạm khoá sửa lô.
+              </p>
+            ) : null}
           </div>
         }
       />
@@ -104,42 +129,40 @@ export function SellerPlotDetailPage() {
           <>
             <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
               <h2 className="text-h2 font-bold text-text-primary">
-                Kết luận hiện tại
+                3 kết luận độc lập
               </h2>
               <KeyValueList
+                layout="stacked"
+                variant="plain"
                 items={[
                   {
-                    label: "Sàng lọc EUDR",
+                    label: "1. Sàng lọc EUDR",
                     value: (
-                      <StatusBadge
-                        variant={
-                          plot.geoRiskLevel === "LOW_RISK"
-                            ? "success"
-                            : plot.geoRiskLevel === "HIGH_RISK"
-                              ? "danger"
-                              : "warning"
-                        }
-                      >
-                        {plot.geoRiskLevel === "LOW_RISK"
-                          ? "Đạt sàng lọc rừng"
-                          : plot.geoRiskLevel === "HIGH_RISK"
-                            ? "Chưa đạt sàng lọc EUDR"
-                            : "Đang xác minh biến động"}
+                      <StatusBadge variant={overallMeta.variant}>
+                        {overallMeta.label}
                       </StatusBadge>
                     ),
                   },
                   {
-                    label: "Trách nhiệm người bán",
-                    value: <StatusBadge variant="neutral">Chưa có vi phạm</StatusBadge>,
+                    label: "2. Pháp lý sử dụng đất",
+                    value: (
+                      <StatusBadge variant={landMeta.variant}>
+                        {landMeta.label}
+                      </StatusBadge>
+                    ),
                   },
                   {
-                    label: "Quyền sử dụng đất",
-                    value: <StatusBadge variant="neutral">Theo hồ sơ khai báo</StatusBadge>,
+                    label: "3. Trách nhiệm bên bán",
+                    value: (
+                      <StatusBadge variant={respMeta.variant}>
+                        {respMeta.label}
+                      </StatusBadge>
+                    ),
                   },
                 ]}
               />
               <p className="text-caption text-text-muted">
-                Giấy xác nhận địa phương chứng minh tính hợp pháp nhưng không tự thay đổi kết luận sàng lọc rừng EUDR.
+                Giấy tờ sử dụng đất chứng minh tính hợp pháp nhưng không tự chuyển kết luận sàng lọc EUDR sang Đạt.
               </p>
             </section>
 
@@ -154,47 +177,7 @@ export function SellerPlotDetailPage() {
           </>
         }
       >
-        <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
-          <h2 className="text-h2 font-bold text-text-primary">
-            Ba lớp kiểm tra
-          </h2>
-          <KeyValueList
-            items={[
-              {
-                label: "Lớp 1 · Mốc rừng 2020",
-                value: (
-                  <StatusBadge
-                    variant={
-                      plot.geoRiskLevel === "LOW_RISK"
-                        ? "success"
-                        : plot.geoRiskLevel === "HIGH_RISK"
-                          ? "danger"
-                          : "neutral"
-                    }
-                  >
-                    {plot.geoRiskLevel === "LOW_RISK"
-                      ? "Đạt sàng lọc rừng"
-                      : plot.geoRiskLevel === "HIGH_RISK"
-                        ? "Chưa đạt sàng lọc EUDR"
-                        : "Chưa đủ dữ liệu"}
-                  </StatusBadge>
-                ),
-              },
-              {
-                label: "Lớp 2 · Biến động che phủ",
-                value: (
-                  <StatusBadge variant={underReview ? "warning" : "neutral"}>
-                    {underReview ? "Đang xác minh biến động" : "Chưa có cảnh báo"}
-                  </StatusBadge>
-                ),
-              },
-              {
-                label: "Lớp 3 · Địa chính & ảnh thực địa",
-                value: <StatusBadge variant="neutral">Theo hồ sơ tải lên</StatusBadge>,
-              },
-            ]}
-          />
-        </section>
+        <PlotEudrLayersPanel registryEntryId={plot.registryEntryId} />
 
         {editing ? (
           <PlotEditPanel

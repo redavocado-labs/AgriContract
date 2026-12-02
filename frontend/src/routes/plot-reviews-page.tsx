@@ -3,6 +3,10 @@ import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router-dom"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import {
+  OperatorEudrConclusionForm,
+  OperatorEvidencePackagesPanel,
+} from "@/features/eudr"
+import {
   getPlotReview,
   listPlotReviews,
   type PlotReviewItem,
@@ -83,7 +87,14 @@ export function PlotReviewsPage() {
       onRetry={() => void detail.refetch()}
     />
   ) : (
-    <PlotReviewPanel key={detail.data.reviewId} review={detail.data} />
+    <div className="space-y-6">
+      <PlotReviewPanel key={detail.data.reviewId} review={detail.data} />
+      {detail.data.reasons.includes("FOREST_RISK") &&
+      (detail.data.status === "OPEN" ||
+        detail.data.status === "NEEDS_EVIDENCE") ? (
+        <OperatorEudrConclusionForm reviewId={detail.data.reviewId} />
+      ) : null}
+    </div>
   )
 
   return (
@@ -171,6 +182,8 @@ export function PlotReviewsPage() {
           )}
         </>
       )}
+
+      {!reviewId && canReview ? <OperatorEvidencePackagesPanel /> : null}
     </AppPageShell>
   )
 }
