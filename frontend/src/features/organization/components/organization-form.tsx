@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { setConsent, useConsentStatement } from "@/features/consents"
+import { applyServerFieldErrors } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -31,6 +32,7 @@ export function OrganizationForm() {
     register,
     control,
     watch,
+    setError,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<OrganizationFormValues>({
@@ -72,8 +74,18 @@ export function OrganizationForm() {
           /* Do not roll back an already created profile if consent ledger is not shipped yet. */
         }
       }
-    } catch {
-      /* Render the mutation error below; do not claim success. */
+    } catch (error) {
+      applyServerFieldErrors(
+        error,
+        setError,
+        ["role", "organizationName", "email", "phone", "address"],
+        {
+          organizationName: "Tên doanh nghiệp chưa hợp lệ.",
+          email: "Địa chỉ email liên hệ chưa hợp lệ hoặc đã được sử dụng.",
+          phone: "Số điện thoại chưa đúng định dạng.",
+          address: "Địa chỉ trụ sở chưa hợp lệ.",
+        }
+      )
     } finally {
       submitting.current = false
     }

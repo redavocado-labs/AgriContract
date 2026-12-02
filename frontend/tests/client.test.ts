@@ -90,3 +90,46 @@ describe("Gateway authentication", () => {
     expect(newIdempotencyKey()).not.toBe(first)
   })
 })
+
+describe("server field-level error mapping", () => {
+  it("parses Java VALIDATION_FAILED field pairs and maps them to Vietnamese form errors", async () => {
+    const { applyServerFieldErrors, extractServerFieldErrors } = await import(
+      "@/shared/api/errors"
+    )
+    const error = new AxiosError("bad", "ERR_BAD_REQUEST", undefined, undefined, {
+      config: {} as never,
+      status: 400,
+      statusText: "Bad Request",
+      headers: {},
+      data: {
+        timestamp: "2026-12-02T01:00:00Z",
+        status: 400,
+        error: "Bad Request",
+        code: "VALIDATION_FAILED",
+        message: "email: must be a well-formed email address, organizationName: must not be blank",
+        path: "/api/v1/users/register",
+        traceId: "trace-1",
+      },
+    })
+    expect(extractServerFieldErrors(error)).toEqual([
+      { field: "email", rawMessage: "must be a well-formed email address" },
+      { field: "organizationName", rawMessage: "must not be blank" },
+    ])
+    const setError = vi.fn()
+    const applied = applyServerFieldErrors(
+      error,
+      setError,
+      ["email", "organizationName"] as const,
+      { email: "Email không hợp lệ." }
+    )
+    expect(applied).toBe(true)
+    expect(setError).toHaveBeenCalledWith("email", {
+      type: "server",
+      message: "Email không hợp lệ.",
+    })
+    expect(setError).toHaveBeenCalledWith("organizationName", {
+      type: "server",
+      message: "Giá trị chưa hợp lệ. Vui lòng kiểm tra lại.",
+    })
+  })
+})
