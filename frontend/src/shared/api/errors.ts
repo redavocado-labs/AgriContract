@@ -125,12 +125,16 @@ export function applyServerFieldErrors<TField extends string>(
   const extracted = extractServerFieldErrors(error)
   let applied = false
   for (const item of extracted) {
-    const baseField = item.field.split(".")[0] ?? item.field
+    const segments = item.field.split(".")
+    const baseField = segments[0] ?? item.field
+    const leafField = segments[segments.length - 1] ?? item.field
     const target = allowed.has(item.field)
       ? (item.field as TField)
-      : allowed.has(baseField)
-        ? (baseField as TField)
-        : null
+      : allowed.has(leafField)
+        ? (leafField as TField)
+        : allowed.has(baseField)
+          ? (baseField as TField)
+          : null
     if (!target) continue
     setError(target, {
       type: "server",

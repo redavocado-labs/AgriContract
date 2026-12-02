@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQueryClient } from "@tanstack/react-query"
-import { parseApiError } from "@/shared/api/errors"
+import { applyServerFieldErrors, parseApiError } from "@/shared/api/errors"
 import { useRecoverableWrite } from "@/shared/api/operation-recovery"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Button } from "@/shared/ui/button"
@@ -34,6 +34,7 @@ export function NegotiationForm({ contract }: { contract: Contract }) {
   const allowed = canNegotiate(contract, canCreateOrSign) && !frozen
   const {
     register,
+    setError: setFormError,
     handleSubmit,
     formState: { errors },
   } = useForm({
@@ -63,6 +64,9 @@ export function NegotiationForm({ contract }: { contract: Contract }) {
       })
     } catch (failure) {
       const { code, status } = parseApiError(failure)
+      applyServerFieldErrors(failure, setFormError, ["agreedPrice"], {
+        agreedPrice: "Đơn giá đề xuất chưa hợp lệ hoặc ngoài biên độ cho phép.",
+      })
       setError(contractError(failure))
       if (code === "CONTRACT_TERMS_FROZEN") setFrozen(true)
       if (status === 409)
