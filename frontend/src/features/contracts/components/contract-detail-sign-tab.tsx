@@ -1,0 +1,86 @@
+import { TwoColumn } from "@/shared/layout"
+import { formatDecimalVnd } from "@/shared/lib/decimal-display"
+import { Banner } from "@/shared/ui/banner"
+import { Button } from "@/shared/ui/button"
+import { KeyValueList } from "@/shared/ui/key-value-list"
+import type { Contract } from "../types/contract"
+import { NegotiationForm } from "./negotiation-form"
+import { SigningPanel } from "./signing-panel"
+
+export function ContractDetailSignTab({
+  contract,
+  totalQuantity,
+  unitPrice,
+  totalValue,
+  canNegotiate,
+  onViewTerms,
+}: {
+  contract: Contract
+  totalQuantity: number
+  unitPrice: string | null
+  totalValue: number
+  canNegotiate: boolean
+  onViewTerms: () => void
+}) {
+  return (
+    <TwoColumn
+      stickyAside
+      aside={
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <h3 className="text-h3 font-bold text-text-primary">
+              Tóm tắt điều khoản sắp ký
+            </h3>
+            <KeyValueList
+              items={[
+                {
+                  label: "Số đợt giao",
+                  value: `${contract.milestones.length} đợt`,
+                },
+                {
+                  label: "Tổng khối lượng",
+                  value:
+                    totalQuantity > 0
+                      ? `${new Intl.NumberFormat("vi-VN").format(totalQuantity)} kg`
+                      : "—",
+                },
+                {
+                  label: "Đơn giá chốt",
+                  value: unitPrice ? `${formatDecimalVnd(unitPrice)} ₫/kg` : "—",
+                  tone: "primary",
+                },
+                {
+                  label: "Tổng giá trị",
+                  value:
+                    totalValue > 0
+                      ? `${formatDecimalVnd(String(totalValue))} ₫`
+                      : "—",
+                  tone: "primary",
+                },
+              ]}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={onViewTerms}
+          >
+            <span>Xem toàn bộ điều khoản</span>
+          </Button>
+        </div>
+      }
+    >
+      <div id="signing-panel" className="space-y-6">
+        {canNegotiate ? (
+          <Banner variant="warning">
+            CHƯA CÓ HIỆU LỰC — thông tin điều khoản dưới đây không phải PDF hợp
+            đồng do máy chủ phát hành.
+          </Banner>
+        ) : null}
+        <NegotiationForm key={`terms-${contract.hash}`} contract={contract} />
+        <SigningPanel key={`sign-${contract.hash}`} contract={contract} />
+      </div>
+    </TwoColumn>
+  )
+}
