@@ -8,6 +8,14 @@
 @import "@fontsource/jetbrains-mono/400.css";
 @import "@fontsource/jetbrains-mono/500.css";
 
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./assets/fonts/material-symbols-outlined.woff2') format('woff2');
+}
+
 @theme inline {
   --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
@@ -141,6 +149,8 @@
     line-height: 1;
     vertical-align: middle;
     font-style: normal;
+    font-feature-settings: 'liga';
+    white-space: nowrap;
   }
 }
 
