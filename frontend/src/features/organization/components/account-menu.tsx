@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
+import { useUnreadNotificationCount } from "@/features/notifications"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { logout } from "@/shared/auth/keycloak"
 import { roleHomeHref } from "@/shared/auth/role-home"
@@ -11,6 +12,7 @@ import { useOrganizationProfile } from "../hooks/use-organization-profile"
 export function AccountMenu() {
   const { authenticated, email, roles } = useAuthStore()
   const profile = useOrganizationProfile()
+  const unreadQuery = useUnreadNotificationCount()
   const navigate = useNavigate()
   const [error, setError] = useState(false)
 
@@ -26,6 +28,7 @@ export function AccountMenu() {
 
   const displayName = profile.data?.organizationName || email || "Tài khoản"
   const isParty = roles.includes("BUYER") || roles.includes("SELLER")
+  const unreadCount = unreadQuery.data ?? 0
 
   const items: DropdownMenuItem[] = [
     {
@@ -45,9 +48,16 @@ export function AccountMenu() {
         ]
       : []),
     {
+      key: "notifications",
+      label: "Thông báo",
+      icon: "notifications",
+      badge: unreadCount > 0 ? unreadCount : undefined,
+      onSelect: () => navigate("/notifications"),
+    },
+    {
       key: "account",
-      label: "Hồ sơ doanh nghiệp",
-      icon: "domain",
+      label: isParty ? "Hồ sơ doanh nghiệp" : "Tài khoản & bảo mật",
+      icon: isParty ? "domain" : "manage_accounts",
       onSelect: () => navigate("/account"),
     },
     {
@@ -63,10 +73,13 @@ export function AccountMenu() {
     <div className="flex items-center gap-2">
       <DropdownMenu
         triggerLabel={`Menu tài khoản ${displayName}`}
+        unreadBadge={unreadCount > 0 ? unreadCount : undefined}
         triggerText={
           <span className="inline-flex items-center gap-2">
             <Avatar name={displayName} size={24} />
-            <span className="hidden max-w-44 truncate md:inline">{displayName}</span>
+            <span className="hidden max-w-44 truncate md:inline">
+              {displayName}
+            </span>
           </span>
         }
         items={items}

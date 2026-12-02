@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { useLocation } from "react-router-dom"
 
+import { useUnreadNotificationCount } from "@/features/notifications"
 import { useOrganizationProfile } from "@/features/organization"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { logout } from "@/shared/auth/keycloak"
@@ -22,9 +23,10 @@ function AppPageShell({
   children,
 }: AppPageShellProps) {
   const profile = useOrganizationProfile()
+  const unreadNotifications = useUnreadNotificationCount()
   const roles = useAuthStore((state) => state.roles)
   const { pathname } = useLocation()
-  const items = buildAppNavItems(roles, pathname)
+  const items = buildAppNavItems(roles, pathname, unreadNotifications.data ?? 0)
 
   return (
     <AppShell
