@@ -1,20 +1,14 @@
 /**
- * Dev-only mock backend for the BF-04 screens (VITE_MOCK_API=bf04). The only
- * place mock data lives: an axios adapter that answers like contract-service
- * per golden-flow-api.yaml + #552, and a fake signed-in identity.
+ * Dev-only MSW mock handlers for the BF-04 screens (VITE_MOCK_API=bf04).
+ * Answers like contract-service / audit-service per golden-flow-api.yaml + #552,
+ * paired with a fake signed-in identity.
  *
  * URL switches (kept in sessionStorage across in-app navigation):
- *   ?as=BUYER|SELLER|ARBITRATOR|OPERATOR   who is signed in
+ *   ?as=BUYER|SELLER|ARBITRATOR|OPERATOR|ADMIN|INSPECTOR   who is signed in
  *   ?mock=slow|error|forbidden|notfound|empty|unverified|evidencefail
  */
-import {
-  AxiosError,
-  type AxiosAdapter,
-  type AxiosResponse,
-  type InternalAxiosRequestConfig,
-} from "axios"
+import { http, HttpResponse } from "msw"
 import type { BreachCase } from "@/features/milestones/api/milestones"
-import { apiClient } from "@/shared/api/client"
 import { useAuthStore, type AppRole } from "@/shared/auth/auth-store"
 import {
   consentContent,
@@ -36,8 +30,8 @@ import {
   contractTerms,
   initialBreachCases,
   initialDetails,
-} from "./bf04-fixtures"
-import { handleAuditMock } from "./bf04-audit"
+} from "../fixtures/bf04"
+import { handleAuditMock } from "./audit"
 
 const params = new URLSearchParams(window.location.search)
 for (const key of ["as", "mock"]) {
@@ -249,10 +243,10 @@ async function expectHash(
 async function route(
   method: string,
   path: string,
-  config: InternalAxiosRequestConfig
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  body: any,
+  params: Record<string, string>
 ): Promise<Reply> {
-  const body =
-    typeof config.data === "string" ? JSON.parse(config.data) : config.data
   const party = viewer === "BUYER" || viewer === "SELLER"
   if (mode === "slow" && method === "get" && !path.endsWith("/users/me"))
     await sleep(120_000)
@@ -282,7 +276,7 @@ async function route(
     viewer,
     ids[viewer]!,
     mode,
-    config.params as Record<string, unknown> | undefined
+    params
   )
   if (auditReply) return new Reply(auditReply.status, auditReply.data)
 
@@ -303,6 +297,21 @@ async function route(
       ? new Reply(200, contractResponse(id))
       : fail(404, "CONTRACT_NOT_FOUND", path)
   }
+  if (method === "get" && path === "/api/v1/inspector/assignments") {
+    if (viewer !== "INSPECTOR") return fail(403, "FORBIDDEN", path)
+    if (mode === "empty") return new Reply(200, [])
+    return new Reply(200, [
+      {
+        commissionId: "c0000000-0000-4000-8000-000000000001",
+        contractId: CONTRACT_ID,
+        milestoneId: "10000000-0000-4000-8000-000000000001",
+        assignedAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+        reportDueAt: new Date(Date.now() + 48 * 3600_000).toISOString(),
+        endedAt: null,
+        status: "PENDING",
+      },
+    ])
+  }
   if (method === "get" && path === "/api/v1/arbitration/breach-cases") {
     if (viewer !== "ARBITRATOR") return fail(403, "FORBIDDEN", path)
     const filtered =
@@ -311,8 +320,8 @@ async function route(
         : breachCases.filter(
             (b) => b.status !== "RESOLVED" && b.computedResolution
           )
-    const page = Number(config.params?.page ?? 0)
-    const size = Number(config.params?.size ?? 20)
+    const page = Number(params.page ?? 0)
+    const size = Number(params.size ?? 20)
     const content = filtered.slice(page * size, (page + 1) * size)
     return new Reply(200, {
       content,
@@ -858,52 +867,79 @@ function disputeCommand(
   return new Reply(204)
 }
 
-const adapter: AxiosAdapter = async (config) => {
-  const url = new URL(config.url ?? "", "http://mock")
-  const method = (config.method ?? "get").toLowerCase()
-  const key = config.headers.get("Idempotency-Key")
-  const body =
-    config.data instanceof File
-      ? [config.data.name, config.data.type, config.data.size].join("|")
-      : String(config.data ?? "")
-  const write =
-    key && method !== "get"
-      ? `${viewer}:${method}:${url.pathname}:${key}`
-      : null
-  const prior = write ? writes.get(write) : undefined
-  const reply = prior
-    ? prior.body === body
-      ? prior.reply
-      : fail(409, "IDEMPOTENCY_KEY_REUSED", url.pathname)
-    : await route(method, url.pathname, config)
-  if (write && !prior && reply.status < 300) {
-    writes.set(write, { body, reply })
-    sessionStorage.setItem(
-      `bf04.state.d99.${mode}`,
-      JSON.stringify({ details, breachCases })
-    )
+function toHttpResponse(reply: Reply): Response {
+  if (reply.status === 204 || reply.data === undefined) {
+    return new HttpResponse(null, { status: reply.status })
   }
-  const response: AxiosResponse = {
-    data: reply.data,
+  if (reply.data instanceof Blob) {
+    return new HttpResponse(reply.data, {
+      status: reply.status,
+      headers: {
+        "Content-Type": reply.data.type || "application/octet-stream",
+      },
+    })
+  }
+  return HttpResponse.json(reply.data as Record<string, unknown>, {
     status: reply.status,
-    statusText: String(reply.status),
-    headers: {},
-    config,
-    request: {},
-  }
-  if (reply.status >= 400)
-    throw new AxiosError(
-      `Mock ${reply.status}`,
-      "ERR_BAD_REQUEST",
-      config,
-      {},
-      response
-    )
-  return response
+  })
 }
 
-export function installBf04Mock() {
-  apiClient.defaults.adapter = adapter
+export const bf04Handlers = [
+  http.all("*/api/v1/*", async ({ request }) => {
+    const url = new URL(request.url)
+    const method = request.method.toLowerCase()
+    const key = request.headers.get("Idempotency-Key")
+    const contentType = request.headers.get("content-type") ?? ""
+    const isBinary =
+      method !== "get" &&
+      method !== "head" &&
+      !contentType.includes("application/json") &&
+      contentType.length > 0
+
+    let rawBody = ""
+    let parsedBody: unknown = undefined
+    if (method !== "get" && method !== "head") {
+      if (isBinary) {
+        const buf = await request.arrayBuffer()
+        rawBody = `${contentType}|${buf.byteLength}`
+        parsedBody = buf
+      } else {
+        rawBody = await request.text()
+        if (rawBody) {
+          try {
+            parsedBody = JSON.parse(rawBody)
+          } catch {
+            parsedBody = rawBody
+          }
+        }
+      }
+    }
+
+    const write =
+      key && method !== "get"
+        ? `${viewer}:${method}:${url.pathname}:${key}`
+        : null
+    const prior = write ? writes.get(write) : undefined
+    const queryParams = Object.fromEntries(url.searchParams.entries())
+    const reply = prior
+      ? prior.body === rawBody
+        ? prior.reply
+        : fail(409, "IDEMPOTENCY_KEY_REUSED", url.pathname)
+      : await route(method, url.pathname, parsedBody, queryParams)
+
+    if (write && !prior && reply.status < 300) {
+      writes.set(write, { body: rawBody, reply })
+      sessionStorage.setItem(
+        `bf04.state.d99.${mode}`,
+        JSON.stringify({ details, breachCases })
+      )
+    }
+
+    return toHttpResponse(reply)
+  }),
+]
+
+export function installBf04AuthSession() {
   useAuthStore.setState({
     authenticated: true,
     token: "mock-token",

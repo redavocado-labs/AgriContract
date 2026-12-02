@@ -16,7 +16,7 @@ import { milestoneDetailSchema } from "@/features/milestones/api/milestones"
 import { BreachCasePanel } from "@/features/milestones/components/breach-case-panel"
 import { DisputeExitPanel } from "@/features/milestones/components/dispute-exit-panel"
 import { RemedyRetryPage } from "@/routes/remedy-retry-page"
-import { initialBreachCases, initialDetails } from "../src/mocks/bf04-fixtures"
+import { initialBreachCases, initialDetails } from "../src/mocks/fixtures/bf04"
 
 const stub = vi.hoisted(() => ({
   post: vi.fn(),

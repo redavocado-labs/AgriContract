@@ -1,0 +1,27 @@
+import { setupWorker } from "msw/browser"
+import { bf04Handlers, installBf04AuthSession } from "./handlers/bf04"
+import { plannedHandlers } from "./handlers/planned"
+
+export type MockMode = "bf04" | "planned"
+
+/**
+ * Starts the MSW browser service worker in DEV:
+ * - "planned": intercepts only planned/unbuilt APIs; live endpoints pass through
+ *   to the real API Gateway with real Keycloak auth.
+ * - "bf04": full offline mock backend (planned + BF-04 handlers) with a fake
+ *   signed-in session (?as=BUYER|SELLER|ARBITRATOR|OPERATOR|ADMIN|INSPECTOR).
+ */
+export async function startMocks(mode: MockMode): Promise<void> {
+  const handlers =
+    mode === "bf04" ? [...plannedHandlers, ...bf04Handlers] : [...plannedHandlers]
+
+  if (mode === "bf04") {
+    installBf04AuthSession()
+  }
+
+  const worker = setupWorker(...handlers)
+  await worker.start({
+    onUnhandledRequest: "bypass",
+    quiet: true,
+  })
+}

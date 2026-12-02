@@ -11,11 +11,18 @@ import { initializeAuth } from "./shared/auth/keycloak"
 const root = document.getElementById("root")
 if (!root) throw new Error("Missing root element")
 root.textContent = "Đang kiểm tra phiên đăng nhập…"
-// Dev-only BF-04 screens on mocked data (src/mocks); never in a production build.
-if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === "bf04") {
-  const { installBf04Mock } = await import("./mocks/bf04-mock-api")
-  installBf04Mock()
+// Dev-only MSW mocking (src/mocks); never bundled in production builds:
+// - VITE_MOCK_API=bf04    : full offline mock (planned + BF-04 handlers, no Keycloak)
+// - VITE_MOCK_API=planned : real Keycloak + real Gateway; MSW intercepts planned APIs only
+const mockMode = import.meta.env.DEV ? import.meta.env.VITE_MOCK_API : undefined
+if (mockMode === "bf04") {
+  const { startMocks } = await import("./mocks/browser")
+  await startMocks("bf04")
 } else {
+  if (mockMode === "planned") {
+    const { startMocks } = await import("./mocks/browser")
+    await startMocks("planned")
+  }
   await initializeAuth()
 }
 const rootOptions = import.meta.env.PROD ? {
