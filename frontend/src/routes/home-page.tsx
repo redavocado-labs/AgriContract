@@ -9,9 +9,15 @@ import {
   listingStatusLabel,
   listingStatusVariant,
 } from "@/features/listings/presentation"
-import { PublicShell } from "@/shared/layout"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { roleHomeHref } from "@/shared/auth/role-home"
+import {
+  HOME_GUARANTEES,
+  HOME_LIFECYCLE_STEPS,
+  HOME_PILLARS,
+  HOME_ROLE_CARDS,
+} from "@/shared/content/home-data"
+import { PublicShell } from "@/shared/layout"
 import { BRAND_TAGLINE } from "@/shared/ui/brand-logo"
 import { buttonVariants } from "@/shared/ui/button"
 import { Skeleton } from "@/shared/ui/skeleton"
@@ -19,24 +25,6 @@ import { StatTile } from "@/shared/ui/stat-tile"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { Stepper } from "@/shared/ui/stepper"
 import { PublicHeader } from "./layouts/public-header"
-
-const PILLARS = [
-  {
-    icon: "lock",
-    title: "Ký quỹ theo từng đợt giao",
-    body: "Tiền cọc và tiền hàng được khoá trước khi xuất kho. Xác nhận đạt là giải ngân tự động.",
-  },
-  {
-    icon: "verified",
-    title: "Giám định độc lập khi bất đồng",
-    body: "Tranh chấp độ ẩm, tạp chất hay khối lượng do đơn vị kiểm định độc lập lấy mẫu và ký số kết luận.",
-  },
-  {
-    icon: "forest",
-    title: "Truy xuất vùng trồng EUDR",
-    body: "Gắn toạ độ/KML lô đất với 3 lớp sàng lọc rừng và bộ hồ sơ pháp lý tách biệt cho nhà xuất khẩu.",
-  },
-]
 
 export function HomePage() {
   const { authenticated, roles } = useAuthStore()
@@ -54,7 +42,6 @@ export function HomePage() {
       <title>AgriContract — Giao dịch cà phê theo hợp đồng có ký quỹ</title>
 
       <div className="space-y-12">
-        {/* 1. HERO WITH EDITORIAL PHOTOGRAPHY */}
         <section className="animate-fade-up grid grid-cols-1 items-center gap-8 rounded-lg border border-border bg-surface p-6 lg:grid-cols-2 lg:p-10">
           <div className="space-y-6">
             <div className="flex flex-wrap items-center gap-2">
@@ -77,7 +64,10 @@ export function HomePage() {
             <div className="flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/listings"
-                className={buttonVariants({ size: "lg", className: "transition-transform duration-200 hover:-translate-y-0.5" })}
+                className={buttonVariants({
+                  size: "lg",
+                  className: "transition-transform duration-200 hover:-translate-y-0.5",
+                })}
               >
                 <span>Khám phá sàn nguồn hàng</span>
               </Link>
@@ -110,34 +100,18 @@ export function HomePage() {
           </figure>
         </section>
 
-        {/* 2. 4 COMPACT PLATFORM GUARANTEES */}
         <section className="animate-fade-up-1 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatTile
-            label="Cơ chế tiền"
-            value="100% ký quỹ"
-            tone="locked"
-            note="Khoá trước khi giao"
-          />
-          <StatTile
-            label="Cửa sổ phản đối"
-            value="2 ngày"
-            tone="primary"
-            note="Ngày làm việc"
-          />
-          <StatTile
-            label="Giám định độc lập"
-            value="2 cấp"
-            note="Level 1.5 & Level 2"
-          />
-          <StatTile
-            label="Nhật ký bằng chứng"
-            value="Bất biến"
-            tone="ok"
-            note="Kiểm toán toàn chuỗi"
-          />
+          {HOME_GUARANTEES.map((item) => (
+            <StatTile
+              key={item.label}
+              label={item.label}
+              value={item.value}
+              tone={item.tone}
+              note={item.note}
+            />
+          ))}
         </section>
 
-        {/* 3. LIVE COFFEE REFERENCE PRICES */}
         <section className="animate-fade-up-2 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
@@ -173,7 +147,6 @@ export function HomePage() {
           )}
         </section>
 
-        {/* 4. REAL-WORLD TRADE & 3 PILLARS (VISUAL BREAK) */}
         <section className="animate-fade-up-3 grid grid-cols-1 items-center gap-8 rounded-lg border border-border bg-surface p-6 lg:grid-cols-2 lg:p-8">
           <figure className="group overflow-hidden rounded-lg border border-border-soft bg-surface-subtle">
             <img
@@ -195,7 +168,7 @@ export function HomePage() {
             </div>
 
             <div className="space-y-4">
-              {PILLARS.map((pillar) => (
+              {HOME_PILLARS.map((pillar) => (
                 <div
                   key={pillar.title}
                   className="flex items-start gap-4 rounded-md border border-border-soft bg-surface-subtle p-4 transition-colors duration-200 hover:border-border-strong"
@@ -232,7 +205,6 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 5. 4-STEP LIFECYCLE OVERVIEW */}
         <section className="space-y-4 rounded-lg border border-border bg-surface p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-h2 font-bold text-text-primary">
@@ -245,18 +217,9 @@ export function HomePage() {
               Xem chi tiết
             </Link>
           </div>
-          <Stepper
-            steps={[
-              { label: "Thoả thuận & ký OTP", when: "Khớp mã vân tay" },
-              { label: "Khoá cọc bảo chứng", when: "Kích hoạt hợp đồng" },
-              { label: "Giao & nghiệm thu", when: "Cân đo theo đợt" },
-              { label: "Tự động giải ngân", when: "Đối soát 0 ₫" },
-            ]}
-            current={4}
-          />
+          <Stepper steps={HOME_LIFECYCLE_STEPS} current={4} />
         </section>
 
-        {/* 6. FEATURED LIVE LISTINGS (MAX 3) */}
         {featured.length > 0 ? (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
@@ -293,51 +256,39 @@ export function HomePage() {
           </section>
         ) : null}
 
-        {/* 7. DUAL-ROLE FINAL CTA */}
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong">
-            <div className="space-y-2">
-              <StatusBadge variant="info">Bên mua &amp; xuất khẩu</StatusBadge>
-              <h2 className="text-h2 font-bold text-text-primary">
-                Tìm nguồn cà phê đạt chuẩn, khoá nguồn theo đợt
-              </h2>
-              <p className="text-meta text-text-secondary">
-                Đối chiếu vùng trồng, xem uy tín bên bán và báo giá thử trước khi gửi đề nghị.
-              </p>
-            </div>
-            <div>
-              <Link
-                to="/listings"
-                className={buttonVariants({ variant: "outline", size: "lg" })}
+          {HOME_ROLE_CARDS.map((card) => {
+            const href =
+              card.key === "seller" && authenticated
+                ? roleHomeHref(roles)
+                : card.to
+            const label =
+              card.key === "seller" && authenticated
+                ? "Vào không gian làm việc"
+                : card.cta
+            return (
+              <div
+                key={card.key}
+                className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong"
               >
-                <span>Vào sàn nguồn hàng</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong">
-            <div className="space-y-2">
-              <StatusBadge variant="success">HTX &amp; người bán</StatusBadge>
-              <h2 className="text-h2 font-bold text-text-primary">
-                Bán theo hợp đồng chắc tiền, giải ngân từng đợt
-              </h2>
-              <p className="text-meta text-text-secondary">
-                Đăng ký tổ chức, nhập lô đất KML/GPS và mở bán với cơ chế bảo chứng tiền hàng.
-              </p>
-            </div>
-            <div>
-              <Link
-                to={authenticated ? roleHomeHref(roles) : "/register"}
-                className={buttonVariants({ variant: "outline", size: "lg" })}
-              >
-                <span>
-                  {authenticated
-                    ? "Vào không gian làm việc"
-                    : "Đăng ký mở bán ngay"}
-                </span>
-              </Link>
-            </div>
-          </div>
+                <div className="space-y-2">
+                  <StatusBadge variant={card.variant}>{card.badge}</StatusBadge>
+                  <h2 className="text-h2 font-bold text-text-primary">
+                    {card.title}
+                  </h2>
+                  <p className="text-meta text-text-secondary">{card.body}</p>
+                </div>
+                <div>
+                  <Link
+                    to={href}
+                    className={buttonVariants({ variant: "outline", size: "lg" })}
+                  >
+                    <span>{label}</span>
+                  </Link>
+                </div>
+              </div>
+            )
+          })}
         </section>
       </div>
     </PublicShell>
