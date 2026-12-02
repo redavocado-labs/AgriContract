@@ -174,7 +174,7 @@ describe("plots on the listing detail page (D104)", () => {
     show(`/listings/${REVIEW}`)
 
     expect(await screen.findByText(/2 lô, tổng diện tích khai báo 3,5 ha/)).toBeDefined()
-    expect(screen.getByText("Operator đã xác nhận rủi ro")).toBeDefined()
+    expect(screen.getByText("Điều phối viên đã xác nhận rủi ro")).toBeDefined()
     expect(screen.getByText("Có trích lục địa chính")).toBeDefined()
     expect(screen.getByText("Chưa đánh giá rủi ro rừng")).toBeDefined()
   })
