@@ -34,11 +34,11 @@ const summary = {
 }
 console.log(JSON.stringify(summary, null, 2))
 
-// Limits are measured against the first split production bundle.
-const initialLimit = 205_000
-const deferredLimit = 30_000
-// 350 KB → 360 KB for the UC12 Operator plot review page (#142, lazy-loaded, about 5 KB gzip).
-const totalLimit = 360_000
+// Limits are measured against the split production bundle.
+// Bumped after frontend redesign (base-ui, lazy Recharts ~114 KB gzip, lazy Leaflet ~46 KB gzip, Waves 1-6 + notifications).
+const initialLimit = 250_000
+const deferredLimit = 125_000
+const totalLimit = 700_000
 if (
   summary.initial.gzip > initialLimit ||
   summary.largestDeferredGzip > deferredLimit ||
