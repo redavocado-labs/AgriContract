@@ -84,7 +84,7 @@ function RecordCard({
         ))}
       </div>
       {chevron ? (
-        <span className="ms mt-0.5 shrink-0 text-2xl text-border-strong">chevron_right</span>
+        <span aria-hidden="true" className="ms mt-0.5 shrink-0 text-2xl text-text-muted">chevron_right</span>
       ) : null}
     </>
   )

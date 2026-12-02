@@ -46,7 +46,7 @@ function AppTopBar({
             onClick={onMenuClick}
             className="@5xl:hidden"
           >
-            <span className="ms text-xl">{menuOpen ? "close" : "menu"}</span>
+            <span className="ms text-xl" aria-hidden="true">{menuOpen ? "close" : "menu"}</span>
             <span>Menu</span>
           </Button>
         ) : null}
@@ -71,7 +71,7 @@ function AppTopBar({
       <div className="flex shrink-0 items-center gap-3">
         {typeof reputationScore === "number" ? (
           <span className="hidden items-center gap-1 rounded-full bg-primary-tint px-2.5 py-1 text-caption font-semibold text-primary whitespace-nowrap tabular-nums sm:inline-flex">
-            <span className="ms text-base">verified</span>
+            <span className="ms text-base" aria-hidden="true">verified</span>
             <span>{`Uy tín ${reputationScore}/100`}</span>
           </span>
         ) : null}
@@ -85,7 +85,7 @@ function AppTopBar({
             onClick={onNotificationClick}
             className="relative"
           >
-            <span className="ms text-xl">notifications</span>
+            <span className="ms text-xl" aria-hidden="true">notifications</span>
             {hasUnreadNotifications ? (
               <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-danger" />
             ) : null}
