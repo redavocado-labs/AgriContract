@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, Navigate, useNavigate } from "react-router-dom"
 
 import { useContracts } from "@/features/contracts/hooks/use-contracts"
 import type { Contract } from "@/features/contracts/types/contract"
@@ -43,9 +43,23 @@ export function WorkspacePage() {
 
   const isSeller = roles.includes("SELLER")
   const isBuyer = roles.includes("BUYER")
+  const isParty = isBuyer || isSeller
   const activeRole = isBuyer ? "BUYER" : "SELLER"
 
   const contractsQuery = useContracts(activeRole, "", 0)
+
+  if (!isParty) {
+    const target = roles.includes("OPERATOR")
+      ? "/operations"
+      : roles.includes("ADMIN")
+        ? "/admin/audit"
+        : roles.includes("ARBITRATOR")
+          ? "/disputes"
+          : roles.includes("INSPECTOR")
+            ? "/inspections"
+            : "/account"
+    return <Navigate to={target} replace />
+  }
   const items = contractsQuery.data?.content ?? []
 
   const urgentItems = items.filter(

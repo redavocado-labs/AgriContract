@@ -15,6 +15,10 @@ describe("G2 page shells and app navigation", () => {
       "/workspace",
       "/contracts",
       "/listings",
+      "/workspace/messages",
+      "/workspace/organization",
+      "/workspace/rfq",
+      "/notifications",
       "/account",
     ])
     expect(buyerItems[1]?.active).toBe(true)
@@ -23,15 +27,17 @@ describe("G2 page shells and app navigation", () => {
     expect(operatorItems.map((i) => i.href)).toEqual([
       "/operations",
       "/operations/kyc",
+      "/operations/organizations",
       "/operations/plot-reviews",
       "/operations/milestone-funding",
       "/operations/remedy",
       "/operations/level2",
       "/operations/reputation",
       "/operations/manual-price",
+      "/notifications",
       "/account",
     ])
-    expect(operatorItems[2]?.active).toBe(true)
+    expect(operatorItems[3]?.active).toBe(true)
 
     expect(isConsoleRoute("/operations/remedy")).toBe(true)
     expect(isConsoleRoute("/disputes")).toBe(true)
