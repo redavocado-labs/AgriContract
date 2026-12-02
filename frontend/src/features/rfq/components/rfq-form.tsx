@@ -1,13 +1,12 @@
 import { useState } from "react"
 
 import { Button } from "@/shared/ui/button"
-import { Checkbox } from "@/shared/ui/checkbox"
 import { DatePicker } from "@/shared/ui/date-picker"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
 import { TextInput } from "@/shared/ui/text-input"
 import { Textarea } from "@/shared/ui/textarea"
 import type { CoffeeType, RfqInput, RfqResponse } from "../api/rfq"
-import { VIETNAM_COFFEE_PROVINCES } from "../lib/presentation"
+import { RfqQualityAndOriginFields } from "./rfq-quality-and-origin-fields"
 
 interface RfqFormProps {
   initial?: RfqResponse
@@ -73,7 +72,9 @@ export function RfqForm({
 
   function toggleProvince(code: string) {
     setSelectedProvinces((prev) =>
-      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code]
+      prev.includes(code)
+        ? prev.filter((item) => item !== code)
+        : [...prev, code]
     )
   }
 
@@ -104,7 +105,9 @@ export function RfqForm({
       blackBroken <= 0 ||
       blackBroken > 100
     ) {
-      setFieldError("Ba chỉ số chất lượng tối đa phải nằm trong khoảng 0,01–100 %.")
+      setFieldError(
+        "Ba chỉ số chất lượng tối đa phải nằm trong khoảng 0,01–100 %."
+      )
       return null
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(needByDate)) {
@@ -194,41 +197,6 @@ export function RfqForm({
         />
       </div>
 
-      <div className="space-y-2">
-        <div className="text-body-sm font-medium text-text-primary">
-          Ngưỡng chất lượng tối đa (chiếm 40/100 điểm phù hợp)
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <TextInput
-            id="rfq-moisture"
-            label="Độ ẩm tối đa"
-            unit="%"
-            inputMode="decimal"
-            required
-            value={maxMoisture}
-            onChange={(event) => setMaxMoisture(event.target.value)}
-          />
-          <TextInput
-            id="rfq-foreign"
-            label="Tạp chất tối đa"
-            unit="%"
-            inputMode="decimal"
-            required
-            value={maxForeignMatter}
-            onChange={(event) => setMaxForeignMatter(event.target.value)}
-          />
-          <TextInput
-            id="rfq-black-broken"
-            label="Đen vỡ tối đa"
-            unit="%"
-            inputMode="decimal"
-            required
-            value={maxBlackBroken}
-            onChange={(event) => setMaxBlackBroken(event.target.value)}
-          />
-        </div>
-      </div>
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <DatePicker
           id="rfq-need-by"
@@ -249,37 +217,17 @@ export function RfqForm({
         ) : null}
       </div>
 
-      <div className="space-y-2">
-        <div className="text-body-sm font-medium text-text-primary">
-          Tỉnh nguồn hàng ưu tiên (bỏ trống nếu nhận mọi tỉnh)
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {VIETNAM_COFFEE_PROVINCES.map((province) => {
-            const checked = selectedProvinces.includes(province.code)
-            return (
-              <button
-                key={province.code}
-                type="button"
-                aria-pressed={checked}
-                onClick={() => toggleProvince(province.code)}
-                className={
-                  checked
-                    ? "min-h-11 cursor-pointer rounded-full border border-primary bg-primary-tint px-4 text-caption font-semibold text-primary"
-                    : "min-h-11 cursor-pointer rounded-full border border-border-strong bg-surface px-4 text-caption font-medium text-text-secondary hover:bg-surface-muted"
-                }
-              >
-                <span>{province.label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      <Checkbox
-        id="rfq-eudr"
-        checked={requireEudrPass}
-        onCheckedChange={(checked) => setRequireEudrPass(Boolean(checked))}
-        label="Bắt buộc nguồn hàng đạt sàng lọc rừng EUDR"
+      <RfqQualityAndOriginFields
+        maxMoisture={maxMoisture}
+        maxForeignMatter={maxForeignMatter}
+        maxBlackBroken={maxBlackBroken}
+        selectedProvinces={selectedProvinces}
+        requireEudrPass={requireEudrPass}
+        onMaxMoistureChange={setMaxMoisture}
+        onMaxForeignMatterChange={setMaxForeignMatter}
+        onMaxBlackBrokenChange={setMaxBlackBroken}
+        onToggleProvince={toggleProvince}
+        onRequireEudrPassChange={setRequireEudrPass}
       />
 
       <Textarea
