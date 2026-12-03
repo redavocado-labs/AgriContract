@@ -88,7 +88,8 @@ export class MoceanSmsAdapter implements SmsPort {
           : 'MOCEAN_NO_STATUS',
       );
     }
-    const msgid = typeof message?.msgid === 'string' ? message.msgid.trim() : '';
+    const msgid =
+      typeof message?.msgid === 'string' ? message.msgid.trim() : '';
     return {
       providerMessageId: msgid.length > 0 && msgid.length <= 255 ? msgid : null,
     };
