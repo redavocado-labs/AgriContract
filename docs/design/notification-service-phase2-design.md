@@ -1,7 +1,7 @@
 ---
 name: notification-service-phase2-design
 description: "Notification-service Phase 2 — event-to-template routing, OTP delivery, email anchor, retry/DLQ và idempotency theo recipient."
-status: PARTLY IMPLEMENTED — §2.2 OTP endpoint (#114), §3.1/§6 V2 dedup (#115), §8 provider id + sent time và command `notification.contract_anchor_requested` đã code; các command còn lại của §4 chưa.
+status: PARTLY IMPLEMENTED — §2.2 OTP endpoint (#114), §3.1/§6 V2 dedup (#115), §8 provider id + sent time và command `notification.contract_anchor_requested` đã code; các command còn lại của §4 chưa. §11 thông báo trong app + realtime (D147, 04/12/2026) chưa code.
 metadata:
   type: design
   phase: 2
@@ -19,7 +19,7 @@ Phase 1 đã có email adapter, `NotificationLog`, RabbitMQ listeners, retry/DLQ
 
 Notification-service không quyết định nghiệp vụ, không tính hash, không xác minh OTP và không phán quyết ai là recipient. Publisher gửi payload đã tính xong cùng email người nhận; notification chỉ validate, render, gửi và ghi log.
 
-**Convention deadline/authority (23/07/2026):** email là kênh notification authoritative của Phase 2. Deadline luôn chạy từ business-event/system timestamp do owner service ghi nhận, theo UTC/ICT convention của `milestone-escrow-phase2-design.md` §1.1; thời điểm recipient mở/đọc email không bắt đầu, dừng hay gia hạn window. Độ trễ nhận biết do không có realtime channel được chấp nhận có chủ đích.
+**Convention deadline/authority (23/07/2026):** email là kênh notification authoritative của Phase 2. Deadline luôn chạy từ business-event/system timestamp do owner service ghi nhận, theo UTC/ICT convention của `milestone-escrow-phase2-design.md` §1.1; thời điểm recipient mở/đọc email không bắt đầu, dừng hay gia hạn window. ~~Độ trễ nhận biết do không có realtime channel được chấp nhận có chủ đích.~~ **Sửa 04/12/2026 (D147):** Phase 2 có thêm thông báo trong app + đẩy realtime (§11), nhưng email **vẫn là kênh authoritative**; thông báo trong app chỉ giúp thấy sớm, không tạo, dừng hay gia hạn deadline nào.
 
 ## 2. Ingress & Trust Boundary
 
@@ -111,7 +111,7 @@ Mocean dùng tên gửi đã đăng ký của họ nên **nội dung bị thay b
 | `recipientEmail` | VARCHAR | Destination |
 | `channel` | `EMAIL` | Phase 2 golden flow chỉ bắt buộc email |
 | `templateVersion` | VARCHAR | Bằng chứng email nào đã được render |
-| `status` | `PENDING \| SENT \| FAILED` | State machine |
+| `status` | `PENDING \| SENT \| FAILED \| SKIPPED_BY_PREFERENCE` | State machine; `SKIPPED_BY_PREFERENCE` mới 04/12/2026 (D147, §11.4): mail thuộc nhóm user đã tắt, không gửi, không retry |
 | `retryCount` | INT | Tối đa 3 cho async flow |
 | `providerMessageId` | VARCHAR nullable | Đối soát provider |
 | `failureReason` | TEXT nullable | Không chứa secret/OTP |
@@ -163,6 +163,9 @@ Template được version trong code/resources để review cùng source; DB ch�
 | `notification.staff_account_changed_requested` / user-service (**mới 03/12/2026, D141**) | Mọi ADMIN **trừ** người thao tác (`recipients` do user-service lập) | `action` `CREATED \| LOCKED \| UNLOCKED`, tài khoản bị tác động, role, lý do, người thao tác, thời điểm — để ADMIN khác thấy ngay việc tạo / khoá nhân viên (user-service §13) |
 | `notification.inspector_licence_reminder_requested` / user-service (**mới 03/12/2026, D141**) | INSPECTOR + OPERATOR | `stage` `DAYS_7 \| DAYS_2`, hạn giấy phép — báo trước để không hết người giám định |
 | `notification.account_recovery_notice_requested` / user-service (**mới 03/12/2026, D141**) | Email cũ của tài khoản + thành viên khác của tổ chức | `stage` `REQUESTED \| STOPPED \| COMPLETED \| RECOVERED_BY_PHONE`; `REQUESTED` có link "Không phải tôi" và hạn 2 ngày làm việc (user-service §14) |
+| `notification.contract_offer_received_requested` / contract-service (**mới 04/12/2026, D147**) | Bên kia (không phải bên vừa gửi/sửa) | `contractId`, `reason` (`NEW_OFFER` khi buyer gửi đề nghị, `TERMS_REVISED` khi một bên lưu điều khoản mới), `changedBy`, `changedAt`, `signedContentHash` mới. `notificationType` = `CONTRACT_OFFER_RECEIVED` / `CONTRACT_TERMS_REVISED`. `TERMS_REVISED` nói rõ: chữ ký/OTP đang chờ trên bản cũ không dùng được nữa, xem lại điều khoản trước khi ký |
+| `notification.contract_signature_recorded_requested` / contract-service (**mới 04/12/2026, D147**) | Bên **chưa** ký | Chỉ gửi khi chữ ký vừa ghi là chữ ký **thứ nhất** (chữ ký thứ hai đã có `contract_anchor_requested`): `contractId`, `signedBy` (`BUYER`/`SELLER`), `signedAt`, `signedContentHash`. `notificationType` = `CONTRACT_SIGNATURE_RECORDED`. Nội dung: đối tác đã ký, đang chờ bạn ký đúng bản có mã vân tay này |
+| `notification.contract_activated_requested` / contract-service (**mới 04/12/2026, D147**) | Buyer + Seller | Khi hợp đồng sang `ACTIVE` (sau `escrow.deposit_locked`): `contractId`, `activatedAt`, `firstMilestoneId` (nullable). `notificationType` = `CONTRACT_ACTIVATED`. Nội dung: cọc đã khoá, hợp đồng có hiệu lực, đợt đầu giao trước ngày nào |
 | `notification.reconciliation_mismatch_requested` / bank-service (**mới 18/07/2026**) | Admin only | Ledger lệch số với audit record đã anchor (bank §5b.1) — vị trí lệch (contractId/milestoneId, chênh lệch); không fan-out buyer/seller, không auto-fix |
 
 Các domain event (`contract.signed`, `milestone.settled`...) vẫn giữ payload nghiệp vụ canonical ở owner design. Owner/audit consumer publish notification command tương ứng; notification-service không subscribe trực tiếp domain event nếu payload đó không đủ template/recipient. `contract.delivered` là dead event Phase 1 và phải xoá listener/template.
@@ -257,7 +260,8 @@ SMTP/SendGrid credential chỉ từ secret/env. MailHog dùng local development.
 
 ## 9. Known Limitations / Out of Scope
 
-- **Realtime notification channel:** in-app notification/WebSocket là enhancement; Phase 2 bắt buộc email + persisted log và chấp nhận deadline không phụ thuộc thời điểm đọc. Không có end-user API đọc log trong Phase 2 — Gateway đã bỏ route `/api/v1/notifications/**` (17/07/2026); nếu sau này expose, thêm endpoint + route cùng lúc.
+- ~~**Realtime notification channel:** in-app notification/WebSocket là enhancement; … Không có end-user API đọc log trong Phase 2 — Gateway đã bỏ route `/api/v1/notifications/**` (17/07/2026).~~ **Thay bằng §11 (04/12/2026, D147):** Phase 2 có thông báo trong app, API đọc/đánh dấu đã đọc, preferences email và WebSocket đẩy xuống. Deadline vẫn không phụ thuộc thời điểm đọc.
+- Realtime chỉ 1 instance (broker trong bộ nhớ, giống conversation-service); scale ngang cần broker chung — ngoài Phase 2.
 - Provider accepted không chứng minh người nhận đã đọc; email anchor chứng minh bản đã rời platform và có timestamp độc lập.
 - Bounce/complaint reconciliation nâng cao ngoài golden flow; providerMessageId giữ đường mở rộng.
 - Event payload mang email tạo PII trong broker; chấp nhận có chủ đích cho scope, hạn chế bằng private network, access control và retention broker.
@@ -271,6 +275,68 @@ SMTP/SendGrid credential chỉ từ secret/env. MailHog dùng local development.
 **Cập nhật 17/07/2026:** thêm command `notification.contract_activation_failed_requested` (khoá cọc fail sau `SIGNED` — milestone-escrow §3.1); làm rõ 2 template dễ sót của `milestone_status` (`LEVEL2_OPTOUT_REQUESTED` có deadline, `BUYER_RECEIVE_REMINDER`); §3.3 chốt attachment `.ots` + snapshot render trong body, không PDF Phase 2; migration thêm DEFAULT sentinel + backfill `legacy:{user_id}` trước khi tạo unique index mới; xác nhận không có end-user API (Gateway bỏ route).
 
 **Cập nhật 06/10/2026 (supersede phần “không PDF Phase 2” ở dòng trên):** final contract PDF nay là scope chính thức nhưng được render async ngoài transaction ký. Notification chỉ gửi sau `contract.document_generated`/document READY qua `notification.contract_document_ready_requested`, đính PDF và cả hai hash; dedup theo document + recipient + type.
+
+## 11. Thông báo trong app + realtime (mới 04/12/2026, D147)
+
+Lý do: trước 04/12 FE đã gọi `listMyNotifications` theo `supplementary-services-api.yaml` (thêm 30/11) nhưng design §9 vẫn ghi "không có end-user API" và gateway không route, nên chuông trả 404. Soát UX luồng ký (04/12) cho thấy bên kia không có cách nào biết "đối tác đã ký, đang chờ bạn" ngoài mở mail. D147 đưa thông báo trong app và đẩy realtime vào Phase 2.
+
+### 11.1 Nguồn và người nhận
+
+- **Nguồn duy nhất là các command `notification.*_requested` của §2.1.** Notification-service không tự nghe domain event để sinh thông báo; publisher vẫn quyết ai nhận (§1, §8). Không có command nào mới chỉ để phục vụ chuông: mỗi command vừa gửi mail vừa (nếu thuộc allow list §11.2) ghi thông báo trong app.
+- Mỗi `payload.recipients[i]` có `userId` khác null → **1 dòng thông báo trong app** cho user đó. `userId` null (distribution list, liên hệ ngoài sàn) → chỉ email. Publisher nào muốn user thấy trên chuông phải điền `userId`; contract-service đã luôn điền (`OutboxContractEventPublisher.recipient`).
+- Dòng trong app được ghi **lúc consume command**, cùng transaction với `NotificationLog` `PENDING`, **không phụ thuộc** email gửi thành công hay không, và không phụ thuộc preferences email (§11.4).
+- Dedup: unique `(event_id, recipient_user_id, notification_type)`; replay command không tạo dòng thứ hai, không đẩy realtime lần hai.
+
+### 11.2 Allow list: loại nào lên chuông
+
+`type` trong API = `notificationType` của mail (§4, `notification-command-kinds.ts`), FE render câu chữ từ `type` + `contractId`/`milestoneId`; **không lưu, không trả body mail**.
+
+| Lên chuông | `notificationType` |
+|---|---|
+| Hợp đồng | `CONTRACT_OFFER_RECEIVED`, `CONTRACT_TERMS_REVISED`, `CONTRACT_SIGNATURE_RECORDED`, `CONTRACT_ANCHOR` (đủ 2 chữ ký), `CONTRACT_ACTIVATED`, `CONTRACT_ACTIVATION_FAILED`, `ACTIVATION_CANCEL_REQUESTED`, `CONTRACT_FINAL_PDF`, `OFFER_WITHDRAWN`, `MUTUAL_TERMINATION_PROPOSED`, `MUTUAL_REPLACEMENT_PROPOSED`, `CONTRACT_MUTUAL_TERMINATION`, `CONTRACT_TERMINATED_FOR_BREACH`, `CONTRACT_COMPLETED` |
+| Giao hàng | `MILESTONE_FUNDING_REMINDER`, `MILESTONE_FUNDING_FAILED`, `MILESTONE_FUNDING_CURE_DEADLINE`, `MILESTONE_WEIGHED`, `MILESTONE_BUYER_RECEIVE_REMINDER`, `MILESTONE_CONFIRMED`, `MILESTONE_ANCHOR`, `MILESTONE_LEVEL2_OPTOUT_REQUESTED`, `MILESTONE_PROVISIONAL_LEVEL2` |
+| Tranh chấp | `MILESTONE_FLAGGED`, `MILESTONE_FORCE_MAJEURE`, `BREACH_NOTICE`, `REMEDY_FINALIZED`, `MILESTONE_PENALTY`, `LEVEL1_5_INSPECTOR_ASSIGNED`, `LEVEL1_5_INSPECTOR_CANCELLED` |
+| Tài khoản / lô / danh mục | `USER_KYC_RESULT`, `PLOT_EVIDENCE_REQUESTED`, `CATEGORY_APPROVED`, `CATEGORY_REJECTED`, các loại tổ chức/lời mời của D132 khi implement |
+
+**Không** lên chuông (chỉ email): mọi `*_OTP`, `VERIFY_EMAIL_OTP`, khôi phục tài khoản, `USER_LOCK_CHANGED`, staff/licence (D141), cảnh báo vận hành (`AUDIT_*`, `RECONCILIATION_MISMATCH`, `SECURITY_LOCK_CHANGED`, `VERIFIER_KEY_ANCHOR`, `ESCROW_LEG_*`, `ESCROW_REMEDY_*`, `LEVEL1_5_WAITING_*`/`LEVEL1_5_STILL_WAITING`/`LEVEL1_5_ASSIGNED_AFTER_WAIT`), mail gửi tổ chức Level 2 ngoài sàn (`LEVEL2_COMMISSION_*`). Command mới sau này phải ghi rõ ở §4 có lên chuông hay không.
+
+### 11.3 Dữ liệu
+
+Bảng `in_app_notification`:
+
+| Cột | Ghi chú |
+|---|---|
+| `notification_id` UUID PK | trả ra API |
+| `recipient_user_id` VARCHAR(255) | từ `recipients[i].userId` |
+| `notification_type` VARCHAR | theo §11.2 |
+| `event_id` VARCHAR | command eventId, phục vụ dedup |
+| `contract_id`, `milestone_id` UUID nullable | lấy từ payload nếu có |
+| `created_at` TIMESTAMP | `occurredAt` của command |
+| `read_at` TIMESTAMP nullable | |
+
+Index `(recipient_user_id, created_at DESC)` và `(recipient_user_id) WHERE read_at IS NULL` cho `unreadCount`. Phase 2 không có job xoá.
+
+Bảng `notification_preference`: `user_id` PK, `email_contract`, `email_delivery`, `email_dispute`, `email_money` (BOOLEAN, mặc định `true`), `updated_at`. Chưa có dòng = mọi nhóm bật.
+
+### 11.4 API (owner notification-service, qua gateway)
+
+- `GET /api/v1/notifications/mine` (`listMyNotifications`): của caller (`X-User-Id`), mới nhất trước, lọc `unread`, phân trang, kèm `unreadCount`.
+- `POST /api/v1/notifications/mine/read` (`markMyNotificationsRead`): danh sách id hoặc bỏ trống = tất cả; id của người khác bỏ qua im lặng. Sau khi đánh dấu, đẩy `unreadCount` mới qua socket (§11.5) để tab khác cập nhật.
+- `GET`/`PUT /api/v1/notifications/preferences`: chỉ **email**, 4 nhóm. Không tắt được thông báo trong app. Luôn gửi mail bất kể preferences: mọi OTP; mail pháp lý/bằng chứng (`CONTRACT_ANCHOR`, `CONTRACT_FINAL_PDF`, `MILESTONE_ANCHOR`, `CONTRACT_MUTUAL_TERMINATION`, `CONTRACT_TERMINATED_FOR_BREACH`, `OFFER_WITHDRAWN`, `BREACH_NOTICE`, `REMEDY_FINALIZED`); và mọi mail có deadline (`MUTUAL_TERMINATION_PROPOSED`, `MUTUAL_REPLACEMENT_PROPOSED`, `MILESTONE_FUNDING_CURE_DEADLINE`, `MILESTONE_LEVEL2_OPTOUT_REQUESTED`, `MILESTONE_BUYER_RECEIVE_REMINDER`, `CONTRACT_ACTIVATION_FAILED`, `ACTIVATION_CANCEL_REQUESTED`) vì email là kênh authoritative. Còn lại map nhóm: `CONTRACT_*`/`OFFER_*` → contract; `MILESTONE_WEIGHED`/`CONFIRMED`/`FUNDING_REMINDER` → delivery; `MILESTONE_FLAGGED`/`FORCE_MAJEURE`/`PENALTY`/`LEVEL1_5_*` → dispute; `MILESTONE_FUNDING_FAILED`/`PROVISIONAL_LEVEL2` → money. Bỏ mail vì preferences ghi `NotificationLog` trạng thái `SKIPPED_BY_PREFERENCE` (không phải `FAILED`).
+
+### 11.5 Realtime: `GET /ws/v1/notifications` (`subscribeNotificationPushes`)
+
+- WebSocket **chỉ đẩy xuống**, cùng kiểu `/ws/v1/conversations` (conversation design): JWT kiểm ở gateway lúc bắt tay, gateway chuyển `X-User-*` như HTTP; client không gửi gì lên.
+- Sau khi transaction ghi dòng trong app commit, đẩy tới **mọi socket đang mở của `recipient_user_id`**: `{kind: "NOTIFICATION", notificationId, type, contractId, milestoneId, createdAt, unreadCount}`. Sau `markMyNotificationsRead`: `{kind: "UNREAD_COUNT", unreadCount}`.
+- Không đảm bảo giao: mất kết nối hay không có socket thì thôi; client mở lại socket thì gọi `listMyNotifications` để đồng bộ. Không queue, không replay.
+- Broker trong bộ nhớ, 1 instance (§9).
+
+### 11.6 Việc theo owner
+
+- notification-service (#897): §11.1–§11.5, template mail cho 3 command mới ở §4 (tiếng Việt, D146).
+- contract-service: phát 3 command mới ở §4 (`contract_offer_received_requested` khi tạo offer và khi PATCH terms; `contract_signature_recorded_requested` khi verify ghi chữ ký thứ nhất; `contract_activated_requested` cùng chỗ phát `contract.activated`), khai báo queue trước trong `ConsumerQueuesDeclaredAhead` (outbox publish `mandatory=true`).
+- api-gateway (#906): route `/api/v1/notifications/**` (authenticated) + `/ws/v1/notifications` (upgrade, như conversations).
+- FE: map `type` §11.2 → câu chữ (thay bộ type trong mock), mở socket sau đăng nhập, cập nhật chuông khi có push.
 
 ---
 

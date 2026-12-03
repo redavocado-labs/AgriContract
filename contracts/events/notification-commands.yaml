@@ -39,6 +39,9 @@ oneOf:
   - {$ref: "#/$defs/accountRecoveryNoticeRequested"}
   - {$ref: "#/$defs/mutualReplacementProposedRequested"}
   - {$ref: "#/$defs/evidenceDocumentRequestRequested"}
+  - {$ref: "#/$defs/contractOfferReceivedRequested"}
+  - {$ref: "#/$defs/contractSignatureRecordedRequested"}
+  - {$ref: "#/$defs/contractActivatedRequested"}
 $defs:
   uuid: {type: string, format: uuid}
   nullableUuid:
@@ -840,6 +843,80 @@ $defs:
               proposedBy: {enum: [BUYER, SELLER]}
               proposedAt: {type: string, format: date-time}
               expiresAt: {type: string, format: date-time}
+  contractOfferReceivedRequested:
+    x-publisher: contract-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: notification-service-phase2-design.md sections 4 and 11 (D147)
+    x-deduplication-key: eventId + recipient.email + CONTRACT_OFFER_RECEIVED or CONTRACT_TERMS_REVISED
+    x-semantics: >-
+      To the other party only. NEW_OFFER when the buyer sends an offer; TERMS_REVISED when a party saves new terms
+      before the first signature: any OTP or pending signature on the previous terms no longer applies.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.contract_offer_received_requested}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, recipients, reason, changedBy, changedAt, signedContentHash]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              recipients: {$ref: "#/$defs/recipients"}
+              reason: {enum: [NEW_OFFER, TERMS_REVISED]}
+              changedBy: {enum: [BUYER, SELLER]}
+              changedAt: {type: string, format: date-time}
+              signedContentHash: {type: string, pattern: "^[a-f0-9]{64}$"}
+  contractSignatureRecordedRequested:
+    x-publisher: contract-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: notification-service-phase2-design.md sections 4 and 11 (D147)
+    x-deduplication-key: eventId + recipient.email + CONTRACT_SIGNATURE_RECORDED
+    x-semantics: >-
+      Sent only for the first signature, to the party that has not signed. The second signature is covered by
+      contract_anchor_requested.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.contract_signature_recorded_requested}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, recipients, signedBy, signedAt, signedContentHash]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              recipients: {$ref: "#/$defs/recipients"}
+              signedBy: {enum: [BUYER, SELLER]}
+              signedAt: {type: string, format: date-time}
+              signedContentHash: {type: string, pattern: "^[a-f0-9]{64}$"}
+  contractActivatedRequested:
+    x-publisher: contract-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: notification-service-phase2-design.md sections 4 and 11 (D147)
+    x-deduplication-key: eventId + recipient.email + CONTRACT_ACTIVATED
+    x-semantics: >-
+      To both parties when the contract turns ACTIVE after escrow.deposit_locked, published with contract.activated.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.contract_activated_requested}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, recipients, activatedAt, firstMilestoneId]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              recipients: {$ref: "#/$defs/recipients"}
+              activatedAt: {type: string, format: date-time}
+              firstMilestoneId: {$ref: "#/$defs/nullableUuid"}
   evidenceDocumentRequestRequested:
     x-publisher: audit-service
     x-consumers: [notification-service]
