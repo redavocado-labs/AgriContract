@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react"
+import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
-import { Button } from "@/shared/ui/button"
+import { Button, buttonVariants } from "@/shared/ui/button"
 
 type EmptyStateVariant = "empty" | "error"
 
@@ -12,6 +13,7 @@ interface EmptyStateProps extends Omit<ComponentProps<"div">, "children"> {
   title: string
   description: string
   actionLabel?: string
+  actionHref?: string
   onAction?: () => void
 }
 
@@ -29,6 +31,7 @@ function EmptyState({
   title,
   description,
   actionLabel,
+  actionHref,
   onAction,
   className,
   ...props
@@ -52,7 +55,14 @@ function EmptyState({
       </span>
       <div className="mb-1 text-body-sm font-medium text-text-primary">{title}</div>
       <div className="mb-4 text-caption text-text-secondary">{description}</div>
-      {actionLabel ? (
+      {actionLabel && actionHref ? (
+        <Link
+          to={actionHref}
+          className={buttonVariants({ variant: config.buttonVariant })}
+        >
+          {actionLabel}
+        </Link>
+      ) : actionLabel ? (
         <Button variant={config.buttonVariant} onClick={onAction}>
           {actionLabel}
         </Button>

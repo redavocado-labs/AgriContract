@@ -1,7 +1,7 @@
-import { EmptyState } from "@/shared/ui/empty-state"
+import { ErrorState } from "@/shared/ui/error-state"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { contractError, statusLabels } from "../types/presentation"
+import { statusLabels } from "../types/presentation"
 
 export function ContractLoading() {
   return (
@@ -19,12 +19,13 @@ export function ContractFailure({
   retry: () => void
 }) {
   return (
-    <EmptyState
-      variant="error"
-      title="Chưa thể tải hợp đồng"
-      description={contractError(error)}
-      actionLabel="Thử lại"
-      onAction={retry}
+    <ErrorState
+      error={error}
+      entityName="hợp đồng"
+      backHref="/contracts"
+      backLabel="Về danh sách hợp đồng"
+      forbiddenDescription="Hợp đồng chỉ hiển thị cho hai bên tham gia."
+      onRetry={retry}
     />
   )
 }

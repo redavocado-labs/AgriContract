@@ -1,5 +1,6 @@
 import { Component, createRef, type ReactNode } from "react"
 import { reportClientFailure } from "@/shared/api/telemetry"
+import { Button, buttonVariants } from "@/shared/ui/button"
 
 interface Props {
   children: ReactNode
@@ -32,20 +33,41 @@ export class RenderErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <main className="mx-auto max-w-xl space-y-4 px-6 py-16 text-text-primary">
-        <h1 ref={this.heading} tabIndex={-1} className="text-2xl font-semibold">
-          Không thể hiển thị trang
-        </h1>
-        <p className="text-text-secondary">Vui lòng tải lại trang để tiếp tục.</p>
-        <div className="flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            className="rounded-lg bg-primary px-4 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-            onClick={() => window.location.reload()}
+      <main className="mx-auto max-w-xl px-6 py-16 text-text-primary">
+        <div
+          role="alert"
+          className="rounded-md border-[0.5px] border-border bg-surface px-5 py-8 text-center"
+        >
+          <span
+            aria-hidden="true"
+            className="ms mb-3 inline-block text-4xl text-danger"
           >
-            Tải lại trang
-          </button>
-          <a className="text-primary underline" href="/">Về trang chủ</a>
+            error
+          </span>
+          <h1
+            ref={this.heading}
+            tabIndex={-1}
+            className="mb-1 text-body-sm font-medium text-text-primary focus:outline-none"
+          >
+            Không thể hiển thị trang
+          </h1>
+          <p className="mb-4 text-caption text-text-secondary">
+            Vui lòng tải lại trang để tiếp tục.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button
+              type="button"
+              onClick={() => window.location.reload()}
+            >
+              Tải lại trang
+            </Button>
+            <a
+              className={buttonVariants({ variant: "outline" })}
+              href="/"
+            >
+              Về trang chủ
+            </a>
+          </div>
         </div>
       </main>
     )
