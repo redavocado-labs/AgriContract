@@ -5,6 +5,10 @@ import {
   ACTIVATION_CANCEL_OTP_LOG_BODY,
   ACTIVATION_CANCEL_OTP_SUBJECT,
   CONCEDE_DISPUTE_OTP_LOG_BODY,
+  CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY,
+  CONFIRM_MUTUAL_TERMINATION_OTP_SUBJECT,
+  TERMINATE_FOR_BREACH_OTP_LOG_BODY,
+  TERMINATE_FOR_BREACH_OTP_SUBJECT,
   CONCEDE_DISPUTE_OTP_SUBJECT,
   OTP_EMAIL_LOG_BODY,
   OTP_EMAIL_SUBJECT,
@@ -184,6 +188,99 @@ describe('renderOtpEmail', () => {
     it('stores its own placeholder body, which holds no code', () => {
       expect(SETTLE_DISPUTE_OTP_LOG_BODY).toContain('otp-settle-dispute/v2');
       expect(SETTLE_DISPUTE_OTP_LOG_BODY).not.toMatch(/\d{6}/);
+    });
+  });
+
+  /*
+   * #841 (D137): the whole of otp-confirm-mutual-termination/v1 and
+   * otp-terminate-for-breach/v1.
+   */
+  describe('purpose CONFIRM_MUTUAL_TERMINATION', () => {
+    const confirm = otpRequest({ purpose: 'CONFIRM_MUTUAL_TERMINATION' });
+    const mail = renderOtpEmail(confirm);
+
+    it('has its own subject, without the code', () => {
+      expect(mail.subject).toBe(CONFIRM_MUTUAL_TERMINATION_OTP_SUBJECT);
+      expect(mail.subject).not.toContain(confirm.otpCode);
+    });
+
+    it('renders otp-confirm-mutual-termination/v1 exactly', () => {
+      expect(mail.body).toBe(
+        [
+          'Dùng mã dùng một lần này để xác nhận bạn đồng ý chấm dứt hợp đồng',
+          'theo đề nghị của bên kia trên AgriContract.',
+          '',
+          '482913',
+          '',
+          'Hợp đồng: ctr-otp-1',
+          'Hết hạn: 04/11/2026 17:15:00 (giờ Việt Nam)',
+          '',
+          'Trước khi nhập mã, hãy kiểm tra mã vân tay (SHA-256) của hợp đồng',
+          'hiển thị trên màn hình là:',
+          'a'.repeat(64),
+          '',
+          'Khi bạn nhập mã, hợp đồng chấm dứt theo thoả thuận: các đợt chưa tất',
+          'toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã phong tỏa',
+          'chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Việc',
+          'này không làm lại được. Trước khi nhập mã, không có gì thay đổi.',
+          '',
+          'Không đưa mã này cho bất kỳ ai. Nhân viên AgriContract không bao giờ',
+          'hỏi mã này. Nếu bạn không đồng ý chấm dứt hợp đồng này, hãy bỏ qua',
+          'email: không có gì thay đổi nếu không có mã.',
+        ].join('\n'),
+      );
+    });
+
+    it('stores its own placeholder body, which holds no code', () => {
+      expect(CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY).toContain(
+        'otp-confirm-mutual-termination/v1',
+      );
+      expect(CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY).not.toMatch(/\d{6}/);
+    });
+  });
+
+  describe('purpose TERMINATE_FOR_BREACH', () => {
+    const breach = otpRequest({ purpose: 'TERMINATE_FOR_BREACH' });
+    const mail = renderOtpEmail(breach);
+
+    it('has its own subject, without the code', () => {
+      expect(mail.subject).toBe(TERMINATE_FOR_BREACH_OTP_SUBJECT);
+      expect(mail.subject).not.toBe(CONFIRM_MUTUAL_TERMINATION_OTP_SUBJECT);
+      expect(mail.subject).not.toContain(breach.otpCode);
+    });
+
+    it('renders otp-terminate-for-breach/v1 exactly', () => {
+      expect(mail.body).toBe(
+        [
+          'Dùng mã dùng một lần này để xác nhận yêu cầu chấm dứt hợp đồng do',
+          'bên kia vi phạm, theo quyết định đã có hiệu lực trên AgriContract.',
+          '',
+          '482913',
+          '',
+          'Hợp đồng: ctr-otp-1',
+          'Hết hạn: 04/11/2026 17:15:00 (giờ Việt Nam)',
+          '',
+          'Trước khi nhập mã, hãy kiểm tra mã vân tay (SHA-256) của hợp đồng',
+          'hiển thị trên màn hình là:',
+          'a'.repeat(64),
+          '',
+          'Khi bạn nhập mã, hợp đồng chấm dứt: bên vi phạm mất toàn bộ tiền cọc',
+          'và chịu phạt theo hợp đồng, tiền cọc của bạn được hoàn, tiền các đợt',
+          'đã phong tỏa chưa cân hoàn bên mua. Việc này không làm lại được.',
+          'Trước khi nhập mã, không có gì thay đổi.',
+          '',
+          'Không đưa mã này cho bất kỳ ai. Nhân viên AgriContract không bao giờ',
+          'hỏi mã này. Nếu bạn không yêu cầu chấm dứt hợp đồng này, hãy bỏ qua',
+          'email: không có gì thay đổi nếu không có mã.',
+        ].join('\n'),
+      );
+    });
+
+    it('stores its own placeholder body, which holds no code', () => {
+      expect(TERMINATE_FOR_BREACH_OTP_LOG_BODY).toContain(
+        'otp-terminate-for-breach/v1',
+      );
+      expect(TERMINATE_FOR_BREACH_OTP_LOG_BODY).not.toMatch(/\d{6}/);
     });
   });
 
