@@ -13,6 +13,7 @@ jobs:
     outputs:
       java: ${{ steps.modules.outputs.java }}
       notification: ${{ steps.modules.outputs.notification }}
+      conversation: ${{ steps.modules.outputs.conversation }}
       analytics: ${{ steps.modules.outputs.analytics }}
       pricing: ${{ steps.modules.outputs.pricing }}
       file: ${{ steps.modules.outputs.file }}
@@ -57,6 +58,11 @@ jobs:
               - 'backend/notification-service/**'
               # Read by test/contract/*.contract.spec.ts
               - 'contracts/**'
+            conversation:
+              - 'backend/shared/node-eventing/**'
+              - 'backend/conversation-service/**'
+              # Read by test/contract/*.contract.spec.ts
+              - 'contracts/**'
             analytics:
               - 'backend/shared/node-eventing/**'
               - 'backend/shared/node-arch-rules/**'
@@ -92,6 +98,7 @@ jobs:
           if [ "$EVENT" = "push" ] || echo "$CHANGES" | jq -e 'index("all")' > /dev/null; then
             java="$all"
             notification=true
+            conversation=true
             analytics=true
             pricing=true
             file=true
@@ -99,6 +106,7 @@ jobs:
           else
             java=$(jq -cn --argjson all "$all" --argjson changed "$CHANGES" '$all - ($all - $changed)')
             notification=$(echo "$CHANGES" | jq 'index("notification") != null')
+            conversation=$(echo "$CHANGES" | jq 'index("conversation") != null')
             analytics=$(echo "$CHANGES" | jq 'index("analytics") != null')
             pricing=$(echo "$CHANGES" | jq 'index("pricing") != null')
             file=$(echo "$CHANGES" | jq 'index("file") != null')
@@ -107,12 +115,13 @@ jobs:
           {
             echo "java=$java"
             echo "notification=$notification"
+            echo "conversation=$conversation"
             echo "analytics=$analytics"
             echo "pricing=$pricing"
             echo "file=$file"
             echo "frontend=$frontend"
           } >> "$GITHUB_OUTPUT"
-          echo "Java modules: $java | notification: $notification | analytics: $analytics | pricing: $pricing | file: $file | frontend: $frontend"
+          echo "Java modules: $java | notification: $notification | conversation: $conversation | analytics: $analytics | pricing: $pricing | file: $file | frontend: $frontend"
 
   # Every PR closes exactly one issue (Definition of Done). Reads the current body through the API,
   # so fixing the description and re-running this job is enough; no new push needed.
@@ -367,6 +376,72 @@ jobs:
           MAIL_HOST: 127.0.0.1
           MAIL_PORT: '1025'
           MAILHOG_API_URL: http://127.0.0.1:8025
+        run: npm run test:int
+
+  conversation-service:
+    needs: changes
+    if: needs.changes.outputs.conversation == 'true'
+    runs-on: ubuntu-latest
+
+    # For test:int. Same image, database and host port as the compose conversation-db.
+    services:
+      conversation-db:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: conversation_db
+        ports:
+          - 3319:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/shared/node-eventing/package-lock.json
+            backend/conversation-service/package-lock.json
+
+      - name: Build node-eventing
+        working-directory: backend/shared/node-eventing
+        run: |
+          npm ci
+          npm run build
+
+      - name: Lint, test and build conversation-service
+        working-directory: backend/conversation-service
+        run: |
+          npm ci
+          npm run lint:check
+          npm test
+          npm run build
+
+      # The app does not migrate; compose's conversation-migrate does, with the same Flyway image.
+      - name: Migrate conversation_db (Flyway)
+        run: >-
+          docker run --rm --network host
+          -v "$GITHUB_WORKSPACE/backend/conversation-service/db/migration:/flyway/sql:ro"
+          flyway/flyway:10.10.0
+          "-url=jdbc:mysql://127.0.0.1:3319/conversation_db?allowPublicKeyRetrieval=true"
+          -user=root -password=password -connectRetries=20 migrate
+
+      # The store's SQL, the insert-only triggers and the UNIQUE (rfqId, seller) race on real MySQL.
+      - name: Integration tests (test:int)
+        working-directory: backend/conversation-service
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3319'
+          DB_NAME: conversation_db
+          DB_USERNAME: root
+          DB_PASSWORD: password
         run: npm run test:int
 
   analytics-service:
@@ -627,7 +702,7 @@ jobs:
   # The only required check on main. Jobs skipped by the path filter count as passed;
   # a failed or cancelled job fails the gate.
   ci-gate:
-    needs: [changes, pr-policy, contracts, maven-deps, java, notification-service, analytics-service, pricing-service, file-service, frontend]
+    needs: [changes, pr-policy, contracts, maven-deps, java, notification-service, conversation-service, analytics-service, pricing-service, file-service, frontend]
     if: always()
     runs-on: ubuntu-latest
     steps:
