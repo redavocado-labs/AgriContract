@@ -1,35 +1,39 @@
 {
   "handleCategoryApproved": {
-    "subject": "[AgriContract] Category proposal approved",
+    "subject": "[AgriContract] Danh mục đề xuất đã được duyệt",
     "body": [
       {
-        "text": "Your proposed category \""
+        "text": "Danh mục \""
       },
       {
         "field": "name"
       },
       {
-        "text": "\" has been approved."
+        "text": "\" bạn đề xuất đã được duyệt."
       }
     ],
-    "recipients": ["proposedByEmail"]
+    "recipients": [
+      "proposedByEmail"
+    ]
   },
   "handleCategoryRejected": {
-    "subject": "[AgriContract] Category proposal rejected",
+    "subject": "[AgriContract] Danh mục đề xuất bị từ chối",
     "body": [
       {
-        "text": "Your proposed category \""
+        "text": "Danh mục \""
       },
       {
         "field": "name"
       },
       {
-        "text": "\" has been rejected. Reason: "
+        "text": "\" bạn đề xuất bị từ chối. Lý do: "
       },
       {
         "field": "rejectionReason"
       }
     ],
-    "recipients": ["proposedByEmail"]
+    "recipients": [
+      "proposedByEmail"
+    ]
   }
 }

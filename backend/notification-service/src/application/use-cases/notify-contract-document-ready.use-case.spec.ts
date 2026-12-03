@@ -72,7 +72,7 @@ describe('NotifyContractDocumentReadyUseCase', () => {
     for (const [i, recipient] of ANCHOR_RECIPIENTS.entries()) {
       const mail = email.sent[i];
       expect(mail.subject).toBe(
-        `[AgriContract] Final signed contract ${CONTRACT_ID}`,
+        `[AgriContract] Bản hợp đồng đã ký hoàn chỉnh ${CONTRACT_ID}`,
       );
       expect(mail.body).toBe(contractDocumentReadyBody(command, PDF));
       expect(mail.attachments).toEqual([
@@ -201,34 +201,35 @@ describe('NotifyContractDocumentReadyUseCase', () => {
 });
 
 describe('contractDocumentReadyBody', () => {
-  it('contract-final-pdf/v1: the document, the attachment and both hashes', () => {
+  it('contract-final-pdf/v2: the document, the attachment and both hashes', () => {
     expect(contractDocumentReadyBody(documentReadyCommand(), PDF)).toBe(
       [
-        'The final signed contract is ready. Its PDF is attached to this email.',
+        'Bản hợp đồng đã ký hoàn chỉnh đã sẵn sàng. Tệp PDF được đính kèm email',
+        'này.',
         '',
-        `Contract:     ${CONTRACT_ID}`,
-        `Document:     ${DOCUMENT_ID}`,
-        'Template:     VN_COFFEE_B2B',
-        'Version:      1.0.0',
-        'Generated at:',
-        '2026-11-25 11:00:00 Vietnam time (2026-11-25T04:00:00.000Z UTC)',
+        `Hợp đồng:     ${CONTRACT_ID}`,
+        `Văn bản:      ${DOCUMENT_ID}`,
+        'Mẫu:          VN_COFFEE_B2B',
+        'Phiên bản:    1.0.0',
+        'Thời điểm tạo:',
+        '25/11/2026 11:00:00 (giờ Việt Nam)',
         '',
-        'Attached PDF:',
-        `File:         ${DOCUMENT_FILE_ID}`,
-        `Name:         contract-${CONTRACT_ID}.pdf`,
-        `Size:         ${DOCUMENT_PDF.length} bytes`,
-        'SHA-256 of the PDF (documentFileHash):',
+        'Tệp PDF đính kèm:',
+        `Mã tệp:       ${DOCUMENT_FILE_ID}`,
+        `Tên tệp:      contract-${CONTRACT_ID}.pdf`,
+        `Dung lượng:   ${DOCUMENT_PDF.length} byte`,
+        'SHA-256 của tệp PDF (documentFileHash):',
         DOCUMENT_PDF_SHA256,
         '',
-        'SHA-256 of the signed contract terms it was rendered from',
+        'SHA-256 của điều khoản hợp đồng đã ký dùng để tạo tệp',
         '(sourceContentHash):',
         TERMS_SNAPSHOT_HASH,
         '',
-        'The SHA-256 of the attached file was checked against documentFileHash',
-        'before this email was sent. To check it yourself, compute the SHA-256 of',
-        'the attachment: it must equal the value above. The two hashes answer',
-        'different questions: documentFileHash identifies this PDF file,',
-        'sourceContentHash the signed contract content it presents.',
+        'SHA-256 của tệp đính kèm đã được đối chiếu với documentFileHash trước',
+        'khi gửi email này. Để tự kiểm tra, hãy tính SHA-256 của tệp đính kèm:',
+        'kết quả phải bằng giá trị trên. Hai mã này trả lời hai câu hỏi khác',
+        'nhau: documentFileHash xác định tệp PDF này, sourceContentHash xác định',
+        'nội dung hợp đồng đã ký mà tệp trình bày.',
         '',
       ].join('\n'),
     );

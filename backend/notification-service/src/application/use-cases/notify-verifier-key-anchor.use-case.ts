@@ -17,7 +17,8 @@ import type { NotificationSender } from '../notification-sender';
 
 const KIND = COMMAND_KINDS.verifierKeyAnchor;
 
-const SUBJECT = '[AgriContract] External Verifier public key registered';
+const SUBJECT =
+  '[AgriContract] Đã đăng ký khoá công khai của External Verifier';
 
 export class NotifyVerifierKeyAnchorUseCase {
   constructor(private readonly sender: NotificationSender) {}
@@ -35,23 +36,23 @@ export class NotifyVerifierKeyAnchorUseCase {
 }
 
 /**
- * The email text of `verifier-key-anchor/v1`. Changing it is a new template
+ * The email text of `verifier-key-anchor/v2`. Changing it is a new template
  * version: rows already written name the text they sent.
  */
 export function verifierKeyAnchorBody(
   command: VerifierKeyAnchorRequestedCommand,
 ): string {
   return [
-    'A public key was registered as the External Verifier key of',
-    'AgriContract. Its fingerprint:',
+    'Một khoá công khai đã được đăng ký làm khoá External Verifier của',
+    'AgriContract. Dấu vân tay của khoá:',
     '',
     command.publicKeyFingerprint,
     '',
-    'Keep this email: it is your copy, outside the platform, of the key the',
-    'platform now trusts for emergency lock and unlock requests. Every valid',
-    'change of that key sends you an email like this one. If this is not',
-    'the fingerprint of a key you hold, the key was registered without you:',
-    'report it at once.',
+    'Hãy giữ email này: đây là bản lưu của bạn, ngoài nền tảng, về khoá mà',
+    'nền tảng hiện tin cậy cho các lệnh khoá và mở khoá khẩn cấp. Mỗi lần',
+    'đổi khoá hợp lệ, bạn đều nhận một email như thế này. Nếu đây không phải',
+    'dấu vân tay của khoá bạn giữ, khoá đã được đăng ký mà không có bạn: hãy',
+    'báo ngay.',
     '',
   ].join('\n');
 }

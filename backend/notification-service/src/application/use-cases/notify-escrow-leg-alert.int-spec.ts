@@ -26,6 +26,7 @@ import { parseEscrowLegAlertRequested } from '../../infrastructure/messaging/not
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyEscrowLegAlertUseCase } from './notify-escrow-leg-alert.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -137,7 +138,7 @@ describe('escrow leg alert email on real MySQL and MailHog', () => {
         recipient_user_id: null,
         event_type: 'notification.escrow_leg_alert_requested',
         notification_type: 'ESCROW_LEG_STUCK',
-        template_version: 'escrow-leg-stuck/v1',
+        template_version: 'escrow-leg-stuck/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -145,22 +146,22 @@ describe('escrow leg alert email on real MySQL and MailHog', () => {
 
     const mails = await mailsTo(address);
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] An escrow deposit is waiting on the bank too long',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Khoản tiền cọc ký quỹ chờ ngân hàng quá lâu',
     );
     // Lines within 76 characters: sent as 7bit, the ids read unbroken.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    const body = mails[0].Content.Body;
+    const body = mailText(mails[0]);
     for (const line of [
-      `Contract:     ${LEG_ALERT_CONTRACT_ID}`,
-      `Leg:          ${LEG_ALERT_LEG_ID}`,
-      'Party:        BUYER',
-      'Status:       REQUESTED (lock sent to the bank, no result yet)',
-      'Amount:       150,000,000.00 VND',
-      `Bank command: ${LEG_ALERT_BANK_COMMAND_ID}`,
-      '2026-11-21 10:00:00 Vietnam time (2026-11-21T03:00:00.000Z UTC)',
+      `Hợp đồng:     ${LEG_ALERT_CONTRACT_ID}`,
+      `Khoản (leg):  ${LEG_ALERT_LEG_ID}`,
+      'Bên:          BUYER',
+      'Trạng thái:   REQUESTED (đã gửi lệnh phong tỏa, chưa có kết quả)',
+      'Số tiền:      150.000.000 ₫',
+      `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
+      '21/11/2026 10:00:00 (giờ Việt Nam)',
       'bank_command_replay_mismatch',
     ]) {
       expect(body).toContain(line);
@@ -179,17 +180,17 @@ describe('escrow leg alert email on real MySQL and MailHog', () => {
     expect(await rowsOf(resolved.eventId)).toMatchObject([
       {
         notification_type: 'ESCROW_LEG_RESOLVED',
-        template_version: 'escrow-leg-resolved/v1',
+        template_version: 'escrow-leg-resolved/v2',
         status: 'SENT',
       },
     ]);
     const mails = await mailsTo(address);
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] A stuck escrow deposit has its bank result',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Khoản tiền cọc ký quỹ bị treo đã có kết quả ngân hàng',
     );
-    expect(mails[0].Content.Body).toContain(
-      'Status:       LOCKED (locked by the bank)',
+    expect(mailText(mails[0])).toContain(
+      'Trạng thái:   LOCKED (ngân hàng đã phong tỏa)',
     );
   });
 
@@ -210,19 +211,17 @@ describe('escrow leg alert email on real MySQL and MailHog', () => {
       {
         recipient_email: address,
         notification_type: 'ESCROW_LEG_RETURN_EXHAUSTED',
-        template_version: 'escrow-leg-return-exhausted/v1',
+        template_version: 'escrow-leg-return-exhausted/v2',
         status: 'SENT',
       },
     ]);
     const mails = await mailsTo(address);
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] An escrow deposit return failed with no retry left',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Hoàn tiền cọc ký quỹ thất bại, hết lượt gửi lại',
     );
-    expect(mails[0].Content.Body).toContain(
-      'The deposit has not been returned.',
-    );
-    expect(mails[0].Content.Body).toContain('Last failed return:');
+    expect(mailText(mails[0])).toContain('Tiền cọc chưa được');
+    expect(mailText(mails[0])).toContain('Lần hoàn thất bại gần nhất:');
   });
 
   it('STUCK then RESOLVED of one leg are two rows and two emails', async () => {

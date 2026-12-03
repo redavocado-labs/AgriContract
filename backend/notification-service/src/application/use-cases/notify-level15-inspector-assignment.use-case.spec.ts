@@ -41,13 +41,13 @@ describe('NotifyLevel15InspectorAssignmentUseCase', () => {
     [
       'ASSIGNED',
       inspectorCommand(),
-      'You have been assigned a Level 1.5 inspection',
+      'Bạn được giao một vụ giám định Level 1.5',
       COMMAND_KINDS.level15InspectorAssigned,
     ],
     [
       'CANCELLED',
       CANCELLED,
-      'Your Level 1.5 inspection was cancelled',
+      'Vụ giám định Level 1.5 của bạn đã bị huỷ',
       COMMAND_KINDS.level15InspectorCancelled,
     ],
   ])(
@@ -108,37 +108,37 @@ describe('NotifyLevel15InspectorAssignmentUseCase', () => {
 
 describe('level15InspectorAssignmentBody', () => {
   const DETAILS = [
-    `Contract:   ${INSPECTOR_CONTRACT_ID}`,
-    `Milestone:  ${INSPECTOR_MILESTONE_ID}`,
-    `Commission: ${INSPECTOR_COMMISSION_ID}`,
+    `Hợp đồng:   ${INSPECTOR_CONTRACT_ID}`,
+    `Đợt:        ${INSPECTOR_MILESTONE_ID}`,
+    `Vụ giám định: ${INSPECTOR_COMMISSION_ID}`,
   ];
 
-  it('ASSIGNED (level1-5-inspector-assigned/v1): the case, the due date, and not to start before the free cancellation deadline', () => {
+  it('ASSIGNED (level1-5-inspector-assigned/v2): the case, the due date, and not to start before the free cancellation deadline', () => {
     expect(level15InspectorAssignmentBody(inspectorCommand())).toBe(
       [
-        'You have been assigned a Level 1.5 inspection of a disputed milestone.',
+        'Bạn được giao giám định Level 1.5 cho một đợt giao đang tranh chấp.',
         '',
         ...DETAILS,
         '',
-        'Report due:',
-        '2026-11-25 17:00:00 Vietnam time (2026-11-25T10:00:00.000Z UTC)',
+        'Hạn nộp báo cáo:',
+        '25/11/2026 17:00:00 (giờ Việt Nam)',
         '',
-        'The case may still be cancelled until:',
-        '2026-11-21 09:00:00 Vietnam time (2026-11-21T02:00:00.000Z UTC)',
-        'Do not start the inspection before then. If the parties end the',
-        'dispute first, the case is cancelled and you will be told by email.',
+        'Vụ việc vẫn có thể bị huỷ cho đến:',
+        '21/11/2026 09:00:00 (giờ Việt Nam)',
+        'Đừng bắt đầu giám định trước thời điểm đó. Nếu hai bên kết thúc tranh',
+        'chấp trước, vụ việc bị huỷ và bạn sẽ được báo qua email.',
         '',
       ].join('\n'),
     );
   });
 
-  it('CANCELLED (level1-5-inspector-cancelled/v1): the case is closed, no visit, no report', () => {
+  it('CANCELLED (level1-5-inspector-cancelled/v2): the case is closed, no visit, no report', () => {
     expect(level15InspectorAssignmentBody(CANCELLED)).toBe(
       [
-        'The Level 1.5 inspection you were assigned has been cancelled: the',
-        'parties ended the milestone dispute.',
+        'Vụ giám định Level 1.5 bạn được giao đã bị huỷ: hai bên đã kết thúc',
+        'tranh chấp của đợt giao.',
         '',
-        'The case is closed. No visit and no report are needed.',
+        'Vụ việc đã đóng. Không cần đến hiện trường và không cần báo cáo.',
         '',
         ...DETAILS,
         '',

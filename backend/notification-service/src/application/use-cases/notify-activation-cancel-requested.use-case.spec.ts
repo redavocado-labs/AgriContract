@@ -42,7 +42,7 @@ describe('NotifyActivationCancelRequestedUseCase', () => {
 
     expect(email.sent.map((m) => m.to)).toEqual(['seller@cancel.test']);
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] Cancel requested for contract ${command.contractId}`,
+      `[AgriContract] Yêu cầu huỷ hợp đồng ${command.contractId}`,
     );
   });
 
@@ -58,7 +58,7 @@ describe('NotifyActivationCancelRequestedUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.activation_cancel_requested',
       notificationType: 'ACTIVATION_CANCEL_REQUESTED',
-      templateVersion: 'activation-cancel-requested/v1',
+      templateVersion: 'activation-cancel-requested/v2',
       recipientUserId: CANCEL_RECIPIENT.userId,
     });
   });
@@ -85,28 +85,28 @@ describe('NotifyActivationCancelRequestedUseCase', () => {
   });
 });
 
-describe('activationCancelBody (activation-cancel-requested/v1)', () => {
+describe('activationCancelBody (activation-cancel-requested/v2)', () => {
   const command = cancelCommand();
 
   it('tells the other party who asked, what they can do, and from when silence is enough', () => {
     expect(activationCancelBody(command, CANCEL_RECIPIENT)).toBe(
       [
-        'The buyer has asked to cancel contract',
+        'Bên mua đã yêu cầu huỷ hợp đồng',
         `${command.contractId}.`,
         '',
-        'The contract was signed but never became active, because the deposits',
-        'could not be locked. Nobody breached it, so nobody is penalised.',
+        'Hợp đồng đã ký nhưng chưa bắt đầu thực hiện, vì tiền cọc chưa phong tỏa',
+        'được. Không bên nào vi phạm, nên không bên nào bị phạt.',
         '',
-        'If you also want to cancel, request the cancel in AgriContract: once',
-        'both parties have asked, the refund of the deposits starts at once.',
+        'Nếu bạn cũng muốn huỷ, hãy gửi yêu cầu huỷ trên AgriContract: khi cả',
+        'hai bên đã yêu cầu, tiền cọc được hoàn lại ngay.',
         '',
-        "If you do nothing, the buyer's request alone is enough from:",
-        '2026-11-14 10:00:00 Vietnam time (2026-11-14T03:00:00.000Z UTC)',
-        'Unless the buyer withdraws the request by then, the contract is',
-        'then cancelled and the deposits returned without anything more from you.',
+        'Nếu bạn không làm gì, chỉ riêng yêu cầu của bên mua là đủ kể từ:',
+        '14/11/2026 10:00:00 (giờ Việt Nam)',
+        'Nếu đến lúc đó bên mua không rút yêu cầu, hợp đồng bị huỷ',
+        'và tiền cọc được hoàn lại mà bạn không cần làm gì thêm.',
         '',
-        'If the deposits are locked before then, the contract becomes active as',
-        'signed and every cancel request lapses.',
+        'Nếu tiền cọc được phong tỏa trước thời điểm đó, hợp đồng bắt đầu thực hiện',
+        'như đã ký và mọi yêu cầu huỷ hết hiệu lực.',
         '',
       ].join('\n'),
     );
@@ -118,9 +118,9 @@ describe('activationCancelBody (activation-cancel-requested/v1)', () => {
       { ...CANCEL_RECIPIENT, role: 'BUYER' },
     );
 
-    expect(body).toMatch(/^The seller has asked to cancel contract/);
-    expect(body).toContain("the seller's request alone is enough from:");
-    expect(body).toContain('If you also want to cancel');
+    expect(body).toMatch(/^Bên bán đã yêu cầu huỷ hợp đồng/);
+    expect(body).toContain('chỉ riêng yêu cầu của bên bán là đủ kể từ:');
+    expect(body).toContain('Nếu bạn cũng muốn huỷ');
   });
 
   it.each([
@@ -132,15 +132,13 @@ describe('activationCancelBody (activation-cancel-requested/v1)', () => {
       role,
     });
 
-    expect(body).not.toContain('If you also want to cancel');
-    expect(body).not.toContain('If you do nothing');
+    expect(body).not.toContain('Nếu bạn cũng muốn huỷ');
+    expect(body).not.toContain('Nếu bạn không làm gì');
     expect(body).toContain(
-      "If the other party does not also ask, the buyer's request alone",
+      'Nếu bên kia không cùng yêu cầu, chỉ riêng yêu cầu của bên mua',
     );
-    expect(body).toContain(
-      '2026-11-14 10:00:00 Vietnam time (2026-11-14T03:00:00.000Z UTC)',
-    );
-    expect(body).toContain('every cancel request lapses.');
+    expect(body).toContain('14/11/2026 10:00:00 (giờ Việt Nam)');
+    expect(body).toContain('mọi yêu cầu huỷ hết hiệu lực.');
   });
 
   it('converts an instant sent with an offset', () => {
@@ -149,9 +147,7 @@ describe('activationCancelBody (activation-cancel-requested/v1)', () => {
         { ...command, oneSidedCancelAllowedFrom: '2026-11-14T10:00:00+07:00' },
         CANCEL_RECIPIENT,
       ),
-    ).toContain(
-      '2026-11-14 10:00:00 Vietnam time (2026-11-14T03:00:00.000Z UTC)',
-    );
+    ).toContain('14/11/2026 10:00:00 (giờ Việt Nam)');
   });
 
   it.each(['BUYER', 'SELLER', 'OPERATOR'] as const)(

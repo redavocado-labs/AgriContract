@@ -20,8 +20,8 @@ import { NotificationSender } from '../notification-sender';
 import { NotifyContractAnchorUseCase } from './notify-contract-anchor.use-case';
 
 const KIND = COMMAND_KINDS.contractAnchor;
-const CANONICAL_LABEL = 'Canonical form (this is what the hash covers):';
-const READABLE_LABEL = 'Signed terms, laid out for reading:';
+const CANONICAL_LABEL = 'Dạng chuẩn hoá (phần mã vân tay bao gồm):';
+const READABLE_LABEL = 'Điều khoản đã ký, trình bày để đọc:';
 
 function setup() {
   const logs = new InMemoryNotificationLogRepository();
@@ -53,7 +53,7 @@ describe('NotifyContractAnchorUseCase', () => {
     ]);
     expect(new Set(email.sent.map((m) => m.subject)).size).toBe(1);
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] Signed contract ${command.contractId}`,
+      `[AgriContract] Hợp đồng đã ký ${command.contractId}`,
     );
   });
 
@@ -66,7 +66,7 @@ describe('NotifyContractAnchorUseCase', () => {
     const body = email.sent[0].body;
     expect(body).toContain(command.contractId);
     expect(body).toContain(command.signedContentHash);
-    expect(body).toContain(command.signedAt);
+    expect(body).toContain('08/11/2026 16:30:00 (giờ Việt Nam)');
     // The snapshot is rendered whole: every value the hash covers is readable.
     expect(body).toContain('"agreedPrice": "92000.00"');
     expect(body).toContain('"totalContractValue": "110400000.00"');
