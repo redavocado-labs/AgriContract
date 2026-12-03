@@ -233,6 +233,22 @@ Cả 2 hành động vào `audit_record` như `source_type` mới (`SECURITY_LOC
 
 ---
 
+### 3.7 Tài khoản ngân hàng giả lập của tổ chức (D142, 03/12/2026 — code ở #797, thay §3.6)
+
+Bank mock đóng vai **ngân hàng**: ngoài tài khoản ký quỹ chung (FBO, §2) nó giữ thêm **một tài khoản giả lập cho mỗi tổ chức**, là tài khoản công ty mà tổ chức khai lúc đăng ký (user-service §10.6c). Sàn không giữ tiền người dùng, không có API nạp tiền.
+
+| Bảng | Nội dung |
+|---|---|
+| `simulated_bank_account` | `organizationId` (UNIQUE), `bankCode`, `accountNumber`, `accountHolderName`, `balance` (Money, ≥ 0), `updatedAt` |
+
+- **Mở tài khoản:** consume `user.organization_bank_account_set` (dedup `eventId`). Đã có tài khoản cho tổ chức → cập nhật số/tên, giữ số dư.
+- **Tra tên chủ tài khoản:** `POST /internal/v1/bank/account-name-lookups` (`lookupBankAccountName` của user-service gọi). Mock: số đã có trong bảng → trả tên đó; số chưa có → ở profile demo/dev trả tên pháp nhân mà user-service gửi kèm (để tổ chức mới đăng ký vẫn đi tiếp), profile khác trả 404 `ACCOUNT_NOT_FOUND`.
+- **Khoá** (`LOCK_BUYER_DEPOSIT`, `LOCK_SELLER_DEPOSIT`, `LOCK_MILESTONE`): trong cùng transaction ghi `LedgerEntry` và trừ `balance` của tổ chức bị khoá; `balance` không đủ → `bank.lock_failed` `INSUFFICIENT_BALANCE`, không ghi gì (lệnh gửi lại được xử lý từ đầu như §3.6). Không có tài khoản → `bank.lock_failed` `ACCOUNT_NOT_FOUND`.
+- **Release/refund/seize:** ghi ledger như cũ và cộng `balance` của tổ chức nhận. Tổng `balance` + tiền trong ký quỹ chỉ đổi khi đặt số dư demo (dưới); bất biến ledger §2b giữ nguyên.
+- **`getMyBankAccount`:** `available` = `balance`; `lockedInEscrow` = tổng ledger đang khoá của tổ chức (tính từ `LedgerEntry`, không lưu sẵn).
+- **Demo:** seed số dư cho tổ chức demo; `PUT /internal/v1/bank/demo/accounts/{organizationId}/balance` (`setDemoAccountBalance`, service auth, không qua gateway, chỉ khi `bank.demo-controls.enabled=true`) đặt số dư để diễn "công ty hết tiền" / "công ty vừa chuyển thêm tiền vào tài khoản". Mỗi lần đặt ghi log WARN vì nó tạo/huỷ tiền ngoài ledger.
+- Khi #797 code xong, công tắc §3.6 và `setDemoInsufficientFunds` bị gỡ.
+
 ### 3.6 Công tắc demo "hết tiền" (D122, 30/11/2026)
 
 Bank mock là người ghi sổ, không giữ số dư tài khoản của buyer/seller, nên ngoài đời "không đủ số dư" không bao giờ xảy ra khi chạy mock. Để demo được nhánh thiếu tiền của BF-05 (§6b milestone-escrow: cure window, OPERATOR thử khoá lại, D117 giữ số ngày còn lại, hết hạn thành lỗi buyer), bank mock có một công tắc demo cho từng user:
@@ -350,7 +366,7 @@ CREATE TABLE used_nonce (
 - **Roadmap docx §4.2 "Bank Integration — tích hợp escrow thật"** — định vị lại trong `decisions.md` cùng entry `[2026-07-03]`, không xoá: mục tiêu Phase 2 là thiết kế sẵn sàng tích hợp, không phải tích hợp thật.
 - **Multi-bank (Agribank vs BIDV)** — không cần model, mock giả định 1 pooled account duy nhất.
 - **Accounting đầy đủ / hoá đơn điện tử (18/07/2026)** — ngoài scope có chủ đích: giao dịch mua bán là giữa Buyer–Seller, hoá đơn do Seller xuất theo NĐ123; platform chỉ cung cấp chứng từ hỗ trợ (statement export §5b.2) + ledger 10 năm. Kế toán của chính platform chưa có gì để hạch toán vì chưa có fee model.
-- **Chưa mô phỏng tài khoản riêng của user (D122):** bank mock chỉ giữ pool tiền đã khoá theo hợp đồng, không có số dư tài khoản ngân hàng của buyer/seller, nên không tự phát sinh "không đủ số dư"; Phase 2 dùng công tắc demo §3.6. Bản nâng cấp sau demo: mỗi user có tài khoản mô phỏng (nạp tiền, trừ khi khoá, cộng khi release/refund/seize), seed số dư cho tài khoản demo; khi đó công tắc §3.6 bỏ.
+- **Tài khoản ngân hàng của tổ chức là giả lập (D142, §3.7):** tra tên chủ tài khoản giả lập; bước tổ chức ký với ngân hàng cho phép phong tỏa/trích tiền theo lệnh của sàn không mô phỏng. Trước khi #797 code xong, mock chưa có số dư và demo dùng công tắc §3.6.
 - **Đổi khoá ký của External Verifier (D121):** Phase 2 chỉ đăng ký public key P-256 lúc deploy (cấu hình + bảng `verifier_public_key`). Muốn đổi khoá phải sửa cấu hình và deploy lại bank-service. Đổi khoá tại chỗ bằng lệnh có chữ ký khoá cũ (đăng ký khoá mới, vô hiệu khoá cũ) cần API và vòng đời khoá riêng, chưa làm. Đổi khoá là việc hiếm và có kế hoạch, nên deploy lại là chấp nhận được.
 - **Kill switch phụ thuộc External Verifier tồn tại & giữ private key an toàn (§3.5)** — cơ chế chỉ chạy khi deployment có 1 tổ chức vận hành (Software Buyer) đóng vai verifier và giữ private key trong hạ tầng của họ. Không cột cứng VICOFA — bất kỳ tổ chức mua platform nào cũng đóng vai này. Nếu External Verifier để lộ private key hoặc chính họ thông đồng với Admin, cơ chế không còn tác dụng — đây là giới hạn cố hữu của mô hình trusted-operator (`hash-chain-phase2-design.md` §6), không phải lỗi thực thi. Genesis public key baked deploy-time nằm ngoài tầm Admin runtime là điều kiện tiên quyết để cơ chế đứng vững (§3.5.6).
 
