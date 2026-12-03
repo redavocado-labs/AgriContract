@@ -63,6 +63,7 @@ Twelve services behind one gateway. Each service owns its MySQL schema; services
 | `reputation-service` | Spring Boot | Reputation facts and locks, from `remedy.finalized` only |
 | `audit-service` | Spring Boot | Hash-chained audit records, chain verification |
 | `notification-service` | NestJS | Every email, with a persisted send log keyed per event and recipient |
+| `conversation-service` | NestJS | Buyer–seller chat per RFQ or contract, insert-only hash-chained messages, websocket push (D131) |
 | `file-service` | NestJS | Uploads to S3-compatible storage, ClamAV scan, inspection report intake by email |
 | `pricing-service` | NestJS | External reference prices, Redis cache |
 | `analytics-service` | NestJS | Platform statistics read model |
