@@ -787,7 +787,7 @@ $defs:
               breachReasonCode: {$ref: "#/$defs/breachReasonCode"}
               severity: {enum: [MINOR, MATERIAL]}
         x-publisher: contract-service
-        x-consumers: [audit-service, conversation-service]
+        x-consumers: [audit-service]
         x-source: milestone-escrow-phase2-design.md sections 6.4 and 7.2
         x-verification-matrix: [11g, 26e, 26h]
         x-side-effect-boundary: Allegation only; no bank or reputation consumer is permitted.
