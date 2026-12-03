@@ -88,6 +88,8 @@ CHANGES = [
     ("28/11/2026", "Defect List", "M", "DEF-20 closed: pricing-service and analytics-service run in the Compose stack "
      "(#715); the load test re-run has 0 errors and the reference price screen loads in about 1.1 s",
      "#714, PR #715, Report 5.4"),
+    ("04/12/2026", "Defect List", "M", "DEF-23 closed: every amount shows two decimals (96.000,00 ₫/kg); "
+     "ST-USA-020 re-run on the demo stack passes", "#717, PR #918, Report 5.4"),
 ]
 for row, (date, item, kind, text, ref) in enumerate(CHANGES, start=12):
     for col, value in zip("ABCDEF", (date, "v1.0", item, kind, text, ref)):
