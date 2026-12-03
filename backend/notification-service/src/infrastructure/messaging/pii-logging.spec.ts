@@ -194,9 +194,7 @@ async function harness(
       'http://localhost:5173',
     ),
     staffAccountChanged: new NotifyStaffAccountChangedUseCase(sender),
-    inspectorLicenceReminder: new NotifyInspectorLicenceReminderUseCase(
-      sender,
-    ),
+    inspectorLicenceReminder: new NotifyInspectorLicenceReminderUseCase(sender),
     accountRecoveryNotice: new NotifyAccountRecoveryNoticeUseCase(
       sender,
       'http://localhost:5173',

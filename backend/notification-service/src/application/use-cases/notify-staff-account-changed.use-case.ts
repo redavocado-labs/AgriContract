@@ -59,12 +59,9 @@ export class NotifyStaffAccountChangedUseCase {
   constructor(private readonly sender: NotificationSender) {}
 
   async execute(command: StaffAccountChangedRequestedCommand): Promise<void> {
-    requireRecipientRoles(
-      command.eventId,
-      KIND.eventType,
-      command.recipients,
-      ['ADMIN'],
-    );
+    requireRecipientRoles(command.eventId, KIND.eventType, command.recipients, [
+      'ADMIN',
+    ]);
     const body = staffAccountChangedBody(command);
 
     await sendToEach(command.recipients, (recipient) =>

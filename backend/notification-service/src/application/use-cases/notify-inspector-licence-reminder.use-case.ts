@@ -52,12 +52,10 @@ export class NotifyInspectorLicenceReminderUseCase {
   async execute(
     command: InspectorLicenceReminderRequestedCommand,
   ): Promise<void> {
-    requireRecipientRoles(
-      command.eventId,
-      KIND.eventType,
-      command.recipients,
-      ['INSPECTOR', 'OPERATOR'],
-    );
+    requireRecipientRoles(command.eventId, KIND.eventType, command.recipients, [
+      'INSPECTOR',
+      'OPERATOR',
+    ]);
     const key = licenceReminderKey(command);
     const subject = `[AgriContract] Giấy phép giám định sẽ hết hạn sau ${DAYS[command.stage]} ngày`;
 

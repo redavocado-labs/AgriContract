@@ -98,7 +98,8 @@ export class SendOtpSmsUseCase {
         text: renderOtpSms(request),
       });
     } catch (err) {
-      const code = err instanceof SmsDeliveryError ? err.code : failureCode(err);
+      const code =
+        err instanceof SmsDeliveryError ? err.code : failureCode(err);
       await this.logs
         .markFailed(log.key, code)
         .catch((logErr: unknown) =>
