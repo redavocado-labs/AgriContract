@@ -5,7 +5,7 @@
 // withdrawn before any signature. The seller's listing is created through the API.
 import { expect, test, type Page } from "@playwright/test"
 import { api, coffeeListing, decodeMail, mail } from "./api"
-import { FUNDING_LEAD, NOT_A_BUSINESS_DAY, businessDaysAfter, contractIdOf, expectStatus, session, todayIct } from "./fixtures"
+import { FUNDING_LEAD, NOT_A_BUSINESS_DAY, businessDaysAfter, contractIdOf, expectStatus, openSignTab, pressSign, session, todayIct } from "./fixtures"
 
 // 1x1 PNG used as the weighing photo
 const PIXEL_PNG = Buffer.from(
@@ -33,18 +33,20 @@ async function expectAvailable(page: Page, listingId: string, quantity: string) 
   }).toPass({ timeout: 60_000, intervals: [2000] })
 }
 
-async function sign(page: Page, email: string, contractId: string) {
+async function sign(page: Page, username: string, contractId: string) {
+  const email = `${username}@test.com`
   const since = new Date(Date.now() - 2000)
+  await openSignTab(page)
   const panel = page.getByRole("region", { name: "Ký hợp đồng" })
   await panel.getByRole("checkbox").check()
-  await panel.getByRole("button", { name: "Gửi mã OTP" }).click()
+  await pressSign(page, username)
   const message = await mail(email, /contract signing code/, since)
   const body = decodeMail(message!.Content.Body)
   expect(body).toContain(contractId)
   const code = body.match(/\b\d{6}\b/)![0]
   await panel.getByRole("group", { name: "Nhập mã OTP" }).getByRole("textbox").first().click()
   await page.keyboard.type(code)
-  await panel.getByRole("button", { name: "Xác nhận chữ ký" }).click()
+  await panel.getByRole("button", { name: "Xác nhận ký" }).click()
 }
 
 /** waits until the milestone page shows this status label (settlement and escrow move by event) */
@@ -91,6 +93,7 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
 
   test("ST-BF03-030 Seller revises the unit price; the terms fingerprint changes", async () => {
     await seller.goto(`/contracts/${contractId}`)
+    await openSignTab(seller)
     await expect(seller.getByText(/[0-9a-f]{8}…[0-9a-f]{8}/).first()).toBeVisible()
     const fingerprint = async () => (await seller.getByRole("main").innerText()).match(/[0-9a-f]{8}…[0-9a-f]{8}/)![0]
     const before = await fingerprint()
@@ -104,15 +107,15 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
 
   test("ST-BF03-040 Buyer signs with the OTP from the mail", async () => {
     await buyer.goto(`/contracts/${contractId}`)
-    await sign(buyer, "buyer1@test.com", contractId)
-    await expect(buyer.getByText("Máy chủ đã xác nhận chữ ký của bạn", { exact: false })).toBeVisible({ timeout: 30_000 })
+    await sign(buyer, "buyer1", contractId)
+    await expect(buyer.getByText("Bạn đã ký hợp đồng này", { exact: false })).toBeVisible({ timeout: 30_000 })
   })
 
   test("ST-BF03-050 Seller signs with the OTP; the contract is SIGNED", async () => {
     test.skip(!!NOT_A_BUSINESS_DAY, NOT_A_BUSINESS_DAY)
     await seller.goto(`/contracts/${contractId}`)
-    await sign(seller, "seller1@test.com", contractId)
-    await expect(seller.getByText("Máy chủ đã xác nhận chữ ký của bạn", { exact: false })).toBeVisible({ timeout: 30_000 })
+    await sign(seller, "seller1", contractId)
+    await expect(seller.getByText("Bạn đã ký hợp đồng này", { exact: false })).toBeVisible({ timeout: 30_000 })
   })
 
   test("ST-BF03-060 Escrow locks both deposits; both parties see the contract ACTIVE", async () => {
