@@ -240,6 +240,7 @@ Không thêm credential, password hoặc Keycloak token vào `user_db`.
 ## 8. Known Limitations / Out of Scope
 
 - Checklist giấy tờ chi tiết theo từng loại hình pháp nhân cần legal review khi làm form thật.
+- **Tài khoản ngân hàng (D142):** tra tên chủ tài khoản là giả lập (bank mock); bước tổ chức ký với ngân hàng cho phép phong tỏa/trích tiền theo lệnh của sàn không mô phỏng.
 - Tự động đối soát giấy phép/đăng ký doanh nghiệp với cơ sở dữ liệu Nhà nước ngoài scope; Operator duyệt thủ công.
 - `lockedUntil` là eventually consistent projection; cửa sổ trễ event nhỏ vẫn tồn tại. Hành động rủi ro cao `sign()` có sync check/fail-closed để thu hẹp.
 - mTLS là hướng production; scope đồ án có thể dùng internal secret trong network cô lập.
@@ -279,7 +280,7 @@ Mô hình này thay cho `UserProfile.organizationName` (chữ tự do) và `auth
 | `legalRepresentative` | Tên, số giấy tờ (đã che bớt khi hiển thị), email/SĐT liên hệ do người nộp khai; `userId` nullable — **không bắt buộc có tài khoản** (§10.5) |
 | `status` | `PENDING_REVIEW \| VERIFIED \| REJECTED \| SUSPENDED` |
 | `taxVerification` | Kết quả Casso gần nhất (§11) |
-| `bankAccountRef` | Tài khoản nhận/trả tiền của tổ chức (bank-service mock theo tổ chức — #797) |
+| `bankAccount` | Tài khoản ngân hàng đứng tên tổ chức: `bankCode`, số tài khoản, tên chủ tài khoản tra được (D142, §10.6c). Tiền khoá và tiền nhận đều đi qua tài khoản này; bank-service giữ tài khoản giả lập tương ứng (#797) |
 
 Tài khoản Keycloak vẫn mang realm role `BUYER`/`SELLER`, nhưng role phải **trùng `tradingRole` của tổ chức** mà tài khoản là thành viên. v1: mỗi tài khoản thuộc đúng một tổ chức.
 
@@ -332,6 +333,7 @@ Tạo tài khoản + xác minh email (D45/D47)
         → nhập MST → Casso trả tên/trạng thái → người nộp xác nhận "đúng công ty tôi"
         → chọn "Tôi là người đại diện theo pháp luật" | "Tôi được tổ chức ủy quyền"
         → tải ĐKKD (+ giấy ủy quyền, + email/SĐT người đại diện nếu được ủy quyền)
+        → khai tài khoản ngân hàng của tổ chức → tra tên chủ tài khoản → xác nhận "đúng tài khoản công ty tôi" (D142)
         → LUÔN trả "Đã nhận yêu cầu. Bạn có thể theo dõi tiến độ trong hồ sơ cá nhân."
         → OPERATOR duyệt (2 người với quyền ký) → tổ chức VERIFIED
 ```
@@ -346,6 +348,15 @@ Tạo tài khoản + xác minh email (D45/D47)
 - Tìm tổ chức: `GET /api/v1/admin/organizations` lọc `status`, `taxStatus` (vd `EXPIRED_RECHECK_REQUIRED` để gọi `recheckOrganizationTaxCode`), `q` theo tên/MST.
 - `requestProfileChange` (đổi tên/MST) và `renewMyAuthorization` (giấy ủy quyền mới) vào chung hàng chờ duyệt tổ chức với kind `PROFILE_CHANGE` / `AUTHORIZATION_RENEWAL`, cùng maker-checker 2 OPERATOR. Không mở hàng chờ riêng.
 - Tổ chức đã `VERIFIED` vẫn upload được `AUTHORIZATION_LETTER`/`OTHER` cho hồ sơ ủy quyền và đổi người đại diện; `BUSINESS_LICENSE` vẫn 409 `PROFILE_VERIFIED`. Hiện tại tổ chức đã duyệt bị kẹt: nộp ủy quyền cần file nhưng upload bị chặn.
+
+### 10.6c Tài khoản ngân hàng của tổ chức (03/12/2026, D142)
+
+Ngoài đời tiền của bên mua/bán nằm ở tài khoản ngân hàng của chính tổ chức; sàn chỉ ra lệnh khoá/chuyển qua ngân hàng, **không giữ tiền và không có chức năng nạp tiền**. "Nạp tiền" = kế toán công ty chuyển tiền vào tài khoản công ty, xảy ra ở ngân hàng.
+
+- **Khai lúc đăng ký:** người nộp nhập `bankCode` + số tài khoản. user-service gọi `POST /internal/v1/bank/account-name-lookups` (bank-service) lấy tên chủ tài khoản, trả cho người nộp qua `lookupBankAccountName` để xác nhận như với Casso; tên lệch tên pháp nhân thì vẫn nộp được nhưng hồ sơ mang tín hiệu bất thường (§10.7) cho OPERATOR. Tài khoản phải đứng tên tổ chức (hộ kinh doanh: tên chủ hộ).
+- **OPERATOR** thấy số tài khoản (đã che), tên chủ tài khoản tra được và kết quả so tên trong `OrganizationReview.submission`.
+- **Tổ chức VERIFIED** → user-service publish `user.organization_bank_account_set` (outbox) → bank-service mở/gắn tài khoản giả lập cho tổ chức. Đổi tài khoản sau đó = `requestProfileChange` (kind `PROFILE_CHANGE`), OPERATOR duyệt rồi publish lại event; tiền đang khoá trong ký quỹ không đổi, chỉ các lần chuyển sau đi tài khoản mới.
+- Thành viên xem tài khoản đã che (`MyOrganization.maskedBankAccount`) và số dư qua `getMyBankAccount` (bank-service).
 
 ### 10.7 Audit và chống hồ sơ giả
 
