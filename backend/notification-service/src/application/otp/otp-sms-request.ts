@@ -55,15 +55,17 @@ const DATE_TIME =
 const REQUEST_ID = /^[A-Za-z0-9._:-]{1,36}$/;
 const MAX_ID_LENGTH = 255;
 
-const VALID: Record<(typeof OTP_SMS_REQUEST_FIELDS)[number], (v: string) => boolean> =
-  {
-    requestId: (s) => REQUEST_ID.test(s),
-    recipientUserId: (s) => s.length > 0 && s.length <= MAX_ID_LENGTH,
-    recipientPhone: (s) => PHONE.test(s),
-    otpCode: (s) => OTP_CODE.test(s),
-    expiresAt: (s) => DATE_TIME.test(s) && !Number.isNaN(Date.parse(s)),
-    purpose: (s) => (OTP_SMS_PURPOSES as readonly string[]).includes(s),
-  };
+const VALID: Record<
+  (typeof OTP_SMS_REQUEST_FIELDS)[number],
+  (v: string) => boolean
+> = {
+  requestId: (s) => REQUEST_ID.test(s),
+  recipientUserId: (s) => s.length > 0 && s.length <= MAX_ID_LENGTH,
+  recipientPhone: (s) => PHONE.test(s),
+  otpCode: (s) => OTP_CODE.test(s),
+  expiresAt: (s) => DATE_TIME.test(s) && !Number.isNaN(Date.parse(s)),
+  purpose: (s) => (OTP_SMS_PURPOSES as readonly string[]).includes(s),
+};
 
 /** Validates an already JSON-parsed body against the contract; throws OtpSmsRequestInvalidError. */
 export function parseOtpSmsRequest(body: unknown): OtpSmsRequest {

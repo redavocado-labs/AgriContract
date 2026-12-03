@@ -56,7 +56,11 @@ describe('validate (env)', () => {
       'SMS_REAL_NUMBERS must list numbers like 84912345678',
     );
     expect(() =>
-      validate({ SMS_ADAPTER: 'mocean', MOCEAN_API_TOKEN: 'apit-secret', SMS_REAL_NUMBERS: 'x' }),
+      validate({
+        SMS_ADAPTER: 'mocean',
+        MOCEAN_API_TOKEN: 'apit-secret',
+        SMS_REAL_NUMBERS: 'x',
+      }),
     ).not.toThrow(/apit-secret/);
   });
 

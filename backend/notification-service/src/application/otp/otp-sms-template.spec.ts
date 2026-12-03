@@ -14,9 +14,9 @@ describe('renderOtpSms (otp-sms-*/v1)', () => {
   });
 
   it('names the recovery code as such', () => {
-    expect(
-      renderOtpSms(otpSmsRequest({ purpose: 'RECOVER_ACCOUNT' })),
-    ).toMatch(/^AgriContract: mã lấy lại tài khoản của bạn là\n615204\n/);
+    expect(renderOtpSms(otpSmsRequest({ purpose: 'RECOVER_ACCOUNT' }))).toMatch(
+      /^AgriContract: mã lấy lại tài khoản của bạn là\n615204\n/,
+    );
   });
 
   it('stores a placeholder that holds no code, per purpose', () => {

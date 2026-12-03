@@ -26,7 +26,10 @@ describe('MailHogSmsAdapter', () => {
 
     await expect(
       new MailHogSmsAdapter(email).send(MESSAGE),
-    ).rejects.toMatchObject({ name: 'SmsDeliveryError', code: 'EENVELOPE/550' });
+    ).rejects.toMatchObject({
+      name: 'SmsDeliveryError',
+      code: 'EENVELOPE/550',
+    });
   });
 });
 
@@ -41,7 +44,7 @@ describe('MoceanSmsAdapter', () => {
     new MoceanSmsAdapter({
       token: 'apit-secret-token',
       from: 'AgriContract',
-      fetch: fetchImpl as unknown as typeof fetch,
+      fetch: fetchImpl,
     });
 
   it('posts a form-urlencoded body with the bearer token, and keeps the msgid', async () => {
@@ -66,30 +69,47 @@ describe('MoceanSmsAdapter', () => {
       Authorization: 'Bearer apit-secret-token',
       'Content-Type': 'application/x-www-form-urlencoded',
     });
-    expect(Object.fromEntries(new URLSearchParams(init.body as string))).toEqual(
-      {
-        'mocean-from': 'AgriContract',
-        'mocean-to': '84912345678',
-        'mocean-text': MESSAGE.text,
-        'mocean-resp-format': 'json',
-      },
-    );
+    expect(
+      Object.fromEntries(new URLSearchParams(init.body as string)),
+    ).toEqual({
+      'mocean-from': 'AgriContract',
+      'mocean-to': '84912345678',
+      'mocean-text': MESSAGE.text,
+      'mocean-resp-format': 'json',
+    });
   });
 
   it.each([
-    ['a refusal status', answer(200, { messages: [{ status: 1, err_msg: 'Number 84912345678 is invalid' }] }), 'MOCEAN_STATUS_1'],
-    ['an HTTP error', answer(401, { status: 1, err_msg: 'Authorization failed' }), 'MOCEAN_HTTP_401'],
+    [
+      'a refusal status',
+      answer(200, {
+        messages: [{ status: 1, err_msg: 'Number 84912345678 is invalid' }],
+      }),
+      'MOCEAN_STATUS_1',
+    ],
+    [
+      'an HTTP error',
+      answer(401, { status: 1, err_msg: 'Authorization failed' }),
+      'MOCEAN_HTTP_401',
+    ],
     ['no message status', answer(200, {}), 'MOCEAN_NO_STATUS'],
-    ['a body that is not JSON', new Response('<html>', { status: 502 }), 'MOCEAN_HTTP_502'],
-  ])('rejects %s with a code that quotes nothing', async (_case, response, code) => {
-    const failure = adapter(jest.fn(() => Promise.resolve(response))).send(
-      MESSAGE,
-    );
+    [
+      'a body that is not JSON',
+      new Response('<html>', { status: 502 }),
+      'MOCEAN_HTTP_502',
+    ],
+  ])(
+    'rejects %s with a code that quotes nothing',
+    async (_case, response, code) => {
+      const failure = adapter(jest.fn(() => Promise.resolve(response))).send(
+        MESSAGE,
+      );
 
-    await expect(failure).rejects.toBeInstanceOf(SmsDeliveryError);
-    await expect(failure).rejects.toMatchObject({ code });
-    await expect(failure).rejects.not.toThrow(/84912345678|apit-secret/);
-  });
+      await expect(failure).rejects.toBeInstanceOf(SmsDeliveryError);
+      await expect(failure).rejects.toMatchObject({ code });
+      await expect(failure).rejects.not.toThrow(/84912345678|apit-secret/);
+    },
+  );
 
   it('a timeout is TIMEOUT', async () => {
     const timeout = Object.assign(new Error('aborted'), {
@@ -116,7 +136,11 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
   it('sends the real numbers through Mocean and every other number to MailHog', async () => {
     const real = new FakeSmsPort();
     const fallback = new FakeSmsPort();
-    const port = new RoutingSmsAdapter(real, fallback, new Set(['84912345678']));
+    const port = new RoutingSmsAdapter(
+      real,
+      fallback,
+      new Set(['84912345678']),
+    );
 
     await port.send(MESSAGE);
     await port.send({ ...MESSAGE, to: '84900000001' });
@@ -128,11 +152,7 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
   it('builds MailHog alone by default, and never calls Mocean', async () => {
     const email = new FakeEmailPort();
     const fetchImpl = jest.fn();
-    const port = smsPortOf(
-      validate({}).sms,
-      email,
-      fetchImpl as unknown as typeof fetch,
-    );
+    const port = smsPortOf(validate({}).sms, email, fetchImpl);
 
     await port.send(MESSAGE);
 
@@ -144,9 +164,12 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
     const email = new FakeEmailPort();
     const fetchImpl = jest.fn(() =>
       Promise.resolve(
-        new Response(JSON.stringify({ messages: [{ status: 0, msgid: 'm' }] }), {
-          status: 200,
-        }),
+        new Response(
+          JSON.stringify({ messages: [{ status: 0, msgid: 'm' }] }),
+          {
+            status: 200,
+          },
+        ),
       ),
     );
     const port = smsPortOf(
@@ -156,7 +179,7 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
         MOCEAN_API_TOKEN: 'apit-x',
       }).sms,
       email,
-      fetchImpl as unknown as typeof fetch,
+      fetchImpl,
     );
 
     await port.send(MESSAGE);
