@@ -1391,7 +1391,7 @@ paths:
         Staff lookup by organisation name, so no staff screen asks for a UUID. No contact data. ADMIN uses it to find
         the account for assignUserRole; it gives no other permission.
       parameters:
-        - {name: q, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 100}}
+        - {name: q, in: query, required: false, description: 'D141: may be empty when role is given (staff list by role); otherwise required.', schema: {type: string, minLength: 2, maxLength: 100}}
         - {name: role, in: query, required: false, schema: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
@@ -1449,8 +1449,10 @@ paths:
     put:
       operationId: assignUserRole
       x-roles: [ADMIN]
+      deprecated: true
       description: >-
-        ADMIN-only account role management (data-governance design 5.2/5.4). One role per
+        Removed by D141 (03/12/2026): the role is fixed per account; a change of job is lock the old staff account and
+        create a new one (createStaffAccount). Kept only until user-service drops it (#875). Former rule: ADMIN-only account role management (data-governance design 5.2/5.4). One role per
         account. A direct OPERATOR to ARBITRATOR change, or the reverse, is rejected with
         409 ROLE_SEPARATION_VIOLATION so one person cannot propose and then approve the same
         maker-checker action. Re-assigning the current role is a no-op. ADMIN holds no
@@ -1460,6 +1462,181 @@ paths:
       parameters: [{name: userId, in: path, required: true, schema: {type: string}}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssignUserRoleRequest'}}}}
       responses: {'2XX': {description: Role assigned; exact success status is not frozen.}, '400': {$ref: '#/components/responses/BadRequest'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/v1/admin/staff:
+    x-service-owner: user-service
+    post:
+      operationId: createStaffAccount
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: >-
+        D141 (user-service design 13). Creates an OPERATOR, ARBITRATOR or INSPECTOR account: Keycloak user with exactly one
+        realm role, emailVerified, set-password mail (ADMIN never sees a password); profile VERIFIED. The role is fixed for
+        the account's life. An INSPECTOR is not assignable until OPERATOR enters the licence expiry. Publishes
+        user.staff_account_changed (CREATED) and mails every other ADMIN. Email already used -> 409.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateStaffAccountRequest'}}}}
+      responses: {'201': {description: Created., content: {application/json: {schema: {$ref: '#/components/schemas/StaffAccount'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/v1/admin/staff/{userId}/lock:
+    x-service-owner: user-service
+    post:
+      operationId: lockStaffAccount
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: >-
+        D141. Keycloak disabled and every live session revoked; the account fails getInternalUserInfo and leaves
+        listEligibleInspectors at once. Publishes user.staff_account_changed (LOCKED): pending maker-checker proposals of
+        this person are cancelled and open inspection assignments reassigned by their owner services. Self-lock -> 403;
+        the last active ADMIN -> 409 LAST_ADMIN_PROTECTED. Already locked -> no-op.
+      parameters: [{name: userId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StaffLockRequest'}}}}
+      responses: {'200': {description: Locked., content: {application/json: {schema: {$ref: '#/components/schemas/StaffAccount'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/v1/admin/staff/{userId}/unlock:
+    x-service-owner: user-service
+    post:
+      operationId: unlockStaffAccount
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: D141. Re-enables the account; restores nothing that the lock cancelled or reassigned. Publishes user.staff_account_changed (UNLOCKED).
+      parameters: [{name: userId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StaffLockRequest'}}}}
+      responses: {'200': {description: Unlocked., content: {application/json: {schema: {$ref: '#/components/schemas/StaffAccount'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}}
+  /api/v1/admin/staff/{userId}/inspector-licence:
+    x-service-owner: user-service
+    put:
+      operationId: setInspectorLicence
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        D141. OPERATOR enters the INSPECTOR licence expiry after checking the licence (value from the licence, or explicit
+        null for no expiry; missing key -> 400, as verifyUser). Not an INSPECTOR -> 409. Shortening it below the report
+        deadline of an open assignment publishes user.staff_account_changed (LICENCE_SHORTENED). Reminders 7 and 2 days
+        before expiry go to the INSPECTOR and OPERATOR.
+      parameters: [{name: userId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/InspectorLicenceRequest'}}}}
+      responses: {'200': {description: Saved., content: {application/json: {schema: {$ref: '#/components/schemas/StaffAccount'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/v1/users/me/phone-verification:
+    x-service-owner: user-service
+    post:
+      operationId: sendPhoneVerificationCode
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        D141 (user-service design 14). Sends a 6-digit OTP by SMS to the phone typed on the onboarding page; the profile
+        cannot be submitted before the phone is verified. A phone already verified by another account -> 409 PHONE_ALREADY_CLAIMED.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PhoneVerificationRequest'}}}}
+      responses: {'202': {description: Code sent., content: {application/json: {schema: {$ref: '#/components/schemas/OtpSent'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /api/v1/users/me/phone-verification/confirm:
+    x-service-owner: user-service
+    post:
+      operationId: confirmPhoneVerification
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OtpConfirmRequest'}}}}
+      responses: {'200': {description: Phone verified.}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/public/account-recovery/phone:
+    x-service-owner: user-service
+    post:
+      operationId: startPhoneRecovery
+      x-implementation: planned
+      security: []
+      x-rate-limit: required
+      description: >-
+        D141. A BUYER/SELLER who lost the email but keeps the verified phone. Always answers 202 the same way whether or not
+        the phone belongs to an account (no account enumeration); sends an SMS OTP (purpose RECOVER_ACCOUNT) only when it does.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PhoneVerificationRequest'}}}}
+      responses: {'202': {description: Accepted.}, '400': {$ref: '#/components/responses/BadRequest'}}
+  /api/v1/public/account-recovery/phone/confirm:
+    x-service-owner: user-service
+    post:
+      operationId: confirmPhoneRecovery
+      x-implementation: planned
+      security: []
+      x-rate-limit: required
+      description: >-
+        D141. Right phone OTP plus the new email: the new email gets a VERIFY_EMAIL OTP; confirming it
+        (confirmRecoveryEmail) moves the account to the new email in Keycloak and the profile, and notifies the old email
+        and the other organization members.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PhoneRecoveryConfirmRequest'}}}}
+      responses: {'202': {description: Code sent to the new email., content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryTicket'}}}}, '400': {$ref: '#/components/responses/BadRequest'}}
+  /api/v1/public/account-recovery/email/confirm:
+    x-service-owner: user-service
+    post:
+      operationId: confirmRecoveryEmail
+      x-implementation: planned
+      security: []
+      x-rate-limit: required
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryEmailConfirmRequest'}}}}
+      responses: {'200': {description: Email changed; the user signs in and sets a password with Keycloak forgot-password.}, '400': {$ref: '#/components/responses/BadRequest'}}
+  /api/v1/public/account-recovery/requests:
+    x-service-owner: user-service
+    post:
+      operationId: submitAccountRecoveryRequest
+      x-implementation: planned
+      security: []
+      x-rate-limit: required
+      description: >-
+        D141. Lost both email and phone, or wants to change the phone: CCCD (plus ĐKKD for an organization representative)
+        and the new contacts. OPERATOR reviews; then 2 business days during which the old email, the old phone and the
+        other organization members are notified with a "Not me" link; no signing on the account meanwhile. Always 202.
+      requestBody: {required: true, content: {multipart/form-data: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestForm'}}}}
+      responses: {'202': {description: Received.}, '400': {$ref: '#/components/responses/BadRequest'}}
+  /api/v1/public/account-recovery/requests/{requestId}/objection:
+    x-service-owner: user-service
+    post:
+      operationId: objectAccountRecovery
+      x-implementation: planned
+      security: []
+      x-rate-limit: required
+      description: D141. "Not me" link sent to the old contacts; the token in the link authorises it. Stops the request for OPERATOR review.
+      parameters: [{name: requestId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [token], properties: {token: {type: string, minLength: 32, maxLength: 128}}}}}}
+      responses: {'204': {description: Stopped.}, '400': {$ref: '#/components/responses/BadRequest'}, '404': {$ref: '#/components/responses/NotFound'}}
+  /api/v1/admin/account-recovery/requests:
+    x-service-owner: user-service
+    get:
+      operationId: listAccountRecoveryRequests
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      parameters:
+        - {name: status, in: query, required: false, schema: {enum: [SUBMITTED, WAITING, OBJECTED, COMPLETED, REJECTED]}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses: {'200': {description: One page., content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestPage'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/admin/account-recovery/requests/{requestId}/decision:
+    x-service-owner: user-service
+    post:
+      operationId: decideAccountRecoveryRequest
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        D141. APPROVE starts the 2-business-day wait (or, after an objection, ends the review); REJECT closes it. Opening
+        the documents is a Restricted read with read-audit like getKycProfile.
+      parameters: [{name: requestId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryDecisionRequest'}}}}
+      responses: {'200': {description: Decided., content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestView'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
+  /internal/v1/notifications/otp-sms:
+    x-service-owner: notification-service
+    post:
+      x-internal: true
+      x-implementation: planned
+      operationId: sendOtpSms
+      security: [{serviceAuth: []}]
+      description: >-
+        D141 (notification design 2.3). Same rules as sendOtpEmail: idempotent by requestId, 200 only when the SMS
+        provider accepted, 5XX on provider failure, never logs the plaintext code. Adapter MailHog by default, Mocean for
+        allowlisted numbers on demo day.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OtpSmsRequest'}}}}
+      responses: {'200': {description: Provider accepted request}, '5XX': {description: Provider failure}}
+  /api/v1/public/document-signing-certificate:
+    x-service-owner: audit-service
+    get:
+      operationId: getDocumentSigningCertificate
+      x-implementation: planned
+      security: []
+      description: >-
+        D141 (hash-chain design 4.7). The platform certificate that signs every exported PDF, its SHA-256 fingerprint and
+        the recordHash of the DOCUMENT_SIGNING_KEY_REGISTERED record, for the public "verify document signature" page.
+      responses: {'200': {description: Current certificate., content: {application/json: {schema: {$ref: '#/components/schemas/DocumentSigningCertificate'}}}}}
   /internal/v1/users/inspectors/eligible:
     x-service-owner: user-service
     get:
@@ -4763,6 +4940,136 @@ components:
       required: [role]
       properties: {role: {enum: [BUYER, SELLER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}}
       additionalProperties: false
+    CreateStaffAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [email, displayName, role]
+      properties:
+        email: {type: string, format: email}
+        displayName: {type: string, minLength: 2, maxLength: 120}
+        role: {enum: [OPERATOR, ARBITRATOR, INSPECTOR, ADMIN]}
+    StaffLockRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties: {reason: {type: string, minLength: 10, maxLength: 1000}}
+    InspectorLicenceRequest:
+      type: object
+      additionalProperties: false
+      required: [authorizationExpiresAt]
+      properties:
+        authorizationExpiresAt: {type: [string, 'null'], format: date-time, description: From the licence; explicit null only for a licence with no expiry.}
+        reason: {type: [string, 'null'], maxLength: 1000}
+    StaffAccount:
+      type: object
+      additionalProperties: false
+      required: [userId, email, displayName, role, enabled, createdAt]
+      properties:
+        userId: {type: string, format: uuid}
+        email: {type: string, format: email}
+        displayName: {type: string}
+        role: {enum: [OPERATOR, ARBITRATOR, INSPECTOR, ADMIN]}
+        enabled: {type: boolean}
+        authorizationExpiresAt: {type: [string, 'null'], format: date-time, description: INSPECTOR licence expiry; null for other roles or no expiry.}
+        createdAt: {type: string, format: date-time}
+        lockedAt: {type: [string, 'null'], format: date-time}
+    PhoneVerificationRequest:
+      type: object
+      additionalProperties: false
+      required: [phone]
+      properties: {phone: {type: string, pattern: '^84[0-9]{9,10}$', description: 'International form without +, e.g. 84912345678.'}}
+    OtpSent:
+      type: object
+      additionalProperties: false
+      required: [expiresAt]
+      properties: {expiresAt: {type: string, format: date-time}}
+    OtpConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties: {code: {type: string, pattern: '^[0-9]{6}$'}}
+    PhoneRecoveryConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, code, newEmail]
+      properties:
+        phone: {type: string, pattern: '^84[0-9]{9,10}$'}
+        code: {type: string, pattern: '^[0-9]{6}$'}
+        newEmail: {type: string, format: email}
+    RecoveryTicket:
+      type: object
+      additionalProperties: false
+      required: [ticketId, expiresAt]
+      properties:
+        ticketId: {type: string, format: uuid}
+        expiresAt: {type: string, format: date-time}
+    RecoveryEmailConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [ticketId, code]
+      properties:
+        ticketId: {type: string, format: uuid}
+        code: {type: string, pattern: '^[0-9]{6}$'}
+    AccountRecoveryRequestForm:
+      type: object
+      required: [accountEmailOrPhone, fullName, idNumber, idDocument, newEmail, newPhone]
+      properties:
+        accountEmailOrPhone: {type: string, maxLength: 254, description: The old email or phone the account was registered with.}
+        fullName: {type: string, maxLength: 120}
+        idNumber: {type: string, pattern: '^[0-9]{12}$', description: CCCD number.}
+        idDocument: {type: string, format: binary}
+        businessRegistration: {type: string, format: binary, description: ĐKKD; required for an organization legal representative.}
+        newEmail: {type: string, format: email}
+        newPhone: {type: string, pattern: '^84[0-9]{9,10}$'}
+    AccountRecoveryDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, reason]
+      properties:
+        decision: {enum: [APPROVE, REJECT]}
+        reason: {type: string, minLength: 10, maxLength: 1000}
+    AccountRecoveryRequestView:
+      type: object
+      additionalProperties: false
+      required: [requestId, status, submittedAt]
+      properties:
+        requestId: {type: string, format: uuid}
+        userId: {type: [string, 'null'], format: uuid, description: Null when no account matched; shown to OPERATOR only.}
+        status: {enum: [SUBMITTED, WAITING, OBJECTED, COMPLETED, REJECTED]}
+        submittedAt: {type: string, format: date-time}
+        waitUntil: {type: [string, 'null'], format: date-time}
+        decidedBy: {type: [string, 'null'], format: uuid}
+    AccountRecoveryRequestPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/AccountRecoveryRequestView'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    OtpSmsRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, recipientUserId, recipientPhone, otpCode, expiresAt, purpose]
+      properties:
+        requestId: {type: string}
+        recipientUserId: {type: string}
+        recipientPhone: {type: string, pattern: '^84[0-9]{9,10}$'}
+        otpCode: {type: string, pattern: '^[0-9]{6}$'}
+        expiresAt: {type: string, format: date-time}
+        purpose: {enum: [VERIFY_PHONE, RECOVER_ACCOUNT]}
+    DocumentSigningCertificate:
+      type: object
+      additionalProperties: false
+      required: [certificatePem, sha256Fingerprint, validFrom, validTo, registeredRecordHash]
+      properties:
+        certificatePem: {type: string}
+        sha256Fingerprint: {type: string, pattern: '^[A-F0-9]{2}(:[A-F0-9]{2}){31}$'}
+        validFrom: {type: string, format: date-time}
+        validTo: {type: string, format: date-time}
+        registeredRecordHash: {type: string, pattern: '^[a-f0-9]{64}$'}
     OtpEmailRequest:
       type: object
       required: [requestId, recipientUserId, recipientEmail, otpCode, expiresAt]
