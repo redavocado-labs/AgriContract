@@ -62,13 +62,13 @@ REGISTER → PENDING ──verify──▶ VERIFIED
 **Luồng (D47):**
 
 1. **Trang đăng ký Keycloak** (theme Keycloakify): email, mật khẩu, chọn **người mua / người bán**. Keycloak gắn realm role `BUYER`/`SELLER` ngay lúc tạo tài khoản, nên token đầu tiên đã có role (chọn role ở React thì phải gắn role rồi bắt user đăng nhập lại). Keycloak 24 không tự gắn realm role theo ô người dùng chọn: cần một event-listener SPI nhỏ (jar trong `/opt/keycloak/providers`) bắt sự kiện `REGISTER`, đọc thuộc tính chọn role (validator chỉ nhận `BUYER|SELLER`, thuộc tính chỉ admin sửa được sau khi tạo) và gắn role tương ứng. Không ai tự đăng ký được role staff.
-2. **Tự đăng nhập, về React `/onboarding`**: tên trên giấy phép (`organizationName`, D46), số điện thoại, upload giấy phép. Ô email **điền sẵn từ token và khoá**: email đăng nhập Keycloak = email hồ sơ. Gửi form = `POST /api/v1/users/register`; user-service vẫn lấy email từ body và không so với token (gateway không chuyển email, api-gateway design §2) — gọi API thẳng với email khác chỉ tự hại mình vì vẫn phải nhập mã gửi về đó.
+2. **Tự đăng nhập, về React `/onboarding`**: tên trên giấy phép (`organizationName`, D46), số điện thoại (**xác minh bằng OTP SMS, bắt buộc trước khi nộp — D141, §14**), upload giấy phép. Ô email **điền sẵn từ token và khoá**: email đăng nhập Keycloak = email hồ sơ. Gửi form = `POST /api/v1/users/register`; user-service vẫn lấy email từ body và không so với token (gateway không chuyển email, api-gateway design §2) — gọi API thẳng với email khác chỉ tự hại mình vì vẫn phải nhập mã gửi về đó.
 3. **Nhập mã OTP** gửi về email (§4.4): mã được gửi ngay khi hồ sơ được tạo; màn nhập mã hiện rõ "Mã đã gửi tới <email>" kèm nút "Sai email? Đăng xuất và đăng ký lại".
 4. **Chờ Operator duyệt KYC.**
 
 **KYC chỉ sau khi email đã xác minh (D45):** hồ sơ và giấy phép được lưu ngay lúc gửi form, nhưng hàng chờ KYC (§4.2) chỉ liệt kê hồ sơ đã xác minh email; `verify`/`reject` hồ sơ chưa xác minh email → 409. Không tách "xác minh email trước rồi mới upload" (phải tách register thành 2 lần gọi + thêm trạng thái hồ sơ thiếu giấy tờ). Lý do: Operator không tốn công duyệt hồ sơ có email chưa ai chứng minh — mail kết quả KYC không tới được, và contract-service vẫn chặn tài khoản chưa xác minh email.
 
-**Không có tính năng đổi email:** ai chiếm được tài khoản mà đổi được email là khoá được chủ thật ra ngoài. Realm đặt thuộc tính email chỉ admin sửa (người dùng không sửa trên account console Keycloak). Gõ sai email lúc đăng ký: đăng ký lại tài khoản mới (không cho sửa email trước khi xác minh, vì phải đồng bộ cả Keycloak). Tính năng đổi email đúng nghĩa (OTP tới địa chỉ mới + cập nhật Keycloak) là hướng phát triển, §8.
+**Không có tính năng đổi email:** ai chiếm được tài khoản mà đổi được email là khoá được chủ thật ra ngoài. Realm đặt thuộc tính email chỉ admin sửa (người dùng không sửa trên account console Keycloak). Gõ sai email lúc đăng ký: đăng ký lại tài khoản mới (không cho sửa email trước khi xác minh, vì phải đồng bộ cả Keycloak). Tính năng đổi email đúng nghĩa (OTP tới địa chỉ mới + cập nhật Keycloak) là hướng phát triển, §8. **Sửa 03/12/2026 (D141):** đổi email có, nhưng **chỉ** qua luồng khôi phục bằng OTP số điện thoại (§14) — kẻ chiếm tài khoản không có số điện thoại thì không đổi được.
 
 **Tài khoản chưa xác minh email bị xoá sau 24 giờ:** Keycloak không cho trùng email (`duplicateEmailsAllowed: false`), nên một tài khoản gõ nhầm hoặc cố tình chiếm `a@gmail` sẽ chặn chủ thật đăng ký. Job định kỳ ở user-service (vài phút/lần) xoá tài khoản **tự đăng ký** (realm role BUYER/SELLER) tạo quá 24 giờ mà chưa xác minh email (`UNVERIFIED_ACCOUNT_MAX_AGE`, demo `PT10M`): tài khoản Keycloak và hồ sơ user-service. Hạn tính cố định từ lúc tạo tài khoản Keycloak; gửi lại mã không gia hạn. Tài khoản đã xác minh, nhân viên và seed không bao giờ tự xoá. Cách làm (D59, 20/11/2026, #448):
 - user-service có client Keycloak riêng `user-service` (confidential, service account, chỉ `realm-management` `view-users` + `manage-users`, secret `KEYCLOAK_USER_SERVICE_SECRET`);
@@ -117,6 +117,8 @@ Mọi quyết định ghi audit metadata; việc đưa quyết định KYC vào 
 **Read-audit (19/10/2026, #155):** response của `verify`/`reject` chỉ trả kết quả quyết định (`userId`, `verificationStatus`, thời điểm, actor, lý do), không contact — chi tiết hồ sơ chỉ đọc được qua `GET /{userId}`, nên đó là cửa đọc Restricted duy nhất và luôn có vết. Log nằm ở bảng append-only `kyc_read_audit` trong `user_db` `{actor_id, actor_role, resource_type=KYC_PROFILE, resource_id, case_context, accessed_at}`. **Known limitation:** chưa có job xoá log quá 2 năm; `case_context` để null vì KYC chưa có case ID.
 
 ### 4.2b Role assignment API — qua Gateway, role `ADMIN` (mới 13/10/2026, #161; contract `assignUserRole` trong `golden-flow-api.yaml`)
+
+> **Bỏ 03/12/2026 (D141):** role cố định theo tài khoản, không còn API đổi role — xem §13. Phần dưới giữ làm lịch sử; code gỡ ở #875.
 
 | Method | Path | Ý nghĩa |
 |---|---|---|
@@ -241,7 +243,9 @@ Không thêm credential, password hoặc Keycloak token vào `user_db`.
 - Tự động đối soát giấy phép/đăng ký doanh nghiệp với cơ sở dữ liệu Nhà nước ngoài scope; Operator duyệt thủ công.
 - `lockedUntil` là eventually consistent projection; cửa sổ trễ event nhỏ vẫn tồn tại. Hành động rủi ro cao `sign()` có sync check/fail-closed để thu hẹp.
 - mTLS là hướng production; scope đồ án có thể dùng internal secret trong network cô lập.
-- **Không có tính năng đổi email (13/11/2026, D47).** Người dùng không tự đổi được; gõ sai lúc đăng ký thì đăng ký lại. Đổi email đúng nghĩa cần OTP tới địa chỉ mới và đồng bộ Keycloak — hướng phát triển (§2.3).
+- **Không tự đổi email (13/11/2026, D47; sửa 03/12/2026, D141).** Người dùng không tự đổi trong ứng dụng; gõ sai lúc đăng ký thì đăng ký lại. Đổi email chỉ qua khôi phục bằng OTP số điện thoại (§14).
+- **Chiếm SIM (D141):** kẻ gian làm lại SIM bằng CCCD giả ở nhà mạng thì qua được OTP SMS; lưới đỡ là thông báo về email cũ và thành viên tổ chức (§14).
+- **ADMIN tạo nhân viên ảo (D141):** không chặn, chỉ không giấu được (chuỗi hash + mail ADMIN khác, §13); production nên bắt 2 ADMIN.
 - **Tài khoản chưa xác minh giữ tối đa 24 giờ.** Trong khoảng đó chủ thật của địa chỉ bị chiếm chỗ không đăng ký được; họ được báo thử lại sau 24 giờ (§2.3).
 
 - **Không viết code chuyển dữ liệu sang mô hình tổ chức (D132):** chưa có người dùng thật, seed demo viết lại. Khi có dữ liệu thật: mỗi user cũ → tổ chức tạm chờ bổ sung MST, xung đột (trùng tên công ty, thiếu MST, xung đột đại diện) vào hàng chờ OPERATOR; giữ lịch sử hợp đồng và người ký.
@@ -388,3 +392,50 @@ Mã consent bật/tắt:
 - **Kiểm "lúc này còn đồng ý không"** qua `checkConsentInternal` — đồng bộ, nhanh, các service gọi ngay trước khi làm (kể cả việc đã xếp hàng). user-service không trả lời được → coi như **không** đồng ý (fail-closed: không gửi giới thiệu, không chia sẻ file).
 - Mỗi thay đổi ghi outbox `consent.changed` → audit-service đưa vào chuỗi hash (bằng chứng không sửa được). audit-service **không** giữ trạng thái để tra — kho bằng chứng không thành phụ thuộc đồng bộ của luồng giao dịch. Cùng khuôn với đổi role.
 - Rút lại có hiệu lực ngay cho việc **sau** thời điểm rút; việc đã làm trước đó vẫn hợp lệ.
+
+## 13. Tài khoản nhân viên do ADMIN quản lý (mới 03/12/2026 — D141)
+
+Trước D141 tài khoản OPERATOR / ARBITRATOR / INSPECTOR / ADMIN chỉ có từ seed hoặc tạo tay trên console Keycloak; ADMIN chỉ đổi được role trong `user_db` (§4.2b) và không khoá được ai trên nền tảng. Mục này thay §4.2b.
+
+**Tạo.** ADMIN nhập email, tên hiển thị và đúng **một** role nhân viên. user-service tạo user Keycloak (`emailVerified = true`, đúng 1 realm role) và hồ sơ `VERIFIED`; Keycloak gửi mail đặt mật khẩu (`UPDATE_PASSWORD`) — ADMIN không bao giờ cầm mật khẩu. Idempotent theo `Idempotency-Key`; email đã có tài khoản → 409.
+
+**Role cố định theo tài khoản.** Bỏ API đổi role (`assignUserRole`). Người đổi việc → ADMIN khoá tài khoản cũ và tạo tài khoản mới. BUYER/SELLER không bao giờ thành nhân viên (tài khoản tự đăng ký chỉ mang BUYER/SELLER, §2.3). Lý do: luật cấm đổi thẳng OPERATOR ↔ ARBITRATOR lách được qua bước trung gian (OPERATOR → INSPECTOR → ARBITRATOR) để tự duyệt đề xuất mình tạo; role cố định thì mỗi tài khoản chỉ từng giữ một vai trò, không cần đồng bộ role sang Keycloak. Bảng `role_change_audit` giữ làm lịch sử.
+
+**Khoá / mở khoá.** Bắt buộc lý do. Khoá = Keycloak `enabled = false` + thu hồi **mọi phiên đang sống** + đánh dấu trong `user_db`; tài khoản bị khoá trả lỗi ngay ở `getInternalUserInfo` và không còn trong `listEligibleInspectors`. Không tự khoá mình (403); không khoá ADMIN đang hoạt động cuối cùng (409 `LAST_ADMIN_PROTECTED`). Khoá publish `user.staff_account_changed` (`action = LOCKED`) → mọi service giữ việc của người đó xử lý (§13.1). Mở khoá không khôi phục gì đã huỷ / đã giao lại.
+
+**Hạn giấy phép INSPECTOR.** ADMIN tạo tài khoản; **OPERATOR** đối chiếu giấy phép giám định rồi nhập hạn (`authorizationExpiresAt`, cùng luật "giá trị theo giấy thật hoặc `null` tường minh" như §4.2). Chưa nhập hạn → chưa được phân việc. Không kẹt khi thiếu OPERATOR: tài khoản OPERATOR không có hạn, và luôn còn ≥ 1 ADMIN để tạo OPERATOR mới. Báo trước 7 ngày và nhắc 2 ngày trước khi hết hạn cho INSPECTOR và OPERATOR. OPERATOR rút ngắn hạn xuống dưới hạn nộp của một việc đang giao → inspection-service xử lý như khoá.
+
+**Tìm tài khoản.** `searchAccounts` cho bỏ trống `q` khi có lọc `role` (thay cho API danh sách nhân viên riêng). Không có API đặt lại mật khẩu: realm đã bật quên mật khẩu (`resetPasswordAllowed`).
+
+**Không giấu được ADMIN tạo nhân viên ảo.** Một ADMIN có thể tạo 1 OPERATOR + 1 ARBITRATOR ảo bằng email của mình rồi tự đề xuất, tự duyệt. Phase 2 **không chặn** (không bắt 2 ADMIN duyệt), mà làm cho không giấu được: mỗi lần tạo / khoá / mở khoá là một event `user.staff_account_changed` → audit-service ghi vào chuỗi hash (ADMIN không xoá được, được neo OTS) và user-service gửi mail cho **mọi ADMIN khác**. Seed demo có ≥ 2 ADMIN. Known limitation: production nên bắt tạo nhân viên qua 2 ADMIN.
+
+### 13.1 Hệ quả của khoá nhân viên ở service khác
+
+| Service | Việc bị ảnh hưởng | Xử lý |
+|---|---|---|
+| user-service | bước duyệt tổ chức / ủy quyền do người đó lập, đang chờ OPERATOR thứ 2 | huỷ kèm lý do; OPERATOR khác lập lại |
+| reputation-service | đề xuất mở khoá sớm / bỏ cờ rủi ro đang chờ ARBITRATOR | huỷ kèm lý do, ghi `reputation.governance_action_recorded` |
+| service giữ yêu cầu gửi lại event tiền | đề xuất của OPERATOR đang chờ ADMIN | huỷ kèm lý do |
+| inspection-service | việc giám định Level 1.5 đã giao, chưa nộp kết quả | giao lại ngay cho INSPECTOR khác (trừ người đã từng nhận), hạn nộp tính lại; hết người → dòng chờ + bốc lại mỗi giờ (D49) |
+
+Khoá vì lý do gì cũng xử lý như nhau: hệ thống không biết khoá vì nghỉ việc hay lộ tài khoản, nên chọn phía an toàn (đề xuất lại chỉ tốn vài phút; duyệt nhầm đề xuất của kẻ chiếm tài khoản thì mất tiền). Kết quả giám định đã nộp trước khi khoá vẫn có giá trị (việc làm lúc còn quyền vẫn ràng buộc, §10.3).
+
+## 14. Xác minh số điện thoại và khôi phục tài khoản (mới 03/12/2026 — D141)
+
+Áp cho BUYER/SELLER. Nhân viên không cần: mất tài khoản thì ADMIN khoá và tạo mới (§13).
+
+**Xác minh số điện thoại khi hoàn thiện hồ sơ (bắt buộc).** Bước 2 của §2.3: nhập số điện thoại → OTP 6 số qua SMS (`sendOtpSms`, notification-service) → đúng mã mới nộp hồ sơ được. Không làm trên trang Keycloak (Keycloak không có OTP SMS sẵn). Mỗi số điện thoại gắn **đúng 1** tài khoản (lấy lại tài khoản theo số phải ra đúng một tài khoản). SIM ở VN phải chính chủ theo CCCD nên số điện thoại là kênh định danh thứ hai.
+
+**Hai kênh khoá chéo.** Đổi email cần OTP từ số điện thoại; đổi số điện thoại cần giấy tờ. Kẻ chiếm một kênh không tự đổi được kênh kia. Không có nút đổi số điện thoại trong ứng dụng.
+
+| Tình huống | Luồng |
+|---|---|
+| Quên mật khẩu | Keycloak (quên mật khẩu qua email) |
+| Mất email, còn số điện thoại | OTP qua SMS → khai email mới → OTP tới email mới (`VERIFY_EMAIL`) → cập nhật email trên Keycloak và hồ sơ. Lấy lại ngay. Sau đó báo về email cũ và các thành viên khác của tổ chức |
+| Mất cả email lẫn số điện thoại, hoặc đổi số điện thoại | Yêu cầu khôi phục công khai (không cần đăng nhập) kèm CCCD, thêm ĐKKD nếu là đại diện tổ chức → OPERATOR đối chiếu với hồ sơ đã lưu → **chờ 2 ngày làm việc**, trong lúc đó tài khoản không ký được. Thông báo gửi về email cũ, số điện thoại cũ và các thành viên khác của tổ chức; ai bấm "Không phải tôi" → dừng, OPERATOR xem lại. Hết hạn không ai phản đối → cập nhật kênh mới |
+
+Vì sao chờ 2 ngày và báo về kênh cũ: chủ thật mất cả hai kênh thì không ai đọc thông báo, chỉ chậm 2 ngày; kẻ giả mạo nộp CCCD giả thì chủ thật vẫn đang cầm email / điện thoại, thấy thông báo và chặn được. 2 ngày làm việc cùng cỡ cửa sổ phản đối GB-50.
+
+Tài khoản giữ nguyên `userId` / Keycloak `sub`: hợp đồng, chữ ký, lịch sử không đổi. Không đóng băng tiền khi có yêu cầu khôi phục — hậu quả tiền chỉ đi qua quyết định quy lỗi.
+
+**Known limitation:** kẻ gian làm lại SIM bằng CCCD giả ở nhà mạng (chiếm SIM). Lưới đỡ: lấy lại qua số điện thoại xong luôn báo về email cũ và thành viên tổ chức.
