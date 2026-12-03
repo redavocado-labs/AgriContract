@@ -10,6 +10,10 @@ import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import {
+  consentCapabilities,
+  isConsentLedgerEnabled,
+} from "../api/capabilities"
+import {
   getConsentStatement,
   type ConsentState,
 } from "../api/consents"
@@ -29,6 +33,7 @@ import {
 export function ConsentSettingsPanel() {
   const { roles } = useAuthStore()
   const toast = useToast()
+  const ledgerEnabled = isConsentLedgerEnabled()
   const consentsQuery = useMyConsents()
   const [showHistory, setShowHistory] = useState(false)
   const historyQuery = useMyConsentHistory({ page: 0, size: 20 }, showHistory)
@@ -90,13 +95,17 @@ export function ConsentSettingsPanel() {
         </Link>
       </div>
 
-      {inlineError ? (
-        <Banner role="alert" variant="danger">
-          {inlineError}
-        </Banner>
-      ) : null}
+      {!ledgerEnabled ? (
+        <Banner variant="info">{consentCapabilities.ledger.reason}</Banner>
+      ) : (
+        <>
+          {inlineError ? (
+            <Banner role="alert" variant="danger">
+              {inlineError}
+            </Banner>
+          ) : null}
 
-      {consentsQuery.isPending ? (
+          {consentsQuery.isPending ? (
         <div className="space-y-3">
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-16 w-full" />
@@ -251,9 +260,11 @@ export function ConsentSettingsPanel() {
                 })}
               </ul>
             )}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
+        </>
+      )}
     </section>
   )
 }

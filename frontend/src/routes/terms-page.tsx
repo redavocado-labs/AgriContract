@@ -63,7 +63,7 @@ export function TermsPage() {
                 <h2 className="text-h3 font-bold text-text-primary">
                   Thông tin phiên bản
                 </h2>
-                {statementQuery.isPending ? (
+                {statementQuery.isLoading ? (
                   <Skeleton className="h-24 w-full" />
                 ) : statement ? (
                   <div className="space-y-4">
@@ -141,7 +141,7 @@ export function TermsPage() {
               Nội dung cam kết hiện hành
             </h2>
 
-            {statementQuery.isPending ? (
+            {statementQuery.isLoading ? (
               <Skeleton className="h-24 w-full" />
             ) : statementQuery.isError ? (
               <ErrorState

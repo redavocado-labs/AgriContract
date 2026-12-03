@@ -225,7 +225,7 @@ export function TerminationPanel({ contract }: { contract: Contract }) {
         contractId={contract.id}
         contractHash={contract.hash}
         validHash={validHash}
-        statementsPending={statementsQuery.isPending}
+        statementsPending={statementsQuery.isLoading}
         statement={modal?.kind === "propose" ? activeStatement : null}
         onClose={() => setModal(null)}
         onRefresh={refresh}
@@ -236,7 +236,7 @@ export function TerminationPanel({ contract }: { contract: Contract }) {
         contractId={contract.id}
         contractHash={contract.hash}
         validHash={validHash}
-        statementsPending={statementsQuery.isPending}
+        statementsPending={statementsQuery.isLoading}
         statement={otpTarget ? activeStatement : null}
         onClose={() => setModal(null)}
         onRefresh={refresh}
