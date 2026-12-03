@@ -110,11 +110,15 @@ Muốn gian phải mua **hai người khác nhau đúng cặp**, cả 2 để v�
 | Export bằng chứng (`/admin/audit/**`), đọc `/admin/security/**`, analytics | ❌ | ❌ | ❌ | ✅ |
 | Xem + kiểm chuỗi nhật ký bằng chứng của hợp đồng mình (`/api/v1/audit/**`, hash-chain §4.6, D97) | ✅ (bên của hợp đồng) | ❌ | ❌ | ❌ (dùng `/admin/audit/**`) |
 | Xem nhật ký bằng chứng mọi hợp đồng + chuỗi toàn hệ thống, kiểm toàn chuỗi (D97) — mỗi lượt xem ghi `AUDIT_VIEWED` vào chain | ❌ | ❌ | ❌ | ✅ |
-| Quản lý role/account (Keycloak) | ❌ | ❌ | ❌ | ✅ |
+| Tạo / khoá / mở khoá tài khoản nhân viên; role cố định theo tài khoản, không có API đổi role (D141, user-service §13) | ❌ | ❌ | ❌ | ✅ |
+| Nhập / rút ngắn hạn giấy phép INSPECTOR sau khi đối chiếu giấy phép (D141) | ❌ | ✅ | ❌ | ❌ |
+| Duyệt yêu cầu khôi phục tài khoản mất cả email lẫn số điện thoại (D141, user-service §14) | ❌ | ✅ | ❌ | ❌ |
 | Sửa ledger / hợp đồng đã ký / `audit_record` / `Signature` | ❌ | ❌ | ❌ | ❌ |
 | Emergency lock/unlock hệ thống | ❌ | ❌ | ❌ | ❌ (chỉ External Verifier — bank §3.5) |
 
 Không có cột "fallback": ô ❌ là ❌ thật, kể cả với ADMIN.
+
+**Vòng đời tài khoản nhân viên (03/12/2026, D141):** khoá một nhân viên (vì bất kỳ lý do gì) huỷ mọi đề xuất maker-checker của người đó đang chờ người thứ 2 (§5.3 và replay §8b) và giao lại việc giám định chưa nộp — hệ thống không phân biệt nghỉ việc hay lộ tài khoản nên chọn phía an toàn (user-service §13.1). ADMIN tạo nhân viên ảo để tự đề xuất / tự duyệt **không bị chặn** ở Phase 2 nhưng không giấu được: mỗi lần tạo / khoá / mở khoá vào chuỗi hash + mail mọi ADMIN khác; production nên bắt 2 ADMIN (Known Limitation §11).
 
 ### 5.4b Quyền trong tổ chức Buyer/Seller (mới 02/12/2026, D132)
 
@@ -134,7 +138,7 @@ Người đại diện theo pháp luật đã xác minh luôn đủ 3 quyền, k
 ### 5.5 Delta kỹ thuật (cost thật nằm ở đây)
 
 1. Keycloak: realm role `OPERATOR` + `ARBITRATOR`.
-2. user-service: enum role `BUYER|SELLER|ADMIN|INSPECTOR|OPERATOR|ARBITRATOR` + migration; API gán role chặn tổ hợp `OPERATOR`+`ARBITRATOR` (`user-service-phase2-design.md` §2/§6).
+2. user-service: enum role `BUYER|SELLER|ADMIN|INSPECTOR|OPERATOR|ARBITRATOR` + migration; API gán role chặn tổ hợp `OPERATOR`+`ARBITRATOR` (`user-service-phase2-design.md` §2/§6). **Sửa 03/12/2026 (D141):** bỏ API gán role; ADMIN tạo tài khoản nhân viên với role cố định (user-service §13).
 3. Gateway §3.3: mỗi nhóm path nhận **đúng 1 role staff** — không còn dạng `ADMIN|OPERATOR`.
 4. Service enforce fine-grained: user-service (KYC → OPERATOR), inspection (review/intake → OPERATOR, initiate Level 2 → ARBITRATOR), product (moderate → OPERATOR), pricing (manual → OPERATOR), milestone-escrow (breach/FM decision → ARBITRATOR; activation/funding retry → OPERATOR), reputation (`PROPOSED` + propose OPERATOR / approve ARBITRATOR).
 5. `decisionSource` enum toàn hệ: `SYSTEM|ARBITRATOR|INSPECTOR_L1_5|INSPECTOR_L2|MUTUAL` (bỏ giá trị `ADMIN`).
@@ -261,6 +265,7 @@ NFR đã có fault tolerance/observability nhưng chưa đặc tả backup/resto
 
 ## 11. Known Limitations / Out of Scope
 
+- ADMIN tạo tài khoản nhân viên không cần ADMIN thứ 2 duyệt (D141): phát hiện được qua chuỗi hash + mail ADMIN khác, không chặn trước. Production: tạo nhân viên cần 2 ADMIN.
 - Maker-checker cho KYC tổ chức giá trị lớn — enhancement.
 - Compartment hoá quyền *đọc* theo case (OPERATOR/ARBITRATOR chỉ thấy hồ sơ được gán) — enhancement; Phase 2 dùng read-audit §8.
 - DSAR endpoint tự phục vụ, hồ sơ ND13 chính thức, đánh giá cross-border chính thức — production.
