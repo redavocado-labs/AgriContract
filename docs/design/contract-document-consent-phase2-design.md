@@ -155,7 +155,7 @@ PDF chỉ in thứ có nguồn: snapshot đã ký, dòng `Signature` + `ConsentE
 **Bố cục:**
 
 1. Đầu trang: tên sàn + số hợp đồng; quốc hiệu, tiêu ngữ; tên hợp đồng; mẫu + version, version phụ lục chất lượng.
-2. Căn cứ: BLDS 2015, LTM 2005, Luật GDĐT 2023, Quy chế sàn mà hai bên đã chấp thuận.
+2. Căn cứ: BLDS 2015, LTM 2005, Luật GDĐT 2023, Điều khoản sử dụng nền tảng AgriContract mà hai bên đã chấp thuận (`terms-of-use.md`, gồm cả quy chế hoạt động).
 3. Hai bên từ `parties`; dòng "Người đại diện ký" từ căn cứ đại diện lưu cùng chữ ký (signature §3, D132) — trống ở bản chưa ký.
 4. Điều 1–11 (mẫu 2.0), rồi khối chữ ký, dòng toàn vẹn (`signedContentHash` + câu hướng dẫn mở bằng Adobe/Foxit, không in dấu vân tay §5b).
 5. Phụ lục 1 lịch giao và tiền từng đợt, Phụ lục 2 chất lượng (ngưỡng thoả thuận + phương pháp D144: lấy mẫu TCVN 5702:1993; độ ẩm TCVN 6928:2007 (ISO 6673); tạp chất lạ và khuyết tật TCVN 4808:2007 (ISO 4149) với bảng tham chiếu TCVN 7032:2007 (ISO 10470); cỡ hạt TCVN 4807:2013 (ISO 4150); không ghi "đạt TCVN 4193"), Phụ lục 3 nguồn gốc (lô, mức xác minh, hash hình học rút gọn, gói bằng chứng).

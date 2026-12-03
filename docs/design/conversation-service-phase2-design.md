@@ -16,7 +16,7 @@ Chỗ buyer và seller nói chuyện về **một nhu cầu mua** (trước offe
 
 **Chat không ràng buộc.** Khung chat luôn ghi "Chỉ điều khoản trong hợp đồng có hiệu lực". Đổi giá/lượng/lịch phải qua luồng sửa điều khoản hoặc điều chỉnh giá hiện có; kết quả quay lại chat thành tin hệ thống. Khi tranh chấp, chat là bằng chứng tham khảo cho ARBITRATOR, không phải điều khoản.
 
-Trao đổi số điện thoại qua chat: chấp nhận rủi ro, Quy chế cấm giao dịch ngoài sàn. Không lọc nội dung ở v1.
+Trao đổi số điện thoại qua chat: chấp nhận rủi ro, Điều khoản sử dụng cấm giao dịch ngoài sàn (`terms-of-use.md` khoản 4.5). Không lọc nội dung ở v1.
 
 ## 2. Domain Model
 

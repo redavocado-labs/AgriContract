@@ -68,7 +68,7 @@ Căn cứ đề xuất là ý kiến sản phẩm; điều khoản chính thức
 | Chat (conversation-service) | Nội dung trao đổi, tên người gửi | Mới | Thực hiện dịch vụ; lưu làm bằng chứng | Câu cố định ở khung chat: tin không sửa/xoá được, OPERATOR/ARBITRATOR chỉ đọc khi tranh chấp |
 | Analytics lưu toàn bộ event thô (`analytics_ingested_event`) | `buyerId`/`sellerId`, giá, lượng | Thời hạn **đã có** ở data-governance §8 (2 năm, 29/11/2026) nhưng **chưa có job xoá** | Lợi ích hợp pháp (thống kê) | Viết job xoá khi quá hạn |
 | Gửi hồ sơ cho tổ chức giám định Level 2 qua email | Tên tổ chức, thông tin hợp đồng, liên lạc | Có trong hợp đồng đã ký (`level2InspectorOrg`) | Thực hiện hợp đồng | OK — ghi trong `TERMS_OF_USE` |
-| Uy tín công khai cho đối tác | Lịch sử khoá | Đã authenticated (gateway §3.2), từ D132 theo tổ chức | Quy chế hoạt động | Ghi trong Quy chế |
+| Uy tín công khai cho đối tác | Lịch sử khoá | Đã authenticated (gateway §3.2), từ D132 theo tổ chức | Điều khoản sử dụng | Ghi ở `terms-of-use.md` Điều 7 |
 | Chuỗi hash bất biến | Định danh trong bản ghi | data-governance §6 đã xử lý (băm/tách định danh) | | OK |
 | Thông báo cho người đại diện theo pháp luật không có tài khoản | Email/SĐT do nhân viên khai | Mới (D132) | Lợi ích hợp pháp của tổ chức (chống ủy quyền giả) | Thông báo đầu tiên ghi rõ vì sao nhận được thư + cách yêu cầu ngừng |
 
