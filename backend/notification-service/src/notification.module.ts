@@ -40,6 +40,8 @@ import {
   NotifyPlotEvidenceRequestedUseCase,
   NotifyUserLockChangedUseCase,
   NotifyMutualTerminationProposedUseCase,
+  NotifyOrganizationAuthorityNoticeUseCase,
+  NotifyOrganizationInvitationUseCase,
 } from './application/use-cases';
 import {
   NodemailerEmailAdapter,
@@ -146,6 +148,30 @@ const USE_CASES = {
     useCaseOf(NotifyLevel15InspectorAssignmentUseCase),
     useCaseOf(NotifyLevel2CommissionRequestedUseCase),
     {
+      provide: NotifyOrganizationAuthorityNoticeUseCase,
+      inject: [NotificationSender, ConfigService],
+      useFactory: (
+        sender: NotificationSender,
+        config: ConfigService<AppConfig, true>,
+      ) =>
+        new NotifyOrganizationAuthorityNoticeUseCase(
+          sender,
+          config.get('webAppUrl', { infer: true }),
+        ),
+    },
+    {
+      provide: NotifyOrganizationInvitationUseCase,
+      inject: [NotificationSender, ConfigService],
+      useFactory: (
+        sender: NotificationSender,
+        config: ConfigService<AppConfig, true>,
+      ) =>
+        new NotifyOrganizationInvitationUseCase(
+          sender,
+          config.get('webAppUrl', { infer: true }),
+        ),
+    },
+    {
       provide: NotifyLevel15AssignmentWaitingUseCase,
       inject: [NotificationSender, ConfigService],
       useFactory: (
@@ -237,6 +263,8 @@ const USE_CASES = {
         NotifyVerifierKeyAnchorUseCase,
         NotifyMutualTerminationProposedUseCase,
         NotifyPlotEvidenceRequestedUseCase,
+        NotifyOrganizationAuthorityNoticeUseCase,
+        NotifyOrganizationInvitationUseCase,
       ],
       useFactory: (
         contractAnchor: NotifyContractAnchorUseCase,
@@ -264,6 +292,8 @@ const USE_CASES = {
         verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase,
         mutualTerminationProposed: NotifyMutualTerminationProposedUseCase,
         plotEvidenceRequested: NotifyPlotEvidenceRequestedUseCase,
+        organizationAuthorityNotice: NotifyOrganizationAuthorityNoticeUseCase,
+        organizationInvitation: NotifyOrganizationInvitationUseCase,
       ) =>
         commandRoutes({
           contractAnchor,
@@ -291,6 +321,8 @@ const USE_CASES = {
           verifierKeyAnchor,
           mutualTerminationProposed,
           plotEvidenceRequested,
+          organizationAuthorityNotice,
+          organizationInvitation,
         }),
     },
     {
