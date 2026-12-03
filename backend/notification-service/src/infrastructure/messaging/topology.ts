@@ -44,6 +44,8 @@ export const TOPOLOGY = [
     routingKeys: [
       'notification.user_kyc_result_requested',
       'notification.user_lock_changed_requested',
+      'notification.organization_authority_notice_requested',
+      'notification.organization_invitation_requested',
     ],
   },
   {
@@ -168,6 +170,13 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * lock changed, once user-service has applied it; same exchange, same row,
  * same DLX, and likewise declared by no one else.
  *
+ * `notification.organization_authority_notice_requested` and
+ * `notification.organization_invitation_requested` (D132, user-service design
+ * §10.4-§10.6) tell one person about an authority in their organisation, or
+ * invite them to join it; the person may have no account. Same exchange, same
+ * row, same DLX as the other user-service commands, and likewise declared by
+ * no one else.
+ *
  * `notification.level1_5_assignment_waiting_requested` (D49) tells the
  * Operator a Level 1.5 inspection request is waiting for an inspector, and
  * when it got one. It rides inspection-service's exchange,
@@ -233,6 +242,8 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.verifier_key_anchor_requested',
   'notification.user_kyc_result_requested',
   'notification.user_lock_changed_requested',
+  'notification.organization_authority_notice_requested',
+  'notification.organization_invitation_requested',
   'notification.level1_5_assignment_waiting_requested',
   'notification.level1_5_inspector_assignment_requested',
   'notification.level2_commission_requested',

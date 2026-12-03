@@ -197,6 +197,53 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   `test/contract/user-lock-changed-requested.contract.spec.ts` checks the parser against the contract in both
   directions.
 
+### Organisation authority notices (Phase 2, `notification.organization_authority_notice_requested`, D132)
+
+| | |
+| --- | --- |
+| Queue | `notification-svc.notification.organization_authority_notice_requested` (DLX `notification-svc.user.dlx`) |
+| Exchange, routing key | `agricontract.user`, `notification.organization_authority_notice_requested` |
+| Recipients | `payload.recipientContact` alone; `recipient_user_id` is `NULL`: a legal representative may have no account |
+| Row per email | one `notification_type` and `template_version` per `noticeType` (table below) |
+
+| `noticeType` | `notification_type` | `template_version` |
+| --- | --- | --- |
+| `AUTHORITY_GRANTED` | `ORGANIZATION_AUTHORITY_GRANTED` | `org-authority-granted/v1` |
+| `AUTHORIZATION_EXPIRING_7_DAYS` | `ORGANIZATION_AUTHORIZATION_EXPIRING_7_DAYS` | `org-authorization-expiring-7-days/v1` |
+| `AUTHORIZATION_EXPIRING_2_DAYS` | `ORGANIZATION_AUTHORIZATION_EXPIRING_2_DAYS` | `org-authorization-expiring-2-days/v1` |
+| `AUTHORIZATION_EXPIRED` | `ORGANIZATION_AUTHORIZATION_EXPIRED` | `org-authorization-expired/v1` |
+| `CONTRACT_SIGNED_ON_BEHALF` | `ORGANIZATION_CONTRACT_SIGNED_ON_BEHALF` | `org-contract-signed-on-behalf/v1` |
+| `NO_SIGNER_LEFT` | `ORGANIZATION_NO_SIGNER_LEFT` | `org-no-signer-left/v1` |
+| `MEMBER_REMOVED` | `ORGANIZATION_MEMBER_REMOVED` | `org-member-removed/v1` |
+
+- user-service publishes one command per recipient (user-service design §10.4–10.5). The email names the
+  organisation, the member, the permissions (`giao dịch`, `ký`, `quản trị`, each once) and the expiry in Vietnam
+  time, the contract for `CONTRACT_SIGNED_ON_BEHALF` and the number of waiting signing tasks for `NO_SIGNER_LEFT`.
+- To a `LEGAL_REPRESENTATIVE`, while the authority is still in force (granted, expiring, signed on behalf), it ends
+  with the "Không phải tôi ủy quyền / Thu hồi ngay" link:
+  `{WEB_APP_URL}/representative-request?noticeToken={revokeLinkToken}` (the bare path when there is no token). To a
+  `MEMBER` or `ADMINISTRATOR` it links `WEB_APP_URL` instead. Neither the path nor the page exists in the
+  frontend yet (raised on #841).
+- **Email only.** The contract allows a phone number in `recipientContact`; this service has no SMS channel until
+  #879, so such a command is dead-lettered (`sends no SMS yet (#879)`) and can be replayed from the DLQ then. The
+  dead-letter log quotes neither the number nor the names.
+- Same claim, dedup, redelivery and dead-letter rules as the signed-contract email; lines stay within 76
+  characters except the link. `test/contract/organization-commands.contract.spec.ts` checks the parser against
+  the contract in both directions.
+
+### Organisation invitation (Phase 2, `notification.organization_invitation_requested`, D132)
+
+| | |
+| --- | --- |
+| Queue | `notification-svc.notification.organization_invitation_requested` (DLX `notification-svc.user.dlx`) |
+| Exchange, routing key | `agricontract.user`, `notification.organization_invitation_requested` |
+| Recipients | `payload.recipientEmail` alone, with no user id: the invitee may have no account |
+| Row per email | `notification_type = ORGANIZATION_INVITATION`, `template_version = org-invitation/v1` |
+
+- The email names the organisation, the invited permissions (`TRADE`, `ADMINISTER`; none means view only) and
+  when the invitation expires, and says how to accept at `WEB_APP_URL`. An invitation never grants `SIGN`: the
+  contract and the parser both refuse it, and the email says signing comes only with an approved authorization.
+
 ### Level 1.5 inspection waiting for an inspector (Phase 2, `notification.level1_5_assignment_waiting_requested`, D49)
 
 | | |
@@ -325,10 +372,12 @@ same dedup and log rules:
 | `CANCEL_ACTIVATION` | contract-service | a party's request to cancel a signed contract whose deposit lock failed | `ACTIVATION_CANCEL_OTP` | `otp-activation-cancel/v2` |
 | `CONCEDE_DISPUTE` (#493, D57) | contract-service | accepting the other party's position in a milestone dispute | `CONCEDE_DISPUTE_OTP` | `otp-concede-dispute/v2` |
 | `SETTLE_DISPUTE` (#493, D57) | contract-service | proposing or accepting an agreed settlement amount in a milestone dispute | `SETTLE_DISPUTE_OTP` | `otp-settle-dispute/v2` |
+| `CONFIRM_MUTUAL_TERMINATION` (#841, D137) | contract-service | agreeing to the other party's proposal to end the contract by agreement | `CONFIRM_MUTUAL_TERMINATION_OTP` | `otp-confirm-mutual-termination/v1` |
+| `TERMINATE_FOR_BREACH` (#841, D137) | contract-service | ending the contract for the other party's breach, after a decision in force | `TERMINATE_FOR_BREACH_OTP` | `otp-terminate-for-breach/v1` |
 | `VERIFY_EMAIL` (#344, D45) | user-service | the email address given at registration | `VERIFY_EMAIL_OTP` | `otp-verify-email/v2` |
 
 Any other value, `null` included, is a `400`. `contractId` and `signedContentHash` depend on the purpose, as the
-contract's `if/then/else` says: required for the four contract purposes (and when `purpose` is absent or invalid),
+contract's `if/then/else` says: required for the six contract purposes (and when `purpose` is absent or invalid),
 and a `400` if either is sent with `VERIFY_EMAIL`. The verify-email mail has the code and its expiry only, with no
 contract line and no fingerprint.
 
@@ -405,6 +454,7 @@ startup with a list of every invalid variable. `.env` files are not read.
 | `MAIL_FROM` | `noreply@agricontract.com` |
 | `SERVER_PORT` | `8085` |
 | `SERVICE_INTERNAL_SECRET` | `changeme-internal` (same default as contract-service; compose requires it in `.env`) |
+| `WEB_APP_URL` | `http://localhost:5173`: the web app the organisation emails link to (trailing slash dropped; must be http or https). Compose: same |
 | `OPERATOR_EMAIL` | none: unset or blank is allowed, and the Operator alerts are then dead-lettered; a value that is not an address stops the startup. Compose: `operator@agricontract.local` |
 
 ## Run with compose

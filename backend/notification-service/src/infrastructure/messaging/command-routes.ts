@@ -33,6 +33,8 @@ import {
   type NotifyUserKycResultUseCase,
   type NotifyPlotEvidenceRequestedUseCase,
   type NotifyUserLockChangedUseCase,
+  type NotifyOrganizationAuthorityNoticeUseCase,
+  type NotifyOrganizationInvitationUseCase,
 } from '../../application/use-cases';
 import {
   CONTRACT_TERMINATED_REQUESTED,
@@ -61,6 +63,8 @@ import {
   parseUserKycResultRequested,
   parsePlotEvidenceRequested,
   parseUserLockChangedRequested,
+  parseOrganizationAuthorityNoticeRequested,
+  parseOrganizationInvitationRequested,
   unsupportedCommand,
 } from './notification-command.parsers';
 import type { CommandRoutingKey } from './topology';
@@ -80,6 +84,8 @@ export interface CommandUseCases {
   contractTerminated: NotifyContractTerminatedUseCase;
   userKycResult: NotifyUserKycResultUseCase;
   userLockChanged: NotifyUserLockChangedUseCase;
+  organizationAuthorityNotice: NotifyOrganizationAuthorityNoticeUseCase;
+  organizationInvitation: NotifyOrganizationInvitationUseCase;
   level15AssignmentWaiting: NotifyLevel15AssignmentWaitingUseCase;
   level15InspectorAssignment: NotifyLevel15InspectorAssignmentUseCase;
   level2CommissionRequested: NotifyLevel2CommissionRequestedUseCase;
@@ -149,6 +155,12 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       u.userKycResult.execute(parseUserKycResultRequested(b)),
     'notification.user_lock_changed_requested': (b) =>
       u.userLockChanged.execute(parseUserLockChangedRequested(b)),
+    'notification.organization_authority_notice_requested': (b) =>
+      u.organizationAuthorityNotice.execute(
+        parseOrganizationAuthorityNoticeRequested(b),
+      ),
+    'notification.organization_invitation_requested': (b) =>
+      u.organizationInvitation.execute(parseOrganizationInvitationRequested(b)),
     'notification.level1_5_assignment_waiting_requested': (b) =>
       operatorAlert(() =>
         u.level15AssignmentWaiting.execute(
