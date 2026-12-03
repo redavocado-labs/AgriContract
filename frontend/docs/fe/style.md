@@ -152,7 +152,7 @@ EUDR (decision 01/12 §5; needs a new `eudr_status` API field):
 
 | Value | Label | Tone |
 |---|---|---|
-| PASS | Đạt sàng lọc rừng (Passed forest screening) | ok |
+| PASS | Đạt sàng lọc (Passed screening) | ok |
 | layers 2–3 in progress | Đang xác minh biến động (Verifying land-cover change) | warn |
 | NOT_PASS | Chưa đạt sàng lọc EUDR (Not passing EUDR screening) | fail |
 | INCONCLUSIVE / INSUFFICIENT_DATA | Chưa đủ dữ liệu (Insufficient data) | neutral |
