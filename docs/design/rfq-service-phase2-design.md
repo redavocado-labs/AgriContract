@@ -6,6 +6,7 @@ metadata:
   type: design
   phase: 2
   owner: Long
+  stack: "Java 17 / Spring Boot 3 (cùng khuôn user/product-service)"
   decisions: "D130 (01/12/2026), D131, D132, D136"
   related: "conversation-service-phase2-design.md; product-phase2-design.md §8d; user-service-phase2-design.md §10–§12; milestone-escrow-phase2-design.md (createContract)"
 ---
