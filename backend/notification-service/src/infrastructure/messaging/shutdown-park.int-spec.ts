@@ -25,6 +25,9 @@ import {
   NotifyPlotEvidenceRequestedUseCase,
   NotifyOrganizationAuthorityNoticeUseCase,
   NotifyOrganizationInvitationUseCase,
+  NotifyStaffAccountChangedUseCase,
+  NotifyInspectorLicenceReminderUseCase,
+  NotifyAccountRecoveryNoticeUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -181,6 +184,14 @@ describe('shutdown park on real MySQL', () => {
         'http://localhost:5173',
       ),
       organizationInvitation: new NotifyOrganizationInvitationUseCase(
+        sender,
+        'http://localhost:5173',
+      ),
+      staffAccountChanged: new NotifyStaffAccountChangedUseCase(sender),
+      inspectorLicenceReminder: new NotifyInspectorLicenceReminderUseCase(
+        sender,
+      ),
+      accountRecoveryNotice: new NotifyAccountRecoveryNoticeUseCase(
         sender,
         'http://localhost:5173',
       ),
