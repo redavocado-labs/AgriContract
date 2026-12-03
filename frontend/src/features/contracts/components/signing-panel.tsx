@@ -1,6 +1,7 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { keycloak } from "@/shared/auth/keycloak"
 import { useFreshLogin } from "@/features/auth"
 import { useOrganizationPermissions } from "@/features/organization"
 import { Banner } from "@/shared/ui/banner"
@@ -23,6 +24,37 @@ import {
 } from "../types/presentation"
 import type { Contract } from "../types/contract"
 
+/** signatureAuthMaxAgeSeconds (signature design §4): the signature must come within this long of the step-up login. */
+const SIGN_WINDOW_SECONDS = 300
+/** "Ký hợp đồng" always asks for the password again, unless the user has just come back from that login. */
+const JUST_LOGGED_IN_SECONDS = 30
+/** "Gửi lại mã" reuses the login while at least this long is left to type the new code. */
+const RESEND_MIN_LEFT_SECONDS = 120
+const SAFETY_MS = 5_000
+
+/** Seconds since the last real login, on the server clock; null when the token carries no auth_time. */
+function authAgeSeconds(): number | null {
+  const { authTime } = useAuthStore.getState()
+  if (!authTime || !Number.isFinite(authTime)) return null
+  return Date.now() / 1000 - (keycloak.timeSkew ?? 0) - authTime
+}
+
+/** When the server stops accepting this login for the signature, in local ms. */
+function loginDeadlineMs(): number | null {
+  const { authTime } = useAuthStore.getState()
+  if (!authTime || !Number.isFinite(authTime)) return null
+  return (authTime + SIGN_WINDOW_SECONDS + (keycloak.timeSkew ?? 0)) * 1000 - SAFETY_MS
+}
+
+function maskEmail(email: string | null | undefined) {
+  if (!email) return null
+  const [name, domain] = email.split("@")
+  if (!name || !domain) return null
+  return `${name.slice(0, 1)}***@${domain}`
+}
+
+const OTHER_PARTY = { BUYER: "bên bán", SELLER: "bên mua" } as const
+
 export function SigningPanel({
   contract,
   onTermsChanged,
@@ -37,7 +69,8 @@ export function SigningPanel({
   const { canCreateOrSign, profile } = useOrganizationPermissions()
   const consent = getSigningConsent(contract, role)
   const emailVerified = profile.data?.emailVerified === true
-  const fresh = useFreshLogin()
+  const email = maskEmail(profile.data?.email)
+  const fresh = useFreshLogin(SIGN_WINDOW_SECONDS)
   const cache = useQueryClient()
   const verification = useRecoverableWrite("verify-signature", contract.id)
   const [session] = useState(() =>
@@ -52,11 +85,29 @@ export function SigningPanel({
   const [expired, setExpired] = useState(false)
   const [now, setNow] = useState(Date.now)
   const lock = useRef(false)
-  const [resumed, setResumed] = useState(
-    () =>
-      fresh.pendingIntent?.action === "sign" &&
-      fresh.pendingIntent.contractId === contract.id
-  )
+  // Back from the step-up login started by "Ký hợp đồng" / "Gửi lại mã": continue by itself, but only on the
+  // terms the user agreed to before leaving.
+  const [resume] = useState(() => {
+    const intent = fresh.pendingIntent
+    if (
+      intent?.action !== "sign" ||
+      intent.contractId !== contract.id ||
+      (intent.step !== "initiate" && intent.step !== "resend")
+    )
+      return null
+    return {
+      step: intent.step as "initiate" | "resend",
+      sameTerms: intent.contentHash === contract.hash,
+    }
+  })
+  const resumeStarted = useRef(false)
+  const mySignature = role
+    ? contract.signedBy?.find((item) => item.role === role)
+    : undefined
+  const otherSignature = role
+    ? contract.signedBy?.find((item) => item.role !== role)
+    : undefined
+  const signed = session?.complete || !!mySignature
   const allowed =
     canCreateOrSign &&
     role !== null &&
@@ -65,18 +116,37 @@ export function SigningPanel({
     ["OFFERED", "NEGOTIATING"].includes(contract.status) &&
     emailVerified &&
     validConsent(consent, contract.id, contract.hash, role)
-  async function act(kind: "initiate" | "resend" | "verify") {
-    if (lock.current || !allowed || !accepted || !session) return
+
+  // The code is usable until the earlier of its own expiry and the end of the login window: the server refuses a
+  // signature more than SIGN_WINDOW_SECONDS after the step-up, even with a valid code.
+  const challengeDeadline = session?.challenge
+    ? Math.min(
+        Date.parse(session.challenge.expiresAt),
+        loginDeadlineMs() ?? Number.POSITIVE_INFINITY
+      )
+    : 0
+
+  async function act(
+    kind: "initiate" | "resend" | "verify",
+    /** continuing after the step-up login: consent was given before leaving */
+    resumed = false
+  ) {
+    if (lock.current || !allowed || !session) return
+    if (!accepted && !resumed) return
     lock.current = true
     setBusy(true)
     setError("")
-    const intent = { action: "sign", contractId: contract.id, step: kind }
+    const intent = {
+      action: "sign",
+      contractId: contract.id,
+      step: kind,
+      contentHash: contract.hash ?? undefined,
+    }
     try {
       fresh.consumeIntent("sign")
-      if (!(await fresh.ensureFreshLogin(intent))) return
       if (kind === "verify") {
         const challenge = session.challenge
-        if (!userId || !challenge || Date.parse(challenge.expiresAt) <= Date.now()) {
+        if (!userId || !challenge || challengeDeadline <= Date.now()) {
           setExpired(true)
           return
         }
@@ -106,18 +176,40 @@ export function SigningPanel({
           }),
           cache.invalidateQueries({ queryKey: ["contracts", userId] }),
         ])
-      } else {
-        if (verification.pending) return
-        setOtp("")
-        setExpired(false)
-        await session.initiate(consent, kind === "resend")
-        setResumed(false)
-        setNow(Date.now())
+        return
       }
+      if (verification.pending) return
+      // Design §4: the step-up happens when the user presses "Ký". Right after that login (or when resending
+      // with enough of the window left) the code is sent without asking again.
+      const age = authAgeSeconds()
+      const limit =
+        kind === "initiate" && !resumed
+          ? JUST_LOGGED_IN_SECONDS
+          : SIGN_WINDOW_SECONDS - RESEND_MIN_LEFT_SECONDS
+      if (age === null || age > limit) {
+        await fresh.ensureFreshLogin(intent, true)
+        return
+      }
+      setOtp("")
+      setExpired(false)
+      await session.initiate(consent, kind === "resend")
+      setNow(Date.now())
     } catch (failure) {
+      const parsed = parseApiError(failure)
+      if (parsed.status === 403 && parsed.code === "STEP_UP_REQUIRED") {
+        if (kind === "verify") {
+          // Never leave the page with a code on screen: the user asks for a new one, which logs in again.
+          setExpired(true)
+          setError(
+            "Đã quá 5 phút kể từ lúc bạn đăng nhập lại nên mã này không còn dùng được. Bấm “Gửi lại mã” để nhận mã mới."
+          )
+          return
+        }
+        await fresh.ensureFreshLogin(intent, true)
+        return
+      }
       setError(contractError(failure))
-      if (await fresh.handleStepUpError(failure, intent)) return
-      const notice = signingResetNotice(parseApiError(failure).code)
+      const notice = signingResetNotice(parsed.code)
       if (notice) {
         onTermsChanged?.(notice)
         setAccepted(false)
@@ -129,6 +221,20 @@ export function SigningPanel({
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    if (!resume || resumeStarted.current || !allowed || !session) return
+    resumeStarted.current = true
+    if (!resume.sameTerms) {
+      fresh.consumeIntent("sign")
+      return
+    }
+    setAccepted(true)
+    void act(resume.step, true)
+    // act reads the current render; run once when the panel can sign
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowed, session])
+
   return (
     <section
       className="space-y-4 rounded-md border border-border bg-surface p-4"
@@ -136,13 +242,13 @@ export function SigningPanel({
     >
       <h2 className="text-lg">Ký hợp đồng bằng OTP</h2>
       <Stepper
-        steps={["Đọc & đồng ý", "Nhận mã", "Xác nhận"]}
-        currentStep={session?.complete ? 3 : session?.challenge ? 2 : 1}
+        steps={["Đọc & đồng ý", "Nhập mã", "Đã ký"]}
+        currentStep={signed ? 3 : session?.challenge ? 2 : 1}
       />
-      {resumed && !session?.challenge && !session?.complete && (
-        <Banner variant="info">
-          Đã quay lại bước ký sau xác thực. Hãy đọc lại điều khoản và xác nhận;
-          hệ thống không tự gửi lại thao tác hoặc lưu mã OTP.
+      {resume && !resume.sameTerms && !signed && (
+        <Banner variant="warning">
+          Điều khoản đã thay đổi trong lúc bạn đăng nhập lại nên chưa gửi mã. Hãy
+          đọc lại điều khoản rồi bấm “Ký hợp đồng”.
         </Banner>
       )}
       {!canCreateOrSign && (
@@ -156,7 +262,13 @@ export function SigningPanel({
           nghiệp trước khi ký.
         </Banner>
       )}
-      {consent && (
+      {!signed && otherSignature && role && (
+        <Banner variant="info">
+          {role === "BUYER" ? "Bên bán" : "Bên mua"} đã ký lúc{" "}
+          {vietnamTime(otherSignature.signedAt)}. Hợp đồng đang chờ bạn ký.
+        </Banner>
+      )}
+      {consent && !signed && (
         <div className="space-y-2">
           <Checkbox
             label={consent.text}
@@ -202,23 +314,25 @@ export function SigningPanel({
           hãy kiểm tra trạng thái hợp đồng và liên hệ bộ phận hỗ trợ.
         </Banner>
       )}
-      {session?.complete ? (
+      {signed ? (
         <Banner variant="success">
-          Máy chủ đã xác nhận chữ ký của bạn. Trạng thái của bên còn lại và kích
-          hoạt được đọc lại từ hợp đồng.
+          {mySignature
+            ? `Bạn đã ký lúc ${vietnamTime(mySignature.signedAt)}.`
+            : "Bạn đã ký hợp đồng này."}{" "}
+          {otherSignature || !role
+            ? "Hợp đồng đã đủ hai chữ ký và chờ khoá cọc để kích hoạt."
+            : `Đang chờ ${OTHER_PARTY[role]} ký; khi đủ hai chữ ký, hợp đồng chờ khoá cọc để kích hoạt.`}
         </Banner>
       ) : session?.challenge ? (
         <div className="space-y-3">
           <p className="text-sm">
-            Mã hết hạn lúc {vietnamTime(session.challenge.expiresAt)}
+            {email ? `Đã gửi mã tới ${email}. ` : "Đã gửi mã tới email của bạn. "}
+            Mã dùng được tới {vietnamTime(new Date(challengeDeadline).toISOString())}
           </p>
           <Deadline
             format="inline"
             key={session.challenge.otpId}
-            seconds={Math.max(
-              0,
-              Math.ceil((Date.parse(session.challenge.expiresAt) - now) / 1000)
-            )}
+            seconds={Math.max(0, Math.ceil((challengeDeadline - now) / 1000))}
             onExpire={() => setExpired(true)}
           />
           <fieldset
@@ -231,13 +345,15 @@ export function SigningPanel({
               className="gap-1 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:max-w-10"
             />
           </fieldset>
-          {expired && <p role="status">Mã đã hết hạn. Vui lòng gửi mã mới.</p>}
+          {expired && !error && (
+            <p role="status">Mã đã hết hạn. Bấm “Gửi lại mã” để nhận mã mới.</p>
+          )}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Button
               disabled={busy || expired || !allowed || otp.length !== 6}
               onClick={() => void act("verify")}
             >
-              <span>Xác nhận chữ ký</span>
+              <span>Xác nhận ký</span>
             </Button>
             <Button
               variant="outline"
@@ -273,16 +389,16 @@ export function SigningPanel({
             }
             onClick={() => void act("initiate")}
           >
-            {busy ? "Đang xử lý…" : "Gửi mã OTP để ký"}
+            {busy ? "Đang xử lý…" : "Ký hợp đồng"}
           </Button>
-          {allowed && !accepted ? (
-            <p className="text-caption text-text-secondary">
-              Tích vào ô xác nhận ở trên để nhận mã OTP và ký hợp đồng.
-            </p>
-          ) : null}
+          <p className="text-caption text-text-secondary">
+            {allowed && !accepted
+              ? "Tích vào ô xác nhận ở trên để ký hợp đồng."
+              : "Bấm “Ký hợp đồng”: bạn đăng nhập lại để xác nhận đúng là bạn, sau đó mã OTP được gửi tới email để hoàn tất chữ ký."}
+          </p>
         </div>
       )}
-      {session && !session.challenge && !session.complete && session.resendAfter > now && (
+      {session && !session.challenge && !signed && session.resendAfter > now && (
         <Deadline
           format="inline"
           key={`retry-${session.resendAfter}`}

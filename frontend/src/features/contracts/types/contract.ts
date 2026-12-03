@@ -119,6 +119,15 @@ export interface Contract {
   replacementProposal?: ReplacementProposal
   replacementProposalsUsed?: ProposalsUsed
   offerExpiresAt?: string | null
+  /**
+   * Signatures on the current hash (`signedBy`, planned in golden-flow-api.yaml). Undefined while the server does not
+   * send it: then nobody can tell from the contract who has signed.
+   */
+  signedBy?: ContractSignature[]
+}
+export interface ContractSignature {
+  role: ParticipantRole
+  signedAt: string
 }
 export interface ContractPage {
   content: Contract[]

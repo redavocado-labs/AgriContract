@@ -38,7 +38,15 @@ vi.mock("@/shared/auth/keycloak", () => ({
   refreshAccessToken: vi.fn().mockResolvedValue("test-token"),
 }))
 
-let mockPendingIntent: { action: string; contractId: string; step: string } | null = null
+let mockPendingIntent: {
+  action: string
+  contractId: string
+  step: string
+  contentHash?: string
+} | null = null
+
+const ensureFreshLogin = vi.hoisted(() => vi.fn())
+const initiateCalls = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock("@/features/auth", () => ({
   useFreshLogin: () => ({
@@ -46,7 +54,7 @@ vi.mock("@/features/auth", () => ({
     consumeIntent: vi.fn(() => {
       mockPendingIntent = null
     }),
-    ensureFreshLogin: vi.fn().mockResolvedValue(true),
+    ensureFreshLogin,
     handleStepUpError: vi.fn().mockResolvedValue(false),
   }),
 }))
@@ -57,6 +65,7 @@ vi.mock("@/features/organization", () => ({
     profile: {
       data: {
         role: "BUYER",
+        email: "buyer@example.test",
         emailVerified: true,
       },
     },
@@ -64,12 +73,13 @@ vi.mock("@/features/organization", () => ({
 }))
 
 const server = setupServer(
-  http.post("*/api/v1/contracts/:id/sign/initiate", () =>
-    HttpResponse.json({
+  http.post("*/api/v1/contracts/:id/sign/initiate", () => {
+    initiateCalls.count += 1
+    return HttpResponse.json({
       otpId: OTP_ID,
       expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
     })
-  ),
+  }),
   http.post(
     "*/api/v1/contracts/:id/sign/verify",
     () => new HttpResponse(null, { status: 204 })
@@ -99,6 +109,8 @@ afterEach(() => {
   cleanup()
   server.resetHandlers()
   mockPendingIntent = null
+  ensureFreshLogin.mockReset()
+  initiateCalls.count = 0
 })
 
 function sampleOfferedContract(hash = HASH_1): Contract {
@@ -118,12 +130,12 @@ function sampleOfferedContract(hash = HASH_1): Contract {
   } as unknown as Contract
 }
 
-function renderTab(contract: Contract, milestoneCount = 1) {
+function renderTab(contract: Contract, milestoneCount = 1, loginAgeSeconds = 0) {
   useAuthStore.setState({
     authenticated: true,
     userId: BUYER_ID,
     roles: ["BUYER"],
-    authTime: Math.floor(Date.now() / 1000),
+    authTime: Math.floor(Date.now() / 1000) - loginAgeSeconds,
     status: "ready",
   })
   const client = new QueryClient({
@@ -178,14 +190,14 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
     const { rerenderContract } = renderTab(sampleOfferedContract(HASH_1))
 
     await user.click(screen.getByRole("checkbox"))
-    await user.click(screen.getByRole("button", { name: "Gửi mã OTP để ký" }))
+    await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }))
 
     const otpGroup = await screen.findByRole("group", { name: "Nhập mã OTP" })
     const otpInputs = within(otpGroup).getAllByRole("textbox")
     for (let i = 0; i < 6; i++) {
       await user.type(otpInputs[i]!, String(i + 1))
     }
-    const confirmBtn = screen.getByRole("button", { name: "Xác nhận chữ ký" }) as HTMLButtonElement
+    const confirmBtn = screen.getByRole("button", { name: "Xác nhận ký" }) as HTMLButtonElement
     expect(confirmBtn.disabled).toBe(false)
     await user.click(confirmBtn)
 
@@ -207,40 +219,113 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
     ).toBeNull()
   })
 
-  it("hides resend cooldown timer after signing completes and clears resumed banner on initiate", async () => {
+  it("continues by itself after the step-up login and shows the waiting state once signed", async () => {
     const user = userEvent.setup()
     mockPendingIntent = {
       action: "sign",
       contractId: CONTRACT_ID,
       step: "initiate",
+      contentHash: HASH_1,
     }
 
     renderTab(sampleOfferedContract(HASH_1))
 
-    expect(
-      screen.getByText(/Đã quay lại bước ký sau xác thực/i)
-    ).toBeTruthy()
-
-    await user.click(screen.getByRole("checkbox"))
-    await user.click(screen.getByRole("button", { name: "Gửi mã OTP để ký" }))
-
+    // no second click: the code is requested as soon as the panel can sign
     const otpGroup = await screen.findByRole("group", { name: "Nhập mã OTP" })
-    // Resumed banner should disappear once initiate succeeds
-    expect(
-      screen.queryByText(/Đã quay lại bước ký sau xác thực/i)
-    ).toBeNull()
+    expect(initiateCalls.count).toBe(1)
+    expect(ensureFreshLogin).not.toHaveBeenCalled()
+    expect(screen.getByText(/Đã gửi mã tới b\*\*\*@example\.test/)).toBeTruthy()
+
     const otpInputs = within(otpGroup).getAllByRole("textbox")
     for (let i = 0; i < 6; i++) {
       await user.type(otpInputs[i]!, String(i + 1))
     }
-    const confirmBtn = screen.getByRole("button", { name: "Xác nhận chữ ký" }) as HTMLButtonElement
-    expect(confirmBtn.disabled).toBe(false)
-    await user.click(confirmBtn)
+    await user.click(screen.getByRole("button", { name: "Xác nhận ký" }))
 
-    expect(
-      await screen.findByText(/Máy chủ đã xác nhận chữ ký của bạn/i)
-    ).toBeTruthy()
+    expect(await screen.findByText(/Đang chờ bên bán ký/i)).toBeTruthy()
     // Cooldown timer ("01:00" or "00:59") should not render when complete
     expect(screen.queryByText(/^\d{2}:\d{2}$/)).toBeNull()
+  })
+
+  it("asks for the password again when \u201cKý hợp đồng\u201d is pressed on an older login", async () => {
+    const user = userEvent.setup()
+    renderTab(sampleOfferedContract(HASH_1), 1, 120)
+
+    await user.click(screen.getByRole("checkbox"))
+    await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }))
+
+    expect(ensureFreshLogin).toHaveBeenCalledWith(
+      {
+        action: "sign",
+        contractId: CONTRACT_ID,
+        step: "initiate",
+        contentHash: HASH_1,
+      },
+      true
+    )
+    expect(initiateCalls.count).toBe(0)
+  })
+
+  it("does not send a code after the login when the terms changed meanwhile", async () => {
+    mockPendingIntent = {
+      action: "sign",
+      contractId: CONTRACT_ID,
+      step: "initiate",
+      contentHash: HASH_1,
+    }
+
+    renderTab(sampleOfferedContract(HASH_2))
+
+    expect(
+      await screen.findByText(/Điều khoản đã thay đổi trong lúc bạn đăng nhập lại/i)
+    ).toBeTruthy()
+    expect(initiateCalls.count).toBe(0)
+    expect(screen.getByRole("checkbox")).toBeTruthy()
+  })
+
+  it("keeps the user on the page when the server refuses the code for an old login", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post("*/api/v1/contracts/:id/sign/verify", () =>
+        HttpResponse.json(
+          { status: 403, code: "STEP_UP_REQUIRED", message: "Step-up required" },
+          { status: 403 }
+        )
+      )
+    )
+    renderTab(sampleOfferedContract(HASH_1))
+
+    await user.click(screen.getByRole("checkbox"))
+    await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }))
+    const otpGroup = await screen.findByRole("group", { name: "Nhập mã OTP" })
+    const otpInputs = within(otpGroup).getAllByRole("textbox")
+    for (let i = 0; i < 6; i++) {
+      await user.type(otpInputs[i]!, String(i + 1))
+    }
+    await user.click(screen.getByRole("button", { name: "Xác nhận ký" }))
+
+    expect(await screen.findByText(/Đã quá 5 phút kể từ lúc bạn đăng nhập lại/i)).toBeTruthy()
+    expect(ensureFreshLogin).not.toHaveBeenCalled()
+  })
+
+  it("reads signedBy: the other party signed, then both signed", () => {
+    const sellerSigned = {
+      ...sampleOfferedContract(HASH_1),
+      signedBy: [{ role: "SELLER", signedAt: "2026-12-04T02:00:00Z" }],
+    } as Contract
+    const { rerenderContract } = renderTab(sellerSigned)
+    expect(screen.getByText(/Bên bán đã ký lúc/)).toBeTruthy()
+    expect(screen.getByRole("checkbox")).toBeTruthy()
+
+    rerenderContract({
+      ...sellerSigned,
+      signedBy: [
+        { role: "SELLER", signedAt: "2026-12-04T02:00:00Z" },
+        { role: "BUYER", signedAt: "2026-12-04T02:05:00Z" },
+      ],
+    } as Contract)
+    expect(screen.getByText(/Bạn đã ký lúc/)).toBeTruthy()
+    expect(screen.getByText(/đủ hai chữ ký/)).toBeTruthy()
+    expect(screen.queryByRole("checkbox")).toBeNull()
   })
 })
