@@ -122,7 +122,7 @@ CREATE TABLE governance_action_request (
     request_id     CHAR(36) PRIMARY KEY,
     action_type     VARCHAR(30) NOT NULL,      -- 'UNLOCK_EARLY' | 'CLEAR_ELEVATED_RISK'
     target_id       VARCHAR(100) NOT NULL,     -- lockEntryId | "buyerId:sellerId"
-    status          VARCHAR(15) NOT NULL,      -- PROPOSED | APPROVED | REJECTED
+    status          VARCHAR(15) NOT NULL,      -- PROPOSED | APPROVED | REJECTED | CANCELLED (D141)
     reason          TEXT NOT NULL,
     proposed_by     CHAR(36) NOT NULL,
     approved_by     CHAR(36) NULL,
@@ -145,6 +145,8 @@ CREATE TABLE pair_risk_state (
 ```
 
 **API maker-checker (18/07/2026):** `POST /api/v1/admin/reputation/actions/propose` (OPERATOR) · `POST /api/v1/admin/reputation/actions/{id}/approve` · `POST .../{id}/reject` (ARBITRATOR, service enforce `approved_by != proposed_by`; sửa 12/10/2026 theo SRS v1.6 — ADMIN không còn trong luồng này). Gateway route tách tương ứng (gateway §3.3). Lý do không tin ở tầng application code: "không bao giờ xoá" là lời hứa yếu nếu chỉ dựa vào việc code không gọi hàm xoá — 1 dòng code sai ở đâu đó trong tương lai có thể phá vỡ mà không ai biết. Chặn ở DB permission thì kể cả bug code cũng không phá được. Cùng nguyên tắc `audit-service` đã áp (services.md gap #5).
+
+**Huỷ đề xuất khi người đề xuất bị khoá (03/12/2026, D141):** consume `user.staff_account_changed` (`action = LOCKED`; dedup `eventId`, DLX/DLQ riêng). Mọi `governance_action_request` `PROPOSED` có `proposed_by` = người bị khoá → `status = CANCELLED`, `decided_at` = lúc xử lý, lý do huỷ `PROPOSER_LOCKED`; publish `reputation.governance_action_recorded` với `stage = CANCELLED`. Đề xuất đã `CANCELLED` không approve/reject được (409). OPERATOR khác cần thì đề xuất lại; mở khoá không khôi phục. Lý do: hệ thống không biết khoá vì nghỉ việc hay lộ tài khoản — ARBITRATOR duyệt nhầm đề xuất của kẻ chiếm tài khoản là mở khoá uy tín sai (user-service §13.1). `status` thêm giá trị `CANCELLED` (additive).
 
 ### 2.2 Reputation Score (view sống — không lưu riêng)
 
