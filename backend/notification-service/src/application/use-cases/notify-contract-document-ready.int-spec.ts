@@ -33,6 +33,7 @@ import { MysqlNotificationLogRepository } from '../../infrastructure/persistence
 import { FileNotReadyError } from '../notification-errors';
 import { NotificationSender } from '../notification-sender';
 import { NotifyContractDocumentReadyUseCase } from './notify-contract-document-ready.use-case';
+import { mailSubject } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -206,7 +207,7 @@ describe('final-contract email on real MySQL, MailHog and an HTTP file-service',
         recipient_user_id: userId,
         event_type: 'notification.contract_document_ready_requested',
         notification_type: 'CONTRACT_FINAL_PDF',
-        template_version: 'contract-final-pdf/v1',
+        template_version: 'contract-final-pdf/v2',
         status: 'SENT',
         retry_count: 0,
       })),
@@ -214,8 +215,8 @@ describe('final-contract email on real MySQL, MailHog and an HTTP file-service',
 
     const mails = await mailsTo('buyer-b91@document.int.test');
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      `[AgriContract] Final signed contract ${ready.contractId}`,
+    expect(mailSubject(mails[0])).toBe(
+      `[AgriContract] Bản hợp đồng đã ký hoàn chỉnh ${ready.contractId}`,
     );
     const parts = mails[0].MIME?.Parts ?? [];
     const text = parts.find((p) =>

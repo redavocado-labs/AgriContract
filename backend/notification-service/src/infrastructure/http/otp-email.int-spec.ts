@@ -28,6 +28,7 @@ import {
 } from '../../application/otp/otp-email-template';
 import { validate } from '../../config/env.validation';
 import { OtpEmailModule } from '../../otp-email.module';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const PATH = '/internal/v1/notifications/otp-email';
 const SECRET = 'int-test-internal-secret';
@@ -135,11 +136,9 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
     expect(mails[0].Content.Headers.To).toEqual([body.recipientEmail]);
-    expect(mails[0].Content.Headers.Subject).toEqual([
-      '[AgriContract] Your contract signing code',
-    ]);
-    expect(mails[0].Content.Body).toContain(body.otpCode);
-    expect(mails[0].Content.Body).toContain(body.signedContentHash);
+    expect(mailSubject(mails[0])).toBe('[AgriContract] Mã OTP ký hợp đồng');
+    expect(mailText(mails[0])).toContain(body.otpCode);
+    expect(mailText(mails[0])).toContain(body.signedContentHash);
 
     const rows = await rowOf(body.requestId);
     expect(rows).toHaveLength(1);
@@ -168,18 +167,18 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
     const mails = await mailsContaining(body.contractId);
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject).toEqual([
-      '[AgriContract] Your code to cancel a contract',
-    ]);
-    expect(mails[0].Content.Body).toContain(body.otpCode);
-    expect(mails[0].Content.Body).toContain('confirm your request to cancel');
+    expect(mailSubject(mails[0])).toBe('[AgriContract] Mã OTP huỷ hợp đồng');
+    expect(mailText(mails[0])).toContain(body.otpCode);
+    expect(mailText(mails[0])).toContain(
+      'xác nhận yêu cầu huỷ hợp đồng của bạn',
+    );
 
     const rows = await rowOf(body.requestId);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       status: 'SENT',
       notification_type: 'ACTIVATION_CANCEL_OTP',
-      template_version: 'otp-activation-cancel/v1',
+      template_version: 'otp-activation-cancel/v2',
     });
     expect(JSON.stringify(rows[0])).not.toContain(body.otpCode);
   });
@@ -192,15 +191,15 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
   it.each([
     [
       'CONCEDE_DISPUTE',
-      '[AgriContract] Your code to concede a milestone dispute',
+      '[AgriContract] Mã OTP chấp nhận yêu cầu của bên kia trong tranh chấp',
       'CONCEDE_DISPUTE_OTP',
-      'otp-concede-dispute/v1',
+      'otp-concede-dispute/v2',
     ],
     [
       'SETTLE_DISPUTE',
-      '[AgriContract] Your code to settle a milestone dispute',
+      '[AgriContract] Mã OTP thoả thuận giải quyết tranh chấp',
       'SETTLE_DISPUTE_OTP',
-      'otp-settle-dispute/v1',
+      'otp-settle-dispute/v2',
     ],
   ] as const)(
     'delivers a %s code with its own template and type',
@@ -212,9 +211,9 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
       const mails = await mailsContaining(body.contractId);
       mailIds.push(...mails.map((m) => m.ID));
       expect(mails).toHaveLength(1);
-      expect(mails[0].Content.Headers.Subject).toEqual([subject]);
-      expect(mails[0].Content.Body).toContain(body.otpCode);
-      expect(mails[0].Content.Body).toContain(body.signedContentHash);
+      expect(mailSubject(mails[0])).toBe(subject);
+      expect(mailText(mails[0])).toContain(body.otpCode);
+      expect(mailText(mails[0])).toContain(body.signedContentHash);
 
       const rows = await rowOf(body.requestId);
       expect(rows).toHaveLength(1);
@@ -264,14 +263,12 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
       mailIds.push(...mails.map((m) => m.ID));
       expect(mails).toHaveLength(1);
       expect(mails[0].Content.Headers.To).toEqual([body.recipientEmail]);
-      expect(mails[0].Content.Headers.Subject).toEqual([
-        '[AgriContract] Your email verification code',
-      ]);
-      expect(mails[0].Content.Body).toContain(body.otpCode);
-      expect(mails[0].Content.Body).toContain(
-        'If you did not register on AgriContract',
+      expect(mailSubject(mails[0])).toBe('[AgriContract] Mã xác thực email');
+      expect(mailText(mails[0])).toContain(body.otpCode);
+      expect(mailText(mails[0])).toContain(
+        'Nếu bạn không đăng ký AgriContract',
       );
-      expect(mails[0].Content.Body).not.toContain('Contract:');
+      expect(mailText(mails[0])).not.toContain('Hợp đồng:');
 
       const rows = await rowOf(body.requestId);
       expect(rows).toHaveLength(1);
@@ -279,7 +276,7 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
         status: 'SENT',
         body: VERIFY_EMAIL_OTP_LOG_BODY,
         recipient_user_id: body.recipientUserId,
-        template_version: 'otp-verify-email/v1',
+        template_version: 'otp-verify-email/v2',
         notification_type: 'VERIFY_EMAIL_OTP',
       });
       expect(JSON.stringify(rows[0])).not.toContain(body.otpCode);

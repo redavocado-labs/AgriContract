@@ -1,7 +1,7 @@
 import type { SecurityLockChangedRequestedCommand } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { requireRecipientRoles, sendToEach } from './staff-recipients';
 
 /*
@@ -25,8 +25,8 @@ const KIND = COMMAND_KINDS.securityLockChanged;
 const ROLES = ['ADMIN', 'SOFTWARE_BUYER'] as const;
 
 const SUBJECTS = {
-  LOCKED: '[AgriContract] Security lock applied: all money movements stopped',
-  UNLOCKED: '[AgriContract] Security lock lifted: money movements resumed',
+  LOCKED: '[AgriContract] Đã bật khoá an ninh: dừng mọi giao dịch tiền',
+  UNLOCKED: '[AgriContract] Đã gỡ khoá an ninh: giao dịch tiền hoạt động lại',
 } as const;
 
 export class NotifySecurityLockChangedUseCase {
@@ -61,44 +61,45 @@ export class NotifySecurityLockChangedUseCase {
 }
 
 /**
- * The email text of `security-lock-changed/v1`. Changing it is a new
+ * The email text of `security-lock-changed/v2`. Changing it is a new
  * template version: rows already written name the text they sent.
  */
 export function securityLockChangedBody(
   command: SecurityLockChangedRequestedCommand,
 ): string {
   const at = new Date(command.timestamp);
-  const when = `${vietnamTime(at)} Vietnam time (${at.toISOString()} UTC)`;
-  const reason = command.reason.trim() === '' ? '(none given)' : command.reason;
+  const when = `${vietnamInstant(at)}`;
+  const reason = command.reason.trim() === '' ? '(không nêu)' : command.reason;
 
   const lines =
     command.action === 'LOCKED'
       ? [
-          "The External Verifier's signed emergency lock was applied at:",
+          'Lệnh khoá khẩn cấp có chữ ký của External Verifier đã được áp dụng',
+          'lúc:',
           when,
           '',
-          'While the lock is on, the bank refuses every deposit lock, release,',
-          'seizure and refund, on every contract: no money moves on the',
-          'platform. Only an unlock signed by the External Verifier lifts it;',
-          'the platform administrator cannot.',
+          'Trong thời gian khoá, ngân hàng từ chối mọi lệnh khoá cọc, giải ngân,',
+          'tịch thu và hoàn tiền trên mọi hợp đồng: không có tiền nào chuyển',
+          'trên nền tảng. Chỉ lệnh mở khoá có chữ ký của External Verifier mới',
+          'gỡ được; quản trị viên nền tảng không gỡ được.',
           '',
-          `Reason given with the lock: ${reason}`,
+          `Lý do kèm lệnh khoá: ${reason}`,
         ]
       : [
-          "The External Verifier's signed unlock was applied at:",
+          'Lệnh mở khoá có chữ ký của External Verifier đã được áp dụng lúc:',
           when,
           '',
-          'The bank processes deposit locks, releases, seizures and refunds',
-          'again. What it refused while the lock was on stays refused: lifting',
-          'the lock does not run those requests again.',
+          'Ngân hàng xử lý lại các lệnh khoá cọc, giải ngân, tịch thu và hoàn',
+          'tiền. Các lệnh đã bị từ chối trong thời gian khoá vẫn bị từ chối: gỡ',
+          'khoá không chạy lại các lệnh đó.',
           '',
-          `Reason given with the unlock: ${reason}`,
+          `Lý do kèm lệnh mở khoá: ${reason}`,
         ];
 
   lines.push(
     '',
-    'This email goes to the platform administrator and the External',
-    'Verifier only. Buyers and sellers are not told by it.',
+    'Email này chỉ gửi tới quản trị viên nền tảng và External Verifier.',
+    'Bên mua và bên bán không được báo qua email này.',
     '',
   );
   return lines.join('\n');

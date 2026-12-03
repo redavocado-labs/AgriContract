@@ -74,6 +74,7 @@ describe('NodemailerEmailAdapter', () => {
       to: 'seller@example.test',
       subject: '[AgriContract] Category proposal approved',
       text: 'Your proposed category "Cà phê Robusta" has been approved.',
+      textEncoding: 'quoted-printable',
     });
     expect(
       (sendMail.mock.calls[0] as [Record<string, unknown>])[0],

@@ -35,7 +35,7 @@ export class NotifyReconciliationMismatchUseCase {
       command.recipients,
       ROLES,
     );
-    const subject = `[AgriContract] Ledger does not match the audit record: contract ${command.contractId}`;
+    const subject = `[AgriContract] Sổ tiền không khớp bản ghi kiểm toán: hợp đồng ${command.contractId}`;
     const body = reconciliationMismatchBody(command);
 
     await sendToEach(command.recipients, (recipient) =>
@@ -52,22 +52,22 @@ export class NotifyReconciliationMismatchUseCase {
 }
 
 /**
- * The email text of `reconciliation-mismatch/v1`. Changing it is a new
+ * The email text of `reconciliation-mismatch/v2`. Changing it is a new
  * template version: rows already written name the text they sent.
  */
 export function reconciliationMismatchBody(
   command: ReconciliationMismatchRequestedCommand,
 ): string {
   return [
-    'The ledger reconciliation found that the bank ledger of contract',
-    `${command.contractId} does not match the amounts in its`,
-    'anchored audit record.',
+    'Đối soát sổ tiền phát hiện sổ ngân hàng của hợp đồng',
+    `${command.contractId} không khớp số tiền trong`,
+    'bản ghi kiểm toán đã neo của hợp đồng.',
     '',
-    'Nothing was corrected automatically. The only correction is a',
-    'reversal entry with its attribution. Buyers and sellers are not told',
-    'by this email.',
+    'Không có gì được tự động sửa. Cách sửa duy nhất là một bút toán đảo',
+    'kèm người chịu trách nhiệm. Bên mua và bên bán không được báo qua',
+    'email này.',
     '',
-    'What the reconciliation reported, as bank-service sent it:',
+    'Kết quả đối soát, đúng như bank-service gửi:',
     JSON.stringify(command.mismatchSummary, null, 2),
     '',
   ].join('\n');

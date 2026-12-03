@@ -25,6 +25,7 @@ import { parseLevel15InspectorAssignmentRequested } from '../../infrastructure/m
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyLevel15InspectorAssignmentUseCase } from './notify-level15-inspector-assignment.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -130,7 +131,7 @@ describe('Level 1.5 inspector email on real MySQL and MailHog', () => {
         recipient_user_id: INSPECTOR_RECIPIENT.userId,
         event_type: 'notification.level1_5_inspector_assignment_requested',
         notification_type: 'LEVEL1_5_INSPECTOR_ASSIGNED',
-        template_version: 'level1-5-inspector-assigned/v1',
+        template_version: 'level1-5-inspector-assigned/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -139,19 +140,17 @@ describe('Level 1.5 inspector email on real MySQL and MailHog', () => {
     const mails = await mailsContaining(addressOf('c51'));
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] You have been assigned a Level 1.5 inspection',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Bạn được giao một vụ giám định Level 1.5',
     );
-    // Lines within 76 characters: sent as 7bit, the instants read unbroken.
+    // Vietnamese text (D146): quoted-printable, never base64.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    expect(mails[0].Content.Body).toContain(
-      `Commission: ${INSPECTOR_COMMISSION_ID}`,
+    expect(mailText(mails[0])).toContain(
+      `Vụ giám định: ${INSPECTOR_COMMISSION_ID}`,
     );
-    expect(mails[0].Content.Body).toContain(
-      '2026-11-21 09:00:00 Vietnam time (2026-11-21T02:00:00.000Z UTC)',
-    );
+    expect(mailText(mails[0])).toContain('21/11/2026 09:00:00 (giờ Việt Nam)');
   });
 
   it('delivers CANCELLED with its own template', async () => {
@@ -162,17 +161,19 @@ describe('Level 1.5 inspector email on real MySQL and MailHog', () => {
     expect(await rowsOf(cancelled.eventId)).toMatchObject([
       {
         notification_type: 'LEVEL1_5_INSPECTOR_CANCELLED',
-        template_version: 'level1-5-inspector-cancelled/v1',
+        template_version: 'level1-5-inspector-cancelled/v2',
         status: 'SENT',
       },
     ]);
     const mails = await mailsContaining(addressOf('c52'));
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] Your Level 1.5 inspection was cancelled',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Vụ giám định Level 1.5 của bạn đã bị huỷ',
     );
-    expect(mails[0].Content.Body).toContain('No visit and no report');
+    expect(mailText(mails[0])).toContain(
+      'Không cần đến hiện trường và không cần báo cáo',
+    );
   });
 
   it('a replay of the same eventId sends no second copy', async () => {

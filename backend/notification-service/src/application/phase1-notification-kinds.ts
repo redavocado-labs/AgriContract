@@ -7,9 +7,10 @@ import type { NotificationKind } from '../domain/notification-log';
  * template, the same to all its recipients, so the dedup key (event, recipient,
  * type) keeps the Phase 1 behaviour of one email per event and recipient.
  *
- * The `/p1` versions are the subjects and bodies copied verbatim from the Java
- * ProcessNotificationUseCaseImpl and frozen by test/fixtures/java-templates.json:
- * changing one of those texts is a new version, not an edit of this value.
+ * The `/p1` versions were the English subjects and bodies copied verbatim
+ * from the Java ProcessNotificationUseCaseImpl; `/v2` is their Vietnamese
+ * text (D146), guarded by test/fixtures/java-templates.json. Changing a text
+ * is a new version, not an edit of this value.
  * These values are stored in notification_logs: do not rename them.
  *
  * ESCROW_LOCKED, _RELEASED and _PENALIZED went with their queues (#421):
@@ -20,11 +21,11 @@ export const PHASE1_KINDS = {
   categoryApproved: {
     eventType: 'category.approved',
     notificationType: 'CATEGORY_APPROVED',
-    templateVersion: 'category-approved/p1',
+    templateVersion: 'category-approved/v2',
   },
   categoryRejected: {
     eventType: 'category.rejected',
     notificationType: 'CATEGORY_REJECTED',
-    templateVersion: 'category-rejected/p1',
+    templateVersion: 'category-rejected/v2',
   },
 } as const satisfies Record<string, NotificationKind>;

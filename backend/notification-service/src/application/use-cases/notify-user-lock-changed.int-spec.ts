@@ -23,6 +23,7 @@ import { parseUserLockChangedRequested } from '../../infrastructure/messaging/no
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyUserLockChangedUseCase } from './notify-user-lock-changed.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -122,7 +123,7 @@ describe('lock-changed email on real MySQL and MailHog', () => {
         recipient_user_id: LOCK_USER_ID,
         event_type: 'notification.user_lock_changed_requested',
         notification_type: 'USER_LOCK_CHANGED',
-        template_version: 'user-lock-changed/v1',
+        template_version: 'user-lock-changed/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -131,16 +132,14 @@ describe('lock-changed email on real MySQL and MailHog', () => {
     const mails = await mailsContaining('trader-9a1@lock.int.test');
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] Your account is locked',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Tài khoản của bạn bị khoá',
     );
-    // Lines within 76 characters: sent as 7bit, the instant reads unbroken.
+    // Vietnamese text (D146): quoted-printable, never base64.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    expect(mails[0].Content.Body).toContain(
-      '2026-12-11 11:00:00 Vietnam time (2026-12-11T04:00:00.000Z UTC)',
-    );
+    expect(mailText(mails[0])).toContain('11/12/2026 11:00:00 (giờ Việt Nam)');
   });
 
   it('delivers an unlock that leaves no lock', async () => {
@@ -154,8 +153,8 @@ describe('lock-changed email on real MySQL and MailHog', () => {
     const mails = await mailsContaining('trader-9a2@lock.int.test');
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] Your account is no longer locked',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Tài khoản của bạn đã được mở khoá',
     );
   });
 

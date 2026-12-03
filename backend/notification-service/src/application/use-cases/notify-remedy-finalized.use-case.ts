@@ -1,3 +1,4 @@
+import { capitalize, PARTY_VI } from '../vietnamese';
 import type {
   DecisionSource,
   QualityDisposition,
@@ -41,8 +42,8 @@ export class NotifyRemedyFinalizedUseCase {
       ? COMMAND_KINDS.contractCompleted
       : COMMAND_KINDS.remedyFinalized;
     const subject = completion
-      ? `[AgriContract] Every milestone of contract ${command.contractId} has settled`
-      : `[AgriContract] Decision on contract ${command.contractId}`;
+      ? `[AgriContract] Mọi đợt của hợp đồng ${command.contractId} đã tất toán`
+      : `[AgriContract] Quyết định về hợp đồng ${command.contractId}`;
     const body = remedyFinalizedText(command);
 
     for (const recipient of command.recipients) {
@@ -73,38 +74,38 @@ export function isNormalCompletion(
 }
 
 const SOURCES: Record<DecisionSource, string> = {
-  SYSTEM: 'the platform, by the contract rules',
-  ARBITRATOR: 'an arbitrator',
-  INSPECTOR_L1_5: 'the Level 1.5 inspection',
-  INSPECTOR_L2: 'the Level 2 inspection',
-  MUTUAL: 'both parties, by agreement',
+  SYSTEM: 'nền tảng, theo quy tắc của hợp đồng',
+  ARBITRATOR: 'trọng tài',
+  INSPECTOR_L1_5: 'giám định Level 1.5',
+  INSPECTOR_L2: 'giám định Level 2',
+  MUTUAL: 'hai bên, theo thoả thuận',
 };
 
 const QUALITY: Record<QualityDisposition, string> = {
-  CONFORMING: 'CONFORMING (the goods meet the contract)',
-  PARTIALLY_CONFORMING: 'PARTIALLY_CONFORMING (part of the goods meets it)',
-  NON_CONFORMING: 'NON_CONFORMING (the goods do not meet the contract)',
+  CONFORMING: 'đạt (hàng đúng hợp đồng)',
+  PARTIALLY_CONFORMING: 'đạt một phần (một phần hàng đúng hợp đồng)',
+  NON_CONFORMING: 'không đạt (hàng không đúng hợp đồng)',
 };
 
-const yesNo = (value: boolean): string => (value ? 'yes' : 'no');
+const yesNo = (value: boolean): string => (value ? 'có' : 'không');
 
 /**
- * The email text of `contract-completed/v1` (normal completion) and
- * `remedy-finalized/v1` (any other decision). Changing one is a new version
+ * The email text of `contract-completed/v2` (normal completion) and
+ * `remedy-finalized/v2` (any other decision). Changing one is a new version
  * of that template: rows already written name the text they sent. Every line
- * stays within 76 characters, so the email goes out as 7bit.
+ * stays within 76 characters.
  */
 export function remedyFinalizedText(
   command: RemedyFinalizedRequestedCommand,
 ): string {
   const money =
     command.remedyLegs.length === 0
-      ? ['No money moves because of this decision.']
+      ? ['Quyết định này không làm chuyển khoản tiền nào.']
       : [
-          'Money, as decided (each line names who receives it):',
+          'Tiền, theo quyết định (mỗi dòng ghi bên nhận):',
           ...command.remedyLegs.flatMap(legLines),
           '',
-          'The platform carries out these transfers.',
+          'Nền tảng thực hiện các khoản chuyển này.',
         ];
 
   if (isNormalCompletion(command)) {
@@ -113,28 +114,28 @@ export function remedyFinalizedText(
     const deposits =
       command.remedyLegs.length === 0
         ? [
-            'No deposit is still locked for the contract, so this decision',
-            'moves no money.',
+            'Hợp đồng không còn tiền cọc nào đang phong tỏa, nên quyết định này không',
+            'làm chuyển khoản tiền nào.',
           ]
         : [
-            'This decision returns the deposits still locked for the contract.',
+            'Quyết định này hoàn lại tiền cọc hợp đồng còn đang phong tỏa.',
             ...money,
           ];
     return [
-      'Every milestone of your AgriContract contract has settled, and the',
-      'platform has made its completion decision.',
+      'Mọi đợt của hợp đồng trên AgriContract đã tất toán, và nền tảng đã ra',
+      'quyết định hoàn tất.',
       '',
-      `Contract: ${command.contractId}`,
-      `Decision: ${command.remedyDecisionId}`,
+      `Hợp đồng:   ${command.contractId}`,
+      `Quyết định: ${command.remedyDecisionId}`,
       '',
-      'This decision finds no new breach. It does not change any earlier',
-      'decision on this contract.',
+      'Quyết định này không ghi nhận vi phạm mới và không thay đổi quyết định',
+      'nào trước đó của hợp đồng.',
       '',
       ...deposits,
       '',
-      'The contract is not closed yet. It closes once the platform confirms',
-      'that all money of the contract has cleared, including the final',
-      'milestone payment and any earlier transfer that is still pending.',
+      'Hợp đồng chưa đóng. Hợp đồng đóng khi nền tảng xác nhận mọi khoản tiền',
+      'của hợp đồng đã xử lý xong, kể cả tiền của đợt cuối và các khoản chuyển',
+      'trước đó còn đang chờ.',
       '',
     ].join('\n');
   }
@@ -143,38 +144,38 @@ export function remedyFinalizedText(
   const headline =
     command.qualityDisposition !== null
       ? [
-          'The dispute on your AgriContract contract has been decided on the',
-          'quality of the goods.',
+          'Tranh chấp về hợp đồng của bạn trên AgriContract đã được quyết định',
+          'dựa trên chất lượng hàng.',
         ]
       : role !== null
         ? [
-            `A decision was made on your AgriContract contract: the ${role.toLowerCase()} is`,
-            'responsible.',
+            `Đã có quyết định về hợp đồng của bạn trên AgriContract: ${PARTY_VI[role]}`,
+            'có lỗi.',
           ]
         : [
-            'A decision was made on your AgriContract contract. No party is at',
-            'fault.',
+            'Đã có quyết định về hợp đồng của bạn trên AgriContract. Không bên',
+            'nào có lỗi.',
           ];
   const milestones =
     command.affectedMilestoneIds.length === 0
-      ? ['Milestones: the contract as a whole']
-      : ['Milestones:', ...command.affectedMilestoneIds.map((id) => `- ${id}`)];
+      ? ['Các đợt:     toàn bộ hợp đồng']
+      : ['Các đợt:', ...command.affectedMilestoneIds.map((id) => `- ${id}`)];
 
   return [
     ...headline,
     '',
-    `Contract:     ${command.contractId}`,
-    `Decision:     ${command.remedyDecisionId}`,
-    `Breach case:  ${command.breachCaseId ?? 'none'}`,
+    `Hợp đồng:     ${command.contractId}`,
+    `Quyết định:   ${command.remedyDecisionId}`,
+    `Vụ việc:      ${command.breachCaseId ?? 'không có'}`,
     ...milestones,
-    `Decided by:   ${SOURCES[command.decisionSource]}`,
-    `Responsible:  ${role === null ? 'no party' : role}`,
-    ...reasonLines('Reason:       ', command.breachReasonCode),
+    `Người quyết định: ${SOURCES[command.decisionSource]}`,
+    `Bên có lỗi:   ${role === null ? 'không bên nào' : capitalize(PARTY_VI[role])}`,
+    ...reasonLines('Lý do:        ', command.breachReasonCode),
     ...(command.qualityDisposition === null
       ? []
-      : [`Quality:      ${QUALITY[command.qualityDisposition]}`]),
-    `Penalty:      ${yesNo(command.penaltyEligible)}`,
-    `Reputation:   ${command.reputationEligible ? 'affected' : 'not affected'}`,
+      : [`Chất lượng:   ${QUALITY[command.qualityDisposition]}`]),
+    `Phạt:         ${yesNo(command.penaltyEligible)}`,
+    `Uy tín:       ${command.reputationEligible ? 'bị ảnh hưởng' : 'không bị ảnh hưởng'}`,
     '',
     ...money,
     '',

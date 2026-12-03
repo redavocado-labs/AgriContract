@@ -22,6 +22,7 @@ import { parseContractActivationFailedRequested } from '../../infrastructure/mes
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyContractActivationFailedUseCase } from './notify-contract-activation-failed.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -137,7 +138,7 @@ describe('contract-activation-failed email on real MySQL and MailHog', () => {
       recipient_user_id: userId,
       event_type: 'notification.contract_activation_failed_requested',
       notification_type: 'CONTRACT_ACTIVATION_FAILED',
-      template_version: 'contract-activation-failed/v1',
+      template_version: 'contract-activation-failed/v2',
       status: 'SENT',
       retry_count: 0,
     });
@@ -150,18 +151,16 @@ describe('contract-activation-failed email on real MySQL and MailHog', () => {
       const mails = await mailsContaining(`${party}-f1@activation.int.test`);
       mailIds.push(...mails.map((m) => m.ID));
       expect(mails).toHaveLength(1);
-      expect(mails[0].Content.Headers.Subject[0]).toBe(
-        `[AgriContract] Deposits not locked for contract ${failed.contractId}`,
+      expect(mailSubject(mails[0])).toBe(
+        `[AgriContract] Chưa phong tỏa được tiền cọc của hợp đồng ${failed.contractId}`,
       );
-      // Lines within 76 characters: sent as 7bit, the instant reads unbroken.
+      // Vietnamese text (D146): quoted-printable, never base64.
       expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-        '7bit',
+        'quoted-printable',
       ]);
-      expect(mails[0].Content.Body).toContain(
-        "Not locked: the buyer's deposit.",
-      );
-      expect(mails[0].Content.Body).toContain(
-        '2026-11-14 00:00:00 Vietnam time (2026-11-13T17:00:00.000Z UTC)',
+      expect(mailText(mails[0])).toContain("Not locked: the buyer's deposit.");
+      expect(mailText(mails[0])).toContain(
+        '14/11/2026 00:00:00 (giờ Việt Nam)',
       );
     }
   });

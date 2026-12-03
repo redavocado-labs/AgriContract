@@ -4,7 +4,7 @@ import type {
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /*
  * `notification.activation_cancel_requested` -> "the other party asked to
@@ -35,7 +35,7 @@ export class NotifyActivationCancelRequestedUseCase {
    * already SENT (as NotifyContractAnchorUseCase).
    */
   async execute(command: ActivationCancelRequestedCommand): Promise<void> {
-    const subject = `[AgriContract] Cancel requested for contract ${command.contractId}`;
+    const subject = `[AgriContract] Yêu cầu huỷ hợp đồng ${command.contractId}`;
 
     for (const recipient of command.recipients) {
       await this.sender.send(
@@ -50,12 +50,12 @@ export class NotifyActivationCancelRequestedUseCase {
   }
 }
 
-const PARTY_NAME = { BUYER: 'buyer', SELLER: 'seller' } as const;
+const PARTY_NAME = { BUYER: 'Bên mua', SELLER: 'Bên bán' } as const;
 
 /**
- * The email text of `activation-cancel-requested/v1`. Changing it is a new
+ * The email text of `activation-cancel-requested/v2`. Changing it is a new
  * template version: rows already written name the text they sent. Lines stay
- * within 76 characters, so nodemailer sends it as 7bit.
+ * within 76 characters.
  */
 export function activationCancelBody(
   command: ActivationCancelRequestedCommand,
@@ -66,30 +66,30 @@ export function activationCancelBody(
     recipient.role !== command.requestedByRole &&
     (recipient.role === 'BUYER' || recipient.role === 'SELLER');
   const from = new Date(command.oneSidedCancelAllowedFrom);
-  const fromLine = `${vietnamTime(from)} Vietnam time (${from.toISOString()} UTC)`;
+  const fromLine = `${vietnamInstant(from)}`;
 
   const lines = [
-    `The ${requester} has asked to cancel contract`,
+    `${requester} đã yêu cầu huỷ hợp đồng`,
     `${command.contractId}.`,
     '',
-    'The contract was signed but never became active, because the deposits',
-    'could not be locked. Nobody breached it, so nobody is penalised.',
+    'Hợp đồng đã ký nhưng chưa bắt đầu thực hiện, vì tiền cọc chưa phong tỏa',
+    'được. Không bên nào vi phạm, nên không bên nào bị phạt.',
     '',
   ];
   if (isOtherParty) {
     lines.push(
-      'If you also want to cancel, request the cancel in AgriContract: once',
-      'both parties have asked, the refund of the deposits starts at once.',
+      'Nếu bạn cũng muốn huỷ, hãy gửi yêu cầu huỷ trên AgriContract: khi cả',
+      'hai bên đã yêu cầu, tiền cọc được hoàn lại ngay.',
       '',
-      `If you do nothing, the ${requester}'s request alone is enough from:`,
+      `Nếu bạn không làm gì, chỉ riêng yêu cầu của ${requester.toLowerCase()} là đủ kể từ:`,
       fromLine,
-      `Unless the ${requester} withdraws the request by then, the contract is`,
-      'then cancelled and the deposits returned without anything more from you.',
+      `Nếu đến lúc đó ${requester.toLowerCase()} không rút yêu cầu, hợp đồng bị huỷ`,
+      'và tiền cọc được hoàn lại mà bạn không cần làm gì thêm.',
     );
   } else {
     lines.push(
-      `If the other party does not also ask, the ${requester}'s request alone`,
-      'is enough from:',
+      `Nếu bên kia không cùng yêu cầu, chỉ riêng yêu cầu của ${requester.toLowerCase()}`,
+      'là đủ kể từ:',
       fromLine,
     );
   }
@@ -97,8 +97,8 @@ export function activationCancelBody(
   // ACTIVE and every cancel request lapses, so the cancel is not promised.
   lines.push(
     '',
-    'If the deposits are locked before then, the contract becomes active as',
-    'signed and every cancel request lapses.',
+    'Nếu tiền cọc được phong tỏa trước thời điểm đó, hợp đồng bắt đầu thực hiện',
+    'như đã ký và mọi yêu cầu huỷ hết hiệu lực.',
     '',
   );
   return lines.join('\n');

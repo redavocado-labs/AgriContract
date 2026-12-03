@@ -54,7 +54,7 @@ describe('NotifyMutualTerminationProposedUseCase', () => {
 
     expect(email.sent.map((m) => m.to)).toEqual([PROPOSAL_RECIPIENT.email]);
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] Proposal to end contract ${CONTRACT_ID}`,
+      `[AgriContract] Đề nghị chấm dứt hợp đồng ${CONTRACT_ID}`,
     );
     expect(email.sent[0].body).toBe(
       mutualTerminationProposedBody(proposalCommand(), PROPOSAL_RECIPIENT),
@@ -77,7 +77,7 @@ describe('NotifyMutualTerminationProposedUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.mutual_termination_proposed_requested',
       notificationType: 'MUTUAL_TERMINATION_PROPOSED',
-      templateVersion: 'mutual-termination-proposed/v1',
+      templateVersion: 'mutual-termination-proposed/v2',
       recipientUserId: PROPOSAL_RECIPIENT.userId,
     });
   });
@@ -121,31 +121,30 @@ describe('NotifyMutualTerminationProposedUseCase', () => {
   });
 });
 
-describe('mutualTerminationProposedBody (mutual-termination-proposed/v1)', () => {
+describe('mutualTerminationProposedBody (mutual-termination-proposed/v2)', () => {
   it('tells the other party who proposed, what confirming means and until when', () => {
     expect(
       mutualTerminationProposedBody(proposalCommand(), PROPOSAL_RECIPIENT),
     ).toBe(
       [
-        'The buyer has proposed to end the AgriContract contract',
-        `${CONTRACT_ID} by mutual agreement.`,
+        'Bên mua đề nghị chấm dứt hợp đồng trên AgriContract',
+        `${CONTRACT_ID} theo thoả thuận.`,
         '',
-        'Proposed at:',
-        '2026-12-01 10:00:00 Vietnam time (2026-12-01T03:00:00.000Z UTC)',
-        'This is proposal 1 of the 3 the buyer may make on this contract.',
+        'Thời điểm đề nghị:',
+        '01/12/2026 10:00:00 (giờ Việt Nam)',
+        'Đây là lần đề nghị thứ 1 trong 3 lần bên mua được đề nghị với hợp đồng này.',
         '',
-        'If the proposal is confirmed, the contract ends with nobody at fault:',
-        '- each deposit goes back to the party that paid it;',
-        '- a milestone payment locked for a milestone not yet delivered goes',
-        '  back to the buyer;',
-        '- milestones already settled stay as they are;',
-        '- no penalty is applied and neither reputation is affected.',
+        'Nếu đề nghị được xác nhận, hợp đồng chấm dứt và không bên nào có lỗi:',
+        '- mỗi khoản tiền cọc được trả lại cho bên đã nộp;',
+        '- tiền đang phong tỏa của đợt chưa giao được hoàn lại cho bên mua;',
+        '- các đợt đã tất toán giữ nguyên;',
+        '- không áp dụng phạt và uy tín của hai bên không bị ảnh hưởng.',
         '',
-        'To accept, confirm the proposal on the contract in AgriContract',
-        'before:',
-        '2026-12-04 10:00:00 Vietnam time (2026-12-04T03:00:00.000Z UTC)',
-        'If you do not confirm by then, the proposal lapses and the contract',
-        'goes on as signed. You need to do nothing to refuse it.',
+        'Để đồng ý, hãy xác nhận đề nghị trên trang hợp đồng ở AgriContract',
+        'trước:',
+        '04/12/2026 10:00:00 (giờ Việt Nam)',
+        'Nếu bạn không xác nhận trước thời điểm đó, đề nghị hết hiệu lực và hợp',
+        'đồng tiếp tục như đã ký. Bạn không cần làm gì để từ chối.',
         '',
       ].join('\n'),
     );
@@ -157,11 +156,11 @@ describe('mutualTerminationProposedBody (mutual-termination-proposed/v1)', () =>
       { ...PROPOSAL_RECIPIENT, role: 'BUYER' },
     );
 
-    expect(body).toContain('The seller has proposed to end');
+    expect(body).toContain('Bên bán đề nghị chấm dứt');
     expect(body).toContain(
-      'This is proposal 3 of the 3 the seller may make on this contract.',
+      'Đây là lần đề nghị thứ 3 trong 3 lần bên bán được đề nghị với hợp đồng này.',
     );
-    expect(body).toContain('To accept, confirm the proposal');
+    expect(body).toContain('Để đồng ý, hãy xác nhận đề nghị');
   });
 
   it.each<[string, NotificationRecipient]>([
@@ -170,14 +169,14 @@ describe('mutualTerminationProposedBody (mutual-termination-proposed/v1)', () =>
   ])('gives %s the facts without the "you can" lines', (_case, recipient) => {
     const body = mutualTerminationProposedBody(proposalCommand(), recipient);
 
-    expect(body).not.toContain('To accept');
-    expect(body).not.toContain('If you do not confirm');
+    expect(body).not.toContain('Để đồng ý');
+    expect(body).not.toContain('Nếu bạn không xác nhận');
     expect(body).toContain(
       [
-        'The other party can confirm it until:',
-        '2026-12-04 10:00:00 Vietnam time (2026-12-04T03:00:00.000Z UTC)',
-        'If it is not confirmed by then, the proposal lapses and the contract',
-        'goes on as signed.',
+        'Bên kia có thể xác nhận đến:',
+        '04/12/2026 10:00:00 (giờ Việt Nam)',
+        'Nếu không được xác nhận trước thời điểm đó, đề nghị hết hiệu lực và',
+        'hợp đồng tiếp tục như đã ký.',
         '',
       ].join('\n'),
     );
@@ -193,12 +192,8 @@ describe('mutualTerminationProposedBody (mutual-termination-proposed/v1)', () =>
       PROPOSAL_RECIPIENT,
     );
 
-    expect(body).toContain(
-      '2026-12-01 10:00:00 Vietnam time (2026-12-01T03:00:00.000Z UTC)',
-    );
-    expect(body).toContain(
-      '2026-12-04 10:00:00 Vietnam time (2026-12-04T03:00:00.000Z UTC)',
-    );
+    expect(body).toContain('01/12/2026 10:00:00 (giờ Việt Nam)');
+    expect(body).toContain('04/12/2026 10:00:00 (giờ Việt Nam)');
   });
 
   it('names no party at fault and no penalty', () => {
@@ -207,7 +202,7 @@ describe('mutualTerminationProposedBody (mutual-termination-proposed/v1)', () =>
       PROPOSAL_RECIPIENT,
     );
 
-    expect(body).not.toMatch(/breach|forfeit|responsible/i);
+    expect(body).not.toMatch(/vi phạm|mất tiền cọc|bên có lỗi/i);
   });
 
   it('keeps every line within 76 characters', () => {

@@ -88,6 +88,9 @@ export class NodemailerEmailAdapter implements EmailPort {
         to,
         subject,
         text: body,
+        // Vietnamese bodies (D146): quoted-printable, never base64, so the
+        // ASCII lines (codes, ids, hashes) stay readable in the raw message.
+        textEncoding: 'quoted-printable',
         ...(attachments.length > 0
           ? {
               attachments: attachments.map((a) => ({

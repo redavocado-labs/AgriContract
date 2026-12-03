@@ -1,9 +1,9 @@
 import type { NotificationKind } from '../../domain/notification-log';
 import type { OtpEmailRequest, OtpPurpose } from './otp-email-request';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /** Template identity, stored in notification_logs.template_version (design §3.1). */
-export const OTP_EMAIL_TEMPLATE_VERSION = 'otp-email/v1';
+export const OTP_EMAIL_TEMPLATE_VERSION = 'otp-email/v2';
 
 /*
  * The kind of the OTP email (#115). This endpoint is a synchronous command,
@@ -18,7 +18,7 @@ export const OTP_EMAIL_KIND = {
   templateVersion: OTP_EMAIL_TEMPLATE_VERSION,
 } as const satisfies NotificationKind;
 
-export const OTP_EMAIL_SUBJECT = '[AgriContract] Your contract signing code';
+export const OTP_EMAIL_SUBJECT = '[AgriContract] Mã OTP ký hợp đồng';
 
 /**
  * Stored in notification_logs.body instead of the rendered text, which holds
@@ -33,7 +33,7 @@ export const OTP_EMAIL_LOG_BODY = logBody(OTP_EMAIL_TEMPLATE_VERSION);
  * notification_type. Same rule as above: do not rename notificationType.
  */
 export const ACTIVATION_CANCEL_OTP_TEMPLATE_VERSION =
-  'otp-activation-cancel/v1';
+  'otp-activation-cancel/v2';
 
 export const ACTIVATION_CANCEL_OTP_KIND = {
   eventType: 'notification.otp_email_requested',
@@ -42,7 +42,7 @@ export const ACTIVATION_CANCEL_OTP_KIND = {
 } as const satisfies NotificationKind;
 
 export const ACTIVATION_CANCEL_OTP_SUBJECT =
-  '[AgriContract] Your code to cancel a contract';
+  '[AgriContract] Mã OTP huỷ hợp đồng';
 
 export const ACTIVATION_CANCEL_OTP_LOG_BODY = logBody(
   ACTIVATION_CANCEL_OTP_TEMPLATE_VERSION,
@@ -54,7 +54,7 @@ export const ACTIVATION_CANCEL_OTP_LOG_BODY = logBody(
  * contract codes; there is no contract, so no contract line and no
  * fingerprint. Same rule as above: do not rename notificationType.
  */
-export const VERIFY_EMAIL_OTP_TEMPLATE_VERSION = 'otp-verify-email/v1';
+export const VERIFY_EMAIL_OTP_TEMPLATE_VERSION = 'otp-verify-email/v2';
 
 export const VERIFY_EMAIL_OTP_KIND = {
   eventType: 'notification.otp_email_requested',
@@ -62,8 +62,7 @@ export const VERIFY_EMAIL_OTP_KIND = {
   templateVersion: VERIFY_EMAIL_OTP_TEMPLATE_VERSION,
 } as const satisfies NotificationKind;
 
-export const VERIFY_EMAIL_OTP_SUBJECT =
-  '[AgriContract] Your email verification code';
+export const VERIFY_EMAIL_OTP_SUBJECT = '[AgriContract] Mã xác thực email';
 
 export const VERIFY_EMAIL_OTP_LOG_BODY = logBody(
   VERIFY_EMAIL_OTP_TEMPLATE_VERSION,
@@ -79,7 +78,7 @@ export const VERIFY_EMAIL_OTP_LOG_BODY = logBody(
  * name them: the party sees both on screen. Same rule as above: do not rename
  * notificationType.
  */
-export const CONCEDE_DISPUTE_OTP_TEMPLATE_VERSION = 'otp-concede-dispute/v1';
+export const CONCEDE_DISPUTE_OTP_TEMPLATE_VERSION = 'otp-concede-dispute/v2';
 
 export const CONCEDE_DISPUTE_OTP_KIND = {
   eventType: 'notification.otp_email_requested',
@@ -88,13 +87,13 @@ export const CONCEDE_DISPUTE_OTP_KIND = {
 } as const satisfies NotificationKind;
 
 export const CONCEDE_DISPUTE_OTP_SUBJECT =
-  '[AgriContract] Your code to concede a milestone dispute';
+  '[AgriContract] Mã OTP chấp nhận yêu cầu của bên kia trong tranh chấp';
 
 export const CONCEDE_DISPUTE_OTP_LOG_BODY = logBody(
   CONCEDE_DISPUTE_OTP_TEMPLATE_VERSION,
 );
 
-export const SETTLE_DISPUTE_OTP_TEMPLATE_VERSION = 'otp-settle-dispute/v1';
+export const SETTLE_DISPUTE_OTP_TEMPLATE_VERSION = 'otp-settle-dispute/v2';
 
 export const SETTLE_DISPUTE_OTP_KIND = {
   eventType: 'notification.otp_email_requested',
@@ -103,7 +102,7 @@ export const SETTLE_DISPUTE_OTP_KIND = {
 } as const satisfies NotificationKind;
 
 export const SETTLE_DISPUTE_OTP_SUBJECT =
-  '[AgriContract] Your code to settle a milestone dispute';
+  '[AgriContract] Mã OTP thoả thuận giải quyết tranh chấp';
 
 export const SETTLE_DISPUTE_OTP_LOG_BODY = logBody(
   SETTLE_DISPUTE_OTP_TEMPLATE_VERSION,
@@ -126,18 +125,17 @@ export interface OtpEmailTemplate {
 }
 
 const DO_NOT_SHARE =
-  'Do not share this code with anyone. AgriContract staff will never';
+  'Không đưa mã này cho bất kỳ ai. Nhân viên AgriContract không bao giờ';
 
 export const OTP_EMAIL_TEMPLATES: Record<OtpPurpose, OtpEmailTemplate> = {
   SIGN_CONTRACT: {
     kind: OTP_EMAIL_KIND,
     subject: OTP_EMAIL_SUBJECT,
     logBody: OTP_EMAIL_LOG_BODY,
-    intro: ['Use this one-time code to sign your AgriContract contract:'],
+    intro: ['Dùng mã dùng một lần này để ký hợp đồng trên AgriContract:'],
     outro: [
       DO_NOT_SHARE,
-      'ask for it. If you did not ask to sign this contract, ignore this',
-      'email.',
+      'hỏi mã này. Nếu bạn không yêu cầu ký hợp đồng này, hãy bỏ qua email.',
     ],
   },
   CANCEL_ACTIVATION: {
@@ -145,16 +143,16 @@ export const OTP_EMAIL_TEMPLATES: Record<OtpPurpose, OtpEmailTemplate> = {
     subject: ACTIVATION_CANCEL_OTP_SUBJECT,
     logBody: ACTIVATION_CANCEL_OTP_LOG_BODY,
     intro: [
-      'Use this one-time code to confirm your request to cancel your',
-      'AgriContract contract. The contract was signed but never became',
-      'active, because the deposits could not be locked.',
+      'Dùng mã dùng một lần này để xác nhận yêu cầu huỷ hợp đồng của bạn',
+      'trên AgriContract. Hợp đồng đã ký nhưng chưa bắt đầu thực hiện, vì',
+      'tiền cọc chưa phong tỏa được.',
     ],
     outro: [
-      'Your cancel request is recorded only once you enter this code.',
+      'Yêu cầu huỷ chỉ được ghi nhận khi bạn nhập mã này.',
       '',
       DO_NOT_SHARE,
-      'ask for it. If you did not ask to cancel this contract, ignore this',
-      'email: nothing changes without the code.',
+      'hỏi mã này. Nếu bạn không yêu cầu huỷ hợp đồng này, hãy bỏ qua',
+      'email: không có gì thay đổi nếu không có mã.',
     ],
   },
   CONCEDE_DISPUTE: {
@@ -162,16 +160,16 @@ export const OTP_EMAIL_TEMPLATES: Record<OtpPurpose, OtpEmailTemplate> = {
     subject: CONCEDE_DISPUTE_OTP_SUBJECT,
     logBody: CONCEDE_DISPUTE_OTP_LOG_BODY,
     intro: [
-      "Use this one-time code to confirm that you accept the other party's",
-      'position in the dispute on a milestone of your AgriContract contract.',
+      'Dùng mã dùng một lần này để xác nhận bạn chấp nhận yêu cầu của bên',
+      'kia trong tranh chấp về một đợt giao của hợp đồng trên AgriContract.',
     ],
     outro: [
-      "Entering this code ends the dispute on the other party's position.",
-      'Nothing changes before you enter it.',
+      'Khi bạn nhập mã, tranh chấp kết thúc theo yêu cầu của bên kia.',
+      'Trước khi nhập mã, không có gì thay đổi.',
       '',
       DO_NOT_SHARE,
-      'ask for it. If you did not ask to concede this dispute, ignore this',
-      'email: nothing changes without the code.',
+      'hỏi mã này. Nếu bạn không yêu cầu chấp nhận trong tranh chấp này,',
+      'hãy bỏ qua email: không có gì thay đổi nếu không có mã.',
     ],
   },
   SETTLE_DISPUTE: {
@@ -179,18 +177,18 @@ export const OTP_EMAIL_TEMPLATES: Record<OtpPurpose, OtpEmailTemplate> = {
     subject: SETTLE_DISPUTE_OTP_SUBJECT,
     logBody: SETTLE_DISPUTE_OTP_LOG_BODY,
     intro: [
-      'Use this one-time code to confirm the settlement amount you proposed',
-      'or accepted in the dispute on a milestone of your AgriContract',
-      'contract.',
+      'Dùng mã dùng một lần này để xác nhận số tiền thoả thuận bạn đã đề',
+      'xuất hoặc chấp nhận trong tranh chấp về một đợt giao của hợp đồng',
+      'trên AgriContract.',
     ],
     outro: [
-      'Nothing is recorded before you enter this code. A proposal then waits',
-      'for the other party; an acceptance ends the dispute on the agreed',
-      'amount.',
+      'Không có gì được ghi nhận trước khi bạn nhập mã. Đề xuất sau đó chờ',
+      'bên kia trả lời; chấp nhận thì tranh chấp kết thúc theo số tiền đã',
+      'thoả thuận.',
       '',
       DO_NOT_SHARE,
-      'ask for it. If you did not propose or accept a settlement, ignore',
-      'this email: nothing changes without the code.',
+      'hỏi mã này. Nếu bạn không đề xuất hay chấp nhận thoả thuận nào, hãy',
+      'bỏ qua email: không có gì thay đổi nếu không có mã.',
     ],
   },
   VERIFY_EMAIL: {
@@ -198,13 +196,13 @@ export const OTP_EMAIL_TEMPLATES: Record<OtpPurpose, OtpEmailTemplate> = {
     subject: VERIFY_EMAIL_OTP_SUBJECT,
     logBody: VERIFY_EMAIL_OTP_LOG_BODY,
     intro: [
-      'Use this one-time code to verify the email address of your',
-      'AgriContract account:',
+      'Dùng mã dùng một lần này để xác thực địa chỉ email của tài khoản',
+      'AgriContract:',
     ],
     outro: [
       DO_NOT_SHARE,
-      'ask for it. If you did not register on AgriContract, ignore this',
-      'email: the address is not verified without the code.',
+      'hỏi mã này. Nếu bạn không đăng ký AgriContract, hãy bỏ qua email:',
+      'địa chỉ không được xác thực nếu không có mã.',
     ],
   },
 };
@@ -220,24 +218,24 @@ export interface RenderedEmail {
  * contract code also names the contract and its fingerprint; a VERIFY_EMAIL
  * code has neither.
  *
- * Lines stay within 76 characters (for contract ids up to 66 characters, a
- * UUID is 36): nodemailer then sends the text as 7bit. A longer line makes it
- * switch the whole body to quoted-printable, whose soft line breaks can split
- * the code, the contract id or the hash in the raw message.
+ * Vietnamese text (D146) goes out as quoted-printable (the email adapter
+ * forces it). The code, the contract id and the hash are ASCII on lines of
+ * their own, short enough that no soft line break splits them in the raw
+ * message.
  */
 export function renderOtpEmail(request: OtpEmailRequest): RenderedEmail {
   const template = OTP_EMAIL_TEMPLATES[request.purpose];
   const expiresAt = new Date(request.expiresAt);
-  const expires = `Expires: ${vietnamTime(expiresAt)} Vietnam time (${expiresAt.toISOString()} UTC)`;
+  const expires = `Hết hạn: ${vietnamInstant(expiresAt)}`;
   const details =
     request.purpose === 'VERIFY_EMAIL'
       ? [expires]
       : [
-          `Contract: ${request.contractId}`,
+          `Hợp đồng: ${request.contractId}`,
           expires,
           '',
-          'Before you enter the code, check that the contract fingerprint',
-          '(SHA-256) shown on screen is:',
+          'Trước khi nhập mã, hãy kiểm tra mã vân tay (SHA-256) của hợp đồng',
+          'hiển thị trên màn hình là:',
           request.signedContentHash,
         ];
   return {

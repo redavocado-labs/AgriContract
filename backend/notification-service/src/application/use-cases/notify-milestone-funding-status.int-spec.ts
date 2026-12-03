@@ -25,6 +25,7 @@ import { parseMilestoneFundingStatusRequested } from '../../infrastructure/messa
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyMilestoneFundingStatusUseCase } from './notify-milestone-funding-status.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -150,7 +151,7 @@ describe('milestone funding emails on real MySQL and MailHog', () => {
         recipient_user_id: userId,
         event_type: 'notification.milestone_funding_status_requested',
         notification_type: 'MILESTONE_FUNDING_FAILED',
-        template_version: 'milestone-funding-failed/v1',
+        template_version: 'milestone-funding-failed/v2',
         status: 'SENT',
         retry_count: 0,
       })),
@@ -158,34 +159,32 @@ describe('milestone funding emails on real MySQL and MailHog', () => {
 
     const buyer = await mailsTo('buyer-a81@funding.int.test');
     expect(buyer).toHaveLength(1);
-    expect(buyer[0].Content.Headers.Subject[0]).toBe(
-      `[AgriContract] Milestone funding failed for contract ${FUNDING_CONTRACT_ID}`,
+    expect(mailSubject(buyer[0])).toBe(
+      `[AgriContract] Phong tỏa tiền đợt không thành, hợp đồng ${FUNDING_CONTRACT_ID}`,
     );
-    // Lines within 76 characters: sent as 7bit, the ids read unbroken.
+    // Vietnamese text (D146): quoted-printable, never base64.
     expect(buyer[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
     for (const line of [
-      `Contract:  ${FUNDING_CONTRACT_ID}`,
-      `Milestone: ${FUNDING_MILESTONE_ID}`,
-      '2026-12-04 23:59:59 Vietnam time (2026-12-04T16:59:59.999Z UTC)',
+      `Hợp đồng:  ${FUNDING_CONTRACT_ID}`,
+      `Đợt:       ${FUNDING_MILESTONE_ID}`,
+      '04/12/2026 23:59:59 (giờ Việt Nam)',
       'Insufficient funds in the buyer account',
-      'funding breach by you,',
+      'nền tảng ghi nhận bạn vi phạm nghĩa vụ phong tỏa tiền,',
     ]) {
-      expect(buyer[0].Content.Body).toContain(line);
+      expect(mailText(buyer[0])).toContain(line);
     }
 
     const seller = await mailsTo('seller-a81@funding.int.test');
     expect(seller).toHaveLength(1);
-    expect(seller[0].Content.Body).toContain(
-      'Your delivery clock for this milestone is paused',
-    );
+    expect(mailText(seller[0])).toContain('Thời hạn giao của đợt này tạm dừng');
     expect(await mailsTo('ops-a81@funding.int.test')).toHaveLength(1);
   });
 
   it.each([
-    ['FUNDING_REMINDER', 'a82', 'milestone-funding-reminder/v1'],
-    ['FUNDING_CURE_DEADLINE', 'a83', 'milestone-funding-cure-deadline/v1'],
+    ['FUNDING_REMINDER', 'a82', 'milestone-funding-reminder/v2'],
+    ['FUNDING_CURE_DEADLINE', 'a83', 'milestone-funding-cure-deadline/v2'],
   ])('delivers %s with its own template', async (statusType, tag, version) => {
     const sent = command(tag, { statusType, reason: null });
 

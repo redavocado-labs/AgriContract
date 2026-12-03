@@ -32,8 +32,8 @@ function setup() {
   return { logs, email, useCase };
 }
 
-const REQUEST_SUBJECT = `[AgriContract] Level 2 inspection request – contract ${LEVEL2_CONTRACT_ID}`;
-const NOTICE_SUBJECT = `[AgriContract] Level 2 inspection requested – contract ${LEVEL2_CONTRACT_ID}`;
+const REQUEST_SUBJECT = `[AgriContract] Đề nghị giám định Level 2 – hợp đồng ${LEVEL2_CONTRACT_ID}`;
+const NOTICE_SUBJECT = `[AgriContract] Đã yêu cầu giám định Level 2 – hợp đồng ${LEVEL2_CONTRACT_ID}`;
 
 /** A long name and long addresses, to check the 76-column rule. */
 const LONG: Level2CommissionRequestedCommand = {
@@ -141,38 +141,38 @@ describe('NotifyLevel2CommissionRequestedUseCase', () => {
   });
 });
 
-describe('level2CommissionRequestBody (level2-commission-request/v1)', () => {
+describe('level2CommissionRequestBody (level2-commission-request/v2)', () => {
   it('asks the organisation for the inspection: the case, where to acknowledge, who gets the report, by when, and the fee', () => {
     expect(level2CommissionRequestBody(level2Command())).toBe(
       [
-        'AgriContract requests a Level 2 inspection under a signed contract that',
-        'names your organisation:',
+        'AgriContract đề nghị giám định Level 2 theo một hợp đồng đã ký có ghi',
+        'tên tổ chức của quý vị:',
         '  SGS Vietnam Ltd.',
         '',
-        'Reference:',
-        `Commission: ${LEVEL2_COMMISSION_ID}`,
-        `Contract:   ${LEVEL2_CONTRACT_ID}`,
-        `Milestone:  ${LEVEL2_MILESTONE_ID}`,
-        'Commodity:  coffee',
-        'Issue type: quality',
+        'Thông tin tham chiếu:',
+        `Vụ giám định: ${LEVEL2_COMMISSION_ID}`,
+        `Hợp đồng:   ${LEVEL2_CONTRACT_ID}`,
+        `Đợt:        ${LEVEL2_MILESTONE_ID}`,
+        'Hàng hoá:   cà phê',
+        'Nội dung:   chất lượng',
         '',
-        'Please acknowledge by replying to the address below, with your own case',
-        'or job number in the subject:',
+        'Vui lòng xác nhận bằng cách trả lời tới địa chỉ dưới đây, ghi số hồ sơ',
+        'hoặc số việc của quý vị trong tiêu đề:',
         'level2-intake@agricontract.test',
         '',
-        'Send the final report at the same time to all three addresses below:',
+        'Gửi báo cáo cuối cùng đồng thời tới cả ba địa chỉ dưới đây:',
         'AgriContract:',
         'level2-intake@agricontract.test',
-        'The buyer:',
+        'Bên mua:',
         'buyer@level2.test',
-        'The seller:',
+        'Bên bán:',
         'seller@level2.test',
         '',
-        'Requested report date:',
-        '2026-12-15 10:00:00 Vietnam time (2026-12-15T03:00:00.000Z UTC)',
+        'Ngày đề nghị nộp báo cáo:',
+        '15/12/2026 10:00:00 (giờ Việt Nam)',
         '',
-        'The inspection fee is agreed with you directly; under the contract it is',
-        'borne by the party that loses the dispute.',
+        'Phí giám định do quý vị thoả thuận trực tiếp; theo hợp đồng, bên thua',
+        'tranh chấp chịu phí này.',
         '',
       ].join('\n'),
     );
@@ -188,7 +188,7 @@ describe('level2CommissionRequestBody (level2-commission-request/v1)', () => {
       },
     });
 
-    expect(body).toContain('\nIssue type: quantity\n');
+    expect(body).toContain('\nNội dung:   khối lượng\n');
   });
 
   it('holds no link into the platform: the organisation has no account', () => {
@@ -198,29 +198,28 @@ describe('level2CommissionRequestBody (level2-commission-request/v1)', () => {
   });
 });
 
-describe('level2CommissionNoticeBody (level2-commission-notice/v1)', () => {
+describe('level2CommissionNoticeBody (level2-commission-notice/v2)', () => {
   it('tells the parties who contested, by whom and by when the report comes, that it is final, and that they can still end the dispute', () => {
     expect(level2CommissionNoticeBody(level2Command())).toBe(
       [
-        'The seller contested the Level 1.5 decision and chose a Level 2',
-        'inspection by:',
+        'Bên bán phản đối quyết định Level 1.5 và chọn giám định Level 2',
+        'bởi:',
         '  SGS Vietnam Ltd.',
         '',
-        `Contract:   ${LEVEL2_CONTRACT_ID}`,
-        `Milestone:  ${LEVEL2_MILESTONE_ID}`,
-        'Issue type: quality',
+        `Hợp đồng:   ${LEVEL2_CONTRACT_ID}`,
+        `Đợt:        ${LEVEL2_MILESTONE_ID}`,
+        'Nội dung:   chất lượng',
         '',
-        'SGS Vietnam Ltd. sends its report directly to you, the other party and',
-        'AgriContract.',
+        'SGS Vietnam Ltd. gửi báo cáo trực tiếp cho bạn, bên kia và AgriContract.',
         '',
-        'The report is expected by:',
-        '2026-12-15 10:00:00 Vietnam time (2026-12-15T03:00:00.000Z UTC)',
+        'Hạn dự kiến nhận báo cáo:',
+        '15/12/2026 10:00:00 (giờ Việt Nam)',
         '',
-        'The result of this inspection is final. The inspection fee is borne by',
-        'the party that loses the dispute.',
+        'Kết quả giám định này là cuối cùng. Bên thua tranh chấp chịu phí giám',
+        'định.',
         '',
-        'Until the report is confirmed you can still end the dispute by conceding',
-        'or by agreement, on the milestone page.',
+        'Cho đến khi báo cáo được xác nhận, bạn vẫn có thể kết thúc tranh chấp',
+        'bằng cách chấp nhận hoặc thoả thuận, trên trang của đợt giao.',
         '',
       ].join('\n'),
     );
@@ -236,14 +235,14 @@ describe('level2CommissionNoticeBody (level2-commission-notice/v1)', () => {
       },
     });
 
-    expect(body).toMatch(/^The buyer contested the Level 1\.5 decision/);
-    expect(body).toContain('\nIssue type: quantity\n');
+    expect(body).toMatch(/^Bên mua phản đối quyết định Level 1\.5/);
+    expect(body).toContain('\nNội dung:   khối lượng\n');
   });
 
   it('is neutral: no party is called at fault, and no address is quoted', () => {
     const body = level2CommissionNoticeBody(level2Command());
 
-    expect(body).not.toMatch(/fault|breach|guilty|responsible/i);
+    expect(body).not.toMatch(/có lỗi|vi phạm|quy lỗi/i);
     expect(body).not.toContain('@');
   });
 });
@@ -253,12 +252,11 @@ describe('both texts', () => {
     ['the request', level2CommissionRequestBody],
     ['the notice', level2CommissionNoticeBody],
   ])(
-    '%s keeps every line within 76 ASCII characters, even with a long name and long addresses',
+    '%s keeps every line within 76 characters, even with a long name and long addresses',
     (_text, body) => {
       for (const command of [level2Command(), LONG]) {
         for (const line of body(command).split('\n')) {
           expect(line.length).toBeLessThanOrEqual(76);
-          expect(line).toMatch(/^[\x20-\x7e]*$/);
         }
       }
     },

@@ -1,3 +1,4 @@
+import { capitalize } from '../vietnamese';
 import type {
   ContractTerminatedRequestedCommand,
   NotificationRecipient,
@@ -41,7 +42,7 @@ interface TerminationTemplate {
   ): string;
 }
 
-const PARTY_NAME = { BUYER: 'buyer', SELLER: 'seller' } as const;
+const PARTY_NAME = { BUYER: 'bên mua', SELLER: 'bên bán' } as const;
 
 /*
  * WITHDRAW_OFFER (D43, #233): a party ended the offer before the second
@@ -56,7 +57,7 @@ const OFFER_WITHDRAWN: TerminationTemplate = {
       ? 'WITHDRAW_OFFER requested by SYSTEM has no email template: only a party withdraws an offer'
       : null,
   subject: (command) =>
-    `[AgriContract] Offer withdrawn for contract ${command.contractId}`,
+    `[AgriContract] Chào giá của hợp đồng ${command.contractId} đã bị rút`,
   body: (command) => offerWithdrawnBody(command),
 };
 
@@ -74,7 +75,7 @@ const MUTUAL_TERMINATION: TerminationTemplate = {
       ? 'MUTUAL_TERMINATION with a finalBreachingRole has no email template: nobody is at fault in a mutual termination'
       : null,
   subject: (command) =>
-    `[AgriContract] Contract ${command.contractId} ended by mutual agreement`,
+    `[AgriContract] Hợp đồng ${command.contractId} chấm dứt theo thoả thuận`,
   body: (command) => mutualTerminationBody(command),
 };
 
@@ -91,7 +92,7 @@ const TERMINATION_FOR_BREACH: TerminationTemplate = {
       ? 'TERMINATION_FOR_BREACH without a finalBreachingRole has no email template: the email names the party at fault'
       : null,
   subject: (command) =>
-    `[AgriContract] Contract ${command.contractId} terminated for breach`,
+    `[AgriContract] Hợp đồng ${command.contractId} bị chấm dứt do vi phạm`,
   body: (command) => terminationForBreachBody(command),
 };
 
@@ -147,26 +148,27 @@ export class NotifyContractTerminatedUseCase {
 }
 
 /**
- * The email text of `offer-withdrawn/v1`. Changing it is a new template
+ * The email text of `offer-withdrawn/v2`. Changing it is a new template
  * version: rows already written name the text they sent. Lines stay within 76
- * characters, so nodemailer sends it as 7bit.
+ * characters.
  */
 export function offerWithdrawnBody(
   command: ContractTerminatedRequestedCommand,
 ): string {
   if (command.requestedBy === 'SYSTEM') {
-    throw new Error('offer-withdrawn/v1 needs the party that withdrew');
+    throw new Error('offer-withdrawn/v2 needs the party that withdrew');
   }
   const party = PARTY_NAME[command.requestedBy];
   return [
-    `The ${party} has withdrawn the offer for contract`,
+    `${capitalize(party)} đã rút chào giá của hợp đồng`,
     `${command.contractId}.`,
     '',
-    'The offer was withdrawn before both parties had signed it, so the',
-    'contract can no longer be signed and will not come into force.',
+    'Chào giá đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
+    'không thể ký được nữa và sẽ không có hiệu lực.',
     '',
-    'Nobody is penalised: no deposit had been locked, so no money moves.',
-    'The reserved quantity goes back to the listing.',
+    'Không bên nào bị phạt: chưa có tiền cọc nào được phong tỏa, nên không có',
+    'khoản tiền nào bị chuyển. Khối lượng đã giữ chỗ được trả lại cho tin',
+    'đăng bán.',
     '',
   ].join('\n');
 }
@@ -177,41 +179,45 @@ function endedMilestoneLines(
 ): string[] {
   return [
     ...(command.affectedMilestoneIds.length === 0
-      ? ['Ended: every milestone of the contract not yet settled']
+      ? ['Chấm dứt: mọi đợt của hợp đồng chưa tất toán']
       : [
-          'Ended milestones:',
+          'Các đợt bị chấm dứt:',
           ...command.affectedMilestoneIds.map((id) => `- ${id}`),
         ]),
-    'Milestones already settled stay as they are.',
+    'Các đợt đã tất toán giữ nguyên.',
   ];
 }
 
 /**
- * The email text of `contract-mutual-termination/v1`. Changing it is a new
+ * The email text of `contract-mutual-termination/v2`. Changing it is a new
  * template version: rows already written name the text they sent. Neutral
  * wording: it names neither party, and never who proposed or confirmed. Lines
- * stay within 76 characters, so nodemailer sends it as 7bit.
+ * stay within 76 characters.
  */
 export function mutualTerminationBody(
   command: ContractTerminatedRequestedCommand,
 ): string {
   const money =
     command.remedyLegs.length === 0
-      ? ['No money was still locked for the contract, so no money moved.']
+      ? [
+          'Hợp đồng không còn khoản tiền nào đang phong tỏa, nên không có khoản tiền',
+          'nào bị chuyển.',
+        ]
       : [
-          'The deposits and any locked milestone payment went back to the party',
-          'that paid them (each line names who received it):',
+          'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
+          '(mỗi dòng ghi bên nhận):',
           ...command.remedyLegs.flatMap(legLines),
           '',
-          'These transfers are done: no money is locked for the contract any more.',
+          'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+          'bị phong tỏa.',
         ];
 
   return [
-    'Both parties agreed to end your AgriContract contract',
+    'Hai bên đã thoả thuận chấm dứt hợp đồng trên AgriContract',
     `${command.contractId}.`,
     '',
-    'Nobody is at fault: no penalty is applied, no deposit is forfeited and',
-    "neither party's reputation is affected.",
+    'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
+    'của hai bên không bị ảnh hưởng.',
     '',
     ...endedMilestoneLines(command),
     '',
@@ -221,10 +227,10 @@ export function mutualTerminationBody(
 }
 
 /**
- * The email text of `contract-terminated-for-breach/v1`. Changing it is a new
+ * The email text of `contract-terminated-for-breach/v2`. Changing it is a new
  * template version: rows already written name the text they sent. The party
  * at fault is finalBreachingRole; requestedBy is not shown. Lines stay within
- * 76 characters, so nodemailer sends it as 7bit.
+ * 76 characters.
  */
 export function terminationForBreachBody(
   command: ContractTerminatedRequestedCommand,
@@ -232,28 +238,29 @@ export function terminationForBreachBody(
   const role = command.finalBreachingRole;
   if (role === null) {
     throw new Error(
-      'contract-terminated-for-breach/v1 needs finalBreachingRole',
+      'contract-terminated-for-breach/v2 needs finalBreachingRole',
     );
   }
   const money =
     command.remedyLegs.length === 0
-      ? ['No money moved because of this termination.']
+      ? ['Việc chấm dứt này không làm chuyển khoản tiền nào.']
       : [
-          'Money, as decided (each line names who received it):',
+          'Tiền, theo quyết định (mỗi dòng ghi bên nhận):',
           ...command.remedyLegs.flatMap(legLines),
           '',
-          'These transfers are done: no money is locked for the contract any more.',
+          'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+          'bị phong tỏa.',
         ];
 
   return [
-    'Your AgriContract contract was terminated for breach. The decision',
-    `found the ${PARTY_NAME[role]} responsible.`,
+    'Hợp đồng của bạn trên AgriContract đã bị chấm dứt do vi phạm. Quyết',
+    `định xác định ${PARTY_NAME[role]} có lỗi.`,
     '',
-    `Contract:     ${command.contractId}`,
-    `Responsible:  ${role}`,
-    ...reasonLines('Reason:       ', command.breachReasonCode),
-    `Breach case:  ${command.breachCaseId ?? 'none'}`,
-    `Decision:     ${command.remedyDecisionId ?? 'none'}`,
+    `Hợp đồng:     ${command.contractId}`,
+    `Bên có lỗi:   ${capitalize(PARTY_NAME[role])}`,
+    ...reasonLines('Lý do:        ', command.breachReasonCode),
+    `Vụ việc:      ${command.breachCaseId ?? 'không có'}`,
+    `Quyết định:   ${command.remedyDecisionId ?? 'không có'}`,
     '',
     ...endedMilestoneLines(command),
     '',
