@@ -105,6 +105,8 @@ CREATE TABLE price_ingestion_failure (
 
 ---
 
+OPERATOR đọc bảng này qua `GET /api/v1/admin/prices/ingestion-failures` (`listPriceIngestionFailures`, mới nhất trước, có phân trang; #868, 03/12/2026) để biết lúc nào phải nhập giá tay (`POST /api/v1/prices/manual`).
+
 ## 4. Read API
 
 `GET /api/v1/prices/{commodity}/{province}?item={itemSlug}` — public, không cần auth (thông tin tham khảo, không phải business data nhạy cảm). `{commodity}` bắt buộc là `COFFEE`; `item` optional và được suy ra khi nguồn chỉ có một dòng cà phê phù hợp.

@@ -64,6 +64,8 @@ Cuộc mở bằng `rfq.listing_introduced` có `sellerVisible = false`: chỉ t
 - **Không sửa, không xoá** tin (kể cả người gửi). Bảng insert-only.
 - Mỗi tin có `contentHash`; mỗi cuộc giữ hash nối chuỗi (`prevHash`) để phát hiện chèn/xoá. Định kỳ neo hash đầu chuỗi sang audit-service như các bằng chứng khác (hash-chain design).
 - OPERATOR/ARBITRATOR **chỉ đọc khi có dispute** (milestone `CONTESTED`/breach case mở trên hợp đồng gắn cuộc), phải nêu lý do; mỗi lần đọc ghi read-audit (data-governance §8). Không có quyền đọc chat thường ngày.
+- **Kiểm dispute (03/12/2026, #868):** ngay trước mỗi lần đọc, conversation-service gọi `GET /internal/v1/contracts/{contractId}/dispute-status` (contract-service, `getContractDisputeStatus`) cho từng hợp đồng gắn cuộc; `open = true` ở ít nhất một hợp đồng mới cho đọc. Không trả lời được → từ chối (fail-closed). Hỏi đồng bộ lúc đọc thay vì giữ bản sao trạng thái từ event, nên dispute vừa đóng là chặn đọc ngay.
+- Nhân viên tìm `conversationId` qua `GET /api/v1/admin/conversations?contractId=` (`listConversationsForStaff`): chỉ trả metadata, không có nội dung tin, nên không cần dispute và không ghi read-audit. Cần vì cuộc của hợp đồng `DIRECT_OFFER` tạo bất đồng bộ, `ContractResponse.conversationId` có thể null.
 - Thời hạn lưu theo nhóm bằng chứng hợp đồng trong data-governance retention matrix.
 
 ## 3. Gửi và nhận tin

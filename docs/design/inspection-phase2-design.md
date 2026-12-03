@@ -558,7 +558,7 @@ CREATE TABLE inspection_report (
                                                                   -- join key thật cho LEVEL_2 (cùng DB inspection-service,
                                                                   -- REFERENCES hợp lệ ở đây — khác trường hợp signature.report_id
                                                                   -- ở trên, vốn xuyên service)
-    external_verification_status     VARCHAR(20) NULL,        -- 'NOT_CHECKED' | 'VERIFIED' | 'UNVERIFIED' | 'UNAVAILABLE' —
+    external_verification_status     VARCHAR(20) NULL,        -- NULL (chưa kiểm) | 'VERIFIED' | 'NOT_VERIFIED' | 'NOT_AVAILABLE' (theo Level2ReportReview, 03/12/2026) —
                                                                   -- optional, chỉ LEVEL_2, Admin tự điền nếu org có dịch vụ verify công khai
     external_verification_checked_at TIMESTAMP(6) NULL,
     confirmed_at                     TIMESTAMP(6) NULL,       -- = sourceTimestamp trong reportHash (§2.3, #310):
@@ -601,7 +601,7 @@ CREATE TABLE inspection_report (
 - **Commission là hành động thương mại thật ngoài hệ thống.** Platform ghi lại đã yêu cầu gửi report đi đâu, lúc nào (`LEVEL2_INSPECTION_COMMISSIONED`) — không chứng minh org có nhận lời, có tuân theo đúng 3 địa chỉ hay không. Không giải được bằng thiết kế, chỉ giảm được rủi ro qua fallback thủ công.
 - **Xác nhận buyer/seller đã nhận mail là self-report, không phải bằng chứng độc lập.** App chỉ ghi lại actor tuyên bố gì, không xác minh được nội dung mail họ nhận có khớp bản Admin xử lý hay không.
 - **Case ID matching là best-effort, phụ thuộc quy ước riêng của từng org.** Không match được luôn rơi về `PENDING_REVIEW`, không đoán bừa — honest fail được ưu tiên hơn confident wrong.
-- **External verification (SGS document verification hoặc tương đương) là thao tác tay qua web form công khai, không phải API.** Không thể là gate tự động trong `ReviewPendingExternalReport`, chỉ là field Admin điền song song lúc duyệt. **Known Limitation:** không xác nhận được trong phạm vi đồ án liệu Bureau Veritas có dịch vụ document-verification tương đương SGS hay không — nếu deployment chọn BV, dùng giá trị `UNAVAILABLE` cho field này, không block luồng duyệt.
+- **External verification (SGS document verification hoặc tương đương) là thao tác tay qua web form công khai, không phải API.** Không thể là gate tự động trong `ReviewPendingExternalReport`, chỉ là field Admin điền song song lúc duyệt. **Known Limitation:** không xác nhận được trong phạm vi đồ án liệu Bureau Veritas có dịch vụ document-verification tương đương SGS hay không — nếu deployment chọn BV, dùng giá trị `NOT_AVAILABLE` cho field này, không block luồng duyệt.
 - **Tự động hoá tra cứu accreditation qua API là enhancement, không phải Phase 2 (Known Limitation).** 3 nguồn tra cứu (BoA-VIAS, IAF CertSearch, ILAC Signatory Search) hiện Admin tra tay; không xác nhận được BoA có API export JSON trong phạm vi đồ án — nối API là việc sau, không đổi logic duyệt (§3.2).
 - **SPF/DKIM chỉ raise bar domain gửi, không chứng minh thẩm quyền người gửi.** Admin vẫn là quyết định cuối cho tính hợp lệ của report.
 - **Endpoint duyệt (`ReviewPendingExternalReport`) không nhận file, và `reportFileHash` đóng băng trước khi Admin chạm vào**; `reportHash` cuối commit chính file hash đó cùng normalized result và attribution lúc CONFIRMED — ngăn Admin thay file hoặc sửa result ngoài hash.
