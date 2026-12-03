@@ -1051,6 +1051,7 @@ Flow dùng JWT + `Idempotency-Key`, không OTP:
 1. Buyer hoặc Seller propose một unit price trong band cho milestone chưa phát funding request. Mỗi milestone chỉ có một proposal `PENDING`; proposal mới thay nội dung pending cũ, không lưu counter-offer history.
 2. Chỉ counterparty được accept; proposer không self-accept. Accepted record chứa proposal, base/effective price, currency, proposer/accepter identity và timestamps, immutable/auditable.
 3. Sau accept, contract-service publish `milestone.price_adjusted`. Chỉ accepted record được audit lâu dài; pending proposal là workflow state có thể overwrite.
+   **Bổ sung (03/12/2026, #868):** proposal `PENDING` kết thúc được trước cutoff funding qua `DELETE .../price-adjustments/{proposalId}` (`withdrawMilestonePriceAdjustment`): proposer rút, counterparty từ chối. Không event, giá đã ký giữ nguyên, gọi lại là no-op. Proposal đang chờ hiện trong `MilestoneResponse.pendingPriceAdjustment` để counterparty đọc và accept.
 4. Cutoff là **trước khi funding request được phát**. Milestone 1 thương lượng khi Contract đang `SIGNED`, trước khi deposit lock hoàn tất/kích hoạt funding đầu; milestone sau thương lượng khi milestone trước còn chạy. Không được trì hoãn funding để chờ proposal.
 5. Funding lấy accepted effective unit price nếu đã có, nếu không lấy `agreedPrice`. Amount đã lock không true-up khi settle và adjustment sau cutoff luôn conflict.
 

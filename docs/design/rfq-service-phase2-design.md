@@ -48,7 +48,7 @@ DRAFT ──publish──▶ OPEN ──buyer close──▶ CLOSED(BUYER_CLOSED
                      └────hết hạn──────▶ CLOSED(EXPIRED)
 ```
 
-- `DRAFT`: chưa match, chưa ai thấy ngoài tổ chức buyer.
+- `DRAFT`: chưa match, chưa ai thấy ngoài tổ chức buyer. Xoá được (`DELETE /api/v1/rfqs/{rfqId}`, 03/12/2026, #868) vì chưa có match, consent hay cuộc trao đổi nào gắn vào; `OPEN`/`CLOSED` không xoá, chỉ đóng.
 - `OPEN`: match chạy (§3); giới thiệu tự động chạy nếu có consent.
 - `CLOSED`: dừng match và dừng giới thiệu mới. Cuộc trao đổi đã có **vẫn chat tiếp** và buyer **vẫn gửi offer** từ đó (offer lúc này là chuyện giữa hai bên).
 - Không tự đóng khi đã gửi offer đủ lượng: offer chưa chắc được ký. RFQ hiển thị `offeredQuantityKg` (tổng lượng các offer gắn RFQ đang `OFFERED/NEGOTIATING`) và `signedQuantityKg` (đã `SIGNED/ACTIVE/SETTLED`) để buyer tự quyết.

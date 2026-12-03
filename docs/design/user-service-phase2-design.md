@@ -297,6 +297,8 @@ Ví dụ: Cty Tây Nguyên có Hùng (đại diện theo pháp luật: cả 3 qu
 
 **Người đại diện theo pháp luật** đã xác minh luôn có đủ 3 quyền và không ai trong tổ chức gỡ được; đổi người đại diện phải nộp ĐKKD mới, 2 OPERATOR duyệt. Tổ chức vì vậy không bao giờ "không còn ai".
 
+**Tự rời tổ chức (03/12/2026, #868):** thành viên bấm rời (`POST /api/v1/organizations/me/leave`): mọi quyền và ủy quyền hết ngay, tài khoản còn. Người đại diện theo pháp luật không tự rời được (phải đổi người đại diện), thành viên cuối cùng giữ `ADMINISTER` cũng không (409).
+
 ### 10.3 Quyền xét tại đúng lúc thao tác
 
 Server kiểm quyền **mỗi lần** thao tác (kể cả phiên đăng nhập còn hạn): còn là thành viên không, còn quyền đó không, giấy ủy quyền còn hạn không, tổ chức có bị khoá uy tín không. contract-service, rfq-service, conversation-service gọi `checkOrganizationAuthorityInternal` (fail-closed, như lock check hiện có).
@@ -338,6 +340,12 @@ Tạo tài khoản + xác minh email (D45/D47)
 - MST đã có tổ chức VERIFIED: OPERATOR xử lý yêu cầu như **xin gia nhập**, dùng lại hồ sơ pháp nhân, chỉ xét quan hệ + phạm vi ủy quyền của người nộp. Pháp nhân chưa xác minh: OPERATOR xác minh pháp nhân lần đầu (nhân viên được ủy quyền được phép mở hồ sơ lần đầu).
 - Lời mời gắn email đã xác minh, có hạn 7 ngày; người nhận không nhập lại MST hay ĐKKD. Lời mời chỉ cấp `TRADE` (và `ADMINISTER` nếu người mời là người đại diện); không bao giờ cấp `SIGN`.
 - Trạng thái hồ sơ để người dùng biết bước tiếp: `SUBMITTED`, `NEEDS_MORE_DOCUMENTS` (OPERATOR chỉ rõ chứng từ thiếu), `APPROVED`, `REJECTED`.
+
+### 10.6b Việc của OPERATOR trên tổ chức đã duyệt (03/12/2026, #868)
+
+- Tìm tổ chức: `GET /api/v1/admin/organizations` lọc `status`, `taxStatus` (vd `EXPIRED_RECHECK_REQUIRED` để gọi `recheckOrganizationTaxCode`), `q` theo tên/MST.
+- `requestProfileChange` (đổi tên/MST) và `renewMyAuthorization` (giấy ủy quyền mới) vào chung hàng chờ duyệt tổ chức với kind `PROFILE_CHANGE` / `AUTHORIZATION_RENEWAL`, cùng maker-checker 2 OPERATOR. Không mở hàng chờ riêng.
+- Tổ chức đã `VERIFIED` vẫn upload được `AUTHORIZATION_LETTER`/`OTHER` cho hồ sơ ủy quyền và đổi người đại diện; `BUSINESS_LICENSE` vẫn 409 `PROFILE_VERIFIED`. Hiện tại tổ chức đã duyệt bị kẹt: nộp ủy quyền cần file nhưng upload bị chặn.
 
 ### 10.7 Audit và chống hồ sơ giả
 
