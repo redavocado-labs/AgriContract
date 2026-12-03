@@ -5,23 +5,14 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import {
-  AmqpConfirmPublisher,
-  MysqlOutboxStore,
-  MysqlTransactionRunner,
-  OutboxPoller,
   consumeEvents,
-  type EventPublisher,
   type MessageConsumer,
+  type OutboxPoller,
 } from '@agricontract/eventing';
-import type { ConfirmChannel } from 'amqplib';
-import type { Pool } from 'mysql2/promise';
-import { FILES_EXCHANGE } from '../../application/file-events';
-import { ScanFileUseCase } from '../../application/scan-file.use-case';
-import { MYSQL_POOL } from '../persistence/mysql.provider';
 import { AmqpService } from './amqp.service';
+import { ConfirmChannelPublisher } from './confirm-channel-publisher';
 import { eventingLogger } from './eventing-logger';
 import { VIRUS_SCAN_QUEUE } from './topology';
-import { VirusScanConsumer } from './virus-scan.consumer';
 
 /** Scans in flight per instance: each holds a storage read and a clamd connection. */
 export const SCAN_PREFETCH = 2;
@@ -36,8 +27,13 @@ export const SCAN_RETRY = {
   maxBackoffMs: 10_000,
 } as const;
 
+/** Injection token of the outbox poller that publishes to agricontract.files. */
+export const FILES_OUTBOX_POLLER = Symbol('FILES_OUTBOX_POLLER');
+/** Injection token of the consumer of file-service.virus-scan. */
+export const VIRUS_SCAN_CONSUMER = Symbol('VIRUS_SCAN_CONSUMER');
+
 /**
- * Runs the asynchronous side of file-service:
+ * Runs the asynchronous side of file-service (built in VirusScanModule):
  *
  * - the outbox poller, which publishes committed event_outbox rows to
  *   agricontract.files with publisher confirms (at least once, same eventId on
@@ -51,41 +47,20 @@ export const SCAN_RETRY = {
  */
 @Injectable()
 export class ScanWorker implements OnModuleInit, BeforeApplicationShutdown {
-  private readonly poller: OutboxPoller<unknown>;
-  private readonly consumer: MessageConsumer;
   private consumerTag?: string;
-  /** The confirm channel of the latest connection; a closed one fails the publish, and the row waits. */
-  private publishChannel?: ConfirmChannel;
   private stopped = false;
 
   constructor(
     private readonly amqp: AmqpService,
-    @Inject(MYSQL_POOL) pool: Pool,
-    scan: ScanFileUseCase,
-  ) {
-    this.consumer = new VirusScanConsumer(scan);
-    const publisher: EventPublisher = {
-      publish: (message) => {
-        const channel = this.publishChannel;
-        if (!channel) {
-          return Promise.reject(new Error('RabbitMQ is not connected'));
-        }
-        return new AmqpConfirmPublisher(channel).publish(message);
-      },
-    };
-    this.poller = new OutboxPoller({
-      store: new MysqlOutboxStore(),
-      transactions: new MysqlTransactionRunner(pool),
-      publisher,
-      exchange: FILES_EXCHANGE,
-      logger: eventingLogger('Outbox'),
-    });
-  }
+    private readonly publisher: ConfirmChannelPublisher,
+    @Inject(FILES_OUTBOX_POLLER) private readonly poller: OutboxPoller<unknown>,
+    @Inject(VIRUS_SCAN_CONSUMER) private readonly consumer: MessageConsumer,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     await this.amqp.onChannelsReady(async ({ consume, publish }) => {
       if (this.stopped) return;
-      this.publishChannel = publish;
+      this.publisher.use(publish);
       // From the first connection on (start is idempotent): rows written
       // before it simply wait, instead of failing a publish every second.
       this.poller.start();
