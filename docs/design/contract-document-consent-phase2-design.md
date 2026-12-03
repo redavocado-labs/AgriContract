@@ -12,7 +12,7 @@ metadata:
 
 Phase 2 chỉ hỗ trợ giao dịch nội địa Việt Nam và chỉ hỗ trợ hàng hoá `COFFEE`. Mọi API/schema tạo mới phải reject commodity khác; dữ liệu legacy đã ký chỉ được đọc/vận hành theo snapshot cũ, không được dùng để tạo hợp đồng Phase 2 mới.
 
-AgriContract dùng một mẫu hợp đồng mua bán cà phê B2B tiếng Việt có version và một phụ lục chất lượng cà phê có version. Không tuyên bố mẫu này “đạt ISO 27001” hoặc “đạt ANSI”: ISO/IEC 27001 là chuẩn hệ thống quản lý an toàn thông tin, không phải chuẩn nội dung hợp đồng; ANSI không phải một mẫu hợp đồng quốc tế duy nhất. Các chuẩn đo/thử chất lượng bên ngoài chỉ được ghi vào profile sau khi nhóm chọn đúng tiêu chuẩn và phương pháp thử.
+AgriContract dùng một mẫu hợp đồng mua bán cà phê B2B tiếng Việt có version và một phụ lục chất lượng cà phê có version. Không tuyên bố mẫu này “đạt ISO 27001” hoặc “đạt ANSI”: ISO/IEC 27001 là chuẩn hệ thống quản lý an toàn thông tin, không phải chuẩn nội dung hợp đồng; ANSI không phải một mẫu hợp đồng quốc tế duy nhất. Phụ lục chất lượng dẫn **phương pháp** lấy mẫu và đo theo TCVN (D144, xem §5c), không tuyên bố hàng đạt một tiêu chuẩn hạng nào; ngưỡng chất lượng do hai bên thoả thuận.
 
 ## 2. Giá trị pháp lý và ranh giới tuyên bố
 
@@ -45,8 +45,6 @@ Mẫu dùng mô hình hybrid:
 - Điều khoản hybrid có cả câu chữ render cho người đọc và rule cấu trúc cho hệ thống. Text và rule phải cùng lấy từ một snapshot/version; không được để PDF nói một ý còn engine tính một ý khác.
 
 Mẫu hiện hành là **2.0** (D143): câu chữ đầy đủ, có biến thể theo snapshot — xem §5c.
-
-Chưa chốt một lựa chọn phải để hiển thị rõ là cấu hình/pháp lý cần duyệt, không tự bịa mặc định: bộ tiêu chuẩn/phương pháp thử chất lượng cà phê bên ngoài.
 
 **Giải quyết tranh chấp ngoài nền tảng (chốt 07/11/2026):** template không chọn toà án hay trọng tài thay các bên. Điều khoản cố định ghi: tranh chấp không giải quyết được trong quy trình của nền tảng (giám định, `ARBITRATOR` nội bộ, contest window) do các bên tự giải quyết theo pháp luật Việt Nam; nền tảng cung cấp hồ sơ chứng cứ (terms snapshot, `signedContentHash`, consent, signature, audit chain, PDF) khi được yêu cầu. Nền tảng không phải một bên của tranh chấp đó. Không có thoả thuận trọng tài thì thẩm quyền mặc định thuộc toà án; các bên vẫn có thể tự lập thoả thuận trọng tài sau khi tranh chấp phát sinh. `ARBITRATOR` của nền tảng là người phân xử nội bộ, không phải trọng tài thương mại theo luật. Vì template đã có điều khoản rõ ràng, không còn bước chặn ký do thiếu cấu hình cơ quan giải quyết tranh chấp.
 
@@ -160,7 +158,7 @@ PDF chỉ in thứ có nguồn: snapshot đã ký, dòng `Signature` + `ConsentE
 2. Căn cứ: BLDS 2015, LTM 2005, Luật GDĐT 2023, Quy chế sàn mà hai bên đã chấp thuận.
 3. Hai bên từ `parties`; dòng "Người đại diện ký" từ căn cứ đại diện lưu cùng chữ ký (signature §3, D132) — trống ở bản chưa ký.
 4. Điều 1–11 (mẫu 2.0), rồi khối chữ ký, dòng toàn vẹn (`signedContentHash` + câu hướng dẫn mở bằng Adobe/Foxit, không in dấu vân tay §5b).
-5. Phụ lục 1 lịch giao và tiền từng đợt, Phụ lục 2 chất lượng, Phụ lục 3 nguồn gốc (lô, mức xác minh, hash hình học rút gọn, gói bằng chứng).
+5. Phụ lục 1 lịch giao và tiền từng đợt, Phụ lục 2 chất lượng (ngưỡng thoả thuận + phương pháp D144: lấy mẫu TCVN 5702:1993; độ ẩm TCVN 6928:2007 (ISO 6673); tạp chất lạ và khuyết tật TCVN 4808:2007 (ISO 4149) với bảng tham chiếu TCVN 7032:2007 (ISO 10470); cỡ hạt TCVN 4807:2013 (ISO 4150); không ghi "đạt TCVN 4193"), Phụ lục 3 nguồn gốc (lô, mức xác minh, hash hình học rút gọn, gói bằng chứng).
 6. Trang **Chứng nhận ký điện tử** (chỉ ở `PARTIALLY_SIGNED`/`FINAL_SIGNED_CONTRACT`).
 
 Chân trang mọi trang: số hợp đồng + mẫu/version, `signedContentHash` rút gọn, "Trang x/y".
@@ -206,7 +204,7 @@ Canonical event `contract.document_generated` mang `documentId`, `contractId`, `
 ## 8. Known limitations
 
 - Chưa tích hợp chữ ký số CA hoặc ký sinh trắc học; không được marketing checkbox là điểm chỉ/vân tay thật.
-- Chưa chốt citation tiêu chuẩn chất lượng cà phê cụ thể; `coffeeQualityProfileVersion` là profile nội bộ có version cho tới khi pháp lý/nghiệp vụ duyệt nguồn ngoài.
+- Phương pháp đo theo TCVN (D144) nhưng ngưỡng là thoả thuận, không đối chiếu bảng hạng của TCVN 4193:2014 (bản đầy đủ chưa đọc được); `coffeeQualityProfileVersion` vẫn là profile nội bộ có version.
 - Template không chọn sẵn toà án hay trọng tài thương mại: tranh chấp ngoài nền tảng do các bên tự giải quyết theo pháp luật Việt Nam (§3). Câu chữ điều khoản cần luật sư duyệt trước production.
 - PDF chuyên nghiệp là representation của snapshot đã ký, không phải nguồn sự thật thay cho structured terms/hash.
 
