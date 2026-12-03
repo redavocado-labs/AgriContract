@@ -117,7 +117,7 @@ Rules common to every screen: shell per `layout.md` §2, all 4 states per `ux.md
 | Step / role | Form | API |
 |---|---|---|
 | Seller, `IN_PROGRESS` | Weighed quantity + weigh ticket | `uploadMilestoneEvidence` → `recordSellerWeighed` |
-| Buyer, `SELLER_WEIGHED` | Received weight (kg) + weigh-ticket photo (+ optional delivery certificate) + consent checkbox | `uploadMilestoneEvidence` → `recordBuyerReceipt` (`buyerReceivedWeight`, `buyerEvidenceFileId`, `consent`) |
+| Buyer, `SELLER_WEIGHED` | Receipt date + delivery photo | `recordBuyerReceipt` |
 | Buyer, `BUYER_RECEIVED` | Two buttons: "Hàng đạt" (Goods OK) / "Báo vấn đề" (Report issue; opens a child page) | `confirmMilestoneClean` / `flagMilestoneIssue` |
 | Seller, `AWAITING_SELLER_RESPONSE` | Accept or dispute with evidence | `respondToMilestoneFlag` |
 | Not your turn | No form; card "Đang chờ <who> · hạn <…>" (Waiting on <who> · due <…>), tone neutral | — |
