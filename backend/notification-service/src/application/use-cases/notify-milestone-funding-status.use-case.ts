@@ -5,7 +5,7 @@ import type {
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { wrap } from '../wrap';
 
 /*
@@ -34,12 +34,12 @@ const KINDS: Record<MilestoneFundingStatusType, Kind> = {
 };
 
 const SUBJECTS: Record<MilestoneFundingStatusType, string> = {
-  FUNDING_REMINDER: 'Funding reminder for a milestone of contract',
-  FUNDING_FAILED: 'Milestone funding failed for contract',
-  FUNDING_CURE_DEADLINE: 'Milestone funding deadline for contract',
+  FUNDING_REMINDER: 'Nhắc phong tỏa tiền cho một đợt của hợp đồng',
+  FUNDING_FAILED: 'Phong tỏa tiền đợt không thành, hợp đồng',
+  FUNDING_CURE_DEADLINE: 'Hạn khắc phục phong tỏa tiền đợt, hợp đồng',
 };
 
-/** Width free text is wrapped to, within the 76 characters of a 7bit line. */
+/** Width free text is wrapped to, within the 76 characters of a line. */
 const REASON_WIDTH = 72;
 
 export class NotifyMilestoneFundingStatusUseCase {
@@ -75,9 +75,7 @@ const audienceOf = (recipient: NotificationRecipient): Audience =>
     ? recipient.role
     : 'OTHER';
 
-const NOT_THE_BUYERS_FAULT = [
-  "unless the failure was on the bank's or the platform's side.",
-];
+const NOT_THE_BUYERS_FAULT = ['trừ khi lỗi thuộc về ngân hàng hoặc nền tảng.'];
 
 const TEXT: Record<
   MilestoneFundingStatusType,
@@ -85,75 +83,73 @@ const TEXT: Record<
 > = {
   FUNDING_REMINDER: {
     intro: [
-      'This is a reminder to fund a milestone of your AgriContract contract.',
+      'Đây là lời nhắc phong tỏa tiền cho một đợt của hợp đồng trên AgriContract.',
     ],
-    deadline: 'Fund it by:',
+    deadline: 'Phong tỏa tiền trước:',
     by: {
       BUYER: [
-        'The milestone amount will be locked in escrow from your account. Make',
-        'sure the money is available so the lock succeeds: until it is locked,',
-        'the seller does not have to prepare this milestone.',
+        'Tiền của đợt sẽ được chuyển từ tài khoản của bạn sang tài khoản ký',
+        'quỹ và phong tỏa lại. Hãy bảo đảm đủ tiền để phong tỏa thành công:',
+        'chưa phong tỏa được thì bên bán chưa phải chuẩn bị đợt này.',
       ],
       SELLER: [
-        'The buyer has been reminded to fund this milestone. Until its amount',
-        'is locked in escrow you do not have to prepare it, and its delivery',
-        'deadline moves by the business days the funding waited.',
+        'Bên mua đã được nhắc phong tỏa tiền cho đợt này. Khi tiền của đợt chưa',
+        'được phong tỏa, bạn chưa phải chuẩn bị đợt, và hạn giao của đợt lùi theo',
+        'số ngày làm việc phải chờ phong tỏa tiền.',
       ],
       OTHER: [
-        'The buyer has been reminded to fund this milestone. The seller does',
-        'not have to prepare it until its amount is locked in escrow.',
+        'Bên mua đã được nhắc phong tỏa tiền cho đợt này. Bên bán chưa phải chuẩn',
+        'bị đợt cho đến khi tiền của đợt được phong tỏa.',
       ],
     },
   },
   FUNDING_FAILED: {
     intro: [
-      "Locking the buyer's money for a milestone failed after every retry.",
-      'The milestone is not funded. Nothing has been taken from anyone, and',
-      'nobody is in breach yet.',
+      'Phong tỏa tiền của bên mua cho một đợt không thành sau mọi lần thử lại.',
+      'Đợt chưa được phong tỏa tiền. Chưa ai bị trừ tiền, và chưa bên nào vi phạm.',
     ],
-    deadline: 'Cure window ends:',
+    deadline: 'Hết hạn khắc phục:',
     by: {
       BUYER: [
-        'You can still fix this: make the money available and tell an',
-        'AgriContract operator, who will retry the lock. If the milestone is',
-        'still not funded when the cure window ends, the platform records a',
-        'funding breach by you,',
+        'Bạn vẫn có thể khắc phục: chuẩn bị đủ tiền và báo nhân viên vận hành',
+        'AgriContract để phong tỏa lại. Nếu hết hạn khắc phục mà đợt vẫn chưa được',
+        'phong tỏa tiền, nền tảng ghi nhận bạn vi phạm nghĩa vụ phong tỏa tiền,',
         ...NOT_THE_BUYERS_FAULT,
       ],
       SELLER: [
-        'Your delivery clock for this milestone is paused: you do not have to',
-        'prepare or deliver it until it is funded, and its delivery deadline',
-        'moves by the business days the funding waited. If the buyer has not',
-        'funded it when the cure window ends, you may terminate the rest of',
-        "the contract for the buyer's breach, or keep waiting.",
+        'Thời hạn giao của đợt này tạm dừng: bạn chưa phải chuẩn bị hay giao',
+        'đợt cho đến khi tiền được phong tỏa, và hạn giao lùi theo số ngày làm việc',
+        'phải chờ. Nếu hết hạn khắc phục mà bên mua vẫn chưa phong tỏa tiền, bạn có',
+        'thể chấm dứt phần còn lại của hợp đồng do bên mua vi phạm, hoặc tiếp',
+        'tục chờ.',
       ],
       OTHER: [
-        'An operator can retry the lock once the buyer confirms the money is',
-        'available, or once a bank or platform problem is fixed. A failure on',
-        "the bank's or the platform's side does not count against the buyer.",
+        'Nhân viên vận hành có thể phong tỏa lại khi bên mua xác nhận đã đủ tiền,',
+        'hoặc khi sự cố ngân hàng hay nền tảng đã được khắc phục. Lỗi thuộc về',
+        'ngân hàng hoặc nền tảng không tính là lỗi của bên mua.',
       ],
     },
   },
   FUNDING_CURE_DEADLINE: {
     intro: [
-      'A milestone of your AgriContract contract is still not funded, and the',
-      'window to fix its funding has a deadline.',
+      'Một đợt của hợp đồng trên AgriContract vẫn chưa được phong tỏa tiền, và',
+      'thời gian khắc phục có hạn.',
     ],
-    deadline: 'Deadline:',
+    deadline: 'Hạn:',
     by: {
       BUYER: [
-        'Fund it before the deadline. After that the platform records a',
-        'funding breach by you,',
+        'Hãy phong tỏa tiền trước hạn. Sau hạn, nền tảng ghi nhận bạn vi phạm',
+        'nghĩa vụ phong tỏa tiền,',
         ...NOT_THE_BUYERS_FAULT,
       ],
       SELLER: [
-        'If the buyer has not funded it by the deadline, you may terminate the',
-        "rest of the contract for the buyer's breach, or keep waiting. Until",
-        'it is funded you do not have to prepare this milestone.',
+        'Nếu đến hạn bên mua vẫn chưa phong tỏa tiền, bạn có thể chấm dứt phần còn',
+        'lại của hợp đồng do bên mua vi phạm, hoặc tiếp tục chờ. Khi chưa phong tỏa',
+        'tiền, bạn chưa phải chuẩn bị đợt này.',
       ],
       OTHER: [
-        'If the milestone is still not funded by the deadline, the platform',
-        'records a funding breach by the buyer,',
+        'Nếu đến hạn đợt vẫn chưa được phong tỏa tiền, nền tảng ghi nhận bên mua vi',
+        'phạm nghĩa vụ phong tỏa tiền,',
         ...NOT_THE_BUYERS_FAULT,
       ],
     },
@@ -161,11 +157,11 @@ const TEXT: Record<
 };
 
 /**
- * The email text of the three templates: `milestone-funding-reminder/v1`,
- * `milestone-funding-failed/v1` and `milestone-funding-cure-deadline/v1`.
+ * The email text of the three templates: `milestone-funding-reminder/v2`,
+ * `milestone-funding-failed/v2` and `milestone-funding-cure-deadline/v2`.
  * Changing one is a new version of that template: rows already written name
  * the text they sent. The fixed lines stay within 76 characters and the
- * reason is wrapped to 72, so an ASCII reason goes out as 7bit too.
+ * reason is wrapped to 72.
  */
 export function milestoneFundingBody(
   command: MilestoneFundingStatusRequestedCommand,
@@ -175,22 +171,19 @@ export function milestoneFundingBody(
   const lines = [
     ...text.intro,
     '',
-    `Contract:  ${command.contractId}`,
-    `Milestone: ${command.milestoneId}`,
+    `Hợp đồng:  ${command.contractId}`,
+    `Đợt:       ${command.milestoneId}`,
   ];
 
   if (command.deadline !== null) {
     const deadline = new Date(command.deadline);
-    lines.push(
-      text.deadline,
-      `${vietnamTime(deadline)} Vietnam time (${deadline.toISOString()} UTC)`,
-    );
+    lines.push(text.deadline, `${vietnamInstant(deadline)}`);
   } else if (command.statusType === 'FUNDING_CURE_DEADLINE') {
-    lines.push(`${text.deadline} not given with this notice`);
+    lines.push(`${text.deadline} không kèm trong thông báo này`);
   }
-  // A blank reason says nothing: no "Reason:" heading over an empty line.
+  // A blank reason says nothing: no "Lý do:" heading over an empty line.
   if (command.reason !== null && command.reason.trim() !== '') {
-    lines.push('Reason:', ...wrap(command.reason, REASON_WIDTH));
+    lines.push('Lý do:', ...wrap(command.reason, REASON_WIDTH));
   }
 
   lines.push('', ...text.by[audienceOf(recipient)], '');

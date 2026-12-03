@@ -46,7 +46,7 @@ describe('NotifyContractTerminatedUseCase, WITHDRAW_OFFER', () => {
     expect(email.sent).toEqual([
       {
         to: WITHDRAW_RECIPIENT.email,
-        subject: `[AgriContract] Offer withdrawn for contract ${command.contractId}`,
+        subject: `[AgriContract] Chào giá của hợp đồng ${command.contractId} đã bị rút`,
         body: offerWithdrawnBody(command),
       },
     ]);
@@ -68,7 +68,7 @@ describe('NotifyContractTerminatedUseCase, WITHDRAW_OFFER', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.contract_terminated_requested',
       notificationType: 'OFFER_WITHDRAWN',
-      templateVersion: 'offer-withdrawn/v1',
+      templateVersion: 'offer-withdrawn/v2',
       recipientUserId: WITHDRAW_RECIPIENT.userId,
     });
   });
@@ -143,20 +143,21 @@ describe('unsupportedTermination', () => {
   });
 });
 
-describe('offerWithdrawnBody (offer-withdrawn/v1)', () => {
+describe('offerWithdrawnBody (offer-withdrawn/v2)', () => {
   const command = terminatedCommand();
 
   it('says who withdrew, that the contract cannot be signed, nobody is penalised and the quantity goes back', () => {
     expect(offerWithdrawnBody(command)).toBe(
       [
-        'The buyer has withdrawn the offer for contract',
+        'Bên mua đã rút chào giá của hợp đồng',
         `${command.contractId}.`,
         '',
-        'The offer was withdrawn before both parties had signed it, so the',
-        'contract can no longer be signed and will not come into force.',
+        'Chào giá đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
+        'không thể ký được nữa và sẽ không có hiệu lực.',
         '',
-        'Nobody is penalised: no deposit had been locked, so no money moves.',
-        'The reserved quantity goes back to the listing.',
+        'Không bên nào bị phạt: chưa có tiền cọc nào được phong tỏa, nên không có',
+        'khoản tiền nào bị chuyển. Khối lượng đã giữ chỗ được trả lại cho tin',
+        'đăng bán.',
         '',
       ].join('\n'),
     );
@@ -164,7 +165,7 @@ describe('offerWithdrawnBody (offer-withdrawn/v1)', () => {
 
   it('names the seller when the seller withdrew', () => {
     expect(offerWithdrawnBody({ ...command, requestedBy: 'SELLER' })).toMatch(
-      /^The seller has withdrawn the offer for contract\n/,
+      /^Bên bán đã rút chào giá của hợp đồng\n/,
     );
   });
 
@@ -251,16 +252,16 @@ describe.each([
     mutualCommand,
     COMMAND_KINDS.mutualTermination,
     'CONTRACT_MUTUAL_TERMINATION',
-    'contract-mutual-termination/v1',
-    (id: string) => `[AgriContract] Contract ${id} ended by mutual agreement`,
+    'contract-mutual-termination/v2',
+    (id: string) => `[AgriContract] Hợp đồng ${id} chấm dứt theo thoả thuận`,
   ],
   [
     'TERMINATION_FOR_BREACH',
     breachCommand,
     COMMAND_KINDS.terminationForBreach,
     'CONTRACT_TERMINATED_FOR_BREACH',
-    'contract-terminated-for-breach/v1',
-    (id: string) => `[AgriContract] Contract ${id} terminated for breach`,
+    'contract-terminated-for-breach/v2',
+    (id: string) => `[AgriContract] Hợp đồng ${id} bị chấm dứt do vi phạm`,
   ],
 ] as const)(
   'NotifyContractTerminatedUseCase, %s',
@@ -354,31 +355,32 @@ describe('unsupportedTermination, D105 types', () => {
   });
 });
 
-describe('mutualTerminationBody (contract-mutual-termination/v1)', () => {
+describe('mutualTerminationBody (contract-mutual-termination/v2)', () => {
   it('says nobody is at fault, what ends, and that each lock goes back to its owner', () => {
     const command = mutualCommand();
 
     expect(mutualTerminationBody(command)).toBe(
       [
-        'Both parties agreed to end your AgriContract contract',
+        'Hai bên đã thoả thuận chấm dứt hợp đồng trên AgriContract',
         `${command.contractId}.`,
         '',
-        'Nobody is at fault: no penalty is applied, no deposit is forfeited and',
-        "neither party's reputation is affected.",
+        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
+        'của hai bên không bị ảnh hưởng.',
         '',
-        'Ended: every milestone of the contract not yet settled',
-        'Milestones already settled stay as they are.',
+        'Chấm dứt: mọi đợt của hợp đồng chưa tất toán',
+        'Các đợt đã tất toán giữ nguyên.',
         '',
-        'The deposits and any locked milestone payment went back to the party',
-        'that paid them (each line names who received it):',
-        '- 15,000,000.00 VND to the buyer:',
-        "  refund, from the buyer's deposit",
-        '- 5,000,000.00 VND to the seller:',
-        "  refund, from the seller's deposit",
-        '- 45,000,000.00 VND to the buyer:',
-        '  refund, from the milestone payment',
+        'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
+        '(mỗi dòng ghi bên nhận):',
+        '- 15.000.000 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền cọc của bên mua',
+        '- 5.000.000 ₫ cho bên bán:',
+        '  hoàn tiền, từ tiền cọc của bên bán',
+        '- 45.000.000 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền của đợt',
         '',
-        'These transfers are done: no money is locked for the contract any more.',
+        'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+        'bị phong tỏa.',
         '',
       ].join('\n'),
     );
@@ -391,7 +393,7 @@ describe('mutualTerminationBody (contract-mutual-termination/v1)', () => {
         requestedBy,
         remedyLegs: [],
       });
-      expect(body).not.toMatch(/\b(buyer|seller)\b/i);
+      expect(body).not.toMatch(/bên (mua|bán)/i);
       expect(body).not.toContain('SYSTEM');
     }
   });
@@ -400,7 +402,7 @@ describe('mutualTerminationBody (contract-mutual-termination/v1)', () => {
     expect(
       mutualTerminationBody({ ...mutualCommand(), remedyLegs: [] }),
     ).toContain(
-      '\nNo money was still locked for the contract, so no money moved.\n',
+      '\nHợp đồng không còn khoản tiền nào đang phong tỏa, nên không có khoản tiền\nnào bị chuyển.\n',
     );
   });
 
@@ -410,47 +412,48 @@ describe('mutualTerminationBody (contract-mutual-termination/v1)', () => {
         ...mutualCommand(),
         affectedMilestoneIds: [MILESTONE_ID],
       }),
-    ).toContain(`\nEnded milestones:\n- ${MILESTONE_ID}\n`);
+    ).toContain(`\nCác đợt bị chấm dứt:\n- ${MILESTONE_ID}\n`);
   });
 });
 
-describe('terminationForBreachBody (contract-terminated-for-breach/v1)', () => {
+describe('terminationForBreachBody (contract-terminated-for-breach/v2)', () => {
   it('names the party at fault, the reason, the case, the decision, what ends and the money', () => {
     const command = breachCommand();
 
     expect(terminationForBreachBody(command)).toBe(
       [
-        'Your AgriContract contract was terminated for breach. The decision',
-        'found the seller responsible.',
+        'Hợp đồng của bạn trên AgriContract đã bị chấm dứt do vi phạm. Quyết',
+        'định xác định bên bán có lỗi.',
         '',
-        `Contract:     ${command.contractId}`,
-        'Responsible:  SELLER',
-        'Reason:       NON_DELIVERY',
-        '              (goods not delivered)',
-        `Breach case:  ${CASE_ID}`,
-        `Decision:     ${DECISION_ID}`,
+        `Hợp đồng:     ${command.contractId}`,
+        'Bên có lỗi:   Bên bán',
+        'Lý do:        NON_DELIVERY',
+        '              (không giao hàng)',
+        `Vụ việc:      ${CASE_ID}`,
+        `Quyết định:   ${DECISION_ID}`,
         '',
-        'Ended milestones:',
+        'Các đợt bị chấm dứt:',
         `- ${MILESTONE_ID}`,
-        'Milestones already settled stay as they are.',
+        'Các đợt đã tất toán giữ nguyên.',
         '',
-        'Money, as decided (each line names who received it):',
-        '- 5,000,000.00 VND to the buyer:',
-        "  forfeited deposit, from the seller's deposit",
-        '- 45,000,000.00 VND to the buyer:',
-        '  refund, from the milestone payment',
+        'Tiền, theo quyết định (mỗi dòng ghi bên nhận):',
+        '- 5.000.000 ₫ cho bên mua:',
+        '  mất tiền cọc, từ tiền cọc của bên bán',
+        '- 45.000.000 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền của đợt',
         '',
-        'These transfers are done: no money is locked for the contract any more.',
+        'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+        'bị phong tỏa.',
         '',
       ].join('\n'),
     );
   });
 
   it.each([
-    ['the buyer asked, the seller is at fault', 'BUYER', 'SELLER', 'seller'],
-    ['the seller asked, the seller is at fault', 'SELLER', 'SELLER', 'seller'],
-    ['the seller asked, the buyer is at fault', 'SELLER', 'BUYER', 'buyer'],
-    ['the platform asked, the buyer is at fault', 'SYSTEM', 'BUYER', 'buyer'],
+    ['the buyer asked, the seller is at fault', 'BUYER', 'SELLER', 'bên bán'],
+    ['the seller asked, the seller is at fault', 'SELLER', 'SELLER', 'bên bán'],
+    ['the seller asked, the buyer is at fault', 'SELLER', 'BUYER', 'bên mua'],
+    ['the platform asked, the buyer is at fault', 'SYSTEM', 'BUYER', 'bên mua'],
   ] as const)(
     'names the party from finalBreachingRole, never requestedBy: %s',
     (_case, requestedBy, finalBreachingRole, named) => {
@@ -462,8 +465,10 @@ describe('terminationForBreachBody (contract-terminated-for-breach/v1)', () => {
         remedyLegs: [],
       });
 
-      expect(body).toContain(`\nfound the ${named} responsible.\n`);
-      expect(body).toContain(`\nResponsible:  ${finalBreachingRole}\n`);
+      expect(body).toContain(`\nđịnh xác định ${named} có lỗi.\n`);
+      expect(body).toContain(
+        `\nBên có lỗi:   ${named.charAt(0).toUpperCase()}${named.slice(1)}\n`,
+      );
       expect(body).not.toContain('SYSTEM');
     },
   );
@@ -480,14 +485,16 @@ describe('terminationForBreachBody (contract-terminated-for-breach/v1)', () => {
 
     expect(body).toContain(
       [
-        'Reason:       none',
-        'Breach case:  none',
-        'Decision:     none',
+        'Lý do:        không có',
+        'Vụ việc:      không có',
+        'Quyết định:   không có',
         '',
-        'Ended: every milestone of the contract not yet settled',
+        'Chấm dứt: mọi đợt của hợp đồng chưa tất toán',
       ].join('\n'),
     );
-    expect(body).toContain('\nNo money moved because of this termination.\n');
+    expect(body).toContain(
+      '\nViệc chấm dứt này không làm chuyển khoản tiền nào.\n',
+    );
   });
 
   it('refuses to render without a party at fault', () => {

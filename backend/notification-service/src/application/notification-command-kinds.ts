@@ -10,6 +10,7 @@ import type { NotificationKind } from '../domain/notification-log';
  * row recorded. Unlike the Phase 1 `/p1` versions, these are not frozen Java
  * texts: a changed subject or body is a new `/vN`, never an edit of this value,
  * because `template_version` is the evidence of what was sent (design §3.1).
+ * Every `/v2` is the Vietnamese text of its `/v1` (D146, 03/12/2026).
  *
  * One command may later send several templates to the same recipient (a
  * `statusType` per template, design §4); the dedup key (event, recipient, type)
@@ -21,38 +22,38 @@ export const COMMAND_KINDS = {
   contractAnchor: {
     eventType: 'notification.contract_anchor_requested',
     notificationType: 'CONTRACT_ANCHOR',
-    templateVersion: 'contract-anchor/v1',
+    templateVersion: 'contract-anchor/v2',
   },
   activationCancelRequested: {
     eventType: 'notification.activation_cancel_requested',
     notificationType: 'ACTIVATION_CANCEL_REQUESTED',
-    templateVersion: 'activation-cancel-requested/v1',
+    templateVersion: 'activation-cancel-requested/v2',
   },
   contractActivationFailed: {
     eventType: 'notification.contract_activation_failed_requested',
     notificationType: 'CONTRACT_ACTIVATION_FAILED',
-    templateVersion: 'contract-activation-failed/v1',
+    templateVersion: 'contract-activation-failed/v2',
   },
   // notification.contract_terminated_requested, terminationType WITHDRAW_OFFER
   // (D43). The other termination types of this command get their own kinds.
   offerWithdrawn: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'OFFER_WITHDRAWN',
-    templateVersion: 'offer-withdrawn/v1',
+    templateVersion: 'offer-withdrawn/v2',
   },
   // terminationType MUTUAL_TERMINATION (milestone-escrow §6.5, D105): both
   // parties agreed to end the contract; nobody is at fault.
   mutualTermination: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'CONTRACT_MUTUAL_TERMINATION',
-    templateVersion: 'contract-mutual-termination/v1',
+    templateVersion: 'contract-mutual-termination/v2',
   },
   // terminationType TERMINATION_FOR_BREACH (milestone-escrow §6.3, D105): the
   // party at fault is finalBreachingRole, never requestedBy.
   terminationForBreach: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'CONTRACT_TERMINATED_FOR_BREACH',
-    templateVersion: 'contract-terminated-for-breach/v1',
+    templateVersion: 'contract-terminated-for-breach/v2',
   },
   // notification.mutual_termination_proposed_requested (milestone-escrow
   // §6.5, D105): one party proposed to end the contract by mutual agreement;
@@ -60,88 +61,88 @@ export const COMMAND_KINDS = {
   mutualTerminationProposed: {
     eventType: 'notification.mutual_termination_proposed_requested',
     notificationType: 'MUTUAL_TERMINATION_PROPOSED',
-    templateVersion: 'mutual-termination-proposed/v1',
+    templateVersion: 'mutual-termination-proposed/v2',
   },
   // One email per decision, VERIFIED or REJECTED: the template tells them
   // apart, and a user decided twice gets two commands, two eventIds.
   userKycResult: {
     eventType: 'notification.user_kyc_result_requested',
     notificationType: 'USER_KYC_RESULT',
-    templateVersion: 'user-kyc-result/v1',
+    templateVersion: 'user-kyc-result/v2',
   },
   // One email per applied lock change: locked, unlocked, or one lock lifted
   // with another still on. The template tells them apart.
   userLockChanged: {
     eventType: 'notification.user_lock_changed_requested',
     notificationType: 'USER_LOCK_CHANGED',
-    templateVersion: 'user-lock-changed/v1',
+    templateVersion: 'user-lock-changed/v2',
   },
   // notification.milestone_status_requested (D96): one kind per statusType,
   // each its own template, to every recipient the command names.
   milestoneWeighed: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_WEIGHED',
-    templateVersion: 'milestone-weighed/v1',
+    templateVersion: 'milestone-weighed/v2',
   },
   milestoneConfirmed: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_CONFIRMED',
-    templateVersion: 'milestone-confirmed/v1',
+    templateVersion: 'milestone-confirmed/v2',
   },
   milestoneFlagged: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_FLAGGED',
-    templateVersion: 'milestone-flagged/v1',
+    templateVersion: 'milestone-flagged/v2',
   },
   milestoneForceMajeure: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_FORCE_MAJEURE',
-    templateVersion: 'milestone-force-majeure/v1',
+    templateVersion: 'milestone-force-majeure/v2',
   },
   milestoneLevel2OptoutRequested: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_LEVEL2_OPTOUT_REQUESTED',
-    templateVersion: 'milestone-level2-optout-requested/v1',
+    templateVersion: 'milestone-level2-optout-requested/v2',
   },
   milestoneBuyerReceiveReminder: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_BUYER_RECEIVE_REMINDER',
-    templateVersion: 'milestone-buyer-receive-reminder/v1',
+    templateVersion: 'milestone-buyer-receive-reminder/v2',
   },
   milestonePenalty: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_PENALTY',
-    templateVersion: 'milestone-penalty/v1',
+    templateVersion: 'milestone-penalty/v2',
   },
   milestoneProvisionalLevel2: {
     eventType: 'notification.milestone_status_requested',
     notificationType: 'MILESTONE_PROVISIONAL_LEVEL2',
-    templateVersion: 'milestone-provisional-level2/v1',
+    templateVersion: 'milestone-provisional-level2/v2',
   },
   // notification.milestone_anchor_requested (hash-chain §4.3): the
   // settlement email with the OpenTimestamps proof attached (design §3.3).
   milestoneAnchor: {
     eventType: 'notification.milestone_anchor_requested',
     notificationType: 'MILESTONE_ANCHOR',
-    templateVersion: 'milestone-anchor/v1',
+    templateVersion: 'milestone-anchor/v2',
   },
   // notification.breach_notice_requested (D96): the BreachCase notice.
   breachNotice: {
     eventType: 'notification.breach_notice_requested',
     notificationType: 'BREACH_NOTICE',
-    templateVersion: 'breach-notice/v1',
+    templateVersion: 'breach-notice/v2',
   },
   // notification.remedy_finalized_requested (D96): the normal completion
   // (D94) has its own kind, every other finalized decision shares one.
   contractCompleted: {
     eventType: 'notification.remedy_finalized_requested',
     notificationType: 'CONTRACT_COMPLETED',
-    templateVersion: 'contract-completed/v1',
+    templateVersion: 'contract-completed/v2',
   },
   remedyFinalized: {
     eventType: 'notification.remedy_finalized_requested',
     notificationType: 'REMEDY_FINALIZED',
-    templateVersion: 'remedy-finalized/v1',
+    templateVersion: 'remedy-finalized/v2',
   },
   // notification.contract_document_ready_requested (design §3.3): the final
   // signed contract PDF. Its rows are keyed by documentId, not eventId
@@ -149,7 +150,7 @@ export const COMMAND_KINDS = {
   contractFinalPdf: {
     eventType: 'notification.contract_document_ready_requested',
     notificationType: 'CONTRACT_FINAL_PDF',
-    templateVersion: 'contract-final-pdf/v1',
+    templateVersion: 'contract-final-pdf/v2',
   },
   // notification.milestone_funding_status_requested (milestone-escrow §6b):
   // one kind per statusType, each its own template (design §4), to every
@@ -157,17 +158,17 @@ export const COMMAND_KINDS = {
   milestoneFundingReminder: {
     eventType: 'notification.milestone_funding_status_requested',
     notificationType: 'MILESTONE_FUNDING_REMINDER',
-    templateVersion: 'milestone-funding-reminder/v1',
+    templateVersion: 'milestone-funding-reminder/v2',
   },
   milestoneFundingFailed: {
     eventType: 'notification.milestone_funding_status_requested',
     notificationType: 'MILESTONE_FUNDING_FAILED',
-    templateVersion: 'milestone-funding-failed/v1',
+    templateVersion: 'milestone-funding-failed/v2',
   },
   milestoneFundingCureDeadline: {
     eventType: 'notification.milestone_funding_status_requested',
     notificationType: 'MILESTONE_FUNDING_CURE_DEADLINE',
-    templateVersion: 'milestone-funding-cure-deadline/v1',
+    templateVersion: 'milestone-funding-cure-deadline/v2',
   },
   // notification.level1_5_assignment_waiting_requested (D49): one kind per
   // stage, each its own template, all to the configured operator address.
@@ -176,35 +177,35 @@ export const COMMAND_KINDS = {
   level15WaitingStarted: {
     eventType: 'notification.level1_5_assignment_waiting_requested',
     notificationType: 'LEVEL1_5_WAITING_STARTED',
-    templateVersion: 'level1-5-waiting-started/v1',
+    templateVersion: 'level1-5-waiting-started/v2',
   },
   level15StillWaiting: {
     eventType: 'notification.level1_5_assignment_waiting_requested',
     notificationType: 'LEVEL1_5_STILL_WAITING',
-    templateVersion: 'level1-5-still-waiting/v1',
+    templateVersion: 'level1-5-still-waiting/v2',
   },
   level15AssignedAfterWait: {
     eventType: 'notification.level1_5_assignment_waiting_requested',
     notificationType: 'LEVEL1_5_ASSIGNED_AFTER_WAIT',
-    templateVersion: 'level1-5-assigned-after-wait/v1',
+    templateVersion: 'level1-5-assigned-after-wait/v2',
   },
   // Stage CANCELLED (D57): the dispute ended while the request was waiting.
   level15WaitingCancelled: {
     eventType: 'notification.level1_5_assignment_waiting_requested',
     notificationType: 'LEVEL1_5_WAITING_CANCELLED',
-    templateVersion: 'level1-5-waiting-cancelled/v1',
+    templateVersion: 'level1-5-waiting-cancelled/v2',
   },
   // notification.level1_5_inspector_assignment_requested (D57): one kind per
   // stage, to the assigned inspector.
   level15InspectorAssigned: {
     eventType: 'notification.level1_5_inspector_assignment_requested',
     notificationType: 'LEVEL1_5_INSPECTOR_ASSIGNED',
-    templateVersion: 'level1-5-inspector-assigned/v1',
+    templateVersion: 'level1-5-inspector-assigned/v2',
   },
   level15InspectorCancelled: {
     eventType: 'notification.level1_5_inspector_assignment_requested',
     notificationType: 'LEVEL1_5_INSPECTOR_CANCELLED',
-    templateVersion: 'level1-5-inspector-cancelled/v1',
+    templateVersion: 'level1-5-inspector-cancelled/v2',
   },
   // notification.level2_commission_requested (D114/D115): one command, two
   // texts. The request goes to the organisation (the INSPECTOR recipient),
@@ -213,64 +214,64 @@ export const COMMAND_KINDS = {
   level2CommissionRequest: {
     eventType: 'notification.level2_commission_requested',
     notificationType: 'LEVEL2_COMMISSION_REQUEST',
-    templateVersion: 'level2-commission-request/v1',
+    templateVersion: 'level2-commission-request/v2',
   },
   level2CommissionNotice: {
     eventType: 'notification.level2_commission_requested',
     notificationType: 'LEVEL2_COMMISSION_NOTICE',
-    templateVersion: 'level2-commission-notice/v1',
+    templateVersion: 'level2-commission-notice/v2',
   },
   // notification.escrow_leg_alert_requested (D68): one kind per stage, each
   // its own template, all to the configured operator address.
   escrowLegStuck: {
     eventType: 'notification.escrow_leg_alert_requested',
     notificationType: 'ESCROW_LEG_STUCK',
-    templateVersion: 'escrow-leg-stuck/v1',
+    templateVersion: 'escrow-leg-stuck/v2',
   },
   escrowLegResolved: {
     eventType: 'notification.escrow_leg_alert_requested',
     notificationType: 'ESCROW_LEG_RESOLVED',
-    templateVersion: 'escrow-leg-resolved/v1',
+    templateVersion: 'escrow-leg-resolved/v2',
   },
   escrowLegReturnExhausted: {
     eventType: 'notification.escrow_leg_alert_requested',
     notificationType: 'ESCROW_LEG_RETURN_EXHAUSTED',
-    templateVersion: 'escrow-leg-return-exhausted/v1',
+    templateVersion: 'escrow-leg-return-exhausted/v2',
   },
   // notification.escrow_remedy_leg_alert_requested (D93): a remedy leg the
   // bank refused with no resend left, to the configured operator address.
   escrowRemedyLegFailed: {
     eventType: 'notification.escrow_remedy_leg_alert_requested',
     notificationType: 'ESCROW_REMEDY_LEG_FAILED',
-    templateVersion: 'escrow-remedy-leg-failed/v1',
+    templateVersion: 'escrow-remedy-leg-failed/v2',
   },
   // notification.escrow_remedy_rejected_requested (D93): escrow refused a whole
   // remedy decision, to the configured operator address.
   escrowRemedyRejected: {
     eventType: 'notification.escrow_remedy_rejected_requested',
     notificationType: 'ESCROW_REMEDY_REJECTED',
-    templateVersion: 'escrow-remedy-rejected/v1',
+    templateVersion: 'escrow-remedy-rejected/v2',
   },
   // notification.plot_evidence_requested (D104, UC12 MSG26): the Operator asks
   // the seller for more evidence on a plot, to the seller's own address.
   plotEvidenceRequested: {
     eventType: 'notification.plot_evidence_requested',
     notificationType: 'PLOT_EVIDENCE_REQUESTED',
-    templateVersion: 'plot-evidence-requested/v1',
+    templateVersion: 'plot-evidence-requested/v2',
   },
   // notification.audit_digest_requested (hash-chain §5.1): the weekly digest
   // to the Software Buyer contacts, only after WEEKLY_VERIFY_OK.
   auditDigest: {
     eventType: 'notification.audit_digest_requested',
     notificationType: 'AUDIT_DIGEST',
-    templateVersion: 'audit-digest/v1',
+    templateVersion: 'audit-digest/v2',
   },
   // notification.audit_failure_requested (hash-chain §5.2): the integrity
   // alert to the Admin and the Software Buyer contacts at once.
   auditFailure: {
     eventType: 'notification.audit_failure_requested',
     notificationType: 'AUDIT_FAILURE',
-    templateVersion: 'audit-failure/v1',
+    templateVersion: 'audit-failure/v2',
   },
   // notification.security_lock_changed_requested (bank §3.5.4): one email per
   // lock or unlock, to the Admin and the External Verifier. The template
@@ -278,19 +279,19 @@ export const COMMAND_KINDS = {
   securityLockChanged: {
     eventType: 'notification.security_lock_changed_requested',
     notificationType: 'SECURITY_LOCK_CHANGED',
-    templateVersion: 'security-lock-changed/v1',
+    templateVersion: 'security-lock-changed/v2',
   },
   // notification.reconciliation_mismatch_requested (bank §5b.1): Admin only.
   reconciliationMismatch: {
     eventType: 'notification.reconciliation_mismatch_requested',
     notificationType: 'RECONCILIATION_MISMATCH',
-    templateVersion: 'reconciliation-mismatch/v1',
+    templateVersion: 'reconciliation-mismatch/v2',
   },
   // notification.verifier_key_anchor_requested (bank §3.5.6): the key
   // fingerprint to the External Verifier's own mailbox.
   verifierKeyAnchor: {
     eventType: 'notification.verifier_key_anchor_requested',
     notificationType: 'VERIFIER_KEY_ANCHOR',
-    templateVersion: 'verifier-key-anchor/v1',
+    templateVersion: 'verifier-key-anchor/v2',
   },
 } as const satisfies Record<string, NotificationKind>;

@@ -97,7 +97,7 @@ describe('SendOtpEmailUseCase', () => {
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0].subject).toBe(ACTIVATION_CANCEL_OTP_SUBJECT);
     expect(email.sent[0].body).toContain(cancel.otpCode);
-    expect(email.sent[0].body).toContain('confirm your request to cancel');
+    expect(email.sent[0].body).toContain('xác nhận yêu cầu huỷ hợp đồng');
     expect(logs.get(otpKey(cancel))).toMatchObject({
       eventId: cancel.requestId,
       eventType: ACTIVATION_CANCEL_OTP_KIND.eventType,
@@ -105,7 +105,7 @@ describe('SendOtpEmailUseCase', () => {
       status: NotificationStatus.SENT,
       subject: ACTIVATION_CANCEL_OTP_SUBJECT,
       body: ACTIVATION_CANCEL_OTP_LOG_BODY,
-      templateVersion: 'otp-activation-cancel/v1',
+      templateVersion: 'otp-activation-cancel/v2',
     });
     expect(logs.get(otpKey(request))).toBeUndefined();
     expect(JSON.stringify(logs.get(otpKey(cancel)))).not.toContain(
@@ -120,14 +120,14 @@ describe('SendOtpEmailUseCase', () => {
       CONCEDE_DISPUTE_OTP_SUBJECT,
       CONCEDE_DISPUTE_OTP_LOG_BODY,
       'CONCEDE_DISPUTE_OTP',
-      'otp-concede-dispute/v1',
+      'otp-concede-dispute/v2',
     ],
     [
       'SETTLE_DISPUTE',
       SETTLE_DISPUTE_OTP_SUBJECT,
       SETTLE_DISPUTE_OTP_LOG_BODY,
       'SETTLE_DISPUTE_OTP',
-      'otp-settle-dispute/v1',
+      'otp-settle-dispute/v2',
     ],
   ] as const)(
     'sends a %s code with its own template and records it under its own type',
@@ -175,7 +175,7 @@ describe('SendOtpEmailUseCase', () => {
       status: NotificationStatus.SENT,
       subject: VERIFY_EMAIL_OTP_SUBJECT,
       body: VERIFY_EMAIL_OTP_LOG_BODY,
-      templateVersion: 'otp-verify-email/v1',
+      templateVersion: 'otp-verify-email/v2',
     });
     expect(JSON.stringify(logs.get(otpKey(verify)))).not.toContain(
       verify.otpCode,

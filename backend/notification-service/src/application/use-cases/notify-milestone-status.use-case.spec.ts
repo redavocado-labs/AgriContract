@@ -43,9 +43,9 @@ const command = (
 });
 
 const IDS = [
-  `Contract:        ${DISPUTE_CONTRACT_ID}`,
-  `Milestone:       ${DISPUTE_MILESTONE_ID}`,
-  'Number:          2',
+  `Hợp đồng:        ${DISPUTE_CONTRACT_ID}`,
+  `Mã đợt:          ${DISPUTE_MILESTONE_ID}`,
+  'Đợt số:          2',
 ];
 
 describe('NotifyMilestoneStatusUseCase', () => {
@@ -90,12 +90,12 @@ describe('NotifyMilestoneStatusUseCase', () => {
     );
 
     expect(email.sent.map((m) => m.subject)).toEqual([
-      `[AgriContract] Milestone 2 of contract ${DISPUTE_CONTRACT_ID}: weighed by the seller`,
-      `[AgriContract] A milestone of contract ${DISPUTE_CONTRACT_ID}: weighed by the seller`,
+      `[AgriContract] Đợt 2 của hợp đồng ${DISPUTE_CONTRACT_ID}: bên bán đã cân giao`,
+      `[AgriContract] Một đợt của hợp đồng ${DISPUTE_CONTRACT_ID}: bên bán đã cân giao`,
     ]);
   });
 
-  it('milestone-level2-optout-requested/v1 asks the buyer to choose the provisional release level', async () => {
+  it('milestone-level2-optout-requested/v2 asks the buyer to choose the provisional release level', async () => {
     const { email, useCase } = setup();
 
     await useCase.execute(
@@ -103,17 +103,16 @@ describe('NotifyMilestoneStatusUseCase', () => {
     );
 
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] A milestone of contract ${DISPUTE_CONTRACT_ID}: choose the provisional release`,
+      `[AgriContract] Một đợt của hợp đồng ${DISPUTE_CONTRACT_ID}: chọn mức giải ngân tạm`,
     );
     expect(email.sent[0].body).toContain(
       [
-        'While its Level 2 inspection runs, part of its payment is released',
-        'to the seller provisionally. The buyer chooses how much: the higher',
-        'release level or the lower one. If the buyer does not choose before',
-        'the deadline, the lower level applies.',
+        'Trong thời gian giám định Level 2, một phần tiền của đợt được giải',
+        'ngân tạm cho bên bán. Bên mua chọn mức: mức giải ngân cao hoặc mức',
+        'thấp. Nếu bên mua không chọn trước hạn, áp dụng mức thấp.',
       ].join('\n'),
     );
-    expect(email.sent[0].body).not.toContain('inspection was requested');
+    expect(email.sent[0].body).not.toContain('đã yêu cầu giám định');
   });
 
   it('a redelivery sends nothing twice; a failure is retried for whoever is missing', async () => {
@@ -136,40 +135,40 @@ describe('milestoneStatusText', () => {
     recipient: NotificationRecipient = BUYER,
   ) => milestoneStatusText(command(patch), recipient);
 
-  it('milestone-weighed/v1 to the buyer: the declared weight and what to do', () => {
+  it('milestone-weighed/v2 to the buyer: the declared weight and what to do', () => {
     expect(text({})).toBe(
       [
-        'The seller has weighed a milestone of your AgriContract contract and',
-        'declared its weight.',
+        'Bên bán đã cân giao một đợt của hợp đồng trên AgriContract và khai',
+        'khối lượng.',
         '',
         ...IDS,
-        'Declared weight: 1195.5 kg',
-        'Declaration:     number 1',
-        'Committed:       1200 kg',
+        'Khối lượng khai: 1195.5 kg',
+        'Lần khai:        số 1',
+        'Cam kết:         1200 kg',
         '',
-        'Receive the goods, weigh them and record your weight on',
-        'AgriContract. Then, within your confirm window, either confirm the',
-        'milestone or flag an issue with its quantity or quality.',
-        'The seller may correct the declaration within one hour of the first',
-        'one, and only until you record your weight; you get an email for',
-        'each correction.',
+        'Nhận hàng, cân và ghi nhận cân nhận trên AgriContract. Sau đó,',
+        'trong thời hạn xác nhận, hãy xác nhận đợt hoặc báo lỗi về khối',
+        'lượng hay chất lượng.',
+        'Bên bán được sửa lần khai trong vòng một giờ kể từ lần khai đầu,',
+        'và chỉ khi bạn chưa ghi nhận cân nhận; mỗi lần sửa bạn đều nhận',
+        'email.',
         '',
       ].join('\n'),
     );
   });
 
-  it('milestone-weighed/v1 states both D75 limits on a correction: one hour from the first declaration, and only until the buyer records', () => {
+  it('milestone-weighed/v2 states both D75 limits on a correction: one hour from the first declaration, and only until the buyer records', () => {
     const body = text({});
 
     expect(body).toContain(
-      'The seller may correct the declaration within one hour of the first\none, and only until you record your weight',
+      'Bên bán được sửa lần khai trong vòng một giờ kể từ lần khai đầu,\nvà chỉ khi bạn chưa ghi nhận cân nhận',
     );
     expect(body).not.toContain(
-      'Until you\nrecord your weight the seller may correct',
+      'Cho đến khi bạn ghi nhận cân nhận, bên bán được sửa',
     );
   });
 
-  it('milestone-confirmed/v1: how it settled and the amounts', () => {
+  it('milestone-confirmed/v2: how it settled and the amounts', () => {
     expect(
       text(
         {
@@ -187,38 +186,37 @@ describe('milestoneStatusText', () => {
       ),
     ).toBe(
       [
-        'A milestone of your AgriContract contract is settled.',
-        "The seller did not answer the buyer's quantity flag in time, so the",
-        "milestone settled on the buyer's weight, with no penalty.",
+        'Một đợt của hợp đồng trên AgriContract đã tất toán.',
+        'Bên bán không trả lời báo lỗi khối lượng của bên mua đúng hạn, nên đợt',
+        'được tất toán theo cân của bên mua, không phạt.',
         '',
         ...IDS,
-        'Billable weight: 1150 kg',
-        'To the seller:   105,800,000.00 VND',
-        'To the buyer:    4,600,000.00 VND',
+        'Khối lượng tính: 1150 kg',
+        'Cho bên bán:     105.800.000 ₫',
+        'Hoàn bên mua:    4.600.000 ₫',
         '',
-        'The platform pays these amounts out of the milestone payment',
-        'locked for it: to the seller for the goods, and back to the buyer',
-        'for the rest.',
+        'Nền tảng trả các khoản này từ tiền của đợt đang phong tỏa: cho bên bán',
+        'tiền hàng, và hoàn phần còn lại cho bên mua.',
         '',
       ].join('\n'),
     );
   });
 
   it.each([
-    ['CLEAN_CONFIRMED', 'The buyer confirmed the receipt.'],
-    ['CLEAN_AUTO_CONFIRMED', 'milestone was confirmed automatically.'],
+    ['CLEAN_CONFIRMED', 'Bên mua đã xác nhận nhận hàng.'],
+    ['CLEAN_AUTO_CONFIRMED', 'nên đợt được coi là đã xác'],
+    ['INSPECTED_CONFORMING', 'Giám định Level 1.5 kết luận hàng đạt yêu cầu.'],
     [
-      'INSPECTED_CONFORMING',
-      'The Level 1.5 inspection found the goods conforming.',
+      'DISPUTE_RESOLVED',
+      'Đợt được tất toán theo quyết định về tranh chấp của đợt.',
     ],
-    ['DISPUTE_RESOLVED', 'It was settled by the decision on its dispute.'],
-  ])('milestone-confirmed/v1 says how %s settled', (settlementPath, line) => {
+  ])('milestone-confirmed/v2 says how %s settled', (settlementPath, line) => {
     expect(
       text({ statusType: 'CONFIRMED', statusData: { settlementPath } }),
     ).toContain(line);
   });
 
-  it('milestone-flagged/v1 to the seller: the deadline and what silence means for QUANTITY', () => {
+  it('milestone-flagged/v2 to the seller: the deadline and what silence means for QUANTITY', () => {
     expect(
       text(
         {
@@ -234,37 +232,37 @@ describe('milestoneStatusText', () => {
       ),
     ).toBe(
       [
-        'The buyer flagged a milestone of your AgriContract contract:',
-        'they dispute its weight.',
+        'Bên mua đã báo lỗi một đợt của hợp đồng trên AgriContract:',
+        'bên mua không đồng ý khối lượng.',
         '',
         ...IDS,
-        'Committed:       1200 kg',
-        'Respond by:',
-        '2026-12-04 23:59:59 Vietnam time (2026-12-04T16:59:59.999Z UTC)',
+        'Cam kết:         1200 kg',
+        'Trả lời trước:',
+        '04/12/2026 23:59:59 (giờ Việt Nam)',
         '',
-        'Before the deadline, accept the flag or contest it. Contesting opens',
-        'a breach case and sends the milestone to a Level 1.5 inspection.',
-        'If the seller does not answer in time, the milestone settles on',
-        "the buyer's weight, with no penalty.",
+        'Trước hạn, hãy chấp nhận hoặc phản đối báo lỗi. Phản đối sẽ mở một',
+        'vụ việc vi phạm và chuyển đợt sang giám định Level 1.5.',
+        'Nếu bên bán không trả lời đúng hạn, đợt được tất toán theo cân của',
+        'bên mua, không phạt.',
         '',
       ].join('\n'),
     );
   });
 
-  it('milestone-flagged/v1 for QUALITY: silence is contested by the platform', () => {
+  it('milestone-flagged/v2 for QUALITY: silence is contested by the platform', () => {
     expect(
       text(
         { statusType: 'FLAGGED', statusData: { issueType: 'QUALITY' } },
         SELLER,
       ),
     ).toContain(
-      'If the seller does not answer in time, the platform contests the\nflag for the seller and the milestone goes to inspection.',
+      'Nếu bên bán không trả lời đúng hạn, nền tảng phản đối báo lỗi thay\nbên bán và đợt được chuyển sang giám định.',
     );
   });
 
-  it('milestone-buyer-receive-reminder/v1: nothing settles on the seller weight alone', () => {
+  it('milestone-buyer-receive-reminder/v2: nothing settles on the seller weight alone', () => {
     expect(text({ statusType: 'BUYER_RECEIVE_REMINDER' })).toContain(
-      "AgriContract. Nothing is settled on the seller's weight alone: if",
+      'được tất toán chỉ theo cân của bên bán: nếu bạn im lặng, đợt được',
     );
   });
 
@@ -283,11 +281,11 @@ describe('milestoneStatusText', () => {
       });
 
       expect(body).toContain(
-        'The status of a milestone of your AgriContract contract changed.',
+        'Trạng thái một đợt của hợp đồng trên AgriContract đã thay đổi.',
       );
-      expect(body).toContain('Deadline:\n2026-12-04 23:59:59 Vietnam time');
+      expect(body).toContain('Hạn:\n04/12/2026 23:59:59 (giờ Việt Nam)');
       expect(body).toContain(
-        'Open the contract on AgriContract for the details and what you can do.',
+        'Mở hợp đồng trên AgriContract để xem chi tiết và các việc bạn có thể làm.',
       );
     },
   );
@@ -296,7 +294,7 @@ describe('milestoneStatusText', () => {
     [
       'a weight as a number',
       { sellerDeclaredWeightKg: 1195.5 },
-      'Declared weight: 1195.5 kg',
+      'Khối lượng khai: 1195.5 kg',
     ],
     ['a weight in words', { sellerDeclaredWeightKg: 'about a ton' }, null],
     ['a negative weight', { sellerDeclaredWeightKg: '-5' }, null],
@@ -306,7 +304,7 @@ describe('milestoneStatusText', () => {
     const body = text({ statusData: data });
 
     if (line === null) {
-      expect(body).not.toMatch(/Declared weight|Declaration:|Number:/);
+      expect(body).not.toMatch(/Khối lượng khai|Lần khai:|Đợt số:/);
     } else {
       expect(body).toContain(line);
     }
@@ -318,7 +316,7 @@ describe('milestoneStatusText', () => {
       statusData: { sellerAmount: '1e9', buyerRefundAmount: 5 },
     });
 
-    expect(body).not.toMatch(/To the (seller|buyer):/);
+    expect(body).not.toMatch(/Cho bên bán:|Hoàn bên mua:/);
   });
 
   it.each(

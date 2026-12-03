@@ -5,7 +5,7 @@ import type {
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { vnd } from '../vnd';
 
 /*
@@ -40,14 +40,14 @@ const KINDS: Record<MilestoneStatusType, Kind> = {
 };
 
 const SUBJECTS: Record<MilestoneStatusType, string> = {
-  WEIGHED: 'weighed by the seller',
-  CONFIRMED: 'settled',
-  FLAGGED: 'flagged by the buyer',
-  FORCE_MAJEURE: 'force majeure claim',
-  LEVEL2_OPTOUT_REQUESTED: 'choose the provisional release',
-  BUYER_RECEIVE_REMINDER: 'waiting to be received',
-  PENALTY: 'penalty',
-  PROVISIONAL_LEVEL2: 'provisional release during Level 2',
+  WEIGHED: 'bên bán đã cân giao',
+  CONFIRMED: 'đã tất toán',
+  FLAGGED: 'bên mua báo lỗi',
+  FORCE_MAJEURE: 'yêu cầu bất khả kháng',
+  LEVEL2_OPTOUT_REQUESTED: 'chọn mức giải ngân tạm',
+  BUYER_RECEIVE_REMINDER: 'đang chờ nhận hàng',
+  PENALTY: 'phạt vi phạm',
+  PROVISIONAL_LEVEL2: 'giải ngân tạm trong giám định Level 2',
 };
 
 export class NotifyMilestoneStatusUseCase {
@@ -60,8 +60,8 @@ export class NotifyMilestoneStatusUseCase {
    */
   async execute(command: MilestoneStatusRequestedCommand): Promise<void> {
     const index = positiveInt(command.statusData, 'milestoneIndex');
-    const milestone = index === null ? 'A milestone' : `Milestone ${index}`;
-    const subject = `[AgriContract] ${milestone} of contract ${command.contractId}: ${SUBJECTS[command.statusType]}`;
+    const milestone = index === null ? 'Một đợt' : `Đợt ${index}`;
+    const subject = `[AgriContract] ${milestone} của hợp đồng ${command.contractId}: ${SUBJECTS[command.statusType]}`;
 
     for (const recipient of command.recipients) {
       await this.sender.send(
@@ -126,26 +126,26 @@ function details(rows: Array<[string, string | null]>): string[] {
 }
 
 const SETTLEMENT_PATHS = {
-  CLEAN_CONFIRMED: ['The buyer confirmed the receipt.'],
+  CLEAN_CONFIRMED: ['Bên mua đã xác nhận nhận hàng.'],
   CLEAN_AUTO_CONFIRMED: [
-    'The confirm window passed without an action from the buyer, so the',
-    'milestone was confirmed automatically.',
+    'Hết hạn xác nhận mà bên mua không làm gì, nên đợt được coi là đã xác',
+    'nhận.',
   ],
   SELLER_SILENT_QUANTITY: [
-    "The seller did not answer the buyer's quantity flag in time, so the",
-    "milestone settled on the buyer's weight, with no penalty.",
+    'Bên bán không trả lời báo lỗi khối lượng của bên mua đúng hạn, nên đợt',
+    'được tất toán theo cân của bên mua, không phạt.',
   ],
-  INSPECTED_CONFORMING: [
-    'The Level 1.5 inspection found the goods conforming.',
+  INSPECTED_CONFORMING: ['Giám định Level 1.5 kết luận hàng đạt yêu cầu.'],
+  DISPUTE_RESOLVED: [
+    'Đợt được tất toán theo quyết định về tranh chấp của đợt.',
   ],
-  DISPUTE_RESOLVED: ['It was settled by the decision on its dispute.'],
 } as const;
 const PATHS = Object.keys(SETTLEMENT_PATHS) as Array<
   keyof typeof SETTLEMENT_PATHS
 >;
 
 const OPEN_THE_CONTRACT = [
-  'Open the contract on AgriContract for the details and what you can do.',
+  'Mở hợp đồng trên AgriContract để xem chi tiết và các việc bạn có thể làm.',
 ];
 
 interface Text {
@@ -168,70 +168,65 @@ function textOf(
       const declaration = positiveInt(data, 'declarationNumber');
       return {
         intro: [
-          'The seller has weighed a milestone of your AgriContract contract and',
-          'declared its weight.',
+          'Bên bán đã cân giao một đợt của hợp đồng trên AgriContract và khai',
+          'khối lượng.',
         ],
         details: details([
-          ['Declared weight:', kg(data, 'sellerDeclaredWeightKg')],
-          [
-            'Declaration:',
-            declaration === null ? null : `number ${declaration}`,
-          ],
-          ['Committed:', kg(data, 'committedQuantityKg')],
+          ['Khối lượng khai:', kg(data, 'sellerDeclaredWeightKg')],
+          ['Lần khai:', declaration === null ? null : `số ${declaration}`],
+          ['Cam kết:', kg(data, 'committedQuantityKg')],
         ]),
-        deadline: 'Deadline:',
+        deadline: 'Hạn:',
         action: isBuyer
           ? [
-              'Receive the goods, weigh them and record your weight on',
-              'AgriContract. Then, within your confirm window, either confirm the',
-              'milestone or flag an issue with its quantity or quality.',
-              'The seller may correct the declaration within one hour of the first',
-              'one, and only until you record your weight; you get an email for',
-              'each correction.',
+              'Nhận hàng, cân và ghi nhận cân nhận trên AgriContract. Sau đó,',
+              'trong thời hạn xác nhận, hãy xác nhận đợt hoặc báo lỗi về khối',
+              'lượng hay chất lượng.',
+              'Bên bán được sửa lần khai trong vòng một giờ kể từ lần khai đầu,',
+              'và chỉ khi bạn chưa ghi nhận cân nhận; mỗi lần sửa bạn đều nhận',
+              'email.',
             ]
           : [
-              'The buyer has been asked to receive and weigh the goods, then to',
-              'confirm the milestone or flag an issue.',
+              'Bên mua đã được đề nghị nhận và cân hàng, sau đó xác nhận đợt hoặc',
+              'báo lỗi.',
             ],
       };
     }
     case 'BUYER_RECEIVE_REMINDER':
       return {
         intro: [
-          'The seller weighed a milestone of your AgriContract contract and the',
-          'window to receive it has passed, but the buyer has not recorded a',
-          'weight yet.',
+          'Bên bán đã cân giao một đợt của hợp đồng trên AgriContract và đã hết',
+          'thời gian nhận hàng, nhưng bên mua chưa ghi nhận cân nhận.',
         ],
         details: details([
-          ['Declared weight:', kg(data, 'sellerDeclaredWeightKg')],
-          ['Committed:', kg(data, 'committedQuantityKg')],
+          ['Khối lượng khai:', kg(data, 'sellerDeclaredWeightKg')],
+          ['Cam kết:', kg(data, 'committedQuantityKg')],
         ]),
-        deadline: 'Deadline:',
+        deadline: 'Hạn:',
         action: isBuyer
           ? [
-              'Receive the goods, weigh them and record your weight on',
-              "AgriContract. Nothing is settled on the seller's weight alone: if",
-              'you stay silent, the milestone is decided on the evidence available.',
+              'Nhận hàng, cân và ghi nhận cân nhận trên AgriContract. Đợt không',
+              'được tất toán chỉ theo cân của bên bán: nếu bạn im lặng, đợt được',
+              'quyết định theo bằng chứng hiện có.',
             ]
-          : ['The buyer has been reminded to receive and weigh the goods.'],
+          : ['Bên mua đã được nhắc nhận và cân hàng.'],
       };
     case 'CONFIRMED': {
       const path = code(data, 'settlementPath', PATHS);
       return {
         intro: [
-          'A milestone of your AgriContract contract is settled.',
+          'Một đợt của hợp đồng trên AgriContract đã tất toán.',
           ...(path === null ? [] : SETTLEMENT_PATHS[path]),
         ],
         details: details([
-          ['Billable weight:', kg(data, 'billableQuantityKg')],
-          ['To the seller:', amount(data, 'sellerAmount')],
-          ['To the buyer:', amount(data, 'buyerRefundAmount')],
+          ['Khối lượng tính:', kg(data, 'billableQuantityKg')],
+          ['Cho bên bán:', amount(data, 'sellerAmount')],
+          ['Hoàn bên mua:', amount(data, 'buyerRefundAmount')],
         ]),
-        deadline: 'Deadline:',
+        deadline: 'Hạn:',
         action: [
-          'The platform pays these amounts out of the milestone payment',
-          'locked for it: to the seller for the goods, and back to the buyer',
-          'for the rest.',
+          'Nền tảng trả các khoản này từ tiền của đợt đang phong tỏa: cho bên bán',
+          'tiền hàng, và hoàn phần còn lại cho bên mua.',
         ],
       };
     }
@@ -240,53 +235,52 @@ function textOf(
       const silence =
         issue === 'QUANTITY'
           ? [
-              'If the seller does not answer in time, the milestone settles on',
-              "the buyer's weight, with no penalty.",
+              'Nếu bên bán không trả lời đúng hạn, đợt được tất toán theo cân của',
+              'bên mua, không phạt.',
             ]
           : issue === 'QUALITY'
             ? [
-                'If the seller does not answer in time, the platform contests the',
-                'flag for the seller and the milestone goes to inspection.',
+                'Nếu bên bán không trả lời đúng hạn, nền tảng phản đối báo lỗi thay',
+                'bên bán và đợt được chuyển sang giám định.',
               ]
             : [];
       return {
         intro: [
-          'The buyer flagged a milestone of your AgriContract contract:',
+          'Bên mua đã báo lỗi một đợt của hợp đồng trên AgriContract:',
           issue === 'QUANTITY'
-            ? 'they dispute its weight.'
+            ? 'bên mua không đồng ý khối lượng.'
             : issue === 'QUALITY'
-              ? 'they dispute the quality of the goods.'
-              : 'they dispute it.',
+              ? 'bên mua không đồng ý chất lượng hàng.'
+              : 'bên mua không đồng ý đợt giao.',
         ],
-        details: details([['Committed:', kg(data, 'committedQuantityKg')]]),
-        deadline: 'Respond by:',
+        details: details([['Cam kết:', kg(data, 'committedQuantityKg')]]),
+        deadline: 'Trả lời trước:',
         action: isSeller
           ? [
-              'Before the deadline, accept the flag or contest it. Contesting opens',
-              'a breach case and sends the milestone to a Level 1.5 inspection.',
+              'Trước hạn, hãy chấp nhận hoặc phản đối báo lỗi. Phản đối sẽ mở một',
+              'vụ việc vi phạm và chuyển đợt sang giám định Level 1.5.',
               ...silence,
             ]
           : [
-              'The seller has been asked to accept or contest the flag.',
+              'Bên bán đã được đề nghị chấp nhận hoặc phản đối báo lỗi.',
               ...silence,
             ],
       };
     }
     case 'FORCE_MAJEURE':
-      return generic(['A force majeure claim concerns it.']);
+      return generic(['Có yêu cầu bất khả kháng liên quan đến đợt này.']);
     case 'LEVEL2_OPTOUT_REQUESTED':
       return generic([
-        'While its Level 2 inspection runs, part of its payment is released',
-        'to the seller provisionally. The buyer chooses how much: the higher',
-        'release level or the lower one. If the buyer does not choose before',
-        'the deadline, the lower level applies.',
+        'Trong thời gian giám định Level 2, một phần tiền của đợt được giải',
+        'ngân tạm cho bên bán. Bên mua chọn mức: mức giải ngân cao hoặc mức',
+        'thấp. Nếu bên mua không chọn trước hạn, áp dụng mức thấp.',
       ]);
     case 'PENALTY':
-      return generic(['A penalty applies to it.']);
+      return generic(['Đợt này bị áp dụng phạt vi phạm.']);
     case 'PROVISIONAL_LEVEL2':
       return generic([
-        'Part of its payment is released provisionally while its Level 2',
-        'inspection runs.',
+        'Một phần tiền của đợt được giải ngân tạm trong thời gian giám định',
+        'Level 2.',
       ]);
   }
 }
@@ -294,20 +288,19 @@ function textOf(
 function generic(what: string[]): Text {
   return {
     intro: [
-      'The status of a milestone of your AgriContract contract changed.',
+      'Trạng thái một đợt của hợp đồng trên AgriContract đã thay đổi.',
       ...what,
     ],
     details: [],
-    deadline: 'Deadline:',
+    deadline: 'Hạn:',
     action: OPEN_THE_CONTRACT,
   };
 }
 
 /**
- * The email text of the eight templates `milestone-<status>/v1`. Changing one
+ * The email text of the eight templates `milestone-<status>/v2`. Changing one
  * is a new version of that template: rows already written name the text they
- * sent. Every line stays within 76 characters, so the email goes out as 7bit
- * and the ids read unbroken.
+ * sent. Every line stays within 76 characters, and the ids read unbroken.
  */
 export function milestoneStatusText(
   command: MilestoneStatusRequestedCommand,
@@ -318,17 +311,14 @@ export function milestoneStatusText(
   const lines = [
     ...text.intro,
     '',
-    `Contract:        ${command.contractId}`,
-    `Milestone:       ${command.milestoneId}`,
-    ...(index === null ? [] : [`Number:          ${index}`]),
+    `Hợp đồng:        ${command.contractId}`,
+    `Mã đợt:          ${command.milestoneId}`,
+    ...(index === null ? [] : [`Đợt số:          ${index}`]),
     ...text.details,
   ];
   if (command.deadline !== null) {
     const deadline = new Date(command.deadline);
-    lines.push(
-      text.deadline,
-      `${vietnamTime(deadline)} Vietnam time (${deadline.toISOString()} UTC)`,
-    );
+    lines.push(text.deadline, `${vietnamInstant(deadline)}`);
   }
   lines.push('', ...text.action, '');
   return lines.join('\n');

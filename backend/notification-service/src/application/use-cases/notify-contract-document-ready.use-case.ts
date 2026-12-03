@@ -4,7 +4,7 @@ import { COMMAND_KINDS } from '../notification-command-kinds';
 import { DocumentFileMismatchError } from '../notification-errors';
 import type { NotificationSender } from '../notification-sender';
 import type { DocumentFiles, StoredFile } from '../ports/document-files.port';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /*
  * `notification.contract_document_ready_requested` -> buyer and seller: the
@@ -62,7 +62,7 @@ export class NotifyContractDocumentReadyUseCase {
       throw new DocumentFileMismatchError(command.eventId, command.fileId);
     }
 
-    const subject = `[AgriContract] Final signed contract ${command.contractId}`;
+    const subject = `[AgriContract] Bản hợp đồng đã ký hoàn chỉnh ${command.contractId}`;
     const body = contractDocumentReadyBody(command, file);
     const attachment = {
       filename: attachmentName(command.contractId),
@@ -89,7 +89,7 @@ export const attachmentName = (contractId: string): string =>
   `contract-${contractId}.pdf`;
 
 /**
- * The email text of `contract-final-pdf/v1`. Changing it is a new version of
+ * The email text of `contract-final-pdf/v2`. Changing it is a new version of
  * the template: rows already written name the text they sent. The row keeps
  * this text, not the PDF (design §3.3), so the text names everything that
  * identifies the attachment: file id, name, size and SHA-256. Every fixed
@@ -102,31 +102,32 @@ export function contractDocumentReadyBody(
 ): string {
   const generated = new Date(command.generatedAt);
   return [
-    'The final signed contract is ready. Its PDF is attached to this email.',
+    'Bản hợp đồng đã ký hoàn chỉnh đã sẵn sàng. Tệp PDF được đính kèm email',
+    'này.',
     '',
-    `Contract:     ${command.contractId}`,
-    `Document:     ${command.documentId}`,
-    `Template:     ${command.templateCode}`,
-    `Version:      ${command.templateVersion}`,
-    'Generated at:',
-    `${vietnamTime(generated)} Vietnam time (${generated.toISOString()} UTC)`,
+    `Hợp đồng:     ${command.contractId}`,
+    `Văn bản:      ${command.documentId}`,
+    `Mẫu:          ${command.templateCode}`,
+    `Phiên bản:    ${command.templateVersion}`,
+    'Thời điểm tạo:',
+    `${vietnamInstant(generated)}`,
     '',
-    'Attached PDF:',
-    `File:         ${command.fileId}`,
-    `Name:         ${attachmentName(command.contractId)}`,
-    `Size:         ${file.content.length} bytes`,
-    'SHA-256 of the PDF (documentFileHash):',
+    'Tệp PDF đính kèm:',
+    `Mã tệp:       ${command.fileId}`,
+    `Tên tệp:      ${attachmentName(command.contractId)}`,
+    `Dung lượng:   ${file.content.length} byte`,
+    'SHA-256 của tệp PDF (documentFileHash):',
     command.documentFileHash,
     '',
-    'SHA-256 of the signed contract terms it was rendered from',
+    'SHA-256 của điều khoản hợp đồng đã ký dùng để tạo tệp',
     '(sourceContentHash):',
     command.sourceContentHash,
     '',
-    'The SHA-256 of the attached file was checked against documentFileHash',
-    'before this email was sent. To check it yourself, compute the SHA-256 of',
-    'the attachment: it must equal the value above. The two hashes answer',
-    'different questions: documentFileHash identifies this PDF file,',
-    'sourceContentHash the signed contract content it presents.',
+    'SHA-256 của tệp đính kèm đã được đối chiếu với documentFileHash trước',
+    'khi gửi email này. Để tự kiểm tra, hãy tính SHA-256 của tệp đính kèm:',
+    'kết quả phải bằng giá trị trên. Hai mã này trả lời hai câu hỏi khác',
+    'nhau: documentFileHash xác định tệp PDF này, sourceContentHash xác định',
+    'nội dung hợp đồng đã ký mà tệp trình bày.',
     '',
   ].join('\n');
 }

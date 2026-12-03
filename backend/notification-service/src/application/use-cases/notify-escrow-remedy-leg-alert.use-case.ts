@@ -2,7 +2,7 @@ import type { EscrowRemedyLegAlertRequestedCommand } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import { OperatorEmailNotConfiguredError } from '../notification-errors';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { vnd } from '../vnd';
 
 /*
@@ -17,7 +17,7 @@ import { vnd } from '../vnd';
  */
 
 const SUBJECT =
-  '[AgriContract] A remedy payment was refused by the bank, no retry left';
+  '[AgriContract] Ngân hàng từ chối một khoản chuyển theo quyết định, hết lượt gửi lại';
 
 export class NotifyEscrowRemedyLegAlertUseCase {
   /**
@@ -50,38 +50,37 @@ export class NotifyEscrowRemedyLegAlertUseCase {
 }
 
 /**
- * The email text of `escrow-remedy-leg-failed/v1`. Changing it is a new
+ * The email text of `escrow-remedy-leg-failed/v2`. Changing it is a new
  * version of the template: rows already written name the text they sent.
- * Every line stays within 76 characters, so the email goes out as 7bit and
- * the ids read unbroken.
+ * Every line stays within 76 characters, and the ids read unbroken.
  */
 export function escrowRemedyLegAlertBody(
   command: EscrowRemedyLegAlertRequestedCommand,
 ): string {
   const since = new Date(command.since);
   return [
-    'The bank refused a money transfer of a finalized remedy decision, and',
-    'escrow-service has no resend left for it. The contract stays ACTIVE:',
-    'it cannot settle or terminate until this transfer completes.',
+    'Ngân hàng đã từ chối một khoản chuyển tiền của quyết định đã chốt, và',
+    'escrow-service đã hết lượt gửi lại. Hợp đồng vẫn ở trạng thái ACTIVE:',
+    'hợp đồng không thể tất toán hay chấm dứt cho đến khi khoản này xong.',
     '',
-    `Contract:     ${command.contractId}`,
-    `Decision:     ${command.remedyDecisionId}`,
-    `Remedy leg:   ${command.remedyLegId}`,
-    `Payee:        ${command.party}`,
-    `Amount:       ${vnd(command.amount)}`,
-    `Bank command: ${command.bankCommandEventId}`,
-    'Failed since:',
-    `${vietnamTime(since)} Vietnam time (${since.toISOString()} UTC)`,
+    `Hợp đồng:     ${command.contractId}`,
+    `Quyết định:   ${command.remedyDecisionId}`,
+    `Khoản chuyển: ${command.remedyLegId}`,
+    `Bên nhận:     ${command.party}`,
+    `Số tiền:      ${vnd(command.amount)}`,
+    `Lệnh ngân hàng: ${command.bankCommandEventId}`,
+    'Thất bại từ:',
+    `${vietnamInstant(since)}`,
     '',
-    'Search the bank-service log for the bank command id to see why the bank',
-    'refused it (kill switch on, bank error).',
+    'Tìm mã lệnh ngân hàng trong log của bank-service để biết vì sao ngân',
+    'hàng từ chối (bật kill switch, lỗi ngân hàng).',
     '',
-    'Once the cause is fixed, press resend for this contract:',
+    'Khi đã khắc phục nguyên nhân, bấm gửi lại cho hợp đồng này:',
     'POST /api/v1/contracts/{contractId}/remedy/retry-legs',
-    'escrow-service then resends every failed transfer of the contract with',
-    'its original bank command id, so the bank never books one twice.',
-    'Transfers already completed are not sent again. The amount and the payee',
-    'cannot be changed here: a different payment needs a new decision.',
+    'escrow-service sẽ gửi lại mọi khoản chuyển thất bại của hợp đồng với mã',
+    'lệnh ngân hàng ban đầu, nên ngân hàng không bao giờ ghi một khoản hai',
+    'lần. Các khoản đã xong không bị gửi lại. Không thể đổi số tiền hay bên',
+    'nhận ở đây: một khoản thanh toán khác cần một quyết định mới.',
     '',
   ].join('\n');
 }

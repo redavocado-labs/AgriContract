@@ -24,6 +24,7 @@ import { parseUserKycResultRequested } from '../../infrastructure/messaging/noti
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyUserKycResultUseCase } from './notify-user-kyc-result.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -124,7 +125,7 @@ describe('KYC-result email on real MySQL and MailHog', () => {
         recipient_user_id: KYC_USER_ID,
         event_type: 'notification.user_kyc_result_requested',
         notification_type: 'USER_KYC_RESULT',
-        template_version: 'user-kyc-result/v1',
+        template_version: 'user-kyc-result/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -133,19 +134,17 @@ describe('KYC-result email on real MySQL and MailHog', () => {
     const mails = await mailsContaining('owner-e1@kyc.int.test');
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] Your organisation was not verified',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Tổ chức của bạn chưa được xác minh',
     );
-    // An ASCII name and reason: every line within 76 characters, sent as 7bit.
+    // Vietnamese text (D146): quoted-printable, never base64.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    expect(mails[0].Content.Body).toContain(
+    expect(mailText(mails[0])).toContain(
       '  The business licence is not legible.',
     );
-    expect(mails[0].Content.Body).toContain(
-      '2026-11-11 09:30:00 Vietnam time (2026-11-11T02:30:00.123Z UTC)',
-    );
+    expect(mailText(mails[0])).toContain('11/11/2026 09:30:00 (giờ Việt Nam)');
   });
 
   it('delivers a verification, whose command carries no reason', async () => {
@@ -156,13 +155,11 @@ describe('KYC-result email on real MySQL and MailHog', () => {
     const mails = await mailsContaining('owner-e2@kyc.int.test');
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] Your organisation is verified',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Tổ chức của bạn đã được xác minh',
     );
-    expect(mails[0].Content.Body).toContain(
-      'This organisation has been verified:',
-    );
-    expect(mails[0].Content.Body).not.toContain('Reason');
+    expect(mailText(mails[0])).toContain('Tổ chức sau đã được xác minh:');
+    expect(mailText(mails[0])).not.toContain('Lý do');
   });
 
   it('a redelivery of the same command sends no second copy', async () => {

@@ -6,7 +6,7 @@ import type {
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import { OperatorEmailNotConfiguredError } from '../notification-errors';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { vnd } from '../vnd';
 
 /*
@@ -31,21 +31,22 @@ const KINDS: Record<EscrowLegAlertStage, Kind> = {
 };
 
 const SUBJECTS: Record<EscrowLegAlertStage, string> = {
-  STUCK: '[AgriContract] An escrow deposit is waiting on the bank too long',
-  RESOLVED: '[AgriContract] A stuck escrow deposit has its bank result',
+  STUCK: '[AgriContract] Khoản tiền cọc ký quỹ chờ ngân hàng quá lâu',
+  RESOLVED:
+    '[AgriContract] Khoản tiền cọc ký quỹ bị treo đã có kết quả ngân hàng',
   RETURN_EXHAUSTED:
-    '[AgriContract] An escrow deposit return failed with no retry left',
+    '[AgriContract] Hoàn tiền cọc ký quỹ thất bại, hết lượt gửi lại',
 };
 
 const STATUSES: Record<EscrowLegStatus, string> = {
-  REQUESTED: 'lock sent to the bank, no result yet',
-  LOCKED: 'locked by the bank',
-  FAILED: 'lock failed',
-  CANCEL_PENDING: 'cancel sent to the bank, no result yet',
-  CANCELLED: 'cancelled',
-  RETURN_REQUESTED: 'return sent to the bank, no result yet',
-  RETURN_FAILED: 'return failed',
-  RETURNED: 'returned to its owner',
+  REQUESTED: 'đã gửi lệnh phong tỏa, chưa có kết quả',
+  LOCKED: 'ngân hàng đã phong tỏa',
+  FAILED: 'phong tỏa không thành',
+  CANCEL_PENDING: 'đã gửi lệnh huỷ, chưa có kết quả',
+  CANCELLED: 'đã huỷ',
+  RETURN_REQUESTED: 'đã gửi lệnh hoàn, chưa có kết quả',
+  RETURN_FAILED: 'hoàn không thành',
+  RETURNED: 'đã hoàn cho chủ sở hữu',
 };
 
 export class NotifyEscrowLegAlertUseCase {
@@ -79,36 +80,35 @@ export class NotifyEscrowLegAlertUseCase {
 }
 
 const GREP = [
-  'Search the bank-service log for the bank command id:',
-  '- a bank_command_replay_mismatch line: the bank got another command',
-  '  with this id and different content, and will not answer this one;',
-  '- a ledger line for it: the bank applied it, and its result was lost',
-  '  on the way back to escrow-service;',
-  '- nothing: the command never reached the bank; check the escrow-service',
-  '  outbox and the dead-letter queues.',
+  'Tìm mã lệnh ngân hàng trong log của bank-service:',
+  '- có dòng bank_command_replay_mismatch: ngân hàng đã nhận một lệnh khác',
+  '  cùng mã nhưng khác nội dung, và sẽ không trả lời lệnh này;',
+  '- có dòng sổ cái cho lệnh: ngân hàng đã thực hiện, nhưng kết quả bị mất',
+  '  trên đường về escrow-service;',
+  '- không có gì: lệnh chưa tới ngân hàng; kiểm tra outbox của',
+  '  escrow-service và các hàng đợi dead-letter.',
 ];
 
 /**
- * The email text of the three templates: `escrow-leg-stuck/v1`,
- * `escrow-leg-resolved/v1` and `escrow-leg-return-exhausted/v1`. Changing one
+ * The email text of the three templates: `escrow-leg-stuck/v2`,
+ * `escrow-leg-resolved/v2` and `escrow-leg-return-exhausted/v2`. Changing one
  * is a new version of that template: rows already written name the text they
- * sent. Every line stays within 76 characters, so the email goes out as 7bit
- * and the ids read unbroken.
+ * sent. Every line stays within 76 characters, and the ids read unbroken.
  */
 export function escrowLegAlertBody(
   command: EscrowLegAlertRequestedCommand,
 ): string {
   const details = [
-    `Contract:     ${command.contractId}`,
-    `Leg:          ${command.legId}`,
-    `Leg kind:     ${command.legKind}`,
-    `Party:        ${command.party}`,
-    `Status:       ${command.legStatus} (${STATUSES[command.legStatus]})`,
-    `Amount:       ${vnd(command.amount)}`,
-    `Bank command: ${command.bankCommandEventId}`,
+    `Hợp đồng:     ${command.contractId}`,
+    `Khoản (leg):  ${command.legId}`,
+    `Loại khoản:   ${command.legKind}`,
+    `Bên:          ${command.party}`,
+    `Trạng thái:   ${command.legStatus} (${STATUSES[command.legStatus]})`,
+    `Số tiền:      ${vnd(command.amount)}`,
+    `Lệnh ngân hàng: ${command.bankCommandEventId}`,
     command.stage === 'RETURN_EXHAUSTED'
-      ? 'Last failed return:'
-      : 'Waiting since:',
+      ? 'Lần hoàn thất bại gần nhất:'
+      : 'Chờ từ:',
     instant(command.since),
   ];
   let lines: string[];
@@ -116,10 +116,10 @@ export function escrowLegAlertBody(
   switch (command.stage) {
     case 'STUCK':
       lines = [
-        'An escrow deposit leg has waited on the bank longer than expected.',
-        'escrow-service sent the bank a command for it and has no result yet.',
-        'The leg stays as it is until the result arrives; you will get one',
-        'more email when it does.',
+        'Một khoản tiền cọc ký quỹ đã chờ ngân hàng lâu hơn dự kiến.',
+        'escrow-service đã gửi lệnh tới ngân hàng và chưa có kết quả. Khoản',
+        'này giữ nguyên cho đến khi có kết quả; bạn sẽ nhận thêm một email khi',
+        'có kết quả.',
         '',
         ...details,
         '',
@@ -128,22 +128,22 @@ export function escrowLegAlertBody(
       break;
     case 'RESOLVED':
       lines = [
-        'An escrow deposit leg that was reported stuck has now received its',
-        'bank result. Nothing more is needed from you for this leg.',
+        'Khoản tiền cọc ký quỹ đã báo bị treo nay đã có kết quả từ ngân hàng.',
+        'Bạn không cần làm gì thêm với khoản này.',
         '',
         ...details,
       ];
       break;
     case 'RETURN_EXHAUSTED':
       lines = [
-        'Returning an escrow deposit to its owner failed, and no resend is',
-        'left: escrow-service will not try this return again on its own.',
-        'The deposit has not been returned.',
+        'Hoàn tiền cọc ký quỹ cho chủ sở hữu thất bại và đã hết lượt gửi lại:',
+        'escrow-service sẽ không tự thử lại lần hoàn này. Tiền cọc chưa được',
+        'hoàn.',
         '',
         ...details,
         '',
-        'Search the bank-service log for the bank command id to see why the',
-        'return failed.',
+        'Tìm mã lệnh ngân hàng trong log của bank-service để biết vì sao hoàn',
+        'không thành.',
       ];
       break;
   }
@@ -154,5 +154,5 @@ export function escrowLegAlertBody(
 
 function instant(value: string): string {
   const date = new Date(value);
-  return `${vietnamTime(date)} Vietnam time (${date.toISOString()} UTC)`;
+  return `${vietnamInstant(date)}`;
 }

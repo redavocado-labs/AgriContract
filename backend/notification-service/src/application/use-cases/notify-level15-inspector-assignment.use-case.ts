@@ -4,7 +4,7 @@ import type {
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /*
  * `notification.level1_5_inspector_assignment_requested` -> the assigned
@@ -26,8 +26,8 @@ const KINDS: Record<Level15InspectorStage, Kind> = {
 };
 
 const SUBJECTS: Record<Level15InspectorStage, string> = {
-  ASSIGNED: '[AgriContract] You have been assigned a Level 1.5 inspection',
-  CANCELLED: '[AgriContract] Your Level 1.5 inspection was cancelled',
+  ASSIGNED: '[AgriContract] Bạn được giao một vụ giám định Level 1.5',
+  CANCELLED: '[AgriContract] Vụ giám định Level 1.5 của bạn đã bị huỷ',
 };
 
 export class NotifyLevel15InspectorAssignmentUseCase {
@@ -53,44 +53,43 @@ export class NotifyLevel15InspectorAssignmentUseCase {
 }
 
 /**
- * The email text of `level1-5-inspector-assigned/v1` and
- * `level1-5-inspector-cancelled/v1`. Changing one is a new version of that
+ * The email text of `level1-5-inspector-assigned/v2` and
+ * `level1-5-inspector-cancelled/v2`. Changing one is a new version of that
  * template: rows already written name the text they sent. Every line stays
- * within 76 characters, so the email goes out as 7bit and the instants read
- * unbroken.
+ * within 76 characters, and the instants read unbroken.
  */
 export function level15InspectorAssignmentBody(
   command: Level15InspectorAssignmentRequestedCommand,
 ): string {
   const details = [
-    `Contract:   ${command.contractId}`,
-    `Milestone:  ${command.milestoneId}`,
-    `Commission: ${command.commissionId}`,
+    `Hợp đồng:   ${command.contractId}`,
+    `Đợt:        ${command.milestoneId}`,
+    `Vụ giám định: ${command.commissionId}`,
   ];
   let lines: string[];
 
   switch (command.stage) {
     case 'ASSIGNED':
       lines = [
-        'You have been assigned a Level 1.5 inspection of a disputed milestone.',
+        'Bạn được giao giám định Level 1.5 cho một đợt giao đang tranh chấp.',
         '',
         ...details,
         '',
-        'Report due:',
+        'Hạn nộp báo cáo:',
         instant(command.reportDueAt),
         '',
-        'The case may still be cancelled until:',
+        'Vụ việc vẫn có thể bị huỷ cho đến:',
         instant(command.freeCancelUntil),
-        'Do not start the inspection before then. If the parties end the',
-        'dispute first, the case is cancelled and you will be told by email.',
+        'Đừng bắt đầu giám định trước thời điểm đó. Nếu hai bên kết thúc tranh',
+        'chấp trước, vụ việc bị huỷ và bạn sẽ được báo qua email.',
       ];
       break;
     case 'CANCELLED':
       lines = [
-        'The Level 1.5 inspection you were assigned has been cancelled: the',
-        'parties ended the milestone dispute.',
+        'Vụ giám định Level 1.5 bạn được giao đã bị huỷ: hai bên đã kết thúc',
+        'tranh chấp của đợt giao.',
         '',
-        'The case is closed. No visit and no report are needed.',
+        'Vụ việc đã đóng. Không cần đến hiện trường và không cần báo cáo.',
         '',
         ...details,
       ];
@@ -103,5 +102,5 @@ export function level15InspectorAssignmentBody(
 
 function instant(value: string): string {
   const date = new Date(value);
-  return `${vietnamTime(date)} Vietnam time (${date.toISOString()} UTC)`;
+  return `${vietnamInstant(date)}`;
 }

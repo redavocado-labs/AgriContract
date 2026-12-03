@@ -62,8 +62,8 @@ export type OtpEmailResult = 'SENT' | 'ALREADY_SENT';
  * Since V2 (#115) the address is in recipient_email (and still in user_id, as
  * in every Phase 1 row and in Java), the caller's platform id is in
  * recipient_user_id, and template_version records which template rendered
- * the mail (otp-email/v1, otp-activation-cancel/v1, otp-concede-dispute/v1,
- * otp-settle-dispute/v1 or otp-verify-email/v1).
+ * the mail (otp-email/v2, otp-activation-cancel/v2, otp-concede-dispute/v2,
+ * otp-settle-dispute/v2 or otp-verify-email/v2).
  * - no row, or the earlier call FAILED: send now (the caller asked again, so
  *   this is not a late background send);
  * - SENT: return ALREADY_SENT without sending;
