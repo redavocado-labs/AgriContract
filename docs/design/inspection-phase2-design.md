@@ -154,7 +154,11 @@ Thêm config riêng `inspectionAuthMaxAgeSeconds` (`application.yml`, cùng nhó
 
 - Report của assignment chuyển `CONFIRMED` → set `ended_at = confirmed_at` trong cùng transaction với việc confirm report.
 - Quá `reportDueBusinessDays` mà chưa có report → hệ thống set `ended_at` và random lại trong tập eligible **trừ** các inspector đã từng được giao cho milestone đó. Không có thao tác reassign bằng tay. Deadline `report_due_at` tính 1 lần lúc tạo assignment và luôn có giá trị (`NOT NULL`, §5).
-- Inspector mất eligibility (KYC bị thu hồi, giấy phép hết hạn) giữa chừng → submit bị chặn ở eligibility gate §2.2; assignment kết thúc theo nhánh quá hạn ở trên, không cần trigger riêng.
+- ~~Inspector mất eligibility (KYC bị thu hồi, giấy phép hết hạn) giữa chừng → submit bị chặn ở eligibility gate §2.2; assignment kết thúc theo nhánh quá hạn ở trên, không cần trigger riêng.~~ **Thay 03/12/2026 (D141)** — chờ tới hạn nộp làm tiền của đợt bị khoá vô ích mấy ngày làm việc:
+  - **Chọn người:** chỉ chọn INSPECTOR có hạn giấy phép (`authorizationExpiresAt`) `NULL` hoặc **sau** `report_due_at` của assignment sắp tạo → không có chuyện giấy phép hết hạn tự nhiên khi đang giám định. Người sắp hết hạn chỉ không nhận việc mới.
+  - **INSPECTOR bị khoá** (event `user.staff_account_changed`, `action = LOCKED`; dedup `eventId`): mọi assignment active của người đó chưa có report → set `ended_at` và chọn lại **ngay** theo đúng luật chọn lại sau quá hạn (trừ người đã từng được giao milestone đó; hết người → dòng chờ D49). Hạn nộp mới tính từ lúc giao mới. Không cho làm nốt: khoá = cắt phiên đăng nhập, và nếu lý do là lộ tài khoản thì kẻ chiếm sẽ nộp kết quả quyết định tiền.
+  - **OPERATOR rút ngắn hạn giấy phép** xuống trước `report_due_at` của một assignment active (vd phát hiện giấy phép giả; event `user.staff_account_changed`, `action = LICENCE_SHORTENED`) → xử lý như bị khoá cho các assignment đó.
+  - Report đã nộp trước lúc khoá / rút ngắn vẫn có giá trị (việc làm lúc còn quyền vẫn ràng buộc). Mở khoá không trả lại assignment.
 - `ended_at` là cột duy nhất được UPDATE và chỉ đi từ NULL sang có giá trị; mọi lần đổi người là row mới, lịch sử giữ nguyên.
 
 **Hết inspector để giao (bổ sung 13/11/2026, D49):** trước đây code chỉ ghi log rồi bỏ qua, yêu cầu mất hẳn (event đã đánh dấu xử lý, assignment cũ đã kết thúc) và milestone kẹt vĩnh viễn. Chốt:
