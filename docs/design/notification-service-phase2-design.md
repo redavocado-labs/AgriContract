@@ -78,6 +78,25 @@ Mọi notification không cần caller biết kết quả gửi ngay lập tức
 - Notification không lưu/ghi log plaintext OTP; body được render trong memory. Log chỉ giữ `requestId`, template, recipient, status và hash/reference an toàn.
 - Contract-service vẫn sở hữu OTP hash, attempt count, expiry và verify logic.
 
+### 2.3 Cổng SMS — OTP số điện thoại và thông báo khôi phục (mới 03/12/2026, D141)
+
+`POST /internal/v1/notifications/otp-sms` (`sendOtpSms`) — cùng luật như OTP email §2.2 (service-to-service, idempotent theo `requestId`, `200` chỉ khi provider đã nhận, 5xx khi provider lỗi, không log plaintext OTP), caller là user-service:
+
+```json
+{ "requestId": "otpId", "recipientUserId": "uuid", "recipientPhone": "84912345678", "otpCode": "123456", "expiresAt": "...", "purpose": "VERIFY_PHONE" }
+```
+
+`purpose`: `VERIFY_PHONE` (xác minh khi hoàn thiện hồ sơ) | `RECOVER_ACCOUNT` (mất email, lấy lại qua số điện thoại) — user-service §14. Số điện thoại dạng quốc tế không dấu `+`.
+
+Gửi qua **cổng SMS** (port trong application, adapter ở infrastructure) — 2 adapter chọn bằng config:
+
+| Adapter | Khi nào | Cách gửi |
+|---|---|---|
+| `mailhog` (mặc định) | dev, CI, tập dượt, `demo/reset.sh` | mail tới `<số điện thoại>@sms.local` qua SMTP MailHog, tiêu đề `SMS` — demo mở MailHog thấy cả mail lẫn SMS |
+| `mocean` | bật bằng config ngày demo | `POST https://rest.moceanapi.com/rest/2/sms`, header `Authorization: Bearer <token>`, body **form-urlencoded** (`mocean-to`, `mocean-text`, `mocean-from`, `mocean-resp-format=json`; multipart bị báo thiếu tham số); thành công = `status: 0` + `msgid`. Chỉ số trong `notification.sms.realNumbers` đi qua Mocean, số khác vẫn vào MailHog — seed có nhiều số giả, bật Mocean không lọc là đốt hết credit dùng thử |
+
+Mocean dùng tên gửi đã đăng ký của họ nên **nội dung bị thay bằng mẫu cố định của họ, chỉ giữ mã** (thử 03/12: "MOSMS - Your verification code is 126750"); ở VN tin brandname phải khớp mẫu đã duyệt với nhà mạng. Vì vậy SMS chỉ dùng cho OTP; thông báo khôi phục đi email (và SMS chỉ khi adapter là MailHog). Production: SMS brandname riêng (`AgriContract`) hoặc Zalo ZNS với mẫu đã duyệt. Đã loại: Twilio dùng thử (VN chặn tên gửi chưa đăng ký từ 08/2025), Telegram (bị yêu cầu chặn ở VN năm 2025), WhatsApp (người dùng VN ít dùng).
+
 ## 3. Domain Model
 
 ### 3.1 `NotificationLog`
@@ -121,7 +140,7 @@ Template được version trong code/resources để review cùng source; DB ch�
 | `notification.user_kyc_result_requested` / user-service | User tương ứng | Kết quả KYC, reason nếu reject |
 | `notification.user_lock_changed_requested` / user-service | User bị tác động | LOCKED/UNLOCKED, thời hạn/lý do |
 | `notification.contract_anchor_requested` / contract-service | Buyer + Seller | Snapshot `ContractTerms` + `signedContentHash` + contractId |
-| `notification.contract_document_ready_requested` / contract-service | Buyer + Seller | `documentId`, contractId, trusted `fileId`, `sourceContentHash`, `documentFileHash`, template code/version; chỉ gửi khi document READY |
+| `notification.contract_document_ready_requested` / contract-service | Buyer + Seller | `documentId`, contractId, trusted `fileId`, `sourceContentHash`, `documentFileHash`, template code/version; chỉ gửi khi document READY; **chân mail ghi dấu vân tay chứng thư ký PDF của sàn** (`signingCertificateFingerprint`, D141) để người nhận so với chữ ký trong file |
 | `notification.contract_terminated_requested` / contract-service (**SỬA 19/07/2026 — thay `contract_cancelled_requested`**) | Buyer + Seller | Canonical lifecycle fields (`contractId`, `terminationType`, `requestedBy`, nullable attribution/reason/decision/case fields, affected milestones and replacement pointers) plus `remedyLegs` and `payload.recipients`. Template PHẢI phân biệt: mutual/replacement/FM/technical (không ai vi phạm — giọng trung tính) vs breach (nêu bên vi phạm theo attribution). KHÔNG dùng chữ "huỷ do X" khi X chỉ là requestedBy. **`WITHDRAW_OFFER` (D43, 10/11/2026):** chỉ gửi **bên kia** (bên rút không nhận), `remedyLegs` rỗng; nội dung: ai rút, không ai bị phạt, lượng hàng đã giữ trả về listing, hợp đồng không ký được nữa |
 | `notification.mutual_termination_proposed_requested` / contract-service (**mới 29/11/2026, D105**) | Bên kia (không phải bên đề nghị) | Một bên đề nghị chấm dứt theo thoả thuận (milestone-escrow §6.5): `contractId`, `proposedBy`, `proposedAt`, `expiresAt` (3 ngày làm việc), `proposalNumber` (lượt thứ mấy trong 3 lượt của bên đề nghị), `payload.recipients`. Nội dung: ai đề nghị, hạn xác nhận, xác nhận thì cọc về chủ + tiền đợt chưa giao hoàn buyer, không ai bị phạt; không xác nhận trong hạn = từ chối. 1 lần mỗi đề nghị mới. Mẫu `contract_terminated_requested` cho `MUTUAL_TERMINATION`/`TERMINATION_FOR_BREACH` cũng cần có (hiện chỉ có `WITHDRAW_OFFER`) |
 | `notification.breach_notice_requested` / contract-service (**mới 19/07/2026**) | Bên bị cáo buộc + bên cáo buộc | `breachCaseId`, `breachReasonCode`, severity, evidence refs — thông báo `BreachCase` mở (milestone-escrow §6.4); là notice chính thức có timestamp, đầu chuỗi bằng chứng wrongful-termination |
@@ -141,6 +160,9 @@ Template được version trong code/resources để review cùng source; DB ch�
 | `notification.escrow_leg_alert_requested` / escrow-service (**mới 21/11/2026, D68**) | Operator only (`notification.operatorEmail`; command không mang recipients) | Leg cọc chờ bank quá ngưỡng hoặc trả cọc hết lượt gửi lại (milestone-escrow §3.1b): `contractId`, `legId`, `legKind`, `party`, `legStatus`, `amount`, `bankCommandEventId` (mã để grep log bank), `since`, `stage` (`STUCK`/`RESOLVED`/`RETURN_EXHAUSTED`); mỗi `stage` 1 template |
 | `notification.escrow_remedy_leg_alert_requested` / escrow-service (**mới 24/11/2026, D93**) | Operator only (`notification.operatorEmail`) | Lệnh tiền của `remedy.finalized` bị bank từ chối, hết lượt gửi lại (milestone-escrow §6.8): `contractId`, `remedyDecisionId`, `remedyLegId`, `party` (bên nhận), `amount`, `bankCommandEventId`, `since`; 1 lần mỗi leg; Operator sửa nguyên nhân rồi bấm gửi lại lệnh trả tiền |
 | `notification.escrow_remedy_rejected_requested` / escrow-service (**mới 24/11/2026, D93**) | Operator only (`notification.operatorEmail`) | Escrow từ chối cả quyết định tiền vì tổng lệnh vượt số đang khoá (lỗi tính toán/dữ liệu, milestone-escrow §6.8): `contractId`, `remedyDecisionId`, `reason`, `rejectedAt`; 1 lần mỗi quyết định, không có nút sửa trên platform |
+| `notification.staff_account_changed_requested` / user-service (**mới 03/12/2026, D141**) | Mọi ADMIN **trừ** người thao tác (`recipients` do user-service lập) | `action` `CREATED \| LOCKED \| UNLOCKED`, tài khoản bị tác động, role, lý do, người thao tác, thời điểm — để ADMIN khác thấy ngay việc tạo / khoá nhân viên (user-service §13) |
+| `notification.inspector_licence_reminder_requested` / user-service (**mới 03/12/2026, D141**) | INSPECTOR + OPERATOR | `stage` `DAYS_7 \| DAYS_2`, hạn giấy phép — báo trước để không hết người giám định |
+| `notification.account_recovery_notice_requested` / user-service (**mới 03/12/2026, D141**) | Email cũ của tài khoản + thành viên khác của tổ chức | `stage` `REQUESTED \| STOPPED \| COMPLETED \| RECOVERED_BY_PHONE`; `REQUESTED` có link "Không phải tôi" và hạn 2 ngày làm việc (user-service §14) |
 | `notification.reconciliation_mismatch_requested` / bank-service (**mới 18/07/2026**) | Admin only | Ledger lệch số với audit record đã anchor (bank §5b.1) — vị trí lệch (contractId/milestoneId, chênh lệch); không fan-out buyer/seller, không auto-fix |
 
 Các domain event (`contract.signed`, `milestone.settled`...) vẫn giữ payload nghiệp vụ canonical ở owner design. Owner/audit consumer publish notification command tương ứng; notification-service không subscribe trực tiếp domain event nếu payload đó không đủ template/recipient. `contract.delivered` là dead event Phase 1 và phải xoá listener/template.
@@ -216,6 +238,9 @@ match được. Retake (row `FAILED` hoặc `PENDING` quá hạn) xoá cột, n�
 |---|---:|---|
 | `notification.retry.maxAttempts` | 3 | Async events |
 | `notification.retry.initialDelaySeconds` | 5 | Exponential backoff |
+| `notification.sms.adapter` | `mailhog` | `mailhog` \| `mocean` (§2.3) |
+| `notification.sms.realNumbers` | rỗng | Danh sách số đi qua Mocean khi adapter = `mocean`; số khác vẫn vào MailHog |
+| `MOCEAN_API_TOKEN` | secret | Chỉ từ env; không commit, không trong image |
 | `notification.operatorEmail` (`OPERATOR_EMAIL`) | deployment value | Chỉ cho command không mang `recipients`: hết inspector Level 1.5 (D49), leg escrow kẹt/trả cọc hết lượt (D68), lệnh tiền remedy bị từ chối (D93). Không set thì các command này vào DLQ, không đoán địa chỉ |
 
 **Địa chỉ người nhận ở đâu (sửa 26/11/2026):** mọi command khác mang `payload.recipients` bắt buộc (`notification-commands.yaml`), nên notification-service không giữ danh bạ Admin, Arbitrator, Software Buyer hay External Verifier. Service phát command giữ danh sách đó và đưa vào `recipients`: audit-service cho `audit_digest`/`audit_failure`/`milestone_anchor`, bank-service cho `security_lock_changed`/`verifier_key_anchor`/`reconciliation_mismatch`, contract-service cho mail Operator/Arbitrator của hợp đồng. Bản trước liệt kê `notification.softwareBuyerContacts`, `adminEmail`, `arbitratorEmail`, `externalVerifierContacts` ở đây, mâu thuẫn với contract nên đã bỏ. Notification-service chỉ kiểm `recipients[].role` có hợp với từng command không (mail integrity/security chỉ tới staff, §4 + #278), sai thì vào DLQ.
