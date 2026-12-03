@@ -28,7 +28,7 @@ import { ToastProvider } from "@/shared/ui/toast"
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")
-  vi.stubEnv("VITE_MOCK_API", "")
+  vi.stubEnv("VITE_MOCK_API", "planned")
 })
 
 vi.mock("@/shared/auth/keycloak", () => ({
@@ -41,7 +41,7 @@ const server = setupServer(...notificationHandlers)
 
 beforeAll(() => {
   vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")
-  vi.stubEnv("VITE_MOCK_API", "")
+  vi.stubEnv("VITE_MOCK_API", "planned")
   server.listen({ onUnhandledRequest: "error" })
 })
 
@@ -51,6 +51,7 @@ afterAll(() => {
 })
 
 beforeEach(() => {
+  vi.stubEnv("VITE_MOCK_API", "planned")
   resetNotificationMocks()
 })
 
@@ -117,6 +118,15 @@ describe("In-app Notifications & Email Preferences (MSW planned handlers)", () =
     ).toBeTruthy()
     expect(
       screen.getByText(/Mã OTP xác thực và các thông báo pháp lý bắt buộc/i)
+    ).toBeTruthy()
+  })
+
+  it("gates inbox queries and shows unavailable banner when planned mock is off", () => {
+    vi.stubEnv("VITE_MOCK_API", "")
+    renderWithProviders(<NotificationListPanel />)
+
+    expect(
+      screen.getByText(/Hộp thông báo trong ứng dụng chưa được máy chủ hỗ trợ/i)
     ).toBeTruthy()
   })
 })

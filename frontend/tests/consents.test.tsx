@@ -29,7 +29,7 @@ import { ToastProvider } from "@/shared/ui/toast"
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")
-  vi.stubEnv("VITE_MOCK_API", "")
+  vi.stubEnv("VITE_MOCK_API", "planned")
 })
 
 vi.mock("@/shared/auth/keycloak", () => ({
@@ -42,7 +42,7 @@ const server = setupServer(...consentHandlers)
 
 beforeAll(() => {
   vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")
-  vi.stubEnv("VITE_MOCK_API", "")
+  vi.stubEnv("VITE_MOCK_API", "planned")
   server.listen({ onUnhandledRequest: "error" })
 })
 
@@ -52,6 +52,7 @@ afterAll(() => {
 })
 
 beforeEach(() => {
+  vi.stubEnv("VITE_MOCK_API", "planned")
   resetConsentMocks()
 })
 
@@ -161,6 +162,15 @@ describe("Consent Ledger (D136)", () => {
       "Tự động giới thiệu tin bán tới bên mua phù hợp"
     )
     expect(historyItems.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("gates consent queries and shows unavailable banner when planned mock is off", () => {
+    vi.stubEnv("VITE_MOCK_API", "")
+    renderWithProviders(<ConsentSettingsPanel />, { roles: ["BUYER"] })
+
+    expect(
+      screen.getByText(/Sổ quản lý đồng ý điện tử chưa được máy chủ hỗ trợ/i)
+    ).toBeTruthy()
   })
 })
 

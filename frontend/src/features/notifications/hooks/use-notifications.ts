@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { isNotificationInboxEnabled } from "../api/capabilities"
 import {
   getMyNotificationPreferences,
   listMyNotifications,
@@ -22,18 +23,20 @@ export function useMyNotifications(params?: {
   size?: number
 }) {
   const authenticated = useAuthStore((state) => state.authenticated)
+  const inboxEnabled = isNotificationInboxEnabled()
   const page = params?.page ?? 0
   const size = params?.size ?? 20
   return useQuery({
     queryKey: notificationKeys.list(params?.unread, page, size),
     queryFn: ({ signal }) =>
       listMyNotifications({ unread: params?.unread, page, size }, signal),
-    enabled: authenticated,
+    enabled: authenticated && inboxEnabled,
   })
 }
 
 export function useUnreadNotificationCount() {
   const authenticated = useAuthStore((state) => state.authenticated)
+  const inboxEnabled = isNotificationInboxEnabled()
   return useQuery({
     queryKey: notificationKeys.unreadCount,
     queryFn: async ({ signal }) => {
@@ -43,7 +46,7 @@ export function useUnreadNotificationCount() {
       )
       return page.unreadCount
     },
-    enabled: authenticated,
+    enabled: authenticated && inboxEnabled,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
