@@ -1,10 +1,8 @@
 import type { ReactNode } from "react"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
 import { useAuthStore } from "@/shared/auth/auth-store"
-import { logout } from "@/shared/auth/keycloak"
-import { AppShell, buildAppNavItems } from "@/shared/layout"
+import { AppLogoutButton, AppShell, buildAppNavItems } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
-import { Button } from "@/shared/ui/button"
 import { useOrganizationProfile } from "../hooks/use-organization-profile"
 import { useOrganizationPermissions } from "../hooks/use-organization-permissions"
 import { ProfileError, ProfileLoading } from "./profile-state"
@@ -28,20 +26,7 @@ export function RequireOrganizationProfile() {
     return (
       <AppShell
         items={buildAppNavItems(roles, pathname)}
-        accountSlot={
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Đăng xuất"
-            className="gap-2 px-3 lg:w-full"
-            onClick={() => void logout()}
-          >
-            <span className="ms text-lg" aria-hidden="true">
-              logout
-            </span>
-            <span className="hidden sm:inline">Đăng xuất</span>
-          </Button>
-        }
+        accountSlot={<AppLogoutButton />}
       >
         <ProfileError
           error={profile.error}

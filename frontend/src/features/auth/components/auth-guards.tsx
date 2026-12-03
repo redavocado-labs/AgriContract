@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Outlet, useLocation } from "react-router-dom"
 import { useAuthStore, type AppRole } from "@/shared/auth/auth-store"
-import { login, logout } from "@/shared/auth/keycloak"
+import { login } from "@/shared/auth/keycloak"
 import { roleHomeHref } from "@/shared/auth/role-home"
-import { AppShell, buildAppNavItems } from "@/shared/layout"
+import { AppLogoutButton, AppShell, buildAppNavItems } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { ErrorState } from "@/shared/ui/error-state"
@@ -72,20 +72,7 @@ export function RequireRole({
       ) : (
         <AppShell
           items={buildAppNavItems(granted, pathname)}
-          accountSlot={
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Đăng xuất"
-              className="gap-2 px-3 lg:w-full"
-              onClick={() => void logout()}
-            >
-              <span className="ms text-lg" aria-hidden="true">
-                logout
-              </span>
-              <span className="hidden sm:inline">Đăng xuất</span>
-            </Button>
-          }
+          accountSlot={<AppLogoutButton />}
         >
           <ErrorState
             kind="forbidden"

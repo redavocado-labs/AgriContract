@@ -6,8 +6,18 @@ import { AppPageShell } from "./layouts/app-page-shell"
 import { PublicHeader } from "./layouts/public-header"
 
 export function NotFoundPage() {
+  const status = useAuthStore((state) => state.status)
   const authenticated = useAuthStore((state) => state.authenticated)
   const roles = useAuthStore((state) => state.roles)
+
+  if (status === "initializing") {
+    return (
+      <p role="status" className="px-6 py-12 text-text-secondary">
+        Đang kiểm tra phiên đăng nhập…
+      </p>
+    )
+  }
+
   const content = (
     <ErrorState
       kind="not_found"
