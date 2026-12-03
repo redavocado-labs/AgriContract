@@ -16,6 +16,8 @@ import {
   NotifyContractTerminatedUseCase,
   NotifyUserKycResultUseCase,
   NotifyPlotEvidenceRequestedUseCase,
+  NotifyOrganizationAuthorityNoticeUseCase,
+  NotifyOrganizationInvitationUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -57,6 +59,10 @@ import {
   kycPayload,
   plotEvidenceEnvelope,
   plotEvidencePayload,
+  orgNoticeEnvelope,
+  orgNoticePayload,
+  orgInvitationEnvelope,
+  orgInvitationPayload,
   lockEnvelope,
   lockPayload,
   waitingEnvelope,
@@ -172,6 +178,14 @@ async function harness(
       sender,
     ),
     plotEvidenceRequested: new NotifyPlotEvidenceRequestedUseCase(sender),
+    organizationAuthorityNotice: new NotifyOrganizationAuthorityNoticeUseCase(
+      sender,
+      'http://localhost:5173',
+    ),
+    organizationInvitation: new NotifyOrganizationInvitationUseCase(
+      sender,
+      'http://localhost:5173',
+    ),
   });
   const consumer = new NotificationEventConsumer(amqp, routes, commands);
   await consumer.onModuleInit();
@@ -546,6 +560,63 @@ describe('no personal data in the logs', () => {
     );
     expect(log).toContain('must be 1 to 1000 characters, got');
     expect(log).not.toContain(BUYER);
+    expect(log).not.toContain(SELLER);
+    expect(log).not.toContain(NAME);
+    expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+  });
+
+  it('an authority notice to a phone number: dead-lettered, and the log quotes neither the number nor the names', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+    const phone = '+84 912 345 678';
+
+    deliver(
+      'notification-svc.notification.organization_authority_notice_requested',
+      JSON.stringify(
+        orgNoticeEnvelope({
+          payload: orgNoticePayload({
+            recipientContact: phone,
+            organizationName: NAME,
+            memberName: NAME,
+            revokeLinkToken: 'tok_secret_value',
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]); // dead-lettered at once, no retry
+    const log = lines.join('\n');
+    expect(log).toContain(
+      'Malformed notification.organization_authority_notice_requested command',
+    );
+    expect(log).toContain('sends no SMS yet (#879)');
+    expect(log).not.toContain(phone);
+    expect(log).not.toContain(NAME);
+    expect(log).not.toContain('tok_secret_value');
+  });
+
+  it('a rejected invitation: the dead-letter log quotes no address and no name', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+
+    deliver(
+      'notification-svc.notification.organization_invitation_requested',
+      JSON.stringify(
+        orgInvitationEnvelope({
+          payload: orgInvitationPayload({
+            recipientEmail: SELLER,
+            organizationName: NAME,
+            permissions: ['SIGN'],
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]);
+    const log = lines.join('\n');
+    expect(log).toContain('permissions[0] must be one of TRADE, ADMINISTER');
     expect(log).not.toContain(SELLER);
     expect(log).not.toContain(NAME);
     expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);

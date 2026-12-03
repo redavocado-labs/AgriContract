@@ -23,6 +23,8 @@ import type {
   RemedyFinalizedRequestedCommand,
   NotificationRecipient,
   PlotEvidenceRequestedCommand,
+  OrganizationAuthorityNoticeRequestedCommand,
+  OrganizationInvitationRequestedCommand,
   UserKycResultRequestedCommand,
   UserLockChangedRequestedCommand,
 } from '../../src/application/commands';
@@ -1686,5 +1688,131 @@ export function level2Command(): Level2CommissionRequestedCommand {
       issueType: 'QUALITY',
       contestedByRole: 'SELLER',
     },
+  };
+}
+
+/*
+ * `notification.organization_authority_notice_requested` (D132), as
+ * user-service is to write it (§10.5): Nam was granted the signing authority
+ * of a cooperative, and the notice goes to its legal representative, who has
+ * no account, with the revoke link token.
+ */
+export const ORG_ID = '5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d';
+export const ORG_NAME = 'Hợp tác xã Cà phê Đắk Lắk';
+export const ORG_MEMBER_NAME = 'Nguyễn Văn Nam';
+export const ORG_REPRESENTATIVE_EMAIL = 'giamdoc@htx-daklak.test';
+export const ORG_REVOKE_TOKEN = 'tok_6b7c8d9e0f1a2b3c';
+export const ORG_WEB_APP_URL = 'https://app.agricontract.test';
+const ORG_NOTICE_EVENT_ID = '6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e';
+
+export function orgNoticeEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: ORG_NOTICE_EVENT_ID,
+    eventType: 'notification.organization_authority_notice_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-03T02:00:00.250Z',
+    producer: 'user-service',
+    aggregateId: ORG_ID,
+    correlationId: '7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f',
+    causationId: null,
+    payload: orgNoticePayload(),
+    ...overrides,
+  };
+}
+
+export function orgNoticePayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    organizationId: ORG_ID,
+    organizationName: ORG_NAME,
+    noticeType: 'AUTHORITY_GRANTED',
+    recipientContact: ORG_REPRESENTATIVE_EMAIL,
+    recipientKind: 'LEGAL_REPRESENTATIVE',
+    memberName: ORG_MEMBER_NAME,
+    permissions: ['SIGN', 'TRADE'],
+    expiresAt: '2027-12-02T17:00:00Z',
+    contractId: null,
+    pendingSigningTasks: null,
+    revokeLinkToken: ORG_REVOKE_TOKEN,
+    ...overrides,
+  };
+}
+
+export const orgNoticeBody = (
+  overrides: Record<string, unknown> = {},
+): Buffer => Buffer.from(JSON.stringify(orgNoticeEnvelope(overrides)));
+
+/** The command the parser is expected to produce from `orgNoticeEnvelope()`. */
+export function orgNoticeCommand(): OrganizationAuthorityNoticeRequestedCommand {
+  return {
+    eventId: ORG_NOTICE_EVENT_ID,
+    organizationId: ORG_ID,
+    organizationName: ORG_NAME,
+    noticeType: 'AUTHORITY_GRANTED',
+    recipientKind: 'LEGAL_REPRESENTATIVE',
+    recipientContact: ORG_REPRESENTATIVE_EMAIL,
+    memberName: ORG_MEMBER_NAME,
+    permissions: ['SIGN', 'TRADE'],
+    expiresAt: '2027-12-02T17:00:00Z',
+    contractId: null,
+    pendingSigningTasks: null,
+    revokeLinkToken: ORG_REVOKE_TOKEN,
+  };
+}
+
+/*
+ * `notification.organization_invitation_requested` (D132), as user-service
+ * is to write it (§10.6): the cooperative invites a trader, for 7 days.
+ */
+export const ORG_INVITATION_ID = '8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a';
+export const ORG_INVITEE_EMAIL = 'lan@htx-daklak.test';
+const ORG_INVITATION_EVENT_ID = '9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b';
+
+export function orgInvitationEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: ORG_INVITATION_EVENT_ID,
+    eventType: 'notification.organization_invitation_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-03T02:00:00.250Z',
+    producer: 'user-service',
+    aggregateId: ORG_ID,
+    correlationId: '0f1a2b3c-4d5e-4f6a-9b7c-8d9e0f1a2b3c',
+    causationId: null,
+    payload: orgInvitationPayload(),
+    ...overrides,
+  };
+}
+
+export function orgInvitationPayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    invitationId: ORG_INVITATION_ID,
+    organizationName: ORG_NAME,
+    recipientEmail: ORG_INVITEE_EMAIL,
+    permissions: ['TRADE'],
+    expiresAt: '2026-12-10T02:00:00Z',
+    ...overrides,
+  };
+}
+
+export const orgInvitationBody = (
+  overrides: Record<string, unknown> = {},
+): Buffer => Buffer.from(JSON.stringify(orgInvitationEnvelope(overrides)));
+
+/** The command the parser is expected to produce from `orgInvitationEnvelope()`. */
+export function orgInvitationCommand(): OrganizationInvitationRequestedCommand {
+  return {
+    eventId: ORG_INVITATION_EVENT_ID,
+    invitationId: ORG_INVITATION_ID,
+    organizationName: ORG_NAME,
+    recipientEmail: ORG_INVITEE_EMAIL,
+    permissions: ['TRADE'],
+    expiresAt: '2026-12-10T02:00:00Z',
   };
 }

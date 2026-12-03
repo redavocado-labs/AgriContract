@@ -294,4 +294,49 @@ export const COMMAND_KINDS = {
     notificationType: 'VERIFIER_KEY_ANCHOR',
     templateVersion: 'verifier-key-anchor/v2',
   },
+  // notification.organization_authority_notice_requested (D132,
+  // user-service §10.4-§10.5): one kind per noticeType, each its own text.
+  // Written after D146, so their /v1 is already Vietnamese.
+  organizationAuthorityGranted: {
+    eventType: 'notification.organization_authority_notice_requested',
+    notificationType: 'ORGANIZATION_AUTHORITY_GRANTED',
+    templateVersion: 'org-authority-granted/v1',
+  },
+  organizationAuthorizationExpiring7Days: {
+    eventType: 'notification.organization_authority_notice_requested',
+    notificationType: 'ORGANIZATION_AUTHORIZATION_EXPIRING_7_DAYS',
+    templateVersion: 'org-authorization-expiring-7-days/v1',
+  },
+  organizationAuthorizationExpiring2Days: {
+    eventType: 'notification.organization_authority_notice_requested',
+    notificationType: 'ORGANIZATION_AUTHORIZATION_EXPIRING_2_DAYS',
+    templateVersion: 'org-authorization-expiring-2-days/v1',
+  },
+  organizationAuthorizationExpired: {
+    eventType: 'notification.organization_authority_notice_requested',
+    notificationType: 'ORGANIZATION_AUTHORIZATION_EXPIRED',
+    templateVersion: 'org-authorization-expired/v1',
+  },
+  organizationContractSignedOnBehalf: {
+    eventType: 'notification.organization_authority_notice_requested',
+    notificationType: 'ORGANIZATION_CONTRACT_SIGNED_ON_BEHALF',
+    templateVersion: 'org-contract-signed-on-behalf/v1',
+  },
+  organizationNoSignerLeft: {
+    eventType: 'notification.organization_authority_notice_requested',
+    notificationType: 'ORGANIZATION_NO_SIGNER_LEFT',
+    templateVersion: 'org-no-signer-left/v1',
+  },
+  organizationMemberRemoved: {
+    eventType: 'notification.organization_authority_notice_requested',
+    notificationType: 'ORGANIZATION_MEMBER_REMOVED',
+    templateVersion: 'org-member-removed/v1',
+  },
+  // notification.organization_invitation_requested (D132, user-service
+  // §10.6): one invitation, one email.
+  organizationInvitation: {
+    eventType: 'notification.organization_invitation_requested',
+    notificationType: 'ORGANIZATION_INVITATION',
+    templateVersion: 'org-invitation/v1',
+  },
 } as const satisfies Record<string, NotificationKind>;

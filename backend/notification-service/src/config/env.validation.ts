@@ -40,6 +40,13 @@ export interface AppConfig {
    * default port as inspection-service.
    */
   fileServiceUrl: string;
+  /**
+   * Where people open the web app (WEB_APP_URL, no trailing slash): the base
+   * of the links in the organisation notices and invitations (D132), such as
+   * the legal representative's "Không phải tôi ủy quyền / Thu hồi ngay" link.
+   * Defaults to the Vite dev server, the gateway's default CORS origin.
+   */
+  webAppUrl: string;
 }
 
 /** As loose as the address check of the command parsers: `format: email` decides the rest. */
@@ -93,6 +100,16 @@ export function validate(env: Record<string, unknown>): AppConfig {
     return trimmed;
   };
 
+  /** An http(s) URL, kept without its trailing slashes. */
+  const httpUrl = (name: string, fallback: string): string => {
+    const value = text(name, fallback).trim();
+    if (!/^https?:\/\/[^\s/]+\S*$/.test(value)) {
+      errors.push(`${name} must be an http or https URL`);
+      return fallback;
+    }
+    return value.replace(/\/+$/, '');
+  };
+
   const config: AppConfig = {
     db: {
       host: text('DB_HOST', 'localhost'),
@@ -118,6 +135,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
     serviceInternalSecret: text('SERVICE_INTERNAL_SECRET', 'changeme-internal'),
     operatorEmail: optionalEmail('OPERATOR_EMAIL'),
     fileServiceUrl: text('FILE_SERVICE_URL', 'http://localhost:8089'),
+    webAppUrl: httpUrl('WEB_APP_URL', 'http://localhost:5173'),
   };
 
   if (errors.length > 0) {

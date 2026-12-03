@@ -125,3 +125,17 @@ export type {
   NotificationRecipient,
   RecipientRole,
 } from './notification-recipient';
+export {
+  ORGANIZATION_NOTICE_TYPES,
+  ORGANIZATION_PERMISSIONS,
+  ORGANIZATION_RECIPIENT_KINDS,
+  type OrganizationAuthorityNoticeRequestedCommand,
+  type OrganizationNoticeType,
+  type OrganizationPermission,
+  type OrganizationRecipientKind,
+} from './organization-authority-notice-requested.command';
+export {
+  INVITATION_PERMISSIONS,
+  type InvitationPermission,
+  type OrganizationInvitationRequestedCommand,
+} from './organization-invitation-requested.command';
