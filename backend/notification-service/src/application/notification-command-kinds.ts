@@ -339,4 +339,26 @@ export const COMMAND_KINDS = {
     notificationType: 'ORGANIZATION_INVITATION',
     templateVersion: 'org-invitation/v1',
   },
+  // notification.staff_account_changed_requested (D141, user-service §13):
+  // every other ADMIN, one email each.
+  staffAccountChanged: {
+    eventType: 'notification.staff_account_changed_requested',
+    notificationType: 'STAFF_ACCOUNT_CHANGED',
+    templateVersion: 'staff-account-changed/v1',
+  },
+  // notification.inspector_licence_reminder_requested (D141): the INSPECTOR
+  // and the OPERATORs. The contract's dedup key is the licence and the stage,
+  // not the event (see the use case).
+  inspectorLicenceReminder: {
+    eventType: 'notification.inspector_licence_reminder_requested',
+    notificationType: 'INSPECTOR_LICENCE_REMINDER',
+    templateVersion: 'inspector-licence-reminder/v1',
+  },
+  // notification.account_recovery_notice_requested (D141, user-service §14):
+  // the old email and the other members of the organisation.
+  accountRecoveryNotice: {
+    eventType: 'notification.account_recovery_notice_requested',
+    notificationType: 'ACCOUNT_RECOVERY_NOTICE',
+    templateVersion: 'account-recovery-notice/v1',
+  },
 } as const satisfies Record<string, NotificationKind>;

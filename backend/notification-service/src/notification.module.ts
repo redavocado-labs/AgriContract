@@ -42,6 +42,9 @@ import {
   NotifyMutualTerminationProposedUseCase,
   NotifyOrganizationAuthorityNoticeUseCase,
   NotifyOrganizationInvitationUseCase,
+  NotifyStaffAccountChangedUseCase,
+  NotifyInspectorLicenceReminderUseCase,
+  NotifyAccountRecoveryNoticeUseCase,
 } from './application/use-cases';
 import {
   NodemailerEmailAdapter,
@@ -147,6 +150,20 @@ const USE_CASES = {
     useCaseOf(NotifyUserLockChangedUseCase),
     useCaseOf(NotifyLevel15InspectorAssignmentUseCase),
     useCaseOf(NotifyLevel2CommissionRequestedUseCase),
+    useCaseOf(NotifyStaffAccountChangedUseCase),
+    useCaseOf(NotifyInspectorLicenceReminderUseCase),
+    {
+      provide: NotifyAccountRecoveryNoticeUseCase,
+      inject: [NotificationSender, ConfigService],
+      useFactory: (
+        sender: NotificationSender,
+        config: ConfigService<AppConfig, true>,
+      ) =>
+        new NotifyAccountRecoveryNoticeUseCase(
+          sender,
+          config.get('webAppUrl', { infer: true }),
+        ),
+    },
     {
       provide: NotifyOrganizationAuthorityNoticeUseCase,
       inject: [NotificationSender, ConfigService],
@@ -265,6 +282,9 @@ const USE_CASES = {
         NotifyPlotEvidenceRequestedUseCase,
         NotifyOrganizationAuthorityNoticeUseCase,
         NotifyOrganizationInvitationUseCase,
+        NotifyStaffAccountChangedUseCase,
+        NotifyInspectorLicenceReminderUseCase,
+        NotifyAccountRecoveryNoticeUseCase,
       ],
       useFactory: (
         contractAnchor: NotifyContractAnchorUseCase,
@@ -294,6 +314,9 @@ const USE_CASES = {
         plotEvidenceRequested: NotifyPlotEvidenceRequestedUseCase,
         organizationAuthorityNotice: NotifyOrganizationAuthorityNoticeUseCase,
         organizationInvitation: NotifyOrganizationInvitationUseCase,
+        staffAccountChanged: NotifyStaffAccountChangedUseCase,
+        inspectorLicenceReminder: NotifyInspectorLicenceReminderUseCase,
+        accountRecoveryNotice: NotifyAccountRecoveryNoticeUseCase,
       ) =>
         commandRoutes({
           contractAnchor,
@@ -323,6 +346,9 @@ const USE_CASES = {
           plotEvidenceRequested,
           organizationAuthorityNotice,
           organizationInvitation,
+          staffAccountChanged,
+          inspectorLicenceReminder,
+          accountRecoveryNotice,
         }),
     },
     {
