@@ -18,6 +18,9 @@ import {
   NotifyPlotEvidenceRequestedUseCase,
   NotifyOrganizationAuthorityNoticeUseCase,
   NotifyOrganizationInvitationUseCase,
+  NotifyStaffAccountChangedUseCase,
+  NotifyInspectorLicenceReminderUseCase,
+  NotifyAccountRecoveryNoticeUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -63,6 +66,10 @@ import {
   orgNoticePayload,
   orgInvitationEnvelope,
   orgInvitationPayload,
+  staffEnvelope,
+  staffPayload,
+  recoveryEnvelope,
+  recoveryPayload,
   lockEnvelope,
   lockPayload,
   waitingEnvelope,
@@ -183,6 +190,14 @@ async function harness(
       'http://localhost:5173',
     ),
     organizationInvitation: new NotifyOrganizationInvitationUseCase(
+      sender,
+      'http://localhost:5173',
+    ),
+    staffAccountChanged: new NotifyStaffAccountChangedUseCase(sender),
+    inspectorLicenceReminder: new NotifyInspectorLicenceReminderUseCase(
+      sender,
+    ),
+    accountRecoveryNotice: new NotifyAccountRecoveryNoticeUseCase(
       sender,
       'http://localhost:5173',
     ),
@@ -594,6 +609,55 @@ describe('no personal data in the logs', () => {
     expect(log).not.toContain(phone);
     expect(log).not.toContain(NAME);
     expect(log).not.toContain('tok_secret_value');
+  });
+
+  it('a staff change to a non-ADMIN: dead-lettered, and the log quotes neither the address nor the reason', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+
+    deliver(
+      'notification-svc.notification.staff_account_changed_requested',
+      JSON.stringify(
+        staffEnvelope({
+          payload: staffPayload({
+            reason: NAME,
+            recipients: [{ userId: null, email: SELLER, role: 'SELLER' }],
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]);
+    const log = lines.join('\n');
+    expect(log).toContain('recipients[0]');
+    expect(log).not.toContain(SELLER);
+    expect(log).not.toContain(NAME);
+  });
+
+  it('a rejected recovery notice: the log quotes neither the addresses nor the objection token', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+
+    deliver(
+      'notification-svc.notification.account_recovery_notice_requested',
+      JSON.stringify(
+        recoveryEnvelope({
+          payload: recoveryPayload({
+            stage: 'EXPIRED',
+            objectionLinkToken: 'tok_recovery_secret',
+            recipients: [{ userId: null, email: BUYER, role: 'BUYER' }],
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]);
+    const log = lines.join('\n');
+    expect(log).toContain('must be one of REQUESTED, STOPPED');
+    expect(log).not.toContain(BUYER);
+    expect(log).not.toContain('tok_recovery_secret');
   });
 
   it('a rejected invitation: the dead-letter log quotes no address and no name', async () => {

@@ -27,6 +27,9 @@ import type {
   OrganizationInvitationRequestedCommand,
   UserKycResultRequestedCommand,
   UserLockChangedRequestedCommand,
+  AccountRecoveryNoticeRequestedCommand,
+  InspectorLicenceReminderRequestedCommand,
+  StaffAccountChangedRequestedCommand,
 } from '../../src/application/commands';
 
 /*
@@ -1814,5 +1817,208 @@ export function orgInvitationCommand(): OrganizationInvitationRequestedCommand {
     recipientEmail: ORG_INVITEE_EMAIL,
     permissions: ['TRADE'],
     expiresAt: '2026-12-10T02:00:00Z',
+  };
+}
+
+/*
+ * `notification.staff_account_changed_requested` (D141), as user-service is
+ * to write it (§13): an ADMIN locked an INSPECTOR, and the other ADMIN is told.
+ */
+export const STAFF_USER_ID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
+export const STAFF_ACTOR_ID = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f';
+export const STAFF_ADMIN_EMAIL = 'admin2@agricontract.test';
+const STAFF_ADMIN_ID = '4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f8a';
+const STAFF_EVENT_ID = '5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8a9b';
+
+export function staffEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: STAFF_EVENT_ID,
+    eventType: 'notification.staff_account_changed_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-03T03:00:00.250Z',
+    producer: 'user-service',
+    aggregateId: STAFF_USER_ID,
+    correlationId: '6f7a8b9c-0d1e-4f2a-9b4c-5d6e7f8a9b0c',
+    causationId: null,
+    payload: staffPayload(),
+    ...overrides,
+  };
+}
+
+export function staffPayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    userId: STAFF_USER_ID,
+    role: 'INSPECTOR',
+    action: 'LOCKED',
+    actorUserId: STAFF_ACTOR_ID,
+    reason: 'Nghỉ việc từ 01/12/2026.',
+    occurredAt: '2026-12-03T03:00:00Z',
+    recipients: [
+      { userId: STAFF_ADMIN_ID, email: STAFF_ADMIN_EMAIL, role: 'ADMIN' },
+    ],
+    ...overrides,
+  };
+}
+
+/** The command the parser is expected to produce from `staffEnvelope()`. */
+export function staffCommand(): StaffAccountChangedRequestedCommand {
+  return {
+    eventId: STAFF_EVENT_ID,
+    userId: STAFF_USER_ID,
+    role: 'INSPECTOR',
+    action: 'LOCKED',
+    actorUserId: STAFF_ACTOR_ID,
+    reason: 'Nghỉ việc từ 01/12/2026.',
+    occurredAt: '2026-12-03T03:00:00Z',
+    recipients: [
+      { userId: STAFF_ADMIN_ID, email: STAFF_ADMIN_EMAIL, role: 'ADMIN' },
+    ],
+  };
+}
+
+/*
+ * `notification.inspector_licence_reminder_requested` (D141): the licence of
+ * an INSPECTOR expires in 7 days; the INSPECTOR and an OPERATOR are told.
+ */
+export const LICENCE_INSPECTOR_ID = '7a8b9c0d-1e2f-4a3b-8c5d-6e7f8a9b0c1d';
+export const LICENCE_INSPECTOR_EMAIL = 'inspector1@agricontract.test';
+export const LICENCE_OPERATOR_EMAIL = 'operator1@agricontract.test';
+const LICENCE_OPERATOR_ID = '8b9c0d1e-2f3a-4b4c-9d6e-7f8a9b0c1d2e';
+const LICENCE_EVENT_ID = '9c0d1e2f-3a4b-4c5d-8e7f-8a9b0c1d2e3f';
+
+export function licenceEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: LICENCE_EVENT_ID,
+    eventType: 'notification.inspector_licence_reminder_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-03T00:00:00.250Z',
+    producer: 'user-service',
+    aggregateId: LICENCE_INSPECTOR_ID,
+    correlationId: '0d1e2f3a-4b5c-4d6e-9f8a-9b0c1d2e3f4a',
+    causationId: null,
+    payload: licencePayload(),
+    ...overrides,
+  };
+}
+
+export function licencePayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    inspectorUserId: LICENCE_INSPECTOR_ID,
+    stage: 'DAYS_7',
+    expiresAt: '2026-12-10T17:00:00Z',
+    recipients: [
+      {
+        userId: LICENCE_INSPECTOR_ID,
+        email: LICENCE_INSPECTOR_EMAIL,
+        role: 'INSPECTOR',
+      },
+      {
+        userId: LICENCE_OPERATOR_ID,
+        email: LICENCE_OPERATOR_EMAIL,
+        role: 'OPERATOR',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** The command the parser is expected to produce from `licenceEnvelope()`. */
+export function licenceCommand(): InspectorLicenceReminderRequestedCommand {
+  return {
+    eventId: LICENCE_EVENT_ID,
+    inspectorUserId: LICENCE_INSPECTOR_ID,
+    stage: 'DAYS_7',
+    expiresAt: '2026-12-10T17:00:00Z',
+    recipients: [
+      {
+        userId: LICENCE_INSPECTOR_ID,
+        email: LICENCE_INSPECTOR_EMAIL,
+        role: 'INSPECTOR',
+      },
+      {
+        userId: LICENCE_OPERATOR_ID,
+        email: LICENCE_OPERATOR_EMAIL,
+        role: 'OPERATOR',
+      },
+    ],
+  };
+}
+
+/*
+ * `notification.account_recovery_notice_requested` (D141): a recovery by
+ * identity papers waits 2 business days; the old email and another member
+ * of the organisation are told, with the "Không phải tôi" link.
+ */
+export const RECOVERY_USER_ID = '1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b';
+export const RECOVERY_REQUEST_ID = '2f3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c';
+export const RECOVERY_OLD_EMAIL = 'seller.old@example.test';
+export const RECOVERY_MEMBER_EMAIL = 'member@example.test';
+export const RECOVERY_TOKEN = 'rcv_0123456789abcdef0123456789abcdef';
+const RECOVERY_MEMBER_ID = '3a4b5c6d-7e8f-4a9b-8c1d-2e3f4a5b6c7d';
+const RECOVERY_EVENT_ID = '4b5c6d7e-8f9a-4b0c-9d2e-3f4a5b6c7d8e';
+
+export function recoveryEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: RECOVERY_EVENT_ID,
+    eventType: 'notification.account_recovery_notice_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-03T04:00:00.250Z',
+    producer: 'user-service',
+    aggregateId: RECOVERY_USER_ID,
+    correlationId: '5c6d7e8f-9a0b-4c1d-8e3f-4a5b6c7d8e9f',
+    causationId: null,
+    payload: recoveryPayload(),
+    ...overrides,
+  };
+}
+
+export function recoveryPayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    userId: RECOVERY_USER_ID,
+    requestId: RECOVERY_REQUEST_ID,
+    stage: 'REQUESTED',
+    waitUntil: '2026-12-07T04:00:00Z',
+    objectionLinkToken: RECOVERY_TOKEN,
+    recipients: [
+      { userId: RECOVERY_USER_ID, email: RECOVERY_OLD_EMAIL, role: 'SELLER' },
+      {
+        userId: RECOVERY_MEMBER_ID,
+        email: RECOVERY_MEMBER_EMAIL,
+        role: 'SELLER',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** The command the parser is expected to produce from `recoveryEnvelope()`. */
+export function recoveryCommand(): AccountRecoveryNoticeRequestedCommand {
+  return {
+    eventId: RECOVERY_EVENT_ID,
+    userId: RECOVERY_USER_ID,
+    requestId: RECOVERY_REQUEST_ID,
+    stage: 'REQUESTED',
+    waitUntil: '2026-12-07T04:00:00Z',
+    objectionLinkToken: RECOVERY_TOKEN,
+    recipients: [
+      { userId: RECOVERY_USER_ID, email: RECOVERY_OLD_EMAIL, role: 'SELLER' },
+      {
+        userId: RECOVERY_MEMBER_ID,
+        email: RECOVERY_MEMBER_EMAIL,
+        role: 'SELLER',
+      },
+    ],
   };
 }

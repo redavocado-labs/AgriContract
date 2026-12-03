@@ -46,6 +46,9 @@ export const TOPOLOGY = [
       'notification.user_lock_changed_requested',
       'notification.organization_authority_notice_requested',
       'notification.organization_invitation_requested',
+      'notification.staff_account_changed_requested',
+      'notification.inspector_licence_reminder_requested',
+      'notification.account_recovery_notice_requested',
     ],
   },
   {
@@ -177,6 +180,14 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * row, same DLX as the other user-service commands, and likewise declared by
  * no one else.
  *
+ * `notification.staff_account_changed_requested`,
+ * `notification.inspector_licence_reminder_requested` and
+ * `notification.account_recovery_notice_requested` (D141, user-service
+ * design §13-§14) tell the other ADMINs about a staff account change, the
+ * INSPECTOR and OPERATORs about an expiring licence, and the old email and
+ * organisation members about an account recovery. Same exchange, same row,
+ * same DLX, likewise declared by no one else.
+ *
  * `notification.level1_5_assignment_waiting_requested` (D49) tells the
  * Operator a Level 1.5 inspection request is waiting for an inspector, and
  * when it got one. It rides inspection-service's exchange,
@@ -244,6 +255,9 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.user_lock_changed_requested',
   'notification.organization_authority_notice_requested',
   'notification.organization_invitation_requested',
+  'notification.staff_account_changed_requested',
+  'notification.inspector_licence_reminder_requested',
+  'notification.account_recovery_notice_requested',
   'notification.level1_5_assignment_waiting_requested',
   'notification.level1_5_inspector_assignment_requested',
   'notification.level2_commission_requested',

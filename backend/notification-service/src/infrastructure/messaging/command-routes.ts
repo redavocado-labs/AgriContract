@@ -35,6 +35,9 @@ import {
   type NotifyUserLockChangedUseCase,
   type NotifyOrganizationAuthorityNoticeUseCase,
   type NotifyOrganizationInvitationUseCase,
+  type NotifyStaffAccountChangedUseCase,
+  type NotifyInspectorLicenceReminderUseCase,
+  type NotifyAccountRecoveryNoticeUseCase,
 } from '../../application/use-cases';
 import {
   CONTRACT_TERMINATED_REQUESTED,
@@ -65,6 +68,9 @@ import {
   parseUserLockChangedRequested,
   parseOrganizationAuthorityNoticeRequested,
   parseOrganizationInvitationRequested,
+  parseStaffAccountChangedRequested,
+  parseInspectorLicenceReminderRequested,
+  parseAccountRecoveryNoticeRequested,
   unsupportedCommand,
 } from './notification-command.parsers';
 import type { CommandRoutingKey } from './topology';
@@ -86,6 +92,9 @@ export interface CommandUseCases {
   userLockChanged: NotifyUserLockChangedUseCase;
   organizationAuthorityNotice: NotifyOrganizationAuthorityNoticeUseCase;
   organizationInvitation: NotifyOrganizationInvitationUseCase;
+  staffAccountChanged: NotifyStaffAccountChangedUseCase;
+  inspectorLicenceReminder: NotifyInspectorLicenceReminderUseCase;
+  accountRecoveryNotice: NotifyAccountRecoveryNoticeUseCase;
   level15AssignmentWaiting: NotifyLevel15AssignmentWaitingUseCase;
   level15InspectorAssignment: NotifyLevel15InspectorAssignmentUseCase;
   level2CommissionRequested: NotifyLevel2CommissionRequestedUseCase;
@@ -161,6 +170,24 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       ),
     'notification.organization_invitation_requested': (b) =>
       u.organizationInvitation.execute(parseOrganizationInvitationRequested(b)),
+    // Recipient roles are checked by the use cases: a wrong one is refused
+    // before anyone is mailed, straight to the DLQ, as for the staff mails.
+    'notification.staff_account_changed_requested': (b) =>
+      staffMail(() =>
+        u.staffAccountChanged.execute(parseStaffAccountChangedRequested(b)),
+      ),
+    'notification.inspector_licence_reminder_requested': (b) =>
+      staffMail(() =>
+        u.inspectorLicenceReminder.execute(
+          parseInspectorLicenceReminderRequested(b),
+        ),
+      ),
+    'notification.account_recovery_notice_requested': (b) =>
+      staffMail(() =>
+        u.accountRecoveryNotice.execute(
+          parseAccountRecoveryNoticeRequested(b),
+        ),
+      ),
     'notification.level1_5_assignment_waiting_requested': (b) =>
       operatorAlert(() =>
         u.level15AssignmentWaiting.execute(
