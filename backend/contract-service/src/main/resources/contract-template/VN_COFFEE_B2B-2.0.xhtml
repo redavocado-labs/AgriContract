@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="vi">
+<head>
+<meta charset="UTF-8" />
+<title>Hợp đồng mua bán cà phê nhân ${contractNumber}</title>
+<style>
+@page {
+  size: A4; margin: 22mm 20mm 24mm 25mm;
+  @bottom-left { content: "HĐ ${contractNumberPlain} · VN_COFFEE_B2B v2.0"; font-family: 'Serif'; font-size: 8pt; color: #555; }
+  @bottom-center { content: "${footerCenter}"; font-family: 'Serif'; font-size: 8pt; color: #555; }
+  @bottom-right { content: "Trang " counter(page) "/" counter(pages); font-family: 'Serif'; font-size: 8pt; color: #555; }
+}
+body { font-family: 'Serif'; font-size: 11.5pt; line-height: 1.4; color: #111; }
+.banner { border: 1px dashed #b00; color: #b00; font-size: 9pt; padding: 3px 8px; margin-bottom: 8px; text-align: center; }
+table.top { width: 100%; border-collapse: collapse; }
+table.top td { vertical-align: top; text-align: center; border: none; }
+.qh { font-weight: bold; }
+.tn { font-weight: bold; text-decoration: underline; }
+h1 { text-align: center; font-size: 15pt; margin: 16px 0 2px 0; }
+.sub { text-align: center; font-style: italic; margin-bottom: 10px; }
+h2 { font-size: 11.5pt; margin: 12px 0 3px 0; }
+.cc p { font-style: italic; margin: 1px 0; }
+p { margin: 3px 0; text-align: ${bodyAlign}; }
+table.grid { width: 100%; border-collapse: collapse; margin: 5px 0; font-size: 10.5pt; table-layout: fixed; }
+table.grid td, table.grid th { border: 1px solid #444; padding: 3px 5px; vertical-align: top; }
+table.grid th { background-color: #eeeeee; text-align: center; }
+table.party { width: 100%; border-collapse: collapse; }
+table.party td { border: none; padding: 1px 3px; vertical-align: top; }
+table.party td.k { width: 32%; }
+.c { text-align: center; } .r { text-align: right; }
+.blank { display: inline-block; width: 48mm; border-bottom: 1px dotted #555; height: 1em; }
+.blankcell { display: block; width: 100%; border-bottom: 1px dotted #555; height: 1.1em; }
+.mono { font-family: 'Mono'; font-size: 8pt; }
+table.sigs { width: 100%; border-collapse: separate; border-spacing: 10px 0; margin-top: 14px; page-break-inside: avoid; }
+table.sigs td { width: 50%; vertical-align: top; text-align: center; border: none; }
+.sigframe { margin: 8px auto 0 auto; width: 78%; text-align: left; border: 2px solid #1f4e8c; padding: 0 8px 4px 8px; }
+.sigframe .lbl { display: block; font-size: 7.5pt; color: #1f4e8c; padding-top: 3px; }
+.sigframe .name { font-family: 'Serif'; font-style: italic; font-size: 19pt; color: #1f2f6b; margin: 4px 0 2px 0; line-height: 1.15; }
+.sigframe .id { font-family: 'Mono'; font-size: 7pt; color: #555; }
+.signdate { font-size: 9pt; margin-top: 3px; }
+.printed { margin-top: 6px; font-weight: bold; }
+.cap { font-size: 9.5pt; }
+table.cert { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.5pt; margin: 6px 0 12px 0; }
+table.cert td { border: 1px solid #888; padding: 3px 5px; vertical-align: top; word-wrap: break-word; }
+table.cert td.k { width: 30%; background-color: #f2f2f2; }
+.nosig { border: 1.5px dashed #999; color: #777; padding: 26px 8px; margin-top: 6px; font-size: 9.5pt; }
+.integrity { margin-top: 12px; font-size: 9.5pt; border-top: 1px solid #999; padding-top: 5px; }
+.small { font-size: 9.5pt; color: #333; }
+.pb { page-break-before: always; }
+.opt { font-size: 9pt; color: #1f4e8c; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="banner">${banner}</div>
+
+<table class="top"><tr>
+  <td style="width:42%; font-size:10pt;">SÀN GIAO DỊCH NÔNG SẢN<br /><b>AGRICONTRACT</b><br /><span class="small">Số: ${contractNumber}</span></td>
+  <td style="width:58%;"><div class="qh">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div><div class="tn">Độc lập – Tự do – Hạnh phúc</div></td>
+</tr></table>
+
+<h1>HỢP ĐỒNG MUA BÁN CÀ PHÊ NHÂN</h1>
+<div class="sub">Mẫu VN_COFFEE_B2B, phiên bản 2.0 · Phụ lục chất lượng phiên bản ${qualityProfileVersion}</div>
+
+<div class="cc">
+<p>– Căn cứ Bộ luật Dân sự số 91/2015/QH13;</p>
+<p>– Căn cứ Luật Thương mại số 36/2005/QH11;</p>
+<p>– Căn cứ Luật Giao dịch điện tử số 20/2023/QH15;</p>
+<p>– Căn cứ Quy chế hoạt động của sàn AgriContract mà hai bên đã chấp thuận;</p>
+<p>– Căn cứ nhu cầu và khả năng của hai bên.</p>
+</div>
+<p>Hợp đồng được giao kết bằng phương tiện điện tử trên sàn AgriContract giữa:</p>
+
+<h2>BÊN MUA (Bên A): ${buyerName}</h2>
+<table class="party">
+<tr><td class="k">Mã số thuế:</td><td>${buyerTaxCode}</td></tr>
+<tr><td class="k">Địa chỉ:</td><td>${buyerAddress}</td></tr>
+<tr><td class="k">Người đại diện ký:</td><td>${buyerSigner}</td></tr>
+</table>
+
+<h2>BÊN BÁN (Bên B): ${sellerName}</h2>
+<table class="party">
+<tr><td class="k">Mã số thuế:</td><td>${sellerTaxCode}</td></tr>
+<tr><td class="k">Địa chỉ:</td><td>${sellerAddress}</td></tr>
+<tr><td class="k">Người đại diện ký:</td><td>${sellerSigner}</td></tr>
+</table>
+
+<p>Hai bên thỏa thuận ký kết hợp đồng mua bán với các điều khoản sau:</p>
+
+<h2>Điều 1. Hàng hóa</h2>
+<p>1.1. Tên hàng: ${productName}.</p>
+<p>1.2. Xuất xứ: ${origin}, từ các lô đất đã đăng ký trên sàn (Phụ lục 3).</p>
+<p>1.3. Chất lượng: theo Phụ lục 2 (Phụ lục chất lượng), là bộ phận không tách rời của hợp đồng.</p>
+
+<h2>Điều 2. Số lượng, giá và tổng giá trị</h2>
+<table class="grid">
+<tr><th>Tổng khối lượng</th><th>Đơn giá</th><th>Tổng giá trị hợp đồng</th></tr>
+<tr><td class="c">${totalQuantity}</td><td class="c">${unitPrice}</td><td class="c"><b>${totalValue}</b><br /><span class="small">${totalValueWords}</span></td></tr>
+</table>
+<p>2.1. Tiền của mỗi đợt bằng khối lượng tính tiền của đợt (Điều 3) nhân đơn giá hiệu lực của đợt, sau khi trừ theo Phụ lục 2 nếu có.</p>
+<p>2.2. Điều chỉnh giá: trước khi sàn yêu cầu khóa tiền của một đợt, mỗi bên được đề nghị đơn giá mới cho đợt đó trong khoảng ${priceBand}. Đơn giá mới chỉ áp dụng khi bên kia chấp nhận trên sàn; mỗi đợt có tối đa một lần điều chỉnh được chấp nhận. Điều chỉnh giá không làm thay đổi các điều khoản khác của hợp đồng.</p>
+
+<h2>Điều 3. Giao hàng và khối lượng</h2>
+<p>3.1. Hàng giao theo các đợt tại Phụ lục 1. Mỗi đợt giao từ ngày giao dự kiến đến hết số ngày làm việc gia hạn ghi cho đợt đó.
+<?if deliveryResponsibility=SELLER_DELIVERS?>Bên B giao hàng đến địa điểm nhận của Bên A.<?endif?><?if deliveryResponsibility=BUYER_COLLECTS?>Bên A đến nhận hàng tại địa điểm của Bên B.<?endif?>
+Chi phí vận chuyển: ${transportCostBearer}; chi phí bốc dỡ: ${unloadingCostBearer}.</p>
+<p>3.2. Bên B không có nghĩa vụ giao một đợt khi tiền của đợt đó chưa được khóa (Điều 4.3).</p>
+<p>3.3. Rủi ro đối với hàng của mỗi đợt chuyển sang Bên A <?if riskTransferPoint=SELLER_DISPATCH?>khi Bên B xuất hàng và ghi nhận cân xuất trên sàn<?endif?><?if riskTransferPoint=BUYER_RECEIPT?>khi Bên A nhận hàng và ghi nhận cân nhận trên sàn<?endif?><?if riskTransferPoint=BUYER_ACCEPTANCE?>khi đợt được chốt nhận theo Điều 5<?endif?>. Quyền sở hữu chuyển sang Bên A <?if titleTransferPoint=FULL_PAYMENT?>khi tiền của đợt đã được chuyển đủ cho Bên B<?endif?><?if titleTransferPoint=BUYER_RECEIPT?>khi Bên A nhận hàng và ghi nhận cân nhận trên sàn<?endif?><?if titleTransferPoint=BUYER_ACCEPTANCE?>khi đợt được chốt nhận theo Điều 5<?endif?>.</p>
+<p>3.4. Cân hàng: Bên B cân khi xuất, Bên A cân khi nhận, mỗi lần kèm ảnh cân trên sàn. Nếu khối lượng Bên A cân thấp hơn khối lượng Bên B cân không quá ${toleranceRate} khối lượng Bên B cân, khối lượng tính tiền là khối lượng Bên B cân. Nếu thấp hơn quá ngưỡng đó, phần hao hụt trong ngưỡng do Bên A chịu, phần vượt ngưỡng hai bên chịu mỗi bên một nửa. Khối lượng tính tiền không vượt quá khối lượng đã khóa tiền của đợt.</p>
+<p>3.5. Giao thiếu so với khối lượng cam kết của đợt: nếu tỷ lệ thiếu dưới ${shortfallThreshold}, Bên A trả theo khối lượng tính tiền và không bên nào bị phạt. Nếu từ ${shortfallThreshold} trở lên mà không có bất khả kháng được chấp nhận (Điều 6), Bên A vẫn trả theo khối lượng tính tiền và phần thiếu được xem xét là vi phạm của Bên B theo Điều 7.</p>
+<p>3.6. Quá hạn giao của đợt (kể cả gia hạn và thời gian được lùi theo Điều 4.3, Điều 6) mà Bên B chưa giao được xem xét là vi phạm của Bên B theo Điều 7.</p>
+
+<h2>Điều 4. Đặt cọc và thanh toán</h2>
+<p>4.1. Đặt cọc theo Điều 328 Bộ luật Dân sự: Bên A đặt cọc ${buyerDeposit}. <?if sellerDeposit=YES?>Bên B đặt cọc ${sellerDepositAmount}.<?endif?><?if sellerDeposit=NO?>Bên B không đặt cọc.<?endif?> Tiền cọc được ngân hàng phong tỏa trên tài khoản của bên đặt cọc sau khi hai bên ký. Hợp đồng chỉ có hiệu lực thực hiện khi mọi khoản cọc đã được phong tỏa.</p>
+<p>4.2. Nếu chưa phong tỏa được đủ cọc, hai bên cùng yêu cầu thì hợp đồng không phát sinh hiệu lực thực hiện; một bên được tự yêu cầu sau ${activationCancelDays} kể từ lần phong tỏa không thành đầu tiên. Khoản cọc đã phong tỏa được hoàn lại cho bên đã đặt; không bên nào bị phạt. Tiền cọc còn lại được hoàn cho bên đặt cọc khi hợp đồng kết thúc, trừ phần bị mất theo quyết định có lỗi đã chốt (Điều 7).</p>
+<p>4.3. Tiền hàng từng đợt: ${fundingLead} trước ngày giao dự kiến của đợt, sàn yêu cầu ngân hàng phong tỏa tiền của đợt trên tài khoản của Bên A. Nếu không phong tỏa được, Bên A được khắc phục trong ${fundingCureDays}; trong thời gian đó hạn giao của đợt được lùi tương ứng. Hết thời hạn khắc phục mà chưa phong tỏa được là vi phạm của Bên A theo Điều 7.</p>
+<p>4.4. Khi đợt được chốt nhận (Điều 5) hoặc tranh chấp của đợt được giải quyết, ngân hàng chuyển cho Bên B số tiền tính theo Điều 2.1 và hoàn phần còn lại của đợt cho Bên A. Trong khi đợt chờ kết quả giám định cấp 2, Bên B được tạm nhận ít nhất ${disputeFloor} tiền của đợt theo quy trình của sàn; phần còn lại được giữ đến khi có kết quả.</p>
+<p>4.5. Tài khoản dùng để phong tỏa và nhận tiền là tài khoản ngân hàng mà mỗi bên đã đăng ký và được xác minh trên AgriContract tại thời điểm phong tỏa hoặc chuyển tiền. Một bên đổi tài khoản trên sàn không phải sửa hợp đồng này.</p>
+<p>4.6. AgriContract không giữ tiền của các bên; mọi khoản phong tỏa, chuyển, hoàn đều do ngân hàng thực hiện theo lệnh phát sinh từ các sự kiện của hợp đồng này.</p>
+
+<h2>Điều 5. Nhận hàng, báo lỗi và giám định</h2>
+<p>5.1. Sau khi Bên A ghi nhận cân nhận, trong ${buyerConfirmDays} Bên A xác nhận hàng đạt hoặc báo lỗi về khối lượng hoặc chất lượng, kèm bằng chứng. Hết thời hạn mà Bên A không làm gì thì đợt được coi là đã xác nhận đạt<?if inspectionRequirement=MANDATORY_BEFORE_SETTLEMENT?>, trừ khi đợt chưa có kết quả giám định bắt buộc<?endif?>. Việc xác nhận nhận hàng không làm mất quyền khiếu nại hay giám định còn hiệu lực theo hợp đồng.</p>
+<p>5.2. <?if inspectionRequirement=NONE_UNLESS_DISPUTED?>Hàng chỉ được giám định khi có tranh chấp.<?endif?><?if inspectionRequirement=MANDATORY_BEFORE_SETTLEMENT?>Mỗi đợt phải có kết quả giám định ${inspectionTier} trước khi được chốt nhận.<?endif?></p>
+<p>5.3. Khi Bên A báo lỗi, Bên B trả lời trên sàn trong ${sellerResponseDays}: (a) Bên B chấp nhận lỗi khối lượng: tính tiền theo khối lượng Bên A cân, không bên nào bị phạt; (b) Bên B chấp nhận lỗi chất lượng: hàng của đợt bị coi là không đạt, Bên B có lỗi theo Điều 7; (c) Bên B phản đối, hoặc không trả lời khi lỗi được báo là chất lượng: hàng được giám định cấp 1.5; (d) Bên B không trả lời khi lỗi được báo là khối lượng: tính tiền theo khối lượng Bên A cân, Bên B chịu toàn bộ hao hụt. Bên A được rút báo lỗi trước khi có kết quả; khi đó đợt được tính theo khối lượng Bên B cân.</p>
+<p>5.4. Giám định cấp 1.5 do giám định viên được sàn phân công thực hiện, báo cáo trong ${inspectionReportDays}. Kết quả giám định quyết định khối lượng được chấp nhận và mức đạt chất lượng theo Phụ lục 2. Phí giám định do bên thua chịu.</p>
+
+<h2>Điều 6. Bất khả kháng</h2>
+<p>6.1. Bên B gặp sự kiện bất khả kháng ảnh hưởng đến một đợt chưa giao báo trên sàn trong ${forceMajeureDays} kể từ ngày biết sự kiện, kèm bằng chứng và khối lượng còn giao được của đợt. Báo trễ phải nêu lý do.</p>
+<p>6.2. Trọng tài viên của sàn chấp nhận hoặc bác đúng khối lượng đã khai. Trong thời gian chờ xét, hạn giao của đợt được lùi tương ứng. Được chấp nhận thì phần không giao được không bị phạt và không bên nào phải bồi thường.</p>
+<p>6.3. Bên bị bất lợi bởi kết luận được phản đối một lần trong 2 ngày làm việc; một trọng tài viên khác của sàn xét lại và kết luận đó là kết luận cuối cùng trên sàn.</p>
+
+<h2>Điều 7. Vi phạm và chế tài</h2>
+<p>7.1. Việc báo lỗi hay cáo buộc vi phạm không làm phát sinh hậu quả về tiền hay uy tín. Chế tài chỉ áp dụng theo quyết định xác định lỗi: do hệ thống xác định theo dữ kiện đã ghi nhận trên sàn (như quá hạn, không phong tỏa tiền), hoặc do trọng tài viên của sàn quyết định dựa trên hồ sơ và kết quả giám định.</p>
+<p>7.2. Quyết định có lỗi đối với một đợt chỉ được thi hành sau 2 ngày làm việc. Trong thời hạn đó bên bị quy lỗi được phản đối một lần: (a) quyết định chưa dựa trên kết quả giám định: hàng được giám định cấp 1.5 và kết quả đó là cuối cùng trên sàn; (b) quyết định dựa trên kết quả giám định cấp 1.5: <?if level2=YES?>bên phản đối chọn giám định cấp 1.5 lần hai hoặc giám định cấp 2 bởi ${level2Org}; kết quả lần đó là cuối cùng trên sàn, phí do bên thua chịu.<?endif?><?if level2=NO?>hàng được giám định cấp 1.5 lần hai và kết quả đó là cuối cùng trên sàn.<?endif?> Quyết định có lỗi ở cấp hợp đồng không có thời hạn phản đối trên sàn.</p>
+<p>7.3. Phạt vi phạm: Bên A vi phạm chịu phạt ${buyerPenaltyRate}, Bên B vi phạm chịu phạt ${sellerPenaltyRate} giá trị phần nghĩa vụ bị vi phạm (tiền của các đợt bị vi phạm), không vượt 8% theo Điều 301 Luật Thương mại. Tiền cọc của bên vi phạm bị mất theo quyết định được trừ vào tiền phạt, một vi phạm không bị thu hai lần.</p>
+<p>7.4. <?if damagesPolicy=COMMERCIAL_CUMULATIVE_IF_PROVEN?>Ngoài tiền phạt, bên vi phạm phải bồi thường thiệt hại thực tế mà bên bị vi phạm chứng minh được (Điều 302, 307 Luật Thương mại).<?endif?><?if damagesPolicy=CIVIL_PENALTY_ONLY_UNLESS_EXPRESSLY_CUMULATIVE?>Bên vi phạm chỉ chịu phạt vi phạm, không phải bồi thường thiệt hại, trừ khi hai bên có thỏa thuận riêng bằng văn bản về việc vừa phạt vừa bồi thường (Điều 418 Bộ luật Dân sự).<?endif?><?if damagesPolicy=EXPRESS_PENALTY_ONLY?>Hai bên thỏa thuận chỉ áp dụng phạt vi phạm; bên vi phạm không phải bồi thường thiệt hại.<?endif?></p>
+
+<h2>Điều 8. Chấm dứt hợp đồng</h2>
+<p>8.1. Hợp đồng chấm dứt khi: (a) đợt cuối cùng đã được chốt và thanh toán; (b) hai bên thỏa thuận chấm dứt trên sàn toàn bộ phần chưa thực hiện, không bên nào bị phạt; (c) hai bên ký hợp đồng mới thay thế hợp đồng này; (d) bất khả kháng được chấp nhận làm phần còn lại không thực hiện được: thanh toán theo khối lượng đã giao, không bên nào bồi thường; (e) một bên chấm dứt do bên kia vi phạm nghiêm trọng theo quyết định có lỗi đã chốt.</p>
+<p>8.2. Tranh chấp của một đợt riêng lẻ không phải là vi phạm nghiêm trọng. Bên đang có quyết định có lỗi chưa chốt, hoặc đang trong thời hạn khắc phục phong tỏa tiền, không được chấm dứt hợp đồng vì lỗi của bên kia.</p>
+<p>8.3. Hợp đồng chỉ kết thúc sau khi mọi khoản tiền còn phong tỏa đã được chuyển hoặc hoàn xong.</p>
+
+<h2>Điều 9. Thông báo và thời hạn</h2>
+<p>9.1. Mọi thông báo gửi qua tài khoản của các bên trên sàn AgriContract và email đã đăng ký; thời điểm nhận là thời điểm thông báo hiển thị trên sàn.</p>
+<p>9.2. Ngày làm việc là thứ Hai đến thứ Sáu, trừ ngày lễ của Việt Nam. Thời hạn ghi bằng một ngày có hiệu lực đến hết 23 giờ 59 phút 59 giây (giờ Việt Nam) của ngày đó.</p>
+
+<h2>Điều 10. Giải quyết tranh chấp</h2>
+<p>Tranh chấp không giải quyết được trong quy trình của sàn do các bên tự giải quyết theo pháp luật Việt Nam. Kết luận cuối cùng trên sàn không hạn chế quyền khởi kiện tại tòa án hoặc đưa ra trọng tài thương mại. AgriContract không phải một bên của tranh chấp và cung cấp hồ sơ chứng cứ (nội dung đã ký, bằng chứng đồng ý, nhật ký hệ thống) khi được yêu cầu.</p>
+
+<h2>Điều 11. Hiệu lực</h2>
+<p>Hợp đồng được giao kết khi cả hai bên ký điện tử trên cùng một nội dung (cùng mã nội dung ghi ở cuối văn bản) và có hiệu lực thực hiện khi tiền đặt cọc đã được phong tỏa (Điều 4.1). Hợp đồng gồm phần này và 3 phụ lục.</p>
+
+<table class="sigs"><tr>
+  <td><b>ĐẠI DIỆN BÊN A</b><br /><span class="small">(Bên Mua)</span>${sigA}</td>
+  <td><b>ĐẠI DIỆN BÊN B</b><br /><span class="small">(Bên Bán)</span>${sigB}</td>
+</tr></table>
+
+<div class="integrity">${integrity}</div>
+
+<div class="pb"></div>
+<h2>PHỤ LỤC 1. LỊCH GIAO HÀNG VÀ TIỀN TỪNG ĐỢT</h2>
+<table class="grid">
+<tr><th>Đợt</th><th>Ngày giao dự kiến</th><th>Khối lượng (kg)</th><th>Gia hạn</th><th>Tiền đợt (đ)</th></tr>
+${milestoneRows}
+</table>
+
+<h2>PHỤ LỤC 2. CHẤT LƯỢNG (phiên bản ${qualityProfileVersion})</h2>
+<p>Loại: ${coffeeType} — không đúng loại thì bị từ chối.</p>
+<table class="grid">
+<tr><th>Chỉ tiêu</th><th>Cam kết</th><th>Dung sai</th><th>Trừ tiền</th><th>Từ chối</th><th>Mức trừ</th></tr>
+${qualityRows}
+</table>
+<p class="small">Tiêu chuẩn và phương pháp thử: chưa chốt (đề xuất TCVN 4193:2014 và các TCVN viện dẫn).</p>
+
+<h2>PHỤ LỤC 3. NGUỒN GỐC</h2>
+<table class="grid">
+<tr><th>Lô</th><th>Hộ</th><th>Hình học</th><th>Mức xác minh</th><th>Mã hình (rút gọn)</th></tr>
+${plotRows}
+</table>
+<p>${evidencePackage}</p>
+${certificate}
+</body>
+</html>
