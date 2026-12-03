@@ -414,6 +414,21 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
   /api/v1/contracts/{contractId}/breach-cases:
     x-service-owner: contract-service
+    get:
+      operationId: listContractBreachCases
+      x-implementation: planned
+      x-roles: [BUYER, SELLER, OPERATOR, ARBITRATOR]
+      x-domain-ownership-check: true
+      description: Breach cases of one contract, newest first, for the contract's dispute tab. BUYER/SELLER only for their own contract.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/BreachCasePage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
     post:
       operationId: reportBreachCase
       x-roles: [BUYER, SELLER, SYSTEM]
@@ -1182,6 +1197,26 @@ paths:
         '409':
           description: Price is outside the signed band, funding was already requested, or an adjustment was already accepted.
           content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
+  /api/v1/contracts/{contractId}/milestones/{milestoneId}/price-adjustments/{proposalId}:
+    x-service-owner: contract-service
+    delete:
+      operationId: withdrawMilestonePriceAdjustment
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      x-domain-ownership-check: true
+      description: >-
+        Ends the pending proposal: the proposer withdraws it, the counterparty rejects it. Only before the milestone
+        funding request is emitted; no event, the signed price stays. Repeating it on an ended proposal is a no-op.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: milestoneId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '204': {description: Proposal ended}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: The proposal was accepted or funding was already requested., content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/contracts/{contractId}/milestones/{milestoneId}/price-adjustments/{proposalId}/accept:
     x-service-owner: contract-service
     post:
@@ -2121,6 +2156,12 @@ paths:
         in: query
         required: false
         schema: {type: string}
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 100}}
+      - {name: listingId, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: counterpartyId, in: query, required: false, description: Counterparty organization (D132)., schema: {type: string, format: uuid}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+      - {name: needsMySignature, in: query, required: false, schema: {type: boolean}}
       responses:
         '200':
           description: OK
@@ -2524,6 +2565,8 @@ paths:
         in: query
         required: true
         schema: {type: string, format: date-time}
+      - {name: subjectType, in: query, required: false, schema: {type: string}}
+      - {name: eventType, in: query, required: false, schema: {type: string}}
       responses:
         '200':
           description: OK
@@ -3044,7 +3087,7 @@ paths:
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
-        '200': {description: History., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ConsentRecord'}}}}}
+        '200': {description: History., content: {application/json: {schema: {$ref: '#/components/schemas/ConsentRecordPage'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /internal/v1/consents/checks:
     x-service-owner: user-service
@@ -3349,12 +3392,132 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/organizations:
+    x-service-owner: user-service
+    get:
+      operationId: listOrganizationsForOperator
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: Find an organization to act on, e.g. EXPIRED_RECHECK_REQUIRED for recheckOrganizationTaxCode. Newest first.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string}}
+      - {name: taxStatus, in: query, required: false, schema: {type: string}}
+      - {name: q, in: query, required: false, description: Legal name or tax code., schema: {type: string, maxLength: 100}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationAdminPage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/organizations/me/leave:
+    x-service-owner: user-service
+    post:
+      operationId: leaveMyOrganization
+      x-implementation: planned
+      x-roles: [BUYER, SELLER]
+      description: >-
+        A member leaves the organization: permissions and authorization end at once, the account stays. Refused for the
+        legal representative and for the last member holding ADMINISTER.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '204': {description: Left}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Legal representative or last administrator., content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/admin/security/locks:
+    x-service-owner: bank-service
+    get:
+      operationId: getSystemLockStatus
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: Read-only state and history of the emergency system lock (bank design 3.5); lock and unlock stay External Verifier only.
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/SystemLockStatus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /internal/v1/contracts/{contractId}/dispute-status:
+    x-service-owner: contract-service
+    get:
+      x-internal: true
+      x-implementation: planned
+      operationId: getContractDisputeStatus
+      security: [{serviceAuth: []}]
+      description: >-
+        conversation-service asks this right before readConversationForDispute: open is true while a milestone of the
+        contract is CONTESTED or a breach case is open. Fail-closed: no answer means no read.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contractId, open]
+                additionalProperties: false
+                properties:
+                  contractId: {type: string, format: uuid}
+                  open: {type: boolean}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
     serviceAuth: {type: apiKey, in: header, name: X-Internal-Secret, description: 'Service-to-service identity (SERVICE_INTERNAL_SECRET). The gateway never routes /internal/**, and X-Gateway-Secret is not accepted here. mTLS is the production evolution, out of Phase 2 scope.'}
     apiKeyAuth: {type: apiKey, in: header, name: X-Api-Key}
   schemas:
+    ConsentRecordPage:
+      type: object
+      required: [content, page, size, totalElements]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/ConsentRecord'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+    OrganizationAdminRow:
+      type: object
+      required: [organizationId, legalName, taxCode, status]
+      additionalProperties: false
+      properties:
+        organizationId: {type: string, format: uuid}
+        legalName: {type: string}
+        taxCode: {type: string}
+        organizationType: {type: [string, 'null']}
+        tradingRole: {type: [string, 'null']}
+        status: {type: string}
+        taxStatus: {type: [string, 'null']}
+        taxCheckedAt: {type: [string, 'null'], format: date-time}
+        lockedUntil: {type: [string, 'null'], format: date-time}
+    OrganizationAdminPage:
+      type: object
+      required: [content, page, size, totalElements]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/OrganizationAdminRow'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+    SystemLockStatus:
+      type: object
+      required: [locked, history]
+      additionalProperties: false
+      properties:
+        locked: {type: boolean}
+        since: {type: [string, 'null'], format: date-time}
+        history:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [action, reason, verifierOrgId, occurredAt]
+            additionalProperties: false
+            properties:
+              action: {enum: [LOCKED, UNLOCKED]}
+              reason: {type: string}
+              verifierOrgId: {type: string}
+              occurredAt: {type: string, format: date-time}
     ContractTimelineEntry:
       type: object
       additionalProperties: false
@@ -5823,7 +5986,7 @@ components:
         applicantDisplayName: {type: [string, 'null'], description: Planned.}
         submission: {x-implementation: planned, description: 'What the applicant submitted, for the OPERATOR to compare with the documents. Fields not used by the review kind are null.', type: object, additionalProperties: false, properties: {organizationType: {type: ['string', 'null']}, tradingRole: {type: ['string', 'null']}, applicantCapacity: {type: ['string', 'null']}, legalRepresentativeName: {type: ['string', 'null']}, legalRepresentativeContact: {type: ['string', 'null']}, requestedPermissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}, authorizationExpiresOn: {type: ['string', 'null'], format: date}, memberUserId: {type: ['string', 'null'], format: uuid}, letterNumber: {type: ['string', 'null']}, newRepresentativeName: {type: ['string', 'null']}}}
         reviewId: {type: string, format: uuid}
-        kind: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST]}
+        kind: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST], x-planned-values: {values: [PROFILE_CHANGE, AUTHORIZATION_RENEWAL], decision: review 02/12, note: 'requestProfileChange and renewMyAuthorization land in the same OPERATOR review queue (maker-checker unchanged).'}}
         stage: {enum: [WAITING_MAKER, WAITING_CHECKER, NEEDS_MORE_DOCUMENTS, ENHANCED_REVIEW, APPROVED, REJECTED]}
         taxCode: {type: string}
         existingOrganizationId: {type: [string, 'null'], format: uuid, description: Visible to OPERATOR only; set when the tax code already has an organization.}
