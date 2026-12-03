@@ -404,6 +404,16 @@ Mã consent bật/tắt:
 | `LISTING_AUTO_INTRODUCTION` | `LISTING` | thành viên `TRADE` của tổ chức seller | rfq-service ngay trước khi gửi giới thiệu |
 | `SHARE_ORIGINAL_DOCUMENTS` | `CONTRACT` | thành viên `TRADE` của tổ chức seller (tự cam kết đã được người đứng tên giấy tờ đồng ý) | audit-service khi đưa file gốc vào gói bằng chứng EUDR |
 
+Câu chữ hiện hành (D145, 03/12/2026). Đây là nguồn duy nhất: user-service nạp nguyên văn vào file câu chữ, tự tính `statementHash`, trả qua `getConsentStatement`; FE chỉ hiển thị `text` từ API, không tự viết câu. Đổi câu = thêm phiên bản mới ở đây rồi ở file BE, không ghi đè.
+
+| Mã | Phiên bản | Câu chữ | `documentUrl` |
+|---|---|---|---|
+| `TERMS_OF_USE` | `2026.12` | Tôi đã đọc, hiểu và đồng ý tuân thủ Điều khoản sử dụng nền tảng AgriContract, bao gồm quy chế giao dịch cà phê theo hợp đồng, cơ chế ký quỹ trung gian, quy trình giám định độc lập khi có bất đồng và nguyên tắc lưu trữ bằng chứng bất biến. | `/terms` (nội dung: `terms-of-use.md` bản 2026.12) |
+| `TAX_LOOKUP` | `1.0` | Tôi đồng ý cho AgriContract gửi mã số thuế của tổ chức tới dịch vụ tra cứu doanh nghiệp bên ngoài (VietQR/Casso) để đối chiếu tên, địa chỉ và trạng thái hoạt động. Kết quả chỉ dùng để thẩm định hồ sơ; nhân viên vận hành vẫn duyệt hồ sơ. | — |
+| `RFQ_AUTO_INTRODUCTION` | `1.0` | Tôi đồng ý cho phép nền tảng tự động giới thiệu các nhà cung cấp phù hợp với nhu cầu mua (RFQ) đã đăng của tổ chức. | — |
+| `LISTING_AUTO_INTRODUCTION` | `1.0` | Tôi đồng ý cho phép nền tảng tự động giới thiệu tin mở bán của tổ chức tới các bên mua có nhu cầu phù hợp. | — |
+| `SHARE_ORIGINAL_DOCUMENTS` | `1.0` | Tôi đồng ý cho AgriContract đưa bản gốc giấy tờ pháp lý vùng trồng vào gói bằng chứng EUDR gửi cho bên mua của hợp đồng này, khi bên mua yêu cầu. Tôi cam kết đã được người đứng tên các giấy tờ này đồng ý cho chia sẻ. | — |
+
 - Mặc định **tắt** với mọi mã trừ `TERMS_OF_USE` (bắt buộc để dùng sàn).
 - Mỗi lần bật/tắt là một dòng mới, không sửa: ai bấm (`actorUserId`), tổ chức, mã, phạm vi, câu chữ đã hiển thị (`statementCode` + `statementVersion` + `statementHash`), `GRANTED`/`WITHDRAWN`, thời điểm. Trạng thái hiện tại = dòng mới nhất theo `(code, scopeType, scopeId)`.
 - Consent theo phạm vi RFQ/listing/hợp đồng thuộc **tổ chức**, không thuộc riêng người bấm: Lan bật nhận giới thiệu cho RFQ-12 thì Nam cùng công ty tắt được.
