@@ -55,6 +55,8 @@ Public request không được inject identity giả. Nếu JWT optional nhưng 
 | `GET /api/v1/security/audit-hash` | audit-service | `X-Api-Key` + rate limit; hash read-only. **Sửa 17/07/2026:** data (`audit_record`) thuộc audit-service nên audit-service serve trực tiếp — bank-service chỉ giữ lock/unlock (bank §3.5.1), không tạo Feign bank→audit chỉ để đọc hộ |
 | `GET /api/v1/consents/statements/{code}` | user-service | **Mới 02/12/2026:** câu chữ consent đang hiệu lực, gồm điều khoản sử dụng — đọc được trước khi đăng nhập |
 | `POST /api/v1/public/organizations/representative-requests` | user-service | **Mới 02/12/2026 (D132):** người đại diện theo pháp luật chưa có tài khoản gửi công văn thu hồi/từ chối ủy quyền; rate limit per-IP, OPERATOR xác minh thủ công |
+| `GET /api/v1/public/document-signing-certificate` | audit-service | **Mới 03/12/2026 (D141):** chứng thư ký PDF của sàn + dấu vân tay cho trang "Kiểm tra chữ ký tài liệu" (hash-chain §4.7); cache được |
+| `POST /api/v1/public/account-recovery/**` | user-service | **Mới 03/12/2026 (D141):** khôi phục tài khoản khi không đăng nhập được — OTP qua số điện thoại, yêu cầu kèm CCCD, link "Không phải tôi" (user-service §14); rate limit per-IP và per-số điện thoại |
 | `/actuator/health`, `/actuator/info` | Gateway | Public operational probe; không expose env/config |
 
 Public policy match theo **method + exact path pattern**, không dùng prefix rộng như Phase 1 (`startsWith("/products")`).
@@ -83,15 +85,20 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | Path | Role tại Gateway | Destination |
 |---|---|---|
 | `GET /api/v1/admin/users?verificationStatus=...`, `GET /api/v1/admin/users/{id}` (chi tiết KYC có read-audit, #155), `POST /api/v1/admin/users/{id}/verify\|reject` | OPERATOR | user-service (KYC) |
-| `/api/v1/admin/users/**` còn lại (account/role) | ADMIN | user-service |
+| `PUT /api/v1/admin/staff/{id}/inspector-licence` (exact path, đứng trước wildcard dưới) | OPERATOR | user-service — **mới 03/12/2026 (D141):** nhập / rút ngắn hạn giấy phép INSPECTOR |
+| `/api/v1/admin/staff/**` | ADMIN | user-service — **mới 03/12/2026 (D141):** tạo / khoá / mở khoá nhân viên, role cố định (user-service §13) |
+| `/api/v1/admin/account-recovery/**` | OPERATOR | user-service — **mới 03/12/2026 (D141):** duyệt yêu cầu khôi phục mất cả email lẫn số điện thoại |
+| `/api/v1/admin/users/**` còn lại (account search) | ADMIN | user-service — **03/12/2026 (D141):** bỏ API đổi role |
 | `/api/v1/admin/categories/**`, `/api/v1/admin/products/**` | OPERATOR | product-service |
-| Route `InitiateLevel2Inspection` (exact path, đứng trước wildcard) | ARBITRATOR | inspection-service |
+| ~~Route `InitiateLevel2Inspection`~~ | — | **Bỏ (D114):** Level 2 chỉ mở khi bên bị quy lỗi chọn lúc phản đối kết quả 1.5, không còn thao tác của ARBITRATOR |
+| `POST\|DELETE /api/v1/inspections/level2-organisations/**` | ADMIN | inspection-service — **D115:** allowlist tổ chức Level 2 (đọc danh sách: authenticated) |
 | `/api/v1/admin/inspections/**` còn lại (case ID, review `PENDING_REVIEW`, upload thủ công) | OPERATOR | inspection-service |
 | `POST /api/v1/admin/reputation/actions/propose` | OPERATOR | reputation-service |
 | `POST /api/v1/admin/reputation/actions/{id}/approve\|reject` | ARBITRATOR | reputation-service |
 | `/api/v1/admin/reputation/**` còn lại (đọc hàng đợi) | OPERATOR, ARBITRATOR | reputation-service |
 | `POST /api/v1/contracts/{id}/breach-cases/{id}/review\|resolve`, `POST .../milestones/{id}/force-majeure/resolve` | ARBITRATOR | contract-service |
-| `POST /api/v1/contracts/{id}/activation/**`, retry funding milestone | OPERATOR | contract-service |
+| `/api/v1/contracts/{id}/activation/cancel/**`, `POST /api/v1/contracts/{id}/activation/cancel` (exact, đứng trước dòng dưới) | BUYER, SELLER | contract-service — **D42:** bên của hợp đồng yêu cầu huỷ khi khoá cọc thất bại |
+| `POST /api/v1/contracts/{id}/activation/**` còn lại, retry funding milestone | OPERATOR | contract-service |
 | `/api/v1/admin/prices/**` hoặc `POST /api/v1/prices/manual` | OPERATOR | pricing-service |
 | `/api/v1/admin/analytics/**`, `/api/v1/analytics/**` | ADMIN | analytics-service |
 | `/api/v1/admin/security/**` | ADMIN | bank-service — đọc lịch sử `system_lock`/`used_nonce`, admin security workflow; **không** được emergency unlock |
