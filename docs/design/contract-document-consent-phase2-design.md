@@ -126,6 +126,15 @@ Chữ ký thứ hai commit
 
 Không render PDF trong transaction ký. Lỗi render/file storage không được làm mất hoặc rollback hai chữ ký; worker retry idempotent theo `documentId`, và cùng một final source/version chỉ có một document READY. Final PDF không được overwrite; sửa lỗi nội dung phải tạo contract replacement/version mới theo flow nghiệp vụ, không thay file cũ.
 
+### 5b. Ký số PDF của sàn (mới 03/12/2026, D141)
+
+Mọi PDF contract-service trả ra hoặc lưu (`DRAFT_PREVIEW`, `PARTIALLY_SIGNED`, `FINAL_SIGNED_CONTRACT`, tài liệu hậu ký, bảng kê 02/TNDN) được **ký PDF/CMS** ngay sau khi render, trước khi lưu qua file-service hay trả bytes. Chung luật với sao kê (escrow) và gói bằng chứng EUDR (audit-service):
+
+- **Một thư viện** trong `shared/java` (PDFBox): nạp khoá riêng + chứng thư (PKCS#12 + mật khẩu) từ biến môi trường như mọi secret khác — không commit, không nằm trong image; thiếu khoá → service không khởi động. **Một khoá** cho cả sàn, người nhận chỉ đối chiếu một dấu vân tay "AgriContract".
+- Ký ≠ chữ ký của các bên. Chữ ký PDF chỉ chứng minh **file không bị sửa kể từ lúc sàn xuất ra**; ý chí của buyer/seller vẫn là chữ ký trong hệ thống (§4, signature design). Không dùng CA giả lập (D140).
+- `documentFileHash` là SHA-256 của bytes **đã ký** (bytes được lưu và gửi đi).
+- Người nhận mở bằng Adobe/Foxit: sửa một con số → trình đọc báo chữ ký không hợp lệ. Chứng thư tự ký → đối chiếu dấu vân tay ở 3 chỗ ngoài file: trang công khai, chân mail hợp đồng, record trong chain (hash-chain §4.7). Không in dấu vân tay vào chính PDF.
+
 ## 6. API và event
 
 Public read surface do contract-service sở hữu:
@@ -138,7 +147,7 @@ GET /api/v1/contracts/{contractId}/documents/{documentId}
 
 Endpoint list trả metadata; endpoint theo `documentId` proxy bytes của document READY sau khi kiểm tra participant ownership. Không lộ bucket/object key trực tiếp. Preview chỉ render server-side từ snapshot hiện hành và bắt buộc watermark.
 
-Canonical event `contract.document_generated` mang `documentId`, `contractId`, `documentType`, `fileId`, `sourceContentHash`, `documentFileHash`, `templateCode`, `templateVersion`, `generatedAt`. Audit-service ingest event này; notification command cho final document dedup theo `documentId + recipient + notificationType`.
+Canonical event `contract.document_generated` mang `documentId`, `contractId`, `documentType`, `fileId`, `sourceContentHash`, `documentFileHash`, `templateCode`, `templateVersion`, `generatedAt`, và `signingCertificateFingerprint` (D141, hash-chain §4.7). Audit-service ingest event này; notification command cho final document dedup theo `documentId + recipient + notificationType`.
 
 ## 7. Lưu trữ, retention và kiểm chứng
 
