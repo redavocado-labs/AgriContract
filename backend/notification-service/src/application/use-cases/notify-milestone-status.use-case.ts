@@ -135,6 +135,22 @@ const SETTLEMENT_PATHS = {
     'Bên bán không trả lời báo lỗi khối lượng của bên mua đúng hạn, nên đợt',
     'được tất toán theo cân của bên mua, không phạt.',
   ],
+  // The paths of the frozen settlement enum (golden-flow-api.yaml, #872):
+  // contract-service publishes these in place of DISPUTE_RESOLVED once #872
+  // lands; until then no row was ever written with them, so milestone-
+  // confirmed/v2 keeps its version.
+  INSPECTION_RESOLVED: [
+    'Đợt được tất toán theo kết quả giám định đã được duyệt.',
+  ],
+  CONCEDED: [
+    'Một bên đã chấp nhận yêu cầu của bên kia trong tranh chấp, nên đợt được',
+    'tất toán theo yêu cầu đó.',
+  ],
+  MUTUAL_SETTLEMENT: [
+    'Hai bên đã thoả thuận số tiền giải quyết tranh chấp, nên đợt được tất',
+    'toán theo số tiền đó.',
+  ],
+  // Older values, still read until contract-service stops sending them.
   INSPECTED_CONFORMING: ['Giám định Level 1.5 kết luận hàng đạt yêu cầu.'],
   DISPUTE_RESOLVED: [
     'Đợt được tất toán theo quyết định về tranh chấp của đợt.',
