@@ -4,9 +4,7 @@ import { useLocation } from "react-router-dom"
 import { useUnreadNotificationCount } from "@/features/notifications"
 import { useOrganizationProfile } from "@/features/organization"
 import { useAuthStore } from "@/shared/auth/auth-store"
-import { logout } from "@/shared/auth/keycloak"
-import { AppShell, type ShellCrumb } from "@/shared/layout"
-import { Button } from "@/shared/ui/button"
+import { AppLogoutButton, AppShell, type ShellCrumb } from "@/shared/layout"
 import { buildAppNavItems } from "./app-nav"
 
 interface AppPageShellProps {
@@ -32,20 +30,7 @@ function AppPageShell({
     <AppShell
       items={items}
       organizationName={profile.data?.organizationName ?? undefined}
-      accountSlot={
-        <Button
-          type="button"
-          variant="outline"
-          aria-label="Đăng xuất"
-          className="gap-2 px-3 lg:w-full"
-          onClick={() => void logout()}
-        >
-          <span className="ms text-lg" aria-hidden="true">
-            logout
-          </span>
-          <span className="hidden sm:inline">Đăng xuất</span>
-        </Button>
-      }
+      accountSlot={<AppLogoutButton />}
       title={title}
       crumbs={crumbs}
       aside={aside}

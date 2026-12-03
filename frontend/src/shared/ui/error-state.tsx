@@ -1,7 +1,7 @@
 import { parseApiError } from "@/shared/api/errors"
 import { EmptyState } from "@/shared/ui/empty-state"
 
-type ErrorStateKind = "not_found" | "forbidden" | "network" | "server"
+type ErrorStateKind = "not_found" | "forbidden" | "network" | "server" | "client"
 
 interface ErrorStateProps {
   error?: unknown
@@ -39,7 +39,8 @@ function classifyError(
   }
   if (parsed.status === 403) return "forbidden"
   if (parsed.status === 0 || parsed.code === "NETWORK_ERROR") return "network"
-  return "server"
+  if (parsed.status >= 500) return "server"
+  return "client"
 }
 
 function ErrorState({
@@ -58,6 +59,7 @@ function ErrorState({
   retryLabel = "Thử lại",
   className,
 }: ErrorStateProps) {
+  const parsed = parseApiError(error)
   const resolvedKind = classifyError(
     error,
     kind,
@@ -123,12 +125,26 @@ function ErrorState({
     )
   }
 
+  if (resolvedKind === "server") {
+    return (
+      <EmptyState
+        role="alert"
+        variant="error"
+        title={title ?? "Hệ thống đang bận"}
+        description={description ?? "Vui lòng thử lại sau ít phút."}
+        actionLabel={onRetry ? retryLabel : undefined}
+        onAction={onRetry}
+        className={className}
+      />
+    )
+  }
+
   return (
     <EmptyState
       role="alert"
       variant="error"
-      title={title ?? "Hệ thống đang bận"}
-      description={description ?? "Vui lòng thử lại sau ít phút."}
+      title={title ?? "Không tải được dữ liệu"}
+      description={description ?? parsed.message}
       actionLabel={onRetry ? retryLabel : undefined}
       onAction={onRetry}
       className={className}

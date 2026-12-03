@@ -23,7 +23,11 @@ afterEach(() => {
   cleanup()
 })
 
-function makeAxiosError(status?: number, code?: string) {
+function makeAxiosError(
+  status?: number,
+  code?: string,
+  message = "Server message"
+) {
   const headers = new AxiosHeaders()
   const config = { headers }
   if (status === undefined) {
@@ -39,7 +43,7 @@ function makeAxiosError(status?: number, code?: string) {
       statusText: String(status),
       headers,
       config,
-      data: code ? { status, code, message: "Server message" } : {},
+      data: code ? { status, code, message } : {},
     }
   )
 }
@@ -122,6 +126,20 @@ describe("ErrorState (4 kinds)", () => {
     const retryBtn = screen.getByRole("button", { name: "Thử lại" })
     await user.click(retryBtn)
     expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it("preserves title and server message for 4xx client errors like 400 filter failure", () => {
+    renderWithRouter(
+      <ErrorState
+        error={makeAxiosError(400, "INVALID_FILTER", "Bộ lọc ngày không hợp lệ.")}
+        title="Chưa tải được danh sách"
+        onRetry={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText("Chưa tải được danh sách")).toBeTruthy()
+    expect(screen.getByText("Bộ lọc ngày không hợp lệ.")).toBeTruthy()
+    expect(screen.queryByText("Hệ thống đang bận")).toBeNull()
   })
 })
 
