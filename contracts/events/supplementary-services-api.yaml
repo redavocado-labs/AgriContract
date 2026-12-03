@@ -838,7 +838,8 @@ paths:
       summary: Upload one KYC document
       description: >-
         Raw body stored through file-service storeOnBehalfOf. Allowed while the profile is PENDING or REJECTED; at
-        most 10 documents. At least one READY BUSINESS_LICENSE is required before verifyUser succeeds.
+        most 10 documents. Planned (review 02/12): a VERIFIED organization may also upload AUTHORIZATION_LETTER and
+        OTHER for submitOrganizationAuthorization and submitRepresentativeChange; BUSINESS_LICENSE stays 409 PROFILE_VERIFIED. At least one READY BUSINESS_LICENSE is required before verifyUser succeeds.
       x-owner: user-service
       x-auth: BUYER, SELLER
       x-idempotency: required
@@ -1504,7 +1505,8 @@ paths:
   /api/v1/listings/{listingId}/offers:
     post:
       operationId: createOffer
-      summary: Buyer creates an offer against a listing
+      deprecated: true
+      summary: Removed. Stale Phase 1 path; offers start from a conversation (contract-service createContract).
       description: >-
         Source product-service design §4. Fails closed on user-service outage /
         actor not eligible. The accepted offer becomes the contract seed
@@ -2412,6 +2414,19 @@ paths:
         '401': {description: No signed-in caller}
         '403': {description: Role or ownership refused}
         '404': {description: Not found}
+    delete:
+      operationId: deleteRfqDraft
+      x-implementation: planned
+      x-owner: rfq-service
+      x-auth: BUYER
+      summary: Delete a DRAFT RFQ of the caller's organization; OPEN and CLOSED use closeRfq instead
+      parameters:
+        - { name: rfqId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted }
+        "403": { description: Not the buyer organization }
+        "404": { description: Not found }
+        "409": { description: Not DRAFT }
     put:
       operationId: updateRfq
       x-implementation: planned
@@ -2753,6 +2768,45 @@ paths:
       responses:
         '101': {description: Switching protocols}
         '401': {description: No signed-in caller}
+  /api/v1/admin/conversations:
+    get:
+      operationId: listConversationsForStaff
+      x-implementation: planned
+      x-owner: conversation-service
+      x-auth: OPERATOR, ARBITRATOR
+      summary: Conversations linked to a contract, to find the conversationId for readConversationForDispute
+      description: Returns metadata only (no message text), so it needs no open dispute and writes no read-audit.
+      parameters:
+        - { name: contractId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ConversationResponse' } } } } }
+        "403": { description: Not OPERATOR or ARBITRATOR }
+  /api/v1/admin/prices/ingestion-failures:
+    get:
+      operationId: listPriceIngestionFailures
+      x-implementation: planned
+      x-owner: pricing-service
+      x-auth: OPERATOR
+      summary: Rows of price_ingestion_failure, newest first, so the OPERATOR knows when to enter a price by hand (pricing design 3)
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PriceIngestionFailurePage' } } } }
+        "403": { description: Not OPERATOR }
+  /api/v1/admin/files/email-intake-failures:
+    get:
+      operationId: listEmailIntakeFailures
+      x-implementation: planned
+      x-owner: file-service
+      x-auth: OPERATOR
+      summary: Rows of email_intake_failure (file-service design 4.1), newest first, so the OPERATOR can follow up a Level 2 report mail that was not stored
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EmailIntakeFailurePage' } } } }
+        "403": { description: Not OPERATOR }
   /api/v1/admin/conversations/{conversationId}/messages:
     get:
       operationId: readConversationForDispute
@@ -3009,7 +3063,7 @@ paths:
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
-        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/EvidencePackage' } } } } }
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvidencePackagePage' } } } }
         "403": { description: Not OPERATOR }
   /api/v1/admin/eudr/evidence-packages/{packageId}/regeneration:
     post:
@@ -3029,6 +3083,55 @@ paths:
 
 components:
   schemas:
+    PriceIngestionFailurePage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements]
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, commodity, failureReason, detectedAt]
+            properties:
+              id: { type: string, format: uuid }
+              commodity: { type: string }
+              failureReason: { type: string }
+              detectedAt: { type: string, format: date-time }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+    EmailIntakeFailurePage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements]
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, receivedAt, reason]
+            properties:
+              id: { type: string, format: uuid }
+              senderDomain: { type: [string, 'null'] }
+              subject: { type: [string, 'null'] }
+              attachmentName: { type: [string, 'null'] }
+              reason: { type: string }
+              receivedAt: { type: string, format: date-time }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+    EvidencePackagePage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/EvidencePackage' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
     ProvinceRow:
       type: object
       additionalProperties: false
@@ -3458,6 +3561,8 @@ components:
         - type: object
           required: [plot, overlappingPlots, geoRiskLevel, verificationLevel, cadastralExtractFileId, fieldPhotoVerifiedAt, history]
           properties:
+            files: { type: array, items: { $ref: '#/components/schemas/PlotFileRow' }, x-implementation: planned, description: 'Every file of the plot, opened with downloadPlotReviewFile (#844).' }
+            eudrAssessment: { oneOf: [{ $ref: '#/components/schemas/PlotEudrAssessment' }, { type: 'null' }], x-implementation: planned, description: 'Layer 2 detail to read before concludePlotEudrReview; null when not reached.' }
             plot: { $ref: '#/components/schemas/PlotGeometryView' }
             overlappingPlots:
               type: array
@@ -3976,6 +4081,7 @@ components:
         - type: object
           required: [rfqId, buyerOrganizationId, status, version, offeredQuantityKg, signedQuantityKg, createdAt]
           properties:
+            matchCount: {type: [integer, 'null'], minimum: 0, x-implementation: planned, description: 'Listings scoring 75 or more on the current version; null for DRAFT.'}
             rfqId: {type: string, format: uuid}
             buyerOrganizationId: {type: string, format: uuid}
             createdByUserId: {type: string, format: uuid}
@@ -4115,6 +4221,7 @@ components:
       additionalProperties: false
       required: [conversationId, buyerOrganizationId, sellerOrganizationId, origin, status, sellerVisible, contractIds, unread]
       properties:
+        lastMessagePreview: {type: [string, 'null'], maxLength: 120, x-implementation: planned, description: 'First 120 characters of the last TEXT message, or the label of the last system message.'}
         conversationId: {type: string, format: uuid}
         buyerOrganizationId: {type: string, format: uuid}
         buyerOrganizationName: {type: string}
@@ -4161,6 +4268,20 @@ components:
       additionalProperties: false
       required: [messageId, conversationId, sequence, type, contentHash, createdAt]
       properties:
+        listingSummary:
+          x-implementation: planned
+          description: LISTING_CARD and AUTO_INTRODUCTION only, read when the list is built; null otherwise.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [listingId, productName, status]
+              additionalProperties: false
+              properties:
+                listingId: {type: string, format: uuid}
+                productName: {type: string}
+                unitPrice: {type: [number, 'null']}
+                coverImageFileId: {type: [string, 'null'], format: uuid}
+                status: {type: string}
         messageId: {type: string, format: uuid}
         conversationId: {type: string, format: uuid}
         sequence: {type: integer, minimum: 1}
