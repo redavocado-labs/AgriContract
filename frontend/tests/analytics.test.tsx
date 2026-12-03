@@ -110,9 +110,9 @@ describe("AdminAnalyticsPage (UC53)", () => {
       },
     })
     show("/admin/analytics?tab=escrow")
-    expect(await screen.findByText("5.000.000.000 ₫")).toBeTruthy()
+    expect(await screen.findByText("5.000.000.000,00 ₫")).toBeTruthy()
     expect(screen.getByText("97%")).toBeTruthy()
-    expect(screen.getByText("50.000.000 ₫")).toBeTruthy()
+    expect(screen.getByText("50.000.000,00 ₫")).toBeTruthy()
   })
 
   it("force majeure tab shows months, peaks and commodities", async () => {
@@ -159,7 +159,7 @@ describe("analytics formatting", () => {
     expect(formatRate(null)).toBe("—")
     expect(formatRate(0.0677)).toBe("6,77%")
     expect(formatRate(1)).toBe("100%")
-    expect(formatSignedVnd("-1000.00")).toBe("−1.000 ₫")
+    expect(formatSignedVnd("-1000.00")).toBe("−1.000,00 ₫")
     expect(parseYearInput("2026")).toBe(2026)
     expect(parseYearInput("1999")).toBeNull()
     expect(parseMonthInput("2026-13")).toBeNull()

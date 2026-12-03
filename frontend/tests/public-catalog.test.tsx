@@ -238,9 +238,9 @@ it("loads the latest price anonymously and shows when the selected province has 
     }),
   )
   open("/prices")
-  expect(await screen.findByText("88.500 ₫/kg")).toBeTruthy()
+  expect(await screen.findByText("88.500,00 ₫/kg")).toBeTruthy()
   expect(screen.getByText("Giá này đã cũ")).toBeTruthy()
   fireEvent.change(screen.getByLabelText("Tỉnh"), { target: { value: "lam-dong" } })
   expect(await screen.findByText("Chưa có giá cho tỉnh này")).toBeTruthy()
-  expect(screen.queryByText("88.500 ₫/kg")).toBeNull()
+  expect(screen.queryByText("88.500,00 ₫/kg")).toBeNull()
 })

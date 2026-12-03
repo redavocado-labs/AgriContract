@@ -33,7 +33,7 @@ describe("audit event labels and formatting", () => {
         sourceEventType: "milestone.settled",
         content: { actualAmount: "948100000.00" },
       })
-    ).toBe("Tất toán đợt giao — giải ngân 948.100.000 ₫")
+    ).toBe("Tất toán đợt giao — giải ngân 948.100.000,00 ₫")
 
     expect(
       formatAuditEventLabel({
