@@ -366,7 +366,7 @@ Mọi thao tác trên tổ chức, thành viên, ủy quyền, giấy tờ là a
 
 | Service | Thay đổi |
 |---|---|
-| contract-service | Bên hợp đồng = `buyerOrganizationId`/`sellerOrganizationId`; `sign()` và mọi hành động cần `SIGN` gọi `checkOrganizationAuthorityInternal` ở initiate **và** verify (signature §5); chữ ký lưu người ký + căn cứ đại diện; chặn buyer và seller cùng tổ chức |
+| contract-service | Bên hợp đồng = `buyerOrganizationId`/`sellerOrganizationId`; `sign()` và mọi hành động cần `SIGN` gọi `checkOrganizationAuthorityInternal` ở initiate **và** verify (signature §5); chữ ký lưu người ký + căn cứ đại diện; mỗi lần tạo/sửa điều khoản đọc `getOrganizationPartyDetailsInternal` (`legalName`, `taxCode`, `address`, `type` của tổ chức) để chụp vào `ContractTermsSnapshot.parties` (D143, contract-document §5c) — không trả tài khoản ngân hàng, không trả người đại diện; chặn buyer và seller cùng tổ chức |
 | escrow / bank | Tiền cọc, thanh toán từ và về tài khoản của tổ chức (#797 đổi từ mỗi user sang mỗi tổ chức) |
 | reputation-service | Điểm và khoá theo tổ chức; `reputation.locked/unlocked` mang `organizationId` |
 | product-service | Listing thuộc tổ chức seller; `ListingResponse.sellerOrganizationId` |
