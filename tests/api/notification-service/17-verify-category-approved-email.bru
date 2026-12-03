@@ -21,6 +21,7 @@ tests {
   });
 
   test("subject matches category approved template", function() {
-    expect(res.getBody().items[0].Content.Headers.Subject[0]).to.equal("[AgriContract] Category proposal approved");
+    const { mailSubject } = require('./e2e/helpers.js');
+    expect(mailSubject(res.getBody().items[0])).to.equal("[AgriContract] Danh mục đề xuất đã được duyệt");
   });
 }

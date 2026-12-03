@@ -30,8 +30,8 @@ script:pre-request {
   const { mailCode, variable } = require('./e2e/helpers.js');
   bru.setVar('verify_key', randomUUID());
   bru.setVar('sign_code', await mailCode(bru, variable(bru, 'buyer1_email'),
-    '[AgriContract] Your contract signing code',
-    (body) => body.replace(/=\r?\n/g, '').includes(bru.getVar('contract_id'))));
+    '[AgriContract] Mã OTP ký hợp đồng',
+    (body) => body.includes(bru.getVar('contract_id'))));
 }
 
 tests {
