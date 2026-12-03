@@ -3008,6 +3008,21 @@ paths:
       responses:
         '200': {description: Membership., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationMembershipInternal'}}}}
         '404': {$ref: '#/components/responses/NotFound'}
+  /internal/v1/organizations/{organizationId}/party-details:
+    x-service-owner: user-service
+    get:
+      x-internal: true
+      x-implementation: planned
+      operationId: getOrganizationPartyDetailsInternal
+      security: [{serviceAuth: []}]
+      description: >-
+        D143. What a contract prints about a party: legal name, tax code and registered address as approved
+        (user-service §10.1). contract-service reads it on every create/PATCH of the terms to fill
+        ContractTermsSnapshot.parties. No bank account, no representative, no cache.
+      parameters: [{name: organizationId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Party details., content: {application/json: {schema: {$ref: '#/components/schemas/PartySnapshot'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
   /internal/v1/organizations/authority-checks:
     x-service-owner: user-service
     post:
@@ -3862,7 +3877,7 @@ components:
         shortfallPenaltyThreshold: {type: number, minimum: 0.03, maximum: 0.15}
         buyerPenaltyRate: {type: number, minimum: 0, maximum: 1, description: Must be <= legalProfile.maxContractualPenaltyRate; 8% by default for VN_COMMERCIAL_LAW.}
         sellerPenaltyRate: {type: number, minimum: 0, maximum: 1, description: Must be <= legalProfile.maxContractualPenaltyRate; 8% by default for VN_COMMERCIAL_LAW.}
-        forceMajeureReportWindowDays: {type: integer, minimum: 1, description: Calendar-day window anchored to the seller-known event timestamp and resolved in Asia/Ho_Chi_Minh.}
+        forceMajeureReportWindowDays: {type: integer, minimum: 1, description: 'Vietnam business-day window counted from the date the seller declares it learned of the event (D120), resolved in Asia/Ho_Chi_Minh; a later report needs a lateness reason.'}
         buyerConfirmWindowDays: {type: integer, minimum: 2, maximum: 10, description: Vietnam business-day window calculated in Asia/Ho_Chi_Minh from entry into BUYER_RECEIVED.}
         fundingLeadBusinessDays: {type: integer, minimum: 3, maximum: 60, description: "Vietnam business days before each milestone's expectedDeliveryDate on which contract-service requests the batch lock (milestone.funding_requested). Negotiated per contract; floor 3 protects the seller, ceiling 60 only rejects unreasonable input. Same value for every milestone."}
         buyerDepositRate: {type: number, minimum: 0, maximum: 1, description: "Locked once at SIGNED against nominal totalContractValue and never recomputed from milestone price adjustments. Signed legacy snapshots outside the current negotiation band remain readable and operable."}
@@ -3888,9 +3903,32 @@ components:
           required: [contractTemplateCode, contractTemplateVersion, contractTemplateHash, coffeeQualityProfileVersion, goodsTerms, totalContractValue, fundingLeadBusinessDays]
           properties:
             contractTemplateCode: {type: string, const: VN_COFFEE_B2B, readOnly: true}
-            contractTemplateVersion: {type: string, minLength: 1, readOnly: true}
+            contractTemplateVersion: {type: string, minLength: 1, readOnly: true, description: 'D143: "2.0" for new terms; 1.0 is retired (no signed contract uses it).'}
             contractTemplateHash: {type: string, pattern: '^[a-f0-9]{64}$', readOnly: true}
             coffeeQualityProfileVersion: {type: string, minLength: 1, readOnly: true, description: Versioned internal coffee-quality profile; no external ISO/TCVN claim is implied.}
+            parties:
+              allOf: [{$ref: '#/components/schemas/PartiesSnapshot'}]
+              readOnly: true
+              x-implementation: planned
+              description: 'D143. Both organizations as printed in the contract, read from user-service on every create/PATCH of the terms and covered by signedContentHash. A later change of the organization does not change a signed contract.'
+            sellerResponseWindowDays:
+              type: integer
+              minimum: 1
+              readOnly: true
+              x-implementation: planned
+              description: 'D143. Vietnam business days for the seller to answer a milestone flag; also the contest window after a fault decision (GB-50). Filled from config when the terms are set; the contract runs on this value for its whole life.'
+            fundingCureWindowDays:
+              type: integer
+              minimum: 1
+              readOnly: true
+              x-implementation: planned
+              description: D143. Vietnam business days for the buyer to cure a failed milestone funding lock before it is a buyer breach (milestone-escrow §6b). Filled from config when the terms are set.
+            activationCancelOneSidedWindowBusinessDays:
+              type: integer
+              minimum: 1
+              readOnly: true
+              x-implementation: planned
+              description: D143. Vietnam business days after the first failed deposit lock after which one party alone may cancel activation (milestone-escrow §3.1). Filled from config when the terms are set.
             goodsTerms: {$ref: '#/components/schemas/GoodsTermsSnapshot'}
             totalContractValue:
               type: string
@@ -3899,6 +3937,26 @@ components:
               readOnly: true
               description: Server-derived agreedPrice multiplied by total committed quantity, rounded once to the whole dong HALF_UP (D65); deposits always use this nominal value and are rounded the same way. Technical maximum 9,999,999,999,999,999.99 VND.
       unevaluatedProperties: false
+    PartiesSnapshot:
+      type: object
+      x-implementation: planned
+      required: [buyer, seller]
+      additionalProperties: false
+      properties:
+        buyer: {$ref: '#/components/schemas/PartySnapshot'}
+        seller: {$ref: '#/components/schemas/PartySnapshot'}
+    PartySnapshot:
+      type: object
+      x-implementation: planned
+      description: D143. No bank account (D142) and no representative; who signed comes from the signature basis.
+      required: [organizationId, organizationType, legalName, taxCode, address]
+      additionalProperties: false
+      properties:
+        organizationId: {type: string, format: uuid}
+        organizationType: {enum: [ENTERPRISE, HOUSEHOLD]}
+        legalName: {type: string, minLength: 1, maxLength: 300}
+        taxCode: {type: string, pattern: '^[0-9]{10}(-[0-9]{3})?$'}
+        address: {type: string, minLength: 1, maxLength: 500}
     LegalProfile:
       type: object
       required: [governingLaw, contractType, maxContractualPenaltyRate, damagesPolicy]
@@ -4085,6 +4143,12 @@ components:
             - {$ref: '#/components/schemas/NextStep'}
             - {type: 'null'}
         contractId: {type: string, format: uuid}
+        contractNumber:
+          type: [string, 'null']
+          pattern: '^AC-[0-9]{4}-[0-9]{6}$'
+          readOnly: true
+          x-implementation: planned
+          description: 'D143. Human-readable number printed on every page of the PDF, assigned when the offer is created (per-year sequence) and never changed. An identifier, not a term: outside signedContentHash. Null only on rows created before it existed.'
         listingId: {type: string, format: uuid}
         reservedQuantity: {type: number, exclusiveMinimum: 0, readOnly: true, description: Product-service reservation snapshot in canonical kilograms (kg); must equal the sum of milestone committedQuantity before SIGNED. Contract-service never treats this as an inventory counter.}
         buyerId: {type: string, format: uuid}
