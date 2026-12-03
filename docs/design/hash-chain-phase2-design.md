@@ -342,7 +342,7 @@ contract.signed  → audit-service gọi product getContractPlotEudrEvidence(con
                  → dựng gói (JSON chuẩn hoá) → packageHash → bản ghi EUDR_PACKAGE_FROZEN vào chain
                  → status FROZEN
 contract.settled → thêm lượng thực giao từng đợt (từ milestone.settled đã có trong chain)
-                 → sinh PDF + GeoJSON + CSV qua file-service storeSystemGenerated
+                 → sinh PDF (ký PDF/CMS bằng khoá của sàn, D141 §4.7) + GeoJSON + CSV qua file-service storeSystemGenerated
                  → bản ghi EUDR_PACKAGE_FINALIZED (hash từng file) → status FINAL
 lỗi sinh file    → status GENERATION_FAILED, OPERATOR bấm sinh lại (nội dung đóng băng không đổi)
 ```

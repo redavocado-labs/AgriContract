@@ -1232,7 +1232,7 @@ Các mẫu nghiệp vụ dưới đây được literature/standard-contract xá
 - Cuối: "Tổng giá trị hàng hoá, dịch vụ mua vào" bằng số và bằng chữ; "Ngày … tháng … năm …"; hai ô ký: **Người lập bảng kê** (ký, ghi rõ họ tên) và **Người đại diện hoặc người được ủy quyền của doanh nghiệp** (ký tên, đóng dấu).
 - Tên, địa chỉ, số căn cước của chủ hộ lấy từ user-service qua API nội bộ lúc xuất (không lưu bản sao ở contract-service). Căn cứ chia sẻ cho buyer: hồ sơ chi phí bắt buộc theo Thông tư 20/2026 cho giao dịch chính chủ hộ đã ký; mỗi lần xuất ghi log (ai, tổ chức, kỳ).
 
-**Định dạng:** **PDF** theo bố cục mẫu để in, ký, đóng dấu, lưu hồ sơ; **XLSX** cùng dữ liệu (một sheet mỗi nơi thu mua + sheet tổng hợp) để kế toán nhập sổ. Danh sách khác của hệ thống (hợp đồng, sao kê, nhật ký bằng chứng) dùng **CSV UTF-8 có BOM** để Excel mở đúng tiếng Việt.
+**Định dạng:** **PDF** theo bố cục mẫu để in, ký, đóng dấu, lưu hồ sơ — PDF xuất ra được ký PDF/CMS bằng khoá của sàn (D141, contract-document-consent §5b), ô ký tay của doanh nghiệp vẫn để trống; **XLSX** cùng dữ liệu (một sheet mỗi nơi thu mua + sheet tổng hợp) để kế toán nhập sổ. Danh sách khác của hệ thống (hợp đồng, sao kê, nhật ký bằng chứng) dùng **CSV UTF-8 có BOM** để Excel mở đúng tiếng Việt.
 
 ## 9. Status — Milestone Escrow Design
 
