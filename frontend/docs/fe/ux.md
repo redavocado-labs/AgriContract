@@ -63,7 +63,9 @@ Already applied in the design:
 
 ## 6. Confirmation and OTP
 
-- Signing, conceding a dispute, settlement, cancelling activation, submitting an inspection report: always OTP (`initiate…` then `verify…`).
+- Signing, conceding a dispute, settlement, cancelling activation, confirming a mutual termination (`confirmMutualTermination`) and terminating for breach (`executeTermination`): always OTP (`initiate…` then the confirm/execute call carrying the OTP; D137).
+- Proposing a mutual termination: consent checkbox only, no OTP (the other party still has to confirm; D137).
+- Submitting an inspection report: **no OTP**. The INSPECTOR needs a fresh login (step-up, session not older than 1800 s); if it is older, send them to log in again, then submit.
 - The confirmation screen has 3 parts: **what is about to happen**, **consequences** (amount, who loses a deposit, whether reputation gets locked), **a confirm button labelled with the action itself** ("Ký hợp đồng" / Sign contract), never a generic "OK".
 - No confirmation for harmless actions (save listing, filter, switch tab).
 
