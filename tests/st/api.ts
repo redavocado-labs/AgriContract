@@ -77,8 +77,14 @@ export async function mail(to: string, subject: RegExp, since: Date) {
   return poll(async () => {
     const res = await fetch(`${MAILHOG}/api/v2/search?kind=to&query=${encodeURIComponent(to)}&limit=20`)
     const items = (await res.json()).items as { Created: string; Content: { Headers: { Subject: string[] }; Body: string } }[]
-    return items.find((m) => new Date(m.Created) >= since && subject.test(m.Content.Headers.Subject?.[0] ?? ""))
+    return items.find((m) => new Date(m.Created) >= since && subject.test(decodeSubject(m.Content.Headers.Subject?.[0] ?? "")))
   }, (m) => m !== undefined, `mail to ${to}`, 30)
+}
+
+/** RFC 2047 encoded words ("=?UTF-8?Q?...?=", "=?UTF-8?B?...?="): the Vietnamese subjects (D146) */
+export function decodeSubject(value: string) {
+  return value.replace(/\?=\s+=\?/g, "?==?").replace(/=\?[^?]+\?([QB])\?([^?]*)\?=/gi, (_, kind: string, text: string) =>
+    kind.toUpperCase() === "B" ? Buffer.from(text, "base64").toString("utf8") : decodeMail(text.replace(/_/g, " ")))
 }
 
 export function decodeMail(body: string) {
