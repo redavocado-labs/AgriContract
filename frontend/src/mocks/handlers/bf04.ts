@@ -145,6 +145,11 @@ function contractResponse(contractId: string) {
           }
         : terms,
     signedContentHash,
+    // every bf04 contract is past activation, so both parties signed
+    signedBy: [
+      { role: "BUYER", signedAt: "2026-11-02T02:15:00Z" },
+      { role: "SELLER", signedAt: "2026-11-02T03:40:00Z" },
+    ],
     milestones,
     ...(complete || pending
       ? { terminalDecision: terminalDecision(complete) }

@@ -3,6 +3,8 @@ export interface ActionIntent {
   action: string
   contractId?: string
   step?: string
+  /** Content hash the user agreed to before the login redirect; a resumed action only continues on the same hash. */
+  contentHash?: string
 }
 export interface StoredIntent extends ActionIntent {
   userId: string
