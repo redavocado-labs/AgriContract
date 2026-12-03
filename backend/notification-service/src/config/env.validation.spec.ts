@@ -22,7 +22,42 @@ describe('validate (env)', () => {
       operatorEmail: null,
       fileServiceUrl: 'http://localhost:8089',
       webAppUrl: 'http://localhost:5173',
+      sms: { adapter: 'mailhog', realNumbers: [], mocean: null },
     });
+  });
+
+  it('reads the Mocean settings only with SMS_ADAPTER=mocean, and needs its token then', () => {
+    expect(
+      validate({
+        SMS_ADAPTER: 'mocean',
+        SMS_REAL_NUMBERS: ' 84912345678, 841234567890 ,',
+        MOCEAN_API_TOKEN: ' apit-x ',
+      }).sms,
+    ).toEqual({
+      adapter: 'mocean',
+      realNumbers: ['84912345678', '841234567890'],
+      mocean: {
+        token: 'apit-x',
+        from: 'AgriContract',
+        url: 'https://rest.moceanapi.com/rest/2/sms',
+      },
+    });
+    expect(validate({ MOCEAN_API_TOKEN: 'apit-x' }).sms.mocean).toBeNull();
+    expect(() => validate({ SMS_ADAPTER: 'mocean' })).toThrow(
+      'MOCEAN_API_TOKEN is required when SMS_ADAPTER is mocean',
+    );
+  });
+
+  it('rejects an unknown adapter and a number not in the 84… form, quoting no token', () => {
+    expect(() => validate({ SMS_ADAPTER: 'twilio' })).toThrow(
+      'SMS_ADAPTER must be one of mailhog, mocean',
+    );
+    expect(() => validate({ SMS_REAL_NUMBERS: '0912345678' })).toThrow(
+      'SMS_REAL_NUMBERS must list numbers like 84912345678',
+    );
+    expect(() =>
+      validate({ SMS_ADAPTER: 'mocean', MOCEAN_API_TOKEN: 'apit-secret', SMS_REAL_NUMBERS: 'x' }),
+    ).not.toThrow(/apit-secret/);
   });
 
   it('reads WEB_APP_URL without its trailing slash, and rejects one that is not http(s)', () => {

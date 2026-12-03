@@ -1,4 +1,10 @@
 import {
+  SmsDeliveryError,
+  type SmsMessage,
+  type SmsPort,
+  type SmsReceipt,
+} from '../../src/application/ports/sms.port';
+import {
   EmailDeliveryError,
   type EmailMessage,
   type EmailPort,
@@ -221,5 +227,19 @@ export class FakeEmailPort implements EmailPort {
     }
     this.sent.push(message);
     return { providerMessageId: this.providerMessageId() };
+  }
+}
+
+/** An SmsPort that records what it sends; numbers in `failFor` are refused. */
+export class FakeSmsPort implements SmsPort {
+  readonly sent: SmsMessage[] = [];
+  readonly failFor = new Set<string>();
+
+  send(message: SmsMessage): Promise<SmsReceipt> {
+    if (this.failFor.has(message.to)) {
+      return Promise.reject(new SmsDeliveryError('MOCEAN_STATUS_1'));
+    }
+    this.sent.push(message);
+    return Promise.resolve({ providerMessageId: `sms-${this.sent.length}` });
   }
 }
