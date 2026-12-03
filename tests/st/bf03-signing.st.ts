@@ -49,12 +49,20 @@ async function sign(page: Page, username: string, contractId: string) {
   await panel.getByRole("button", { name: "Xác nhận ký" }).click()
 }
 
-/** waits until the milestone page shows this status label (settlement and escrow move by event) */
+/** waits until the milestone page header shows this status (settlement and escrow move by event) */
 async function expectMilestoneStatus(page: Page, url: string, label: string) {
   await expect(async () => {
     await page.goto(url)
-    await expect(page.getByText(label, { exact: true }).first()).toBeVisible({ timeout: 3000 })
+    await expect(milestoneBadge(page, label)).toBeVisible({ timeout: 3000 })
   }).toPass({ timeout: 90_000, intervals: [3000] })
+}
+
+/**
+ * The status badge in the page header. The same words are always printed in the "Tiến trình đợt giao" timeline, so
+ * a plain text match passes whatever the status is.
+ */
+function milestoneBadge(page: Page, label: string) {
+  return page.locator('[data-slot="page-header"] [data-slot="status-badge"]').filter({ hasText: label })
 }
 
 /** one side weighs: weight, photo (waits for the virus scan), review, operational consent, submit */
@@ -64,7 +72,16 @@ async function weigh(page: Page, side: "SELLER" | "BUYER", weight: string, submi
   await expect(page.getByText("Sẵn sàng").first()).toBeVisible({ timeout: 60_000 })
   await page.getByRole("button", { name: "Xem lại trước khi gửi" }).click()
   await page.getByRole("checkbox").first().check()
-  await page.getByRole("button", { name: submit }).click()
+  await submitMilestoneAction(page, submit)
+}
+
+/** Clicks a milestone action and waits for the server: navigating away right after the click aborts the request. */
+async function submitMilestoneAction(page: Page, button: string) {
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === "POST" && /\/milestones\/[^/]+\/(?!evidence)[a-z-]+$/.test(new URL(r.url()).pathname),
+  )
+  await page.getByRole("button", { name: button }).click()
+  expect((await answered).ok()).toBe(true)
 }
 
 test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 delivery and settlement", () => {
@@ -115,7 +132,11 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
     test.skip(!!NOT_A_BUSINESS_DAY, NOT_A_BUSINESS_DAY)
     await seller.goto(`/contracts/${contractId}`)
     await sign(seller, "seller1", contractId)
-    await expect(seller.getByText("Bạn đã ký hợp đồng này", { exact: false })).toBeVisible({ timeout: 30_000 })
+    // The second signature moves the contract to SIGNED (then ACTIVE within seconds) and the signing panel leaves
+    // the page as soon as it reloads, so the check is the status in the page header.
+    await expect(
+      seller.getByText(/^(Đã ký — chờ kích hoạt|Đang hiệu lực)$/).first()
+    ).toBeVisible({ timeout: 30_000 })
   })
 
   test("ST-BF03-060 Escrow locks both deposits; both parties see the contract ACTIVE", async () => {
@@ -146,7 +167,7 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
   test("ST-BF04-030 Buyer sees the seller's weight and records the received weight", async () => {
     test.skip(!!NOT_A_BUSINESS_DAY, NOT_A_BUSINESS_DAY)
     await buyer.goto(milestoneUrl)
-    await expect(buyer.getByText("Đã cân, đang vận chuyển").first()).toBeVisible()
+    await expect(milestoneBadge(buyer, "Đã cân, đang vận chuyển")).toBeVisible()
     await expect(buyer.getByText("1.000").first()).toBeVisible()
     await weigh(buyer, "BUYER", "998", "Ghi nhận cân nhận hàng")
     await expectMilestoneStatus(buyer, milestoneUrl, "Đã nhận, chờ xác nhận")
@@ -157,7 +178,7 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
     await buyer.goto(milestoneUrl)
     await buyer.getByRole("button", { name: /Hàng đạt, xác nhận đúng/ }).click()
     await buyer.getByRole("checkbox").first().check()
-    await buyer.getByRole("button", { name: "Xác nhận đúng và tất toán" }).click()
+    await submitMilestoneAction(buyer, "Xác nhận đúng và tất toán")
     await expectMilestoneStatus(buyer, milestoneUrl, "Đã tất toán")
   })
 
