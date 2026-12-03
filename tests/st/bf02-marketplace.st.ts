@@ -27,7 +27,7 @@ test.describe.serial("BF-02 a published listing on the marketplace", () => {
     const main = page.getByRole("main")
     await expect(main.getByRole("heading", { name: listing.productName, level: 1 })).toBeVisible()
     await expect(main.getByText("Đang mở bán")).toBeVisible()
-    await expect(main.getByText("96.000 ₫/kg")).toBeVisible()
+    await expect(main.getByText("96.000,00 ₫/kg")).toBeVisible()
     await expect(main.getByText("5.000 kg").first()).toBeVisible()
     await expect(main.getByText("Robusta", { exact: true }).first()).toBeVisible()
     // SRS IV.2.3: e-mail, phone and address are never shown on public pages

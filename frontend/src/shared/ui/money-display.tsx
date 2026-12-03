@@ -37,7 +37,10 @@ function MoneyDisplay({
   const formatted =
     typeof amount === "string"
       ? formatDecimalVnd(amount)
-      : new Intl.NumberFormat("vi-VN").format(Math.abs(amount))
+      : new Intl.NumberFormat("vi-VN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(Math.abs(amount))
 
   return (
     <span

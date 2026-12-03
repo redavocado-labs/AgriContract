@@ -506,6 +506,11 @@ describe("lifecycle, permissions and precision", () => {
     expect(formatDecimalVnd("9999999999999999.99")).toBe(
       "9.999.999.999.999.999,99"
     )
+    // SRS IV.2.1 (#717): money always shows two decimals, never rounded.
+    expect(formatDecimalVnd("95000")).toBe("95.000,00")
+    expect(formatDecimalVnd("95000.5")).toBe("95.000,50")
+    expect(formatDecimalVnd("0.00")).toBe("0,00")
+    expect(formatDecimalVnd("1234.567")).toBe("1.234,567")
     expect(decimalMoney(Number("9999999999999999"))).toBeNull()
     expect(decimalMoney(0.1 + 0.2)).toBeNull()
     expect(decimalMoney(95000)).toBe("95000")
