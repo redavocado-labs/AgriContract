@@ -1910,6 +1910,28 @@ $defs:
         x-publisher: contract-service
         x-consumers: [conversation-service]
         x-source: milestone-escrow-phase2-design.md (PATCH terms, D34); conversation-service-phase2-design.md (TERMS_CHANGED system message)
+  userOrganizationBankAccountSet:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: user.organization_bank_account_set}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [organizationId, bankCode, accountNumber, accountHolderName, setAt]
+            additionalProperties: false
+            properties:
+              organizationId: {$ref: "#/$defs/uuid"}
+              bankCode: {type: string, minLength: 2, maxLength: 20}
+              accountNumber: {type: string, pattern: "^[0-9]{6,19}$"}
+              accountHolderName: {type: string, minLength: 1, maxLength: 200}
+              setAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: user-service
+        x-consumers: [bank-service]
+        x-source: user-service-phase2-design.md section 10.6c; bank-service-phase2-design.md section 3.7 (D142, #797)
+        x-side-effect-boundary: "Published when the organization becomes VERIFIED and when an OPERATOR approves a bank account change. bank-service opens or updates the organization's simulated account and keeps its balance; money already in escrow is not moved."
 oneOf:
   - $ref: "#/$defs/contractCreated"
   - $ref: "#/$defs/contractWithdrawn"
@@ -1981,3 +2003,4 @@ oneOf:
   - $ref: "#/$defs/rfqUpdated"
   - $ref: "#/$defs/rfqClosed"
   - $ref: "#/$defs/contractTermsRevised"
+  - $ref: "#/$defs/userOrganizationBankAccountSet"
