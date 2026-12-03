@@ -44,6 +44,8 @@ Mẫu dùng mô hình hybrid:
 - Điều khoản thực thi nằm trong field có cấu trúc: giá, khối lượng, milestone, giao nhận, chất lượng, inspection, đặt cọc, penalty và remedy.
 - Điều khoản hybrid có cả câu chữ render cho người đọc và rule cấu trúc cho hệ thống. Text và rule phải cùng lấy từ một snapshot/version; không được để PDF nói một ý còn engine tính một ý khác.
 
+Mẫu hiện hành là **2.0** (D143): câu chữ đầy đủ, có biến thể theo snapshot — xem §5c.
+
 Chưa chốt một lựa chọn phải để hiển thị rõ là cấu hình/pháp lý cần duyệt, không tự bịa mặc định: bộ tiêu chuẩn/phương pháp thử chất lượng cà phê bên ngoài.
 
 **Giải quyết tranh chấp ngoài nền tảng (chốt 07/11/2026):** template không chọn toà án hay trọng tài thay các bên. Điều khoản cố định ghi: tranh chấp không giải quyết được trong quy trình của nền tảng (giám định, `ARBITRATOR` nội bộ, contest window) do các bên tự giải quyết theo pháp luật Việt Nam; nền tảng cung cấp hồ sơ chứng cứ (terms snapshot, `signedContentHash`, consent, signature, audit chain, PDF) khi được yêu cầu. Nền tảng không phải một bên của tranh chấp đó. Không có thoả thuận trọng tài thì thẩm quyền mặc định thuộc toà án; các bên vẫn có thể tự lập thoả thuận trọng tài sau khi tranh chấp phát sinh. `ARBITRATOR` của nền tảng là người phân xử nội bộ, không phải trọng tài thương mại theo luật. Vì template đã có điều khoản rõ ràng, không còn bước chặn ký do thiếu cấu hình cơ quan giải quyết tranh chấp.
@@ -134,6 +136,51 @@ Mọi PDF contract-service trả ra hoặc lưu (`DRAFT_PREVIEW`, `PARTIALLY_SIG
 - Ký ≠ chữ ký của các bên. Chữ ký PDF chỉ chứng minh **file không bị sửa kể từ lúc sàn xuất ra**; ý chí của buyer/seller vẫn là chữ ký trong hệ thống (§4, signature design). Không dùng CA giả lập (D140).
 - `documentFileHash` là SHA-256 của bytes **đã ký** (bytes được lưu và gửi đi).
 - Người nhận mở bằng Adobe/Foxit: sửa một con số → trình đọc báo chữ ký không hợp lệ. Chứng thư tự ký → đối chiếu dấu vân tay ở 3 chỗ ngoài file: trang công khai, chân mail hợp đồng, record trong chain (hash-chain §4.7). Không in dấu vân tay vào chính PDF.
+
+### 5c. Nội dung PDF hợp đồng (mới 03/12/2026, D143, #887)
+
+PDF chỉ in thứ có nguồn: snapshot đã ký, dòng `Signature` + `ConsentEvidence`, và mẫu có version. Không đọc dữ liệu sống của user-service lúc render.
+
+**Mẫu `VN_COFFEE_B2B` 2.0** thay 1.0 (bản tạm 9 dòng; chưa có hợp đồng thật nào ký với 1.0, dữ liệu demo seed lại). File `contract-template/VN_COFFEE_B2B-2.0.xhtml` trong contract-service:
+
+- `${key}` là ô điền từ snapshot. `<?if key=VALUE?>…<?endif?>` là **biến thể câu**: file chứa mọi biến thể, code giữ đúng biến thể theo giá trị trong snapshot và bỏ phần còn lại. `contractTemplateHash` tính trên cả file nên mọi biến thể đều nằm trong chữ ký.
+- Biến thể theo: `deliveryResponsibility`, `riskTransferPoint`, `titleTransferPoint`, có cọc seller hay không (`sellerDepositRate > 0`), `inspectionRequirement`, có `level2InspectorOrg` hay không, `legalProfile.damagesPolicy`. Thêm giá trị enum mới = thêm biến thể = lên version mẫu.
+- Câu chữ từng điều phải khớp design, không viết theo trí nhớ: Điều 3 (D77 hao hụt, `shortfallPenaltyThreshold`, không phải giao khi tiền đợt chưa khoá), Điều 4 (đặt cọc Điều 328, huỷ kích hoạt §3.1, khắc phục khoá tiền §6b, `disputeFloorReleaseRate`), Điều 5 (`buyerConfirmWindowDays`, 4 nhánh trả lời báo lỗi D82, rút báo lỗi D92, `LOSER_PAYS`), Điều 6 (D120), Điều 7 (cáo buộc không hậu quả, contest GB-50, Level 2 theo D114, phạt trên phần nghĩa vụ bị vi phạm, cọc mất trừ vào phạt, `damagesPolicy`), Điều 8 (§6.1, D87), Điều 9 (ngày làm việc, hạn 23:59:59.999 ICT). Sửa một luật nghiệp vụ mà câu tương ứng trong mẫu đổi nghĩa → lên version mẫu trong cùng PR.
+- Không có điều thuế/hoá đơn (design không có). Không có chức danh người ký (không có nguồn).
+
+**Thông tin hai bên** (`ContractTermsSnapshot.parties`, planned): tên pháp lý, MST, địa chỉ trụ sở của tổ chức buyer và seller, lấy qua `getOrganizationPartyDetailsInternal` (user-service §10) mỗi lần tạo hoặc sửa điều khoản, nằm trong `signedContentHash`. Tổ chức đổi địa chỉ sau khi ký không làm đổi hợp đồng đã ký. **Không có số tài khoản ngân hàng** (D142): Điều 4 ghi tài khoản phong toả/nhận tiền là tài khoản đã đăng ký và xác minh trên sàn **tại thời điểm** phong toả hoặc chuyển tiền; đổi tài khoản không phải sửa hợp đồng.
+
+**Thời hạn in trong hợp đồng phải nằm trong snapshot.** Ba thời hạn trước là config nay là field snapshot (planned), server điền từ config lúc tạo/sửa điều khoản, hai bên không đàm phán; config chỉ là mặc định cho hợp đồng mới: `sellerResponseWindowDays` (cũng là contest window 2 ngày GB-50), `fundingCureWindowDays`, `activationCancelOneSidedWindowBusinessDays`. Hợp đồng chạy theo số trong snapshot suốt đời, không theo config hiện tại. Quy chế/điều khoản sử dụng (D136) điều chỉnh quan hệ người dùng–sàn, không chứa điều khoản của hợp đồng mua bán.
+
+**Số hợp đồng** `contractNumber` = `AC-<năm>-<6 chữ số>`, cấp lúc tạo offer (sequence theo năm), không đổi, không thay `contractId`. Không nằm trong `signedContentHash` (là định danh, không phải điều khoản) nhưng in trên mọi trang.
+
+**Bố cục:**
+
+1. Đầu trang: tên sàn + số hợp đồng; quốc hiệu, tiêu ngữ; tên hợp đồng; mẫu + version, version phụ lục chất lượng.
+2. Căn cứ: BLDS 2015, LTM 2005, Luật GDĐT 2023, Quy chế sàn mà hai bên đã chấp thuận.
+3. Hai bên từ `parties`; dòng "Người đại diện ký" từ căn cứ đại diện lưu cùng chữ ký (signature §3, D132) — trống ở bản chưa ký.
+4. Điều 1–11 (mẫu 2.0), rồi khối chữ ký, dòng toàn vẹn (`signedContentHash` + câu hướng dẫn mở bằng Adobe/Foxit, không in dấu vân tay §5b).
+5. Phụ lục 1 lịch giao và tiền từng đợt, Phụ lục 2 chất lượng, Phụ lục 3 nguồn gốc (lô, mức xác minh, hash hình học rút gọn, gói bằng chứng).
+6. Trang **Chứng nhận ký điện tử** (chỉ ở `PARTIALLY_SIGNED`/`FINAL_SIGNED_CONTRACT`).
+
+Chân trang mọi trang: số hợp đồng + mẫu/version, `signedContentHash` rút gọn, "Trang x/y".
+
+**Khối chữ ký** (theo kiểu đã kiểm chứng của DocuSign, không dán ảnh chữ ký tay hay con dấu): khung "Đã ký điện tử trên AgriContract", tên người ký, mã chữ ký rút gọn từ `signatureId`; dưới khung "Ký ngày dd/MM/yyyy", họ tên và căn cứ ("Người đại diện theo pháp luật" / "Theo giấy ủy quyền số …, hiệu lực đến …"). Bên chưa ký: ô trống "(Ký điện tử trên sàn AgriContract)".
+
+**Trang chứng nhận ký**, mỗi dòng có nguồn:
+
+| Dòng | Nguồn |
+|---|---|
+| Hợp đồng, mã nội dung, thời điểm hoàn tất | `contractNumber`, template, `signedContentHash`, `signedAt` của chữ ký thứ hai |
+| Mã chữ ký (khớp mã dưới khung ký) | `Signature.signatureId` |
+| Người ký, tổ chức + MST, căn cứ đại diện | `signerDisplayName`, `parties`, basis lưu cùng chữ ký |
+| Tài khoản | email người ký, che bớt |
+| Câu đồng ý + version + thời điểm | `ConsentEvidence.statementCode/statementVersion/consentedAt` |
+| Đăng nhập lại, OTP, ký | `authTime`, OTP verify, `signedAt` |
+
+Không in IP (`ipAddress` còn NULL tới khi gateway chuyển IP đã kiểm, signature §6). Giờ GMT+7 lấy từ máy chủ. Câu cuối trang: bằng chứng gốc do sàn lưu và cung cấp khi được yêu cầu; chữ ký số PDF của sàn chỉ chứng minh file không bị sửa, không thay chữ ký hai bên.
+
+**Mẫu trống** (xem trước, đào tạo): ô điền là dòng chấm, mọi biến thể câu in kèm nhãn "[Nếu …:]", trang chứng nhận chỉ có một câu giải thích.
 
 ## 6. API và event
 
