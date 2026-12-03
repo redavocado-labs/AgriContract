@@ -60,7 +60,7 @@ export async function coffeeListing(suffix = Date.now().toString(36)) {
   }, 201)).data
   await poll(() => api("seller1", "GET", "/api/v1/plots?size=100"),
     ({ data }) => data?.content?.some((p: { registryEntryId: string; geoVerificationStatus: string }) =>
-      p.registryEntryId === plot.registryEntryId && ["VERIFIED", "UNVERIFIED"].includes(p.geoVerificationStatus)),
+      p.registryEntryId === plot.registryEntryId && ["CHECKED", "UNVERIFIED"].includes(p.geoVerificationStatus)),
     "plot geo check")
   const listing = (await api("seller1", "POST", "/api/v1/listings", {
     productId: product.productId, productName: name, unitOfMeasure: "KG", offeredQuantity: 5000, minOrderQuantity: 100,
