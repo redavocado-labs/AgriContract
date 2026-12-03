@@ -106,7 +106,8 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `/api/v1/audit/**` | BUYER, SELLER | audit-service — nhật ký bằng chứng + kiểm chuỗi của hợp đồng mình (hash-chain §4.6, D97, 24/11/2026). Service kiểm người gọi là bên của hợp đồng; ADMIN dùng `/api/v1/admin/audit/**` |
 | Approve replay DLQ nhóm tiền/security/evidence | ADMIN (propose: OPERATOR) | theo service sở hữu queue — governance §8b |
 | `/api/v1/inspector/**` | INSPECTOR | inspection-service |
-| `/api/v1/admin/conversations/**` | OPERATOR, ARBITRATOR | conversation-service — **mới 02/12/2026:** chỉ đọc khi hợp đồng gắn cuộc đang có dispute, bắt buộc lý do, read-audit (conversation design §2.4) |
+| `/api/v1/admin/conversations/**` | OPERATOR, ARBITRATOR | conversation-service — **mới 02/12/2026:** chỉ đọc khi hợp đồng gắn cuộc đang có dispute, bắt buộc lý do, read-audit (conversation design §2.4); `GET /api/v1/admin/conversations?contractId=` chỉ trả metadata (03/12/2026) |
+| `/api/v1/admin/files/**` | OPERATOR | file-service — **mới 03/12/2026 (#868):** đọc `email_intake_failure` (mail report Level 2 không lưu được) |
 | `/api/v1/admin/organizations/**` | OPERATOR | user-service — **mới 02/12/2026 (D132):** duyệt hồ sơ tổ chức/ủy quyền (maker-checker 2 OPERATOR), tạm khoá khẩn cấp thành viên theo yêu cầu người đại diện |
 | `/api/v1/admin/eudr/**` | OPERATOR | audit-service — **mới 02/12/2026 (D135):** hàng chờ gói bằng chứng sinh lỗi, sinh lại. Kết luận lớp 3 EUDR đi qua `/api/v1/admin/plot-reviews/**` (product-service, D134) |
 
