@@ -21,7 +21,20 @@ describe('validate (env)', () => {
       serviceInternalSecret: 'changeme-internal',
       operatorEmail: null,
       fileServiceUrl: 'http://localhost:8089',
+      webAppUrl: 'http://localhost:5173',
     });
+  });
+
+  it('reads WEB_APP_URL without its trailing slash, and rejects one that is not http(s)', () => {
+    expect(
+      validate({ WEB_APP_URL: 'https://app.agricontract.vn/' }).webAppUrl,
+    ).toBe('https://app.agricontract.vn');
+    expect(() => validate({ WEB_APP_URL: 'app.agricontract.vn' })).toThrow(
+      'WEB_APP_URL must be an http or https URL',
+    );
+    expect(() => validate({ WEB_APP_URL: '' })).toThrow(
+      'WEB_APP_URL must not be empty',
+    );
   });
 
   it('reads FILE_SERVICE_URL and rejects an empty one', () => {
