@@ -139,6 +139,31 @@ function gateway(bru, path, role, options = {}) {
   });
 }
 
+/*
+ * MailHog keeps the raw message: the Vietnamese mails (D146) carry an RFC 2047
+ * subject and a quoted-printable body. These read them as a mail client does.
+ */
+function qpBytes(text) {
+  return Buffer.from(text.replace(/=\r?\n/g, '')
+    .replace(/=([0-9A-F]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))), 'latin1');
+}
+
+function mailSubject(message) {
+  return (message.Content?.Headers?.Subject?.[0] ?? '')
+    .replace(/\?=\s+=\?/g, '?==?')
+    .replace(/=\?[^?]+\?([QB])\?([^?]*)\?=/gi, (_, kind, text) => (kind.toUpperCase() === 'B'
+      ? Buffer.from(text, 'base64')
+      : qpBytes(text.replace(/_/g, ' '))).toString('utf8'));
+}
+
+function mailText(message) {
+  const encoding = (message.Content?.Headers?.['Content-Transfer-Encoding']?.[0] ?? '7bit').toLowerCase();
+  const body = message.Content?.Body ?? '';
+  const bytes = encoding === 'quoted-printable' ? qpBytes(body)
+    : encoding === 'base64' ? Buffer.from(body, 'base64') : Buffer.from(body, 'utf8');
+  return bytes.toString('utf8').replace(/\r\n/g, '\n');
+}
+
 async function mailCode(bru, email, subject, matchBody = () => true) {
   const response = await poll(async () => {
     return request(bru, {
@@ -146,16 +171,16 @@ async function mailCode(bru, email, subject, matchBody = () => true) {
         new URLSearchParams({ kind: 'to', query: email, limit: '100' }),
     }, 200);
   }, ({ data }) => data.items?.some((message) =>
-    message.Content?.Headers?.Subject?.[0] === subject && matchBody(message.Content.Body)),
+    mailSubject(message) === subject && matchBody(mailText(message))),
   'MailHog message for ' + email);
   const message = response.data.items.find((item) =>
-    item.Content?.Headers?.Subject?.[0] === subject && matchBody(item.Content.Body));
-  const code = message.Content.Body.replace(/=\r?\n/g, '').match(/\b[0-9]{6}\b/)?.[0];
+    mailSubject(item) === subject && matchBody(mailText(item)));
+  const code = mailText(message).match(/^\s*([0-9]{6})\s*$/m)?.[1];
   if (!code) throw new Error('MailHog message is missing the OTP');
   return code;
 }
 
-module.exports = { browserLogin, claims, gateway, mailCode, poll, request, token, variable };
+module.exports = { browserLogin, claims, gateway, mailCode, mailSubject, mailText, poll, request, token, variable };
 
 async function fixture(bru, folder, items) {
   for (const [name, expected] of items) {

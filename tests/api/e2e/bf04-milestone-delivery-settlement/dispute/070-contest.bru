@@ -25,7 +25,7 @@ body:json {
 script:pre-request {
   const { consent, milestoneMail, milestoneState, receiptFields } = require('./e2e/milestone.js');
   const result = await milestoneState(bru, (data) => data.milestone?.status === 'AWAITING_SELLER_RESPONSE', 'buyer flag');
-  await milestoneMail(bru, 'seller', 'flagged by the buyer', /respond|deadline/i);
+  await milestoneMail(bru, 'seller', 'bên mua báo lỗi', /Trả lời trước:/);
   const [milestone, , sellerWeight, buyerWeight] = receiptFields(bru, result.data);
   bru.setVar('action_key', require('crypto').randomUUID());
   bru.setVar('contest_payload', JSON.stringify(consent(

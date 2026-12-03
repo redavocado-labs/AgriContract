@@ -1,5 +1,5 @@
 const { createHash } = require('crypto');
-const { fixture, gateway, poll, request, token, variable } = require('./helpers');
+const { fixture, gateway, mailSubject, mailText, poll, request, token, variable } = require('./helpers');
 
 const activation = 'e2e/bf03-signing-activation/happy';
 
@@ -75,15 +75,15 @@ function auditEvent(bru, event) {
 
 async function milestoneMail(bru, recipient, subjectEnding, textPattern) {
   const email = variable(bru, recipient + '1_email');
-  const subject = 'of contract ' + bru.getVar('contract_id') + ': ' + subjectEnding;
+  const subject = 'của hợp đồng ' + bru.getVar('contract_id') + ': ' + subjectEnding;
   const find = (data) => data.items?.find((mail) =>
-    mail.Content?.Headers?.Subject?.[0]?.includes(subject) && mail.Raw?.To?.includes(email));
+    mailSubject(mail).includes(subject) && mail.Raw?.To?.includes(email));
   const read = () => request(bru, {
     url: variable(bru, 'mailhog_url') + '/api/v2/search?' +
       new URLSearchParams({ kind: 'to', query: email, limit: '100' }),
   });
   const result = await poll(read, ({ status, data }) => status === 200 && find(data), subjectEnding + ' mail for ' + email);
-  if (textPattern && !textPattern.test(find(result.data).Content.Body.replace(/=\r?\n/g, ''))) {
+  if (textPattern && !textPattern.test(mailText(find(result.data)))) {
     throw new Error(subjectEnding + ' mail did not include the expected text for ' + email);
   }
 }
