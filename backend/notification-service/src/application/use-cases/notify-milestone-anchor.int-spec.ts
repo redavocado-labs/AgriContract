@@ -29,6 +29,7 @@ import { MysqlNotificationLogRepository } from '../../infrastructure/persistence
 import { OtsProofInvalidError } from '../notification-errors';
 import { NotificationSender } from '../notification-sender';
 import { NotifyMilestoneAnchorUseCase } from './notify-milestone-anchor.use-case';
+import { mailSubject } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -166,14 +167,14 @@ describe('settlement email with its OTS proof on real MySQL and MailHog', () => 
         recipient_user_id: userId,
         event_type: 'notification.milestone_anchor_requested',
         notification_type: 'MILESTONE_ANCHOR',
-        template_version: 'milestone-anchor/v1',
+        template_version: 'milestone-anchor/v2',
         status: 'SENT',
       })),
     );
 
     const [mail] = await mailsTo('buyer-d81@anchor.int.test');
-    expect(mail.Content.Headers.Subject[0]).toBe(
-      `[AgriContract] Milestone settled on contract ${DISPUTE_CONTRACT_ID}: timestamp proof`,
+    expect(mailSubject(mail)).toBe(
+      `[AgriContract] Đợt giao của hợp đồng ${DISPUTE_CONTRACT_ID} đã tất toán: bằng chứng thời gian`,
     );
     const parts = mail.MIME?.Parts ?? [];
     const text = parts.find((p) =>
@@ -184,8 +185,8 @@ describe('settlement email with its OTS proof on real MySQL and MailHog', () => 
     );
     expect(text).toBeDefined();
     expect(proof).toBeDefined();
-    // The text part stays 7bit: no line over 76 characters.
-    expect(header(text!, 'Content-Transfer-Encoding')).toBe('7bit');
+    // Vietnamese text (D146): quoted-printable, never base64.
+    expect(header(text!, 'Content-Transfer-Encoding')).toBe('quoted-printable');
     expect(text!.Body).toContain(ANCHOR_RECORD_HASH);
     expect(text!.Body).toContain(OTS_PROOF_SHA256);
     expect(fileName(proof!)).toBe(

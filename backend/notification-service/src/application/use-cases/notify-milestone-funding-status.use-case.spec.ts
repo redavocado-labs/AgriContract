@@ -42,27 +42,26 @@ const command = (
 });
 
 const DETAILS = [
-  `Contract:  ${FUNDING_CONTRACT_ID}`,
-  `Milestone: ${FUNDING_MILESTONE_ID}`,
+  `Hợp đồng:  ${FUNDING_CONTRACT_ID}`,
+  `Đợt:       ${FUNDING_MILESTONE_ID}`,
 ];
-const DEADLINE =
-  '2026-12-04 23:59:59 Vietnam time (2026-12-04T16:59:59.999Z UTC)';
+const DEADLINE = '04/12/2026 23:59:59 (giờ Việt Nam)';
 
 describe('NotifyMilestoneFundingStatusUseCase', () => {
   it.each([
     [
       'FUNDING_REMINDER',
-      'Funding reminder for a milestone of contract',
+      'Nhắc phong tỏa tiền cho một đợt của hợp đồng',
       COMMAND_KINDS.milestoneFundingReminder,
     ],
     [
       'FUNDING_FAILED',
-      'Milestone funding failed for contract',
+      'Phong tỏa tiền đợt không thành, hợp đồng',
       COMMAND_KINDS.milestoneFundingFailed,
     ],
     [
       'FUNDING_CURE_DEADLINE',
-      'Milestone funding deadline for contract',
+      'Hạn khắc phục phong tỏa tiền đợt, hợp đồng',
       COMMAND_KINDS.milestoneFundingCureDeadline,
     ],
   ] as const)(
@@ -129,79 +128,77 @@ describe('milestoneFundingBody', () => {
     recipient: NotificationRecipient,
   ) => milestoneFundingBody(command(patch), recipient);
 
-  it('milestone-funding-failed/v1 to the buyer: what to do before the cure window ends', () => {
+  it('milestone-funding-failed/v2 to the buyer: what to do before the cure window ends', () => {
     expect(body({}, BUYER)).toBe(
       [
-        "Locking the buyer's money for a milestone failed after every retry.",
-        'The milestone is not funded. Nothing has been taken from anyone, and',
-        'nobody is in breach yet.',
+        'Phong tỏa tiền của bên mua cho một đợt không thành sau mọi lần thử lại.',
+        'Đợt chưa được phong tỏa tiền. Chưa ai bị trừ tiền, và chưa bên nào vi phạm.',
         '',
         ...DETAILS,
-        'Cure window ends:',
+        'Hết hạn khắc phục:',
         DEADLINE,
-        'Reason:',
+        'Lý do:',
         'Insufficient funds in the buyer account',
         '',
-        'You can still fix this: make the money available and tell an',
-        'AgriContract operator, who will retry the lock. If the milestone is',
-        'still not funded when the cure window ends, the platform records a',
-        'funding breach by you,',
-        "unless the failure was on the bank's or the platform's side.",
+        'Bạn vẫn có thể khắc phục: chuẩn bị đủ tiền và báo nhân viên vận hành',
+        'AgriContract để phong tỏa lại. Nếu hết hạn khắc phục mà đợt vẫn chưa được',
+        'phong tỏa tiền, nền tảng ghi nhận bạn vi phạm nghĩa vụ phong tỏa tiền,',
+        'trừ khi lỗi thuộc về ngân hàng hoặc nền tảng.',
         '',
       ].join('\n'),
     );
   });
 
-  it('milestone-funding-failed/v1 to the seller: the delivery clock is paused', () => {
+  it('milestone-funding-failed/v2 to the seller: the delivery clock is paused', () => {
     expect(body({}, SELLER)).toContain(
       [
-        'Your delivery clock for this milestone is paused: you do not have to',
-        'prepare or deliver it until it is funded, and its delivery deadline',
-        'moves by the business days the funding waited. If the buyer has not',
-        'funded it when the cure window ends, you may terminate the rest of',
-        "the contract for the buyer's breach, or keep waiting.",
+        'Thời hạn giao của đợt này tạm dừng: bạn chưa phải chuẩn bị hay giao',
+        'đợt cho đến khi tiền được phong tỏa, và hạn giao lùi theo số ngày làm việc',
+        'phải chờ. Nếu hết hạn khắc phục mà bên mua vẫn chưa phong tỏa tiền, bạn có',
+        'thể chấm dứt phần còn lại của hợp đồng do bên mua vi phạm, hoặc tiếp',
+        'tục chờ.',
       ].join('\n'),
     );
   });
 
-  it('milestone-funding-failed/v1 to an operator: the retry, and that a bank fault is not the buyer’s', () => {
+  it('milestone-funding-failed/v2 to an operator: the retry, and that a bank fault is not the buyer’s', () => {
     expect(body({}, OPERATOR)).toContain(
-      'An operator can retry the lock once the buyer confirms the money is',
+      'Nhân viên vận hành có thể phong tỏa lại khi bên mua xác nhận đã đủ tiền,',
     );
   });
 
-  it('milestone-funding-reminder/v1 to the buyer: have the money ready', () => {
+  it('milestone-funding-reminder/v2 to the buyer: have the money ready', () => {
     expect(body({ statusType: 'FUNDING_REMINDER', reason: null }, BUYER)).toBe(
       [
-        'This is a reminder to fund a milestone of your AgriContract contract.',
+        'Đây là lời nhắc phong tỏa tiền cho một đợt của hợp đồng trên AgriContract.',
         '',
         ...DETAILS,
-        'Fund it by:',
+        'Phong tỏa tiền trước:',
         DEADLINE,
         '',
-        'The milestone amount will be locked in escrow from your account. Make',
-        'sure the money is available so the lock succeeds: until it is locked,',
-        'the seller does not have to prepare this milestone.',
+        'Tiền của đợt sẽ được chuyển từ tài khoản của bạn sang tài khoản ký',
+        'quỹ và phong tỏa lại. Hãy bảo đảm đủ tiền để phong tỏa thành công:',
+        'chưa phong tỏa được thì bên bán chưa phải chuẩn bị đợt này.',
         '',
       ].join('\n'),
     );
   });
 
-  it('milestone-funding-cure-deadline/v1 to the seller: what they may do after the deadline', () => {
+  it('milestone-funding-cure-deadline/v2 to the seller: what they may do after the deadline', () => {
     expect(
       body({ statusType: 'FUNDING_CURE_DEADLINE', reason: null }, SELLER),
     ).toBe(
       [
-        'A milestone of your AgriContract contract is still not funded, and the',
-        'window to fix its funding has a deadline.',
+        'Một đợt của hợp đồng trên AgriContract vẫn chưa được phong tỏa tiền, và',
+        'thời gian khắc phục có hạn.',
         '',
         ...DETAILS,
-        'Deadline:',
+        'Hạn:',
         DEADLINE,
         '',
-        'If the buyer has not funded it by the deadline, you may terminate the',
-        "rest of the contract for the buyer's breach, or keep waiting. Until",
-        'it is funded you do not have to prepare this milestone.',
+        'Nếu đến hạn bên mua vẫn chưa phong tỏa tiền, bạn có thể chấm dứt phần còn',
+        'lại của hợp đồng do bên mua vi phạm, hoặc tiếp tục chờ. Khi chưa phong tỏa',
+        'tiền, bạn chưa phải chuẩn bị đợt này.',
         '',
       ].join('\n'),
     );
@@ -210,7 +207,7 @@ describe('milestoneFundingBody', () => {
   it('a cure deadline without a deadline says none was given', () => {
     expect(
       body({ statusType: 'FUNDING_CURE_DEADLINE', deadline: null }, BUYER),
-    ).toContain(`${DETAILS[1]}\nDeadline: not given with this notice\n`);
+    ).toContain(`${DETAILS[1]}\nHạn: không kèm trong thông báo này\n`);
   });
 
   it.each(['FUNDING_REMINDER', 'FUNDING_FAILED'] as const)(
@@ -218,22 +215,22 @@ describe('milestoneFundingBody', () => {
     (statusType) => {
       const text = body({ statusType, deadline: null }, BUYER);
 
-      expect(text).not.toContain('Vietnam time');
-      expect(text).not.toContain('not given');
+      expect(text).not.toContain('giờ Việt Nam');
+      expect(text).not.toContain('không kèm');
     },
   );
 
   it.each([null, '', '  \n '])(
     'a reason of %p leaves the Reason heading out',
     (reason) => {
-      expect(body({ reason }, BUYER)).not.toContain('Reason:');
+      expect(body({ reason }, BUYER)).not.toContain('Lý do:');
     },
   );
 
   it('wraps a long reason to 72 columns', () => {
     const reason = 'escrow could not lock the milestone amount '.repeat(8);
     const lines = body({ reason }, BUYER).split('\n');
-    const start = lines.indexOf('Reason:') + 1;
+    const start = lines.indexOf('Lý do:') + 1;
 
     expect(lines[start].length).toBeLessThanOrEqual(72);
     expect(lines.slice(start, start + 5).join(' ')).toContain(

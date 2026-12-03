@@ -28,7 +28,7 @@ const KIND = COMMAND_KINDS.auditFailure;
 
 const ROLES = ['ADMIN', 'SOFTWARE_BUYER'] as const;
 
-const SUBJECT = '[AgriContract] ALERT: audit chain check failed';
+const SUBJECT = '[AgriContract] CẢNH BÁO: kiểm tra chuỗi kiểm toán không đạt';
 
 export class NotifyAuditFailureUseCase {
   constructor(private readonly sender: NotificationSender) {}
@@ -61,24 +61,24 @@ export class NotifyAuditFailureUseCase {
 }
 
 /**
- * The email text of `audit-failure/v1`. Changing it is a new template
+ * The email text of `audit-failure/v2`. Changing it is a new template
  * version: rows already written name the text they sent.
  */
 export function auditFailureBody(
   command: AuditFailureRequestedCommand,
 ): string {
   return [
-    'The weekly check of the AgriContract audit chain FAILED. Until the',
-    'failure is investigated, the audit records cannot be relied on.',
+    'Kiểm tra hằng tuần chuỗi kiểm toán của AgriContract KHÔNG ĐẠT. Cho đến',
+    'khi lỗi được điều tra, không thể tin cậy các bản ghi kiểm toán.',
     '',
-    'This alert was sent automatically, with no approval step, to every',
-    `contact at once: ${roleCounts(command.recipients)}.`,
+    'Cảnh báo này được gửi tự động, không qua bước duyệt, tới mọi đầu mối',
+    `cùng lúc: ${roleCounts(command.recipients)}.`,
     '',
-    'What the check reported, as audit-service sent it:',
+    'Kết quả kiểm tra, đúng như audit-service gửi:',
     JSON.stringify(command.failureSummary, null, 2),
     '',
-    'Buyers and sellers are not told by this alert. They are told once the',
-    'affected contracts have been identified.',
+    'Bên mua và bên bán không được báo qua cảnh báo này. Họ sẽ được báo khi',
+    'đã xác định được các hợp đồng bị ảnh hưởng.',
     '',
   ].join('\n');
 }

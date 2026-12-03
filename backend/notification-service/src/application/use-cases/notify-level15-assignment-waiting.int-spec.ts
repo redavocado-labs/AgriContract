@@ -24,6 +24,7 @@ import { parseLevel15AssignmentWaitingRequested } from '../../infrastructure/mes
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyLevel15AssignmentWaitingUseCase } from './notify-level15-assignment-waiting.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -130,7 +131,7 @@ describe('Level 1.5 waiting email on real MySQL and MailHog', () => {
         recipient_user_id: null,
         event_type: 'notification.level1_5_assignment_waiting_requested',
         notification_type: 'LEVEL1_5_WAITING_STARTED',
-        template_version: 'level1-5-waiting-started/v1',
+        template_version: 'level1-5-waiting-started/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -139,19 +140,15 @@ describe('Level 1.5 waiting email on real MySQL and MailHog', () => {
     const mails = await mailsContaining(address);
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] A Level 1.5 inspection is waiting for an inspector',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Yêu cầu giám định Level 1.5 đang chờ giám định viên',
     );
-    // Lines within 76 characters: sent as 7bit, the instant reads unbroken.
+    // Vietnamese text (D146): quoted-printable, never base64.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    expect(mails[0].Content.Body).toContain(
-      `Milestone: ${WAITING_MILESTONE_ID}`,
-    );
-    expect(mails[0].Content.Body).toContain(
-      '2026-11-16 10:00:00 Vietnam time (2026-11-16T03:00:00.000Z UTC)',
-    );
+    expect(mailText(mails[0])).toContain(`Đợt:       ${WAITING_MILESTONE_ID}`);
+    expect(mailText(mails[0])).toContain('16/11/2026 10:00:00 (giờ Việt Nam)');
   });
 
   it('delivers STILL_WAITING with its own template', async () => {
@@ -163,15 +160,15 @@ describe('Level 1.5 waiting email on real MySQL and MailHog', () => {
     expect(await rowsOf(reminder.eventId)).toMatchObject([
       {
         notification_type: 'LEVEL1_5_STILL_WAITING',
-        template_version: 'level1-5-still-waiting/v1',
+        template_version: 'level1-5-still-waiting/v2',
         status: 'SENT',
       },
     ]);
     const mails = await mailsContaining(address);
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] A Level 1.5 inspection is still waiting for an inspector',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Yêu cầu giám định Level 1.5 vẫn đang chờ giám định viên',
     );
   });
 
@@ -184,15 +181,15 @@ describe('Level 1.5 waiting email on real MySQL and MailHog', () => {
     expect(await rowsOf(assigned.eventId)).toMatchObject([
       {
         notification_type: 'LEVEL1_5_ASSIGNED_AFTER_WAIT',
-        template_version: 'level1-5-assigned-after-wait/v1',
+        template_version: 'level1-5-assigned-after-wait/v2',
         status: 'SENT',
       },
     ]);
     const mails = await mailsContaining(address);
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] A waiting Level 1.5 inspection now has an inspector',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Yêu cầu giám định Level 1.5 đang chờ đã có giám định viên',
     );
   });
 
@@ -207,17 +204,17 @@ describe('Level 1.5 waiting email on real MySQL and MailHog', () => {
       {
         recipient_email: address,
         notification_type: 'LEVEL1_5_WAITING_CANCELLED',
-        template_version: 'level1-5-waiting-cancelled/v1',
+        template_version: 'level1-5-waiting-cancelled/v2',
         status: 'SENT',
       },
     ]);
     const mails = await mailsContaining(address);
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] A waiting Level 1.5 inspection was cancelled',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Yêu cầu giám định Level 1.5 đang chờ đã bị huỷ',
     );
-    expect(mails[0].Content.Body).toContain('No inspector will be assigned.');
+    expect(mailText(mails[0])).toContain('No inspector will be assigned.');
   });
 
   it('a replay of the same eventId sends no second copy', async () => {

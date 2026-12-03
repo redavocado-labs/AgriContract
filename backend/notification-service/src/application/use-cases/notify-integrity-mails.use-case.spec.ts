@@ -132,7 +132,7 @@ describe('roleCounts', () => {
 });
 
 describe('NotifyAuditDigestUseCase', () => {
-  it('mails every Software Buyer contact audit-digest/v1, one row each', async () => {
+  it('mails every Software Buyer contact audit-digest/v2, one row each', async () => {
     const { logs, email, digest } = setup();
     const command = auditDigestCommand();
 
@@ -143,7 +143,7 @@ describe('NotifyAuditDigestUseCase', () => {
     );
     for (const message of email.sent) {
       expect(message.subject).toBe(
-        '[AgriContract] Weekly audit chain digest: check passed',
+        '[AgriContract] Tóm tắt chuỗi kiểm toán hằng tuần: kiểm tra đạt',
       );
       expect(message.body).toBe(auditDigestBody(command));
       expect(
@@ -165,9 +165,9 @@ describe('NotifyAuditDigestUseCase', () => {
     const body = auditDigestBody(auditDigestCommand());
 
     expect(body.split('\n')).toContain(DIGEST_RECORD_HASH);
-    expect(body).toContain('passed');
+    expect(body).toContain('đã đạt');
     expect(body).toContain(
-      "missing from the platform's audit chain, records written before this",
+      'không còn trong chuỗi kiểm toán của nền tảng, các bản ghi viết trước',
     );
     fixedLinesFit(body, [DIGEST_RECORD_HASH]);
   });
@@ -201,7 +201,7 @@ describe('NotifyAuditDigestUseCase', () => {
 describe('NotifyAuditFailureUseCase', () => {
   const ALL = [INTEGRITY_ADMIN, ...INTEGRITY_SOFTWARE_BUYERS];
 
-  it('mails the Admin and every Software Buyer contact audit-failure/v1, one row each', async () => {
+  it('mails the Admin and every Software Buyer contact audit-failure/v2, one row each', async () => {
     const { logs, email, failure } = setup();
     const command = auditFailureCommand();
 
@@ -210,7 +210,7 @@ describe('NotifyAuditFailureUseCase', () => {
     expect(email.sent.map((m) => m.to)).toEqual(ALL.map((r) => r.email));
     for (const [i, r] of ALL.entries()) {
       expect(email.sent[i].subject).toBe(
-        '[AgriContract] ALERT: audit chain check failed',
+        '[AgriContract] CẢNH BÁO: kiểm tra chuỗi kiểm toán không đạt',
       );
       expect(email.sent[i].body).toBe(auditFailureBody(command));
       expect(
@@ -221,7 +221,7 @@ describe('NotifyAuditFailureUseCase', () => {
         }),
       ).toMatchObject({
         status: NotificationStatus.SENT,
-        templateVersion: 'audit-failure/v1',
+        templateVersion: 'audit-failure/v2',
         recipientUserId: r.userId,
       });
     }
@@ -259,8 +259,10 @@ describe('NotifyAuditFailureUseCase', () => {
     const body = auditFailureBody(auditFailureCommand());
 
     expect(body).toContain(JSON.stringify(FAILURE_SUMMARY, null, 2));
-    expect(body).toContain('contact at once: 1 ADMIN, 2 SOFTWARE_BUYER.');
-    expect(body).toContain('Buyers and sellers are not told by this alert.');
+    expect(body).toContain('cùng lúc: 1 ADMIN, 2 SOFTWARE_BUYER.');
+    expect(body).toContain(
+      'Bên mua và bên bán không được báo qua cảnh báo này.',
+    );
     fixedLinesFit(body, ['"', '{', '}']);
   });
 
@@ -280,7 +282,7 @@ describe('NotifyAuditFailureUseCase', () => {
 });
 
 describe('NotifySecurityLockChangedUseCase', () => {
-  it('mails the Admin and the External Verifier security-lock-changed/v1', async () => {
+  it('mails the Admin and the External Verifier security-lock-changed/v2', async () => {
     const { logs, email, lock } = setup();
     const command = securityLockCommand();
 
@@ -292,7 +294,7 @@ describe('NotifySecurityLockChangedUseCase', () => {
     ]);
     for (const message of email.sent) {
       expect(message.subject).toBe(
-        '[AgriContract] Security lock applied: all money movements stopped',
+        '[AgriContract] Đã bật khoá an ninh: dừng mọi giao dịch tiền',
       );
       expect(message.body).toBe(securityLockChangedBody(command));
       expect(
@@ -303,25 +305,23 @@ describe('NotifySecurityLockChangedUseCase', () => {
         }),
       ).toMatchObject({
         status: NotificationStatus.SENT,
-        templateVersion: 'security-lock-changed/v1',
+        templateVersion: 'security-lock-changed/v2',
       });
     }
   });
 
-  it('words a lock: when, in Vietnam time and UTC, what stops, who lifts it, the reason', () => {
+  it('words a lock: when, in Vietnam time, what stops, who lifts it, the reason', () => {
     const body = securityLockChangedBody(securityLockCommand());
 
     expect(body).toContain(
-      "The External Verifier's signed emergency lock was applied at:\n" +
-        '2026-11-30 02:29:58 Vietnam time (2026-11-29T19:29:58.250Z UTC)',
+      'Lệnh khoá khẩn cấp có chữ ký của External Verifier đã được áp dụng\nlúc:\n' +
+        '30/11/2026 02:29:58 (giờ Việt Nam)',
     );
-    expect(body).toContain('no money moves on the');
-    expect(body).toContain('the platform administrator cannot.');
-    expect(body).toContain(
-      `Reason given with the lock: ${SECURITY_LOCK_REASON}`,
-    );
-    expect(body).toContain('Buyers and sellers are not told by it.');
-    fixedLinesFit(body, [SECURITY_LOCK_REASON, 'Vietnam time']);
+    expect(body).toContain('không có tiền nào chuyển');
+    expect(body).toContain('quản trị viên nền tảng không gỡ được.');
+    expect(body).toContain(`Lý do kèm lệnh khoá: ${SECURITY_LOCK_REASON}`);
+    expect(body).toContain('Bên mua và bên bán không được báo qua email này.');
+    fixedLinesFit(body, [SECURITY_LOCK_REASON]);
   });
 
   it('words an unlock with its own subject and text', async () => {
@@ -331,18 +331,16 @@ describe('NotifySecurityLockChangedUseCase', () => {
     await lock.execute(command);
 
     expect(email.sent[0].subject).toBe(
-      '[AgriContract] Security lock lifted: money movements resumed',
+      '[AgriContract] Đã gỡ khoá an ninh: giao dịch tiền hoạt động lại',
     );
     const body = email.sent[0].body;
     expect(body).toContain(
-      "The External Verifier's signed unlock was applied at:",
+      'Lệnh mở khoá có chữ ký của External Verifier đã được áp dụng lúc:',
     );
-    expect(body).toContain('stays refused');
-    expect(body).toContain(
-      `Reason given with the unlock: ${SECURITY_LOCK_REASON}`,
-    );
-    expect(body).not.toContain('emergency lock was applied');
-    fixedLinesFit(body, [SECURITY_LOCK_REASON, 'Vietnam time']);
+    expect(body).toContain('vẫn bị từ chối');
+    expect(body).toContain(`Lý do kèm lệnh mở khoá: ${SECURITY_LOCK_REASON}`);
+    expect(body).not.toContain('Lệnh khoá khẩn cấp');
+    fixedLinesFit(body, [SECURITY_LOCK_REASON]);
   });
 
   it('says so when no reason was given', () => {
@@ -351,7 +349,7 @@ describe('NotifySecurityLockChangedUseCase', () => {
       reason: '  ',
     });
 
-    expect(body).toContain('Reason given with the lock: (none given)');
+    expect(body).toContain('Lý do kèm lệnh khoá: (không nêu)');
   });
 
   it.each(['BUYER', 'SELLER', 'OPERATOR'] as const)(
@@ -370,7 +368,7 @@ describe('NotifySecurityLockChangedUseCase', () => {
 });
 
 describe('NotifyReconciliationMismatchUseCase', () => {
-  it('mails the Admin reconciliation-mismatch/v1 naming the contract', async () => {
+  it('mails the Admin reconciliation-mismatch/v2 naming the contract', async () => {
     const { logs, email, mismatch } = setup();
     const command = reconciliationCommand();
 
@@ -379,7 +377,7 @@ describe('NotifyReconciliationMismatchUseCase', () => {
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0].to).toBe(INTEGRITY_ADMIN.email);
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] Ledger does not match the audit record: contract ${MISMATCH_CONTRACT_ID}`,
+      `[AgriContract] Sổ tiền không khớp bản ghi kiểm toán: hợp đồng ${MISMATCH_CONTRACT_ID}`,
     );
     expect(email.sent[0].body).toBe(reconciliationMismatchBody(command));
     expect(
@@ -390,7 +388,7 @@ describe('NotifyReconciliationMismatchUseCase', () => {
       }),
     ).toMatchObject({
       status: NotificationStatus.SENT,
-      templateVersion: 'reconciliation-mismatch/v1',
+      templateVersion: 'reconciliation-mismatch/v2',
       recipientUserId: INTEGRITY_ADMIN.userId,
     });
   });
@@ -399,7 +397,7 @@ describe('NotifyReconciliationMismatchUseCase', () => {
     const body = reconciliationMismatchBody(reconciliationCommand());
 
     expect(body).toContain(JSON.stringify(MISMATCH_SUMMARY, null, 2));
-    expect(body).toContain('Nothing was corrected automatically.');
+    expect(body).toContain('Không có gì được tự động sửa.');
     fixedLinesFit(body, ['"', '{', '}']);
   });
 
@@ -417,7 +415,7 @@ describe('NotifyReconciliationMismatchUseCase', () => {
 });
 
 describe('NotifyVerifierKeyAnchorUseCase', () => {
-  it('mails the External Verifier verifier-key-anchor/v1 with the fingerprint', async () => {
+  it('mails the External Verifier verifier-key-anchor/v2 with the fingerprint', async () => {
     const { logs, email, key } = setup();
     const command = verifierKeyCommand();
 
@@ -426,7 +424,7 @@ describe('NotifyVerifierKeyAnchorUseCase', () => {
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0].to).toBe(VERIFIER_EMAIL);
     expect(email.sent[0].subject).toBe(
-      '[AgriContract] External Verifier public key registered',
+      '[AgriContract] Đã đăng ký khoá công khai của External Verifier',
     );
     expect(email.sent[0].body).toBe(verifierKeyAnchorBody(command));
     expect(email.sent[0].body.split('\n')).toContain(VERIFIER_KEY_FINGERPRINT);
@@ -439,7 +437,7 @@ describe('NotifyVerifierKeyAnchorUseCase', () => {
       }),
     ).toMatchObject({
       status: NotificationStatus.SENT,
-      templateVersion: 'verifier-key-anchor/v1',
+      templateVersion: 'verifier-key-anchor/v2',
       recipientUserId: null,
     });
   });

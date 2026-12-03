@@ -6,7 +6,7 @@ import type {
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { wrap } from '../wrap';
 
 /*
@@ -29,19 +29,19 @@ import { wrap } from '../wrap';
 const REQUEST = COMMAND_KINDS.level2CommissionRequest;
 const NOTICE = COMMAND_KINDS.level2CommissionNotice;
 
-/** Every line of these texts stays within 76 characters (7bit). */
+/** Every line of these texts stays within 76 characters. */
 const WIDTH = 76;
 
-const COMMODITY_NAME: Record<Level2Commodity, string> = { COFFEE: 'coffee' };
+const COMMODITY_NAME: Record<Level2Commodity, string> = { COFFEE: 'cà phê' };
 
 const ISSUE_NAME: Record<Level2IssueType, string> = {
-  QUANTITY: 'quantity',
-  QUALITY: 'quality',
+  QUANTITY: 'khối lượng',
+  QUALITY: 'chất lượng',
 };
 
 const PARTY_NAME: Record<Level2ContestingRole, string> = {
-  BUYER: 'buyer',
-  SELLER: 'seller',
+  BUYER: 'Bên mua',
+  SELLER: 'Bên bán',
 };
 
 export class NotifyLevel2CommissionRequestedUseCase {
@@ -61,8 +61,8 @@ export class NotifyLevel2CommissionRequestedUseCase {
         isOrganisation ? REQUEST : NOTICE,
         recipient.email,
         isOrganisation
-          ? `[AgriContract] Level 2 inspection request – contract ${command.contractId}`
-          : `[AgriContract] Level 2 inspection requested – contract ${command.contractId}`,
+          ? `[AgriContract] Đề nghị giám định Level 2 – hợp đồng ${command.contractId}`
+          : `[AgriContract] Đã yêu cầu giám định Level 2 – hợp đồng ${command.contractId}`,
         isOrganisation
           ? level2CommissionRequestBody(command)
           : level2CommissionNoticeBody(command),
@@ -74,7 +74,7 @@ export class NotifyLevel2CommissionRequestedUseCase {
 
 const instantLine = (iso: string): string => {
   const instant = new Date(iso);
-  return `${vietnamTime(instant)} Vietnam time (${instant.toISOString()} UTC)`;
+  return `${vietnamInstant(instant)}`;
 };
 
 /** The organisation's name as signed, on lines of its own, indented by 2. */
@@ -82,7 +82,7 @@ const orgLines = (org: string): string[] =>
   wrap(org.trim(), WIDTH - 2).map((line) => `  ${line}`);
 
 /**
- * The email text of `level2-commission-request/v1`, to the organisation.
+ * The email text of `level2-commission-request/v2`, to the organisation.
  * Changing it is a new template version: rows already written name the text
  * they sent. The organisation's name is wrapped to 76 characters, never cut.
  * Each address stands alone on its line, with no punctuation around it, so
@@ -94,40 +94,40 @@ export function level2CommissionRequestBody(
 ): string {
   const { contractContext: context } = command;
   return [
-    'AgriContract requests a Level 2 inspection under a signed contract that',
-    'names your organisation:',
+    'AgriContract đề nghị giám định Level 2 theo một hợp đồng đã ký có ghi',
+    'tên tổ chức của quý vị:',
     ...orgLines(command.org),
     '',
-    'Reference:',
-    `Commission: ${command.commissionId}`,
-    `Contract:   ${command.contractId}`,
-    `Milestone:  ${command.milestoneId}`,
-    `Commodity:  ${COMMODITY_NAME[context.commodity]}`,
-    `Issue type: ${ISSUE_NAME[context.issueType]}`,
+    'Thông tin tham chiếu:',
+    `Vụ giám định: ${command.commissionId}`,
+    `Hợp đồng:   ${command.contractId}`,
+    `Đợt:        ${command.milestoneId}`,
+    `Hàng hoá:   ${COMMODITY_NAME[context.commodity]}`,
+    `Nội dung:   ${ISSUE_NAME[context.issueType]}`,
     '',
-    'Please acknowledge by replying to the address below, with your own case',
-    'or job number in the subject:',
+    'Vui lòng xác nhận bằng cách trả lời tới địa chỉ dưới đây, ghi số hồ sơ',
+    'hoặc số việc của quý vị trong tiêu đề:',
     command.intakeAddress,
     '',
-    'Send the final report at the same time to all three addresses below:',
+    'Gửi báo cáo cuối cùng đồng thời tới cả ba địa chỉ dưới đây:',
     'AgriContract:',
     command.intakeAddress,
-    'The buyer:',
+    'Bên mua:',
     command.buyer.email,
-    'The seller:',
+    'Bên bán:',
     command.seller.email,
     '',
-    'Requested report date:',
+    'Ngày đề nghị nộp báo cáo:',
     instantLine(command.reportDueAt),
     '',
-    'The inspection fee is agreed with you directly; under the contract it is',
-    'borne by the party that loses the dispute.',
+    'Phí giám định do quý vị thoả thuận trực tiếp; theo hợp đồng, bên thua',
+    'tranh chấp chịu phí này.',
     '',
   ].join('\n');
 }
 
 /**
- * The email text of `level2-commission-notice/v1`, the same for the buyer
+ * The email text of `level2-commission-notice/v2`, the same for the buyer
  * and the seller. Neutral: it says who contested, never who is at fault.
  */
 export function level2CommissionNoticeBody(
@@ -135,28 +135,28 @@ export function level2CommissionNoticeBody(
 ): string {
   const { contractContext: context } = command;
   return [
-    `The ${PARTY_NAME[context.contestedByRole]} contested the Level 1.5 decision and chose a Level 2`,
-    'inspection by:',
+    `${PARTY_NAME[context.contestedByRole]} phản đối quyết định Level 1.5 và chọn giám định Level 2`,
+    'bởi:',
     ...orgLines(command.org),
     '',
-    `Contract:   ${command.contractId}`,
-    `Milestone:  ${command.milestoneId}`,
-    `Issue type: ${ISSUE_NAME[context.issueType]}`,
+    `Hợp đồng:   ${command.contractId}`,
+    `Đợt:        ${command.milestoneId}`,
+    `Nội dung:   ${ISSUE_NAME[context.issueType]}`,
     '',
     ...wrap(
-      `${command.org.trim()} sends its report directly to you, the other ` +
-        'party and AgriContract.',
+      `${command.org.trim()} gửi báo cáo trực tiếp cho bạn, bên kia ` +
+        'và AgriContract.',
       WIDTH,
     ),
     '',
-    'The report is expected by:',
+    'Hạn dự kiến nhận báo cáo:',
     instantLine(command.reportDueAt),
     '',
-    'The result of this inspection is final. The inspection fee is borne by',
-    'the party that loses the dispute.',
+    'Kết quả giám định này là cuối cùng. Bên thua tranh chấp chịu phí giám',
+    'định.',
     '',
-    'Until the report is confirmed you can still end the dispute by conceding',
-    'or by agreement, on the milestone page.',
+    'Cho đến khi báo cáo được xác nhận, bạn vẫn có thể kết thúc tranh chấp',
+    'bằng cách chấp nhận hoặc thoả thuận, trên trang của đợt giao.',
     '',
   ].join('\n');
 }

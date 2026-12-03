@@ -1,7 +1,7 @@
 import type { BreachNoticeRequestedCommand, BreachSeverity } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { reasonLines } from './breach-reasons';
 
 /*
@@ -15,8 +15,8 @@ import { reasonLines } from './breach-reasons';
 const KIND = COMMAND_KINDS.breachNotice;
 
 const SEVERITIES: Record<BreachSeverity, string> = {
-  MINOR: 'MINOR',
-  MATERIAL: 'MATERIAL',
+  MINOR: 'nhẹ (MINOR)',
+  MATERIAL: 'nghiêm trọng (MATERIAL)',
 };
 
 /** A file id or a plain reference: anything else is counted, not shown. */
@@ -31,7 +31,7 @@ export class NotifyBreachNoticeUseCase {
    * already SENT (as NotifyContractAnchorUseCase).
    */
   async execute(command: BreachNoticeRequestedCommand): Promise<void> {
-    const subject = `[AgriContract] Breach case opened on contract ${command.contractId}`;
+    const subject = `[AgriContract] Mở vụ việc vi phạm hợp đồng ${command.contractId}`;
     const body = breachNoticeText(command);
 
     for (const recipient of command.recipients) {
@@ -48,9 +48,9 @@ export class NotifyBreachNoticeUseCase {
 }
 
 /**
- * The email text of `breach-notice/v1`. Changing it is a new version of the
+ * The email text of `breach-notice/v2`. Changing it is a new version of the
  * template: rows already written name the text they sent. Every line stays
- * within 76 characters, so the email goes out as 7bit.
+ * within 76 characters.
  */
 export function breachNoticeText(
   command: BreachNoticeRequestedCommand,
@@ -61,29 +61,29 @@ export function breachNoticeText(
 
   const evidence =
     command.evidenceRefs.length === 0
-      ? ['Evidence: none attached to the case yet.']
+      ? ['Bằng chứng: chưa có tệp nào gắn vào vụ việc.']
       : [
-          `Evidence: ${command.evidenceRefs.length} file reference(s)`,
+          `Bằng chứng: ${command.evidenceRefs.length} tệp`,
           ...shown.map((ref) => `- ${ref}`),
-          ...(hidden > 0 ? [`- ${hidden} more not shown here`] : []),
+          ...(hidden > 0 ? [`- ${hidden} tệp khác không hiển thị ở đây`] : []),
         ];
 
   return [
-    'This is a formal notice that a breach case was opened on your',
-    'AgriContract contract.',
+    'Đây là thông báo chính thức: một vụ việc vi phạm đã được mở đối với',
+    'hợp đồng của bạn trên AgriContract.',
     '',
-    `Contract:    ${command.contractId}`,
-    `Breach case: ${command.breachCaseId}`,
-    ...reasonLines('Reason:      ', command.breachReasonCode),
-    `Severity:    ${SEVERITIES[command.severity]}`,
-    'Reported at:',
-    `${vietnamTime(reported)} Vietnam time (${reported.toISOString()} UTC)`,
+    `Hợp đồng:    ${command.contractId}`,
+    `Vụ việc:     ${command.breachCaseId}`,
+    ...reasonLines('Lý do:       ', command.breachReasonCode),
+    `Mức độ:      ${SEVERITIES[command.severity]}`,
+    'Thời điểm báo:',
+    `${vietnamInstant(reported)}`,
     '',
     ...evidence,
     '',
-    'This is an allegation, not a decision: nobody is penalised and no money',
-    'moves because of it until the case is decided. You will get an email',
-    'with the decision.',
+    'Đây là cáo buộc, chưa phải quyết định: chưa ai bị phạt và không có',
+    'khoản tiền nào bị chuyển vì cáo buộc này cho đến khi có quyết định.',
+    'Bạn sẽ nhận email khi có quyết định.',
     '',
   ].join('\n');
 }

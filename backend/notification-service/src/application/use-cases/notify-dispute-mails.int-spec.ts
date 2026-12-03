@@ -37,6 +37,7 @@ import { NotificationSender } from '../notification-sender';
 import { NotifyBreachNoticeUseCase } from './notify-breach-notice.use-case';
 import { NotifyMilestoneStatusUseCase } from './notify-milestone-status.use-case';
 import { NotifyRemedyFinalizedUseCase } from './notify-remedy-finalized.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -153,19 +154,19 @@ describe('BF-04 milestone, breach and remedy mails on real MySQL and MailHog', (
         recipient_user_id: buyer.userId,
         event_type: 'notification.milestone_status_requested',
         notification_type: 'MILESTONE_WEIGHED',
-        template_version: 'milestone-weighed/v1',
+        template_version: 'milestone-weighed/v2',
         status: 'SENT',
       },
     ]);
     const mails = await mailsTo(buyer.email);
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      `[AgriContract] Milestone 2 of contract ${DISPUTE_CONTRACT_ID}: weighed by the seller`,
+    expect(mailSubject(mails[0])).toBe(
+      `[AgriContract] Đợt 2 của hợp đồng ${DISPUTE_CONTRACT_ID}: bên bán đã cân giao`,
     );
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    expect(mails[0].Content.Body).toContain('Declared weight: 1195.5 kg');
+    expect(mailText(mails[0])).toContain('Khối lượng khai: 1195.5 kg');
   });
 
   it('FLAGGED reaches the seller with the response deadline', async () => {
@@ -191,13 +192,11 @@ describe('BF-04 milestone, breach and remedy mails on real MySQL and MailHog', (
     expect(await rowsOf(command.eventId)).toMatchObject([
       {
         notification_type: 'MILESTONE_FLAGGED',
-        template_version: 'milestone-flagged/v1',
+        template_version: 'milestone-flagged/v2',
       },
     ]);
     const [mail] = await mailsTo(seller.email);
-    expect(mail.Content.Body).toContain(
-      '2026-12-04 23:59:59 Vietnam time (2026-12-04T16:59:59.999Z UTC)',
-    );
+    expect(mailText(mail)).toContain('04/12/2026 23:59:59 (giờ Việt Nam)');
   });
 
   it('the breach notice reaches both parties with the case and the evidence', async () => {
@@ -219,14 +218,14 @@ describe('BF-04 milestone, breach and remedy mails on real MySQL and MailHog', (
         r.template_version,
       ]),
     ).toEqual(
-      parties.map((p) => [p.email, 'BREACH_NOTICE', 'breach-notice/v1']),
+      parties.map((p) => [p.email, 'BREACH_NOTICE', 'breach-notice/v2']),
     );
     const [mail] = await mailsTo(parties[0].email);
-    expect(mail.Content.Headers['Content-Transfer-Encoding']).toEqual(['7bit']);
-    expect(mail.Content.Body).toContain(`Breach case: ${BREACH_CASE_ID}`);
-    expect(mail.Content.Body).toContain(
-      'This is an allegation, not a decision',
-    );
+    expect(mail.Content.Headers['Content-Transfer-Encoding']).toEqual([
+      'quoted-printable',
+    ]);
+    expect(mailText(mail)).toContain(`Vụ việc:     ${BREACH_CASE_ID}`);
+    expect(mailText(mail)).toContain('Đây là cáo buộc, chưa phải quyết định');
   });
 
   it('a fault decision is REMEDY_FINALIZED, the normal completion CONTRACT_COMPLETED', async () => {
@@ -251,25 +250,25 @@ describe('BF-04 milestone, breach and remedy mails on real MySQL and MailHog', (
     expect(await rowsOf(decision.eventId)).toMatchObject(
       parties.map(() => ({
         notification_type: 'REMEDY_FINALIZED',
-        template_version: 'remedy-finalized/v1',
+        template_version: 'remedy-finalized/v2',
         status: 'SENT',
       })),
     );
     expect(await rowsOf(completed.eventId)).toMatchObject(
       parties.map(() => ({
         notification_type: 'CONTRACT_COMPLETED',
-        template_version: 'contract-completed/v1',
+        template_version: 'contract-completed/v2',
         status: 'SENT',
       })),
     );
     const mails = await mailsTo(parties[1].email);
-    expect(mails.map((m) => m.Content.Headers.Subject[0]).sort()).toEqual([
-      `[AgriContract] Decision on contract ${DISPUTE_CONTRACT_ID}`,
-      `[AgriContract] Every milestone of contract ${DISPUTE_CONTRACT_ID} has settled`,
+    expect(mails.map((m) => mailSubject(m)).sort()).toEqual([
+      `[AgriContract] Mọi đợt của hợp đồng ${DISPUTE_CONTRACT_ID} đã tất toán`,
+      `[AgriContract] Quyết định về hợp đồng ${DISPUTE_CONTRACT_ID}`,
     ]);
     for (const mail of mails) {
       expect(mail.Content.Headers['Content-Transfer-Encoding']).toEqual([
-        '7bit',
+        'quoted-printable',
       ]);
     }
   });

@@ -1,3 +1,4 @@
+import { capitalize } from '../vietnamese';
 import {
   MUTUAL_TERMINATION_MAX_PROPOSALS,
   type MutualTerminationProposedRequestedCommand,
@@ -5,7 +6,7 @@ import {
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /*
  * `notification.mutual_termination_proposed_requested` -> "the other party
@@ -23,7 +24,7 @@ import { vietnamTime } from '../vietnam-time';
 
 const KIND = COMMAND_KINDS.mutualTerminationProposed;
 
-const PARTY_NAME = { BUYER: 'buyer', SELLER: 'seller' } as const;
+const PARTY_NAME = { BUYER: 'bên mua', SELLER: 'bên bán' } as const;
 
 export class NotifyMutualTerminationProposedUseCase {
   constructor(private readonly sender: NotificationSender) {}
@@ -36,7 +37,7 @@ export class NotifyMutualTerminationProposedUseCase {
   async execute(
     command: MutualTerminationProposedRequestedCommand,
   ): Promise<void> {
-    const subject = `[AgriContract] Proposal to end contract ${command.contractId}`;
+    const subject = `[AgriContract] Đề nghị chấm dứt hợp đồng ${command.contractId}`;
 
     for (const recipient of command.recipients) {
       await this.sender.send(
@@ -53,13 +54,13 @@ export class NotifyMutualTerminationProposedUseCase {
 
 const instantLine = (iso: string): string => {
   const instant = new Date(iso);
-  return `${vietnamTime(instant)} Vietnam time (${instant.toISOString()} UTC)`;
+  return `${vietnamInstant(instant)}`;
 };
 
 /**
- * The email text of `mutual-termination-proposed/v1`. Changing it is a new
+ * The email text of `mutual-termination-proposed/v2`. Changing it is a new
  * template version: rows already written name the text they sent. Lines stay
- * within 76 characters, so nodemailer sends it as 7bit.
+ * within 76 characters.
  */
 export function mutualTerminationProposedBody(
   command: MutualTerminationProposedRequestedCommand,
@@ -71,35 +72,34 @@ export function mutualTerminationProposedBody(
     (recipient.role === 'BUYER' || recipient.role === 'SELLER');
 
   const lines = [
-    `The ${proposer} has proposed to end the AgriContract contract`,
-    `${command.contractId} by mutual agreement.`,
+    `${capitalize(proposer)} đề nghị chấm dứt hợp đồng trên AgriContract`,
+    `${command.contractId} theo thoả thuận.`,
     '',
-    'Proposed at:',
+    'Thời điểm đề nghị:',
     instantLine(command.proposedAt),
-    `This is proposal ${command.proposalNumber} of the ${MUTUAL_TERMINATION_MAX_PROPOSALS} the ${proposer} may make on this contract.`,
+    `Đây là lần đề nghị thứ ${command.proposalNumber} trong ${MUTUAL_TERMINATION_MAX_PROPOSALS} lần ${proposer} được đề nghị với hợp đồng này.`,
     '',
-    'If the proposal is confirmed, the contract ends with nobody at fault:',
-    '- each deposit goes back to the party that paid it;',
-    '- a milestone payment locked for a milestone not yet delivered goes',
-    '  back to the buyer;',
-    '- milestones already settled stay as they are;',
-    '- no penalty is applied and neither reputation is affected.',
+    'Nếu đề nghị được xác nhận, hợp đồng chấm dứt và không bên nào có lỗi:',
+    '- mỗi khoản tiền cọc được trả lại cho bên đã nộp;',
+    '- tiền đang phong tỏa của đợt chưa giao được hoàn lại cho bên mua;',
+    '- các đợt đã tất toán giữ nguyên;',
+    '- không áp dụng phạt và uy tín của hai bên không bị ảnh hưởng.',
     '',
   ];
   if (isOtherParty) {
     lines.push(
-      'To accept, confirm the proposal on the contract in AgriContract',
-      'before:',
+      'Để đồng ý, hãy xác nhận đề nghị trên trang hợp đồng ở AgriContract',
+      'trước:',
       instantLine(command.expiresAt),
-      'If you do not confirm by then, the proposal lapses and the contract',
-      'goes on as signed. You need to do nothing to refuse it.',
+      'Nếu bạn không xác nhận trước thời điểm đó, đề nghị hết hiệu lực và hợp',
+      'đồng tiếp tục như đã ký. Bạn không cần làm gì để từ chối.',
     );
   } else {
     lines.push(
-      'The other party can confirm it until:',
+      'Bên kia có thể xác nhận đến:',
       instantLine(command.expiresAt),
-      'If it is not confirmed by then, the proposal lapses and the contract',
-      'goes on as signed.',
+      'Nếu không được xác nhận trước thời điểm đó, đề nghị hết hiệu lực và',
+      'hợp đồng tiếp tục như đã ký.',
     );
   }
   lines.push('');

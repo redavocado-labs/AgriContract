@@ -1,7 +1,7 @@
 import type { UserKycResultRequestedCommand } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /*
  * `notification.user_kyc_result_requested` -> "the KYC decision on your
@@ -17,8 +17,8 @@ import { vietnamTime } from '../vietnam-time';
 const KIND = COMMAND_KINDS.userKycResult;
 
 const SUBJECTS = {
-  VERIFIED: '[AgriContract] Your organisation is verified',
-  REJECTED: '[AgriContract] Your organisation was not verified',
+  VERIFIED: '[AgriContract] Tổ chức của bạn đã được xác minh',
+  REJECTED: '[AgriContract] Tổ chức của bạn chưa được xác minh',
 } as const;
 
 export class NotifyUserKycResultUseCase {
@@ -41,7 +41,7 @@ export class NotifyUserKycResultUseCase {
 }
 
 /**
- * The email text of `user-kyc-result/v1`. Changing it is a new template
+ * The email text of `user-kyc-result/v2`. Changing it is a new template
  * version: rows already written name the text they sent. The fixed lines stay
  * within 76 characters; the organisation name and the reason are the user's
  * and the Admin's own text, quoted on lines of their own as sent (a long or
@@ -53,21 +53,21 @@ export function userKycResultBody(
   const decidedAt = new Date(command.decidedAt);
   const organisation =
     command.organizationName.trim() === ''
-      ? '(no organisation name on record)'
+      ? '(chưa có tên tổ chức trong hồ sơ)'
       : command.organizationName;
 
   const lines =
     command.result === 'VERIFIED'
       ? [
-          'The KYC verification of your organisation on AgriContract is done.',
-          'This organisation has been verified:',
+          'Việc xác minh hồ sơ (KYC) tổ chức của bạn trên AgriContract đã xong.',
+          'Tổ chức sau đã được xác minh:',
           '',
           `  ${organisation}`,
           '',
         ]
       : [
-          'The KYC verification of your organisation on AgriContract is done.',
-          'This organisation has not been verified:',
+          'Việc xác minh hồ sơ (KYC) tổ chức của bạn trên AgriContract đã xong.',
+          'Tổ chức sau chưa được xác minh:',
           '',
           `  ${organisation}`,
           '',
@@ -75,21 +75,17 @@ export function userKycResultBody(
           '',
         ];
 
-  lines.push(
-    'Decided at:',
-    `${vietnamTime(decidedAt)} Vietnam time (${decidedAt.toISOString()} UTC)`,
-    '',
-  );
+  lines.push('Thời điểm quyết định:', `${vietnamInstant(decidedAt)}`, '');
   return lines.join('\n');
 }
 
 /** The Admin's reason, each of its lines indented; CRLF read as one break. */
 function reasonLines(reason: string | null): string[] {
   if (reason === null || reason.trim() === '') {
-    return ['No reason was given.'];
+    return ['Không nêu lý do.'];
   }
   return [
-    'Reason given:',
+    'Lý do:',
     ...reason
       .trim()
       .split(/\r\n|\r|\n/)

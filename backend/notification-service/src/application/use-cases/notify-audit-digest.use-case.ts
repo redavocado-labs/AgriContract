@@ -20,7 +20,8 @@ const KIND = COMMAND_KINDS.auditDigest;
 
 const ROLES = ['SOFTWARE_BUYER'] as const;
 
-const SUBJECT = '[AgriContract] Weekly audit chain digest: check passed';
+const SUBJECT =
+  '[AgriContract] Tóm tắt chuỗi kiểm toán hằng tuần: kiểm tra đạt';
 
 export class NotifyAuditDigestUseCase {
   constructor(private readonly sender: NotificationSender) {}
@@ -55,22 +56,22 @@ export class NotifyAuditDigestUseCase {
 }
 
 /**
- * The email text of `audit-digest/v1`. Changing it is a new template
+ * The email text of `audit-digest/v2`. Changing it is a new template
  * version: rows already written name the text they sent.
  */
 export function auditDigestBody(command: AuditDigestRequestedCommand): string {
   return [
-    'The weekly check of the AgriContract audit chain passed: every audit',
-    'record still hashes to its stored value, and the hash last anchored with',
-    'OpenTimestamps is still in the chain.',
+    'Kiểm tra hằng tuần chuỗi kiểm toán của AgriContract đã đạt: mọi bản',
+    'ghi kiểm toán vẫn cho đúng mã băm đã lưu, và mã băm neo OpenTimestamps',
+    'gần nhất vẫn nằm trong chuỗi.',
     '',
-    "Hash of the chain's newest record (SHA-256):",
+    'Mã băm của bản ghi mới nhất trong chuỗi (SHA-256):',
     command.recordHash,
     '',
-    'Keep this email. Each audit record is hashed together with the one',
-    'before it, so this hash covers every record up to now. If it is ever',
-    "missing from the platform's audit chain, records written before this",
-    'email was sent have been changed since.',
+    'Hãy giữ email này. Mỗi bản ghi kiểm toán được băm cùng bản ghi trước',
+    'nó, nên mã băm này bao gồm mọi bản ghi đến nay. Nếu một ngày mã băm này',
+    'không còn trong chuỗi kiểm toán của nền tảng, các bản ghi viết trước',
+    'khi gửi email này đã bị thay đổi.',
     '',
   ].join('\n');
 }

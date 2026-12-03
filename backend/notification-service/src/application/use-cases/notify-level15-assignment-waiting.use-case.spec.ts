@@ -52,25 +52,25 @@ describe('NotifyLevel15AssignmentWaitingUseCase', () => {
     [
       'WAITING_STARTED',
       waitingCommand(),
-      'A Level 1.5 inspection is waiting for an inspector',
+      'Yêu cầu giám định Level 1.5 đang chờ giám định viên',
       COMMAND_KINDS.level15WaitingStarted,
     ],
     [
       'STILL_WAITING',
       STILL,
-      'A Level 1.5 inspection is still waiting for an inspector',
+      'Yêu cầu giám định Level 1.5 vẫn đang chờ giám định viên',
       COMMAND_KINDS.level15StillWaiting,
     ],
     [
       'ASSIGNED',
       ASSIGNED,
-      'A waiting Level 1.5 inspection now has an inspector',
+      'Yêu cầu giám định Level 1.5 đang chờ đã có giám định viên',
       COMMAND_KINDS.level15AssignedAfterWait,
     ],
     [
       'CANCELLED',
       CANCELLED,
-      'A waiting Level 1.5 inspection was cancelled',
+      'Yêu cầu giám định Level 1.5 đang chờ đã bị huỷ',
       COMMAND_KINDS.level15WaitingCancelled,
     ],
   ])(
@@ -149,27 +149,27 @@ describe('NotifyLevel15AssignmentWaitingUseCase', () => {
 
 describe('level15AssignmentWaitingBody', () => {
   const DETAILS = [
-    `Contract:  ${WAITING_CONTRACT_ID}`,
-    `Milestone: ${WAITING_MILESTONE_ID}`,
-    'Waiting since:',
-    '2026-11-16 10:00:00 Vietnam time (2026-11-16T03:00:00.000Z UTC)',
+    `Hợp đồng:  ${WAITING_CONTRACT_ID}`,
+    `Đợt:       ${WAITING_MILESTONE_ID}`,
+    'Chờ từ:',
+    '16/11/2026 10:00:00 (giờ Việt Nam)',
   ];
   const WHAT_TO_DO = [
-    'What you can do:',
-    '- Ask an Admin to create more INSPECTOR accounts. The request is assigned',
-    '  automatically, at random, as soon as an inspector is eligible.',
-    '- Do not pick an inspector by hand: there is no manual assignment.',
+    'Bạn có thể:',
+    '- Đề nghị quản trị viên tạo thêm tài khoản INSPECTOR. Yêu cầu được giao',
+    '  tự động, ngẫu nhiên, ngay khi có giám định viên đủ điều kiện.',
+    '- Không tự chọn giám định viên: không có cách giao thủ công.',
   ];
 
-  it('WAITING_STARTED (level1-5-waiting-started/v1): why, what happens next, what to do', () => {
+  it('WAITING_STARTED (level1-5-waiting-started/v2): why, what happens next, what to do', () => {
     expect(level15AssignmentWaitingBody(waitingCommand())).toBe(
       [
-        'A Level 1.5 inspection request could not be assigned to an inspector.',
-        'No inspector is eligible for it.',
+        'Chưa giao được yêu cầu giám định Level 1.5 cho giám định viên nào.',
+        'Không có giám định viên nào đủ điều kiện nhận yêu cầu.',
         '',
-        'The request is waiting, and inspection-service keeps trying to assign',
-        'it. You will be reminded at most once per business day while it',
-        'waits, and told when it is assigned.',
+        'Yêu cầu đang chờ, và inspection-service tiếp tục thử giao. Trong lúc',
+        'chờ, bạn được nhắc tối đa một lần mỗi ngày làm việc, và được báo khi',
+        'yêu cầu đã được giao.',
         '',
         ...DETAILS,
         '',
@@ -179,14 +179,14 @@ describe('level15AssignmentWaitingBody', () => {
     );
   });
 
-  it('STILL_WAITING (level1-5-still-waiting/v1): the reminder, with the same details', () => {
+  it('STILL_WAITING (level1-5-still-waiting/v2): the reminder, with the same details', () => {
     expect(
       level15AssignmentWaitingBody({ ...STILL, reason: 'ALL_EXCLUDED' }),
     ).toBe(
       [
-        'A Level 1.5 inspection request is still waiting for an inspector.',
-        'Every eligible inspector has already been assigned this milestone',
-        'once, so none of them can take it again.',
+        'Yêu cầu giám định Level 1.5 vẫn đang chờ giám định viên.',
+        'Mọi giám định viên đủ điều kiện đều đã được giao đợt này một lần, nên',
+        'không ai nhận lại được.',
         '',
         ...DETAILS,
         '',
@@ -196,14 +196,13 @@ describe('level15AssignmentWaitingBody', () => {
     );
   });
 
-  it('ASSIGNED (level1-5-assigned-after-wait/v1): no action, no inspector named', () => {
+  it('ASSIGNED (level1-5-assigned-after-wait/v2): no action, no inspector named', () => {
     expect(level15AssignmentWaitingBody(ASSIGNED)).toBe(
       [
-        'A Level 1.5 inspection request that was waiting for an inspector has',
-        'now been assigned to one. Nothing more is needed from you.',
+        'Yêu cầu giám định Level 1.5 đang chờ nay đã được giao cho một giám',
+        'định viên. Bạn không cần làm gì thêm.',
         '',
-        'The report deadline counts from the assignment, not from the start',
-        'of the wait.',
+        'Hạn nộp báo cáo tính từ lúc giao, không tính từ lúc bắt đầu chờ.',
         '',
         ...DETAILS,
         '',
@@ -211,14 +210,14 @@ describe('level15AssignmentWaitingBody', () => {
     );
   });
 
-  it('CANCELLED (level1-5-waiting-cancelled/v1): why it ended, no action, no inspector named', () => {
+  it('CANCELLED (level1-5-waiting-cancelled/v2): why it ended, no action, no inspector named', () => {
     expect(level15AssignmentWaitingBody(CANCELLED)).toBe(
       [
-        'A Level 1.5 inspection request that was waiting for an inspector has',
-        'been cancelled: the milestone dispute ended, by concession or by an',
-        'agreed settlement, before an inspector could be assigned.',
+        'Yêu cầu giám định Level 1.5 đang chờ đã bị huỷ: tranh chấp của đợt',
+        'đã kết thúc, do một bên chấp nhận hoặc hai bên thoả thuận, trước khi',
+        'giao được cho giám định viên.',
         '',
-        'No inspector will be assigned. Nothing more is needed from you.',
+        'Sẽ không giao cho giám định viên nào. Bạn không cần làm gì thêm.',
         '',
         ...DETAILS,
         '',
