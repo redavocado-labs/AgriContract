@@ -58,7 +58,7 @@ properties:
     $ref: "#/$defs/subject"
     description: >-
       Optional audit/business subject. Include only when authoritative design defines
-      a subject such as CONTRACT, USER_PAIR, or SYSTEM. It is semantically independent
+      a subject such as CONTRACT, USER_PAIR, or SYSTEM (planned: USER, ORGANIZATION, ORGANIZATION_PAIR). It is semantically independent
       from aggregateId.
   payload:
     type: object
@@ -71,6 +71,7 @@ $defs:
       type:
         type: string
         enum: [CONTRACT, USER_PAIR, SYSTEM]
+        x-planned-values: {values: [USER, ORGANIZATION, ORGANIZATION_PAIR], decision: 'D116, D132, D141', note: 'USER for reputation.governance_action_recorded and user.staff_account_changed; ORGANIZATION / ORGANIZATION_PAIR when subjects move to the organization (D132). Added to the enum together with shared SubjectType in code.'}
       id:
         type: string
         minLength: 1
