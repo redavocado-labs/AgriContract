@@ -1,7 +1,7 @@
 import { isPlannedMockActive } from "@/shared/api/planned-mock"
 
 /**
- * What the running backend serves today for the consent ledger (#851).
+ * What the running backend serves today for the consent ledger (issue 851).
  * Flip `ledger.enabled` to `true` when backend ships /api/v1/consents endpoints.
  */
 export const consentCapabilities = {
