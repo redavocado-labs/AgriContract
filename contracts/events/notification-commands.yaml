@@ -34,6 +34,11 @@ oneOf:
   - {$ref: "#/$defs/escrowRemedyRejectedRequested"}
   - {$ref: "#/$defs/organizationAuthorityNoticeRequested"}
   - {$ref: "#/$defs/organizationInvitationRequested"}
+  - {$ref: "#/$defs/staffAccountChangedRequested"}
+  - {$ref: "#/$defs/inspectorLicenceReminderRequested"}
+  - {$ref: "#/$defs/accountRecoveryNoticeRequested"}
+  - {$ref: "#/$defs/mutualReplacementProposedRequested"}
+  - {$ref: "#/$defs/evidenceDocumentRequestRequested"}
 $defs:
   uuid: {type: string, format: uuid}
   nullableUuid:
@@ -117,6 +122,8 @@ $defs:
             type: object
             required: [documentId, contractId, recipients, fileId, sourceContentHash, documentFileHash, templateCode, templateVersion, generatedAt]
             additionalProperties: false
+            x-planned-properties:
+              signingCertificateFingerprint: {type: [string, "null"], pattern: "^[A-F0-9]{2}(:[A-F0-9]{2}){31}$", description: "Planned (D141). Shown in the mail footer so the recipient can compare it with the signature in the PDF (hash-chain 4.7)."}
             properties:
               documentId: {$ref: "#/$defs/uuid"}
               contractId: {$ref: "#/$defs/uuid"}
@@ -735,3 +742,125 @@ $defs:
               recipientEmail: {type: string, format: email}
               permissions: {type: array, items: {enum: [TRADE, ADMINISTER]}}
               expiresAt: {type: string, format: date-time}
+  staffAccountChangedRequested:
+    x-publisher: user-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: user-service-phase2-design.md section 13 (D141)
+    x-deduplication-key: eventId + recipient.email + STAFF_ACCOUNT_CHANGED
+    x-semantics: >-
+      Every ADMIN except the actor learns at once that a staff account was created, locked or unlocked, so an ADMIN cannot quietly create fake staff accounts to propose and approve alone.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.staff_account_changed_requested}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [userId, role, action, actorUserId, reason, occurredAt, recipients]
+            additionalProperties: false
+            properties:
+              userId: {$ref: "#/$defs/uuid"}
+              role: {enum: [OPERATOR, ARBITRATOR, INSPECTOR, ADMIN]}
+              action: {enum: [CREATED, LOCKED, UNLOCKED]}
+              actorUserId: {$ref: "#/$defs/uuid"}
+              reason: {type: [string, "null"], maxLength: 1000}
+              occurredAt: {type: string, format: date-time}
+              recipients: {$ref: "#/$defs/recipients"}
+  inspectorLicenceReminderRequested:
+    x-publisher: user-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: user-service-phase2-design.md section 13 (D141)
+    x-deduplication-key: inspectorUserId + expiresAt + stage + recipient.email
+    x-semantics: >-
+      The INSPECTOR licence expires soon; the INSPECTOR and OPERATOR are told 7 and 2 days before so the inspector pool does not shrink unnoticed.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.inspector_licence_reminder_requested}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [inspectorUserId, stage, expiresAt, recipients]
+            additionalProperties: false
+            properties:
+              inspectorUserId: {$ref: "#/$defs/uuid"}
+              stage: {enum: [DAYS_7, DAYS_2]}
+              expiresAt: {type: string, format: date-time}
+              recipients: {$ref: "#/$defs/recipients"}
+  accountRecoveryNoticeRequested:
+    x-publisher: user-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: user-service-phase2-design.md section 14 (D141)
+    x-deduplication-key: eventId + recipient.email + ACCOUNT_RECOVERY_NOTICE
+    x-semantics: >-
+      Account recovery notices to the old email and the other organization members. REQUESTED carries the "Not me" link and the end of the 2-business-day wait; RECOVERED_BY_PHONE tells the old email the account moved to a new email.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.account_recovery_notice_requested}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [userId, stage, recipients]
+            additionalProperties: false
+            properties:
+              userId: {$ref: "#/$defs/uuid"}
+              requestId: {$ref: "#/$defs/nullableUuid"}
+              stage: {enum: [REQUESTED, STOPPED, COMPLETED, RECOVERED_BY_PHONE]}
+              waitUntil: {type: [string, "null"], format: date-time}
+              objectionLinkToken: {type: [string, "null"], description: Single-use token for the "Not me" link; REQUESTED only.}
+              recipients: {$ref: "#/$defs/recipients"}
+  mutualReplacementProposedRequested:
+    x-publisher: contract-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: milestone-escrow-phase2-design.md mutual replacement (#826)
+    x-deduplication-key: eventId + recipient.email + MUTUAL_REPLACEMENT_PROPOSED
+    x-semantics: >-
+      One party proposed to replace the contract by mutual agreement (SUPERSEDED); sent to the other party only, like mutual_termination_proposed_requested.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.mutual_replacement_proposed_requested}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, recipients, proposedBy, proposedAt, expiresAt]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              recipients: {$ref: "#/$defs/recipients"}
+              proposedBy: {enum: [BUYER, SELLER]}
+              proposedAt: {type: string, format: date-time}
+              expiresAt: {type: string, format: date-time}
+  evidenceDocumentRequestRequested:
+    x-publisher: audit-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: hash-chain-phase2-design.md section 8 (D135)
+    x-deduplication-key: requestId + stage + recipient.email
+    x-semantics: >-
+      EUDR original documents: REQUESTED tells the seller organization that the buyer asked for the originals (requestEvidenceOriginalDocuments); APPROVED / DECLINED tells the buyer the seller decision (decideEvidenceDocumentRequest).
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.evidence_document_request_requested}
+          producer: {const: audit-service}
+          payload:
+            type: object
+            required: [packageId, requestId, contractId, stage, recipients]
+            additionalProperties: false
+            properties:
+              packageId: {$ref: "#/$defs/uuid"}
+              requestId: {$ref: "#/$defs/uuid"}
+              contractId: {$ref: "#/$defs/uuid"}
+              stage: {enum: [REQUESTED, APPROVED, DECLINED]}
+              recipients: {$ref: "#/$defs/recipients"}
