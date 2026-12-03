@@ -153,6 +153,8 @@ $defs:
             type: object
             required: [contractId, listingId, reservedQuantity, commodity, buyerId, sellerId, totalAmount, buyerDepositAmount, sellerDepositAmount, signedContentHash, signedAt]
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               contractId: {$ref: "#/$defs/uuid"}
               listingId: {$ref: "#/$defs/uuid"}
               reservedQuantity: {$ref: "#/$defs/positiveQuantityKg"}
@@ -344,6 +346,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -370,6 +373,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, ledgerEntryId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -398,6 +402,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, failureReason]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -424,6 +429,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -448,6 +454,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, ledgerEntryId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -473,6 +480,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, failureReason]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -498,6 +506,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -522,6 +531,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, ledgerEntryId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -547,6 +557,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, failureReason]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -572,6 +583,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -596,6 +608,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, ledgerEntryId]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -621,6 +634,7 @@ $defs:
             type: object
             required: [contractId, userId, entryType, fundType, remedyDecisionId, remedyLegId, amount, sourceEventId, failureReason]
             properties:
+              organizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #797). Organization that owns the account named by userId."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {oneOf: [{$ref: "#/$defs/uuid"}, {type: "null"}]}
               userId: {$ref: "#/$defs/uuid"}
@@ -691,12 +705,14 @@ $defs:
             type: object
             required: [contractId, buyerId, sellerId]
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               contractId: {$ref: "#/$defs/uuid"}
               buyerId: {$ref: "#/$defs/uuid"}
               sellerId: {$ref: "#/$defs/uuid"}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [reputation-service, analytics-service, conversation-service]
+        x-consumers: [reputation-service, analytics-service, conversation-service, audit-service]
         x-source: milestone-escrow-phase2-design.md section 7.2; existing ContractSettledEvent
         x-verification-matrix: [8]
         x-side-effect-boundary: Lifecycle/positive-history event only. Normal completion first emits the existing SYSTEM/no-fault remedy.finalized owner-return legs; this event is published only after escrow.contract_lock_cleared names the normal-completion decision (D93), and must not be consumed by escrow-service for money.
@@ -711,6 +727,7 @@ $defs:
             type: object
             required: [contractId, terminationType, requestedBy, finalBreachingRole, breachReasonCode, remedyDecisionId, breachCaseId, affectedMilestoneIds, supersededByContractId, replacesContractId]
             properties:
+              undeliveredQuantity: {oneOf: [{$ref: "#/$defs/positiveQuantityKg"}, {type: "null"}], description: "Planned (#820). Quantity not delivered, returned to the listing by product-service."}
               contractId: {$ref: "#/$defs/uuid"}
               terminationType: {enum: [WITHDRAW_OFFER, MUTUAL_TERMINATION, MUTUAL_REPLACEMENT, TERMINATION_FOR_BREACH, TERMINATION_FOR_FORCE_MAJEURE, ACTIVATION_FAILURE]}
               requestedBy: {enum: [BUYER, SELLER, SYSTEM]}
@@ -726,7 +743,7 @@ $defs:
               replacesContractId: {$ref: "#/$defs/nullableUuid"}
             additionalProperties: false
         x-publisher: contract-service
-        x-consumers: [audit-service, analytics-service, rfq-service, conversation-service]
+        x-consumers: [audit-service, analytics-service, rfq-service, conversation-service, product-service]
         x-source: milestone-escrow-phase2-design.md sections 6.1, 6.6, 6.7 and 7.2
         x-verification-matrix: [8, 11h, 11i, 11l, 11p, 26g]
         x-side-effect-boundary: Lifecycle/audit/analytics/notification only. Escrow and reputation MUST NOT consume this event for consequences.
@@ -755,7 +772,7 @@ $defs:
               breachReasonCode: {$ref: "#/$defs/breachReasonCode"}
               severity: {enum: [MINOR, MATERIAL]}
         x-publisher: contract-service
-        x-consumers: [audit-service]
+        x-consumers: [audit-service, conversation-service]
         x-source: milestone-escrow-phase2-design.md sections 6.4 and 7.2
         x-verification-matrix: [11g, 26e, 26h]
         x-side-effect-boundary: Allegation only; no bank or reputation consumer is permitted.
@@ -817,6 +834,8 @@ $defs:
                     penaltyEligible: {const: true}
                     reputationEligible: {const: true}
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               remedyDecisionId: {$ref: "#/$defs/uuid"}
               attributionDecisionId: {$ref: "#/$defs/uuid"}
               breachCaseId: {$ref: "#/$defs/nullableUuid"}
@@ -906,6 +925,7 @@ $defs:
             type: object
             required: [contractId, milestoneId, flaggedBy, flaggedByUserId, resolutionFavors]
             properties:
+              flaggedByOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {$ref: "#/$defs/uuid"}
               flaggedBy: {const: BUYER}
@@ -1076,7 +1096,7 @@ $defs:
               sellerEvidenceFileId: {$ref: "#/$defs/uuid"}
               deliveryCertificateFileId: {$ref: "#/$defs/uuid"}
         x-publisher: contract-service
-        x-consumers: [file-service, audit-service]
+        x-consumers: [audit-service]
         x-source: milestone-escrow-phase2-design.md sections 2.2, 3.2 and 7.1
   milestoneBuyerReceived:
     allOf:
@@ -1097,7 +1117,7 @@ $defs:
               deliveryCertificateFileId: {$ref: "#/$defs/uuid"}
               receivedAt: {type: string, format: date-time, description: Start of the buyerConfirmWindowDays clock.}
         x-publisher: contract-service
-        x-consumers: [file-service, audit-service]
+        x-consumers: [audit-service]
         x-source: milestone-escrow-phase2-design.md section 3.2.2 (D76)
   milestoneBuyerConfirmed:
     allOf:
@@ -1190,6 +1210,7 @@ $defs:
             required: [contractId, milestoneId, milestoneIndex, buyerId, batchAmount, requestedAt]
             additionalProperties: false
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {$ref: "#/$defs/uuid"}
               milestoneIndex: {type: integer, minimum: 1, maximum: 100}
@@ -1345,7 +1366,7 @@ $defs:
                   subject: {type: string}
                   receivedAt: {type: string, format: date-time, description: "When the platform mailbox received the mail (IMAP INTERNALDATE)."}
         x-publisher: file-service
-        x-consumers: [contract-service, inspection-service, product-service]
+        x-consumers: [contract-service, inspection-service, product-service, user-service]
         x-source: file-service-phase2-design.md section 5
   fileFailed:
     allOf:
@@ -1364,7 +1385,7 @@ $defs:
               ingestChannel: {enum: [DIRECT_UPLOAD, EMAIL_INTAKE, SYSTEM_GENERATED]}
               failureReason: {type: string}
         x-publisher: file-service
-        x-consumers: [contract-service, inspection-service, product-service]
+        x-consumers: [contract-service, inspection-service, product-service, user-service]
         x-source: file-service-phase2-design.md section 5
   contractDocumentGenerated:
     allOf:
@@ -1378,6 +1399,7 @@ $defs:
             required: [documentId, contractId, documentType, fileId, sourceContentHash, documentFileHash, templateCode, templateVersion, generatedAt]
             additionalProperties: false
             properties:
+              signingCertificateFingerprint: {type: [string, "null"], pattern: "^[A-F0-9]{2}(:[A-F0-9]{2}){31}$", description: "Planned (D141). SHA-256 fingerprint of the platform certificate that signed the PDF; audit-service compares it with the registered key (hash-chain 4.7)."}
               documentId: {$ref: "#/$defs/uuid"}
               contractId: {$ref: "#/$defs/uuid"}
               documentType: {enum: [FINAL_SIGNED_CONTRACT, ACTIVATION_CONFIRMATION, DELIVERY_RECEIPT, INSPECTION_RECORD]}
@@ -1462,6 +1484,8 @@ $defs:
             required: [buyerId, sellerId, windowEnd, reportHash]
             additionalProperties: false
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               buyerId: {$ref: "#/$defs/uuid"}
               sellerId: {$ref: "#/$defs/uuid"}
               windowEnd: {type: string, format: date-time}
@@ -1481,6 +1505,8 @@ $defs:
             required: [buyerId, sellerId, contractIds, nearThresholdCount, windowStart, windowEnd, detectedAt]
             additionalProperties: false
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               buyerId: {$ref: "#/$defs/uuid"}
               sellerId: {$ref: "#/$defs/uuid"}
               contractIds: {type: array, items: {$ref: "#/$defs/uuid"}}
@@ -1503,6 +1529,8 @@ $defs:
             required: [buyerId, sellerId, clearReason, clearedByArbitratorId, reason, proposedByOperatorId, approvedByArbitratorId]
             additionalProperties: false
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               buyerId: {$ref: "#/$defs/uuid"}
               sellerId: {$ref: "#/$defs/uuid"}
               clearReason: {enum: [GOVERNANCE_APPROVED, EXPIRED_NO_RECURRENCE], description: "D116 (30/11/2026). GOVERNANCE_APPROVED: OPERATOR proposed, ARBITRATOR approved; the three actor ids are set. EXPIRED_NO_RECURRENCE: nothing detected for elevatedRiskReviewMonths after the last detection; the three actor ids are null."}
@@ -1525,9 +1553,10 @@ $defs:
             required: [actionId, actionType, stage, lockEntryId, targetUserId, buyerId, sellerId, operatorId, arbitratorId, reason, note, occurredAt]
             additionalProperties: false
             properties:
+              targetOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               actionId: {$ref: "#/$defs/uuid"}
               actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}
-              stage: {enum: [PROPOSED, APPROVED, REJECTED]}
+              stage: {enum: [PROPOSED, APPROVED, REJECTED], x-planned-values: {values: [CANCELLED], decision: D141, note: "Proposal cancelled because its proposer was locked (#878)."}}
               lockEntryId: {$ref: "#/$defs/nullableUuid"}
               targetUserId: {$ref: "#/$defs/nullableUuid"}
               buyerId: {$ref: "#/$defs/nullableUuid"}
@@ -1560,6 +1589,8 @@ $defs:
             required: [contractId, milestoneId, breachCaseId, org, buyerId, sellerId, issueType, contestedByRole, initiatedByActorId, requestedAt]
             additionalProperties: false
             properties:
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {$ref: "#/$defs/uuid"}
               breachCaseId: {$ref: "#/$defs/uuid"}
@@ -1771,6 +1802,90 @@ $defs:
         x-consumers: [audit-service]
         x-source: user-service-phase2-design.md section 12; hash-chain-phase2-design.md section 2
         x-side-effect-boundary: Evidence only. audit-service appends it to the hash chain and never answers "is it granted"; services ask user-service checkConsentInternal.
+  userStaffAccountChanged:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: user.staff_account_changed}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [userId, role, action, actorUserId, reason, occurredAt]
+            additionalProperties: false
+            properties:
+              userId: {$ref: "#/$defs/uuid"}
+              role: {enum: [OPERATOR, ARBITRATOR, INSPECTOR, ADMIN]}
+              action: {enum: [CREATED, LOCKED, UNLOCKED, LICENCE_SHORTENED]}
+              actorUserId: {$ref: "#/$defs/uuid"}
+              reason: {type: [string, "null"], maxLength: 1000, description: "Mandatory for LOCKED, UNLOCKED and LICENCE_SHORTENED; null for CREATED."}
+              authorizationExpiresAt: {type: [string, "null"], format: date-time, description: "INSPECTOR licence expiry after the change; null otherwise."}
+              occurredAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: user-service
+        x-consumers: [audit-service, inspection-service, reputation-service]
+        x-source: user-service-phase2-design.md section 13 (D141); hash-chain-phase2-design.md section 2.4 STAFF_ACCOUNT_CHANGED
+        x-side-effect-boundary: "LOCKED: owners cancel pending maker-checker proposals of userId and inspection-service reassigns open Level 1.5 assignments without a report; LICENCE_SHORTENED: reassign assignments whose report deadline is after the new expiry. UNLOCKED restores nothing. audit-service records every action (subject USER)."
+  rfqUpdated:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: rfq.updated}
+          producer: {const: rfq-service}
+          payload:
+            type: object
+            required: [rfqId, rfqVersion, buyerOrganizationId, updatedAt]
+            additionalProperties: false
+            properties:
+              rfqId: {$ref: "#/$defs/uuid"}
+              rfqVersion: {type: integer, minimum: 1}
+              buyerOrganizationId: {$ref: "#/$defs/uuid"}
+              updatedAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: rfq-service
+        x-consumers: [conversation-service]
+        x-source: rfq-service-phase2-design.md; conversation-service-phase2-design.md (RFQ_UPDATED system message)
+  rfqClosed:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: rfq.closed}
+          producer: {const: rfq-service}
+          payload:
+            type: object
+            required: [rfqId, buyerOrganizationId, closedAt]
+            additionalProperties: false
+            properties:
+              rfqId: {$ref: "#/$defs/uuid"}
+              buyerOrganizationId: {$ref: "#/$defs/uuid"}
+              closedAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: rfq-service
+        x-consumers: [conversation-service]
+        x-source: rfq-service-phase2-design.md; conversation-service-phase2-design.md (READ_ONLY recalculation)
+  contractTermsRevised:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: contract.terms_revised}
+          producer: {const: contract-service}
+          payload:
+            type: object
+            required: [contractId, termsVersion, revisedBy, revisedAt]
+            additionalProperties: false
+            properties:
+              contractId: {$ref: "#/$defs/uuid"}
+              termsVersion: {type: integer, minimum: 1}
+              revisedBy: {$ref: "#/$defs/uuid"}
+              conversationId: {$ref: "#/$defs/nullableUuid"}
+              revisedAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: contract-service
+        x-consumers: [conversation-service]
+        x-source: milestone-escrow-phase2-design.md (PATCH terms, D34); conversation-service-phase2-design.md (TERMS_CHANGED system message)
 oneOf:
   - $ref: "#/$defs/contractCreated"
   - $ref: "#/$defs/contractWithdrawn"
@@ -1834,3 +1949,11 @@ oneOf:
   - $ref: "#/$defs/listingChanged"
   - $ref: "#/$defs/rfqListingIntroduced"
   - $ref: "#/$defs/consentChanged"
+  - $ref: "#/$defs/escrowContractLockCleared"
+  - $ref: "#/$defs/contractRemedyRetryRequested"
+  - $ref: "#/$defs/contractMilestoneFundingRetryRequested"
+  - $ref: "#/$defs/inspectionLevel15Requested"
+  - $ref: "#/$defs/userStaffAccountChanged"
+  - $ref: "#/$defs/rfqUpdated"
+  - $ref: "#/$defs/rfqClosed"
+  - $ref: "#/$defs/contractTermsRevised"
