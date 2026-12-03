@@ -15,6 +15,12 @@ import {
   OtpEmailInProgressError,
   OtpEmailLogUnavailableError,
 } from '../../application/otp/send-otp-email.use-case';
+import { OtpSmsRequestInvalidError } from '../../application/otp/otp-sms-request';
+import {
+  OtpSmsDeliveryError,
+  OtpSmsInProgressError,
+  OtpSmsLogUnavailableError,
+} from '../../application/otp/send-otp-sms.use-case';
 
 /** ErrorEnvelope of golden-flow-api.yaml / docs/contracts/error-catalog.md. */
 export interface ErrorEnvelope {
@@ -72,7 +78,10 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
 }
 
 function map(exception: unknown): Mapped {
-  if (exception instanceof OtpEmailRequestInvalidError) {
+  if (
+    exception instanceof OtpEmailRequestInvalidError ||
+    exception instanceof OtpSmsRequestInvalidError
+  ) {
     return {
       status: HttpStatus.BAD_REQUEST,
       code: 'VALIDATION_ERROR',
@@ -95,7 +104,26 @@ function map(exception: unknown): Mapped {
       log: exception.message,
     };
   }
-  if (exception instanceof OtpEmailLogUnavailableError) {
+  if (exception instanceof OtpSmsDeliveryError) {
+    return {
+      status: HttpStatus.BAD_GATEWAY,
+      code: 'OTP_SMS_PROVIDER_FAILED',
+      message: 'The SMS provider did not accept the OTP SMS',
+      log: exception.message,
+    };
+  }
+  if (exception instanceof OtpSmsInProgressError) {
+    return {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: 'OTP_SMS_IN_PROGRESS',
+      message: 'Another call is sending this OTP SMS; retry later',
+      log: exception.message,
+    };
+  }
+  if (
+    exception instanceof OtpEmailLogUnavailableError ||
+    exception instanceof OtpSmsLogUnavailableError
+  ) {
     return {
       status: HttpStatus.SERVICE_UNAVAILABLE,
       code: 'NOTIFICATION_LOG_UNAVAILABLE',

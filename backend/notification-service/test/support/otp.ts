@@ -1,3 +1,4 @@
+import type { OtpSmsRequest } from '../../src/application/otp/otp-sms-request';
 import type {
   ContractOtpEmailRequest,
   OtpEmailRequest,
@@ -45,5 +46,20 @@ export function otpKey(request: OtpEmailRequest): NotificationKey {
     recipientEmail: request.recipientEmail,
     notificationType:
       OTP_EMAIL_TEMPLATES[request.purpose].kind.notificationType,
+  };
+}
+
+/** A valid OtpSmsRequest, as user-service sends it to verify a phone (D141). */
+export function otpSmsRequest(
+  overrides: Partial<OtpSmsRequest> = {},
+): OtpSmsRequest {
+  return {
+    requestId: '6e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b',
+    recipientUserId: '5b9e2f10-3c4d-4a6b-8e7f-9a0b1c2d3e4f',
+    recipientPhone: '84912345678',
+    otpCode: '615204',
+    expiresAt: '2026-11-04T10:15:00Z',
+    purpose: 'VERIFY_PHONE',
+    ...overrides,
   };
 }
