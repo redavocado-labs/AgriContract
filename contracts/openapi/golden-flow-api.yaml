@@ -37,6 +37,7 @@ paths:
         '503': {description: Eligibility or product reservation dependency unavailable; create offer fails closed and no unreserved OFFERED contract is persisted.}
     get:
       operationId: listContracts
+      x-roles: [BUYER, SELLER]
       description: >-
         Contracts the caller is a party of. q, sort and needsMySignature are planned (x-implementation on each
         parameter); until then contract-service ignores them. Filters run in the database, so totalElements is exact.
@@ -102,6 +103,8 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: getContract
+      x-roles: [BUYER, SELLER, ADMIN]
+      x-domain-ownership-check: true
       parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses: {'200': {description: Participant-owned contract detail, content: {application/json: {schema: {$ref: '#/components/schemas/ContractResponse'}}}}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}}
   /api/v1/contracts/{contractId}/files:
@@ -1261,6 +1264,7 @@ paths:
     x-service-owner: user-service
     get:
       operationId: getMyProfile
+      x-roles: [BUYER, SELLER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]
       responses:
         '2XX': {description: Full participant profile., content: {application/json: {schema: {$ref: '#/components/schemas/MyProfile'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -1701,6 +1705,7 @@ paths:
     get:
       operationId: getContractAuditTrail
       x-roles: [BUYER, SELLER]
+      x-domain-ownership-check: true
       description: >-
         D97 (24/11/2026). The evidence log of one contract for a party of it: every audit record whose subject is the
         contract, oldest first, with its recordHash. No link hashes and no record of another subject. The caller must be
@@ -1721,6 +1726,7 @@ paths:
     get:
       operationId: verifyContractAuditTrail
       x-roles: [BUYER, SELLER]
+      x-domain-ownership-check: true
       description: >-
         D97. Recomputes every record hash of the contract's chain from its stored fields (hash-chain §3 formula) and
         checks each prevHashSubject against the record before it. Read-only; same party rule and 404 as the records.
@@ -1878,6 +1884,7 @@ paths:
     x-service-owner: escrow-service
     get:
       operationId: exportEscrowStatement
+      x-roles: [BUYER, SELLER]
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
         - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
@@ -3393,6 +3400,8 @@ components:
       required: [contractId, milestoneId, kind, productName, counterpartyOrgName, reason, status, againstMe, openedAt, dueAt,
         amountAtStake]
       properties:
+        breachCaseId: {type: [string, 'null'], format: uuid, description: 'Planned. Breach case to open when the row is a breach; null otherwise.'}
+        forceMajeureClaimId: {type: [string, 'null'], format: uuid, description: 'Planned. Force majeure claim to open when the row is a claim; null otherwise.'}
         contractId: {type: string, format: uuid}
         milestoneId:
           type: [string, 'null']
@@ -3448,6 +3457,8 @@ components:
       additionalProperties: false
       required: [contractId, productName, buyerId, sellerId, buyerOrgName, sellerOrgName, status, total, createdAt]
       properties:
+        buyerOrganizationId: {type: [string, 'null'], format: uuid, description: Planned (D132).}
+        sellerOrganizationId: {type: [string, 'null'], format: uuid, description: Planned (D132).}
         contractId: {type: string, format: uuid}
         productName:
           type: [string, 'null']
@@ -3941,6 +3952,7 @@ components:
       required: [milestoneId, milestoneIndex, status, fundingStatus, fundingScheduledDate, committedQuantity, batchAmount, effectiveUnitPrice, acceptedPriceAdjustment, expectedDeliveryDate, graceDays, fundingDelayBusinessDays, effectiveDeliveryDeadline]
       additionalProperties: false
       properties:
+        pendingPriceAdjustment: {x-implementation: planned, description: 'The proposal waiting for the other party, so it can read it and call acceptMilestonePriceAdjustment with its proposalId; null when none.', oneOf: [{$ref: '#/components/schemas/PendingPriceAdjustment'}, {type: 'null'}]}
         milestoneId: {type: string, format: uuid}
         milestoneIndex: {type: integer, minimum: 1}
         status: {enum: [CREATED, IN_PROGRESS, SELLER_WEIGHED, BUYER_RECEIVED, AWAITING_SELLER_RESPONSE, CONTESTED, FORCE_MAJEURE_PENDING_REVIEW, SETTLED], description: Normally CREATED until escrow.milestone_funded. An early force majeure claim may enter review while funding is outstanding. The seller has no delivery obligation before funding is locked.}
@@ -4104,7 +4116,7 @@ components:
         finalBreachingRole:
           oneOf: [{enum: [SELLER]}, {type: 'null'}]
           description: SELLER only for NON_CONFORMING; null for QUANTITY (D83) and for CONFORMING/PARTIALLY_CONFORMING.
-        decisionSource: {const: INSPECTOR_L1_5}
+        decisionSource: {const: INSPECTOR_L1_5, x-planned-values: {values: [INSPECTOR_L2], decision: D114, note: 'Becomes enum [INSPECTOR_L1_5, INSPECTOR_L2] with the Level 2 code (#806).'}}
         sellerEntitlementAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19, description: "VND, whole dong (D65), decimal string like every other money field (D84); sellerEntitlementAmount + buyerRefundAmount = lockedAmount."}
         buyerRefundAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19}
         prevailingRole:
@@ -4186,6 +4198,7 @@ components:
       required: [userIds]
       additionalProperties: false
       properties:
+        organizationIds: {x-implementation: planned, description: 'D132: batch by organization for rfq-service and product-service; one of userIds or organizationIds.', type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
         userIds: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
     ReputationBatchSummaryItem:
       type: object
@@ -4317,6 +4330,7 @@ components:
       required: [actionId, actionType, lockEntryId, targetUserId, buyerId, sellerId, reason, proposedBy, proposedAt, status, decidedBy, decidedAt, decisionNote]
       additionalProperties: false
       properties:
+        targetOrganizationId: {type: [string, 'null'], format: uuid, description: 'Planned (D132). Organization of the lock or pair the action is about.'}
         actionId: {type: string, format: uuid}
         actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}
         lockEntryId: {type: [string, 'null'], format: uuid, description: UNLOCK_EARLY only.}
@@ -4344,6 +4358,8 @@ components:
       required: [lockEntryId, userId, penalizedRole, lockedAt, lockedUntil, remedyDecisionId, pendingActionId]
       additionalProperties: false
       properties:
+        organizationId: {type: [string, 'null'], format: uuid, description: 'Planned (D132). Locks are per organization.'}
+        organizationName: {type: [string, 'null'], description: Planned (D132).}
         contractId:
           type: [string, 'null']
           format: uuid
@@ -4370,6 +4386,8 @@ components:
       required: [buyerId, sellerId, firstDetectedAt, lastDetectedAt, reviewDueAt, contractCount, pendingActionId]
       additionalProperties: false
       properties:
+        buyerOrganizationId: {type: [string, 'null'], format: uuid, description: Planned (D132).}
+        sellerOrganizationId: {type: [string, 'null'], format: uuid, description: Planned (D132).}
         buyerOrgName:
           type: [string, 'null']
           x-implementation: planned
@@ -4700,6 +4718,7 @@ components:
       type: object
       required: [organizationName, email]
       properties:
+        fullName: {type: string, minLength: 2, maxLength: 120, x-implementation: planned, description: 'Person name (D132): OrganizationMember.displayName and signerDisplayName on signatures.'}
         organizationName: {type: string, minLength: 1}
         email: {type: string, format: email}
         phone: {type: string}
@@ -5208,7 +5227,7 @@ components:
           x-implementation: planned
           type: array
           uniqueItems: true
-          items: {enum: [WEIGH, CORRECT_WEIGHT, RECEIVE, CONFIRM, FLAG, RESPOND_TO_FLAG, CONCEDE, PROPOSE_SETTLEMENT, CONFIRM_SETTLEMENT, CONTEST, ADD_CONTEST_EVIDENCE, CLAIM_FORCE_MAJEURE, REPORT_BREACH]}
+          items: {enum: [WEIGH, CORRECT_WEIGHT, RECEIVE, CONFIRM, FLAG, RESPOND_TO_FLAG, CONCEDE, PROPOSE_SETTLEMENT, CONFIRM_SETTLEMENT, CONTEST, ADD_CONTEST_EVIDENCE, CLAIM_FORCE_MAJEURE, REPORT_BREACH, WITHDRAW_SETTLEMENT, PROPOSE_PRICE_ADJUSTMENT, ACCEPT_PRICE_ADJUSTMENT, WITHDRAW_PRICE_ADJUSTMENT, UPDATE_SHIPMENT]}
         nextStep:
           description: Planned. See ContractResponse.nextStep.
           x-implementation: planned
@@ -5260,6 +5279,7 @@ components:
       additionalProperties: false
       description: D127 (#244). A force majeure claim (a FORCE_MAJEURE BreachCase) as the seller filed it and as it stands.
       properties:
+        resolvedBy: {type: [string, 'null'], format: uuid, description: 'Planned. ARBITRATOR who decided; listForceMajeureClaimsForArbitration hides the decide button from that ARBITRATOR on a contested re-decision.'}
         rationale:
           type: [string, 'null']
           x-implementation: planned
@@ -5697,6 +5717,7 @@ components:
       additionalProperties: false
       required: [applicationId, taxCode, status, submittedAt]
       properties:
+        legalName: {type: [string, 'null'], description: 'Planned. Name returned by the tax lookup.'}
         applicationId: {type: string, format: uuid}
         taxCode: {type: string}
         status: {enum: [SUBMITTED, NEEDS_MORE_DOCUMENTS, APPROVED, REJECTED]}
@@ -5709,6 +5730,8 @@ components:
       additionalProperties: false
       required: [organizationId, legalName, taxCode, organizationType, tradingRole, status, myPermissions, isLegalRepresentative]
       properties:
+        address: {type: [string, 'null'], description: Planned.}
+        maskedBankAccount: {type: [string, 'null'], description: 'Planned. Last 4 digits only.'}
         organizationId: {type: string, format: uuid}
         legalName: {type: string}
         taxCode: {type: string}
@@ -5796,6 +5819,9 @@ components:
       additionalProperties: false
       required: [reviewId, kind, stage, taxCode, createdAt]
       properties:
+        organizationName: {type: [string, 'null'], description: 'Planned. Legal name from the application or the existing organization.'}
+        applicantDisplayName: {type: [string, 'null'], description: Planned.}
+        submission: {x-implementation: planned, description: 'What the applicant submitted, for the OPERATOR to compare with the documents. Fields not used by the review kind are null.', type: object, additionalProperties: false, properties: {organizationType: {type: ['string', 'null']}, tradingRole: {type: ['string', 'null']}, applicantCapacity: {type: ['string', 'null']}, legalRepresentativeName: {type: ['string', 'null']}, legalRepresentativeContact: {type: ['string', 'null']}, requestedPermissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}, authorizationExpiresOn: {type: ['string', 'null'], format: date}, memberUserId: {type: ['string', 'null'], format: uuid}, letterNumber: {type: ['string', 'null']}, newRepresentativeName: {type: ['string', 'null']}}}
         reviewId: {type: string, format: uuid}
         kind: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST]}
         stage: {enum: [WAITING_MAKER, WAITING_CHECKER, NEEDS_MORE_DOCUMENTS, ENHANCED_REVIEW, APPROVED, REJECTED]}
