@@ -1,6 +1,5 @@
 import { Skeleton } from "@/shared/ui/skeleton"
-import { EmptyState } from "@/shared/ui/empty-state"
-import { organizationErrorMessage } from "../api/profile"
+import { ErrorState } from "@/shared/ui/error-state"
 
 export function ProfileLoading() {
   return (
@@ -30,13 +29,10 @@ export function ProfileError({
   retry: () => void
 }) {
   return (
-    <EmptyState
-      role="alert"
-      variant="error"
-      title="Chưa tải được hồ sơ"
-      description={organizationErrorMessage(error)}
-      actionLabel="Thử lại"
-      onAction={retry}
+    <ErrorState
+      error={error}
+      title="Chưa tải được dữ liệu tài khoản"
+      onRetry={retry}
     />
   )
 }

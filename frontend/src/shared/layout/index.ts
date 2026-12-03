@@ -1,3 +1,4 @@
+export { buildAppNavItems, isConsoleRoute } from "./app-nav"
 export { AppShell } from "./app-shell"
 export type { AppShellProps, ShellCrumb } from "./app-shell"
 export { AppTopBar } from "./app-top-bar"
