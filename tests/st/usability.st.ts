@@ -6,7 +6,7 @@
 // - a blocked action states its reason (KYC still pending)
 import { expect, test, type Page } from "@playwright/test"
 import { coffeeListing } from "./api"
-import { FUNDING_LEAD, businessDaysAfter, register, session, submitProfile, todayIct, verifyEmail } from "./fixtures"
+import { FUNDING_LEAD, businessDaysAfter, openSignTab, pressSign, register, session, submitProfile, todayIct, verifyEmail } from "./fixtures"
 
 /** Buyer sends an offer through the UI and lands on the contract page. */
 async function offerFromUi(page: Page, listingId: string) {
@@ -17,7 +17,7 @@ async function offerFromUi(page: Page, listingId: string) {
   await page.getByLabel("Ngày giao dự kiến").first().fill(businessDaysAfter(todayIct(), FUNDING_LEAD + 5))
   await page.getByRole("button", { name: "Gửi đề nghị" }).click()
   await page.waitForURL(/\/contracts\/[0-9a-f-]{36}$/)
-  await expect(page.getByText("Điều khoản hiện hành")).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole("heading", { name: "Chi tiết hợp đồng" })).toBeVisible({ timeout: 20_000 })
 }
 
 test("ST-USA-010 Inline field validation shows beside the field and preserves other entered values", async ({ browser }) => {
@@ -48,15 +48,18 @@ test("ST-USA-020 Money values display in VND with thousand separators and two de
 
 test("ST-USA-030 Dates display as dd/MM/yyyy and server timestamps use Asia/Ho_Chi_Minh", async ({ browser }) => {
   const { listingId } = await coffeeListing()
-  // a fresh sign-in: requesting a signing code needs a login younger than 300 s (SRS IV.2.3)
+  // "Ký hợp đồng" logs in again before the code is sent (signature design §4)
   const buyer = await session(browser, "buyer1")
   await offerFromUi(buyer, listingId)
   const delivery = businessDaysAfter(todayIct(), FUNDING_LEAD + 5).split("-").reverse().join("/")
+  // the delivery dates are on the "Điều khoản" tab of the contract page
+  await buyer.getByRole("tab", { name: "Điều khoản" }).click()
   await expect(buyer.getByText(delivery).first()).toBeVisible()
+  await openSignTab(buyer)
   const panel = buyer.getByRole("region", { name: "Ký hợp đồng" })
   await panel.getByRole("checkbox").check()
-  await panel.getByRole("button", { name: "Gửi mã OTP" }).click()
-  await expect(panel.getByText(/Mã hết hạn lúc/)).toBeVisible({ timeout: 20_000 })
+  await pressSign(buyer, "buyer1")
+  await expect(panel.getByText(/Mã dùng được tới/)).toBeVisible({ timeout: 20_000 })
   await expect(panel.getByText(/giờ Việt Nam/)).toBeVisible()
 })
 
