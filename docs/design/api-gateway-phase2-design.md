@@ -77,8 +77,10 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `GET /ws/v1/conversations` (WebSocket upgrade) | conversation-service | **Mới 02/12/2026:** chỉ đẩy tin xuống; xác thực JWT lúc bắt tay, gateway gắn `X-User-*` như HTTP; không gửi lệnh qua websocket |
 | `/api/v1/organizations/**`, `/api/v1/consents/**` | user-service | **Mới 02/12/2026 (D132, D136):** tổ chức, thành viên, lời mời, ủy quyền; sổ consent của chính người gọi |
 | `/api/v1/eudr/**` | audit-service | **Mới 02/12/2026 (D135):** gói bằng chứng EUDR của hợp đồng mình; service kiểm người gọi thuộc tổ chức bên hợp đồng |
+| `/api/v1/notifications/**` | notification-service | **Mới 04/12/2026 (D147):** thông báo trong app của chính người gọi + preferences email (notification design §11.4) |
+| `GET /ws/v1/notifications` (WebSocket upgrade) | notification-service | **Mới 04/12/2026 (D147):** chỉ đẩy xuống, như `/ws/v1/conversations`: JWT kiểm lúc bắt tay, gateway gắn `X-User-*`; client không gửi gì lên (notification design §11.5) |
 
-`/api/v1/notifications/**` **bị loại khỏi matrix (17/07/2026)** — notification-service không có end-user API trong Phase 2 (chỉ RabbitMQ consumer + internal OTP endpoint, `notification-service-phase2-design.md` §2/§9); không route tới API không tồn tại. Nếu sau này expose log reader, thêm endpoint + route cùng lúc.
+~~`/api/v1/notifications/**` bị loại khỏi matrix (17/07/2026) — notification-service không có end-user API trong Phase 2.~~ **Đưa lại vào matrix 04/12/2026 (D147)**, xem 2 dòng ở bảng trên. `/internal/v1/notifications/**` (OTP email/SMS) vẫn không route.
 
 ### 3.3 Role-gated
 

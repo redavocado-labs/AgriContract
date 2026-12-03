@@ -785,8 +785,9 @@ paths:
       x-implementation: planned
       summary: In-app notifications of the caller, newest first
       description: >-
-        Only business notification types on an allow list. OTP and email verification messages are never returned, and
-        the email body is never returned; the client renders the text from type and links.
+        Only business notification types on the allow list of notification-service design 11.2 (D147); type is the
+        mail notificationType (for example CONTRACT_SIGNATURE_RECORDED). OTP and email verification messages are never
+        returned, and the email body is never returned; the client renders the text from type and links.
       x-owner: notification-service
       x-auth: JWT
       parameters:
@@ -815,6 +816,23 @@ paths:
             schema: { type: object, additionalProperties: false, properties: { notificationIds: { type: array, maxItems: 100, items: { type: string, format: uuid }, description: Omit to mark all. } } }
       responses:
         "204": { description: Marked; ids of other users are ignored }
+        "401": { description: No signed-in caller }
+
+  /ws/v1/notifications:
+    get:
+      operationId: subscribeNotificationPushes
+      x-implementation: planned
+      x-owner: notification-service
+      x-auth: JWT
+      summary: WebSocket upgrade; the server pushes the caller's new in-app notifications and unread count
+      description: >-
+        D147, notification-service design 11.5. Push only, like /ws/v1/conversations: JWT is checked at the handshake
+        through the gateway and clients never send over the socket. After the row of a new notification commits, every
+        open socket of the recipient receives {kind: NOTIFICATION, notificationId, type, contractId, milestoneId,
+        createdAt, unreadCount}; after markMyNotificationsRead it receives {kind: UNREAD_COUNT, unreadCount}. No
+        delivery guarantee and no replay: on reconnect the client calls listMyNotifications.
+      responses:
+        "101": { description: Switching protocols }
         "401": { description: No signed-in caller }
 
   # ---------- user-service KYC documents (#748, planned) ----------
