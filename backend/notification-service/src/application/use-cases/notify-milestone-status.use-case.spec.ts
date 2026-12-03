@@ -208,7 +208,10 @@ describe('milestoneStatusText', () => {
     ['INSPECTED_CONFORMING', 'Giám định Level 1.5 kết luận hàng đạt yêu cầu.'],
     ['INSPECTION_RESOLVED', 'theo kết quả giám định đã được duyệt.'],
     ['CONCEDED', 'Một bên đã chấp nhận yêu cầu của bên kia trong tranh chấp'],
-    ['MUTUAL_SETTLEMENT', 'Hai bên đã thoả thuận số tiền giải quyết tranh chấp'],
+    [
+      'MUTUAL_SETTLEMENT',
+      'Hai bên đã thoả thuận số tiền giải quyết tranh chấp',
+    ],
     [
       'DISPUTE_RESOLVED',
       'Đợt được tất toán theo quyết định về tranh chấp của đợt.',

@@ -55,7 +55,8 @@ describe('POST /internal/v1/notifications/otp-sms', () => {
         InternalSecretGuard,
         {
           provide: SendOtpSmsUseCase,
-          useFactory: () => new SendOtpSmsUseCase(logs, sms, new Logger('test')),
+          useFactory: () =>
+            new SendOtpSmsUseCase(logs, sms, new Logger('test')),
         },
       ],
     }).compile();

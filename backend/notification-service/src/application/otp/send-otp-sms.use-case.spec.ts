@@ -110,7 +110,9 @@ describe('SendOtpSmsUseCase', () => {
     const { logs, sms, useCase } = setup();
     jest
       .spyOn(logs, 'claim')
-      .mockRejectedValue(Object.assign(new Error('x'), { code: 'ECONNREFUSED' }));
+      .mockRejectedValue(
+        Object.assign(new Error('x'), { code: 'ECONNREFUSED' }),
+      );
 
     await expect(useCase.execute(otpSmsRequest())).rejects.toBeInstanceOf(
       OtpSmsLogUnavailableError,

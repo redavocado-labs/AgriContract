@@ -118,16 +118,19 @@ describe('NotifyStaffAccountChangedUseCase (staff-account-changed/v1)', () => {
   it.each([
     ['CREATED', 'được tạo', 'Một ADMIN vừa tạo'],
     ['UNLOCKED', 'được mở khoá', 'không được khôi phục'],
-  ] as const)('%s has its own subject and text', async (action, subject, text) => {
-    const { email, staff: useCase } = setup();
+  ] as const)(
+    '%s has its own subject and text',
+    async (action, subject, text) => {
+      const { email, staff: useCase } = setup();
 
-    await useCase.execute(staff({ action }));
+      await useCase.execute(staff({ action }));
 
-    expect(email.sent[0].subject).toBe(
-      `[AgriContract] Một tài khoản nhân viên vừa ${subject}`,
-    );
-    expect(email.sent[0].body).toContain(text);
-  });
+      expect(email.sent[0].subject).toBe(
+        `[AgriContract] Một tài khoản nhân viên vừa ${subject}`,
+      );
+      expect(email.sent[0].body).toContain(text);
+    },
+  );
 
   it('says a missing reason is missing, and wraps a long one within 76 characters', () => {
     for (const reason of [null, '  ']) {
@@ -335,23 +338,27 @@ describe('NotifyAccountRecoveryNoticeUseCase (account-recovery-notice/v1)', () =
   });
 
   it('without waitUntil, says 2 business days', () => {
-    expect(accountRecoveryNoticeBody(notice({ waitUntil: null }), OWN, WEB))
-      .toContain('trong 2 ngày làm việc');
+    expect(
+      accountRecoveryNoticeBody(notice({ waitUntil: null }), OWN, WEB),
+    ).toContain('trong 2 ngày làm việc');
   });
 
   it.each([
     ['STOPPED', 'Yêu cầu khôi phục tài khoản đã dừng', 'Không phải tôi'],
     ['COMPLETED', 'Tài khoản đã được khôi phục', 'đã có hiệu lực'],
     ['RECOVERED_BY_PHONE', 'Email của tài khoản đã được đổi', 'làm lại SIM'],
-  ] as const)('%s has its own subject and text, with no link', async (stage, subject, text) => {
-    const { email, recovery } = setup();
+  ] as const)(
+    '%s has its own subject and text, with no link',
+    async (stage, subject, text) => {
+      const { email, recovery } = setup();
 
-    await recovery.execute(notice({ stage }));
+      await recovery.execute(notice({ stage }));
 
-    expect(email.sent[0].subject).toBe(`[AgriContract] ${subject}`);
-    expect(email.sent[0].body).toContain(text);
-    expect(email.sent[0].body).not.toContain('/account-recovery/objection');
-  });
+      expect(email.sent[0].subject).toBe(`[AgriContract] ${subject}`);
+      expect(email.sent[0].body).toContain(text);
+      expect(email.sent[0].body).not.toContain('/account-recovery/objection');
+    },
+  );
 
   it('tells the old email it no longer signs in after a recovery by phone, and only it', () => {
     const command = notice({ stage: 'RECOVERED_BY_PHONE' });
@@ -367,7 +374,9 @@ describe('NotifyAccountRecoveryNoticeUseCase (account-recovery-notice/v1)', () =
   it('keeps every line within 76 characters but the link, for every stage and reader', () => {
     for (const stage of RECOVERY_STAGES) {
       for (const recipient of [OWN, MEMBER]) {
-        expectWidth(accountRecoveryNoticeBody(notice({ stage }), recipient, WEB));
+        expectWidth(
+          accountRecoveryNoticeBody(notice({ stage }), recipient, WEB),
+        );
         expectWidth(
           accountRecoveryNoticeBody(
             notice({ stage, waitUntil: null, objectionLinkToken: null }),

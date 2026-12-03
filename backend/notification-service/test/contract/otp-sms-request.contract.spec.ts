@@ -104,10 +104,12 @@ describe('OtpSmsRequest contract (golden-flow-api.yaml)', () => {
     ['an unknown purpose', { purpose: 'VERIFY_EMAIL' }],
     ['a date without time', { expiresAt: '2026-11-04' }],
     ['an extra field', { recipientEmail: 'a@b.test' }],
-    ...OTP_SMS_REQUEST_FIELDS.map((field): [string, Record<string, unknown>] => [
-      `a missing ${field}`,
-      { [field]: undefined },
-    ]),
+    ...OTP_SMS_REQUEST_FIELDS.map(
+      (field): [string, Record<string, unknown>] => [
+        `a missing ${field}`,
+        { [field]: undefined },
+      ],
+    ),
   ])('rejects %s on both sides', (_case, patch) => {
     expect(contractAccepts(body(patch))).toBe(false);
     expect(codeAccepts(body(patch))).toBe(false);

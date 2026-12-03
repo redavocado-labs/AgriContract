@@ -184,9 +184,7 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       ),
     'notification.account_recovery_notice_requested': (b) =>
       staffMail(() =>
-        u.accountRecoveryNotice.execute(
-          parseAccountRecoveryNoticeRequested(b),
-        ),
+        u.accountRecoveryNotice.execute(parseAccountRecoveryNoticeRequested(b)),
       ),
     'notification.level1_5_assignment_waiting_requested': (b) =>
       operatorAlert(() =>

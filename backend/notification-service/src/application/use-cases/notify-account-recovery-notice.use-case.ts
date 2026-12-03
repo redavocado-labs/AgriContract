@@ -44,12 +44,10 @@ export class NotifyAccountRecoveryNoticeUseCase {
   ) {}
 
   async execute(command: AccountRecoveryNoticeRequestedCommand): Promise<void> {
-    requireRecipientRoles(
-      command.eventId,
-      KIND.eventType,
-      command.recipients,
-      ['BUYER', 'SELLER'],
-    );
+    requireRecipientRoles(command.eventId, KIND.eventType, command.recipients, [
+      'BUYER',
+      'SELLER',
+    ]);
 
     await sendToEach(command.recipients, (recipient) =>
       this.sender.send(
@@ -118,7 +116,11 @@ export function accountRecoveryNoticeBody(
         '',
         ...(link === null
           ? [notYou, TELL_OPERATORS]
-          : [`${notYou} hãy bấm "Không phải tôi" để dừng`, 'yêu cầu ngay:', link]),
+          : [
+              `${notYou} hãy bấm "Không phải tôi" để dừng`,
+              'yêu cầu ngay:',
+              link,
+            ]),
       ];
       break;
     }

@@ -132,15 +132,32 @@ const CASES: Case[] = [
     payload: staffPayload,
     enums: { role: STAFF_ROLES, action: STAFF_ACTIONS },
     valid: [
-      ...STAFF_ACTIONS.map((action): PayloadCase => [`action ${action}`, { action }]),
+      ...STAFF_ACTIONS.map((action): PayloadCase => [
+        `action ${action}`,
+        { action },
+      ]),
       ...STAFF_ROLES.map((role): PayloadCase => [`role ${role}`, { role }]),
       ['no reason', { reason: null }],
       ['an empty reason', { reason: '' }],
-      ['a 1000-character reason', { reason: 'r'.repeat(STAFF_REASON_MAX_LENGTH) }],
-      ['two ADMINs', { recipients: [{ ...RECIPIENT, role: 'ADMIN' }, { ...RECIPIENT, email: 'b@x.test', role: 'ADMIN' }] }],
+      [
+        'a 1000-character reason',
+        { reason: 'r'.repeat(STAFF_REASON_MAX_LENGTH) },
+      ],
+      [
+        'two ADMINs',
+        {
+          recipients: [
+            { ...RECIPIENT, role: 'ADMIN' },
+            { ...RECIPIENT, email: 'b@x.test', role: 'ADMIN' },
+          ],
+        },
+      ],
     ],
     invalid: [
-      ['a 1001-character reason', { reason: 'r'.repeat(STAFF_REASON_MAX_LENGTH + 1) }],
+      [
+        'a 1001-character reason',
+        { reason: 'r'.repeat(STAFF_REASON_MAX_LENGTH + 1) },
+      ],
       ['a BUYER role', { role: 'BUYER' }],
       ['a DELETED action', { action: 'DELETED' }],
       ['an actor that is not a UUID', { actorUserId: 'admin-1' }],
@@ -179,9 +196,22 @@ const CASES: Case[] = [
     payload: recoveryPayload,
     enums: { stage: RECOVERY_STAGES },
     valid: [
-      ...RECOVERY_STAGES.map((stage): PayloadCase => [`stage ${stage}`, { stage }]),
-      ['only the required fields', { requestId: undefined, waitUntil: undefined, objectionLinkToken: undefined }],
-      ['the optional fields null', { requestId: null, waitUntil: null, objectionLinkToken: null }],
+      ...RECOVERY_STAGES.map((stage): PayloadCase => [
+        `stage ${stage}`,
+        { stage },
+      ]),
+      [
+        'only the required fields',
+        {
+          requestId: undefined,
+          waitUntil: undefined,
+          objectionLinkToken: undefined,
+        },
+      ],
+      [
+        'the optional fields null',
+        { requestId: null, waitUntil: null, objectionLinkToken: null },
+      ],
     ],
     invalid: [
       ['an unknown stage', { stage: 'EXPIRED' }],
