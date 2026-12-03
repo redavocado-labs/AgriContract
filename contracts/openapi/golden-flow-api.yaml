@@ -3905,7 +3905,7 @@ components:
             contractTemplateCode: {type: string, const: VN_COFFEE_B2B, readOnly: true}
             contractTemplateVersion: {type: string, minLength: 1, readOnly: true, description: 'D143: "2.0" for new terms; 1.0 is retired (no signed contract uses it).'}
             contractTemplateHash: {type: string, pattern: '^[a-f0-9]{64}$', readOnly: true}
-            coffeeQualityProfileVersion: {type: string, minLength: 1, readOnly: true, description: Versioned internal coffee-quality profile; no external ISO/TCVN claim is implied.}
+            coffeeQualityProfileVersion: {type: string, minLength: 1, readOnly: true, description: 'Versioned internal coffee-quality profile. Thresholds are agreed by the parties; sampling and test methods follow TCVN 5702, 6928, 4808, 7032 and 4807 (D144). No claim that the goods meet a TCVN/ISO grade is implied.'}
             parties:
               allOf: [{$ref: '#/components/schemas/PartiesSnapshot'}]
               readOnly: true
