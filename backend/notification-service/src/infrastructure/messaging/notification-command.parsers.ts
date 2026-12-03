@@ -71,6 +71,14 @@ import {
   type RecipientRole,
   type UserKycResultRequestedCommand,
   type UserLockChangedRequestedCommand,
+  LICENCE_REMINDER_STAGES,
+  RECOVERY_STAGES,
+  STAFF_ACTIONS,
+  STAFF_REASON_MAX_LENGTH,
+  STAFF_ROLES,
+  type AccountRecoveryNoticeRequestedCommand,
+  type InspectorLicenceReminderRequestedCommand,
+  type StaffAccountChangedRequestedCommand,
 } from '../../application/commands';
 
 /*
@@ -356,6 +364,24 @@ class CommandReader {
   nullableUuid(field: string): string | null {
     this.present(field);
     return this.payload[field] === null ? null : this.uuid(field);
+  }
+
+  /**
+   * A `{type: [string, "null"], maxLength}` that is required: null, or a
+   * string of at most `maxLength` code points, the empty one included. The
+   * value is not quoted: it is free text.
+   */
+  nullableBoundedText(field: string, maxLength: number): string | null {
+    this.present(field);
+    if (this.payload[field] === null) return null;
+    const value = this.text(field);
+    const length = [...value].length;
+    if (length > maxLength) {
+      throw this.error(
+        `field "${field}" must be at most ${maxLength} characters, got ${length}`,
+      );
+    }
+    return value;
   }
 
   /** One of the enum values or null; the property itself is required. */
@@ -1454,6 +1480,123 @@ export function parseOrganizationInvitationRequested(
     recipientEmail: payload.email('recipientEmail'),
     permissions: payload.enumArray('permissions', INVITATION_PERMISSIONS),
     expiresAt: payload.dateTime('expiresAt'),
+  };
+}
+
+export const STAFF_ACCOUNT_CHANGED_REQUESTED =
+  'notification.staff_account_changed_requested';
+
+/** Payload properties of `staffAccountChangedRequested`, all required. */
+export const STAFF_ACCOUNT_CHANGED_FIELDS = [
+  'userId',
+  'role',
+  'action',
+  'actorUserId',
+  'reason',
+  'occurredAt',
+  'recipients',
+] as const;
+
+/**
+ * user-service's staff account change (D141, design §13). The recipients are
+ * the other ADMINs; their role is the use case's check. `reason` is free
+ * text: never quoted.
+ */
+export function parseStaffAccountChangedRequested(
+  body: Buffer,
+): StaffAccountChangedRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    STAFF_ACCOUNT_CHANGED_REQUESTED,
+    'user-service',
+  );
+  payload.only(STAFF_ACCOUNT_CHANGED_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    userId: payload.uuid('userId'),
+    role: payload.enumValue('role', STAFF_ROLES),
+    action: payload.enumValue('action', STAFF_ACTIONS),
+    actorUserId: payload.uuid('actorUserId'),
+    reason: payload.nullableBoundedText('reason', STAFF_REASON_MAX_LENGTH),
+    occurredAt: payload.dateTime('occurredAt'),
+    recipients: payload.recipients(),
+  };
+}
+
+export const INSPECTOR_LICENCE_REMINDER_REQUESTED =
+  'notification.inspector_licence_reminder_requested';
+
+/** Payload properties of `inspectorLicenceReminderRequested`, all required. */
+export const INSPECTOR_LICENCE_REMINDER_FIELDS = [
+  'inspectorUserId',
+  'stage',
+  'expiresAt',
+  'recipients',
+] as const;
+
+/** user-service's licence reminder (D141, design §13), 7 and 2 days ahead. */
+export function parseInspectorLicenceReminderRequested(
+  body: Buffer,
+): InspectorLicenceReminderRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    INSPECTOR_LICENCE_REMINDER_REQUESTED,
+    'user-service',
+  );
+  payload.only(INSPECTOR_LICENCE_REMINDER_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    inspectorUserId: payload.uuid('inspectorUserId'),
+    stage: payload.enumValue('stage', LICENCE_REMINDER_STAGES),
+    expiresAt: payload.dateTime('expiresAt'),
+    recipients: payload.recipients(),
+  };
+}
+
+export const ACCOUNT_RECOVERY_NOTICE_REQUESTED =
+  'notification.account_recovery_notice_requested';
+
+/** Payload properties of `accountRecoveryNoticeRequested`. */
+export const ACCOUNT_RECOVERY_NOTICE_FIELDS = [
+  'userId',
+  'requestId',
+  'stage',
+  'waitUntil',
+  'objectionLinkToken',
+  'recipients',
+] as const;
+
+/** The ones the contract requires; the others may be absent or null. */
+export const ACCOUNT_RECOVERY_NOTICE_REQUIRED = [
+  'userId',
+  'stage',
+  'recipients',
+] as const;
+
+/**
+ * user-service's account recovery notice (D141, design §14). The token of
+ * the "Không phải tôi" link is a secret: never quoted.
+ */
+export function parseAccountRecoveryNoticeRequested(
+  body: Buffer,
+): AccountRecoveryNoticeRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    ACCOUNT_RECOVERY_NOTICE_REQUESTED,
+    'user-service',
+  );
+  payload.only(ACCOUNT_RECOVERY_NOTICE_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    userId: payload.uuid('userId'),
+    requestId: payload.optionalNullableUuid('requestId'),
+    stage: payload.enumValue('stage', RECOVERY_STAGES),
+    waitUntil: payload.optionalNullableDateTime('waitUntil'),
+    objectionLinkToken: payload.optionalNullableText('objectionLinkToken'),
+    recipients: payload.recipients(),
   };
 }
 

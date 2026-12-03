@@ -139,3 +139,21 @@ export {
   type InvitationPermission,
   type OrganizationInvitationRequestedCommand,
 } from './organization-invitation-requested.command';
+export {
+  STAFF_ACTIONS,
+  STAFF_REASON_MAX_LENGTH,
+  STAFF_ROLES,
+  type StaffAccountChangedRequestedCommand,
+  type StaffAction,
+  type StaffRole,
+} from './staff-account-changed-requested.command';
+export {
+  LICENCE_REMINDER_STAGES,
+  type InspectorLicenceReminderRequestedCommand,
+  type LicenceReminderStage,
+} from './inspector-licence-reminder-requested.command';
+export {
+  RECOVERY_STAGES,
+  type AccountRecoveryNoticeRequestedCommand,
+  type RecoveryStage,
+} from './account-recovery-notice-requested.command';
