@@ -249,6 +249,7 @@ export function ContractDetailView({
       {activeTab === "sign" && showSignTab ? (
         <ContractDetailSignTab
           contract={contract}
+          milestoneCount={milestoneCount}
           totalQuantity={totalQuantity}
           unitPrice={unitPrice}
           totalValue={totalValue}

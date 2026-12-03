@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { TwoColumn } from "@/shared/layout"
 import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 import { Banner } from "@/shared/ui/banner"
@@ -9,6 +10,7 @@ import { SigningPanel } from "./signing-panel"
 
 export function ContractDetailSignTab({
   contract,
+  milestoneCount,
   totalQuantity,
   unitPrice,
   totalValue,
@@ -16,12 +18,16 @@ export function ContractDetailSignTab({
   onViewTerms,
 }: {
   contract: Contract
+  milestoneCount: number
   totalQuantity: number
   unitPrice: string | null
   totalValue: number
   canNegotiate: boolean
   onViewTerms: () => void
 }) {
+  const [termsChangedNotice, setTermsChangedNotice] = useState<string | null>(
+    null
+  )
   return (
     <TwoColumn
       stickyAside
@@ -35,7 +41,7 @@ export function ContractDetailSignTab({
               items={[
                 {
                   label: "Số đợt giao",
-                  value: `${contract.milestones.length} đợt`,
+                  value: `${milestoneCount} đợt`,
                 },
                 {
                   label: "Tổng khối lượng",
@@ -79,7 +85,22 @@ export function ContractDetailSignTab({
           </Banner>
         ) : null}
         <NegotiationForm key={`terms-${contract.hash}`} contract={contract} />
-        <SigningPanel key={`sign-${contract.hash}`} contract={contract} />
+        {termsChangedNotice ? (
+          <Banner
+            role="alert"
+            variant="warning"
+            actionLabel="Đóng"
+            onAction={() => setTermsChangedNotice(null)}
+          >
+            {termsChangedNotice}
+          </Banner>
+        ) : null}
+        <SigningPanel
+          key={`sign-${contract.hash}`}
+          contract={contract}
+          onTermsChanged={setTermsChangedNotice}
+          onAcceptConsent={() => setTermsChangedNotice(null)}
+        />
       </div>
     </TwoColumn>
   )

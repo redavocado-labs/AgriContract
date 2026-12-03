@@ -66,3 +66,17 @@ export async function verifySigning(
       "Chưa nhận được xác nhận chữ ký từ máy chủ. Vui lòng tải lại hợp đồng."
     )
 }
+
+export function signingResetNotice(code: string): string | null {
+  if (code === "CONTRACT_ALREADY_SIGNED_BY_ACTOR") {
+    return "Bạn đã ký hợp đồng này rồi."
+  }
+  if (
+    code === "PRESENTED_CONTENT_HASH_MISMATCH" ||
+    code === "OTP_TERMS_CHANGED" ||
+    code === "CONSENT_STATEMENT_OUTDATED"
+  ) {
+    return "Điều khoản vừa được thay đổi nên mã OTP trước không còn dùng được. Hãy xem lại điều khoản và ký lại."
+  }
+  return null
+}
