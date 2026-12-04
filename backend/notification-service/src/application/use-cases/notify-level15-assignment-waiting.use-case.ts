@@ -6,7 +6,7 @@ import type {
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import { OperatorEmailNotConfiguredError } from '../notification-errors';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /*
  * `notification.level1_5_assignment_waiting_requested` -> the Operator (design
@@ -33,19 +33,19 @@ const KINDS: Record<Level15WaitingStage, Kind> = {
 
 const SUBJECTS: Record<Level15WaitingStage, string> = {
   WAITING_STARTED:
-    '[AgriContract] A Level 1.5 inspection is waiting for an inspector',
+    '[AgriContract] Yêu cầu giám định Level 1.5 đang chờ giám định viên',
   STILL_WAITING:
-    '[AgriContract] A Level 1.5 inspection is still waiting for an inspector',
+    '[AgriContract] Yêu cầu giám định Level 1.5 vẫn đang chờ giám định viên',
   ASSIGNED:
-    '[AgriContract] A waiting Level 1.5 inspection now has an inspector',
-  CANCELLED: '[AgriContract] A waiting Level 1.5 inspection was cancelled',
+    '[AgriContract] Yêu cầu giám định Level 1.5 đang chờ đã có giám định viên',
+  CANCELLED: '[AgriContract] Yêu cầu giám định Level 1.5 đang chờ đã bị huỷ',
 };
 
 const REASONS: Record<Level15WaitingReason, string[]> = {
-  NO_ELIGIBLE: ['No inspector is eligible for it.'],
+  NO_ELIGIBLE: ['Không có giám định viên nào đủ điều kiện nhận yêu cầu.'],
   ALL_EXCLUDED: [
-    'Every eligible inspector has already been assigned this milestone',
-    'once, so none of them can take it again.',
+    'Mọi giám định viên đủ điều kiện đều đã được giao đợt này một lần, nên',
+    'không ai nhận lại được.',
   ],
 };
 
@@ -82,27 +82,26 @@ export class NotifyLevel15AssignmentWaitingUseCase {
 }
 
 const WHAT_TO_DO = [
-  'What you can do:',
-  '- Ask an Admin to create more INSPECTOR accounts. The request is assigned',
-  '  automatically, at random, as soon as an inspector is eligible.',
-  '- Do not pick an inspector by hand: there is no manual assignment.',
+  'Bạn có thể:',
+  '- Đề nghị quản trị viên tạo thêm tài khoản INSPECTOR. Yêu cầu được giao',
+  '  tự động, ngẫu nhiên, ngay khi có giám định viên đủ điều kiện.',
+  '- Không tự chọn giám định viên: không có cách giao thủ công.',
 ];
 
 /**
- * The email text of the four templates: `level1-5-waiting-started/v1`,
- * `level1-5-still-waiting/v1`, `level1-5-assigned-after-wait/v1` and
- * `level1-5-waiting-cancelled/v1`. Changing
+ * The email text of the four templates: `level1-5-waiting-started/v2`,
+ * `level1-5-still-waiting/v2`, `level1-5-assigned-after-wait/v2` and
+ * `level1-5-waiting-cancelled/v2`. Changing
  * one is a new version of that template: rows already written name the text
- * they sent. Every line stays within 76 characters, so the email goes out
- * as 7bit and the instant reads unbroken.
+ * they sent. Every line stays within 76 characters.
  */
 export function level15AssignmentWaitingBody(
   command: Level15AssignmentWaitingRequestedCommand,
 ): string {
   const details = [
-    `Contract:  ${command.contractId}`,
-    `Milestone: ${command.milestoneId}`,
-    'Waiting since:',
+    `Hợp đồng:  ${command.contractId}`,
+    `Đợt:       ${command.milestoneId}`,
+    'Chờ từ:',
     instant(command.waitingSince),
   ];
   let lines: string[];
@@ -110,12 +109,12 @@ export function level15AssignmentWaitingBody(
   switch (command.stage) {
     case 'WAITING_STARTED':
       lines = [
-        'A Level 1.5 inspection request could not be assigned to an inspector.',
+        'Chưa giao được yêu cầu giám định Level 1.5 cho giám định viên nào.',
         ...REASONS[command.reason],
         '',
-        'The request is waiting, and inspection-service keeps trying to assign',
-        'it. You will be reminded at most once per business day while it',
-        'waits, and told when it is assigned.',
+        'Yêu cầu đang chờ, và inspection-service tiếp tục thử giao. Trong lúc',
+        'chờ, bạn được nhắc tối đa một lần mỗi ngày làm việc, và được báo khi',
+        'yêu cầu đã được giao.',
         '',
         ...details,
         '',
@@ -124,7 +123,7 @@ export function level15AssignmentWaitingBody(
       break;
     case 'STILL_WAITING':
       lines = [
-        'A Level 1.5 inspection request is still waiting for an inspector.',
+        'Yêu cầu giám định Level 1.5 vẫn đang chờ giám định viên.',
         ...REASONS[command.reason],
         '',
         ...details,
@@ -134,22 +133,21 @@ export function level15AssignmentWaitingBody(
       break;
     case 'ASSIGNED':
       lines = [
-        'A Level 1.5 inspection request that was waiting for an inspector has',
-        'now been assigned to one. Nothing more is needed from you.',
+        'Yêu cầu giám định Level 1.5 đang chờ nay đã được giao cho một giám',
+        'định viên. Bạn không cần làm gì thêm.',
         '',
-        'The report deadline counts from the assignment, not from the start',
-        'of the wait.',
+        'Hạn nộp báo cáo tính từ lúc giao, không tính từ lúc bắt đầu chờ.',
         '',
         ...details,
       ];
       break;
     case 'CANCELLED':
       lines = [
-        'A Level 1.5 inspection request that was waiting for an inspector has',
-        'been cancelled: the milestone dispute ended, by concession or by an',
-        'agreed settlement, before an inspector could be assigned.',
+        'Yêu cầu giám định Level 1.5 đang chờ đã bị huỷ: tranh chấp của đợt',
+        'đã kết thúc, do một bên chấp nhận hoặc hai bên thoả thuận, trước khi',
+        'giao được cho giám định viên.',
         '',
-        'No inspector will be assigned. Nothing more is needed from you.',
+        'Sẽ không giao cho giám định viên nào. Bạn không cần làm gì thêm.',
         '',
         ...details,
       ];
@@ -162,5 +160,5 @@ export function level15AssignmentWaitingBody(
 
 function instant(value: string): string {
   const date = new Date(value);
-  return `${vietnamTime(date)} Vietnam time (${date.toISOString()} UTC)`;
+  return `${vietnamInstant(date)}`;
 }

@@ -44,7 +44,7 @@ describe('NotifyContractActivationFailedUseCase', () => {
     expect(email.sent.map((m) => m.to)).toEqual([BUYER.email, SELLER.email]);
     for (const mail of email.sent) {
       expect(mail.subject).toBe(
-        `[AgriContract] Deposits not locked for contract ${command.contractId}`,
+        `[AgriContract] Chưa phong tỏa được tiền cọc của hợp đồng ${command.contractId}`,
       );
     }
   });
@@ -60,7 +60,7 @@ describe('NotifyContractActivationFailedUseCase', () => {
         status: NotificationStatus.SENT,
         eventType: 'notification.contract_activation_failed_requested',
         notificationType: 'CONTRACT_ACTIVATION_FAILED',
-        templateVersion: 'contract-activation-failed/v1',
+        templateVersion: 'contract-activation-failed/v2',
         recipientUserId: party.userId,
       });
     }
@@ -100,33 +100,33 @@ describe('NotifyContractActivationFailedUseCase', () => {
   });
 });
 
-describe('activationFailedBody (contract-activation-failed/v1)', () => {
+describe('activationFailedBody (contract-activation-failed/v2)', () => {
   const command = activationFailedCommand();
 
   it('tells a party which deposit failed, that nobody is penalised, and what can happen next', () => {
     expect(activationFailedBody(command, BUYER)).toBe(
       [
-        'The deposits of contract',
+        'Chưa phong tỏa được tiền cọc của hợp đồng',
         command.contractId,
-        'could not be locked. The contract is signed but has not become active.',
+        'Hợp đồng đã ký nhưng chưa bắt đầu thực hiện.',
         '',
-        "Not locked: the buyer's deposit.",
-        'Buyer deposit: not locked, the lock failed.',
-        'Seller deposit: locked.',
+        'Chưa phong tỏa: tiền cọc của bên mua.',
+        'Tiền cọc bên mua: chưa phong tỏa, phong tỏa không thành.',
+        'Tiền cọc bên bán: đã phong tỏa.',
         '',
-        'Nobody breached the contract, so nobody is penalised: no deposit is',
-        'forfeited and no reputation score changes.',
+        'Không bên nào vi phạm hợp đồng, nên không bên nào bị phạt: không mất',
+        'tiền cọc và điểm uy tín không thay đổi.',
         '',
-        'What can happen next:',
+        'Các bước tiếp theo có thể xảy ra:',
         '',
-        '- An AgriContract operator may retry locking the deposits. If they',
-        '  are locked, the contract becomes active as signed and every cancel',
-        '  request lapses.',
+        '- Nhân viên vận hành AgriContract có thể phong tỏa lại tiền cọc. Nếu',
+        '  phong tỏa được, hợp đồng bắt đầu thực hiện như đã ký và mọi yêu cầu',
+        '  huỷ hết hiệu lực.',
         '',
-        '- You can request to cancel the contract in AgriContract. Once both',
-        '  parties have asked, the refund of any locked deposit starts at once.',
-        "  From the time below, one party's request alone is enough:",
-        '  2026-11-14 00:00:00 Vietnam time (2026-11-13T17:00:00.000Z UTC)',
+        '- Bạn có thể yêu cầu huỷ hợp đồng trên AgriContract. Khi cả hai',
+        '  bên đã yêu cầu, tiền cọc đã phong tỏa (nếu có) được hoàn lại ngay.',
+        '  Kể từ thời điểm dưới đây, chỉ cần yêu cầu của một bên:',
+        '  14/11/2026 00:00:00 (giờ Việt Nam)',
         '',
       ].join('\n'),
     );
@@ -139,8 +139,8 @@ describe('activationFailedBody (contract-activation-failed/v1)', () => {
   });
 
   it.each([
-    ['SELLER', "Not locked: the seller's deposit."],
-    ['BOTH', 'Not locked: both deposits.'],
+    ['SELLER', 'Chưa phong tỏa: tiền cọc của bên bán.'],
+    ['BOTH', 'Chưa phong tỏa: tiền cọc của cả hai bên.'],
   ] as const)(
     'names the failed deposit for failedLeg %s',
     (failedLeg, line) => {
@@ -156,20 +156,20 @@ describe('activationFailedBody (contract-activation-failed/v1)', () => {
         { ...command, sellerDepositState: 'NOT_REQUIRED' },
         BUYER,
       ),
-    ).toContain('\nSeller deposit: none, this contract does not require it.\n');
+    ).toContain('\nTiền cọc bên bán: không có, hợp đồng này không yêu cầu.\n');
   });
 
   it.each([
     [
       'a state code it has no words for, as sent',
       'RETURNED',
-      'reported as RETURNED',
+      'báo là RETURNED',
     ],
-    ['an empty state as not reported', '', 'not reported'],
+    ['an empty state as not reported', '', 'không có thông tin'],
     [
       'free text as not reported, never quoted',
       'bank said: no funds',
-      'not reported',
+      'không có thông tin',
     ],
   ])('shows %s', (_case, state, words) => {
     const body = activationFailedBody(
@@ -177,7 +177,7 @@ describe('activationFailedBody (contract-activation-failed/v1)', () => {
       BUYER,
     );
 
-    expect(body).toContain(`\nBuyer deposit: ${words}.\n`);
+    expect(body).toContain(`\nTiền cọc bên mua: ${words}.\n`);
     if (state !== '') expect(body.includes(state)).toBe(state === 'RETURNED');
   });
 
@@ -188,13 +188,9 @@ describe('activationFailedBody (contract-activation-failed/v1)', () => {
       role: 'OPERATOR',
     });
 
-    expect(body).not.toContain('You can');
-    expect(body).toContain(
-      '- Each party can request to cancel the contract. Once both',
-    );
-    expect(body).toContain(
-      '2026-11-14 00:00:00 Vietnam time (2026-11-13T17:00:00.000Z UTC)',
-    );
+    expect(body).not.toContain('Bạn có thể');
+    expect(body).toContain('- Mỗi bên có thể yêu cầu huỷ hợp đồng. Khi cả hai');
+    expect(body).toContain('14/11/2026 00:00:00 (giờ Việt Nam)');
   });
 
   it('lists only the next steps the command names', () => {
@@ -202,20 +198,20 @@ describe('activationFailedBody (contract-activation-failed/v1)', () => {
       { ...command, nextActions: ['RETRY_DEPOSIT_LOCK'] },
       BUYER,
     );
-    expect(retryOnly).toContain('operator may retry');
-    expect(retryOnly).not.toContain('request to cancel');
-    expect(retryOnly).not.toContain('Vietnam time');
+    expect(retryOnly).toContain('có thể phong tỏa lại tiền cọc');
+    expect(retryOnly).not.toContain('yêu cầu huỷ hợp đồng');
+    expect(retryOnly).not.toContain('giờ Việt Nam');
 
     const cancelOnly = activationFailedBody(
       { ...command, nextActions: ['REQUEST_ACTIVATION_CANCEL'] },
       BUYER,
     );
-    expect(cancelOnly).not.toContain('operator may retry');
-    expect(cancelOnly).toContain('You can request to cancel');
+    expect(cancelOnly).not.toContain('có thể phong tỏa lại tiền cọc');
+    expect(cancelOnly).toContain('Bạn có thể yêu cầu huỷ');
 
     const none = activationFailedBody({ ...command, nextActions: [] }, BUYER);
-    expect(none).not.toContain('What can happen next');
-    expect(none).toMatch(/no reputation score changes\.\n$/);
+    expect(none).not.toContain('Các bước tiếp theo');
+    expect(none).toMatch(/điểm uy tín không thay đổi\.\n$/);
   });
 
   it('converts an instant sent with an offset', () => {
@@ -224,9 +220,7 @@ describe('activationFailedBody (contract-activation-failed/v1)', () => {
         { ...command, oneSidedCancelAllowedFrom: '2026-11-14T00:00:00+07:00' },
         BUYER,
       ),
-    ).toContain(
-      '2026-11-14 00:00:00 Vietnam time (2026-11-13T17:00:00.000Z UTC)',
-    );
+    ).toContain('14/11/2026 00:00:00 (giờ Việt Nam)');
   });
 
   it.each(['BUYER', 'SELLER', 'BOTH'] as const)(

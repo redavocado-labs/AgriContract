@@ -1,4 +1,5 @@
 import { canonicalJson } from '../canonical-json';
+import { vietnamInstant } from '../vietnam-time';
 import type { ContractAnchorRequestedCommand } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
@@ -31,7 +32,7 @@ export class NotifyContractAnchorUseCase {
    * the redelivery skips whoever is already SENT.
    */
   async execute(command: ContractAnchorRequestedCommand): Promise<void> {
-    const subject = `[AgriContract] Signed contract ${command.contractId}`;
+    const subject = `[AgriContract] Hợp đồng đã ký ${command.contractId}`;
     const body = anchorBody(command);
 
     for (const recipient of command.recipients) {
@@ -48,25 +49,27 @@ export class NotifyContractAnchorUseCase {
 }
 
 /**
- * The email text of `contract-anchor/v1`. Changing it is a new template
+ * The email text of `contract-anchor/v2`. Changing it is a new template
  * version: rows already written name the text they sent.
  */
 export function anchorBody(command: ContractAnchorRequestedCommand): string {
   return [
-    `Contract ${command.contractId} was signed at ${command.signedAt}.`,
+    `Hợp đồng ${command.contractId} đã được ký lúc`,
+    `${vietnamInstant(new Date(command.signedAt))}.`,
     '',
-    `Signed content hash (SHA-256): ${command.signedContentHash}`,
+    `Mã vân tay của nội dung đã ký (SHA-256): ${command.signedContentHash}`,
     '',
-    'That hash is the SHA-256 of the canonical line below (RFC 8785 JSON',
-    'Canonicalization Scheme, UTF-8), exactly as it is printed: one line, no',
-    'spaces added. The readable layout after it is the same terms, but the hash',
-    'does not cover that layout.',
-    'Keep this email: it lets you show later that the terms have not changed.',
+    'Mã vân tay đó là SHA-256 của dòng chuẩn hoá bên dưới (RFC 8785 JSON',
+    'Canonicalization Scheme, UTF-8), đúng như được in: một dòng, không thêm',
+    'khoảng trắng. Phần trình bày dễ đọc phía sau là cùng điều khoản đó,',
+    'nhưng mã vân tay không bao gồm phần trình bày này.',
+    'Hãy giữ email này: nó giúp bạn chứng minh sau này rằng điều khoản không',
+    'bị thay đổi.',
     '',
-    'Canonical form (this is what the hash covers):',
+    'Dạng chuẩn hoá (phần mã vân tay bao gồm):',
     canonicalJson(command.contractTermsSnapshot),
     '',
-    'Signed terms, laid out for reading:',
+    'Điều khoản đã ký, trình bày để đọc:',
     JSON.stringify(command.contractTermsSnapshot, null, 2),
     '',
   ].join('\n');

@@ -45,7 +45,7 @@ test.describe.serial("BF-01 buyer onboarding approved", () => {
 
   test("ST-BF01-050 The KYC result reaches the buyer by e-mail", async () => {
     // the mail goes out on the user event, a moment after the screen changes: wait for it like any user would
-    const message = await mail(email, /^(?!.*email verification code)/i, since)
+    const message = await mail(email, /^(?!.*Mã xác thực email)/i, since)
     expect(message).toBeTruthy()
   })
 })
@@ -79,7 +79,7 @@ test.describe.serial("BF-01 seller onboarding rejected", () => {
     }).toPass({ timeout: 60_000, intervals: [3000] })
     await expect(page.getByRole("definition").filter({ hasText: "Chưa được chấp thuận" })).toBeVisible()
     // SRS BF-01: the result is sent by e-mail; the screen only states that the profile was not accepted
-    const message = await mail(email, /^(?!.*email verification code)/i, sent)
+    const message = await mail(email, /^(?!.*Mã xác thực email)/i, sent)
     expect(decodeMail(message!.Content.Body)).toContain(reason)
   })
 })

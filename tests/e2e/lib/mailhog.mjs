@@ -15,10 +15,26 @@ async function messagesTo(address) {
   return (await res.json()).items;
 }
 
-const textOf = (message) =>
-  message.Content.Body.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) =>
-    String.fromCharCode(parseInt(h, 16)),
+const qpBytes = (text) =>
+  Buffer.from(
+    text.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (_, h) =>
+      String.fromCharCode(parseInt(h, 16)),
+    ),
+    'latin1',
   );
+
+const textOf = (message) => qpBytes(message.Content.Body).toString('utf8');
+
+/** The subject as a mail client shows it: the Vietnamese ones (D146) are RFC 2047 encoded words. */
+const subjectOf = (message) =>
+  (message.Content.Headers.Subject?.[0] ?? '')
+    .replace(/\?=\s+=\?/g, '?==?')
+    .replace(/=\?[^?]+\?([QB])\?([^?]*)\?=/gi, (_, kind, text) =>
+      (kind.toUpperCase() === 'B'
+        ? Buffer.from(text, 'base64')
+        : qpBytes(text.replace(/_/g, ' '))
+      ).toString('utf8'),
+    );
 
 /**
  * The code of the newest mail to `address` with `subject` received after
@@ -31,7 +47,7 @@ export async function otpCode(trace, address, subject, since) {
     async () => {
       const mails = await messagesTo(address);
       return mails.find(
-        (m) => m.Content.Headers.Subject?.[0] === subject && new Date(m.Created) >= since,
+        (m) => subjectOf(m) === subject && new Date(m.Created) >= since,
       ) ?? null;
     },
     (m) => m !== null,
@@ -41,4 +57,4 @@ export async function otpCode(trace, address, subject, since) {
   return code;
 }
 
-export const SIGNING_SUBJECT = '[AgriContract] Your contract signing code';
+export const SIGNING_SUBJECT = '[AgriContract] Mã OTP ký hợp đồng';

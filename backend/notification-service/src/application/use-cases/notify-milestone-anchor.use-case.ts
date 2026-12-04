@@ -65,7 +65,7 @@ export class NotifyMilestoneAnchorUseCase {
       contentType: 'application/octet-stream',
       content: proof,
     };
-    const subject = `[AgriContract] Milestone settled on contract ${command.contractId}: timestamp proof`;
+    const subject = `[AgriContract] Đợt giao của hợp đồng ${command.contractId} đã tất toán: bằng chứng thời gian`;
     const body = milestoneAnchorText(command, proof);
 
     for (const recipient of command.recipients) {
@@ -93,9 +93,9 @@ function amount(summary: Record<string, unknown>, key: string): string | null {
 }
 
 /**
- * The email text of `milestone-anchor/v1`. Changing it is a new version of
+ * The email text of `milestone-anchor/v2`. Changing it is a new version of
  * the template: rows already written name the text they sent. Every line
- * stays within 76 characters, so the text goes out as 7bit: the proof's
+ * stays within 76 characters: the proof's
  * file name (77 characters with two UUIDs) is the attachment's name and is
  * not repeated in the text.
  */
@@ -104,35 +104,35 @@ export function milestoneAnchorText(
   proof: Buffer,
 ): string {
   const summary = [
-    ['Amount locked:', amount(command.settlementSummary, 'lockedAmount')],
-    ['Amount settled:', amount(command.settlementSummary, 'actualAmount')],
+    ['Đã phong tỏa:', amount(command.settlementSummary, 'lockedAmount')],
+    ['Tiền tất toán:', amount(command.settlementSummary, 'actualAmount')],
   ]
     .filter((row): row is [string, string] => row[1] !== null)
     .map(([label, value]) => `${label.padEnd(16)}${value}`);
 
   return [
-    'A milestone of your AgriContract contract is settled. Its record is',
-    "written to AgriContract's audit chain, and the OpenTimestamps proof of",
-    'that record is attached to this email.',
+    'Một đợt giao của hợp đồng trên AgriContract đã tất toán. Bản ghi của',
+    'đợt đã được ghi vào chuỗi nhật ký kiểm toán của AgriContract, và bằng',
+    'chứng OpenTimestamps của bản ghi đó được đính kèm email này.',
     '',
-    `Contract:       ${command.contractId}`,
-    `Milestone:      ${command.milestoneId}`,
+    `Hợp đồng:       ${command.contractId}`,
+    `Đợt:            ${command.milestoneId}`,
     ...summary,
     '',
-    'Audit record hash (SHA-256), the digest the proof commits to:',
+    'Mã băm bản ghi kiểm toán (SHA-256), giá trị mà bằng chứng cam kết:',
     command.recordHash,
     '',
-    'Attached proof (.ots):',
-    `Size:           ${proof.length} bytes`,
-    'SHA-256 of the proof file:',
+    'Bằng chứng đính kèm (.ots):',
+    `Dung lượng:     ${proof.length} byte`,
+    'SHA-256 của tệp bằng chứng:',
     createHash('sha256').update(proof).digest('hex'),
     '',
-    'Keep the proof with this email. It lets anyone check, without',
-    'AgriContract, that this record hash existed no later than the Bitcoin',
-    'block the proof is anchored in, using the OpenTimestamps client:',
-    '  ots verify -d <audit record hash> <attached .ots file>',
-    'A fresh proof may still be pending in the OpenTimestamps calendars;',
-    '"ots upgrade" completes it once the Bitcoin transaction is confirmed.',
+    'Hãy giữ bằng chứng cùng email này. Với nó, bất kỳ ai cũng kiểm tra được,',
+    'không cần AgriContract, rằng mã băm này đã tồn tại không muộn hơn khối',
+    'Bitcoin mà bằng chứng neo vào, bằng công cụ OpenTimestamps:',
+    '  ots verify -d <mã băm bản ghi kiểm toán> <tệp .ots đính kèm>',
+    'Bằng chứng mới có thể còn chờ trong các calendar của OpenTimestamps;',
+    '"ots upgrade" hoàn thiện nó khi giao dịch Bitcoin đã được xác nhận.',
     '',
   ].join('\n');
 }

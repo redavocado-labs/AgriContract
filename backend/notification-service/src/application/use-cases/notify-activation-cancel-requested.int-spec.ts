@@ -19,6 +19,7 @@ import { parseActivationCancelRequested } from '../../infrastructure/messaging/n
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyActivationCancelRequestedUseCase } from './notify-activation-cancel-requested.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -126,7 +127,7 @@ describe('activation-cancel-requested email on real MySQL and MailHog', () => {
         recipient_user_id: '9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b',
         event_type: 'notification.activation_cancel_requested',
         notification_type: 'ACTIVATION_CANCEL_REQUESTED',
-        template_version: 'activation-cancel-requested/v1',
+        template_version: 'activation-cancel-requested/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -135,16 +136,14 @@ describe('activation-cancel-requested email on real MySQL and MailHog', () => {
     const mails = await mailsContaining('seller-c1@cancel.int.test');
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      `[AgriContract] Cancel requested for contract ${cancel.contractId}`,
+    expect(mailSubject(mails[0])).toBe(
+      `[AgriContract] Yêu cầu huỷ hợp đồng ${cancel.contractId}`,
     );
-    // Lines within 76 characters: sent as 7bit, the instant reads unbroken.
+    // Vietnamese text (D146): quoted-printable, never base64.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    expect(mails[0].Content.Body).toContain(
-      '2026-11-14 10:00:00 Vietnam time (2026-11-14T03:00:00.000Z UTC)',
-    );
+    expect(mailText(mails[0])).toContain('14/11/2026 10:00:00 (giờ Việt Nam)');
   });
 
   it('a redelivery of the same command sends no second copy', async () => {

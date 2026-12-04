@@ -2,7 +2,7 @@ import type { EscrowRemedyRejectedRequestedCommand } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import { OperatorEmailNotConfiguredError } from '../notification-errors';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 import { wrap } from '../wrap';
 
 /*
@@ -16,9 +16,9 @@ import { wrap } from '../wrap';
  * so, and that it needs a developer.
  */
 
-const SUBJECT = '[AgriContract] Escrow rejected a remedy decision';
+const SUBJECT = '[AgriContract] Ký quỹ từ chối một quyết định xử lý';
 
-/** Width the reason is wrapped to, within the 76 characters of a 7bit line. */
+/** Width the reason is wrapped to, within the 76 characters of a line. */
 const REASON_WIDTH = 72;
 
 export class NotifyEscrowRemedyRejectedUseCase {
@@ -52,30 +52,29 @@ export class NotifyEscrowRemedyRejectedUseCase {
 }
 
 /**
- * The email text of `escrow-remedy-rejected/v1`. Changing it is a new version
+ * The email text of `escrow-remedy-rejected/v2`. Changing it is a new version
  * of the template: rows already written name the text they sent. The fixed
- * lines stay within 76 characters and the reason is wrapped to 72, so an
- * ASCII reason goes out as 7bit too.
+ * lines stay within 76 characters and the reason is wrapped to 72.
  */
 export function escrowRemedyRejectedBody(
   command: EscrowRemedyRejectedRequestedCommand,
 ): string {
   const rejectedAt = new Date(command.rejectedAt);
   return [
-    'escrow-service rejected a whole remedy decision: its transfers add up',
-    'to more than the money still locked for the contract, so no bank',
-    'command was sent for any of them. Normal operation never gets here: it',
-    'points to a calculation or data error.',
+    'escrow-service đã từ chối toàn bộ một quyết định xử lý: tổng các khoản',
+    'chuyển lớn hơn số tiền hợp đồng còn đang phong tỏa, nên không lệnh ngân hàng',
+    'nào được gửi. Vận hành bình thường không bao giờ tới đây: đây là dấu',
+    'hiệu lỗi tính toán hoặc lỗi dữ liệu.',
     '',
-    `Contract:     ${command.contractId}`,
-    `Decision:     ${command.remedyDecisionId}`,
-    'Rejected at:',
-    `${vietnamTime(rejectedAt)} Vietnam time (${rejectedAt.toISOString()} UTC)`,
-    'Reason given by escrow-service:',
+    `Hợp đồng:     ${command.contractId}`,
+    `Quyết định:   ${command.remedyDecisionId}`,
+    'Thời điểm từ chối:',
+    `${vietnamInstant(rejectedAt)}`,
+    'Lý do escrow-service đưa ra:',
     ...wrap(command.reason, REASON_WIDTH),
     '',
-    'There is no platform action for this: resending does not help, and the',
-    'contract stays ACTIVE. It needs a developer to find the error.',
+    'Nền tảng không có thao tác nào cho việc này: gửi lại không giúp được,',
+    'và hợp đồng vẫn ở trạng thái ACTIVE. Cần lập trình viên tìm lỗi.',
     '',
   ].join('\n');
 }

@@ -250,6 +250,14 @@ async function offer(listingId, terms) {
   return data;
 }
 
+/* MailHog keeps the raw message: a Vietnamese subject (D146) is RFC 2047 encoded, the body quoted-printable. */
+const qpBytes = (text) => Buffer.from(text.replace(/=\r?\n/g, '')
+  .replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), 'latin1');
+const mailText = (m) => qpBytes(m.Content.Body).toString('utf8');
+const mailSubject = (m) => (m.Content.Headers.Subject?.[0] ?? '').replace(/\?=\s+=\?/g, '?==?')
+  .replace(/=\?[^?]+\?([QB])\?([^?]*)\?=/gi, (_, kind, text) => (kind.toUpperCase() === 'B'
+    ? Buffer.from(text, 'base64') : qpBytes(text.replace(/_/g, ' '))).toString('utf8'));
+
 async function signAs(username, role, contractId, hash) {
   const token = await browserToken(username);
   const since = Date.now();
@@ -260,12 +268,12 @@ async function signAs(username, role, contractId, hash) {
   const found = await poll(async () => {
     const res = await fetch(MAILHOG + '/api/v2/search?' + new URLSearchParams({ kind: 'to', query: email, limit: '50' }));
     return res.json();
-  }, (mail) => mail.items?.some((m) => m.Content.Headers.Subject?.[0] === '[AgriContract] Your contract signing code' &&
-    m.Content.Body.replace(/=\r?\n/g, '').includes(contractId) && Date.parse(m.Created) >= since - 5000),
+  }, (mail) => mail.items?.some((m) => mailSubject(m) === '[AgriContract] Mã OTP ký hợp đồng' &&
+    mailText(m).includes(contractId) && Date.parse(m.Created) >= since - 5000),
   'signing OTP for ' + email, 30);
-  const message = found.items.find((m) => m.Content.Body.replace(/=\r?\n/g, '').includes(contractId) &&
+  const message = found.items.find((m) => mailText(m).includes(contractId) &&
     Date.parse(m.Created) >= since - 5000);
-  const otpCode = message.Content.Body.replace(/=\r?\n/g, '').match(/\b[0-9]{6}\b/)[0];
+  const otpCode = mailText(message).match(/^\s*([0-9]{6})\s*$/m)[1];
   await api(token, 'POST', `/api/v1/contracts/${contractId}/sign/verify`, { body: { otpId: data.otpId, otpCode } });
 }
 
