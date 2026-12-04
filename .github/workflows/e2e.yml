@@ -1,8 +1,8 @@
 name: E2E
 
-# The golden flow (#149) on the whole compose stack, built from this commit. It builds every service image and runs
-# them together, so it is too slow for every pull request: it runs on main, on a schedule, on demand ("Run
-# workflow" on a branch), and on the pull requests listed below.
+# The golden flow (#149) and the failure paths (#279) on the whole compose stack, built from this commit. It builds
+# every service image and runs them together, so it is too slow for every pull request: it runs on main, on a
+# schedule, on demand ("Run workflow" on a branch), and on the pull requests listed below.
 on:
   push:
     branches: [main]
@@ -52,10 +52,14 @@ jobs:
         with:
           node-version: '22'
 
-      # Throwaway secrets for this run only; the database password matches the compose MySQL default.
+      # Throwaway secrets for this run only; the database password matches the compose MySQL default. The External
+      # Verifier key pair is made per run too: bank-service trusts its public half, the kill-switch scenario (#279)
+      # signs with the private half (E2E_VERIFIER_PRIVATE_KEY_FILE).
       - name: Write .env
         run: |
           secret() { openssl rand -hex 24; }
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/verifier-private.pem"
+          verifier_public=$(openssl pkey -in "$RUNNER_TEMP/verifier-private.pem" -pubout | tr -d '\n')
           cat > .env <<EOF
           DB_ROOT_PASSWORD=password
           DB_USERNAME=root
@@ -79,10 +83,10 @@ jobs:
           INTAKE_IMAP_PASSWORD=$(secret)
           MAIL_HOST=mailhog
           MAIL_PORT=1025
-          EXTERNAL_VERIFIER_PUBLIC_KEY=
-          EXTERNAL_VERIFIER_ORG_ID=
-          EXTERNAL_VERIFIER_CONTACT_EMAIL=
-          EXTERNAL_VERIFIER_ADMIN_EMAIL=
+          EXTERNAL_VERIFIER_PUBLIC_KEY='$verifier_public'
+          EXTERNAL_VERIFIER_ORG_ID=e2e-verifier
+          EXTERNAL_VERIFIER_CONTACT_EMAIL=verifier@agricontract.test
+          EXTERNAL_VERIFIER_ADMIN_EMAIL=verifier-admin@agricontract.test
           OPERATOR_EMAIL=operator@agricontract.test
           AUDIT_SERVICE_URL=http://audit-service:8092
           BANK_RECONCILIATION_ADMIN_EMAILS=admin@example.com
@@ -92,8 +96,8 @@ jobs:
 
       # The services the golden flow calls, their dependencies, and reputation-service: it is the only consumer of
       # milestone.dispute_resolved, and without its queue the mandatory publish stalls contract-service's outbox, so
-      # the contract never settles. Analytics and pricing are not on the path. tests/e2e/compose.e2e.yml only shortens the
-      # plot geo-check timeout.
+      # the contract never settles. Analytics and pricing are not on the path. tests/e2e/compose.e2e.yml shortens the
+      # plot geo-check timeout and escrow's retries, and turns on bank-service's demo insufficient-funds switch.
       - name: Build and start the stack
         run: >-
           docker compose -f docker-compose.yml -f ../tests/e2e/compose.e2e.yml up -d --build
@@ -112,8 +116,10 @@ jobs:
           docker exec -i user-db mysql --default-character-set=utf8mb4 -uroot -ppassword user_db \
             < scripts/seed/02-user-db.sql
 
-      - name: Golden flow
+      - name: Golden flow and failure paths
         working-directory: tests/e2e
+        env:
+          E2E_VERIFIER_PRIVATE_KEY_FILE: ${{ runner.temp }}/verifier-private.pem
         run: npm test
 
       - name: Collect service logs
