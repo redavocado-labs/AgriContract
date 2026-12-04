@@ -45,7 +45,7 @@ import { NotifyAuditFailureUseCase } from './notify-audit-failure.use-case';
 import { NotifyReconciliationMismatchUseCase } from './notify-reconciliation-mismatch.use-case';
 import { NotifySecurityLockChangedUseCase } from './notify-security-lock-changed.use-case';
 import { NotifyVerifierKeyAnchorUseCase } from './notify-verifier-key-anchor.use-case';
-import { mailSubject } from '../../../test/support/mailhog';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -65,10 +65,6 @@ async function mailsContaining(text: string): Promise<MailHogMessage[]> {
   );
   return ((await res.json()) as { items: MailHogMessage[] }).items;
 }
-
-/** The text of a single-part mail, its quoted-printable soft breaks undone. */
-const textOf = (mail: MailHogMessage): string =>
-  mail.Content.Body.replace(/=\r?\n/g, '').replace(/\r\n/g, '\n');
 
 describe('integrity and security emails on real MySQL and MailHog', () => {
   let pool: Pool;
@@ -173,7 +169,7 @@ describe('integrity and security emails on real MySQL and MailHog', () => {
       expect(mailSubject(mail)).toBe(
         '[AgriContract] CẢNH BÁO: kiểm tra chuỗi kiểm toán không đạt',
       );
-      expect(textOf(mail)).toContain('cùng lúc: 1 ADMIN, 2 SOFTWARE_BUYER.');
+      expect(mailText(mail)).toContain('cùng lúc: 1 ADMIN, 2 SOFTWARE_BUYER.');
     }
   });
 
@@ -211,7 +207,7 @@ describe('integrity and security emails on real MySQL and MailHog', () => {
     ]);
     const mails = await mailsTo(recipients[0].email);
     expect(mails).toHaveLength(1);
-    expect(textOf(mails[0])).toContain(DIGEST_RECORD_HASH);
+    expect(mailText(mails[0])).toContain(DIGEST_RECORD_HASH);
   });
 
   it('sends the lock change to the Admin and the External Verifier', async () => {
@@ -233,7 +229,7 @@ describe('integrity and security emails on real MySQL and MailHog', () => {
     expect(mailSubject(mail)).toBe(
       '[AgriContract] Đã gỡ khoá an ninh: giao dịch tiền hoạt động lại',
     );
-    expect(textOf(mail)).toContain('30/11/2026 02:29:58 (giờ Việt Nam)');
+    expect(mailText(mail)).toContain('30/11/2026 02:29:58 (giờ Việt Nam)');
   });
 
   it('sends the reconciliation mismatch to the Admin, recipient_user_id kept', async () => {
@@ -285,6 +281,6 @@ describe('integrity and security emails on real MySQL and MailHog', () => {
       },
     ]);
     const [mail] = await mailsTo(address);
-    expect(textOf(mail)).toContain(VERIFIER_KEY_FINGERPRINT);
+    expect(mailText(mail)).toContain(VERIFIER_KEY_FINGERPRINT);
   });
 });
