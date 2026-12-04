@@ -152,7 +152,7 @@ All passwords are `pass123` (local only).
 | Unit, contract and integration (NestJS) | `backend/<node-service>` | `npm test`, `npm run test:int`, `npm run arch` |
 | Event and API contracts | `contracts/**` checked from both sides | part of each service's suite |
 | End to end, all seven flows | `tests/api/e2e` | `tests/scripts/run-e2e-full.sh --fresh --keep` |
-| Golden flow on a fresh stack | `tests/e2e` | GitHub Actions `E2E` workflow |
+| Golden flow and failure paths on a fresh stack | `tests/e2e` | GitHub Actions `E2E` workflow |
 | Frontend | `frontend/tests` | `npm test`, `npm run test:e2e` (Playwright, mocked API) |
 | System test through the web client | `tests/st` | `cd tests/st && npm ci && npx playwright test` (real stack, frontend on 5173) |
 
