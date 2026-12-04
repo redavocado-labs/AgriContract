@@ -379,29 +379,42 @@ export async function flagAndContest(api, trace, t, contractId, milestoneId, iss
 }
 
 /**
- * The assigned Level 1.5 inspector (inspector1, the only one seeded) uploads
- * the report file and submits the normalized result with a fresh login.
- * Waits for the assignment first: inspection-service creates it when it
- * consumes inspection.level1_5_requested.
+ * The assigned Level 1.5 inspector uploads the report file and submits the
+ * normalized result with a fresh login. inspection-service creates the
+ * assignment when it consumes inspection.level1_5_requested and picks one
+ * of the seeded inspectors at random, so each one tries the upload until
+ * one is not refused (403 for the others).
  */
 export async function inspect(api, trace, contractId, milestoneId, result) {
   trace.step(`Level 1.5 report on milestone ${milestoneId}`);
-  const token = await freshLogin(config.users.inspector.username);
-  const file = await waitFor(
+  // A stack whose Keycloak realm predates an inspector cannot log it in; the others still can.
+  const logins = await Promise.allSettled(
+    config.inspectors.map(async (username) => ({ username, token: await freshLogin(username) })),
+  );
+  const inspectors = logins.filter((l) => l.status === 'fulfilled').map((l) => l.value);
+  logins
+    .filter((l) => l.status === 'rejected')
+    .forEach((l) => trace.step(`inspector login failed, skipped: ${l.reason.message}`));
+  if (inspectors.length === 0) throw new Error('no seeded inspector can log in');
+  const { username, token, file } = await waitFor(
     trace,
     `an inspection assignment for milestone ${milestoneId}`,
     async () => {
-      const res = await api.post(`/api/v1/inspections/${contractId}/milestones/${milestoneId}/report-files`, {
-        token,
-        body: PNG,
-        headers: { 'content-type': 'image/png' },
-        expect: [200, 201, 202, 403],
-      });
-      return res.status === 403 ? null : res.body;
+      for (const inspector of inspectors) {
+        const res = await api.post(`/api/v1/inspections/${contractId}/milestones/${milestoneId}/report-files`, {
+          token: inspector.token,
+          body: PNG,
+          headers: { 'content-type': 'image/png' },
+          expect: [200, 201, 202, 403],
+        });
+        if (res.status !== 403) return { ...inspector, file: res.body };
+      }
+      return null;
     },
-    (b) => b !== null,
+    (assigned) => assigned !== null,
     { everyMs: 2000 },
   );
+  trace.remember('inspector', username);
   trace.remember('reportFileId', file.fileId);
   await waitFor(
     trace,
