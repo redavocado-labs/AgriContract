@@ -158,7 +158,9 @@ describe('contract-activation-failed email on real MySQL and MailHog', () => {
       expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
         'quoted-printable',
       ]);
-      expect(mailText(mails[0])).toContain("Not locked: the buyer's deposit.");
+      expect(mailText(mails[0])).toContain(
+        'Chưa phong tỏa: tiền cọc của bên mua.',
+      );
       expect(mailText(mails[0])).toContain(
         '14/11/2026 00:00:00 (giờ Việt Nam)',
       );
