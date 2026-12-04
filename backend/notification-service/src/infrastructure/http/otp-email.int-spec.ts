@@ -201,6 +201,19 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
       'SETTLE_DISPUTE_OTP',
       'otp-settle-dispute/v2',
     ],
+    /* #841 (D137): the codes that end a contract. */
+    [
+      'CONFIRM_MUTUAL_TERMINATION',
+      '[AgriContract] Mã OTP xác nhận chấm dứt hợp đồng theo thoả thuận',
+      'CONFIRM_MUTUAL_TERMINATION_OTP',
+      'otp-confirm-mutual-termination/v1',
+    ],
+    [
+      'TERMINATE_FOR_BREACH',
+      '[AgriContract] Mã OTP chấm dứt hợp đồng do bên kia vi phạm',
+      'TERMINATE_FOR_BREACH_OTP',
+      'otp-terminate-for-breach/v1',
+    ],
   ] as const)(
     'delivers a %s code with its own template and type',
     async (purpose, subject, notificationType, templateVersion) => {
@@ -226,7 +239,12 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
     },
   );
 
-  it.each(['CONCEDE_DISPUTE', 'SETTLE_DISPUTE'])(
+  it.each([
+    'CONCEDE_DISPUTE',
+    'SETTLE_DISPUTE',
+    'CONFIRM_MUTUAL_TERMINATION',
+    'TERMINATE_FOR_BREACH',
+  ])(
     'answers 400 to a %s code without a contractId, and mails nothing',
     async (purpose) => {
       const { contractId, ...rest } = { ...newRequest(), purpose };

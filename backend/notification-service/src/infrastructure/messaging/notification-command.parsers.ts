@@ -33,6 +33,12 @@ import {
   PARTY_ROLES,
   PLOT_EVIDENCE_NOTE_MAX_LENGTH,
   PLOT_EVIDENCE_REASONS,
+  INVITATION_PERMISSIONS,
+  ORGANIZATION_NOTICE_TYPES,
+  ORGANIZATION_PERMISSIONS,
+  ORGANIZATION_RECIPIENT_KINDS,
+  type OrganizationAuthorityNoticeRequestedCommand,
+  type OrganizationInvitationRequestedCommand,
   RECIPIENT_ROLES,
   REMEDY_TYPES,
   TERMINATION_REQUESTERS,
@@ -426,6 +432,31 @@ class CommandReader {
       role: oneOf('role', PARTY_ROLES),
       amount,
     };
+  }
+
+  /**
+   * An optional array of enum values outside `required`, null not allowed:
+   * absent reads as the empty list.
+   */
+  optionalEnumArray<T extends string>(
+    field: string,
+    values: readonly T[],
+  ): T[] {
+    return field in this.payload ? this.enumArray(field, values) : [];
+  }
+
+  /** An optional `nullableUuid` outside `required`: absent and null both read as null. */
+  optionalNullableUuid(field: string): string | null {
+    const value = this.payload[field];
+    return value === undefined || value === null ? null : this.uuid(field);
+  }
+
+  /** An optional `{type: [integer, "null"], minimum: 0}`: absent and null read as null. */
+  optionalNullableCount(field: string): number | null {
+    const value = this.payload[field];
+    return value === undefined || value === null
+      ? null
+      : this.boundedInteger(field, 0, Number.MAX_SAFE_INTEGER);
   }
 
   /** A required property that may hold null. */
@@ -1316,6 +1347,123 @@ export function parseUserLockChangedRequested(
     action: payload.enumValue('action', LOCK_ACTIONS),
     effectiveUntil: payload.optionalNullableDateTime('effectiveUntil'),
     reasonCode: payload.text('reasonCode'),
+  };
+}
+
+export const ORGANIZATION_AUTHORITY_NOTICE_REQUESTED =
+  'notification.organization_authority_notice_requested';
+
+/** Payload properties of `organizationAuthorityNoticeRequested`. */
+export const ORGANIZATION_AUTHORITY_NOTICE_FIELDS = [
+  'organizationId',
+  'organizationName',
+  'noticeType',
+  'recipientContact',
+  'recipientKind',
+  'memberName',
+  'permissions',
+  'expiresAt',
+  'contractId',
+  'pendingSigningTasks',
+  'revokeLinkToken',
+] as const;
+
+/** The five the contract requires; the rest are optional. */
+export const ORGANIZATION_AUTHORITY_NOTICE_REQUIRED = [
+  'organizationId',
+  'organizationName',
+  'noticeType',
+  'recipientContact',
+  'recipientKind',
+] as const;
+
+/** The contract's `minLength` of `recipientContact` (an email or a phone). */
+export const RECIPIENT_CONTACT_MIN_LENGTH = 5;
+
+/**
+ * user-service's authority notice (D132): one person, one contact, no user
+ * id. The contract allows a phone number as `recipientContact` (a legal
+ * representative may have given only that), but this service has no SMS
+ * channel until #879: such a command is refused to the DLQ, where it waits
+ * to be replayed once SMS exists, rather than dropped. The contact, the
+ * names and the token are never quoted in an error.
+ */
+export function parseOrganizationAuthorityNoticeRequested(
+  body: Buffer,
+): OrganizationAuthorityNoticeRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    ORGANIZATION_AUTHORITY_NOTICE_REQUESTED,
+    'user-service',
+  );
+  payload.only(ORGANIZATION_AUTHORITY_NOTICE_FIELDS);
+
+  const contact = payload.text('recipientContact');
+  if ([...contact].length < RECIPIENT_CONTACT_MIN_LENGTH) {
+    throw payload.error(
+      `field "recipientContact" must be at least ${RECIPIENT_CONTACT_MIN_LENGTH} characters`,
+    );
+  }
+
+  const command: OrganizationAuthorityNoticeRequestedCommand = {
+    eventId: envelope.eventId,
+    organizationId: payload.uuid('organizationId'),
+    organizationName: payload.text('organizationName'),
+    noticeType: payload.enumValue('noticeType', ORGANIZATION_NOTICE_TYPES),
+    recipientKind: payload.enumValue(
+      'recipientKind',
+      ORGANIZATION_RECIPIENT_KINDS,
+    ),
+    recipientContact: contact,
+    memberName: payload.optionalNullableText('memberName'),
+    permissions: payload.optionalEnumArray(
+      'permissions',
+      ORGANIZATION_PERMISSIONS,
+    ),
+    expiresAt: payload.optionalNullableDateTime('expiresAt'),
+    contractId: payload.optionalNullableUuid('contractId'),
+    pendingSigningTasks: payload.optionalNullableCount('pendingSigningTasks'),
+    revokeLinkToken: payload.optionalNullableText('revokeLinkToken'),
+  };
+  // Last, so a payload the contract refuses is reported as such first.
+  if (!EMAIL.test(contact)) {
+    throw payload.error(
+      'field "recipientContact" is not an email address, and this service sends no SMS yet (#879)',
+    );
+  }
+  return command;
+}
+
+export const ORGANIZATION_INVITATION_REQUESTED =
+  'notification.organization_invitation_requested';
+
+/** Payload properties of `organizationInvitationRequested`, all required. */
+export const ORGANIZATION_INVITATION_FIELDS = [
+  'invitationId',
+  'organizationName',
+  'recipientEmail',
+  'permissions',
+  'expiresAt',
+] as const;
+
+/** user-service's invitation (D132): one invited address, never SIGN. */
+export function parseOrganizationInvitationRequested(
+  body: Buffer,
+): OrganizationInvitationRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    ORGANIZATION_INVITATION_REQUESTED,
+    'user-service',
+  );
+  payload.only(ORGANIZATION_INVITATION_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    invitationId: payload.uuid('invitationId'),
+    organizationName: payload.text('organizationName'),
+    recipientEmail: payload.email('recipientEmail'),
+    permissions: payload.enumArray('permissions', INVITATION_PERMISSIONS),
+    expiresAt: payload.dateTime('expiresAt'),
   };
 }
 

@@ -57,7 +57,8 @@ export type OtpEmailResult = 'SENT' | 'ALREADY_SENT';
  *
  * A call is claimed in notification_logs by (requestId, recipientEmail,
  * notification type of the purpose: CONTRACT_SIGNING_OTP,
- * ACTIVATION_CANCEL_OTP, CONCEDE_DISPUTE_OTP, SETTLE_DISPUTE_OTP or
+ * ACTIVATION_CANCEL_OTP, CONCEDE_DISPUTE_OTP, SETTLE_DISPUTE_OTP,
+ * CONFIRM_MUTUAL_TERMINATION_OTP, TERMINATE_FOR_BREACH_OTP or
  * VERIFY_EMAIL_OTP) before sending, so a repeated call never sends twice.
  * Since V2 (#115) the address is in recipient_email (and still in user_id, as
  * in every Phase 1 row and in Java), the caller's platform id is in

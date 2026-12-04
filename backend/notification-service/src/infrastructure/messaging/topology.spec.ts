@@ -51,6 +51,9 @@ const EXPECTED_QUEUES = [
   'notification-svc.notification.plot_evidence_requested',
   'notification-svc.notification.user_kyc_result_requested',
   'notification-svc.notification.user_lock_changed_requested',
+  // user-service's organisation notices and invitations (D132), same row.
+  'notification-svc.notification.organization_authority_notice_requested',
+  'notification-svc.notification.organization_invitation_requested',
   'notification-svc.notification.level1_5_assignment_waiting_requested',
   'notification-svc.notification.level1_5_inspector_assignment_requested',
   'notification-svc.notification.level2_commission_requested',
@@ -74,7 +77,12 @@ const dlxOf = (queue: string): string => {
   ) {
     return 'notification-svc.events.dlx';
   }
-  if (key.startsWith('notification.user_')) return 'notification-svc.user.dlx';
+  if (
+    key.startsWith('notification.user_') ||
+    key.startsWith('notification.organization_')
+  ) {
+    return 'notification-svc.user.dlx';
+  }
   if (
     key.startsWith('notification.level1_5_') ||
     key === 'notification.level2_commission_requested'
@@ -101,7 +109,7 @@ const dlxOf = (queue: string): string => {
 };
 
 describe('topology (must match the Java RabbitMQConfig)', () => {
-  it('names the 27 queues and 27 DLQs', () => {
+  it('names the 29 queues and 29 DLQs', () => {
     expect(queueNames()).toEqual(EXPECTED_QUEUES);
     expect(dlqNames()).toEqual(EXPECTED_QUEUES.map((q) => `${q}.dlq`));
   });
@@ -136,11 +144,11 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     ]);
   });
 
-  it('declares 54 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
+  it('declares 58 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
     const { channel, queues } = recordingChannel();
     await declareTopology(channel);
 
-    expect(queues).toHaveLength(54);
+    expect(queues).toHaveLength(58);
 
     for (const q of EXPECTED_QUEUES) {
       // toEqual on the whole options object also fails on any extra option
@@ -170,7 +178,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     const { channel, bindings } = recordingChannel();
     await declareTopology(channel);
 
-    expect(bindings).toHaveLength(54);
+    expect(bindings).toHaveLength(58);
     // contract-service's mutual termination proposal (D105), on its exchange.
     expect(bindings).toContainEqual([
       'notification-svc.notification.mutual_termination_proposed_requested',

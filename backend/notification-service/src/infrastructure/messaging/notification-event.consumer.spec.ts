@@ -27,6 +27,10 @@ import {
   kycEnvelope,
   plotEvidenceCommand,
   plotEvidenceEnvelope,
+  orgNoticeCommand,
+  orgNoticeEnvelope,
+  orgInvitationCommand,
+  orgInvitationEnvelope,
   lockCommand,
   lockEnvelope,
   terminatedCommand,
@@ -135,6 +139,8 @@ const HANDLERS = [
   'verifierKeyAnchor',
   'mutualTerminationProposed',
   'plotEvidenceRequested',
+  'organizationAuthorityNotice',
+  'organizationInvitation',
   'categoryApproved',
   'categoryRejected',
 ] as const;
@@ -644,6 +650,18 @@ describe('NotificationEventConsumer', () => {
       plotEvidenceCommand,
     ],
     [
+      'organizationAuthorityNotice',
+      'notification-svc.notification.organization_authority_notice_requested',
+      orgNoticeEnvelope,
+      orgNoticeCommand,
+    ],
+    [
+      'organizationInvitation',
+      'notification-svc.notification.organization_invitation_requested',
+      orgInvitationEnvelope,
+      orgInvitationCommand,
+    ],
+    [
       'level2CommissionRequested',
       'notification-svc.notification.level2_commission_requested',
       level2Envelope,
@@ -705,6 +723,16 @@ describe('NotificationEventConsumer', () => {
       'a plot evidence command on the KYC-result queue',
       'notification-svc.notification.user_kyc_result_requested',
       plotEvidenceEnvelope,
+    ],
+    [
+      'an invitation on the authority notice queue',
+      'notification-svc.notification.organization_authority_notice_requested',
+      orgInvitationEnvelope,
+    ],
+    [
+      'an authority notice on the invitation queue',
+      'notification-svc.notification.organization_invitation_requested',
+      orgNoticeEnvelope,
     ],
     [
       'a Level 1.5 inspector command on the Level 2 commission queue',

@@ -82,6 +82,8 @@ describe('parseOtpEmailRequest', () => {
       'CANCEL_ACTIVATION',
       'CONCEDE_DISPUTE',
       'SETTLE_DISPUTE',
+      'CONFIRM_MUTUAL_TERMINATION',
+      'TERMINATE_FOR_BREACH',
     ])('accepts %s', (purpose) => {
       expect(
         parseOtpEmailRequest({ ...withoutPurpose(), purpose }).purpose,
@@ -167,6 +169,8 @@ describe('parseOtpEmailRequest', () => {
       'CANCEL_ACTIVATION',
       'CONCEDE_DISPUTE',
       'SETTLE_DISPUTE',
+      'CONFIRM_MUTUAL_TERMINATION',
+      'TERMINATE_FOR_BREACH',
     ])('still requires both contract fields for purpose %p', (purpose) => {
       expect(problemsOf({ ...verifyEmailRequest(), purpose })).toEqual([
         'contractId is required',

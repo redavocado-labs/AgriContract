@@ -108,6 +108,47 @@ export const SETTLE_DISPUTE_OTP_LOG_BODY = logBody(
   SETTLE_DISPUTE_OTP_TEMPLATE_VERSION,
 );
 
+/*
+ * The codes that end a contract (D137, consent-audit §3), sent by
+ * contract-service: CONFIRM_MUTUAL_TERMINATION when a party accepts the
+ * other party's proposal to end it by agreement, TERMINATE_FOR_BREACH when a
+ * party ends it for the other party's breach after a decision in force.
+ * Contract purposes, so the email names the contract and its fingerprint.
+ * Written after D146, so they start at v1. Same rule as above: do not rename
+ * notificationType.
+ */
+export const CONFIRM_MUTUAL_TERMINATION_OTP_TEMPLATE_VERSION =
+  'otp-confirm-mutual-termination/v1';
+
+export const CONFIRM_MUTUAL_TERMINATION_OTP_KIND = {
+  eventType: 'notification.otp_email_requested',
+  notificationType: 'CONFIRM_MUTUAL_TERMINATION_OTP',
+  templateVersion: CONFIRM_MUTUAL_TERMINATION_OTP_TEMPLATE_VERSION,
+} as const satisfies NotificationKind;
+
+export const CONFIRM_MUTUAL_TERMINATION_OTP_SUBJECT =
+  '[AgriContract] Mã OTP xác nhận chấm dứt hợp đồng theo thoả thuận';
+
+export const CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY = logBody(
+  CONFIRM_MUTUAL_TERMINATION_OTP_TEMPLATE_VERSION,
+);
+
+export const TERMINATE_FOR_BREACH_OTP_TEMPLATE_VERSION =
+  'otp-terminate-for-breach/v1';
+
+export const TERMINATE_FOR_BREACH_OTP_KIND = {
+  eventType: 'notification.otp_email_requested',
+  notificationType: 'TERMINATE_FOR_BREACH_OTP',
+  templateVersion: TERMINATE_FOR_BREACH_OTP_TEMPLATE_VERSION,
+} as const satisfies NotificationKind;
+
+export const TERMINATE_FOR_BREACH_OTP_SUBJECT =
+  '[AgriContract] Mã OTP chấm dứt hợp đồng do bên kia vi phạm';
+
+export const TERMINATE_FOR_BREACH_OTP_LOG_BODY = logBody(
+  TERMINATE_FOR_BREACH_OTP_TEMPLATE_VERSION,
+);
+
 function logBody(templateVersion: string): string {
   return `[${templateVersion}: body not stored, it contains the OTP]`;
 }
@@ -189,6 +230,44 @@ export const OTP_EMAIL_TEMPLATES: Record<OtpPurpose, OtpEmailTemplate> = {
       DO_NOT_SHARE,
       'hỏi mã này. Nếu bạn không đề xuất hay chấp nhận thoả thuận nào, hãy',
       'bỏ qua email: không có gì thay đổi nếu không có mã.',
+    ],
+  },
+  CONFIRM_MUTUAL_TERMINATION: {
+    kind: CONFIRM_MUTUAL_TERMINATION_OTP_KIND,
+    subject: CONFIRM_MUTUAL_TERMINATION_OTP_SUBJECT,
+    logBody: CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY,
+    intro: [
+      'Dùng mã dùng một lần này để xác nhận bạn đồng ý chấm dứt hợp đồng',
+      'theo đề nghị của bên kia trên AgriContract.',
+    ],
+    outro: [
+      'Khi bạn nhập mã, hợp đồng chấm dứt theo thoả thuận: các đợt chưa tất',
+      'toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã phong tỏa',
+      'chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Việc',
+      'này không làm lại được. Trước khi nhập mã, không có gì thay đổi.',
+      '',
+      DO_NOT_SHARE,
+      'hỏi mã này. Nếu bạn không đồng ý chấm dứt hợp đồng này, hãy bỏ qua',
+      'email: không có gì thay đổi nếu không có mã.',
+    ],
+  },
+  TERMINATE_FOR_BREACH: {
+    kind: TERMINATE_FOR_BREACH_OTP_KIND,
+    subject: TERMINATE_FOR_BREACH_OTP_SUBJECT,
+    logBody: TERMINATE_FOR_BREACH_OTP_LOG_BODY,
+    intro: [
+      'Dùng mã dùng một lần này để xác nhận yêu cầu chấm dứt hợp đồng do',
+      'bên kia vi phạm, theo quyết định đã có hiệu lực trên AgriContract.',
+    ],
+    outro: [
+      'Khi bạn nhập mã, hợp đồng chấm dứt: bên vi phạm mất toàn bộ tiền cọc',
+      'và chịu phạt theo hợp đồng, tiền cọc của bạn được hoàn, tiền các đợt',
+      'đã phong tỏa chưa cân hoàn bên mua. Việc này không làm lại được.',
+      'Trước khi nhập mã, không có gì thay đổi.',
+      '',
+      DO_NOT_SHARE,
+      'hỏi mã này. Nếu bạn không yêu cầu chấm dứt hợp đồng này, hãy bỏ qua',
+      'email: không có gì thay đổi nếu không có mã.',
     ],
   },
   VERIFY_EMAIL: {
