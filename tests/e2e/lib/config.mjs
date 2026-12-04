@@ -20,6 +20,8 @@ export const config = {
   users: {
     buyer: { username: 'buyer1', email: 'buyer1@test.com' },
     seller: { username: 'seller1', email: 'seller1@test.com' },
+    /** The seller a scenario puts at fault: the reputation lock that follows (D105) must not stop seller1's scenarios. */
+    seller2: { username: 'seller2', email: 'seller2@test.com' },
     inspector: { username: 'inspector1' },
     arbitrator: { username: 'arbitrator1' },
     operator: { username: 'operator1' },
