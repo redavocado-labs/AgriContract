@@ -26,7 +26,6 @@ import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { DropdownMenu, type DropdownMenuItem } from "@/shared/ui/dropdown-menu"
-import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Skeleton } from "@/shared/ui/skeleton"
@@ -63,7 +62,10 @@ export function RfqDetailPage() {
       <AppPageShell crumbs={[{ label: "Yêu cầu báo giá", to: "/workspace/rfq" }]}>
         <ErrorState
           error={rfqQuery.error}
-          title="Chưa tải được yêu cầu báo giá"
+          entityName="yêu cầu báo giá"
+          backHref="/workspace/rfq"
+          backLabel="Về danh sách yêu cầu"
+          forbiddenDescription="Yêu cầu báo giá chỉ hiển thị cho tổ chức đã tạo."
           onRetry={() => void rfqQuery.refetch()}
         />
       </AppPageShell>
@@ -73,11 +75,11 @@ export function RfqDetailPage() {
   if (!rfq || !actions) {
     return (
       <AppPageShell crumbs={[{ label: "Yêu cầu báo giá", to: "/workspace/rfq" }]}>
-        <EmptyState
-          title="Không tìm thấy yêu cầu báo giá"
-          description="Kiểm tra lại đường dẫn hoặc quay về danh sách yêu cầu của bạn."
-          actionLabel="Về danh sách"
-          onAction={() => navigate("/workspace/rfq")}
+        <ErrorState
+          kind="not_found"
+          entityName="yêu cầu báo giá"
+          backHref="/workspace/rfq"
+          backLabel="Về danh sách yêu cầu"
         />
       </AppPageShell>
     )

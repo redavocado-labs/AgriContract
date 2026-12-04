@@ -109,7 +109,7 @@ describe("BF-04 dispute exits", () => {
       .mockResolvedValueOnce({ status: 204 })
     show(<DisputeExitPanel detail={detail} hash={hash} role="SELLER" />)
     await user.click(screen.getByRole("button", { name: "Nhận lỗi" }))
-    expect(screen.getByText(/37\.050\.000 đồng/)).toBeDefined()
+    expect(screen.getByText(/37\.050\.000,00 đồng/)).toBeDefined()
     await user.click(screen.getByText(/Tôi (chấp nhận|đồng ý)/))
     await user.click(screen.getByRole("button", { name: "Gửi mã OTP" }))
     expect(stub.fresh).toHaveBeenCalledWith(
@@ -150,7 +150,7 @@ describe("BF-04 dispute exits", () => {
     seller.unmount()
 
     show(<DisputeExitPanel detail={detail} hash={hash} role="BUYER" />)
-    expect(screen.getByText("25.000.000 ₫")).toBeDefined()
+    expect(screen.getByText("25.000.000,00 ₫")).toBeDefined()
     await user.click(screen.getByRole("button", { name: "Chấp nhận đề xuất" }))
     await user.click(screen.getByText(/Tôi (chấp nhận|đồng ý)/))
     await user.click(screen.getByRole("button", { name: "Gửi mã OTP" }))

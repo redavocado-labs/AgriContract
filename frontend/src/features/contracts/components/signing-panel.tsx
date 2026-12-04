@@ -14,7 +14,7 @@ import { parseApiError } from "@/shared/api/errors"
 import { useRecoverableWrite } from "@/shared/api/operation-recovery"
 import { getSigningConsent } from "../api/capabilities"
 import { getContract } from "../api/contracts"
-import { validConsent } from "../api/signing"
+import { signingResetNotice, validConsent } from "../api/signing"
 import { SigningSession } from "../hooks/signing-session"
 import {
   contractError,
@@ -23,7 +23,15 @@ import {
 } from "../types/presentation"
 import type { Contract } from "../types/contract"
 
-export function SigningPanel({ contract }: { contract: Contract }) {
+export function SigningPanel({
+  contract,
+  onTermsChanged,
+  onAcceptConsent,
+}: {
+  contract: Contract
+  onTermsChanged?: (message: string) => void
+  onAcceptConsent?: () => void
+}) {
   const { userId, roles } = useAuthStore()
   const role = participantRole(contract, userId ?? "", roles)
   const { canCreateOrSign, profile } = useOrganizationPermissions()
@@ -44,7 +52,7 @@ export function SigningPanel({ contract }: { contract: Contract }) {
   const [expired, setExpired] = useState(false)
   const [now, setNow] = useState(Date.now)
   const lock = useRef(false)
-  const [resumed] = useState(
+  const [resumed, setResumed] = useState(
     () =>
       fresh.pendingIntent?.action === "sign" &&
       fresh.pendingIntent.contractId === contract.id
@@ -103,25 +111,18 @@ export function SigningPanel({ contract }: { contract: Contract }) {
         setOtp("")
         setExpired(false)
         await session.initiate(consent, kind === "resend")
+        setResumed(false)
         setNow(Date.now())
       }
     } catch (failure) {
       setError(contractError(failure))
       if (await fresh.handleStepUpError(failure, intent)) return
-      const { code } = parseApiError(failure)
-      if (
-        [
-          "PRESENTED_CONTENT_HASH_MISMATCH",
-          "OTP_TERMS_CHANGED",
-          "CONSENT_STATEMENT_OUTDATED",
-          "CONTRACT_ALREADY_SIGNED_BY_ACTOR",
-        ].includes(code)
-      ) {
+      const notice = signingResetNotice(parseApiError(failure).code)
+      if (notice) {
+        onTermsChanged?.(notice)
         setAccepted(false)
         setOtp("")
-        await cache.invalidateQueries({
-          queryKey: ["contract", userId, contract.id],
-        })
+        await cache.invalidateQueries({ queryKey: ["contract", userId, contract.id] })
       }
     } finally {
       lock.current = false
@@ -138,7 +139,7 @@ export function SigningPanel({ contract }: { contract: Contract }) {
         steps={["Đọc & đồng ý", "Nhận mã", "Xác nhận"]}
         currentStep={session?.complete ? 3 : session?.challenge ? 2 : 1}
       />
-      {resumed && (
+      {resumed && !session?.challenge && !session?.complete && (
         <Banner variant="info">
           Đã quay lại bước ký sau xác thực. Hãy đọc lại điều khoản và xác nhận;
           hệ thống không tự gửi lại thao tác hoặc lưu mã OTP.
@@ -161,7 +162,10 @@ export function SigningPanel({ contract }: { contract: Contract }) {
             label={consent.text}
             checked={accepted}
             disabled={!allowed || busy}
-            onCheckedChange={setAccepted}
+            onCheckedChange={(next) => {
+              setAccepted(next)
+              if (next) onAcceptConsent?.()
+            }}
           />
           <p className="text-xs text-text-secondary">
             Phiên bản cam kết: {consent.version}
@@ -278,7 +282,7 @@ export function SigningPanel({ contract }: { contract: Contract }) {
           ) : null}
         </div>
       )}
-      {session && !session.challenge && session.resendAfter > now && (
+      {session && !session.challenge && !session.complete && session.resendAfter > now && (
         <Deadline
           format="inline"
           key={`retry-${session.resendAfter}`}

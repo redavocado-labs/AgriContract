@@ -17,7 +17,6 @@ import { PROVINCE_LABELS } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { TwoColumn } from "@/shared/layout"
 import { Button } from "@/shared/ui/button"
-import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { NextStep } from "@/shared/ui/next-step"
@@ -49,7 +48,9 @@ export function SellerPlotDetailPage() {
       <AppPageShell crumbs={[{ label: "Lô đất", to: "/seller/plots" }]}>
         <ErrorState
           error={query.error}
-          title="Chưa tải được thông tin lô đất"
+          entityName="lô đất"
+          backHref="/seller/plots"
+          backLabel="Về danh sách lô đất"
           onRetry={() => void query.refetch()}
         />
       </AppPageShell>
@@ -59,9 +60,11 @@ export function SellerPlotDetailPage() {
   if (!plot) {
     return (
       <AppPageShell crumbs={[{ label: "Lô đất", to: "/seller/plots" }]}>
-        <EmptyState
-          title="Không tìm thấy lô đất"
-          description="Kiểm tra lại đường dẫn hoặc quay về danh sách lô đất của bạn."
+        <ErrorState
+          kind="not_found"
+          entityName="lô đất"
+          backHref="/seller/plots"
+          backLabel="Về danh sách lô đất"
         />
       </AppPageShell>
     )

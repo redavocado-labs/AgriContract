@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom"
 
 import { useOpenRfqConversation } from "@/features/conversations"
 import { parseApiError } from "@/shared/api/errors"
+import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { StatusBadge } from "@/shared/ui/status-badge"
@@ -47,9 +48,9 @@ export function RfqMatchList({ rfqId, matches }: RfqMatchListProps) {
     <div className="space-y-4">
       {matches.map((match) => {
         const eudr = eudrStatusMeta(match.listing.eudrStatus)
-        const priceLabel = `${Math.round(
-          Number(match.listing.askingUnitPrice)
-        ).toLocaleString("vi-VN")} ₫/kg`
+        const priceLabel = `${formatDecimalVnd(
+          String(match.listing.askingUnitPrice)
+        )} ₫/kg`
         const provinces = match.listing.plotProvinceCodes
           .map(provinceLabel)
           .join(", ")

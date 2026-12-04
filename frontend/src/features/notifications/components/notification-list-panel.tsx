@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { cn } from "@/shared/lib/utils"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { Banner } from "@/shared/ui/banner"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
@@ -12,6 +13,10 @@ import { SegmentedControl } from "@/shared/ui/segmented-control"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
+import {
+  isNotificationInboxEnabled,
+  notificationCapabilities,
+} from "../api/capabilities"
 import {
   useMarkNotificationsRead,
   useMyNotifications,
@@ -31,12 +36,30 @@ export function NotificationListPanel() {
   const [filter, setFilter] = useState<FilterMode>("all")
   const [page, setPage] = useState(0)
 
+  const inboxEnabled = isNotificationInboxEnabled()
   const query = useMyNotifications({
     unread: filter === "unread" ? true : undefined,
     page,
     size: 20,
   })
   const markRead = useMarkNotificationsRead()
+
+  if (!inboxEnabled) {
+    return (
+      <section
+        aria-labelledby="notifications-list-heading"
+        className="space-y-4 rounded-lg border border-border bg-surface p-5 sm:p-6"
+      >
+        <h2
+          id="notifications-list-heading"
+          className="text-h3 font-bold text-text-primary"
+        >
+          Hộp thông báo
+        </h2>
+        <Banner variant="info">{notificationCapabilities.inbox.reason}</Banner>
+      </section>
+    )
+  }
 
   const unreadCount = query.data?.unreadCount ?? 0
   const items = query.data?.content ?? []

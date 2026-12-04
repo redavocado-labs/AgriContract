@@ -56,8 +56,10 @@ export function ListingDetailPage() {
       {!missing && query.isError ? (
         <ErrorState
           error={query.error}
+          entityName="nguồn hàng"
           title="Chưa tải được nguồn hàng"
-          description="Vui lòng thử lại để cập nhật thông tin nguồn hàng."
+          backHref="/listings"
+          backLabel="Về sàn nguồn hàng"
           onRetry={() => void query.refetch()}
         />
       ) : null}

@@ -1,4 +1,8 @@
 export {
+  consentCapabilities,
+  isConsentLedgerEnabled,
+} from "./api/capabilities"
+export {
   getConsentStatement,
   listActiveActionConsentStatements,
   listMyConsentHistory,

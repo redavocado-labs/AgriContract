@@ -1,15 +1,17 @@
 import type { ReactNode } from "react"
-import { Navigate, Outlet } from "react-router-dom"
+import { Navigate, Outlet, useLocation } from "react-router-dom"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { AppLogoutButton, AppShell, buildAppNavItems } from "@/shared/layout"
+import { Banner } from "@/shared/ui/banner"
 import { useOrganizationProfile } from "../hooks/use-organization-profile"
 import { useOrganizationPermissions } from "../hooks/use-organization-permissions"
 import { ProfileError, ProfileLoading } from "./profile-state"
-import { Banner } from "@/shared/ui/banner"
 
 // Mounted inside Phase B RequireAuth. Only trading parties (BUYER / SELLER)
 // require an organization profile; internal staff roles pass straight through.
 export function RequireOrganizationProfile() {
   const { roles } = useAuthStore()
+  const { pathname } = useLocation()
   const isParty = roles.includes("BUYER") || roles.includes("SELLER")
   const profile = useOrganizationProfile()
 
@@ -22,12 +24,15 @@ export function RequireOrganizationProfile() {
     )
   if (profile.isError && !profile.data)
     return (
-      <main className="mx-auto min-h-screen w-full max-w-(--container-app) bg-page-bg px-4 py-8 lg:px-8">
+      <AppShell
+        items={buildAppNavItems(roles, pathname)}
+        accountSlot={<AppLogoutButton />}
+      >
         <ProfileError
           error={profile.error}
           retry={() => void profile.refetch()}
         />
-      </main>
+      </AppShell>
     )
   if (profile.data === null) return <Navigate to="/onboarding" replace />
   return <Outlet />

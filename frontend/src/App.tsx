@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react"
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom"
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { RenderErrorBoundary } from "@/shared/ui/render-error-boundary"
 
 import { AuthPage } from "@/routes/auth-page"
 import { HomePage } from "@/routes/home-page"
+import { NotFoundPage } from "@/routes/not-found-page"
 import { ToastProvider } from "@/shared/ui/toast"
 import {
   RequireAuth,
@@ -144,16 +145,6 @@ const MobileComponentShowcase = import.meta.env.DEV
   ? lazy(() => import("@/routes/mobile-component-showcase").then((module) => ({ default: module.MobileComponentShowcase })))
   : undefined
 
-function NotFound() {
-  return (
-    <main className="mx-auto max-w-xl space-y-4 px-6 py-16 text-text-primary">
-      <title>Không tìm thấy trang — AgriContract</title>
-      <h1 className="text-2xl font-semibold">Không tìm thấy trang</h1>
-      <Link className="text-primary underline" to="/">Về trang chủ</Link>
-    </main>
-  )
-}
-
 function RouteContent() {
   const location = useLocation()
   return (
@@ -262,7 +253,7 @@ function RouteContent() {
               <Route path="/components/mobile" element={<MobileComponentShowcase />} />
             </>
           )}
-          <Route path="*" element={<NotFound />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </RenderErrorBoundary>

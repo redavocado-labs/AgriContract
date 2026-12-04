@@ -1,9 +1,32 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Outlet } from "react-router-dom"
+import { Outlet, useLocation } from "react-router-dom"
 import { useAuthStore, type AppRole } from "@/shared/auth/auth-store"
 import { login } from "@/shared/auth/keycloak"
+import { roleHomeHref } from "@/shared/auth/role-home"
+import { AppLogoutButton, AppShell, buildAppNavItems } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
+import { ErrorState } from "@/shared/ui/error-state"
+
+const ROLE_AUDIENCE_LABEL: Record<AppRole, string> = {
+  BUYER: "Bên mua",
+  SELLER: "Bên bán",
+  INSPECTOR: "Giám định",
+  OPERATOR: "Ban vận hành",
+  ARBITRATOR: "Trọng tài",
+  ADMIN: "Quản trị",
+}
+
+function roleAudienceDescription(roles: readonly AppRole[]): string {
+  const labels = roles.map((role) => ROLE_AUDIENCE_LABEL[role])
+  if (labels.length === 0) {
+    return "Tài khoản hiện tại không thuộc phạm vi truy cập trang này."
+  }
+  if (labels.length === 1) {
+    return `Trang này dành cho ${labels[0]}.`
+  }
+  return `Trang này dành cho ${labels.slice(0, -1).join(", ")} hoặc ${labels[labels.length - 1]}.`
+}
 
 export function RequireAuth({ children }: { children?: ReactNode }) {
   const { authenticated, status, error } = useAuthStore()
@@ -41,17 +64,24 @@ export function RequireRole({
   children?: ReactNode
 }) {
   const granted = useAuthStore((state) => state.roles)
+  const { pathname } = useLocation()
   return (
     <RequireAuth>
       {granted.some((role) => roles.includes(role)) ? (
         children ?? <Outlet />
       ) : (
-        <div className="p-6">
-          <Banner variant="warning">
-            Tài khoản chưa có vai trò phù hợp để truy cập trang này.
-          </Banner>
-          <a href="/account">Về tài khoản đăng nhập</a>
-        </div>
+        <AppShell
+          items={buildAppNavItems(granted, pathname)}
+          accountSlot={<AppLogoutButton />}
+        >
+          <ErrorState
+            kind="forbidden"
+            forbiddenTitle="Bạn không xem được trang này"
+            forbiddenDescription={roleAudienceDescription(roles)}
+            backHref={roleHomeHref(granted)}
+            backLabel="Về trang của bạn"
+          />
+        </AppShell>
       )}
     </RequireAuth>
   )

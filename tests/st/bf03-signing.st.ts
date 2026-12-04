@@ -98,7 +98,7 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
     await seller.getByRole("button", { name: "Xem lại thay đổi" }).click()
     await seller.getByRole("button", { name: "Lưu điều khoản" }).click()
     await expect(seller.getByText("Đã lưu điều khoản mới")).toBeVisible()
-    await expect(seller.getByText("95.000 ₫").first()).toBeVisible()
+    await expect(seller.getByText("95.000,00 ₫").first()).toBeVisible()
     await expect.poll(fingerprint, { timeout: 20_000 }).not.toBe(before)
   })
 

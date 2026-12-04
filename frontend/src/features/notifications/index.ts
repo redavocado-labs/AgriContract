@@ -1,4 +1,8 @@
 export {
+  isNotificationInboxEnabled,
+  notificationCapabilities,
+} from "./api/capabilities"
+export {
   getMyNotificationPreferences,
   listMyNotifications,
   markMyNotificationsRead,

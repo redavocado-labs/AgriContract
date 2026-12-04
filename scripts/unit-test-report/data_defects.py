@@ -222,5 +222,7 @@ DEFECTS = [
          severity="Low", found=("28/11/2026", "1a12c1c0", CUONG,
                                 "scripts/unit-test-report/results/st-ui/results-chromium.json"),
          cause="formatDecimalVnd (frontend/src/shared/lib/decimal-display.ts) drops the fraction when it is zero",
-         fix=("#717", None, "N/A"), status="Open", retest=None),
+         fix=("#717, PR #918", "d00fdc8c", CUONG), status="Closed",
+         retest=("04/12/2026", "d00fdc8c", "Passed",
+                 "https://github.com/redavocado-labs/AgriContract/actions/runs/47214147424")),
 ]

@@ -10,11 +10,10 @@ import {
   ReputationDetails,
   ReputationSignIn,
 } from "@/features/reputation/components/reputation-summary-view"
-import { parseApiError } from "@/shared/api/errors"
 import { ROLE_LABELS, useAuthStore } from "@/shared/auth/auth-store"
 import { PublicShell } from "@/shared/layout"
 import { Avatar } from "@/shared/ui/avatar"
-import { EmptyState } from "@/shared/ui/empty-state"
+import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
@@ -41,9 +40,6 @@ export function PublicReputationPage() {
     enabled,
     retry: false,
   })
-
-  const status = query.isError ? parseApiError(query.error).status : undefined
-  const unauthorized = status === 401 || status === 403
 
   return (
     <PublicShell header={<PublicHeader />}>
@@ -87,22 +83,13 @@ export function PublicReputationPage() {
       ) : null}
 
       {enabled && query.isError ? (
-        <EmptyState
-          role="alert"
-          variant="error"
-          title={
-            unauthorized
-              ? "Không có quyền xem hồ sơ uy tín"
-              : "Chưa tải được hồ sơ uy tín"
-          }
-          description={
-            unauthorized
-              ? "Vui lòng kiểm tra phiên đăng nhập."
-              : "Vui lòng thử lại để tải hồ sơ."
-          }
-          {...(!unauthorized
-            ? { actionLabel: "Thử lại", onAction: () => void query.refetch() }
-            : {})}
+        <ErrorState
+          error={query.error}
+          entityName="hồ sơ uy tín"
+          backHref="/listings"
+          backLabel="Về sàn nguồn hàng"
+          forbiddenDescription="Vui lòng kiểm tra phiên đăng nhập."
+          onRetry={() => void query.refetch()}
         />
       ) : null}
 

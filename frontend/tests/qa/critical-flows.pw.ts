@@ -408,7 +408,7 @@ test("FE-003 a failed reconciliation read leaves an uncertain withdrawal unresol
     page.waitForResponse((response) => isGet(contractPath)(response) && response.status() === 503),
     confirm.click(),
   ])
-  await page.getByText(/chưa thể tải hợp đồng|chưa thể đối chiếu thao tác/i).first().waitFor()
+  await page.getByText(/hệ thống đang bận|chưa thể tải hợp đồng|chưa thể đối chiếu thao tác/i).first().waitFor()
   assert(failedReads > 0)
   assert.equal(writes, 1)
   assert.equal(await page.getByText("Đã rút đề nghị hợp đồng", { exact: true }).count(), 0)
