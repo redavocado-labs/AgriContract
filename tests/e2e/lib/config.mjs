@@ -26,6 +26,11 @@ export const config = {
     arbitrator: { username: 'arbitrator1' },
     operator: { username: 'operator1' },
   },
+  /**
+   * The seeded Level 1.5 inspectors: inspection-service assigns a milestone to
+   * one of the eligible inspectors at random (ManageLevel15Assignments).
+   */
+  inspectors: ['inspector1', 'inspector2'],
   /** How long one asynchronous step (outbox, broker, consumer) may take. */
   /** How long to watch for an effect that must NOT happen (a replay moving money or queuing events). */
   replayQuietMs: Number(env('E2E_REPLAY_QUIET_MS', '8000')),
