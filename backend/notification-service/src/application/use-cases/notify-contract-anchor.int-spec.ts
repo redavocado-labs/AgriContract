@@ -239,9 +239,7 @@ describe('contract anchor email on real MySQL and MailHog', () => {
       expect(mails).toHaveLength(1);
       const lines = decodedBody(mails[0]).split('\n');
       const canonical =
-        lines[
-          lines.indexOf('Canonical form (this is what the hash covers):') + 1
-        ];
+        lines[lines.indexOf('Dạng chuẩn hoá (phần mã vân tay bao gồm):') + 1];
       expect(sha256(canonical)).toBe(hash);
     },
   );
