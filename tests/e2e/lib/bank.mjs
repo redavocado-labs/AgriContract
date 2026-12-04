@@ -1,5 +1,5 @@
 import { container } from './docker.mjs';
-import { UUID, query } from './db.mjs';
+import { UUID, execute, query } from './db.mjs';
 
 /*
  * The bank ledger of one contract, read straight from the compose bank-db:
@@ -41,3 +41,50 @@ const formatCents = (c) => {
   const abs = c < 0n ? -c : c;
   return `${sign}${abs / 100n}.${String(abs % 100n).padStart(2, '0')}`;
 };
+
+const bankDb = () => process.env.E2E_BANK_DB_CONTAINER ?? container('bank-db');
+
+/**
+ * The D122 demo switch (bank design §3.6) for one user: while it is on,
+ * every bank.lock_requested of theirs fails with INSUFFICIENT_BALANCE. It
+ * is the row PUT /internal/v1/bank/demo/insufficient-funds/{userId} writes,
+ * written here because bank-service publishes no host port and so that it
+ * can be set while bank-service is paused. Needs
+ * BANK_DEMO_CONTROLS_ENABLED=true (tests/e2e/compose.e2e.yml): otherwise
+ * bank-service never reads it.
+ */
+export function setInsufficientFunds(userId, insufficient) {
+  if (!UUID.test(userId)) throw new Error(`not a user id: ${userId}`);
+  execute(
+    bankDb(),
+    'bank_db',
+    `INSERT INTO demo_insufficient_funds (user_id, insufficient, updated_at)
+       VALUES ('${userId.toLowerCase()}', ${insufficient ? 'TRUE' : 'FALSE'}, UTC_TIMESTAMP(6))
+       ON DUPLICATE KEY UPDATE insufficient = VALUES(insufficient), updated_at = VALUES(updated_at)`,
+  );
+}
+
+/** Whether the External Verifier emergency lock (bank design §3.5) is ACTIVE now. */
+export function systemLocked() {
+  return query(bankDb(), 'bank_db', "SELECT COUNT(*) FROM system_lock WHERE status = 'ACTIVE'")[0][0] !== '0';
+}
+
+/** Remaining lock of a contract that holds no money any more. */
+export const ZERO_LOCK = { BUYER_DEPOSIT: '0.00', SELLER_DEPOSIT: '0.00', MILESTONE_PAYMENT: '0.00' };
+
+/**
+ * A clean bank for a scenario: nobody short of money, and the emergency lock
+ * released. An ACTIVE lock is not cleared here (only the External Verifier
+ * may release it): the scenario fails at once and says so, instead of every
+ * bank command of the run failing with SYSTEM_LOCKED.
+ */
+export function cleanBank(trace) {
+  execute(bankDb(), 'bank_db', 'DELETE FROM demo_insufficient_funds');
+  if (systemLocked()) {
+    throw new Error('The bank emergency lock is ACTIVE: an earlier run did not release it. Run the kill-switch scenario.');
+  }
+  trace.step('bank clean: no demo insufficient funds, emergency lock released');
+}
+
+/** The ledger rows of one entry type. */
+export const entriesOf = (ledger, entryType) => ledger.filter((e) => e.entryType === entryType);

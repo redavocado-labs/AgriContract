@@ -20,10 +20,17 @@ export const config = {
   users: {
     buyer: { username: 'buyer1', email: 'buyer1@test.com' },
     seller: { username: 'seller1', email: 'seller1@test.com' },
+    /** The seller a scenario puts at fault: the reputation lock that follows (D105) must not stop seller1's scenarios. */
+    seller2: { username: 'seller2', email: 'seller2@test.com' },
     inspector: { username: 'inspector1' },
     arbitrator: { username: 'arbitrator1' },
     operator: { username: 'operator1' },
   },
+  /**
+   * The seeded Level 1.5 inspectors: inspection-service assigns a milestone to
+   * one of the eligible inspectors at random (ManageLevel15Assignments).
+   */
+  inspectors: ['inspector1', 'inspector2'],
   /** How long one asynchronous step (outbox, broker, consumer) may take. */
   /** How long to watch for an effect that must NOT happen (a replay moving money or queuing events). */
   replayQuietMs: Number(env('E2E_REPLAY_QUIET_MS', '8000')),
