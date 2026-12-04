@@ -54,3 +54,18 @@ export async function restart(trace, containers) {
   docker(['restart', ...containers]);
   await waitServing(trace, containers);
 }
+
+/**
+ * Freezes the container's processes (docker pause): messages for it wait
+ * in RabbitMQ and are handled after unpause, in order. Used to set a
+ * fixture between two steps the stack would otherwise run back to back.
+ */
+export function pause(trace, name) {
+  trace.step(`pause ${name}`);
+  docker(['pause', name]);
+}
+
+export function unpause(trace, name) {
+  trace.step(`unpause ${name}`);
+  docker(['unpause', name]);
+}

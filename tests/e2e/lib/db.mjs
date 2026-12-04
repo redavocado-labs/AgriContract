@@ -45,3 +45,14 @@ export function contractOutboxCount(contractId) {
   );
   return Number(count);
 }
+
+/**
+ * A write on a compose MySQL container: only for a test fixture the stack
+ * offers no host-reachable API for (the bank demo switch). Every
+ * interpolated value must be checked first.
+ */
+export function execute(container, database, sql) {
+  execFileSync('docker', ['exec', container, 'mysql', '-uroot', `-p${DB_PASSWORD}`, database, '-e', sql], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+}

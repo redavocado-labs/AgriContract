@@ -10,7 +10,7 @@ import {
   sellerWeighHash,
 } from './consent.mjs';
 import { freshLogin, passwordToken } from './keycloak.mjs';
-import { SIGNING_SUBJECT, otpCode } from './mailhog.mjs';
+import { CANCEL_ACTIVATION_SUBJECT, CONCEDE_DISPUTE_SUBJECT, SIGNING_SUBJECT, otpCode } from './mailhog.mjs';
 import { waitFor } from './poll.mjs';
 
 /*
@@ -25,10 +25,28 @@ export const PNG = Buffer.from(
   'base64',
 );
 
-/** Password-grant tokens of the seeded users. */
+/** Who acts as BUYER and SELLER: seller1 unless a scenario runs inside withSeller. */
+const cast = { BUYER: config.users.buyer, SELLER: config.users.seller };
+
+/**
+ * Runs `body` with `user` as the seller: tokens(), the listing, signing
+ * and every consent step act as that user.
+ */
+export async function withSeller(user, body) {
+  const previous = cast.SELLER;
+  cast.SELLER = user;
+  try {
+    return await body();
+  } finally {
+    cast.SELLER = previous;
+  }
+}
+
+/** Password-grant tokens of the seeded users; `seller` is the cast seller. */
 export async function tokens() {
+  const users = { ...config.users, seller: cast.SELLER };
   const entries = await Promise.all(
-    Object.entries(config.users).map(async ([role, u]) => [role, await passwordToken(u.username)]),
+    Object.entries(users).map(async ([role, u]) => [role, await passwordToken(u.username)]),
   );
   return Object.fromEntries(entries);
 }
@@ -76,7 +94,8 @@ export async function coffeeListing(api, trace, t, { offeredQuantity = 5000 } = 
   const plot = await api.post('/api/v1/plots', {
     token: t.seller,
     body: {
-      householdLabel: 'Ho e2e',
+      // One plot per household label and seller (PLOT_LABEL_EXISTS): each listing registers its own.
+      householdLabel: `Ho e2e ${randomUUID().slice(0, 8)}`,
       latitude: 12.666789,
       longitude: 108.050123,
       areaHectares: 1.5,
@@ -222,33 +241,42 @@ export async function offer(api, trace, t, listing, quantities) {
  * hash, the emailed code read back from MailHog, then verify.
  */
 export async function sign(api, trace, contract, role) {
-  trace.step(`sign as ${role}`);
-  const user = role === 'BUYER' ? config.users.buyer : config.users.seller;
+  trace.step(`sign ${contract.contractId} as ${role}`);
+  await withEmailedCode(api, trace, role, `/api/v1/contracts/${contract.contractId}/sign`, SIGNING_SUBJECT, {
+    signerRole: role,
+    consentStatementVersion: STATEMENT_VERSIONS.SIGN_CONTRACT,
+    presentedContentHash: contract.signedContentHash,
+  });
+}
+
+const partyUser = (role) => cast[role];
+
+/**
+ * The high consent tier (signature design §6, D42, D57): a fresh login, the
+ * checkbox statement on `<base>/initiate`, the emailed code read back from
+ * MailHog, then `<base>/verify`.
+ */
+async function withEmailedCode(api, trace, role, base, subject, initiateBody) {
+  const user = partyUser(role);
   const token = await freshLogin(user.username);
   const since = new Date(Date.now() - 1000);
-  const initiated = await api.post(`/api/v1/contracts/${contract.contractId}/sign/initiate`, {
-    token,
-    body: {
-      signerRole: role,
-      consentStatementVersion: STATEMENT_VERSIONS.SIGN_CONTRACT,
-      presentedContentHash: contract.signedContentHash,
-    },
-  });
-  const code = await otpCode(trace, user.email, SIGNING_SUBJECT, since);
-  await api.post(`/api/v1/contracts/${contract.contractId}/sign/verify`, {
+  const initiated = await api.post(`${base}/initiate`, { token, body: initiateBody });
+  const code = await otpCode(trace, user.email, subject, since);
+  await api.post(`${base}/verify`, {
     token,
     body: { otpId: initiated.body.otpId, otpCode: code },
     expect: [204],
   });
 }
 
-/** Waits for the contract to reach `status` (and optionally more). */
-export const contractReaches = (api, trace, t, contractId, status, extra = () => true) =>
+/** Waits for the contract to reach `status` (and optionally more); `timeoutMs` for a step slower than one hop. */
+export const contractReaches = (api, trace, t, contractId, status, extra = () => true, { timeoutMs } = {}) =>
   waitFor(
     trace,
     `contract ${contractId} ${status}`,
     () => getContract(api, t, contractId),
     (c) => c.status === status && extra(c),
+    { timeoutMs, everyMs: 2000 },
   );
 
 export const getMilestone = async (api, t, contractId, milestoneId) =>
@@ -306,9 +334,9 @@ export async function deliver(api, trace, t, contractId, milestoneId, sellerKg, 
   );
 }
 
-/** The buyer flags an issue and the seller contests it: the milestone is CONTESTED with a BreachCase. */
-export async function flagAndContest(api, trace, t, contractId, milestoneId, issueType) {
-  trace.step(`flag ${issueType} on milestone ${milestoneId}, seller contests`);
+/** The buyer flags an issue: the milestone is AWAITING_SELLER_RESPONSE. */
+export async function flag(api, trace, t, contractId, milestoneId, issueType) {
+  trace.step(`flag ${issueType} on milestone ${milestoneId}`);
   const m = await getMilestone(api, t, contractId, milestoneId);
   const seller = m.sellerDeclaration.sellerDeclaredWeight;
   const buyer = m.buyerReceipt.buyerReceivedWeight;
@@ -323,6 +351,18 @@ export async function flagAndContest(api, trace, t, contractId, milestoneId, iss
     },
     expect: [204],
   });
+  return milestoneReaches(api, trace, t, contractId, milestoneId, 'AWAITING_SELLER_RESPONSE', (d) =>
+    d.milestone?.status === 'AWAITING_SELLER_RESPONSE',
+  );
+}
+
+/** The buyer flags an issue and the seller contests it: the milestone is CONTESTED with a BreachCase. */
+export async function flagAndContest(api, trace, t, contractId, milestoneId, issueType) {
+  await flag(api, trace, t, contractId, milestoneId, issueType);
+  trace.step(`seller contests the ${issueType} flag on milestone ${milestoneId}`);
+  const m = await getMilestone(api, t, contractId, milestoneId);
+  const seller = m.sellerDeclaration.sellerDeclaredWeight;
+  const buyer = m.buyerReceipt.buyerReceivedWeight;
   await api.post(`/api/v1/contracts/${contractId}/milestones/${milestoneId}/respond`, {
     token: t.seller,
     body: {
@@ -426,4 +466,106 @@ export async function confirmClean(api, trace, t, contractId, milestoneId, idemp
     },
     expect: [204],
   });
+}
+
+/*
+ * Failure paths (#279). Each step calls the endpoint as the frontend does;
+ * the scenario then waits for the state it leads to.
+ */
+
+/** Waits for escrow.deposit_lock_failed: the contract stays SIGNED and shows activationRecovery (D42). */
+export const depositLockFailed = (api, trace, t, contractId, { timeoutMs } = {}) =>
+  waitFor(
+    trace,
+    `contract ${contractId} SIGNED with a failed deposit lock`,
+    () => getContract(api, t, contractId),
+    (c) => c.status === 'SIGNED' && c.activationRecovery != null,
+    { timeoutMs, everyMs: 2000 },
+  );
+
+/** A party asks to stop a SIGNED contract whose deposit lock failed (CANCEL_ACTIVATION, fresh login + code). */
+export async function cancelActivation(api, trace, contract, role) {
+  trace.step(`cancel activation of ${contract.contractId} as ${role}`);
+  await withEmailedCode(
+    api,
+    trace,
+    role,
+    `/api/v1/contracts/${contract.contractId}/activation/cancel`,
+    CANCEL_ACTIVATION_SUBJECT,
+    {
+      requesterRole: role,
+      consentStatementVersion: STATEMENT_VERSIONS.CANCEL_ACTIVATION,
+      presentedContentHash: contract.signedContentHash,
+    },
+  );
+}
+
+/** OPERATOR: lock the failed deposit legs again once the cause is fixed. */
+export async function retryDepositLock(api, trace, t, contractId) {
+  trace.step(`operator retries the deposit lock of ${contractId}`);
+  await api.post(`/api/v1/contracts/${contractId}/activation/retry-deposit-lock`, { token: t.operator, expect: [204] });
+}
+
+/** OPERATOR: lock a FUNDING_FAILED milestone batch again (#239). */
+export async function retryFunding(api, trace, t, contractId, milestoneId) {
+  trace.step(`operator retries the funding of milestone ${milestoneId}`);
+  await api.post(`/api/v1/contracts/${contractId}/milestones/${milestoneId}/funding/retry`, {
+    token: t.operator,
+    expect: [204],
+  });
+}
+
+/** A party concedes a milestone dispute (CONCEDE_DISPUTE, fresh login + code, D57/D92). */
+export async function concede(api, trace, contract, milestoneId, role) {
+  trace.step(`${role} concedes the dispute on milestone ${milestoneId}`);
+  await withEmailedCode(
+    api,
+    trace,
+    role,
+    `/api/v1/contracts/${contract.contractId}/milestones/${milestoneId}/dispute/concede`,
+    CONCEDE_DISPUTE_SUBJECT,
+    {
+      consentStatementVersion: STATEMENT_VERSIONS.CONCEDE_DISPUTE,
+      presentedContentHash: contract.signedContentHash,
+    },
+  );
+}
+
+/** The injured party terminates on a final fault decision (D105, TERMINATION_FOR_BREACH). */
+export async function terminateForBreach(api, trace, t, contractId, right) {
+  trace.step(`${right.holderRole} terminates ${contractId} for breach`);
+  await api.post(`/api/v1/contracts/${contractId}/termination/execute`, {
+    token: right.holderRole === 'BUYER' ? t.buyer : t.seller,
+    body: {
+      terminationType: 'TERMINATION_FOR_BREACH',
+      attributionDecisionId: right.attributionDecisionId,
+      breachCaseId: right.breachCaseId,
+    },
+    expect: [204],
+  });
+}
+
+/** One party proposes ending the contract by agreement and the other confirms it (D105). */
+export async function terminateByAgreement(api, trace, t, contractId) {
+  trace.step(`mutual termination of ${contractId}`);
+  await api.post(`/api/v1/contracts/${contractId}/termination/mutual/propose`, { token: t.seller, expect: [204] });
+  await api.post(`/api/v1/contracts/${contractId}/termination/mutual/confirm`, { token: t.buyer, expect: [204] });
+}
+
+/** The buyer proposes a replacement contract with new terms (D128); returns the OFFERED draft. */
+export async function proposeReplacement(api, trace, t, contractId, listing, quantities) {
+  trace.step(`propose a replacement of ${contractId}`);
+  const draft = await api.post(`/api/v1/contracts/${contractId}/replacement/propose`, {
+    token: t.buyer,
+    body: { listingId: listing.listingId, terms: coffeeTerms(quantities) },
+    expect: [201],
+  });
+  trace.remember('replacementContractId', draft.body.contractId);
+  return draft.body;
+}
+
+/** The seller confirms the replacement proposal: signing of the draft opens. */
+export async function confirmReplacement(api, trace, t, contractId) {
+  trace.step(`confirm the replacement of ${contractId}`);
+  await api.post(`/api/v1/contracts/${contractId}/replacement/confirm`, { token: t.seller, expect: [204] });
 }
