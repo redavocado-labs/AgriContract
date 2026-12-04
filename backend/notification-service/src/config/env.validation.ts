@@ -47,7 +47,24 @@ export interface AppConfig {
    * Defaults to the Vite dev server, the gateway's default CORS origin.
    */
   webAppUrl: string;
+  /**
+   * The SMS port of the OTP SMS (design §2.3, D141). `mailhog` (default)
+   * mails every SMS to `<number>@sms.local`; `mocean` sends the numbers of
+   * `realNumbers` through MoceanAPI and still mails every other one.
+   */
+  sms: {
+    adapter: SmsAdapterName;
+    realNumbers: string[];
+    /** Null unless the adapter is `mocean`. Never logged. */
+    mocean: { token: string; from: string; url: string } | null;
+  };
 }
+
+export const SMS_ADAPTERS = ['mailhog', 'mocean'] as const;
+export type SmsAdapterName = (typeof SMS_ADAPTERS)[number];
+
+/** The number form of OtpSmsRequest.recipientPhone. */
+const PHONE = /^84[0-9]{9,10}$/;
 
 /** As loose as the address check of the command parsers: `format: email` decides the rest. */
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
@@ -110,6 +127,45 @@ export function validate(env: Record<string, unknown>): AppConfig {
     return value.replace(/\/+$/, '');
   };
 
+  /*
+   * SMS_ADAPTER, SMS_REAL_NUMBERS (comma-separated, 84… form) and, for
+   * mocean, MOCEAN_API_TOKEN (required; a secret: no error quotes it),
+   * MOCEAN_FROM and MOCEAN_API_URL.
+   */
+  const sms = (): AppConfig['sms'] => {
+    const adapter = text('SMS_ADAPTER', 'mailhog').trim();
+    if (!(SMS_ADAPTERS as readonly string[]).includes(adapter)) {
+      errors.push(`SMS_ADAPTER must be one of ${SMS_ADAPTERS.join(', ')}`);
+    }
+    const rawNumbers = env.SMS_REAL_NUMBERS;
+    const realNumbers =
+      typeof rawNumbers === 'string'
+        ? rawNumbers
+            .split(',')
+            .map((n) => n.trim())
+            .filter((n) => n !== '')
+        : [];
+    if (realNumbers.some((n) => !PHONE.test(n))) {
+      errors.push('SMS_REAL_NUMBERS must list numbers like 84912345678');
+    }
+    if (adapter !== 'mocean') {
+      return { adapter: 'mailhog', realNumbers, mocean: null };
+    }
+    const token = env.MOCEAN_API_TOKEN;
+    if (typeof token !== 'string' || token.trim() === '') {
+      errors.push('MOCEAN_API_TOKEN is required when SMS_ADAPTER is mocean');
+    }
+    return {
+      adapter: 'mocean',
+      realNumbers,
+      mocean: {
+        token: typeof token === 'string' ? token.trim() : '',
+        from: text('MOCEAN_FROM', 'AgriContract').trim(),
+        url: httpUrl('MOCEAN_API_URL', 'https://rest.moceanapi.com/rest/2/sms'),
+      },
+    };
+  };
+
   const config: AppConfig = {
     db: {
       host: text('DB_HOST', 'localhost'),
@@ -136,6 +192,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
     operatorEmail: optionalEmail('OPERATOR_EMAIL'),
     fileServiceUrl: text('FILE_SERVICE_URL', 'http://localhost:8089'),
     webAppUrl: httpUrl('WEB_APP_URL', 'http://localhost:5173'),
+    sms: sms(),
   };
 
   if (errors.length > 0) {

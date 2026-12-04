@@ -27,7 +27,8 @@ describe('NotificationLog', () => {
       'SENT',
       'FAILED',
     ]);
-    expect(Object.values(NotificationChannel)).toEqual(['EMAIL']);
+    // SMS (D141) is new: the Java service never wrote it; it fits VARCHAR(20).
+    expect(Object.values(NotificationChannel)).toEqual(['EMAIL', 'SMS']);
   });
 
   it('starts PENDING with no retries and a UUID notification id', () => {
