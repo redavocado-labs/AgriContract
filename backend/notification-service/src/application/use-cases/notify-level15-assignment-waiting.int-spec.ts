@@ -214,7 +214,9 @@ describe('Level 1.5 waiting email on real MySQL and MailHog', () => {
     expect(mailSubject(mails[0])).toBe(
       '[AgriContract] Yêu cầu giám định Level 1.5 đang chờ đã bị huỷ',
     );
-    expect(mailText(mails[0])).toContain('No inspector will be assigned.');
+    expect(mailText(mails[0])).toContain(
+      'Sẽ không giao cho giám định viên nào. Bạn không cần làm gì thêm.',
+    );
   });
 
   it('a replay of the same eventId sends no second copy', async () => {

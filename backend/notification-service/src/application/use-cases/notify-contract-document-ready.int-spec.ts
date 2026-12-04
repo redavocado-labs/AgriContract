@@ -238,8 +238,8 @@ describe('final-contract email on real MySQL, MailHog and an HTTP file-service',
     const body = partText(text!);
     expect(body).toContain(DOCUMENT_PDF_SHA256);
     expect(body).toContain(TERMS_SNAPSHOT_HASH);
-    expect(body).toContain(`File:         ${DOCUMENT_FILE_ID}`);
-    expect(body).toContain(`Size:         ${DOCUMENT_PDF.length} bytes`);
+    expect(body).toContain(`Mã tệp:       ${DOCUMENT_FILE_ID}`);
+    expect(body).toContain(`Dung lượng:   ${DOCUMENT_PDF.length} byte`);
 
     expect(await mailsTo('seller-b91@document.int.test')).toHaveLength(1);
   });

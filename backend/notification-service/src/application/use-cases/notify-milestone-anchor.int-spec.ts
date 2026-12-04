@@ -29,7 +29,7 @@ import { MysqlNotificationLogRepository } from '../../infrastructure/persistence
 import { OtsProofInvalidError } from '../notification-errors';
 import { NotificationSender } from '../notification-sender';
 import { NotifyMilestoneAnchorUseCase } from './notify-milestone-anchor.use-case';
-import { mailSubject } from '../../../test/support/mailhog';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -187,8 +187,8 @@ describe('settlement email with its OTS proof on real MySQL and MailHog', () => 
     expect(proof).toBeDefined();
     // Vietnamese text (D146): quoted-printable, never base64.
     expect(header(text!, 'Content-Transfer-Encoding')).toBe('quoted-printable');
-    expect(text!.Body).toContain(ANCHOR_RECORD_HASH);
-    expect(text!.Body).toContain(OTS_PROOF_SHA256);
+    expect(mailText({ Content: text! })).toContain(ANCHOR_RECORD_HASH);
+    expect(mailText({ Content: text! })).toContain(OTS_PROOF_SHA256);
     expect(fileName(proof!)).toBe(
       `${DISPUTE_CONTRACT_ID}-${DISPUTE_MILESTONE_ID}.ots`,
     );
