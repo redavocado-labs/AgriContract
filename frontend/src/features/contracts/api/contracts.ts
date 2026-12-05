@@ -124,6 +124,16 @@ const wire = z.object({
   replacementProposal: replacementProposal.nullish(),
   replacementProposalsUsed: proposalsUsed.nullish(),
   offerExpiresAt: z.string().nullish(),
+  // planned (golden-flow-api.yaml ContractResponse.signedBy); extra planned sub-fields are ignored
+  signedBy: z
+    .array(
+      z.object({
+        role: z.enum(["BUYER", "SELLER"]),
+        signedAt: z.string().min(1),
+      })
+    )
+    .max(2)
+    .nullish(),
 })
 
 export function mapContract(value: unknown, userId: string): Contract {
@@ -160,6 +170,7 @@ export function mapContract(value: unknown, userId: string): Contract {
     replacementProposal: data.replacementProposal ?? undefined,
     replacementProposalsUsed: data.replacementProposalsUsed ?? undefined,
     offerExpiresAt: data.offerExpiresAt ?? null,
+    signedBy: data.signedBy ?? undefined,
   }
 }
 export function mapContractPage(

@@ -13,6 +13,34 @@ export async function signIn(page: Page, username: string, password = PASSWORD) 
   await page.waitForLoadState("networkidle")
 }
 
+/** The contract page has tabs; negotiation and the signing panel live in "Đàm phán & ký". */
+export async function openSignTab(page: Page) {
+  await page.getByRole("tab", { name: "Đàm phán & ký" }).click()
+  await page.getByRole("region", { name: "Ký hợp đồng" }).waitFor()
+}
+
+/**
+ * Presses "Ký hợp đồng" in the signing panel. The client asks for the password again (signature design §4) unless
+ * the login is a few seconds old, then sends the code by itself once back on the contract.
+ */
+export async function pressSign(page: Page, username: string, password = PASSWORD) {
+  const panel = page.getByRole("region", { name: "Ký hợp đồng" })
+  await panel.getByRole("button", { name: "Ký hợp đồng" }).click()
+  const otp = panel.getByRole("group", { name: "Nhập mã OTP" })
+  await Promise.race([
+    page.waitForURL(/\/realms\/agricontract\//, { timeout: 15_000 }),
+    otp.waitFor({ timeout: 15_000 }),
+  ])
+  if (page.url().includes("/realms/")) {
+    const user = page.getByLabel(/username|email|tên đăng nhập/i).first()
+    if (await user.isEditable().catch(() => false)) await user.fill(username)
+    await page.getByLabel(/password|mật khẩu/i).first().fill(password)
+    await page.keyboard.press("Enter")
+    await page.waitForURL((url) => !url.href.includes("/realms/"))
+  }
+  await otp.waitFor({ timeout: 20_000 })
+}
+
 export async function session(browser: Browser, username: string, password = PASSWORD) {
   const context = await browser.newContext()
   const page = await context.newPage()

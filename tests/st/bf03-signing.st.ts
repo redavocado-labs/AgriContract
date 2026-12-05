@@ -5,7 +5,7 @@
 // withdrawn before any signature. The seller's listing is created through the API.
 import { expect, test, type Page } from "@playwright/test"
 import { api, coffeeListing, decodeMail, mail } from "./api"
-import { FUNDING_LEAD, NOT_A_BUSINESS_DAY, businessDaysAfter, contractIdOf, expectStatus, session, todayIct } from "./fixtures"
+import { FUNDING_LEAD, NOT_A_BUSINESS_DAY, businessDaysAfter, contractIdOf, expectStatus, openSignTab, pressSign, session, todayIct } from "./fixtures"
 
 // 1x1 PNG used as the weighing photo
 const PIXEL_PNG = Buffer.from(
@@ -33,26 +33,36 @@ async function expectAvailable(page: Page, listingId: string, quantity: string) 
   }).toPass({ timeout: 60_000, intervals: [2000] })
 }
 
-async function sign(page: Page, email: string, contractId: string) {
+async function sign(page: Page, username: string, contractId: string) {
+  const email = `${username}@test.com`
   const since = new Date(Date.now() - 2000)
+  await openSignTab(page)
   const panel = page.getByRole("region", { name: "Ký hợp đồng" })
   await panel.getByRole("checkbox").check()
-  await panel.getByRole("button", { name: "Gửi mã OTP" }).click()
+  await pressSign(page, username)
   const message = await mail(email, /contract signing code/, since)
   const body = decodeMail(message!.Content.Body)
   expect(body).toContain(contractId)
   const code = body.match(/\b\d{6}\b/)![0]
   await panel.getByRole("group", { name: "Nhập mã OTP" }).getByRole("textbox").first().click()
   await page.keyboard.type(code)
-  await panel.getByRole("button", { name: "Xác nhận chữ ký" }).click()
+  await panel.getByRole("button", { name: "Xác nhận ký" }).click()
 }
 
-/** waits until the milestone page shows this status label (settlement and escrow move by event) */
+/** waits until the milestone page header shows this status (settlement and escrow move by event) */
 async function expectMilestoneStatus(page: Page, url: string, label: string) {
   await expect(async () => {
     await page.goto(url)
-    await expect(page.getByText(label, { exact: true }).first()).toBeVisible({ timeout: 3000 })
+    await expect(milestoneBadge(page, label)).toBeVisible({ timeout: 3000 })
   }).toPass({ timeout: 90_000, intervals: [3000] })
+}
+
+/**
+ * The status badge in the page header. The same words are always printed in the "Tiến trình đợt giao" timeline, so
+ * a plain text match passes whatever the status is.
+ */
+function milestoneBadge(page: Page, label: string) {
+  return page.locator('[data-slot="page-header"] [data-slot="status-badge"]').filter({ hasText: label })
 }
 
 /** one side weighs: weight, photo (waits for the virus scan), review, operational consent, submit */
@@ -62,7 +72,16 @@ async function weigh(page: Page, side: "SELLER" | "BUYER", weight: string, submi
   await expect(page.getByText("Sẵn sàng").first()).toBeVisible({ timeout: 60_000 })
   await page.getByRole("button", { name: "Xem lại trước khi gửi" }).click()
   await page.getByRole("checkbox").first().check()
-  await page.getByRole("button", { name: submit }).click()
+  await submitMilestoneAction(page, submit)
+}
+
+/** Clicks a milestone action and waits for the server: navigating away right after the click aborts the request. */
+async function submitMilestoneAction(page: Page, button: string) {
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === "POST" && /\/milestones\/[^/]+\/(?!evidence)[a-z-]+$/.test(new URL(r.url()).pathname),
+  )
+  await page.getByRole("button", { name: button }).click()
+  expect((await answered).ok()).toBe(true)
 }
 
 test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 delivery and settlement", () => {
@@ -91,6 +110,7 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
 
   test("ST-BF03-030 Seller revises the unit price; the terms fingerprint changes", async () => {
     await seller.goto(`/contracts/${contractId}`)
+    await openSignTab(seller)
     await expect(seller.getByText(/[0-9a-f]{8}…[0-9a-f]{8}/).first()).toBeVisible()
     const fingerprint = async () => (await seller.getByRole("main").innerText()).match(/[0-9a-f]{8}…[0-9a-f]{8}/)![0]
     const before = await fingerprint()
@@ -104,15 +124,19 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
 
   test("ST-BF03-040 Buyer signs with the OTP from the mail", async () => {
     await buyer.goto(`/contracts/${contractId}`)
-    await sign(buyer, "buyer1@test.com", contractId)
-    await expect(buyer.getByText("Máy chủ đã xác nhận chữ ký của bạn", { exact: false })).toBeVisible({ timeout: 30_000 })
+    await sign(buyer, "buyer1", contractId)
+    await expect(buyer.getByText("Bạn đã ký hợp đồng này", { exact: false })).toBeVisible({ timeout: 30_000 })
   })
 
   test("ST-BF03-050 Seller signs with the OTP; the contract is SIGNED", async () => {
     test.skip(!!NOT_A_BUSINESS_DAY, NOT_A_BUSINESS_DAY)
     await seller.goto(`/contracts/${contractId}`)
-    await sign(seller, "seller1@test.com", contractId)
-    await expect(seller.getByText("Máy chủ đã xác nhận chữ ký của bạn", { exact: false })).toBeVisible({ timeout: 30_000 })
+    await sign(seller, "seller1", contractId)
+    // The second signature moves the contract to SIGNED (then ACTIVE within seconds) and the signing panel leaves
+    // the page as soon as it reloads, so the check is the status in the page header.
+    await expect(
+      seller.getByText(/^(Đã ký — chờ kích hoạt|Đang hiệu lực)$/).first()
+    ).toBeVisible({ timeout: 30_000 })
   })
 
   test("ST-BF03-060 Escrow locks both deposits; both parties see the contract ACTIVE", async () => {
@@ -143,7 +167,7 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
   test("ST-BF04-030 Buyer sees the seller's weight and records the received weight", async () => {
     test.skip(!!NOT_A_BUSINESS_DAY, NOT_A_BUSINESS_DAY)
     await buyer.goto(milestoneUrl)
-    await expect(buyer.getByText("Đã cân, đang vận chuyển").first()).toBeVisible()
+    await expect(milestoneBadge(buyer, "Đã cân, đang vận chuyển")).toBeVisible()
     await expect(buyer.getByText("1.000").first()).toBeVisible()
     await weigh(buyer, "BUYER", "998", "Ghi nhận cân nhận hàng")
     await expectMilestoneStatus(buyer, milestoneUrl, "Đã nhận, chờ xác nhận")
@@ -154,7 +178,7 @@ test.describe.serial("Golden flow: BF-03 signing and activation, then BF-04 deli
     await buyer.goto(milestoneUrl)
     await buyer.getByRole("button", { name: /Hàng đạt, xác nhận đúng/ }).click()
     await buyer.getByRole("checkbox").first().check()
-    await buyer.getByRole("button", { name: "Xác nhận đúng và tất toán" }).click()
+    await submitMilestoneAction(buyer, "Xác nhận đúng và tất toán")
     await expectMilestoneStatus(buyer, milestoneUrl, "Đã tất toán")
   })
 
