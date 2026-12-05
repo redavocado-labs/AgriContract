@@ -1,6 +1,13 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  MysqlOutboxStore,
+  MysqlTransactionRunner,
+  OutboxPoller,
+} from '@agricontract/eventing';
 import { connect } from 'amqplib';
+import type { Pool } from 'mysql2/promise';
+import { FILES_EXCHANGE } from './application/file-events';
 import {
   FILE_REPOSITORY,
   type FileRepository,
@@ -20,7 +27,15 @@ import {
   AmqpService,
 } from './infrastructure/messaging/amqp.service';
 import { DlqMonitor } from './infrastructure/messaging/dlq-monitor';
-import { ScanWorker } from './infrastructure/messaging/scan-worker';
+import { ConfirmChannelPublisher } from './infrastructure/messaging/confirm-channel-publisher';
+import { eventingLogger } from './infrastructure/messaging/eventing-logger';
+import {
+  FILES_OUTBOX_POLLER,
+  ScanWorker,
+  VIRUS_SCAN_CONSUMER,
+} from './infrastructure/messaging/scan-worker';
+import { VirusScanConsumer } from './infrastructure/messaging/virus-scan.consumer';
+import { MYSQL_POOL } from './infrastructure/persistence/mysql.provider';
 import { PersistenceModule } from './infrastructure/persistence/persistence.module';
 import { ClamdScanner } from './infrastructure/scan/clamd-scanner';
 import { StorageModule } from './infrastructure/storage/storage.module';
@@ -62,6 +77,24 @@ const CLAMD_TIMEOUT_MS = 60_000;
           scanner,
           new Logger(ScanFileUseCase.name),
         ),
+    },
+    ConfirmChannelPublisher,
+    {
+      provide: FILES_OUTBOX_POLLER,
+      inject: [MYSQL_POOL, ConfirmChannelPublisher],
+      useFactory: (pool: Pool, publisher: ConfirmChannelPublisher) =>
+        new OutboxPoller({
+          store: new MysqlOutboxStore(),
+          transactions: new MysqlTransactionRunner(pool),
+          publisher,
+          exchange: FILES_EXCHANGE,
+          logger: eventingLogger('Outbox'),
+        }),
+    },
+    {
+      provide: VIRUS_SCAN_CONSUMER,
+      inject: [ScanFileUseCase],
+      useFactory: (scan: ScanFileUseCase) => new VirusScanConsumer(scan),
     },
     ScanWorker,
     DlqMonitor,
