@@ -112,7 +112,7 @@ $defs:
               reservedQuantity: {$ref: "#/$defs/positiveQuantityKg"}
               createdAt: {type: string, format: date-time}
               rfqId: {$ref: "#/$defs/nullableUuid", description: "Planned (D130). RFQ the offer came from; rfq-service sums offered quantity."}
-              conversationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D131). Conversation the offer was sent from; null opens a DIRECT_OFFER conversation."}
+              conversationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D131). RFQ conversation the offer was sent from, for reference only; null for a direct offer. conversation-service opens a new CONTRACT conversation for every contract either way (D151)."}
               buyerOrganizationId: {$ref: "#/$defs/uuid", description: "Planned (D132). Contract party is the organization."}
               sellerOrganizationId: {$ref: "#/$defs/uuid", description: "Planned (D132)."}
             additionalProperties: false
@@ -1888,7 +1888,29 @@ $defs:
         x-implementation: planned
         x-publisher: rfq-service
         x-consumers: [conversation-service]
-        x-source: rfq-service-phase2-design.md; conversation-service-phase2-design.md (READ_ONLY recalculation)
+        x-source: rfq-service-phase2-design.md; conversation-service-phase2-design.md (the RFQ's conversations become READ_ONLY, D151)
+  conversationChainHeadRecorded:
+    allOf:
+      - $ref: "./event-envelope.yaml"
+      - type: object
+        properties:
+          eventType: {const: conversation.chain_head_recorded}
+          producer: {const: conversation-service}
+          payload:
+            type: object
+            required: [conversationId, contractId, lastSequence, headHash, recordedAt]
+            additionalProperties: false
+            properties:
+              conversationId: {$ref: "#/$defs/uuid"}
+              contractId: {$ref: "#/$defs/uuid", description: The contract of this CONTRACT conversation; the audit record's subject.}
+              lastSequence: {type: integer, minimum: 1}
+              headHash: {type: string, pattern: "^[a-f0-9]{64}$", description: contentHash of message lastSequence; it chains every message before it.}
+              recordedAt: {type: string, format: date-time}
+        x-implementation: planned
+        x-publisher: conversation-service
+        x-consumers: [audit-service]
+        x-source: conversation-service-phase2-design.md section 2.4 (hourly, D151); hash-chain-phase2-design.md section 2.4 (CONVERSATION_CHAIN_HEAD)
+        x-side-effect-boundary: Sent hourly only for CONTRACT conversations with new messages since the last one; RFQ conversations are never anchored.
   contractTermsRevised:
     allOf:
       - $ref: "./event-envelope.yaml"
@@ -2002,5 +2024,6 @@ oneOf:
   - $ref: "#/$defs/userStaffAccountChanged"
   - $ref: "#/$defs/rfqUpdated"
   - $ref: "#/$defs/rfqClosed"
+  - $ref: "#/$defs/conversationChainHeadRecorded"
   - $ref: "#/$defs/contractTermsRevised"
   - $ref: "#/$defs/userOrganizationBankAccountSet"
