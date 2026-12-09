@@ -246,6 +246,7 @@ Không thêm credential, password hoặc Keycloak token vào `user_db`.
 - mTLS là hướng production; scope đồ án có thể dùng internal secret trong network cô lập.
 - **Không tự đổi email (13/11/2026, D47; sửa 03/12/2026, D141).** Người dùng không tự đổi trong ứng dụng; gõ sai lúc đăng ký thì đăng ký lại. Đổi email chỉ qua khôi phục bằng OTP số điện thoại (§14).
 - **Chiếm SIM (D141):** kẻ gian làm lại SIM bằng CCCD giả ở nhà mạng thì qua được OTP SMS; lưới đỡ là thông báo về email cũ và thành viên tổ chức (§14).
+- **Email người đại diện do người nộp tự khai, không xác minh được (D149).** Không nguồn chính thức nào cho email người đại diện (Casso không trả người đại diện). Người nộp gian khai email của chính mình thì thư báo + link thu hồi về tay họ. Lớp chặn chính vẫn là 2 OPERATOR đối chiếu giấy ủy quyền với người đại diện trên ĐKKD (§10.4); người đại diện thật thu hồi được bất cứ lúc nào qua form công khai (§10.5). Thư báo chỉ bắt được ca người nộp khai email thật.
 - **ADMIN tạo nhân viên ảo (D141):** không chặn, chỉ không giấu được (chuỗi hash + mail ADMIN khác, §13); production nên bắt 2 ADMIN.
 - **Tài khoản chưa xác minh giữ tối đa 24 giờ.** Trong khoảng đó chủ thật của địa chỉ bị chiếm chỗ không đăng ký được; họ được báo thử lại sau 24 giờ (§2.3).
 
@@ -319,7 +320,7 @@ Server kiểm quyền **mỗi lần** thao tác (kể cả phiên đăng nhập 
 
 Giống ngân hàng: giám đốc ký giấy ủy quyền, nhân viên đi làm thủ tục.
 
-- Người nộp (vd Nam) **phải khai email hoặc SĐT của người đại diện** (vd Hùng). Hệ thống gửi cho Hùng dù Hùng không có tài khoản: khi Nam được cấp quyền ("Nam vừa được cấp quyền ký thay công ty" — chặn giấy giả), khi giấy sắp hết hạn, và (tuỳ chọn) khi có hợp đồng ký nhân danh công ty. Mỗi thông báo có link "Không phải tôi ủy quyền / Thu hồi ngay".
+- Người nộp (vd Nam) **phải khai email của người đại diện** (vd Hùng) — **không nhận SĐT** (09/12/2026, D149): thư cho Hùng có link thu hồi, mà SMS không chở được nội dung tự do (Mocean thay bằng mẫu cố định, chỉ giữ mã — notification §2.3); khai SĐT thì Hùng không bao giờ được báo. Hệ thống gửi cho Hùng dù Hùng không có tài khoản: khi Nam được cấp quyền ("Nam vừa được cấp quyền ký thay công ty" — chặn giấy giả), khi giấy sắp hết hạn, và (tuỳ chọn) khi có hợp đồng ký nhân danh công ty. Mỗi thông báo có link "Không phải tôi ủy quyền / Thu hồi ngay".
 - **Thu hồi không cần tài khoản:** Hùng gửi công văn thu hồi có chữ ký qua form công khai `submitRepresentativeRequest` (hoặc email). OPERATOR đối chiếu tên + CCCD khớp người đại diện trên ĐKKD → **khoá ngay** người bị thu hồi (1 OPERATOR là đủ vì chỉ giảm quyền), ghi log + căn cứ.
 - Hùng tạo tài khoản lúc nào cũng được: xác minh khớp ĐKKD → thành người gốc, đủ 3 quyền.
 - Đổi người đại diện (thay giám đốc): nộp ĐKKD mới, 2 OPERATOR duyệt; trong lúc chờ, công ty có thể yêu cầu OPERATOR **tạm khoá khẩn cấp** người đại diện cũ (kèm căn cứ, ghi log).
@@ -332,7 +333,7 @@ Tạo tài khoản + xác minh email (D45/D47)
    └─ không có lời mời
         → nhập MST → Casso trả tên/trạng thái → người nộp xác nhận "đúng công ty tôi"
         → chọn "Tôi là người đại diện theo pháp luật" | "Tôi được tổ chức ủy quyền"
-        → tải ĐKKD (+ giấy ủy quyền, + email/SĐT người đại diện nếu được ủy quyền)
+        → tải ĐKKD (+ giấy ủy quyền, + email người đại diện nếu được ủy quyền — D149)
         → khai tài khoản ngân hàng của tổ chức → tra tên chủ tài khoản → xác nhận "đúng tài khoản công ty tôi" (D142)
         → LUÔN trả "Đã nhận yêu cầu. Bạn có thể theo dõi tiến độ trong hồ sơ cá nhân."
         → OPERATOR duyệt (2 người với quyền ký) → tổ chức VERIFIED
