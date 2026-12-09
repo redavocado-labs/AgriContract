@@ -717,7 +717,7 @@ $defs:
               organizationName: {type: string}
               noticeType: {enum: [AUTHORITY_GRANTED, AUTHORIZATION_EXPIRING_7_DAYS, AUTHORIZATION_EXPIRING_2_DAYS, AUTHORIZATION_EXPIRED, CONTRACT_SIGNED_ON_BEHALF, NO_SIGNER_LEFT, MEMBER_REMOVED]}
               recipientKind: {enum: [LEGAL_REPRESENTATIVE, MEMBER, ADMINISTRATOR]}
-              recipientContact: {type: string, minLength: 5, description: Email or phone; a legal representative may have no account.}
+              recipientContact: {type: string, format: email, minLength: 5, description: 'Email of the recipient; a legal representative may have no account. Never a phone number (D149): these notices carry links SMS cannot carry.'}
               memberName: {type: [string, "null"]}
               permissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}
               expiresAt: {type: [string, "null"], format: date-time}
