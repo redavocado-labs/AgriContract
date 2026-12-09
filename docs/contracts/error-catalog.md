@@ -74,6 +74,13 @@ Current explicit `409` codes occupy these slots:
 | `REMEDY_RETRY_NOT_ALLOWED` | `*_STATE_CONFLICT` (OPERATOR retryRemedyLegs on a contract that is not ACTIVE, milestone-escrow §6.8 D93) |
 | `SETTLEMENT_PROPOSAL_CONFLICT` | `*_STATE_CONFLICT` (a proposal is already open, the acceptance amount differs from it, the proposer accepts its own proposal, or there is no open proposal to withdraw, D57) |
 | `CONSENT_CONTENT_MISMATCH` | `*_VERSION_MISMATCH` |
+| `CONVERSATION_READ_ONLY` | `*_STATE_CONFLICT` (conversation-service: RFQ conversation after the RFQ closed, CONTRACT conversation after its contract is final, D151) |
+| `RFQ_NOT_OPEN` | `*_STATE_CONFLICT` (openRfqConversation on a CLOSED RFQ) |
+| `OWN_LISTING` | `*_STATE_CONFLICT` (a buyer opens an RFQ conversation for its own organization's listing) |
+| `NO_OPEN_DISPUTE` | `*_STATE_CONFLICT` (readConversationForDispute on an RFQ conversation, or on a CONTRACT conversation whose contract has no open dispute) |
+| `IDEMPOTENCY_KEY_REUSED` | `*_STATE_CONFLICT` (sendConversationMessage: same Idempotency-Key with a different body) |
+
+conversation-service also returns `403 NOT_RFQ_OWNER`, `403 LISTING_NOT_OWNED` and `404 CONVERSATION_NOT_FOUND` (a conversation the caller's organization may not see is a 404, so its existence is not revealed).
 
 All current catalog scenarios that can return `409` without naming a canonical code are `*_STATE_CONFLICT`: immutable terms after the first signature; stale or no-longer-acceptable price proposals; funding already requested; an adjustment already accepted; a milestone already `SETTLED` or `WITHDRAWN`; a case already resolved; OTP/challenge binding or superseded-challenge conflicts; reservation replay with different payload; pending supersede/refund transitions; maker-checker conflicts; and mandatory-inspection state conflicts. The same classification applies to any other state-transition or duplicate-with-different-state conflict in this catalog. If a `409` code is ambiguous, classify it as `*_STATE_CONFLICT`; refreshing instead of blindly retrying is the safer default.
 

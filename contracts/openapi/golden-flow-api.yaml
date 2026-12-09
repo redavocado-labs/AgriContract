@@ -3854,7 +3854,7 @@ components:
         terms: {$ref: '#/components/schemas/ContractTermsInput'}
         rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D130. The RFQ the buyer is answering; must belong to the caller''s organization. Stored and echoed in contract.created only; contract-service never calls rfq-service.'}
         offerValidityBusinessDays: {type: integer, minimum: 1, maximum: 5, default: 5, x-implementation: planned, description: 'D139. Vietnam business days the offer stays open after its creation or last terms change; then it is withdrawn automatically (requestedBy SYSTEM).'}
-        conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D131. The conversation the offer was sent from; null for an offer sent straight from the marketplace (conversation-service then opens a DIRECT_OFFER conversation).'}
+        conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D131. The RFQ conversation the offer was sent from, for reference; null for an offer sent straight from the marketplace. Every contract gets its own chat either way (D151).'}
     ContractTermsBase:
       type: object
       required: [agreedPrice, currency, milestoneSchedule, qualityTerms, deliveryTerms, inspectionTerms, priceBand, priceAdjustmentRule, toleranceRate, shortfallPenaltyThreshold, buyerPenaltyRate, sellerPenaltyRate, forceMajeureReportWindowDays, buyerConfirmWindowDays, buyerDepositRate, disputeFloorReleaseRate, sellerDepositRate, legalProfile]
@@ -4157,7 +4157,7 @@ components:
         sellerOrganizationId: {type: [string, 'null'], format: uuid, x-implementation: planned}
         offerExpiresAt: {type: [string, 'null'], format: date-time, x-implementation: planned, description: 'D139. While OFFERED or NEGOTIATING: when the offer is withdrawn automatically; reset by every terms change. Null otherwise.'}
         rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned}
-        conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: Opens the chat for this contract.}
+        conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'The RFQ conversation the offer was sent from (D151); null for a direct offer. The contract''s own chat is found with listMyConversations?contractId=.'}
         status: {enum: [OFFERED, NEGOTIATING, SIGNED, ACTIVE, REPLACEMENT_PENDING, SUPERSEDE_REFUND_PENDING, ACTIVATION_REFUND_PENDING, SETTLED, TERMINATED, WITHDRAWN, SUPERSEDED, ACTIVATION_FAILED]}
         terms: {$ref: '#/components/schemas/ContractTermsSnapshot'}
         signedContentHash:

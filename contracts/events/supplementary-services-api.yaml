@@ -1463,6 +1463,32 @@ paths:
               schema: { $ref: '#/components/schemas/ListingReservationResponse' }
         "409": { description: "INSUFFICIENT_LISTING_QUANTITY, LISTING_VERSION_MISMATCH, or reservation/listing state conflict" }
 
+  /internal/v1/listings/{listingId}/owner:
+    get:
+      operationId: getListingOwnerInternal
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: service-to-service
+      summary: The seller organization of a listing, in any status (D150)
+      description: >-
+        conversation-service calls it when a buyer opens an RFQ conversation for a listing and when a
+        seller sends a LISTING_CARD, to check whose listing it is. A closed listing still answers.
+      parameters:
+      - {name: listingId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [listingId, sellerOrganizationId]
+                properties:
+                  listingId: {type: string, format: uuid}
+                  sellerOrganizationId: {type: string, format: uuid}
+        '401': {description: Missing or invalid service credentials}
+        '404': {description: No such listing}
   /internal/v1/listings/{listingId}/contract-snapshot:
     get:
       operationId: getListingContractSnapshot
@@ -2503,7 +2529,7 @@ paths:
       x-owner: rfq-service
       x-auth: BUYER
       summary: OPEN to CLOSED (BUYER_CLOSED); stops matching and new introductions only
-      description: Existing conversations stay open and offers can still be sent from them. A closed RFQ never reopens; use copyRfq.
+      description: The RFQ's conversations become read-only (D151); offers can still be sent from its results and each opens its own contract chat. A closed RFQ never reopens; use copyRfq.
       parameters:
       - {name: rfqId, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
@@ -2605,7 +2631,7 @@ paths:
       x-owner: conversation-service
       x-auth: BUYER, SELLER
       summary: Conversations of the caller's organization, latest message first
-      description: A seller organization sees an RFQ conversation opened by an automatic introduction only after the buyer has replied.
+      description: RFQ conversations (chat before an offer) and CONTRACT conversations (one per contract, D151). A seller organization sees an RFQ conversation opened by an automatic introduction only after the buyer has replied. contractId finds the chat of one contract.
       parameters:
       - {name: rfqId, in: query, required: false, schema: {type: string, format: uuid}}
       - {name: contractId, in: query, required: false, schema: {type: string, format: uuid}}
@@ -2680,7 +2706,7 @@ paths:
       x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
-      summary: One conversation with the latest RFQ summary and linked contracts
+      summary: One conversation, with the latest RFQ summary for an RFQ conversation
       parameters:
       - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -2792,7 +2818,7 @@ paths:
       x-implementation: planned
       x-owner: conversation-service
       x-auth: OPERATOR, ARBITRATOR
-      summary: Conversations linked to a contract, to find the conversationId for readConversationForDispute
+      summary: The CONTRACT conversation of a contract (D151), to find the conversationId for readConversationForDispute
       description: Returns metadata only (no message text), so it needs no open dispute and writes no read-audit.
       parameters:
         - { name: contractId, in: query, required: true, schema: { type: string, format: uuid } }
@@ -2831,10 +2857,11 @@ paths:
       x-implementation: planned
       x-owner: conversation-service
       x-auth: OPERATOR, ARBITRATOR
-      summary: Staff read of a conversation, only while a linked contract has an open dispute
+      summary: Staff read of a CONTRACT conversation, only while its contract has an open dispute
       description: >-
-        conversation-service design §2.4. Allowed only while a linked contract has a CONTESTED
-        milestone or an open breach case (409 otherwise). Every read is recorded with the reason.
+        conversation-service design §2.4. Allowed only on a CONTRACT conversation whose contract has a
+        CONTESTED milestone or an open breach case (409 NO_OPEN_DISPUTE otherwise); RFQ conversations
+        are never readable by staff (D151). Every read is recorded with the reason.
       parameters:
       - {name: conversationId, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: reason, in: query, required: true, schema: {type: string, minLength: 10, maxLength: 500}}
@@ -4133,6 +4160,7 @@ components:
       description: What a seller sees once the buyer has replied; buyer organization identity comes from the conversation.
       properties:
         rfqId: {type: string, format: uuid}
+        buyerOrganizationId: {type: string, format: uuid, x-implementation: planned, description: 'D150. Sent by getRfqSummaryInternal so conversation-service can check the RFQ owner; the public conversation view leaves it out.'}
         version: {type: integer, minimum: 1}
         coffeeType: {enum: [ARABICA, ROBUSTA]}
         maxMoisturePercent: {type: number}
@@ -4237,7 +4265,7 @@ components:
     ConversationResponse:
       type: object
       additionalProperties: false
-      required: [conversationId, buyerOrganizationId, sellerOrganizationId, origin, status, sellerVisible, contractIds, unread]
+      required: [conversationId, buyerOrganizationId, sellerOrganizationId, kind, status, sellerVisible, contractId, unread]
       properties:
         lastMessagePreview: {type: [string, 'null'], maxLength: 120, x-implementation: planned, description: 'First 120 characters of the last TEXT message, or the label of the last system message.'}
         conversationId: {type: string, format: uuid}
@@ -4245,15 +4273,15 @@ components:
         buyerOrganizationName: {type: string}
         sellerOrganizationId: {type: string, format: uuid}
         sellerOrganizationName: {type: string}
-        origin: {enum: [RFQ, DIRECT_OFFER]}
-        rfqId: {type: ['null', string], format: uuid}
+        kind: {enum: [RFQ, CONTRACT], description: 'D151. RFQ: chat before an offer, one per (rfqId, sellerOrganizationId), read-only once the RFQ is CLOSED. CONTRACT: one per contract, read-only once the contract is final.'}
+        rfqId: {type: ['null', string], format: uuid, description: 'RFQ conversation: its RFQ. CONTRACT conversation: the RFQ the contract came from, if any (reference only).'}
         rfqSummary:
           oneOf: [{$ref: '#/components/schemas/RfqSummary'}, {type: 'null'}]
-          description: Latest RFQ version; null for DIRECT_OFFER.
+          description: Latest RFQ version for an RFQ conversation; null for a CONTRACT conversation.
         rfqUpdatedSinceLastRead: {type: boolean, description: Drives the "Buyer đã sửa yêu cầu lúc …" banner.}
-        contractIds: {type: array, items: {type: string, format: uuid}}
+        contractId: {type: ['null', string], format: uuid, description: 'D151. The contract of a CONTRACT conversation; null for an RFQ conversation.'}
         status: {enum: [OPEN, READ_ONLY]}
-        sellerVisible: {type: boolean, description: false while an automatic introduction waits for the buyer's first reply.}
+        sellerVisible: {type: boolean, description: false while an automatic introduction waits for the buyer's first reply; always true for a CONTRACT conversation.}
         lastMessageAt: {type: ['null', string], format: date-time}
         unread: {type: integer, minimum: 0}
         bindingNotice: {const: 'Chỉ điều khoản trong hợp đồng có hiệu lực', description: Always shown in the chat frame.}
