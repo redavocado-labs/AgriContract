@@ -2,6 +2,7 @@ import type { Conversation } from '../../src/domain/conversation';
 import type { Message } from '../../src/domain/message';
 import { DependencyUnavailableError } from '../../src/application/errors';
 import type {
+  ChainHead,
   Clock,
   ConversationFilter,
   ConversationStore,
@@ -9,16 +10,19 @@ import type {
   DisputeStatusPort,
   IdGenerator,
   LinkedContract,
+  ListingOwnerPort,
   Membership,
   MembershipPort,
   MessagePush,
   MessageRange,
   PushPort,
+  RfqOwner,
   RfqReference,
   RfqSummary,
   RfqSummaryPort,
   StaffReadAudit,
   StoredMessage,
+  UnanchoredConversation,
 } from '../../src/application/ports';
 
 interface State {
@@ -26,16 +30,19 @@ interface State {
   contracts: Map<string, LinkedContract>;
   messages: StoredMessage[];
   rfqs: Map<string, RfqReference>;
-  listings: Map<string, string>;
   markers: Map<string, number>;
   audits: StaffReadAudit[];
+  /** anchored_sequence per conversation. */
+  anchored: Map<string, number>;
+  /** conversation.chain_head_recorded written to the outbox, in order. */
+  chainHeads: ChainHead[];
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
 
 /**
  * In-memory ConversationStore with the MySQL store's rules: UNIQUE (rfqId,
- * seller), insert-only messages, forward-only markers, and a transaction
+ * seller) for RFQ conversations, insert-only messages, forward-only markers, and a transaction
  * that leaves nothing behind when the work throws.
  */
 export class InMemoryConversationStore implements ConversationStore {
@@ -44,9 +51,10 @@ export class InMemoryConversationStore implements ConversationStore {
     contracts: new Map(),
     messages: [],
     rfqs: new Map(),
-    listings: new Map(),
     markers: new Map(),
     audits: [],
+    anchored: new Map(),
+    chainHeads: [],
   };
   /** Set to fail the next write with this error. */
   failNextWrite: Error | null = null;
@@ -119,7 +127,9 @@ class InMemoryTx implements ConversationTx {
   ): Promise<Conversation | null> {
     const found = [...this.s.conversations.values()].find(
       (c) =>
-        c.rfqId === rfqId && c.sellerOrganizationId === sellerOrganizationId,
+        c.kind === 'RFQ' &&
+        c.rfqId === rfqId &&
+        c.sellerOrganizationId === sellerOrganizationId,
     );
     return Promise.resolve(found ? copy(found) : null);
   }
@@ -137,9 +147,10 @@ class InMemoryTx implements ConversationTx {
   ): Promise<'INSERTED' | 'DUPLICATE'> {
     this.store.checkWrite();
     if (
-      conversation.rfqId !== null &&
+      conversation.kind === 'RFQ' &&
       [...this.s.conversations.values()].some(
         (c) =>
+          c.kind === 'RFQ' &&
           c.rfqId === conversation.rfqId &&
           c.sellerOrganizationId === conversation.sellerOrganizationId,
       )
@@ -176,8 +187,13 @@ class InMemoryTx implements ConversationTx {
 
   linkContract(contract: LinkedContract): Promise<void> {
     this.store.checkWrite();
-    if (this.s.contracts.has(contract.contractId)) {
-      throw new Error(`duplicate contract ${contract.contractId}`);
+    if (
+      this.s.contracts.has(contract.contractId) ||
+      [...this.s.contracts.values()].some(
+        (c) => c.conversationId === contract.conversationId,
+      )
+    ) {
+      throw new Error(`duplicate contract link ${contract.contractId}`);
     }
     this.s.contracts.set(contract.contractId, copy(contract));
     return Promise.resolve();
@@ -267,19 +283,6 @@ class InMemoryTx implements ConversationTx {
     return Promise.resolve();
   }
 
-  findListingSeller(listingId: string): Promise<string | null> {
-    return Promise.resolve(this.s.listings.get(listingId) ?? null);
-  }
-
-  rememberListing(
-    listingId: string,
-    sellerOrganizationId: string,
-  ): Promise<void> {
-    this.store.checkWrite();
-    this.s.listings.set(listingId, sellerOrganizationId);
-    return Promise.resolve();
-  }
-
   readMarker(conversationId: string, userId: string): Promise<number> {
     return Promise.resolve(
       this.s.markers.get(`${conversationId}|${userId}`) ?? 0,
@@ -364,6 +367,37 @@ class InMemoryTx implements ConversationTx {
     this.s.audits.push(copy(audit));
     return Promise.resolve();
   }
+
+  unanchored(limit: number): Promise<UnanchoredConversation[]> {
+    const due: UnanchoredConversation[] = [];
+    for (const link of this.s.contracts.values()) {
+      const c = this.s.conversations.get(link.conversationId);
+      if (
+        c?.kind === 'CONTRACT' &&
+        c.lastSequence > (this.s.anchored.get(c.conversationId) ?? 0)
+      ) {
+        due.push({
+          conversationId: c.conversationId,
+          contractId: link.contractId,
+          lastSequence: c.lastSequence,
+        });
+      }
+    }
+    return Promise.resolve(due.slice(0, limit));
+  }
+
+  recordChainHead(head: ChainHead): Promise<void> {
+    this.store.checkWrite();
+    this.s.chainHeads.push(copy(head));
+    this.s.anchored.set(
+      head.conversationId,
+      Math.max(
+        this.s.anchored.get(head.conversationId) ?? 0,
+        head.lastSequence,
+      ),
+    );
+    return Promise.resolve();
+  }
 }
 
 export class FakeMemberships implements MembershipPort {
@@ -408,9 +442,34 @@ export class FakeDisputes implements DisputeStatusPort {
 
 export class FakeRfqSummaries implements RfqSummaryPort {
   readonly summaries = new Map<string, RfqSummary>();
+  readonly owners = new Map<string, RfqOwner>();
+  unavailable = false;
 
   latest(rfqId: string): Promise<RfqSummary | null> {
     return Promise.resolve(this.summaries.get(rfqId) ?? null);
+  }
+
+  owner(rfqId: string): Promise<RfqOwner | null> {
+    if (this.unavailable) {
+      return Promise.reject(
+        new DependencyUnavailableError('rfq-service', 'TIMEOUT'),
+      );
+    }
+    return Promise.resolve(this.owners.get(rfqId) ?? null);
+  }
+}
+
+export class FakeListingOwners implements ListingOwnerPort {
+  readonly sellers = new Map<string, string>();
+  unavailable = false;
+
+  sellerOf(listingId: string): Promise<string | null> {
+    if (this.unavailable) {
+      return Promise.reject(
+        new DependencyUnavailableError('product-service', 'TIMEOUT'),
+      );
+    }
+    return Promise.resolve(this.sellers.get(listingId) ?? null);
   }
 }
 

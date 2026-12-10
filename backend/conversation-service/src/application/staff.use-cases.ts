@@ -1,5 +1,5 @@
 import { STAFF_ROLES, requireRole, type Actor } from './access';
-import { checkRange } from './conversation.use-cases';
+import { checkRange, viewOf } from './conversation.use-cases';
 import {
   ConversationNotFoundError,
   StateConflictError,
@@ -11,12 +11,7 @@ import type {
   DisputeStatusPort,
   MessageRange,
 } from './ports';
-import {
-  conversationView,
-  messageView,
-  type ConversationView,
-  type MessageView,
-} from './views';
+import { messageView, type ConversationView, type MessageView } from './views';
 
 /** readConversationForDispute `reason`: 10 to 500 characters. */
 export const REASON_MIN_LENGTH = 10;
@@ -24,9 +19,10 @@ export const REASON_MAX_LENGTH = 500;
 
 /**
  * OPERATOR and ARBITRATOR (design §2.4): no reading of chats day to day. They
- * find a conversation by contract (metadata only), and read its messages only
- * while a linked contract has an open dispute, with a reason, each read
- * recorded before anything is returned.
+ * find the CONTRACT conversation of a contract (metadata only), and read its
+ * messages only while that contract has an open dispute, with a reason, each
+ * read recorded before anything is returned. An RFQ conversation is never
+ * readable by staff (D151).
  */
 export class StaffUseCases {
   constructor(
@@ -44,14 +40,7 @@ export class StaffUseCases {
     return this.store.read(async (tx) => {
       const views: ConversationView[] = [];
       for (const conversation of await tx.conversationsOfContract(contractId)) {
-        const contracts = await tx.contractsOf(conversation.conversationId);
-        views.push(
-          conversationView(conversation, {
-            contractIds: contracts.map((c) => c.contractId),
-            unread: 0,
-            rfqUpdatedSinceLastRead: false,
-          }),
-        );
+        views.push(await viewOf(tx, conversation, null));
       }
       return views;
     });
@@ -81,10 +70,14 @@ export class StaffUseCases {
     }
 
     const contracts = await this.store.read(async (tx) => {
-      if ((await tx.findConversation(conversationId)) === null) {
+      const conversation = await tx.findConversation(conversationId);
+      if (conversation === null) {
         throw new ConversationNotFoundError(conversationId);
       }
-      return tx.contractsOf(conversationId);
+      // An RFQ conversation has no contract, so it never has an open dispute (D151).
+      return conversation.kind === 'CONTRACT'
+        ? tx.contractsOf(conversationId)
+        : [];
     });
     const open: string[] = [];
     for (const contract of contracts) {
@@ -95,7 +88,7 @@ export class StaffUseCases {
     if (open.length === 0) {
       throw new StateConflictError(
         'NO_OPEN_DISPUTE',
-        'No contract of this conversation has an open dispute',
+        'The contract of this conversation has no open dispute',
       );
     }
 

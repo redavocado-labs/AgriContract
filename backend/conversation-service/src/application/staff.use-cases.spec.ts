@@ -6,7 +6,6 @@ import {
 import {
   BUYER_USER,
   CONTRACT_ID,
-  CONTRACT_ID_2,
   CONVERSATION_ID,
   OPERATOR_USER,
   actor,
@@ -28,14 +27,12 @@ describe('StaffUseCases (design §2.4)', () => {
     store = new InMemoryConversationStore();
     disputes = new FakeDisputes();
     staff = new StaffUseCases(store, disputes, new FixedClock());
-    store.add(conversation({ lastSequence: 1 }));
-    for (const contractId of [CONTRACT_ID, CONTRACT_ID_2]) {
-      store.state.contracts.set(contractId, {
-        contractId,
-        conversationId: CONVERSATION_ID,
-        status: 'ACTIVE',
-      });
-    }
+    store.add(conversation({ kind: 'CONTRACT', lastSequence: 1 }));
+    store.state.contracts.set(CONTRACT_ID, {
+      contractId: CONTRACT_ID,
+      conversationId: CONVERSATION_ID,
+      status: 'ACTIVE',
+    });
     store.state.messages.push({
       ...sealMessage(
         {
@@ -60,8 +57,8 @@ describe('StaffUseCases (design §2.4)', () => {
     });
   });
 
-  it('reads while one linked contract has an open dispute, and records who, why and which contract first', async () => {
-    disputes.open.add(CONTRACT_ID_2);
+  it('reads while its contract has an open dispute, and records who, why and which contract first', async () => {
+    disputes.open.add(CONTRACT_ID);
 
     const messages = await staff.readForDispute(
       actor(OPERATOR_USER, 'OPERATOR', 'ARBITRATOR', 'BUYER'),
@@ -71,14 +68,14 @@ describe('StaffUseCases (design §2.4)', () => {
     );
 
     expect(messages.map((m) => m.text)).toEqual(['Cân được 980 kg']);
-    expect(disputes.asked).toEqual([CONTRACT_ID, CONTRACT_ID_2]);
+    expect(disputes.asked).toEqual([CONTRACT_ID]);
     expect(store.state.audits).toEqual([
       {
         conversationId: CONVERSATION_ID,
         staffUserId: OPERATOR_USER,
         staffRoles: ['OPERATOR', 'ARBITRATOR'],
         reason: REASON,
-        openDisputeContractIds: [CONTRACT_ID_2],
+        openDisputeContractIds: [CONTRACT_ID],
         range: ALL,
         readAt: new Date('2026-12-03T03:00:00.000Z'),
       },
@@ -122,12 +119,15 @@ describe('StaffUseCases (design §2.4)', () => {
     ).rejects.toMatchObject({ status });
   });
 
-  it('refuses a conversation without contracts (409) and an unknown one (404)', async () => {
+  it('never reads an RFQ conversation (409, D151), even with a contract of its RFQ in dispute; an unknown one is 404', async () => {
+    disputes.open.add(CONTRACT_ID);
+    store.add(conversation({ kind: 'RFQ', lastSequence: 1 }));
     store.state.contracts.clear();
 
     await expect(
       staff.readForDispute(operator, CONVERSATION_ID, REASON, ALL),
-    ).rejects.toMatchObject({ status: 409 });
+    ).rejects.toMatchObject({ status: 409, code: 'NO_OPEN_DISPUTE' });
+    expect(disputes.asked).toEqual([]);
     await expect(
       staff.readForDispute(
         operator,
@@ -163,7 +163,9 @@ describe('StaffUseCases (design §2.4)', () => {
     expect(found).toEqual([
       expect.objectContaining({
         conversationId: CONVERSATION_ID,
-        contractIds: [CONTRACT_ID, CONTRACT_ID_2],
+        kind: 'CONTRACT',
+        contractId: CONTRACT_ID,
+        lastMessagePreview: null,
         unread: 0,
       }),
     ]);

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
+import { AnchorChainHeads } from './application/anchor-chain-heads';
 import { ConversationUseCases } from './application/conversation.use-cases';
 import { ConversationEventHandlers } from './application/event-handlers';
 import {
@@ -19,6 +20,8 @@ import {
   MEMBERSHIP_PORT,
   PUSH_PORT,
   RFQ_SUMMARY_PORT,
+  LISTING_OWNER_PORT,
+  type ListingOwnerPort,
   type Clock,
   type ConversationStore,
   type DisputeStatusPort,
@@ -31,6 +34,7 @@ import { StaffUseCases } from './application/staff.use-cases';
 import type { AppConfig } from './config/env.validation';
 import {
   DisputeStatusClient,
+  ListingOwnerClient,
   RfqSummaryClient,
 } from './infrastructure/clients/dispute-status.client';
 import { MembershipClient } from './infrastructure/clients/membership.client';
@@ -40,7 +44,9 @@ import {
 } from './infrastructure/http/conversations.controller';
 import { ConversationEventConsumer } from './infrastructure/messaging/conversation-event.consumer';
 import { DlqMonitor } from './infrastructure/messaging/dlq-monitor';
+import { ChainHeadAnchorJob } from './infrastructure/messaging/chain-head-anchor.job';
 import { MessagingModule } from './infrastructure/messaging/messaging.module';
+import { OutboxRelay } from './infrastructure/messaging/outbox-relay';
 import { MysqlConversationStore } from './infrastructure/persistence/mysql-conversation.store';
 import { PersistenceModule } from './infrastructure/persistence/persistence.module';
 import { ConversationSocketServer } from './infrastructure/push/conversation-socket.server';
@@ -109,6 +115,14 @@ export class SocketLifecycle
         return new RfqSummaryClient(url === null ? null : http(config, url));
       },
     },
+    {
+      provide: LISTING_OWNER_PORT,
+      inject: [ConfigService],
+      useFactory: (config: Config): ListingOwnerPort =>
+        new ListingOwnerClient(
+          http(config, config.get('productServiceUrl', { infer: true })),
+        ),
+    },
     InMemoryPushBroker,
     { provide: PUSH_PORT, useExisting: InMemoryPushBroker },
     {
@@ -117,6 +131,7 @@ export class SocketLifecycle
         CONVERSATION_STORE,
         MEMBERSHIP_PORT,
         RFQ_SUMMARY_PORT,
+        LISTING_OWNER_PORT,
         PUSH_PORT,
         CLOCK,
         ID_GENERATOR,
@@ -125,6 +140,7 @@ export class SocketLifecycle
         store: ConversationStore,
         memberships: MembershipPort,
         summaries: RfqSummaryPort,
+        listings: ListingOwnerPort,
         push: PushPort,
         clock: Clock,
         ids: IdGenerator,
@@ -133,6 +149,7 @@ export class SocketLifecycle
           store,
           memberships,
           summaries,
+          listings,
           push,
           clock,
           ids,
@@ -153,6 +170,14 @@ export class SocketLifecycle
       useFactory: (clock: Clock, ids: IdGenerator) =>
         new ConversationEventHandlers(clock, ids),
     },
+    {
+      provide: AnchorChainHeads,
+      inject: [CONVERSATION_STORE, CLOCK],
+      useFactory: (store: ConversationStore, clock: Clock) =>
+        new AnchorChainHeads(store, clock),
+    },
+    ChainHeadAnchorJob,
+    OutboxRelay,
     ConversationEventConsumer,
     DlqMonitor,
     {

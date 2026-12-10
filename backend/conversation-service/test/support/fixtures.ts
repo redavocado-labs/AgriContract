@@ -47,7 +47,7 @@ export const conversation = (
   buyerOrganizationId: BUYER_ORG,
   sellerOrganizationId: SELLER_ORG,
   rfqId: RFQ_ID,
-  origin: 'RFQ',
+  kind: 'RFQ',
   sellerVisible: true,
   status: 'OPEN',
   lastSequence: 0,

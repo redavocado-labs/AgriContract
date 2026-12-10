@@ -47,13 +47,8 @@ const byType = new Map(
 /** Fields each parser requires / reads when present. */
 const READS: Record<string, { required: string[]; optional?: string[] }> = {
   'contract.created': {
-    required: ['contractId', 'listingId'],
-    optional: [
-      'rfqId',
-      'conversationId',
-      'buyerOrganizationId',
-      'sellerOrganizationId',
-    ],
+    required: ['contractId'],
+    optional: ['rfqId', 'buyerOrganizationId', 'sellerOrganizationId'],
   },
   'contract.signed': { required: ['contractId'] },
   'contract.activated': { required: ['contractId'] },
