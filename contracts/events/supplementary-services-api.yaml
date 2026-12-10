@@ -714,7 +714,7 @@ paths:
         Source product-service design §2.3c (D104). ACCEPT closes the review as ACCEPTED (legitimate case:
         shared household, lease, re-survey). CONFIRM_RISK closes it as RISK_CONFIRMED. REQUEST_EVIDENCE sets
         NEEDS_EVIDENCE and sends notification.plot_evidence_requested (MSG26); a new cadastral extract or field
-        photo for the plot puts the review back to OPEN. Outcomes are labels shown to buyers; nothing blocks a
+        photo for the plot (planned, D152: or legal document) puts the review back to OPEN. Outcomes are labels shown to buyers; nothing blocks a
         listing. A repeat of the same Idempotency-Key returns the stored result.
       x-owner: product-service
       x-auth: OPERATOR
@@ -2888,11 +2888,13 @@ paths:
       x-implementation: planned
       x-owner: product-service
       x-auth: SELLER
-      summary: Attach a land-use certificate or a local authority letter to one of the seller's plots (EUDR layer 3)
+      summary: Attach a land-use certificate or a local authority letter to one of the seller's plots (EUDR legality track)
       description: >-
-        Product design §2.2.6 (D134). Same file rules as uploadCadastralExtract (raw body to file-service,
+        Product design §2.2.6 (D134, D152). Same file rules as uploadCadastralExtract (raw body to file-service,
         JPG/PNG/PDF, at most 10 MiB, Idempotency-Key). Allowed at any time, also before layers 1-2 finish;
-        it never skips them. Documents only decide legalLandUse and sellerResponsibility, never eudrStatus PASS.
+        it never skips them. When the file is READY the plot opens or joins a LAND_DOCUMENT review (a cadastral
+        extract does the same), whatever its screening layers say, and the OPERATOR checks it by hand with
+        concludePlotLandDocumentCheck. Documents only decide legalLandUse and sellerResponsibility, never eudrStatus PASS.
         A document is shared with a buyer only through the evidence package and only with SHARE_ORIGINAL_DOCUMENTS.
       parameters:
         - { name: registryEntryId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2944,12 +2946,12 @@ paths:
       x-implementation: planned
       x-owner: product-service
       x-auth: OPERATOR
-      summary: Layer 3 conclusion on a FOREST_RISK review of a layer-2 DETECTED or INSUFFICIENT_DATA plot, three separate labels
+      summary: Layer 3 conclusion on a FOREST_RISK review of a layer-2 DETECTED or INSUFFICIENT_DATA plot, two separate labels
       description: >-
         Product design §2.2.6. NOT_DEFORESTATION needs at least one imagery evidence item (historical satellite
         imagery or a geotagged field photo); documents alone are refused (400 IMAGERY_EVIDENCE_REQUIRED).
-        DEFORESTATION_CONFIRMED stays NOT_PASS whatever the documents say. legalLandUse CONFIRMED means
-        "documents checked against the plot", never a state certification of land rights.
+        DEFORESTATION_CONFIRMED stays NOT_PASS whatever the documents say. legalLandUse is not set here: it
+        belongs to the legality track, concludePlotLandDocumentCheck (D152).
       parameters:
         - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
@@ -2964,6 +2966,37 @@ paths:
         "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
         "404": { description: "PLOT_REVIEW_NOT_FOUND" }
         "409": { description: "Review is not an open FOREST_RISK review of a plot whose layer 2 is DETECTED or INSUFFICIENT_DATA" }
+  /api/v1/admin/plot-reviews/{reviewId}/land-document-check:
+    post:
+      operationId: concludePlotLandDocumentCheck
+      x-implementation: planned
+      x-owner: product-service
+      x-auth: OPERATOR
+      summary: EUDR legality track (D152) - record the hand check of a plot's legal documents against the plot
+      description: >-
+        Product design §2.2.6, track B. The OPERATOR compares the name, commune/province, parcel number and
+        area on the documents with the plot and its seller; no OCR, no QR lookup. Sets legalLandUse CONFIRMED or
+        NOT_CONFIRMED and checkedAgainstPlot on each listed file. CONFIRMED means "AgriContract checked the
+        documents the seller provided against the plot", never a state certification of land rights (D135).
+        Never changes eudrStatus. Bound to the plot's shape as review conclusions are (D113): a later shape
+        change puts legalLandUse back to UNKNOWN. A review whose only reason is LAND_DOCUMENT closes as
+        ACCEPTED; a review with other reasons stays open for decidePlotReview / concludePlotEudrReview.
+        Missing documents: use decidePlotReview REQUEST_EVIDENCE. A repeat of the same Idempotency-Key
+        returns the stored result.
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlotLandDocumentCheckRequest' }
+      responses:
+        "200": { description: The review after the check, content: { application/json: { schema: { $ref: '#/components/schemas/PlotReviewDetail' } } } }
+        "400": { description: "VALIDATION_ERROR, or a fileId that is not a READY legal document of this plot" }
+        "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
+        "404": { description: "PLOT_REVIEW_NOT_FOUND" }
+        "409": { description: "Review is closed or has no LAND_DOCUMENT reason" }
   /internal/v1/eudr/contracts/{contractId}/plot-evidence:
     get:
       operationId: getContractPlotEudrEvidence
@@ -3537,7 +3570,7 @@ components:
         reportDueAt: { type: string, format: date-time }
         endedAt: { type: ['string', 'null'], format: date-time, description: "When the assignment ended; null while active." }
         status: { enum: [PENDING, SUBMITTED, CANCELLED, EXPIRED], description: "Derived, see listMyInspectionAssignments." }
-    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH], description: "PROVINCE_MISMATCH added by D107: the coordinates touch no part of the declared province. FOREST_RISK also covers EUDR layer 3 (D134): a plot whose layer 2 is DETECTED or INSUFFICIENT_DATA opens or joins a FOREST_RISK review, concluded with concludePlotEudrReview." }
+    PlotReviewReason: { enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH], x-planned-values: { values: [LAND_DOCUMENT], decision: D152, note: 'Added to the enum with the layer-3 code (#844).' }, description: "PROVINCE_MISMATCH added by D107: the coordinates touch no part of the declared province. FOREST_RISK also covers EUDR layer 3 (D134): a plot whose layer 2 is DETECTED or INSUFFICIENT_DATA opens or joins a FOREST_RISK review, concluded with concludePlotEudrReview. LAND_DOCUMENT (D152, legality track): a legal document of the plot (land-use certificate, local authority letter, cadastral extract) became READY, whatever the plot's screening layers say; concluded with concludePlotLandDocumentCheck." }
     PlotReviewSummary:
       type: object
       additionalProperties: false
@@ -4354,7 +4387,7 @@ components:
         eudrStatus: { $ref: '#/components/schemas/EudrStatus' }
         satelliteChange: { enum: [NOT_RUN, PENDING, NONE, DETECTED, INSUFFICIENT_DATA], description: "Layer 2. NOT_RUN when layer 1 was LOW_RISK." }
         sellerResponsibility: { enum: [NOT_INVOLVED, INVOLVED, UNKNOWN] }
-        legalLandUse: { enum: [CONFIRMED, NOT_CONFIRMED, UNKNOWN], description: "CONFIRMED = AgriContract checked the seller's documents against the plot; not a state certification." }
+        legalLandUse: { enum: [CONFIRMED, NOT_CONFIRMED, UNKNOWN], description: "Legality track (D152), independent of eudrStatus. CONFIRMED = AgriContract checked the seller's documents against the plot; not a state certification. Set by concludePlotLandDocumentCheck; UNKNOWN until then and again after a shape change." }
         lastCheckedAt: { type: ['string', 'null'], format: date-time }
         changeYear: { type: ['integer', 'null'], minimum: 2021 }
         changeAreaHectares: { type: ['number', 'null'], minimum: 0 }
@@ -4404,7 +4437,7 @@ components:
               fileId: { type: string, format: uuid }
               kind: { enum: [LAND_USE_CERTIFICATE, LOCAL_AUTHORITY_LETTER, CADASTRAL_EXTRACT] }
               status: { enum: [PROCESSING, READY, FAILED] }
-              checkedAgainstPlot: { type: ['boolean', 'null'], description: Set by the OPERATOR's layer-3 conclusion. }
+              checkedAgainstPlot: { type: ['boolean', 'null'], description: 'Set by concludePlotLandDocumentCheck (D152); null until checked.' }
               uploadedAt: { type: string, format: date-time }
     ListingEudrAssessment:
       type: object
@@ -4433,12 +4466,11 @@ components:
     PlotEudrConclusionRequest:
       type: object
       additionalProperties: false
-      required: [eudrConclusion, sellerResponsibility, legalLandUse, evidence, note]
+      required: [eudrConclusion, sellerResponsibility, evidence, note]
       properties:
         eudrConclusion: { enum: [NOT_DEFORESTATION, DEFORESTATION_CONFIRMED, STILL_INSUFFICIENT] }
         notDeforestationReason: { type: ['string', 'null'], enum: [COFFEE_RENOVATION, SATELLITE_DATA_ERROR, CHANGE_BEFORE_2021, OTHER_NON_AGRICULTURAL_CHANGE, null] }
         sellerResponsibility: { enum: [NOT_INVOLVED, INVOLVED, UNKNOWN] }
-        legalLandUse: { enum: [CONFIRMED, NOT_CONFIRMED, UNKNOWN] }
         evidence:
           type: array
           minItems: 1
@@ -4449,6 +4481,24 @@ components:
             properties:
               type: { enum: [HISTORICAL_SATELLITE_IMAGERY, FIELD_PHOTO, LAND_USE_CERTIFICATE, LOCAL_AUTHORITY_LETTER, CADASTRAL_EXTRACT] }
               reference: { type: string, maxLength: 500, description: 'File id, or the imagery source + date viewed.' }
+        note: { type: string, minLength: 10, maxLength: 2000 }
+    PlotLandDocumentCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [legalLandUse, documents, note]
+      properties:
+        legalLandUse: { enum: [CONFIRMED, NOT_CONFIRMED] }
+        documents:
+          type: array
+          minItems: 1
+          description: Every READY legal document of the plot the OPERATOR looked at.
+          items:
+            type: object
+            additionalProperties: false
+            required: [fileId, matchesPlot]
+            properties:
+              fileId: { type: string, format: uuid }
+              matchesPlot: { type: boolean }
         note: { type: string, minLength: 10, maxLength: 2000 }
     PlotEudrEvidence:
       type: object
@@ -4473,7 +4523,7 @@ components:
               fileId: { type: string, format: uuid }
               kind: { enum: [LAND_USE_CERTIFICATE, LOCAL_AUTHORITY_LETTER, CADASTRAL_EXTRACT, FIELD_PHOTO] }
               sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
-              checkedAgainstPlot: { type: ['boolean', 'null'] }
+              checkedAgainstPlot: { type: ['boolean', 'null'], description: 'Set by concludePlotLandDocumentCheck (D152).' }
               checkedAt: { type: ['string', 'null'], format: date-time }
     EvidencePackage:
       type: object
