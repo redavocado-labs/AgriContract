@@ -1,9 +1,12 @@
 package com.agricontract.audit.infrastructure.config;
 
+import com.agricontract.audit.application.port.AuditNotificationPublisher;
 import com.agricontract.audit.application.port.TransactionRunner;
 import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
 import com.agricontract.audit.application.usecase.IngestAuditEventUseCaseImpl;
 import com.agricontract.audit.application.usecase.ReadAuditTrailUseCase;
+import com.agricontract.audit.application.usecase.ReadContractAuditRecordsUseCase;
+import com.agricontract.audit.application.usecase.RunScheduledChainVerificationUseCase;
 import com.agricontract.audit.application.usecase.VerifyAuditChainUseCase;
 import com.agricontract.audit.application.usecase.VerifyAuditChainUseCaseImpl;
 import com.agricontract.audit.domain.repository.AuditRecordRepository;
@@ -37,5 +40,16 @@ public class ClockConfig {
                                                 IngestAuditEventUseCase ingest, TransactionRunner transactions,
                                                 Clock clock) {
         return new ReadAuditTrailUseCase(records, verify, ingest, transactions, clock);
+    }
+
+    @Bean
+    ReadContractAuditRecordsUseCase readContractAuditRecordsUseCase(AuditRecordRepository records) {
+        return new ReadContractAuditRecordsUseCase(records);
+    }
+
+    @Bean
+    RunScheduledChainVerificationUseCase runScheduledChainVerificationUseCase(VerifyAuditChainUseCase verify,
+            AuditRecordRepository records, TransactionRunner transactions, AuditNotificationPublisher notifications) {
+        return new RunScheduledChainVerificationUseCase(verify, records, transactions, notifications);
     }
 }

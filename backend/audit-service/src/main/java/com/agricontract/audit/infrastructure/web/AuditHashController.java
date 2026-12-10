@@ -1,8 +1,6 @@
 package com.agricontract.audit.infrastructure.web;
 
-import com.agricontract.audit.application.exception.AuditTrailNotFoundException;
-import com.agricontract.audit.domain.model.SubjectType;
-import com.agricontract.audit.domain.repository.AuditRecordRepository;
+import com.agricontract.audit.application.usecase.ReadContractAuditRecordsUseCase;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -19,10 +17,10 @@ public class AuditHashController {
 
     static final String PATH = "/api/v1/security/audit-hash";
 
-    private final AuditRecordRepository records;
+    private final ReadContractAuditRecordsUseCase records;
     private final byte[] apiKey;
 
-    public AuditHashController(AuditRecordRepository records, @Value("${audit.external-verifier.api-key}") String apiKey) {
+    public AuditHashController(ReadContractAuditRecordsUseCase records, @Value("${audit.external-verifier.api-key}") String apiKey) {
         if (!StringUtils.hasText(apiKey)) {
             throw new IllegalStateException("AUDIT_EXTERNAL_VERIFIER_API_KEY must be set");
         }
@@ -37,9 +35,7 @@ public class AuditHashController {
             throw new AuditApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Missing or invalid verifier API key");
         }
         String id = AuditTrailController.uuid(contractId);
-        String hash = records.latestHash(SubjectType.CONTRACT, id)
-                .orElseThrow(() -> new AuditTrailNotFoundException(id));
-        return new AuditHashResponse(id, hash);
+        return new AuditHashResponse(id, records.latestHash(id));
     }
 
     record AuditHashResponse(String contractId, String recordHash) {

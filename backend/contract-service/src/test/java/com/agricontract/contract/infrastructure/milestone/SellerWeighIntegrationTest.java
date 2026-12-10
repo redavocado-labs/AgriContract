@@ -10,6 +10,7 @@ import com.agricontract.contract.application.dto.MilestoneEvidenceCommands;
 import com.agricontract.contract.application.exception.IdempotencyKeyReusedException;
 import com.agricontract.contract.application.exception.InvalidEventPayloadException;
 import com.agricontract.contract.application.exception.MilestoneNotFoundException;
+import com.agricontract.contract.application.dto.EvidenceFileContent;
 import com.agricontract.contract.application.port.EvidenceFileStore;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.application.service.EvidenceAttachment;
@@ -520,7 +521,7 @@ class SellerWeighIntegrationTest {
         String photo = uploadReady(SELLER, first);
         String scanning = uploadFile(SELLER, first, UUID.randomUUID()).fileId();
 
-        EvidenceFileStore.FileContent content = readEvidence.execute(id(), first.milestoneId(), photo, BUYER,
+        EvidenceFileContent content = readEvidence.execute(id(), first.milestoneId(), photo, BUYER,
                 java.util.Set.of("BUYER"));
         assertThat(new String(content.body().readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("bytes of " + photo);
 

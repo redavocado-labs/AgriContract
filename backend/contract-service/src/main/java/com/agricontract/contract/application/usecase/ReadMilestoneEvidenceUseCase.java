@@ -1,5 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.application.dto.EvidenceFileContent;
 import com.agricontract.contract.application.exception.EvidenceFileNotFoundException;
 import com.agricontract.contract.application.port.EvidenceFileStore;
 import com.agricontract.contract.application.port.TransactionRunner;
@@ -27,8 +28,8 @@ public class ReadMilestoneEvidenceUseCase {
     private final EvidenceFileStore files;
     private final TransactionRunner transactions;
 
-    public EvidenceFileStore.FileContent execute(String contractId, String milestoneId, String fileId,
-                                                 String actorId, Set<String> roles) {
+    public EvidenceFileContent execute(String contractId, String milestoneId, String fileId,
+                                       String actorId, Set<String> roles) {
         transactions.inTransaction(() -> {
             access.require(contractId, milestoneId, actorId, roles, STAFF);
             MilestoneEvidenceFile file = evidence.findById(fileId)
@@ -36,6 +37,7 @@ public class ReadMilestoneEvidenceUseCase {
                     .orElseThrow(() -> new EvidenceFileNotFoundException(milestoneId, fileId));
             MilestoneEvidenceFile.requireReady(fileId, null, Map.of(fileId, file));
         });
-        return files.read(fileId);
+        EvidenceFileStore.FileContent content = files.read(fileId);
+        return new EvidenceFileContent(content.contentType(), content.contentLength(), content.body());
     }
 }

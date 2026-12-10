@@ -15,7 +15,7 @@ import com.agricontract.contract.application.dto.MilestoneEvidenceCommands;
 import com.agricontract.contract.application.exception.FileRejectedException;
 import com.agricontract.contract.application.exception.FileServiceUnavailableException;
 import com.agricontract.contract.application.exception.MilestoneNotFoundException;
-import com.agricontract.contract.application.port.EvidenceFileStore;
+import com.agricontract.contract.application.dto.EvidenceFileContent;
 import com.agricontract.contract.application.usecase.ConfirmMilestoneCleanUseCase;
 import com.agricontract.contract.application.usecase.FlagMilestoneUseCase;
 import com.agricontract.contract.application.usecase.GetMilestoneDetailUseCase;
@@ -178,7 +178,7 @@ class MilestoneDeliveryEndpointTest {
     void theEvidenceBytes_areStreamedWithTheirType_andNotCached() throws Exception {
         UUID file = UUID.randomUUID();
         when(readEvidence.execute(CONTRACT.toString(), MILESTONE.toString(), file.toString(), "user-1",
-                java.util.Set.of("BUYER"))).thenReturn(new EvidenceFileStore.FileContent("image/png", 3,
+                java.util.Set.of("BUYER"))).thenReturn(new EvidenceFileContent("image/png", 3,
                 new java.io.ByteArrayInputStream(new byte[] {7, 8, 9})));
 
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders

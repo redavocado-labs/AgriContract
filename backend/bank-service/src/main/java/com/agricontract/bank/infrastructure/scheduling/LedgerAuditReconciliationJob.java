@@ -1,6 +1,6 @@
 package com.agricontract.bank.infrastructure.scheduling;
 
-import com.agricontract.bank.application.port.AuditMilestoneReader;
+import com.agricontract.bank.application.exception.AuditUnavailableException;
 import com.agricontract.bank.application.usecase.ReconcileLedgerWithAudit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,7 +29,7 @@ public class LedgerAuditReconciliationJob {
         try {
             Instant to = clock.instant();
             reconciliation.execute(to.minus(window), to);
-        } catch (AuditMilestoneReader.Unavailable e) {
+        } catch (AuditUnavailableException e) {
             log.error("event=ledger_audit_reconciliation_unavailable reason={}", e.getMessage());
         } catch (RuntimeException e) {
             log.error("event=ledger_audit_reconciliation_failed", e);
