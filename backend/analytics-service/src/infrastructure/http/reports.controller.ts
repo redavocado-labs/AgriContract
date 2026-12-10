@@ -1,7 +1,11 @@
 import { Controller, Get, Inject, Query, Req, UseFilters } from '@nestjs/common';
 import type { IncomingMessage } from 'node:http';
-import type { ReportReader } from '../../application/port';
-import { getEscrowEffectiveness, getForceMajeureTrends, getTerminationReport } from '../../application/usecase/getReports';
+import {
+  getEscrowEffectiveness,
+  getForceMajeureTrends,
+  getTerminationReport,
+  type ReportReader,
+} from '../../application/usecase/getReports';
 import type { EscrowEffectivenessReport, ForceMajeureTrendReport, TerminationReport } from '../../domain/reports';
 import type { Config } from '../config';
 import { CONFIG, REPORT_READER } from '../nest/tokens';

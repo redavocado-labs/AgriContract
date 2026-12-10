@@ -14,9 +14,11 @@ import type {
   IngestEventCommand,
   IngestedEventStore,
   MilestoneFactRepository,
+  OutboxEvent,
   ReportedPattern,
   ReportedPatternStore,
 } from '../src/application/port';
+import { outboxEnvelope } from '../src/infrastructure/persistence/mysqlAmlPatterns';
 import { AML_SCAN, hasUnreportedContract, type NearThresholdCluster, type ScanWindow } from '../src/domain/amlPattern';
 import type {
   ContractDimension,
@@ -341,7 +343,7 @@ export class InMemoryReportedPatterns implements ReportedPatternStore<FakeTx> {
 
 /** event_outbox fake: the envelopes enqueued by committed transactions. */
 export class InMemoryOutbox implements EventOutbox<FakeTx> {
-  async enqueue(tx: FakeTx, envelope: EventEnvelope): Promise<void> {
-    tx.state.outbox.push(envelope);
+  async enqueue(tx: FakeTx, event: OutboxEvent): Promise<void> {
+    tx.state.outbox.push(outboxEnvelope(event));
   }
 }
