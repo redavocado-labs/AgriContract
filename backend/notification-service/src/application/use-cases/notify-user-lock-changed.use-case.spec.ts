@@ -112,7 +112,7 @@ describe('userLockChangedBody (user-lock-changed/v2)', () => {
         'Tài khoản AgriContract của bạn bị khoá đến:',
         '11/12/2026 11:00:00 (giờ Việt Nam)',
         '',
-        'Trong thời gian bị khoá, bạn không thể đăng bán, tạo chào giá hay ký',
+        'Trong thời gian bị khoá, bạn không thể đăng bán, tạo đề nghị hay ký',
         'hợp đồng.',
         '',
         'Mã lý do: STRATEGIC_ABANDONMENT',
@@ -125,7 +125,7 @@ describe('userLockChangedBody (user-lock-changed/v2)', () => {
     expect(userLockChangedBody(unlocked())).toBe(
       [
         'Lệnh khoá tài khoản AgriContract của bạn đã được gỡ và không còn lệnh',
-        'khoá nào khác: bạn có thể đăng bán, tạo chào giá và ký hợp đồng trở',
+        'khoá nào khác: bạn có thể đăng bán, tạo đề nghị và ký hợp đồng trở',
         'lại.',
         '',
         'Mã lý do: EARLY_UNLOCK_APPROVED',
@@ -143,7 +143,7 @@ describe('userLockChangedBody (user-lock-changed/v2)', () => {
         'lệnh khoá khác, nên tài khoản vẫn bị khoá đến:',
         '20/11/2026 07:00:00 (giờ Việt Nam)',
         '',
-        'Trong thời gian bị khoá, bạn không thể đăng bán, tạo chào giá hay ký',
+        'Trong thời gian bị khoá, bạn không thể đăng bán, tạo đề nghị hay ký',
         'hợp đồng.',
         '',
         'Mã lý do: EARLY_UNLOCK_APPROVED',

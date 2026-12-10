@@ -123,7 +123,7 @@ describe('escrowRemedyLegAlertBody', () => {
         `Quyết định:   ${REMEDY_DECISION_ID}`,
         `Khoản chuyển: ${REMEDY_LEG_ID}`,
         'Bên nhận:     SELLER',
-        'Số tiền:      45.000.000 ₫',
+        'Số tiền:      45.000.000,00 ₫',
         `Lệnh ngân hàng: ${REMEDY_BANK_COMMAND_ID}`,
         'Thất bại từ:',
         '24/11/2026 15:14:59 (giờ Việt Nam)',
@@ -143,9 +143,9 @@ describe('escrowRemedyLegAlertBody', () => {
   });
 
   it.each([
-    ['0.00', '0 ₫'],
+    ['0.00', '0,00 ₫'],
     ['999.99', '999,99 ₫'],
-    ['1000.00', '1.000 ₫'],
+    ['1000.00', '1.000,00 ₫'],
     ['9999999999999999.99', '9.999.999.999.999.999,99 ₫'],
   ])('groups the amount %s as text: %s', (amount, shown) => {
     expect(
