@@ -166,17 +166,39 @@ Câu trả lời trước hội đồng: engine nhóm tự viết; dữ liệu v
 
 **Lớp 3 — OPERATOR xem lại.** Lô `DETECTED` hoặc `INSUFFICIENT_DATA` mở (hoặc cộng vào) review lý do `FOREST_RISK` (cùng hàng chờ UC12 §2.3c; không thêm lý do mới để khỏi đổi enum đã đóng băng). Seller nộp được ngay từ lúc khai lô (không bỏ qua lớp 1, 2):
 - ảnh thực địa có tọa độ (UC11 — nay mở cả cho lô `DETECTED`/`INSUFFICIENT_DATA`);
-- giấy tờ pháp lý theo lô qua `uploadPlotLegalDocument`: `LAND_USE_CERTIFICATE` (sổ đỏ), `LOCAL_AUTHORITY_LETTER` (công văn xã/huyện), `CADASTRAL_EXTRACT` vẫn qua UC10.
+- giấy tờ pháp lý theo lô qua `uploadPlotLegalDocument`: `LAND_USE_CERTIFICATE` (sổ đỏ), `LOCAL_AUTHORITY_LETTER` (công văn xã/huyện), `CADASTRAL_EXTRACT` vẫn qua UC10. Giấy tờ đi đường B (dưới), không quyết định nhãn lớp 3 về rừng.
 
-OPERATOR kết luận bằng `concludePlotEudrReview`, **ba nhãn riêng**:
+OPERATOR kết luận lớp 3 bằng `concludePlotEudrReview`, **hai nhãn** (D152 tách `legalLandUse` sang đường B):
 
 | Nhãn | Giá trị | Căn cứ được dùng |
 |---|---|---|
 | `eudrConclusion` | `NOT_DEFORESTATION` (→ đạt), `DEFORESTATION_CONFIRMED` (→ không đạt), `STILL_INSUFFICIENT` | **Chỉ ảnh**: ảnh vệ tinh lịch sử độ phân giải cao 2018–nay, ảnh thực địa có tọa độ. `NOT_DEFORESTATION` chỉ khi ảnh cho thấy biến động không phải chuyển rừng thành đất trồng sau mốc (tái canh cà phê, dữ liệu vệ tinh sai, biến động có trước 2020) |
 | `sellerResponsibility` | `NOT_INVOLVED`, `INVOLVED`, `UNKNOWN` | giấy tờ + ảnh |
-| `legalLandUse` | `CONFIRMED`, `NOT_CONFIRMED`, `UNKNOWN` | giấy tờ |
 
 **Giấy tờ không bao giờ cho "đạt EUDR"** (FAQ EUDR bản 5: "không phá rừng" và "hợp pháp" là hai yêu cầu riêng; rừng xét theo hiện trạng, không theo loại đất trên giấy). Rừng chuyển thành vườn sau 2020 → không đạt, dù giấy tờ gì. Sổ đỏ không bắt buộc cho EUDR (luật nước sở tại không bắt thì EUDR không bắt); có thì dùng cho `legalLandUse`. `legalLandUse = CONFIRMED` nghĩa là **"AgriContract đã đối chiếu giấy chứng nhận số … do seller cung cấp: tên, địa chỉ thửa và vị trí khớp với lô đã khai (ngày …, operator …). Kết quả đối chiếu này không thay thế xác nhận của cơ quan nhà nước."** — sàn không xác nhận quyền sở hữu/quyền sử dụng đất (D135).
+
+**Hai đường song song (D152, 10/12/2026):** EUDR Điều 3 đòi hai thứ riêng: (a) không phá rừng, (b) sản xuất hợp pháp. Bản D134 chỉ cho kết luận `legalLandUse` trong review lớp 3, mà review đó chỉ mở khi lớp 2 `DETECTED`/`INSUFFICIENT_DATA` → lô sạch rừng có sổ đỏ thật vẫn `legalLandUse = UNKNOWN` mãi, nhãn "Đã đối chiếu giấy tờ sử dụng đất" không bao giờ hiện ở lô sạch. Nay tách:
+
+```text
+                         Seller khai lô
+                               │
+            ┌──────────────────┴──────────────────┐
+            ▼                                     ▼
+ ĐƯỜNG A — KHÔNG PHÁ RỪNG (3a)        ĐƯỜNG B — HỢP PHÁP (3b)
+ lớp 1 → lớp 2 → lớp 3                seller nộp sổ đỏ / công văn / trích lục
+ chỉ ảnh được tính                    → review LAND_DOCUMENT
+                                      → OPERATOR đối chiếu tay
+            │                                     │
+            ▼                                     ▼
+ eudrStatus (nhãn chính)              legalLandUse (nhãn phụ)
+```
+
+- **Mở review:** file giấy tờ (`LAND_USE_CERTIFICATE`, `LOCAL_AUTHORITY_LETTER`, hoặc trích lục UC10) chuyển `READY` → mở (hoặc cộng vào) review UC12 lý do `LAND_DOCUMENT`, bất kể lô đang ở lớp nào của đường A. Review đang `NEEDS_EVIDENCE` → về `OPEN` như UC10/UC11.
+- **Kết luận:** OPERATOR dùng `concludePlotLandDocumentCheck`: `legalLandUse` = `CONFIRMED` hoặc `NOT_CONFIRMED`, đánh dấu từng file khớp lô hay không (`checkedAgainstPlot`), ghi chú bắt buộc. Thiếu giấy → `REQUEST_EVIDENCE` như mọi review. Review chỉ còn lý do `LAND_DOCUMENT` → kết luận đóng review (`ACCEPTED`); review có lý do khác → chỉ ghi `legalLandUse`, review vẫn mở cho quyết định còn lại.
+- **Căn cứ đối chiếu (tay):** tên trên giấy ↔ seller/hộ thành viên của lô; tỉnh/xã, số thửa ↔ vị trí lô; diện tích ↔ diện tích lô. Câu chữ `CONFIRMED` giữ như đoạn trên (D135).
+- **Gắn hình lô (như D113):** sửa hình → `legalLandUse = UNKNOWN`, nộp lại giấy tờ để đối chiếu lại; review mở khoá sửa/xoá lô như mọi review (D111/D113).
+- **Không ảnh hưởng đường A:** `legalLandUse` không bao giờ đổi `eudrStatus`; `eudrStatus` không chặn đường B.
+- **Không OCR, không quét QR sổ đỏ (D152):** chưa có nguồn nhà nước cho bên thứ 3 tra cứu (QR chỉ có ở mẫu cấp từ 01/8/2024 theo TT 10/2024/TT-BTNMT, sổ cũ vẫn có giá trị; sổ đỏ trên VNeID mới vài tỉnh, không API; CSDL vùng trồng cà phê của Bộ NN&MT đang thí điểm, chưa thấy dữ liệu sổ đỏ). OCR qua cloud = thêm bên xử lý dữ liệu cá nhân, có thể ra nước ngoài (ND13, data-governance §9). Và không demo được bằng giấy tờ thật hay giả. → Hướng phát triển: OCR chạy local soi trước (chỉ lưu kết quả khớp/lệch, không lưu chữ đọc ra) + đính link QR cho OPERATOR.
 
 **`eudrStatus` của lô** (một giá trị, tính từ các lớp):
 
@@ -249,6 +271,7 @@ Phần này là nguồn để code. Chỗ nào khác các mục cũ (§2.2.1, §
 - **Trùng lô chéo seller (thay ngưỡng §2.3b, theo chuẩn ngành: WCF Active DRA Cocoa §5.2.5, Fairtrade Plot Insights — 10%):** khi tạo/import lại 1 lô, so với lô **của seller khác**. Tính phần chồng = diện tích giao ÷ diện tích **lô nhỏ hơn**. < 10% → coi là sai số GPS, bỏ qua. ≥ 10% → mở review lý do `OVERLAP` cho lô vừa khai, ghi `overlapPercent` và lô kia. Cùng `geometry_hash` → review lý do `DUPLICATE`. Không tự từ chối lô nào, ở bất kỳ mức % nào: % chỉ giúp Operator ưu tiên. Tính trên MySQL spatial (giao + diện tích theo SRID 4326, xấp xỉ đủ cho tỷ lệ).
 - **Lô dạng điểm = hình tròn (D109, 29/11/2026 — thay quy tắc "2 điểm cách < 10 m" của D104):** lô `POINT` (ghim GPS, ≤ 4 ha) được coi là hình tròn tâm là điểm ghim, diện tích = `areaHectares` seller khai (bán kính √(A/π)), rồi so như polygon với cùng quy tắc 10% lô nhỏ hơn — cả điểm–điểm lẫn điểm–polygon, `overlapPercent` là % thật. Căn cứ: Satelligence (kiểm dữ liệu vị trí cho Fairtrade Plot Insights) xử lý point bằng hình tròn theo diện tích lô; EUDR/Fairtrade không quy định ngưỡng mét nào cho 2 điểm gần nhau, nên bỏ con số 10 m tự đặt.
 - **Rủi ro rừng:** lô có kết quả `HIGH_RISK` hoặc `INCONCLUSIVE` → review lý do `FOREST_RISK`.
+- **Giấy tờ đất (D152, §2.2.6 đường B):** file giấy tờ của lô `READY` → review lý do `LAND_DOCUMENT`.
 - **Lệch tỉnh (D107, 29/11/2026 — làm đủ §2.2.2):** đối chiếu tỉnh khai với tập tỉnh mà toạ độ lô chạm (§2.2.2/§2.2.3). Tỉnh khai nằm trong tập → khớp (kể cả lô vắt ranh giới); không ranh giới nào chạm → không kết luận, không bao giờ coi là lệch. Lệch → `PlotRegistryItem.provinceMismatch = true` (seller thấy cảnh báo trên "Lô đất của tôi") và mở/cộng review lý do `PROVINCE_MISMATCH`. Bằng chứng xin: trích lục địa chính (UC10 — ghi rõ tỉnh của thửa); ảnh thực địa không áp dụng (UC11 chỉ cho lô có nhãn rừng). Không chặn lô/listing.
 - Mỗi lô có tối đa 1 review đang mở (`OPEN`/`NEEDS_EVIDENCE`); lý do mới cộng vào review đang mở.
 - **Sửa lô (D111, 29/11/2026):** khai lô (`registerPlot`) không bao giờ sửa lô cũ: tên hộ trùng lô đang có của chính seller → từ chối `PLOT_LABEL_EXISTS` (ghim: 409; KML: placemark đó vào danh sách bị từ chối, placemark khác vẫn khai). Sửa hình/tỉnh khai qua nút "Sửa lô" riêng (`PATCH /api/v1/plots/{registryEntryId}`, `updatePlot`; tên hộ không sửa). Hình mới chạy lại mọi kiểm tra như lô mới (rừng về `PENDING`, tỉnh, trùng lô) và **mất dấu ảnh thực địa** (`fieldPhotoVerifiedAt` về null, 30/11/2026 — Cường chốt): ảnh chỉ chứng minh cho hình nó được kiểm, muốn có lại dấu thì gửi ảnh mới (UC11). Chỉ sửa tỉnh khai → giữ dấu. **Lô đang có review mở → không cho sửa (`409 PLOT_UNDER_REVIEW`)**: seller chờ Operator kết luận hoặc nộp bằng chứng được xin. Vì vậy review không bao giờ phải đổi theo hình mới. Lý do: chặn trùng tên tránh nhân đôi lô khi seller upload lại cùng file KML (so trùng chỉ xét lô seller khác nên không bắt được); khoá sửa khi review mở giữ số liệu review luôn khớp hình mà Operator đang xét.
