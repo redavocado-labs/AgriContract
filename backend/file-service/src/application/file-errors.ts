@@ -121,3 +121,10 @@ export class FileFailedError extends FileServiceError {
     super('File was rejected by the virus scan and cannot be attached');
   }
 }
+
+/** 400: page or size of a paged read is out of range. */
+export class InvalidPageRequestError extends FileServiceError {
+  constructor(readonly problems: readonly string[]) {
+    super(problems.join('; '));
+  }
+}

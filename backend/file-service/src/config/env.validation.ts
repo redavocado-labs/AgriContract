@@ -26,6 +26,8 @@ export interface AppConfig {
    * storeOnBehalfOf), the same SERVICE_INTERNAL_SECRET as the other services.
    */
   serviceInternalSecret: string;
+  /** X-Gateway-Secret the API gateway sends on /api/v1 routes (GATEWAY_INTERNAL_SECRET). */
+  gatewayInternalSecret: string;
   /** Broker of the outbox (file.uploaded.direct, file.ready, file.failed) and the scan queue. */
   rabbitmq: {
     host: string;
@@ -169,6 +171,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
     },
     serverPort: port('SERVER_PORT', 8089),
     serviceInternalSecret: text('SERVICE_INTERNAL_SECRET', 'changeme-internal'),
+    gatewayInternalSecret: text('GATEWAY_INTERNAL_SECRET', 'changeme-gateway'),
     rabbitmq: {
       host: text('RABBITMQ_HOST', 'localhost'),
       port: port('RABBITMQ_PORT', 5672),

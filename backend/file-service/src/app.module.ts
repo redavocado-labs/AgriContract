@@ -5,6 +5,7 @@ import { FileByIdModule } from './file-by-id.module';
 import { EmailIntakeModule } from './email-intake.module';
 import { FileLifecycleModule } from './file-lifecycle.module';
 import { HealthModule } from './infrastructure/health/health';
+import { IntakeFailuresModule } from './intake-failures.module';
 import { PersistenceModule } from './infrastructure/persistence/persistence.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
 import { StoreFileModule } from './store-file.module';
@@ -26,6 +27,7 @@ import { VirusScanModule } from './virus-scan.module';
     VirusScanModule,
     FileLifecycleModule,
     EmailIntakeModule,
+    IntakeFailuresModule,
   ],
 })
 export class AppModule {}
