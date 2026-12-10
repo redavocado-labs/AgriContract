@@ -2969,7 +2969,7 @@ paths:
         "400": { description: "VALIDATION_ERROR or IMAGERY_EVIDENCE_REQUIRED" }
         "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
         "404": { description: "PLOT_REVIEW_NOT_FOUND" }
-        "409": { description: "Review is not an open FOREST_RISK review of a plot whose layer 2 is DETECTED or INSUFFICIENT_DATA" }
+        "409": { description: "PLOT_REVIEW_CLOSED; PLOT_REVIEW_NOT_EUDR: no FOREST_RISK reason, or layer 2 is not DETECTED or INSUFFICIENT_DATA; IDEMPOTENCY_KEY_REUSED with another body" }
   /api/v1/admin/plot-reviews/{reviewId}/land-document-check:
     post:
       operationId: concludePlotLandDocumentCheck
@@ -2998,10 +2998,10 @@ paths:
             schema: { $ref: '#/components/schemas/PlotLandDocumentCheckRequest' }
       responses:
         "200": { description: The review after the check, content: { application/json: { schema: { $ref: '#/components/schemas/PlotReviewDetail' } } } }
-        "400": { description: "VALIDATION_ERROR, or a fileId that is not a READY legal document of this plot" }
+        "400": { description: "VALIDATION_ERROR; PLOT_DOCUMENT_NOT_READY: a fileId that is not a READY legal document of this plot" }
         "403": { description: "Not OPERATOR (no fallback, data-governance 5.4)" }
         "404": { description: "PLOT_REVIEW_NOT_FOUND" }
-        "409": { description: "Review is closed or has no LAND_DOCUMENT reason" }
+        "409": { description: "PLOT_REVIEW_CLOSED; PLOT_REVIEW_NO_LAND_DOCUMENT: the review has no LAND_DOCUMENT reason; IDEMPOTENCY_KEY_REUSED with another body" }
   /internal/v1/eudr/contracts/{contractId}/plot-evidence:
     get:
       operationId: getContractPlotEudrEvidence
@@ -3668,7 +3668,7 @@ components:
                 additionalProperties: false
                 required: [decision, note, operatorId, decidedAt]
                 properties:
-                  decision: { enum: [ACCEPT, CONFIRM_RISK, REQUEST_EVIDENCE] }
+                  decision: { enum: [ACCEPT, CONFIRM_RISK, REQUEST_EVIDENCE], x-planned-values: { values: [EUDR_CONCLUSION, LAND_DOCUMENT_CHECK], decision: D152, note: 'concludePlotEudrReview and concludePlotLandDocumentCheck rows; the labels they set are on the plot (eudr). Added with #844.' } }
                   note: { type: string }
                   operatorId: { type: string, format: uuid }
                   decidedAt: { type: string, format: date-time }
@@ -3686,7 +3686,7 @@ components:
         geoRiskLevel: { type: ['string', 'null'], enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE, null] }
         fieldPhotoVerified: { type: boolean }
         eudr: { oneOf: [{ $ref: '#/components/schemas/PlotEudrLabels' }, { type: 'null' }], x-implementation: planned, description: D134. }
-        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "Of the latest review opened on the shape this listing copied (D113: same geometry hash, and same declared area for a POINT), so a decision is never shown next to a shape the Operator did not see. UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when that shape never had a review." }
+        reviewOutcome: { type: ['string', 'null'], enum: [UNDER_REVIEW, ACCEPTED, RISK_CONFIRMED, null], description: "Of the latest review opened on the shape this listing copied (D113: same geometry hash, and same declared area for a POINT), so a decision is never shown next to a shape the Operator did not see. UNDER_REVIEW while OPEN or NEEDS_EVIDENCE; null when that shape never had a review. A review whose only reason is LAND_DOCUMENT (D152) is skipped: the legality check shows only through eudr.legalLandUse, so uploading a certificate never makes a plot look under review." }
     PlotRegistryPage:
       type: object
       additionalProperties: false
