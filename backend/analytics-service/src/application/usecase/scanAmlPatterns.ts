@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createEnvelope, type TransactionRunner } from '@agricontract/eventing';
 import { scanWindow, sortedContractIds, type ScanWindow } from '../../domain/amlPattern';
-import type { AmlClusterReader, EventOutbox, ReportedPatternStore } from '../port';
+import type { AmlClusterReader, EventOutbox, OutboxEvent, ReportedPatternStore, TransactionRunner } from '../port';
 
 export const STRUCTURING_PATTERN_DETECTED = 'analytics.structuring_pattern_detected';
 export const ANALYTICS_PRODUCER = 'analytics-service';
@@ -44,10 +43,9 @@ export class ScanAmlPatterns<Tx> {
       for (const cluster of found) {
         const contractIds = sortedContractIds(cluster);
         const patternId = newId();
-        const envelope = createEnvelope({
+        const event: OutboxEvent = {
           eventId: newId(),
           eventType: STRUCTURING_PATTERN_DETECTED,
-          producer: ANALYTICS_PRODUCER,
           aggregateId: patternId,
           occurredAt: scanAt,
           payload: {
@@ -59,7 +57,7 @@ export class ScanAmlPatterns<Tx> {
             windowEnd: window.end.toISOString(),
             detectedAt: scanAt.toISOString(),
           },
-        });
+        };
         const isNew = await reported.recordIfNew(tx, {
           patternId,
           buyerId: cluster.buyerId,
@@ -67,11 +65,11 @@ export class ScanAmlPatterns<Tx> {
           contractIds,
           nearThresholdCount: contractIds.length,
           window,
-          eventId: envelope.eventId,
+          eventId: event.eventId,
           detectedAt: scanAt,
         });
         if (!isNew) continue;
-        await outbox.enqueue(tx, envelope);
+        await outbox.enqueue(tx, event);
         published += 1;
       }
       return { window, clusters: found.length, published };

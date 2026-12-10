@@ -1,5 +1,19 @@
-import { isDuplicateKey, MysqlOutboxStore, Outbox, type EventEnvelope, type MysqlConnectionLike } from '@agricontract/eventing';
-import type { AmlClusterReader, EventOutbox, ReportedPattern, ReportedPatternStore } from '../../application/port';
+import {
+  createEnvelope,
+  isDuplicateKey,
+  MysqlOutboxStore,
+  Outbox,
+  type EventEnvelope,
+  type MysqlConnectionLike,
+} from '@agricontract/eventing';
+import type {
+  AmlClusterReader,
+  EventOutbox,
+  OutboxEvent,
+  ReportedPattern,
+  ReportedPatternStore,
+} from '../../application/port';
+import { ANALYTICS_PRODUCER } from '../../application/usecase/scanAmlPatterns';
 import { AML_SCAN, type NearThresholdCluster, type ScanWindow } from '../../domain/amlPattern';
 import { toMysqlDateTime } from './ingestedEventStore';
 
@@ -79,7 +93,12 @@ export class MysqlReportedPatternStore implements ReportedPatternStore<MysqlConn
 export class MysqlEventOutbox implements EventOutbox<MysqlConnectionLike> {
   private readonly outbox = new Outbox(new MysqlOutboxStore());
 
-  enqueue(tx: MysqlConnectionLike, envelope: EventEnvelope): Promise<void> {
-    return this.outbox.enqueue(tx, envelope);
+  enqueue(tx: MysqlConnectionLike, event: OutboxEvent): Promise<void> {
+    return this.outbox.enqueue(tx, outboxEnvelope(event));
   }
+}
+
+/** The envelope of an event the scan reported: the use case chose its eventId, analytics-service is the producer. */
+export function outboxEnvelope(event: OutboxEvent): EventEnvelope {
+  return createEnvelope({ ...event, producer: ANALYTICS_PRODUCER });
 }
