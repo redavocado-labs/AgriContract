@@ -38,7 +38,7 @@ import { NotifyBreachNoticeUseCase } from './notify-breach-notice.use-case';
 import { NotifyMilestoneStatusUseCase } from './notify-milestone-status.use-case';
 import { NotifyRemedyFinalizedUseCase } from './notify-remedy-finalized.use-case';
 
-const config = validate(process.env);
+const config = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env });
 const db = config.db;
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
 

@@ -1,6 +1,23 @@
 import { Logger, Module, type Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationSender } from './application/notification-sender';
+import { MyNotificationsUseCases } from './application/my-notifications.use-cases';
+import {
+  IN_APP_NOTIFICATIONS,
+  NOTIFICATION_PREFERENCES,
+  type InAppNotificationRepository,
+  type NotificationPreferenceRepository,
+} from './application/ports/in-app.port';
+import { MyNotificationsController } from './infrastructure/http/my-notifications.controller';
+import {
+  MysqlInAppNotificationRepository,
+  MysqlNotificationPreferenceRepository,
+} from './infrastructure/persistence/in-app.mysql-repository';
+import {
+  IN_APP_PUSH_BROKER,
+  InMemoryInAppPushBroker,
+  NotificationSocketServer,
+} from './infrastructure/push/in-app-push';
 import type { AppConfig } from './config/env.validation';
 import { EMAIL_PORT, type EmailPort } from './application/ports/email.port';
 import {
@@ -40,6 +57,9 @@ import {
   NotifyPlotEvidenceRequestedUseCase,
   NotifyUserLockChangedUseCase,
   NotifyMutualTerminationProposedUseCase,
+  NotifyContractActivatedUseCase,
+  NotifyContractOfferReceivedUseCase,
+  NotifyContractSignatureRecordedUseCase,
 } from './application/use-cases';
 import {
   NodemailerEmailAdapter,
@@ -87,7 +107,31 @@ const USE_CASES = {
  */
 @Module({
   imports: [PersistenceModule, MessagingModule],
+  controllers: [MyNotificationsController],
   providers: [
+    {
+      provide: IN_APP_NOTIFICATIONS,
+      useClass: MysqlInAppNotificationRepository,
+    },
+    {
+      provide: NOTIFICATION_PREFERENCES,
+      useClass: MysqlNotificationPreferenceRepository,
+    },
+    { provide: IN_APP_PUSH_BROKER, useValue: new InMemoryInAppPushBroker() },
+    NotificationSocketServer,
+    {
+      provide: MyNotificationsUseCases,
+      inject: [
+        IN_APP_NOTIFICATIONS,
+        NOTIFICATION_PREFERENCES,
+        IN_APP_PUSH_BROKER,
+      ],
+      useFactory: (
+        notifications: InAppNotificationRepository,
+        preferences: NotificationPreferenceRepository,
+        push: InMemoryInAppPushBroker,
+      ) => new MyNotificationsUseCases(notifications, preferences, push),
+    },
     {
       provide: NOTIFICATION_LOG_REPOSITORY,
       useClass: MysqlNotificationLogRepository,
@@ -97,15 +141,26 @@ const USE_CASES = {
     { provide: SHUTDOWN_CONTROLLER, useFactory: () => new AbortController() },
     {
       provide: NotificationSender,
-      inject: [NOTIFICATION_LOG_REPOSITORY, EMAIL_PORT, SHUTDOWN_CONTROLLER],
+      inject: [
+        NOTIFICATION_LOG_REPOSITORY,
+        EMAIL_PORT,
+        SHUTDOWN_CONTROLLER,
+        IN_APP_NOTIFICATIONS,
+        NOTIFICATION_PREFERENCES,
+        IN_APP_PUSH_BROKER,
+      ],
       useFactory: (
         logs: NotificationLogRepository,
         email: EmailPort,
         shutdown: AbortController,
+        notifications: InAppNotificationRepository,
+        preferences: NotificationPreferenceRepository,
+        push: InMemoryInAppPushBroker,
       ) =>
         new NotificationSender(logs, email, {
           logger: new Logger(NotificationSender.name),
           shutdown: shutdown.signal,
+          inApp: { notifications, preferences, push },
         }),
     },
     useCaseOf(NotifyCategoryApprovedUseCase),
@@ -125,6 +180,9 @@ const USE_CASES = {
     useCaseOf(NotifyReconciliationMismatchUseCase),
     useCaseOf(NotifyVerifierKeyAnchorUseCase),
     useCaseOf(NotifyMutualTerminationProposedUseCase),
+    useCaseOf(NotifyContractOfferReceivedUseCase),
+    useCaseOf(NotifyContractSignatureRecordedUseCase),
+    useCaseOf(NotifyContractActivatedUseCase),
     {
       provide: DOCUMENT_FILES,
       inject: [ConfigService],
@@ -237,6 +295,9 @@ const USE_CASES = {
         NotifyVerifierKeyAnchorUseCase,
         NotifyMutualTerminationProposedUseCase,
         NotifyPlotEvidenceRequestedUseCase,
+        NotifyContractOfferReceivedUseCase,
+        NotifyContractSignatureRecordedUseCase,
+        NotifyContractActivatedUseCase,
       ],
       useFactory: (
         contractAnchor: NotifyContractAnchorUseCase,
@@ -264,6 +325,9 @@ const USE_CASES = {
         verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase,
         mutualTerminationProposed: NotifyMutualTerminationProposedUseCase,
         plotEvidenceRequested: NotifyPlotEvidenceRequestedUseCase,
+        contractOfferReceived: NotifyContractOfferReceivedUseCase,
+        contractSignatureRecorded: NotifyContractSignatureRecordedUseCase,
+        contractActivated: NotifyContractActivatedUseCase,
       ) =>
         commandRoutes({
           contractAnchor,
@@ -291,6 +355,9 @@ const USE_CASES = {
           verifierKeyAnchor,
           mutualTerminationProposed,
           plotEvidenceRequested,
+          contractOfferReceived,
+          contractSignatureRecorded,
+          contractActivated,
         }),
     },
     {

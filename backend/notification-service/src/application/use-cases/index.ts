@@ -28,3 +28,8 @@ export { NotifySecurityLockChangedUseCase } from './notify-security-lock-changed
 export { NotifyReconciliationMismatchUseCase } from './notify-reconciliation-mismatch.use-case';
 export { NotifyVerifierKeyAnchorUseCase } from './notify-verifier-key-anchor.use-case';
 export { NotifyMutualTerminationProposedUseCase } from './notify-mutual-termination-proposed.use-case';
+export {
+  NotifyContractActivatedUseCase,
+  NotifyContractOfferReceivedUseCase,
+  NotifyContractSignatureRecordedUseCase,
+} from './notify-contract-progress.use-case';

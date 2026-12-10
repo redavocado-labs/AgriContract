@@ -40,7 +40,7 @@ export class NotifyEscrowRemedyLegAlertUseCase {
       throw new OperatorEmailNotConfiguredError(command.eventId);
     }
     await this.sender.send(
-      command.eventId,
+      command,
       COMMAND_KINDS.escrowRemedyLegFailed,
       this.operatorEmail,
       SUBJECT,

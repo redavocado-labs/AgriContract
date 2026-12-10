@@ -26,6 +26,11 @@ import {
   LOCK_ACTIONS,
   MUTUAL_TERMINATION_MAX_PROPOSALS,
   MUTUAL_TERMINATION_PROPOSERS,
+  CONTRACT_PARTIES,
+  OFFER_CHANGE_REASONS,
+  type ContractActivatedRequestedCommand,
+  type ContractOfferReceivedRequestedCommand,
+  type ContractSignatureRecordedRequestedCommand,
   SECURITY_LOCK_ACTIONS,
   MILESTONE_FUNDING_STATUS_TYPES,
   MILESTONE_STATUS_TYPES,
@@ -743,6 +748,103 @@ export function parseMutualTerminationProposedRequested(
       1,
       MUTUAL_TERMINATION_MAX_PROPOSALS,
     ),
+  };
+}
+
+export const CONTRACT_OFFER_RECEIVED_REQUESTED =
+  'notification.contract_offer_received_requested';
+export const CONTRACT_SIGNATURE_RECORDED_REQUESTED =
+  'notification.contract_signature_recorded_requested';
+export const CONTRACT_ACTIVATED_REQUESTED =
+  'notification.contract_activated_requested';
+
+/** Payload properties of `contractOfferReceivedRequested`, all required. */
+export const CONTRACT_OFFER_RECEIVED_FIELDS = [
+  'contractId',
+  'recipients',
+  'reason',
+  'changedBy',
+  'changedAt',
+  'signedContentHash',
+] as const;
+
+/** Payload properties of `contractSignatureRecordedRequested`, all required. */
+export const CONTRACT_SIGNATURE_RECORDED_FIELDS = [
+  'contractId',
+  'recipients',
+  'signedBy',
+  'signedAt',
+  'signedContentHash',
+] as const;
+
+/** Payload properties of `contractActivatedRequested`, all required (`firstMilestoneId` nullable). */
+export const CONTRACT_ACTIVATED_FIELDS = [
+  'contractId',
+  'recipients',
+  'activatedAt',
+  'firstMilestoneId',
+] as const;
+
+/** contract-service's command (D147): a new offer, or new terms, for the other party. */
+export function parseContractOfferReceivedRequested(
+  body: Buffer,
+): ContractOfferReceivedRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    CONTRACT_OFFER_RECEIVED_REQUESTED,
+    'contract-service',
+  );
+  payload.only(CONTRACT_OFFER_RECEIVED_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    contractId: payload.uuid('contractId'),
+    recipients: payload.recipients(),
+    reason: payload.enumValue('reason', OFFER_CHANGE_REASONS),
+    changedBy: payload.enumValue('changedBy', CONTRACT_PARTIES),
+    changedAt: payload.dateTime('changedAt'),
+    signedContentHash: payload.hash('signedContentHash'),
+  };
+}
+
+/** contract-service's command (D147): the first signature, for the party that has not signed. */
+export function parseContractSignatureRecordedRequested(
+  body: Buffer,
+): ContractSignatureRecordedRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    CONTRACT_SIGNATURE_RECORDED_REQUESTED,
+    'contract-service',
+  );
+  payload.only(CONTRACT_SIGNATURE_RECORDED_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    contractId: payload.uuid('contractId'),
+    recipients: payload.recipients(),
+    signedBy: payload.enumValue('signedBy', CONTRACT_PARTIES),
+    signedAt: payload.dateTime('signedAt'),
+    signedContentHash: payload.hash('signedContentHash'),
+  };
+}
+
+/** contract-service's command (D147): the contract turned ACTIVE. */
+export function parseContractActivatedRequested(
+  body: Buffer,
+): ContractActivatedRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    CONTRACT_ACTIVATED_REQUESTED,
+    'contract-service',
+  );
+  payload.only(CONTRACT_ACTIVATED_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    contractId: payload.uuid('contractId'),
+    recipients: payload.recipients(),
+    activatedAt: payload.dateTime('activatedAt'),
+    firstMilestoneId: payload.nullableUuid('firstMilestoneId'),
   };
 }
 

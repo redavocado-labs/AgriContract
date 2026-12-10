@@ -72,7 +72,10 @@ async function startApp(handler: () => Promise<void>) {
       ConfigModule.forRoot({
         isGlobal: true,
         ignoreEnvFile: true,
-        validate: () => validate({}),
+        validate: () =>
+          validate({
+            GATEWAY_INTERNAL_SECRET: 'gateway-test',
+          }),
       }),
     ],
     providers: [

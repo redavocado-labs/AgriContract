@@ -18,7 +18,17 @@ function scriptedPool(...answers: unknown[]) {
       ? Promise.reject(next)
       : Promise.resolve(next ?? [{ affectedRows: 0 }, []]);
   });
-  return { pool: { query } as unknown as Pool, query };
+  // The insert runs on a pooled connection, in a transaction with the in-app
+  // row (D147): same scripted answers, in the same order.
+  const conn = {
+    query,
+    beginTransaction: () => Promise.resolve(),
+    commit: () => Promise.resolve(),
+    rollback: () => Promise.resolve(),
+    release: () => undefined,
+  };
+  const getConnection = () => Promise.resolve(conn);
+  return { pool: { query, getConnection } as unknown as Pool, query };
 }
 
 const sql = (query: jest.Mock, call: number) =>
@@ -107,7 +117,7 @@ describe('MysqlNotificationLogRepository.claim', () => {
     expect(sql(query, 1)).toBe(
       'INSERT INTO notification_logs (notification_id, event_id, event_type, notification_type, user_id, recipient_user_id, ' +
         'recipient_email, channel, subject, body, template_version, status, retry_count, created_at, updated_at) ' +
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))',
     );
     // user_id still receives the recipient email, as before V2; the platform id
     // of the recipient goes to recipient_user_id, and the kind names the template.
@@ -123,6 +133,7 @@ describe('MysqlNotificationLogRepository.claim', () => {
       'Subject',
       'Body',
       'contract-signed/p1',
+      'PENDING',
     ]);
   });
 

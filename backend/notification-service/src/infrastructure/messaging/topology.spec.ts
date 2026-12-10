@@ -45,6 +45,9 @@ const EXPECTED_QUEUES = [
   'notification-svc.notification.breach_notice_requested',
   'notification-svc.notification.remedy_finalized_requested',
   'notification-svc.notification.mutual_termination_proposed_requested',
+  'notification-svc.notification.contract_offer_received_requested',
+  'notification-svc.notification.contract_signature_recorded_requested',
+  'notification-svc.notification.contract_activated_requested',
   'notification-svc.category.approved',
   'notification-svc.category.rejected',
   // product-service's plot evidence command (D104), on the same exchange.
@@ -101,7 +104,7 @@ const dlxOf = (queue: string): string => {
 };
 
 describe('topology (must match the Java RabbitMQConfig)', () => {
-  it('names the 27 queues and 27 DLQs', () => {
+  it('names the 30 queues and 30 DLQs', () => {
     expect(queueNames()).toEqual(EXPECTED_QUEUES);
     expect(dlqNames()).toEqual(EXPECTED_QUEUES.map((q) => `${q}.dlq`));
   });
@@ -136,11 +139,11 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     ]);
   });
 
-  it('declares 54 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
+  it('declares 60 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
     const { channel, queues } = recordingChannel();
     await declareTopology(channel);
 
-    expect(queues).toHaveLength(54);
+    expect(queues).toHaveLength(60);
 
     for (const q of EXPECTED_QUEUES) {
       // toEqual on the whole options object also fails on any extra option
@@ -170,7 +173,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     const { channel, bindings } = recordingChannel();
     await declareTopology(channel);
 
-    expect(bindings).toHaveLength(54);
+    expect(bindings).toHaveLength(60);
     // contract-service's mutual termination proposal (D105), on its exchange.
     expect(bindings).toContainEqual([
       'notification-svc.notification.mutual_termination_proposed_requested',

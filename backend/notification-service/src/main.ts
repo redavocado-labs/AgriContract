@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Server } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { APP_OPTIONS } from './app.options';
 import type { AppConfig } from './config/env.validation';
+import { NotificationSocketServer } from './infrastructure/push/in-app-push';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, APP_OPTIONS);
@@ -15,6 +17,8 @@ async function bootstrap() {
   const port = app
     .get<ConfigService<AppConfig, true>>(ConfigService)
     .get('serverPort', { infer: true });
+  // subscribeNotificationPushes (D147): same port as HTTP.
+  app.get(NotificationSocketServer).attach(app.getHttpServer() as Server);
   await app.listen(port);
   Logger.log(`notification-service listening on ${port}`, 'Bootstrap');
 }

@@ -1,4 +1,9 @@
-import { validate } from './env.validation';
+import { validate as validateEnv } from './env.validation';
+
+const GW = { GATEWAY_INTERNAL_SECRET: 'gateway-test' };
+/** GATEWAY_INTERNAL_SECRET has no default: every case below sets it. */
+const validate = (env: Record<string, unknown>) =>
+  validateEnv({ ...GW, ...env });
 
 describe('validate (env)', () => {
   it('uses the Java defaults when nothing is set', () => {
@@ -19,9 +24,19 @@ describe('validate (env)', () => {
       mail: { host: 'localhost', port: 1025, from: 'noreply@agricontract.com' },
       serverPort: 8085,
       serviceInternalSecret: 'changeme-internal',
+      gatewayInternalSecret: 'gateway-test',
       operatorEmail: null,
       fileServiceUrl: 'http://localhost:8089',
     });
+  });
+
+  it('requires GATEWAY_INTERNAL_SECRET: no default, not blank', () => {
+    expect(() => validateEnv({})).toThrow(
+      /GATEWAY_INTERNAL_SECRET is required/,
+    );
+    expect(() => validate({ GATEWAY_INTERNAL_SECRET: '  ' })).toThrow(
+      /GATEWAY_INTERNAL_SECRET is required/,
+    );
   });
 
   it('reads FILE_SERVICE_URL and rejects an empty one', () => {

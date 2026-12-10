@@ -6,8 +6,20 @@ import {
 } from '../../src/application/ports/email.port';
 import type {
   ClaimResult,
+  InAppClaim,
   NotificationLogRepository,
 } from '../../src/application/ports/notification-log.repository';
+import type {
+  EmailPreferences,
+  InAppNotification,
+  InAppPush,
+} from '../../src/application/in-app';
+import type {
+  InAppNotificationRepository,
+  InAppPushPort,
+  NotificationPreferenceRepository,
+  StoredInAppNotification,
+} from '../../src/application/ports/in-app.port';
 import {
   NotificationStatus,
   type NotificationKey,
@@ -39,6 +51,38 @@ export class InMemoryNotificationLogRepository implements NotificationLogReposit
   private readonly rows = new Map<string, Row>();
   /** Fake clock in ms, used for the claim lease. */
   now = 0;
+
+  /** in_app_notification, written with the log row as MySQL does in one transaction. */
+  constructor(readonly inApp = new InMemoryInAppNotifications()) {}
+
+  async claimWithInApp(
+    log: NotificationLog,
+    leaseMs: number,
+    inApp: InAppNotification | null,
+  ): Promise<InAppClaim> {
+    const fresh = !this.rows.has(InMemoryNotificationLogRepository.id(log.key));
+    const row = this.rows.get(InMemoryNotificationLogRepository.id(log.key));
+    if (row?.status === NotificationStatus.SKIPPED_BY_PREFERENCE) {
+      return { result: 'ALREADY_SENT', inAppCreated: false };
+    }
+    const result = await this.claim(log, leaseMs);
+    const inserted =
+      fresh && this.rows.has(InMemoryNotificationLogRepository.id(log.key));
+    return {
+      result,
+      inAppCreated: inserted && inApp !== null && this.inApp.insert(inApp),
+    };
+  }
+
+  recordSkipped(
+    log: NotificationLog,
+    inApp: InAppNotification | null,
+  ): Promise<boolean> {
+    const id = InMemoryNotificationLogRepository.id(log.key);
+    if (this.rows.has(id)) return Promise.resolve(false);
+    this.seed(log.key, NotificationStatus.SKIPPED_BY_PREFERENCE);
+    return Promise.resolve(inApp !== null && this.inApp.insert(inApp));
+  }
 
   private static id(key: NotificationKey) {
     return `${key.eventId}|${key.recipientEmail}|${key.notificationType}`;
@@ -221,5 +265,78 @@ export class FakeEmailPort implements EmailPort {
     }
     this.sent.push(message);
     return { providerMessageId: this.providerMessageId() };
+  }
+}
+
+/** in_app_notification with the unique (event, user, type) and per-user reads. */
+export class InMemoryInAppNotifications implements InAppNotificationRepository {
+  readonly rows: StoredInAppNotification[] = [];
+
+  /** False when (event, user, type) already has its row. */
+  insert(row: InAppNotification): boolean {
+    const exists = this.rows.some(
+      (r) =>
+        r.eventId === row.eventId &&
+        r.recipientUserId === row.recipientUserId &&
+        r.notificationType === row.notificationType,
+    );
+    if (!exists) this.rows.push({ ...row, readAt: null });
+    return !exists;
+  }
+
+  page(
+    userId: string,
+    unreadOnly: boolean,
+    page: number,
+    size: number,
+  ): Promise<{ content: StoredInAppNotification[]; totalElements: number }> {
+    const mine = this.rows
+      .filter((r) => r.recipientUserId === userId && (!unreadOnly || !r.readAt))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return Promise.resolve({
+      content: mine.slice(page * size, page * size + size),
+      totalElements: mine.length,
+    });
+  }
+
+  unreadCount(userId: string): Promise<number> {
+    return Promise.resolve(
+      this.rows.filter((r) => r.recipientUserId === userId && !r.readAt).length,
+    );
+  }
+
+  markRead(userId: string, ids: string[] | null): Promise<void> {
+    for (const r of this.rows) {
+      if (
+        r.recipientUserId === userId &&
+        !r.readAt &&
+        (ids === null || ids.includes(r.notificationId))
+      ) {
+        r.readAt = new Date();
+      }
+    }
+    return Promise.resolve();
+  }
+}
+
+export class InMemoryPreferences implements NotificationPreferenceRepository {
+  readonly saved = new Map<string, EmailPreferences>();
+
+  find(userId: string): Promise<EmailPreferences | null> {
+    return Promise.resolve(this.saved.get(userId) ?? null);
+  }
+
+  save(userId: string, preferences: EmailPreferences): Promise<void> {
+    this.saved.set(userId, { ...preferences });
+    return Promise.resolve();
+  }
+}
+
+/** Records every push, by user. */
+export class RecordingPush implements InAppPushPort {
+  readonly pushed: Array<{ userId: string; message: InAppPush }> = [];
+
+  push(userId: string, message: InAppPush): void {
+    this.pushed.push({ userId, message });
   }
 }

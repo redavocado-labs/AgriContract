@@ -19,7 +19,10 @@ describe('OtpEmailModule wiring', () => {
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          validate: () => validate({}),
+          validate: () =>
+            validate({
+              GATEWAY_INTERNAL_SECRET: 'gateway-test',
+            }),
         }),
         OtpEmailModule,
       ],
