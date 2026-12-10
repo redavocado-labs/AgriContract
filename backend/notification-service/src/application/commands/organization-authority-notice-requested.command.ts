@@ -44,7 +44,7 @@ export interface OrganizationAuthorityNoticeRequestedCommand {
   organizationName: string;
   noticeType: OrganizationNoticeType;
   recipientKind: OrganizationRecipientKind;
-  /** An email address: a phone number is refused until SMS exists (#879). */
+  /** An email address, never a phone number (D149). */
   recipientContact: string;
   /** The member the notice is about. */
   memberName: string | null;
