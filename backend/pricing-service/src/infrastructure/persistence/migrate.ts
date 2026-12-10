@@ -20,8 +20,22 @@ export interface MigrationConnection {
   query(sql: string, values?: unknown[]): Promise<[unknown, unknown]>;
 }
 
-/** Applies every migration not yet recorded in schema_migrations; returns the files applied. */
+/**
+ * Applies every migration not yet recorded in schema_migrations; returns the files applied. Holds a
+ * MySQL named lock so two runners on one database (replicas starting together, parallel test files)
+ * never apply the same file twice.
+ */
 export async function applyMigrations(conn: MigrationConnection, dir: string = MIGRATIONS_DIR): Promise<string[]> {
+  const [locked] = await conn.query("SELECT GET_LOCK('pricing_schema_migrations', 60) AS ok");
+  if ((locked as Array<{ ok: number | null }>)[0]?.ok !== 1) throw new Error('Timed out waiting for the migration lock');
+  try {
+    return await applyPending(conn, dir);
+  } finally {
+    await conn.query("SELECT RELEASE_LOCK('pricing_schema_migrations')");
+  }
+}
+
+async function applyPending(conn: MigrationConnection, dir: string): Promise<string[]> {
   await conn.query(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
        version VARCHAR(255) NOT NULL PRIMARY KEY,

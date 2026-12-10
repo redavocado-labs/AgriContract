@@ -1,6 +1,8 @@
 import type { Logger, PriceCache } from '../src/application/port';
 import {
   DuplicateIdempotencyKeyError,
+  type DailyPrice,
+  type IngestionFailure,
   type NewPriceRow,
   type PriceHistoryRepository,
   type StoredManualPrice,
@@ -52,8 +54,20 @@ export class InMemoryPriceHistory implements PriceHistoryRepository {
     return r ? { quote: structuredClone(r.quote), requestHash: r.requestHash } : undefined;
   }
 
-  async findLatest(_commodity: string, provinceSlug: string, itemSlug?: string): Promise<PriceQuote | undefined> {
-    const rows = this.rows.map((r) => r.quote).filter((q) => q.provinceSlug === provinceSlug && (!itemSlug || q.itemSlug === itemSlug));
+  async findLatest(
+    _commodity: string,
+    provinceSlug: string,
+    itemSlug?: string,
+    onOrBefore?: string,
+  ): Promise<PriceQuote | undefined> {
+    const rows = this.rows
+      .map((r) => r.quote)
+      .filter(
+        (q) =>
+          q.provinceSlug === provinceSlug &&
+          (!itemSlug || q.itemSlug === itemSlug) &&
+          (!onOrBefore || q.capturedAt <= onOrBefore),
+      );
     rows.sort((a, b) => b.capturedAt.localeCompare(a.capturedAt) || b.ingestedAt.localeCompare(a.ingestedAt));
     return rows[0] ? structuredClone(rows[0]) : undefined;
   }
@@ -65,6 +79,37 @@ export class InMemoryPriceHistory implements PriceHistoryRepository {
 
   async recordIngestionFailure(commodity: string, reason: string): Promise<void> {
     this.failures.push({ commodity, reason });
+  }
+
+  /** Rows of price_ingestion_failure as listIngestionFailures reads them (seeded by tests). */
+  failureRows: IngestionFailure[] = [];
+
+  async dailyPrices(_commodity: string, provinceSlug: string, itemSlug: string, fromDate: string): Promise<DailyPrice[]> {
+    const byDay = new Map<string, PriceQuote>();
+    for (const { quote: q } of this.rows) {
+      if (q.provinceSlug !== provinceSlug || q.itemSlug !== itemSlug || q.capturedAt < fromDate) continue;
+      const seen = byDay.get(q.capturedAt);
+      if (!seen || q.ingestedAt > seen.ingestedAt) byDay.set(q.capturedAt, q);
+    }
+    return [...byDay.values()]
+      .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt))
+      .map((q) => ({ date: q.capturedAt, price: q.price }));
+  }
+
+  async latestPerSeries(commodity: string): Promise<PriceQuote[]> {
+    const series = new Set(this.rows.map((r) => `${r.quote.provinceSlug}|${r.quote.itemSlug}`));
+    const latest = await Promise.all(
+      [...series].map((key) => {
+        const [province, item] = key.split('|');
+        return this.findLatest(commodity, province!, item);
+      }),
+    );
+    return latest.filter((q): q is PriceQuote => q !== undefined);
+  }
+
+  async listIngestionFailures(page: number, size: number): Promise<{ content: IngestionFailure[]; totalElements: number }> {
+    const sorted = [...this.failureRows].sort((a, b) => b.detectedAt.localeCompare(a.detectedAt));
+    return { content: sorted.slice(page * size, page * size + size), totalElements: sorted.length };
   }
 }
 
