@@ -9,6 +9,21 @@ export interface NewPriceRow {
   sourceIdentity?: string | null;
 }
 
+/** One chart point: the latest ingested price of one Vietnam calendar day. */
+export interface DailyPrice {
+  date: string;
+  price: string;
+}
+
+/** A row of price_ingestion_failure. */
+export interface IngestionFailure {
+  id: string;
+  commodity: string;
+  failureReason: string;
+  /** ISO-8601 UTC. */
+  detectedAt: string;
+}
+
 export interface StoredManualPrice {
   quote: PriceQuote;
   requestHash: string;
@@ -26,7 +41,14 @@ export interface PriceHistoryRepository {
    */
   appendScrapedBatch(rows: NewPriceRow[]): Promise<PriceQuote[]>;
   findByIdempotencyKey(recordedBy: string, idempotencyKey: string): Promise<StoredManualPrice | undefined>;
-  findLatest(commodity: string, provinceSlug: string, itemSlug?: string): Promise<PriceQuote | undefined>;
+  /** The latest quote; with `onOrBefore` (YYYY-MM-DD), the latest captured on or before that date. */
+  findLatest(commodity: string, provinceSlug: string, itemSlug?: string, onOrBefore?: string): Promise<PriceQuote | undefined>;
+  /** One point per captured day from `fromDate` on (the latest ingested of that day), oldest first. */
+  dailyPrices(commodity: string, provinceSlug: string, itemSlug: string, fromDate: string): Promise<DailyPrice[]>;
+  /** The latest quote of every (province, item) series. */
+  latestPerSeries(commodity: string): Promise<PriceQuote[]>;
+  /** price_ingestion_failure, newest first. */
+  listIngestionFailures(page: number, size: number): Promise<{ content: IngestionFailure[]; totalElements: number }>;
   listItems(commodity: string, provinceSlug: string): Promise<Array<{ itemName: string; itemSlug: string }>>;
   recordIngestionFailure?(commodity: string, reason: string): Promise<void>;
 }

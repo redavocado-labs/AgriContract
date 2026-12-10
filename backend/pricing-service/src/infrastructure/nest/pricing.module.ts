@@ -5,7 +5,7 @@ import type { ManualPriceDeps } from '../../application/usecase/recordManualPric
 import { createRedisCache, noCache, type RedisCacheHandle } from '../cache/redisPriceCache';
 import { loadConfig, type Config } from '../config';
 import { HealthController } from '../http/health.controller';
-import { ManualPriceGuard } from '../http/manualPrice.guard';
+import { IngestionFailureGuard, ManualPriceGuard } from '../http/manualPrice.guard';
 import { PricesController } from '../http/prices.controller';
 import { ProblemFilter } from '../http/problem.filter';
 import { jsonLogger } from '../logger';
@@ -36,7 +36,7 @@ export class PricingShutdown implements OnApplicationShutdown {
 
 const httpParts = {
   controllers: [PricesController, HealthController],
-  providers: [ManualPriceGuard, { provide: APP_FILTER, useClass: ProblemFilter }] as Provider[],
+  providers: [ManualPriceGuard, IngestionFailureGuard, { provide: APP_FILTER, useClass: ProblemFilter }] as Provider[],
 };
 
 /**
