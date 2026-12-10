@@ -14,6 +14,7 @@ import {
   FileMetadataUnavailableError,
   FileNotFoundError,
   FileTooLargeError,
+  InvalidPageRequestError,
   LegalHoldActiveError,
   InvalidFileLengthError,
   ObjectStorageUnavailableError,
@@ -87,6 +88,13 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
 }
 
 function map(exception: unknown): Mapped {
+  if (exception instanceof InvalidPageRequestError) {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      code: 'VALIDATION_ERROR',
+      message: exception.message,
+    };
+  }
   if (exception instanceof InvalidRequestHeadersError) {
     return {
       status: HttpStatus.BAD_REQUEST,
@@ -155,6 +163,9 @@ function map(exception: unknown): Mapped {
     if (status === 401) {
       return { status, code: 'UNAUTHORIZED', message: 'Unauthorized' };
     }
+    if (status === 403) {
+      return { status, code: 'ROLE_FORBIDDEN', message: 'Forbidden' };
+    }
     if (status === 404) {
       return { status, code: 'NOT_FOUND', message: 'Not found' };
     }
@@ -173,6 +184,7 @@ function map(exception: unknown): Mapped {
 const REASONS: Record<number, string> = {
   400: 'Bad Request',
   401: 'Unauthorized',
+  403: 'Forbidden',
   404: 'Not Found',
   409: 'Conflict',
   413: 'Payload Too Large',
