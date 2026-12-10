@@ -68,6 +68,7 @@ jobs:
               - 'backend/pricing-service/**'
             file:
               - 'backend/shared/node-eventing/**'
+              - 'backend/shared/node-arch-rules/**'
               - 'backend/file-service/**'
               # Read by test/contract/file-events.contract.spec.ts
               - 'contracts/events/golden-flow-events.yaml'
@@ -533,6 +534,7 @@ jobs:
         working-directory: backend/file-service
         run: |
           npm ci
+          npm run arch
           npm run lint:check
           npm test
           npm run build

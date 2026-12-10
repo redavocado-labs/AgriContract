@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "nest build",
+    "arch": "depcruise src --ignore-known",
+    "arch:baseline": "depcruise src --output-type baseline --output-to .dependency-cruiser-known-violations.json",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
@@ -16,8 +18,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "migrate": "node dist/infrastructure/persistence/migrate.js",
-    "arch": "depcruise src"
+    "migrate": "node dist/infrastructure/persistence/migrate.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
