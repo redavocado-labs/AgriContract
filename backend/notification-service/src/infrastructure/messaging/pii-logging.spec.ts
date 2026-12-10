@@ -565,7 +565,7 @@ describe('no personal data in the logs', () => {
     expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
   });
 
-  it('an authority notice to a phone number: dead-lettered, and the log quotes neither the number nor the names', async () => {
+  it('an authority notice to a phone number (D149): dead-lettered, and the log quotes neither the number nor the names', async () => {
     const lines = captureLogs();
     const { deliver, nacks } = await harness(jest.fn());
     const phone = '+84 912 345 678';
@@ -590,7 +590,7 @@ describe('no personal data in the logs', () => {
     expect(log).toContain(
       'Malformed notification.organization_authority_notice_requested command',
     );
-    expect(log).toContain('sends no SMS yet (#879)');
+    expect(log).toContain('must be an email address');
     expect(log).not.toContain(phone);
     expect(log).not.toContain(NAME);
     expect(log).not.toContain('tok_secret_value');

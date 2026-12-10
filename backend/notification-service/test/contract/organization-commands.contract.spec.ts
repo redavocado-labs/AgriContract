@@ -199,6 +199,7 @@ describe('organizationAuthorityNoticeRequested contract (notification-commands.y
     ['an unknown permission', { permissions: ['APPROVE'] }],
     ['permissions as null', { permissions: null }],
     ['a 4-character contact', { recipientContact: 'a@bc' }],
+    ['a phone number as contact (D149)', { recipientContact: '+84912345678' }],
     ['a negative task count', { pendingSigningTasks: -1 }],
     ['a task count that is not an integer', { pendingSigningTasks: 1.5 }],
     ['a contract id that is not a UUID', { contractId: 'contract-1' }],
@@ -215,22 +216,6 @@ describe('organizationAuthorityNoticeRequested contract (notification-commands.y
   ])('rejects %s on both sides', (_case, patch) => {
     expect(contractAccepts(message(patch))).toBe(false);
     expect(codeAccepts(message(patch))).toBe(false);
-  });
-
-  /*
-   * The one gap on purpose: the contract allows a phone number, which this
-   * service cannot reach until the SMS port (#879). The command waits in the
-   * DLQ to be replayed then, instead of being acked and lost.
-   */
-  it('refuses a phone number the contract allows: no SMS channel yet (#879)', () => {
-    const phone = message({ recipientContact: '+84912345678' });
-
-    expect(contractAccepts(phone)).toBe(true);
-    expect(() =>
-      parseOrganizationAuthorityNoticeRequested(
-        Buffer.from(JSON.stringify(phone)),
-      ),
-    ).toThrow(/sends no SMS yet \(#879\)/);
   });
 
   it.each([
