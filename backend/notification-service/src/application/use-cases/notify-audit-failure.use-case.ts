@@ -49,7 +49,7 @@ export class NotifyAuditFailureUseCase {
 
     await sendToEach(command.recipients, (recipient) =>
       this.sender.send(
-        command.eventId,
+        command,
         KIND,
         recipient.email,
         SUBJECT,

@@ -19,7 +19,7 @@ export class NotifyCategoryRejectedUseCase {
     const body = `Your proposed category "${command.name}" has been rejected. Reason: ${command.rejectionReason}`;
 
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.proposedByEmail,
       subject,

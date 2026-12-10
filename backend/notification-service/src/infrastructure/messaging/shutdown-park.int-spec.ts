@@ -23,6 +23,9 @@ import {
   NotifyContractTerminatedUseCase,
   NotifyUserKycResultUseCase,
   NotifyPlotEvidenceRequestedUseCase,
+  NotifyContractActivatedUseCase,
+  NotifyContractOfferReceivedUseCase,
+  NotifyContractSignatureRecordedUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -51,7 +54,7 @@ import { commandRoutes } from './command-routes';
 import { legacyRoutes } from './legacy-routes';
 import { NotificationEventConsumer } from './notification-event.consumer';
 
-const db = validate(process.env).db;
+const db = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env }).db;
 type OnMessage = (msg: AmqpMessageLike | null) => void;
 
 describe('shutdown park on real MySQL', () => {
@@ -174,6 +177,11 @@ describe('shutdown park on real MySQL', () => {
         sender,
       ),
       plotEvidenceRequested: new NotifyPlotEvidenceRequestedUseCase(sender),
+      contractOfferReceived: new NotifyContractOfferReceivedUseCase(sender),
+      contractSignatureRecorded: new NotifyContractSignatureRecordedUseCase(
+        sender,
+      ),
+      contractActivated: new NotifyContractActivatedUseCase(sender),
     });
     const consumer = new NotificationEventConsumer(amqp, routes, commands);
     await consumer.onModuleInit();

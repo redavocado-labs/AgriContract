@@ -354,6 +354,39 @@ user request a new code, which supersedes the old one.
 
 Bruno `notification-service/20`–`25` and `npm run test:int` (`otp-email.int-spec.ts`) check it against MailHog.
 
+### In-app notifications and email preferences (Phase 2, D147, design §11)
+
+Every command that sends an email of an allowed type (`IN_APP_TYPES`, §11.2) also writes one `in_app_notification`
+row per recipient with a `userId`, in the same transaction as the `notification_logs` row it claims. The bell does
+not depend on the email: the row is written whether the email is sent, fails, or is skipped. A replay writes no
+second row (unique `(event_id, recipient_user_id, notification_type)`) and pushes nothing. `contractId` and
+`milestoneId` come from the command. OTPs, staff/operator alerts and mails to people without an account never
+reach the bell.
+
+Email preferences are per user, in four groups (`contract`, `delivery`, `dispute`, `money`, all on by default).
+An email of a group the recipient switched off is not sent: its log row is `SKIPPED_BY_PREFERENCE`, final, and
+never retried, even if the group is switched back on later. Always sent whatever the preferences (§11.4): OTPs,
+legal and evidence mails, mails with a deadline, and every type outside the four groups.
+
+| Route | operationId |
+| --- | --- |
+| `GET /api/v1/notifications/mine?unread=&page=&size=` | `listMyNotifications` (newest first, with `unreadCount`) |
+| `POST /api/v1/notifications/mine/read` | `markMyNotificationsRead` (`204`; no `notificationIds` = all; ids of other users are ignored) |
+| `GET` / `PUT /api/v1/notifications/preferences` | `getMyNotificationPreferences` / `updateMyNotificationPreferences` (`Idempotency-Key` required) |
+| `GET /ws/v1/notifications` | `subscribeNotificationPushes`: push only, same port |
+
+The API gateway (#906) routes these. The caller is `X-User-Id`, trusted only with the right `X-Gateway-Secret`:
+without it the answer is `401`. After the in-app row commits, every open socket of the recipient gets
+`{kind: "NOTIFICATION", notificationId, type, contractId, milestoneId, createdAt, unreadCount}`. After a mark-read,
+the caller's sockets get `{kind: "UNREAD_COUNT", unreadCount}`. The broker is in memory, so only one instance is
+supported. Pushes are not guaranteed and not replayed: a client that reconnects calls `listMyNotifications`. A
+client frame closes the socket (`1008`).
+
+contract-service's three D147 commands (`notification.contract_offer_received_requested`,
+`notification.contract_signature_recorded_requested`, `notification.contract_activated_requested`, #909) have
+Vietnamese templates (`contract-offer-received/v1`, `contract-terms-revised/v1`, `contract-signature-recorded/v1`,
+`contract-activated/v1`).
+
 The table `notification_logs` comes from `db/migration/V1__create_notification_logs.sql`, a byte-for-byte copy of
 the Java service's Flyway V1 (same checksum), then
 `db/migration/V2__notification_logs_recipient_type_dedup.sql` (#115), which is additive: it adds the delivery
@@ -361,7 +394,8 @@ identity and metadata columns, backfills every Phase 1 row to `recipient_email =
 `uq_event_user` with `uq_event_recipient_type (event_id, recipient_email, notification_type)`. The app does not
 run migrations; the compose service `notification-migrate` (`flyway/flyway:10.10.0`) does, before the app starts.
 Every row the service writes names its `template_version` (each `NotificationKind` carries one), so after V2 the
-column default `p1-unknown` only ever means "row written before V2".
+column default `p1-unknown` only ever means "row written before V2". V3 (D147) adds `in_app_notification` and
+`notification_preference`, and widens `status` to `VARCHAR(30)` for `SKIPPED_BY_PREFERENCE`.
 
 `provider_message_id` is written with `sent_at`, for every email including the OTP one: the log keeps the
 provider's id and the sent time (design §8), which is what traces a delivery at the provider later, and what
@@ -394,6 +428,7 @@ startup with a list of every invalid variable. `.env` files are not read.
 | `MAIL_FROM` | `noreply@agricontract.com` |
 | `SERVER_PORT` | `8085` |
 | `SERVICE_INTERNAL_SECRET` | `changeme-internal` (same default as contract-service; compose requires it in `.env`) |
+| `GATEWAY_INTERNAL_SECRET` | none, required: the `X-Gateway-Secret` of `/api/v1/notifications/**` and `/ws/v1/notifications` |
 | `OPERATOR_EMAIL` | none: unset or blank is allowed, and the Operator alerts are then dead-lettered; a value that is not an address stops the startup. Compose: `operator@agricontract.local` |
 
 ## Run with compose
@@ -436,7 +471,7 @@ docker compose stop notification-service   # the compose container would consume
 # 2. Shared eventing package, then this service.
 cd shared/node-eventing && npm ci && npm run build
 cd ../../notification-service && npm ci
-npm run start            # defaults match the ports compose exposes on localhost
+GATEWAY_INTERNAL_SECRET=local-dev npm run start   # other defaults match the ports compose exposes
 ```
 
 On Windows PowerShell set the two variables first (`$env:GATEWAY_INTERNAL_SECRET='local-dev'`, same for

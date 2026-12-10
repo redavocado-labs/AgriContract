@@ -28,7 +28,7 @@ import { NotificationSender } from '../notification-sender';
 import { NotifyContractAnchorUseCase } from './notify-contract-anchor.use-case';
 import { createTransport } from 'nodemailer';
 
-const config = validate(process.env);
+const config = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env });
 const db = config.db;
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
 const KIND = COMMAND_KINDS.contractAnchor;

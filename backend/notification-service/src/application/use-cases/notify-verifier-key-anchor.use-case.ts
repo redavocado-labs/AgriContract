@@ -25,7 +25,7 @@ export class NotifyVerifierKeyAnchorUseCase {
   /** One email, claimed and recorded as every other; a failure rethrows. */
   async execute(command: VerifierKeyAnchorRequestedCommand): Promise<void> {
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.recipientEmail,
       SUBJECT,

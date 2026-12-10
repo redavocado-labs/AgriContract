@@ -23,6 +23,9 @@ export const TOPOLOGY = [
       'notification.breach_notice_requested',
       'notification.remedy_finalized_requested',
       'notification.mutual_termination_proposed_requested',
+      'notification.contract_offer_received_requested',
+      'notification.contract_signature_recorded_requested',
+      'notification.contract_activated_requested',
     ],
   },
   {
@@ -214,6 +217,12 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * category events and with their DLX notification-svc.events.dlx. Should
  * product-service declare this queue ahead (#142), it must copy these names
  * and options byte for byte.
+ *
+ * The three D147 commands of contract-service (design §4, §11):
+ * `contract_offer_received_requested`, `contract_signature_recorded_requested`
+ * and `contract_activated_requested`. Same exchange, row and DLX as the other
+ * contract-service commands; contract-service declares them ahead (#909) with
+ * these names and options byte for byte.
  */
 export const COMMAND_ROUTING_KEYS = [
   'notification.contract_anchor_requested',
@@ -241,6 +250,9 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.escrow_remedy_rejected_requested',
   'notification.mutual_termination_proposed_requested',
   'notification.plot_evidence_requested',
+  'notification.contract_offer_received_requested',
+  'notification.contract_signature_recorded_requested',
+  'notification.contract_activated_requested',
 ] as const;
 
 export type CommandRoutingKey = (typeof COMMAND_ROUTING_KEYS)[number];

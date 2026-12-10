@@ -19,7 +19,7 @@ export class NotifyCategoryApprovedUseCase {
     const body = `Your proposed category "${command.name}" has been approved.`;
 
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.proposedByEmail,
       subject,

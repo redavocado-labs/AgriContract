@@ -293,4 +293,27 @@ export const COMMAND_KINDS = {
     notificationType: 'VERIFIER_KEY_ANCHOR',
     templateVersion: 'verifier-key-anchor/v1',
   },
+  // D147 (design §4, §11): one kind per reason of
+  // notification.contract_offer_received_requested, then the first signature
+  // and the activation. Vietnamese texts (D146).
+  contractOfferReceived: {
+    eventType: 'notification.contract_offer_received_requested',
+    notificationType: 'CONTRACT_OFFER_RECEIVED',
+    templateVersion: 'contract-offer-received/v1',
+  },
+  contractTermsRevised: {
+    eventType: 'notification.contract_offer_received_requested',
+    notificationType: 'CONTRACT_TERMS_REVISED',
+    templateVersion: 'contract-terms-revised/v1',
+  },
+  contractSignatureRecorded: {
+    eventType: 'notification.contract_signature_recorded_requested',
+    notificationType: 'CONTRACT_SIGNATURE_RECORDED',
+    templateVersion: 'contract-signature-recorded/v1',
+  },
+  contractActivated: {
+    eventType: 'notification.contract_activated_requested',
+    notificationType: 'CONTRACT_ACTIVATED',
+    templateVersion: 'contract-activated/v1',
+  },
 } as const satisfies Record<string, NotificationKind>;

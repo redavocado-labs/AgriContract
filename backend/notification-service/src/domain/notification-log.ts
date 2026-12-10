@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-/** Same values as the Java enum; stored as VARCHAR(20) in `notification_logs.status`. */
+/** The Java enum plus SKIPPED_BY_PREFERENCE (D147); `notification_logs.status`, VARCHAR(30) since V3. */
 export enum NotificationStatus {
   PENDING = 'PENDING',
   SENT = 'SENT',
   FAILED = 'FAILED',
+  /** Not sent: the recipient switched this email group off (design §11.4). Final, never retried. */
+  SKIPPED_BY_PREFERENCE = 'SKIPPED_BY_PREFERENCE',
 }
 
 /** Same values as the Java enum; stored as VARCHAR(20) in `notification_logs.channel`. */

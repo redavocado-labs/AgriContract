@@ -135,7 +135,7 @@ export class NotifyContractTerminatedUseCase {
     const subject = template.subject(command);
     for (const recipient of command.recipients) {
       await this.sender.send(
-        command.eventId,
+        command,
         template.kind,
         recipient.email,
         subject,

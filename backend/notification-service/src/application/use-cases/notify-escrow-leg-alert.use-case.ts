@@ -69,7 +69,7 @@ export class NotifyEscrowLegAlertUseCase {
       throw new OperatorEmailNotConfiguredError(command.eventId);
     }
     await this.sender.send(
-      command.eventId,
+      command,
       KINDS[command.stage],
       this.operatorEmail,
       SUBJECTS[command.stage],

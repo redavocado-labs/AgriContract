@@ -23,7 +23,7 @@ import { MysqlNotificationLogRepository } from '../../infrastructure/persistence
 import { NotificationSender } from '../notification-sender';
 import { NotifyContractTerminatedUseCase } from './notify-contract-terminated.use-case';
 
-const config = validate(process.env);
+const config = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env });
 const db = config.db;
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
 

@@ -57,7 +57,7 @@ export class NotifyLevel2CommissionRequestedUseCase {
     for (const recipient of command.recipients) {
       const isOrganisation = recipient.role === 'INSPECTOR';
       await this.sender.send(
-        command.eventId,
+        command,
         isOrganisation ? REQUEST : NOTICE,
         recipient.email,
         isOrganisation

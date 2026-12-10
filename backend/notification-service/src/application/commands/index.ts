@@ -125,3 +125,12 @@ export type {
   NotificationRecipient,
   RecipientRole,
 } from './notification-recipient';
+export {
+  CONTRACT_PARTIES,
+  OFFER_CHANGE_REASONS,
+  type ContractActivatedRequestedCommand,
+  type ContractOfferReceivedRequestedCommand,
+  type ContractParty,
+  type ContractSignatureRecordedRequestedCommand,
+  type OfferChangeReason,
+} from './contract-progress-requested.command';

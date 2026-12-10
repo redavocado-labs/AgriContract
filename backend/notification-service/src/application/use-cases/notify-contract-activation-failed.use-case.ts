@@ -41,7 +41,7 @@ export class NotifyContractActivationFailedUseCase {
 
     for (const recipient of command.recipients) {
       await this.sender.send(
-        command.eventId,
+        command,
         KIND,
         recipient.email,
         subject,
