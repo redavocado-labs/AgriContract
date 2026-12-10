@@ -40,7 +40,7 @@ removed; tag `notification-java-final` is the rollback point (plan §7).
 
 - Every subject and body is Vietnamese, the language of the platform's users. Each changed text took a new
   `template_version` (`/v2`): rows already in `notification_logs` keep naming the English text they sent.
-- Money: dot-grouped, no decimals unless there are cents, and `₫` (`1.700.000.000 ₫`; `vnd.ts`).
+- Money: dot-grouped, always a comma and two decimals (a longer fraction as sent), and `₫` (`1.700.000.000,00 ₫`; `vnd.ts`, SRS IV.2.1).
   Instants: `dd/MM/yyyy HH:mm:ss (giờ Việt Nam)` (`vietnam-time.ts`); UTC is no longer shown.
 - Bodies go out as quoted-printable (`NodemailerEmailAdapter` forces it), never base64, so the ASCII lines
   (codes, ids, hashes) stay readable in the raw message. Subjects go out as RFC 2047 encoded words: the int-specs,
@@ -270,7 +270,7 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   when a return failed with no resend left. Each is its own command, so each is its own email; a replayed
   `eventId` sends once.
 - Every mail gives `contractId`, `legId`, `legKind`, `party`, `legStatus` (with what it means), `amount` (digits
-  grouped as text, never through a float, as `1.700.000 ₫`), `bankCommandEventId` and `since` in Vietnam time
+  grouped as text, never through a float, as `1.700.000,00 ₫`), `bankCommandEventId` and `since` in Vietnam time
   ("Chờ từ", or "Lần hoàn thất bại gần nhất" for `RETURN_EXHAUSTED`). `STUCK` adds how to read the bank log for
   the bank command id: a `bank_command_replay_mismatch` line, a ledger line (result lost on the way back), or
   nothing (the command never reached the bank: check the escrow outbox and the DLQs).
