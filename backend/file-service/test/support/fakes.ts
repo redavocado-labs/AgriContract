@@ -1,5 +1,7 @@
 import { Readable } from 'node:stream';
 import type { EventEnvelope } from '@agricontract/eventing';
+import type { FileEvent } from '../../src/application/file-events';
+import { fileEnvelope } from '../../src/infrastructure/messaging/file-envelope';
 import {
   IdempotencyKeyTakenError,
   type FileRepository,
@@ -123,10 +125,7 @@ export class InMemoryFileRepository implements FileRepository {
   /** Runs just before insert checks the index, to let a concurrent store win. */
   beforeInsert: (file: StoredFile) => void = () => undefined;
 
-  insert(
-    file: StoredFile,
-    events: readonly EventEnvelope[] = [],
-  ): Promise<void> {
+  insert(file: StoredFile, events: readonly FileEvent[] = []): Promise<void> {
     this.beforeInsert(file);
     if (this.insertError) return Promise.reject(this.insertError);
     if (this.rows.has(file.fileId)) {
@@ -139,14 +138,14 @@ export class InMemoryFileRepository implements FileRepository {
       return Promise.reject(new IdempotencyKeyTakenError());
     }
     this.rows.set(file.fileId, { ...file });
-    this.outbox.push(...events);
+    this.outbox.push(...events.map(fileEnvelope));
     return Promise.resolve();
   }
 
   recordScanOutcome(
     fileId: string,
     outcome: ScanOutcome,
-    event: EventEnvelope,
+    event: FileEvent,
   ): Promise<boolean> {
     if (this.recordError) return Promise.reject(this.recordError);
     const row = this.rows.get(fileId);
@@ -157,7 +156,7 @@ export class InMemoryFileRepository implements FileRepository {
     if (outcome.status === 'FAILED') {
       this.failureReasons.set(fileId, outcome.failureReason);
     }
-    this.outbox.push(event);
+    this.outbox.push(fileEnvelope(event));
     return Promise.resolve(true);
   }
 

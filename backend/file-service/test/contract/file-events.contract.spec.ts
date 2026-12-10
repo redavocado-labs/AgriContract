@@ -22,6 +22,7 @@ import {
   fileReady,
   type EmailMeta,
 } from '../../src/application/file-events';
+import { fileEnvelope } from '../../src/infrastructure/messaging/file-envelope';
 import { FAILURE_REASONS } from '../../src/application/scan-file.use-case';
 import { INGEST_CHANNELS, newStoredFile } from '../../src/domain/stored-file';
 
@@ -110,7 +111,7 @@ describe('file.ready / file.failed (golden-flow-events.yaml)', () => {
   });
 
   it('file.ready as published is accepted, with exactly the required payload fields', () => {
-    const event = fileReady(job, file);
+    const event = fileEnvelope(fileReady(job, file));
 
     expect(accepts('fileReady')(event)).toBe(true);
     expect(Object.keys(event.payload).sort()).toEqual(
@@ -124,7 +125,7 @@ describe('file.ready / file.failed (golden-flow-events.yaml)', () => {
   it.each(Object.values(FAILURE_REASONS))(
     'file.failed with "%s" is accepted, with exactly the required payload fields',
     (reason) => {
-      const event = fileFailed(job, file, reason);
+      const event = fileEnvelope(fileFailed(job, file, reason));
 
       expect(accepts('fileFailed')(event)).toBe(true);
       expect(Object.keys(event.payload).sort()).toEqual(
@@ -135,7 +136,7 @@ describe('file.ready / file.failed (golden-flow-events.yaml)', () => {
   );
 
   it('the schema is strict: a field file-service does not send would be rejected', () => {
-    const event = fileReady(job, file);
+    const event = fileEnvelope(fileReady(job, file));
 
     expect(
       accepts('fileReady')({
@@ -156,7 +157,9 @@ describe('EMAIL_INTAKE: file.ready with emailMeta, file.email_notice (#275)', ()
   const intakeFile = { ...file, ingestChannel: 'EMAIL_INTAKE' as const };
 
   it('file.ready of an intake file carries the emailMeta of its scan job and is accepted', () => {
-    const event = fileReady(scanRequested(intakeFile, meta), intakeFile);
+    const event = fileEnvelope(
+      fileReady(fileEnvelope(scanRequested(intakeFile, meta)), intakeFile),
+    );
 
     expect(accepts('fileReady')(event)).toBe(true);
     expect(event.payload).toMatchObject({
@@ -175,12 +178,17 @@ describe('EMAIL_INTAKE: file.ready with emailMeta, file.email_notice (#275)', ()
 
       expect(
         accepts('fileReady')(
-          fileReady(scanRequested(intakeFile, withResult), intakeFile),
+          fileEnvelope(
+            fileReady(
+              fileEnvelope(scanRequested(intakeFile, withResult)),
+              intakeFile,
+            ),
+          ),
         ),
       ).toBe(true);
       expect(
         accepts('fileEmailNotice')(
-          fileEmailNotice('a'.repeat(64), withResult, 'x'),
+          fileEnvelope(fileEmailNotice('a'.repeat(64), withResult, 'x')),
         ),
       ).toBe(true);
     },
@@ -194,16 +202,16 @@ describe('EMAIL_INTAKE: file.ready with emailMeta, file.email_notice (#275)', ()
 
     expect(
       accepts('fileReady')(
-        fileReady(scanRequested(intakeFile, old), intakeFile),
+        fileEnvelope(
+          fileReady(fileEnvelope(scanRequested(intakeFile, old)), intakeFile),
+        ),
       ),
     ).toBe(false);
   });
 
   it('file.email_notice is an event of the contract and is accepted with exactly its fields', () => {
-    const event = fileEmailNotice(
-      'a'.repeat(64),
-      meta,
-      'We confirm case SGS-VN-7781.',
+    const event = fileEnvelope(
+      fileEmailNotice('a'.repeat(64), meta, 'We confirm case SGS-VN-7781.'),
     );
     const schema = own('fileEmailNotice');
 

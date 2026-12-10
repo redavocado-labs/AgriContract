@@ -5,6 +5,7 @@ import type {
   IntakeRepository,
   ProcessedMail,
 } from '../../application/ports/intake.repository';
+import { fileEnvelope } from '../messaging/file-envelope';
 
 /** IntakeRepository on email_intake_message / email_intake_failure (V4) and event_outbox. */
 export class IntakeMysqlRepository implements IntakeRepository {
@@ -53,7 +54,8 @@ export class IntakeMysqlRepository implements IntakeRepository {
           [randomUUID(), mail.sourceMailbox, reason],
         );
       }
-      if (mail.notice) await this.outbox.enqueue(conn, mail.notice);
+      if (mail.notice)
+        await this.outbox.enqueue(conn, fileEnvelope(mail.notice));
       await conn.commit();
       return true;
     } catch (err) {

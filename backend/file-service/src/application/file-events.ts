@@ -1,8 +1,3 @@
-import {
-  createEnvelope,
-  deriveEnvelope,
-  type EventEnvelope,
-} from '@agricontract/eventing';
 import type { StoredFile } from '../domain/stored-file';
 
 export const PRODUCER = 'file-service';
@@ -31,6 +26,25 @@ export const FILE_FAILED = 'file.failed';
 export const FILE_EMAIL_NOTICE = 'file.email_notice';
 
 /**
+ * An event a use case reports, before it has an envelope: infrastructure
+ * builds the envelope (eventId, occurredAt, producer) as it writes the
+ * outbox (#874). A derived event names the event that caused it.
+ */
+export interface FileEvent {
+  eventType: string;
+  aggregateId: string;
+  payload: { [key: string]: unknown };
+  cause?: EventCause;
+}
+
+/** The event a use case reacts to (a scan job): what a derived event needs of it. */
+export interface EventCause {
+  eventId: string;
+  correlationId?: string | null;
+  payload: { [key: string]: unknown };
+}
+
+/**
  * What file.ready says about the mail an EMAIL_INTAKE file came in
  * (design §5, inspection §3.6): enough to match a case ID and weigh the
  * sender, never the sender's address itself.
@@ -57,19 +71,18 @@ export interface ScanRequestedPayload {
 export function scanRequested(
   file: StoredFile,
   emailMeta?: EmailMeta,
-): EventEnvelope<ScanRequestedPayload> {
+): FileEvent {
   const payload: ScanRequestedPayload = { fileId: file.fileId };
   if (emailMeta) payload.emailMeta = emailMeta;
-  return createEnvelope({
+  return {
     eventType: emailMeta ? SCAN_REQUESTED_EMAIL : SCAN_REQUESTED,
-    producer: PRODUCER,
     aggregateId: file.fileId,
     payload,
-  });
+  };
 }
 
 /** The emailMeta a scan job carries, if it is an email one. */
-export function emailMetaOf(job: EventEnvelope): EmailMeta | undefined {
+export function emailMetaOf(job: EventCause): EmailMeta | undefined {
   const meta = job.payload.emailMeta;
   return meta && typeof meta === 'object' && !Array.isArray(meta)
     ? (meta as EmailMeta)
@@ -82,14 +95,10 @@ export function emailMetaOf(job: EventEnvelope): EmailMeta | undefined {
  * storageHash (design §5). Caused by the scan job, so its causationId is
  * the job's eventId.
  */
-export function fileReady(
-  cause: EventEnvelope,
-  file: StoredFile,
-): EventEnvelope {
+export function fileReady(cause: EventCause, file: StoredFile): FileEvent {
   const emailMeta = emailMetaOf(cause);
-  return deriveEnvelope(cause, {
+  return {
     eventType: FILE_READY,
-    producer: PRODUCER,
     aggregateId: file.fileId,
     payload: {
       fileId: file.fileId,
@@ -99,18 +108,18 @@ export function fileReady(
       fileSize: file.fileSize,
       ...(emailMeta ? { emailMeta } : {}),
     },
-  });
+    cause,
+  };
 }
 
 /** golden-flow-events.yaml fileFailed. */
 export function fileFailed(
-  cause: EventEnvelope,
+  cause: EventCause,
   file: StoredFile,
   failureReason: string,
-): EventEnvelope {
-  return deriveEnvelope(cause, {
+): FileEvent {
+  return {
     eventType: FILE_FAILED,
-    producer: PRODUCER,
     aggregateId: file.fileId,
     payload: {
       fileId: file.fileId,
@@ -118,7 +127,8 @@ export function fileFailed(
       ingestChannel: file.ingestChannel,
       failureReason,
     },
-  });
+    cause,
+  };
 }
 
 /**
@@ -130,10 +140,9 @@ export function fileEmailNotice(
   messageKey: string,
   meta: EmailMeta,
   snippet: string,
-): EventEnvelope {
-  return createEnvelope({
+): FileEvent {
+  return {
     eventType: FILE_EMAIL_NOTICE,
-    producer: PRODUCER,
     aggregateId: messageKey,
     payload: {
       senderDomain: meta.senderDomain,
@@ -142,5 +151,5 @@ export function fileEmailNotice(
       snippet,
       receivedAt: meta.receivedAt,
     },
-  });
+  };
 }

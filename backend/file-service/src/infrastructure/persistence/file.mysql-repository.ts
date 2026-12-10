@@ -1,8 +1,4 @@
-import {
-  MysqlOutboxStore,
-  Outbox,
-  type EventEnvelope,
-} from '@agricontract/eventing';
+import { MysqlOutboxStore, Outbox } from '@agricontract/eventing';
 import type {
   Pool,
   PoolConnection,
@@ -15,6 +11,8 @@ import {
   type ScanOutcome,
   type TombstoneGuard,
 } from '../../application/ports/file.repository';
+import type { FileEvent } from '../../application/file-events';
+import { fileEnvelope } from '../messaging/file-envelope';
 import {
   FILE_STATUSES,
   INGEST_CHANNELS,
@@ -57,7 +55,7 @@ export class FileMysqlRepository implements FileRepository {
 
   async insert(
     file: StoredFile,
-    events: readonly EventEnvelope[] = [],
+    events: readonly FileEvent[] = [],
   ): Promise<void> {
     // created_at, retention, hold and deletion columns take their table defaults.
     try {
@@ -76,7 +74,8 @@ export class FileMysqlRepository implements FileRepository {
             file.idempotencyKey,
           ],
         );
-        for (const event of events) await this.outbox.enqueue(conn, event);
+        for (const event of events)
+          await this.outbox.enqueue(conn, fileEnvelope(event));
       });
     } catch (err) {
       if (isDuplicateOn(err, IDEMPOTENCY_INDEX)) {
@@ -89,7 +88,7 @@ export class FileMysqlRepository implements FileRepository {
   async recordScanOutcome(
     fileId: string,
     outcome: ScanOutcome,
-    event: EventEnvelope,
+    event: FileEvent,
   ): Promise<boolean> {
     return this.inTransaction(async (conn) => {
       const [result] = await conn.execute<ResultSetHeader>(
@@ -102,7 +101,7 @@ export class FileMysqlRepository implements FileRepository {
         ],
       );
       if (result.affectedRows !== 1) return false;
-      await this.outbox.enqueue(conn, event);
+      await this.outbox.enqueue(conn, fileEnvelope(event));
       return true;
     });
   }
