@@ -269,7 +269,7 @@ class LockEventLifecycleMySqlTest {
         UUID user = UUID.randomUUID(); var a = lock(user, 60); var b = lock(user, 120);
         create(a); create(b);
         store.time = NOW.plusSeconds(60);
-        var job = new ExpireLocksJob(store, lifecycle, 100);
+        var job = new ExpireLocksJob(new com.agricontract.reputation.application.usecase.ExpireLocks(store, lifecycle), 100);
         job.run(); // Actual DB due scan; test business clock verifies the per-user recheck.
         assertThat(count("event_outbox")).isEqualTo(2);
         assertThat(revision(user)).isEqualTo(2);
@@ -278,7 +278,7 @@ class LockEventLifecycleMySqlTest {
         store.time = NOW.plusSeconds(120);
         job.run(); job.run();
         var restartedStore = new TestStore(jdbc); restartedStore.time = store.time;
-        new ExpireLocksJob(restartedStore, new LockEventLifecycle(new SpringTransactionRunner(manager), restartedStore, publisher), 100).run();
+        new ExpireLocksJob(new com.agricontract.reputation.application.usecase.ExpireLocks(restartedStore, new LockEventLifecycle(new SpringTransactionRunner(manager), restartedStore, publisher)), 100).run();
         assertThat(count("event_outbox")).isEqualTo(3);
         assertThat(revision(user)).isEqualTo(3);
         assertThat(reads.publicSummaries(List.of(user), store.time).getFirst().locked()).isFalse();
@@ -293,9 +293,9 @@ class LockEventLifecycleMySqlTest {
 
     @Test void concurrentTimeoutJobsPersistOneUnlock() throws Exception {
         var a = lock(UUID.randomUUID(), 60); create(a); store.time = a.until;
-        var job1 = new ExpireLocksJob(store, lifecycle, 100);
+        var job1 = new ExpireLocksJob(new com.agricontract.reputation.application.usecase.ExpireLocks(store, lifecycle), 100);
         var secondStore = new TestStore(jdbc); secondStore.time = a.until;
-        var job2 = new ExpireLocksJob(secondStore, new LockEventLifecycle(transactions, secondStore, publisher), 100);
+        var job2 = new ExpireLocksJob(new com.agricontract.reputation.application.usecase.ExpireLocks(secondStore, new LockEventLifecycle(transactions, secondStore, publisher)), 100);
         ReputationMySqlTest.race(() -> { job1.run(); return true; }, () -> { job2.run(); return true; });
         assertThat(count("event_outbox")).isEqualTo(2);
         assertThat(revision(a.user)).isEqualTo(2);
@@ -320,7 +320,7 @@ class LockEventLifecycleMySqlTest {
                 return super.expire(user, correlation);
             }
         };
-        var job = new ExpireLocksJob(store, scanning, 2);
+        var job = new ExpireLocksJob(new com.agricontract.reputation.application.usecase.ExpireLocks(store, scanning), 2);
         job.run();
         assertThat(attempts).containsExactlyElementsOf(locks.stream().map(Lock::user).toList());
         assertThat(count("event_outbox")).isEqualTo(3);

@@ -5,11 +5,9 @@ import java.time.OffsetDateTime;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.InvalidEnvelopeException;
-import com.agricontract.inspection.application.usecase.ManageLevel15Assignments;
-import com.agricontract.inspection.application.port.TransactionRunner;
+import com.agricontract.inspection.application.usecase.HandleLevel15AssignmentCommand;
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
 import com.agricontract.inspection.application.exception.InvalidEventPayloadException;
-import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.inspection.infrastructure.config.AssignmentRabbitConfiguration;
 import java.util.Map;
 import java.util.Set;
@@ -22,15 +20,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class Level15RequestedConsumer {
-    private static final String CONSUMER_NAME = "inspection.level1_5_requested";
     private static final Set<String> FIELDS = Set.of("contractId", "milestoneId", "reason",
             "reportDueBusinessDays", "initiatedByActorId", "requestedAt");
     private static final Set<String> REASONS = Set.of("DISPUTE_ROUTED", "MANDATORY_INSPECTION",
             "FORCE_MAJEURE_CONTEST", "DECISION_CONTESTED", "LEVEL2_BUFFER_EXPIRED");
     private final EventEnvelopeCodec codec;
-    private final ManageLevel15Assignments assignments;
-    private final ProcessedEventStore processedEvents;
-    private final TransactionRunner transactions;
+    private final HandleLevel15AssignmentCommand assignments;
     private final Level2RequestedHandler level2;
 
     @RabbitListener(queues = AssignmentRabbitConfiguration.QUEUE)
@@ -68,18 +63,10 @@ public class Level15RequestedConsumer {
             throw new InvalidEventPayloadException("Invalid Level 1.5 request; inspect the restricted DLQ");
         }
         // Dependency/database failures remain retryable and roll back the processed-event claim.
-        var request = command;
-        var cancelledContract = contract;
-        var cancelledMilestone = milestone;
-        var timestamp = cancelledAt;
         String correlation = event.correlationId();
         try { id(correlation); } catch (IllegalArgumentException invalid) { correlation = event.eventId().toString(); }
-        var safeCorrelation = correlation;
-        transactions.inReadCommittedTransaction(() -> {
-            if (!processedEvents.markProcessed(CONSUMER_NAME, event)) return;
-            if (request != null) assignments.requested(request);
-            else assignments.cancel(cancelledContract, cancelledMilestone, timestamp, safeCorrelation, event.eventId().toString());
-        });
+        if (command != null) assignments.requested(event, command);
+        else assignments.cancelled(event, contract, milestone, cancelledAt, correlation);
     }
 
     private Level15AssignmentRequestedCommand toCommand(EventEnvelope event) {

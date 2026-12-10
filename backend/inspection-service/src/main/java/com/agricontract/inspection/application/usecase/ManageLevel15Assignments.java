@@ -19,11 +19,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class ManageLevel15Assignments {
+    private static final Logger LOG = LoggerFactory.getLogger(ManageLevel15Assignments.class);
+    private static final int BATCH_SIZE = 100;
     private final AssignmentLifecycleRepository assignments;
     private final InspectorEligibilityPort inspectors;
     private final VietnamBusinessDays calendar;
@@ -198,4 +202,33 @@ public class ManageLevel15Assignments {
     }
 
     private Instant now() { return clock.instant().truncatedTo(ChronoUnit.MICROS); }
+
+    public void timeoutOverdue() {
+        for (var assignment : assignments.overdue(clock.instant(), 100)) {
+            try { timeout(assignment.commissionId()); }
+            catch (RuntimeException failure) {
+                LOG.warn("inspection_assignment_timeout_failed audience=OPERATOR commissionId={}", assignment.commissionId());
+            }
+        }
+    }
+
+    public void retryPending() {
+        WaitingAssignment.Key after = null;
+        while (true) {
+            var page = waiting.pendingAfter(after, BATCH_SIZE);
+            for (WaitingAssignment.Key key : page) {
+                try {
+                    retryWaiting(key);
+                } catch (RuntimeException failure) {
+                    // The use case transaction has rolled back; continue with other pending requests.
+                    LOG.warn("inspection_assignment_waiting_retry_failed contractId={} milestoneId={} failure={}",
+                            key.contractId(), key.milestoneId(), failure.getClass().getSimpleName());
+                }
+            }
+            if (page.size() < BATCH_SIZE) {
+                return;
+            }
+            after = page.getLast();
+        }
+    }
 }

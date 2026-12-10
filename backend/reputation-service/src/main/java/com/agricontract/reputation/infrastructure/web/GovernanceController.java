@@ -1,6 +1,6 @@
 package com.agricontract.reputation.infrastructure.web;
 
-import com.agricontract.reputation.application.port.GovernanceActionStore;
+import com.agricontract.reputation.application.dto.GovernanceViews;
 import com.agricontract.reputation.application.usecase.ManageGovernanceActions;
 import com.agricontract.reputation.application.usecase.ManageGovernanceActions.Actor;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -28,10 +28,10 @@ public class GovernanceController {
                                  UUID buyerId, UUID sellerId, String reason, UUID proposedBy,
                                  Instant proposedAt, String status, UUID decidedBy, Instant decidedAt,
                                  String decisionNote) {
-        static ActionResponse from(GovernanceActionStore.Action a) {
-            return new ActionResponse(a.id(), a.type(), a.lock() == null ? null : a.lock().entryId(),
-                    a.lock() == null ? null : a.lock().userId(), a.pair() == null ? null : a.pair().buyerId(),
-                    a.pair() == null ? null : a.pair().sellerId(), a.reason(), a.proposer(), a.proposedAt(),
+        static ActionResponse from(GovernanceViews.Action a) {
+            return new ActionResponse(a.id(), a.type(), a.lockEntryId(),
+                    a.targetUserId(), a.buyerId(),
+                    a.sellerId(), a.reason(), a.proposer(), a.proposedAt(),
                     a.status(), a.decidedBy(), a.decidedAt(), a.decisionNote());
         }
     }
@@ -44,7 +44,7 @@ public class GovernanceController {
         if (body == null || !body.isObject()) throw new IllegalArgumentException("Invalid proposal");
         String type = value(body, "actionType");
         String reason = bounded(value(body, "reason"));
-        GovernanceActionStore.Action result;
+        GovernanceViews.Action result;
         if ("UNLOCK_EARLY".equals(type) && keys(body).equals(Set.of("actionType", "lockEntryId", "reason"))) {
             result = actions.proposeUnlock(actor(), id, uuid(value(body, "lockEntryId")), reason);
         } else if ("CLEAR_ELEVATED_RISK".equals(type)
@@ -79,14 +79,14 @@ public class GovernanceController {
     }
 
     @GetMapping("/api/v1/admin/reputation/locks")
-    public PageResponse<GovernanceActionStore.ActiveLock> listLocks(@RequestParam(required = false) String userId,
+    public PageResponse<GovernanceViews.ActiveLock> listLocks(@RequestParam(required = false) String userId,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         var result = actions.listLocks(actor(), userId == null ? null : uuid(userId), page, size);
         return new PageResponse<>(result.content(), result.page(), result.size(), result.totalElements());
     }
 
     @GetMapping("/api/v1/admin/reputation/elevated-risk-pairs")
-    public PageResponse<com.agricontract.reputation.application.port.PairRiskState.Pair> listPairs(
+    public PageResponse<GovernanceViews.Pair> listPairs(
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         var result = actions.listPairs(actor(), page, size);
         return new PageResponse<>(result.content(), result.page(), result.size(), result.totalElements());

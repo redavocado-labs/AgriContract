@@ -528,7 +528,7 @@ class AssignmentWaitingIntegrationTest {
     // Stub the spy target, not its MANDATORY transaction proxy. Production calls still pass through the proxy.
     OutboxAssignmentAlerts alertTarget() { return org.springframework.test.util.AopTestUtils.getUltimateTargetObject(alerts); }
     JdbcAssignmentWaitingRepository waitingTarget() { return org.springframework.test.util.AopTestUtils.getUltimateTargetObject(waiting); }
-    AssignmentWaitingJob job() { return new AssignmentWaitingJob(waiting, lifecycle); }
+    AssignmentWaitingJob job() { return new AssignmentWaitingJob(lifecycle); }
     int events(String type) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox WHERE event_type=?", Integer.class, type);
     }

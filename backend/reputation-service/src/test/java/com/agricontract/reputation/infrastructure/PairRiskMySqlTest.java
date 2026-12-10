@@ -196,7 +196,7 @@ class PairRiskMySqlTest {
     }
 
     private void runExpiry(Instant cutoff) {
-        new ExpirePairRiskJob(pairs, risk, Clock.fixed(cutoff, ZoneOffset.UTC), 1).run();
+        new ExpirePairRiskJob(new com.agricontract.reputation.application.usecase.ExpirePairRisk(pairs, risk, Clock.fixed(cutoff, ZoneOffset.UTC)), 1).run();
     }
 
     private static void concurrently(Runnable left, Runnable right) throws Exception {
