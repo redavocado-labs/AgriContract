@@ -1,6 +1,7 @@
 package com.agricontract.bank.infrastructure.client;
 
 import com.agricontract.bank.application.dto.AuditedMilestone;
+import com.agricontract.bank.application.exception.AuditUnavailableException;
 import com.agricontract.bank.application.port.AuditMilestoneReader;
 import com.agricontract.bank.domain.model.EntryType;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -49,7 +50,7 @@ public class InternalAuditClient implements AuditMilestoneReader {
                             .queryParam("from", from).queryParam("to", to).build())
                     .retrieve().body(JsonNode.class);
             if (body == null || !body.isArray()) {
-                throw new Unavailable("expected an AuditRecordList");
+                throw new AuditUnavailableException("expected an AuditRecordList");
             }
             List<AuditedMilestone> milestones = new ArrayList<>();
             for (JsonNode record : body) {
@@ -60,11 +61,11 @@ public class InternalAuditClient implements AuditMilestoneReader {
             }
             return milestones;
         } catch (RestClientResponseException e) {
-            throw new Unavailable("audit returned HTTP " + e.getStatusCode().value());
+            throw new AuditUnavailableException("audit returned HTTP " + e.getStatusCode().value());
         } catch (RestClientException e) {
-            throw new Unavailable("audit request failed (" + e.getClass().getSimpleName() + ")");
+            throw new AuditUnavailableException("audit request failed (" + e.getClass().getSimpleName() + ")");
         } catch (IllegalArgumentException e) {
-            throw new Unavailable("invalid audit milestone payload");
+            throw new AuditUnavailableException("invalid audit milestone payload");
         }
     }
 
@@ -73,7 +74,7 @@ public class InternalAuditClient implements AuditMilestoneReader {
         if (!contractId.equals(text(record, "subjectId")) || !"CONTRACT".equals(text(record, "subjectType"))
                 || !SOURCE_TYPE.equals(text(record, "sourceType"))
                 || !contractId.equals(text(content, "contractId"))) {
-            throw new Unavailable("audit record does not match the requested contract and source type");
+            throw new AuditUnavailableException("audit record does not match the requested contract and source type");
         }
         String milestoneId = uuid(content, "milestoneId").toString();
         UUID sourceEventId = uuid(record, "sourceEventId");
@@ -98,7 +99,7 @@ public class InternalAuditClient implements AuditMilestoneReader {
             BigDecimal actual = money(content, "actualAmount");
             BigDecimal refund = money(content, "lockedAmount").subtract(actual);
             if (refund.signum() < 0) {
-                throw new Unavailable("settlement actualAmount exceeds lockedAmount");
+                throw new AuditUnavailableException("settlement actualAmount exceeds lockedAmount");
             }
             return Map.of(RELEASE_TO_SELLER, actual, REFUND_TO_BUYER, refund);
         }
@@ -121,14 +122,14 @@ public class InternalAuditClient implements AuditMilestoneReader {
                 if (CONTRACTUAL_PENALTY.name().equals(text(leg, "entryType"))) {
                     String legDecisionId = uuid(leg, "remedyDecisionId").toString();
                     if (decisionId != null && !decisionId.equals(legDecisionId)) {
-                        throw new Unavailable("projected penalty has multiple remedy decisions");
+                        throw new AuditUnavailableException("projected penalty has multiple remedy decisions");
                     }
                     decisionId = legDecisionId;
                 }
             }
         }
         if (decisionId == null) {
-            throw new Unavailable("projected penalty is missing its remedy decision");
+            throw new AuditUnavailableException("projected penalty is missing its remedy decision");
         }
         return decisionId;
     }
@@ -136,7 +137,7 @@ public class InternalAuditClient implements AuditMilestoneReader {
     private static JsonNode legs(JsonNode content, String field) {
         JsonNode items = content.path(field);
         if (!items.isArray()) {
-            throw new Unavailable("expected audit array " + field);
+            throw new AuditUnavailableException("expected audit array " + field);
         }
         return items;
     }
@@ -144,7 +145,7 @@ public class InternalAuditClient implements AuditMilestoneReader {
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
         if (!value.isTextual() || value.textValue().isBlank()) {
-            throw new Unavailable("missing or invalid audit field " + field);
+            throw new AuditUnavailableException("missing or invalid audit field " + field);
         }
         return value.textValue();
     }
@@ -156,7 +157,7 @@ public class InternalAuditClient implements AuditMilestoneReader {
     private static BigDecimal money(JsonNode node, String field) {
         String value = text(node, field);
         if (!value.matches("[0-9]{1,16}\\.[0-9]{2}")) {
-            throw new Unavailable("invalid audit money field " + field);
+            throw new AuditUnavailableException("invalid audit money field " + field);
         }
         return new BigDecimal(value);
     }

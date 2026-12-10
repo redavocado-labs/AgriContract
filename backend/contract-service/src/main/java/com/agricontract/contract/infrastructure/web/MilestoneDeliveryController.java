@@ -2,7 +2,7 @@ package com.agricontract.contract.infrastructure.web;
 
 import com.agricontract.contract.application.dto.MilestoneEvidenceCommands;
 import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
-import com.agricontract.contract.application.port.EvidenceFileStore;
+import com.agricontract.contract.application.dto.EvidenceFileContent;
 import com.agricontract.contract.application.usecase.ConfirmMilestoneCleanUseCase;
 import com.agricontract.contract.application.usecase.FlagMilestoneUseCase;
 import com.agricontract.contract.application.usecase.GetMilestoneDetailUseCase;
@@ -222,7 +222,7 @@ public class MilestoneDeliveryController {
     public void readEvidence(@PathVariable UUID contractId, @PathVariable UUID milestoneId,
                              @PathVariable UUID fileId, Authentication auth, HttpServletResponse response)
             throws IOException {
-        EvidenceFileStore.FileContent content = readEvidence.execute(contractId.toString(), milestoneId.toString(),
+        EvidenceFileContent content = readEvidence.execute(contractId.toString(), milestoneId.toString(),
                 fileId.toString(), auth.getName(), roles(auth));
         try (InputStream body = content.body()) {
             response.setStatus(HttpServletResponse.SC_OK);

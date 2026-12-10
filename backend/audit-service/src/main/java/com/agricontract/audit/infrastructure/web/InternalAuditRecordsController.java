@@ -1,6 +1,6 @@
 package com.agricontract.audit.infrastructure.web;
 
-import com.agricontract.audit.domain.repository.AuditRecordRepository;
+import com.agricontract.audit.application.usecase.ReadContractAuditRecordsUseCase;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,7 +15,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InternalAuditRecordsController {
 
-    private final AuditRecordRepository records;
+    private final ReadContractAuditRecordsUseCase records;
 
     @GetMapping("/internal/v1/audit/records")
     public List<ReconciliationAuditRecord> findRecords(@RequestParam String contractId,
@@ -30,7 +30,7 @@ public class InternalAuditRecordsController {
         if (start != null && !start.isBefore(end)) {
             throw AuditApiException.invalid("from must be before to");
         }
-        return records.findContractRecords(id, sourceType, start, end).stream()
+        return records.records(id, sourceType, start, end).stream()
                 .map(ReconciliationAuditRecord::from).toList();
     }
 

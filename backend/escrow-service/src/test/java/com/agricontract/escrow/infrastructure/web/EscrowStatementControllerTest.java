@@ -3,6 +3,7 @@ package com.agricontract.escrow.infrastructure.web;
 import com.agricontract.escrow.application.dto.StatementLedgerEntry;
 import com.agricontract.escrow.application.exception.BankLedgerUnavailableException;
 import com.agricontract.escrow.application.port.BankLedgerReader;
+import com.agricontract.escrow.application.usecase.ListParticipantStatementUseCase;
 import com.agricontract.escrow.infrastructure.config.SecurityConfig;
 import com.agricontract.escrow.infrastructure.contract.FrozenSchemas;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(EscrowStatementController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, ListParticipantStatementUseCase.class})
 @TestPropertySource(properties = "gateway.internal-secret=gateway-secret")
 class EscrowStatementControllerTest {
 

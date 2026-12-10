@@ -1,7 +1,7 @@
 package com.agricontract.escrow.infrastructure.web;
 
 import com.agricontract.escrow.application.dto.StatementLedgerEntry;
-import com.agricontract.escrow.application.port.BankLedgerReader;
+import com.agricontract.escrow.application.usecase.ListParticipantStatementUseCase;
 import com.agricontract.web.error.ApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
@@ -38,7 +38,7 @@ public class EscrowStatementController {
     private static final String CSV_HEADER =
             "created_at,contract_id,milestone_id,entry_type,fund_type,amount,remedy_decision_id\r\n";
 
-    private final BankLedgerReader ledger;
+    private final ListParticipantStatementUseCase statement;
 
     @GetMapping(path = PATH, produces = "text/csv")
     public ResponseEntity<byte[]> exportEscrowStatement(
@@ -51,7 +51,7 @@ public class EscrowStatementController {
             throw invalidRange("from must precede to by at most 366 days");
         }
 
-        List<StatementLedgerEntry> entries = ledger.entriesOfParticipant(UUID.fromString(caller.getName()), start, end);
+        List<StatementLedgerEntry> entries = statement.execute(UUID.fromString(caller.getName()), start, end);
         String filename = "agricontract-statement-" + from + "-" + to + ".csv";
         return ResponseEntity.ok()
                 .contentType(CSV)
