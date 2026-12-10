@@ -10,8 +10,7 @@
   "scripts": {
     "postinstall": "npm --prefix ../shared/node-eventing install --no-audit --no-fund && npm --prefix ../shared/node-eventing run build",
     "build": "nest build",
-    "arch": "depcruise src --ignore-known",
-    "arch:baseline": "depcruise src --output-type baseline --output-to .dependency-cruiser-known-violations.json",
+    "arch": "depcruise src",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",

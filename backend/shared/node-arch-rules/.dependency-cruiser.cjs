@@ -37,8 +37,7 @@ module.exports = {
       to: { path: [sharedEventingPackage, sharedEventing] },
     },
     {
-      // #874: an inbound adapter only calls use cases. Violations present when the rule landed are listed in
-      // .dependency-cruiser-known-violations.json; fixing one means regenerating that file (npm run arch:baseline).
+      // #874: an inbound adapter only calls use cases.
       name: 'inbound-adapter-calls-use-cases-only',
       severity: 'error',
       from: { path: inboundAdapter },

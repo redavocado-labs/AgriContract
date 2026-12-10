@@ -25,7 +25,7 @@ class LayerRulesTest {
 
     @Test
     void inboundAdaptersMustNotInjectPortsButOutboundAdaptersMay() {
-        EvaluationResult result = LayerRules.inboundAdapterRule(ROOT).evaluate(classes);
+        EvaluationResult result = LayerRules.inboundAdaptersCallUseCasesOnly(ROOT).evaluate(classes);
 
         assertThat(result.getFailureReport().getDetails())
                 .isNotEmpty()
