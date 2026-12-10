@@ -33,7 +33,7 @@ import { mailSubject, mailText } from '../../../test/support/mailhog';
 const PATH = '/internal/v1/notifications/otp-email';
 const SECRET = 'int-test-internal-secret';
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
-const db = validate(process.env).db;
+const db = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env }).db;
 
 interface MailHogMessage {
   ID: string;
@@ -55,6 +55,7 @@ async function startApp(env: Record<string, string> = {}) {
         ignoreEnvFile: true,
         validate: () =>
           validate({
+            GATEWAY_INTERNAL_SECRET: 'gateway-test',
             ...process.env,
             SERVICE_INTERNAL_SECRET: SECRET,
             ...env,

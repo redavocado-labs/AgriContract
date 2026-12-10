@@ -30,3 +30,8 @@ export { NotifyVerifierKeyAnchorUseCase } from './notify-verifier-key-anchor.use
 export { NotifyMutualTerminationProposedUseCase } from './notify-mutual-termination-proposed.use-case';
 export { NotifyOrganizationAuthorityNoticeUseCase } from './notify-organization-authority-notice.use-case';
 export { NotifyOrganizationInvitationUseCase } from './notify-organization-invitation.use-case';
+export {
+  NotifyContractActivatedUseCase,
+  NotifyContractOfferReceivedUseCase,
+  NotifyContractSignatureRecordedUseCase,
+} from './notify-contract-progress.use-case';

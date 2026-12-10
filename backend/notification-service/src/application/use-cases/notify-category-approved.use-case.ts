@@ -19,7 +19,7 @@ export class NotifyCategoryApprovedUseCase {
     const body = `Danh mục "${command.name}" bạn đề xuất đã được duyệt.`;
 
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.proposedByEmail,
       subject,
