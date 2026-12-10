@@ -2980,7 +2980,8 @@ paths:
         documents the seller provided against the plot", never a state certification of land rights (D135).
         Never changes eudrStatus. Bound to the plot's shape as review conclusions are (D113): a later shape
         change puts legalLandUse back to UNKNOWN. A review whose only reason is LAND_DOCUMENT closes as
-        ACCEPTED; a review with other reasons stays open for decidePlotReview / concludePlotEudrReview.
+        ACCEPTED (CONFIRMED) or RISK_CONFIRMED (NOT_CONFIRMED); a review with other reasons stays open for
+        decidePlotReview / concludePlotEudrReview.
         Missing documents: use decidePlotReview REQUEST_EVIDENCE. A repeat of the same Idempotency-Key
         returns the stored result.
       parameters:
@@ -3640,7 +3641,7 @@ components:
           required: [plot, overlappingPlots, geoRiskLevel, verificationLevel, cadastralExtractFileId, fieldPhotoVerifiedAt, history]
           properties:
             files: { type: array, items: { $ref: '#/components/schemas/PlotFileRow' }, x-implementation: planned, description: 'Every file of the plot, opened with downloadPlotReviewFile (#844).' }
-            eudrAssessment: { oneOf: [{ $ref: '#/components/schemas/PlotEudrAssessment' }, { type: 'null' }], x-implementation: planned, description: 'Layer 2 detail to read before concludePlotEudrReview; null when not reached.' }
+            eudrAssessment: { oneOf: [{ $ref: '#/components/schemas/PlotEudrAssessment' }, { type: 'null' }], x-implementation: planned, description: 'Layer 1-2 detail and the legal documents, read before concludePlotEudrReview or concludePlotLandDocumentCheck; null when the review has neither a FOREST_RISK nor a LAND_DOCUMENT reason.' }
             plot: { $ref: '#/components/schemas/PlotGeometryView' }
             overlappingPlots:
               type: array
@@ -4392,6 +4393,7 @@ components:
         changeYear: { type: ['integer', 'null'], minimum: 2021 }
         changeAreaHectares: { type: ['number', 'null'], minimum: 0 }
         ruleVersion: { type: ['string', 'null'], description: "e.g. whisp-pcrop-3.0.0a25-r1" }
+        eudrConclusion: { type: ['string', 'null'], enum: [NOT_DEFORESTATION, DEFORESTATION_CONFIRMED, STILL_INSUFFICIENT, null], description: 'Layer 3 OPERATOR conclusion (design §2.2.6, D135 evidence package); null when layer 3 has not concluded. satelliteChange DETECTED or INSUFFICIENT_DATA with a null conclusion = layer-3 review still open.' }
         operatorConcludedAt: { type: ['string', 'null'], format: date-time }
     PlotEudrAssessment:
       type: object
@@ -4446,7 +4448,7 @@ components:
       properties:
         listingId: { type: string, format: uuid }
         eudrStatus: { $ref: '#/components/schemas/EudrStatus' }
-        badge: { enum: ['Đạt sàng lọc', 'Đang xác minh biến động', 'Chưa đạt sàng lọc EUDR', 'Chưa đủ dữ liệu'] }
+        badge: { enum: ['Đạt sàng lọc', 'Đang xác minh biến động', 'Chưa đạt sàng lọc EUDR', 'Chưa đủ dữ liệu'], description: "Design §2.2.6. 'Đang xác minh biến động' when eudrStatus is PENDING or any plot has a layer-3 review still open (eudrConclusion null with satelliteChange DETECTED or INSUFFICIENT_DATA); otherwise PASS 'Đạt sàng lọc', NOT_PASS 'Chưa đạt sàng lọc EUDR', INCONCLUSIVE 'Chưa đủ dữ liệu'." }
         plots:
           type: array
           items:
