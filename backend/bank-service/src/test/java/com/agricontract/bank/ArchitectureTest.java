@@ -10,4 +10,7 @@ import com.tngtech.archunit.lang.ArchRule;
 class ArchitectureTest {
     @ArchTest
     static final ArchRule layers = LayerRules.forService("com.agricontract.bank");
+
+    @ArchTest
+    static final ArchRule inboundAdapters = LayerRules.inboundAdaptersCallUseCasesOnly("com.agricontract.bank");
 }

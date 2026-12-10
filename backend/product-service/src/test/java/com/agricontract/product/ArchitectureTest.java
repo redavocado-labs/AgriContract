@@ -17,4 +17,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule sharedKernel =
             LayerRules.sharedKernelMustNotDependOnInfrastructure("com.agricontract.product", "common");
+
+    @ArchTest
+    static final ArchRule inboundAdapters = LayerRules.inboundAdaptersCallUseCasesOnly("com.agricontract.product");
 }
