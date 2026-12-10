@@ -11,7 +11,6 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.Arrays;
 import java.util.Set;
@@ -58,16 +57,9 @@ public final class LayerRules {
 
     /**
      * #874. A controller, Rabbit listener or scheduled job only calls use cases: it never injects an application port
-     * (repositories, stores, TransactionRunner, publishers) or a domain repository. Violations that existed when the
-     * rule landed are frozen in the service's archunit_store (see its archunit.properties); a new one fails the build.
-     * Fixing a frozen violation removes its line from the store: commit the store with the fix.
+     * (repositories, stores, TransactionRunner, publishers) or a domain repository.
      */
     public static ArchRule inboundAdaptersCallUseCasesOnly(String rootPackage) {
-        return FreezingArchRule.freeze(inboundAdapterRule(rootPackage));
-    }
-
-    /** The unfrozen rule; package-private for LayerRulesTest. */
-    static ArchRule inboundAdapterRule(String rootPackage) {
         return noClasses().that(inboundAdapterIn(rootPackage + ".infrastructure.."))
                 .should().dependOnClassesThat().resideInAnyPackage(
                         rootPackage + ".application.port..", rootPackage + ".domain.repository..")
