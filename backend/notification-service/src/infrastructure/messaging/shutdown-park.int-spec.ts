@@ -23,6 +23,8 @@ import {
   NotifyContractTerminatedUseCase,
   NotifyUserKycResultUseCase,
   NotifyPlotEvidenceRequestedUseCase,
+  NotifyOrganizationAuthorityNoticeUseCase,
+  NotifyOrganizationInvitationUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -174,6 +176,14 @@ describe('shutdown park on real MySQL', () => {
         sender,
       ),
       plotEvidenceRequested: new NotifyPlotEvidenceRequestedUseCase(sender),
+      organizationAuthorityNotice: new NotifyOrganizationAuthorityNoticeUseCase(
+        sender,
+        'http://localhost:5173',
+      ),
+      organizationInvitation: new NotifyOrganizationInvitationUseCase(
+        sender,
+        'http://localhost:5173',
+      ),
     });
     const consumer = new NotificationEventConsumer(amqp, routes, commands);
     await consumer.onModuleInit();
