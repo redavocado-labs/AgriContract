@@ -5,7 +5,7 @@ import type {
 } from '../domain/conversation';
 import type { Message } from '../domain/message';
 
-/** What the store keeps about an RFQ, learnt from rfq.* events. */
+/** What the store keeps about an RFQ, learnt from rfq.* events; never used as its owner (D150). */
 export interface RfqReference {
   rfqId: string;
   buyerOrganizationId: string;
@@ -33,6 +33,25 @@ export interface MessageRange {
 export interface ConversationFilter {
   rfqId: string | null;
   contractId: string | null;
+}
+
+/**
+ * conversation.chain_head_recorded (D151): the head of a CONTRACT
+ * conversation's hash chain, anchored in audit-service.
+ */
+export interface ChainHead {
+  conversationId: string;
+  contractId: string;
+  lastSequence: number;
+  headHash: string;
+  recordedAt: Date;
+}
+
+/** A CONTRACT conversation with messages since its last anchor. */
+export interface UnanchoredConversation {
+  conversationId: string;
+  contractId: string;
+  lastSequence: number;
 }
 
 export interface StaffReadAudit {
@@ -104,12 +123,6 @@ export interface ConversationTx {
   findRfq(rfqId: string): Promise<RfqReference | null>;
   /** Keeps the highest version; CLOSED never goes back to OPEN. */
   rememberRfq(rfq: RfqReference, now: Date): Promise<void>;
-  findListingSeller(listingId: string): Promise<string | null>;
-  rememberListing(
-    listingId: string,
-    sellerOrganizationId: string,
-    now: Date,
-  ): Promise<void>;
 
   readMarker(conversationId: string, userId: string): Promise<number>;
   /** Moves the marker forward only. */
@@ -136,6 +149,14 @@ export interface ConversationTx {
   conversationsOfContract(contractId: string): Promise<Conversation[]>;
 
   insertStaffReadAudit(audit: StaffReadAudit): Promise<void>;
+
+  /** CONTRACT conversations whose last_sequence is past their last anchor, at most `limit`. */
+  unanchored(limit: number): Promise<UnanchoredConversation[]>;
+  /**
+   * Writes conversation.chain_head_recorded to the outbox and moves the
+   * conversation's anchor to `head.lastSequence`, in this transaction.
+   */
+  recordChainHead(head: ChainHead): Promise<void>;
 }
 
 export interface ConversationStore {
@@ -179,12 +200,34 @@ export const DISPUTE_STATUS_PORT = Symbol('DISPUTE_STATUS_PORT');
 /** RfqSummary of supplementary-services-api.yaml, as rfq-service sends it. */
 export type RfqSummary = Record<string, unknown> & { rfqId: string };
 
+/** The RFQ's owner and state, from getRfqSummaryInternal (D150). */
+export interface RfqOwner {
+  buyerOrganizationId: string;
+  status: string;
+}
+
 export interface RfqSummaryPort {
   /** getRfqSummaryInternal; null when it cannot be read (the field is nullable). */
   latest(rfqId: string): Promise<RfqSummary | null>;
+  /**
+   * getRfqSummaryInternal for the owner check (D150): null when rfq-service
+   * has no such RFQ; throws DependencyUnavailableError otherwise (fail-closed).
+   */
+  owner(rfqId: string): Promise<RfqOwner | null>;
 }
 
 export const RFQ_SUMMARY_PORT = Symbol('RFQ_SUMMARY_PORT');
+
+export interface ListingOwnerPort {
+  /**
+   * getListingOwnerInternal (product-service, D150): the seller organization,
+   * or null when there is no such listing. Throws DependencyUnavailableError
+   * (fail-closed).
+   */
+  sellerOf(listingId: string): Promise<string | null>;
+}
+
+export const LISTING_OWNER_PORT = Symbol('LISTING_OWNER_PORT');
 
 /** What the websocket pushes (design §3): ids only, never content. */
 export interface MessagePush {

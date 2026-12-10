@@ -60,6 +60,7 @@ jobs:
               - 'contracts/**'
             conversation:
               - 'backend/shared/node-eventing/**'
+              - 'backend/shared/node-arch-rules/**'
               - 'backend/conversation-service/**'
               # Read by test/contract/*.contract.spec.ts
               - 'contracts/**'
@@ -421,6 +422,7 @@ jobs:
         working-directory: backend/conversation-service
         run: |
           npm ci
+          npm run arch
           npm run lint:check
           npm test
           npm run build

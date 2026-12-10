@@ -34,9 +34,7 @@ export interface ListingIntroduced {
 
 export interface ContractCreated {
   contractId: string;
-  listingId: string;
   rfqId: string | null;
-  conversationId: string | null;
   buyerOrganizationId: string | null;
   sellerOrganizationId: string | null;
 }
@@ -73,10 +71,8 @@ const TERMINATION: Record<
     status: 'SUPERSEDED',
     systemEvent: 'CONTRACT_TERMINATED',
   },
-  ACTIVATION_FAILURE: {
-    status: 'ACTIVATION_FAILED',
-    systemEvent: 'CONTRACT_TERMINATED',
-  },
+  // contract.activation_failed says it (contract-service publishes only that one on a failed activation).
+  ACTIVATION_FAILURE: { status: 'ACTIVATION_FAILED', systemEvent: null },
 };
 
 /** contract.terminated by terminationType. */
@@ -126,8 +122,6 @@ export class ConversationEventHandlers {
       },
       now,
     );
-    await tx.rememberListing(event.listingId, event.sellerOrganizationId, now);
-
     let conversation = await tx.findByRfqAndSeller(
       event.rfqId,
       event.sellerOrganizationId,
@@ -139,7 +133,7 @@ export class ConversationEventHandlers {
         buyerOrganizationId: event.buyerOrganizationId,
         sellerOrganizationId: event.sellerOrganizationId,
         rfqId: event.rfqId,
-        origin: 'RFQ',
+        kind: 'RFQ',
         sellerVisible: false,
         status: 'OPEN',
         lastSequence: 0,
@@ -155,6 +149,8 @@ export class ConversationEventHandlers {
               true,
             );
       if (conversation === null) throw new Error('conversation vanished');
+      // An introduction that arrives after rfq.closed opens it read-only.
+      await this.refreshStatus(tx, conversation, now);
     }
     if (conversation.buyerOrganizationId !== event.buyerOrganizationId) {
       throw new InconsistentEventError(
@@ -180,64 +176,37 @@ export class ConversationEventHandlers {
   }
 
   /**
-   * contract.created: links the contract to the conversation it was offered
-   * from, or opens a DIRECT_OFFER conversation for it; says OFFER_SENT.
+   * contract.created (D151): every contract gets its own CONTRACT
+   * conversation, whether or not the offer came from an RFQ conversation
+   * (conversationId is a reference only, nothing is copied); says OFFER_SENT.
    */
   async contractCreated(
     tx: ConversationTx,
     event: ContractCreated,
   ): Promise<MessagePush[]> {
-    const now = this.clock.now();
-    if (event.sellerOrganizationId !== null) {
-      await tx.rememberListing(
-        event.listingId,
-        event.sellerOrganizationId,
-        now,
+    if ((await tx.findContract(event.contractId)) !== null) return [];
+    if (
+      event.buyerOrganizationId === null ||
+      event.sellerOrganizationId === null
+    ) {
+      throw new InconsistentEventError(
+        `contract ${event.contractId}: a contract conversation needs buyerOrganizationId and sellerOrganizationId (D132)`,
       );
     }
-    if ((await tx.findContract(event.contractId)) !== null) return [];
-
-    let conversation: Conversation | null;
-    if (event.conversationId !== null) {
-      conversation = await tx.findConversation(event.conversationId, true);
-      if (conversation === null) {
-        throw new InconsistentEventError(
-          `contract ${event.contractId}: conversation ${event.conversationId} is unknown`,
-        );
-      }
-      if (
-        (event.buyerOrganizationId !== null &&
-          event.buyerOrganizationId !== conversation.buyerOrganizationId) ||
-        (event.sellerOrganizationId !== null &&
-          event.sellerOrganizationId !== conversation.sellerOrganizationId)
-      ) {
-        throw new InconsistentEventError(
-          `contract ${event.contractId}: its parties are not those of conversation ${event.conversationId}`,
-        );
-      }
-    } else {
-      if (
-        event.buyerOrganizationId === null ||
-        event.sellerOrganizationId === null
-      ) {
-        throw new InconsistentEventError(
-          `contract ${event.contractId}: a DIRECT_OFFER conversation needs buyerOrganizationId and sellerOrganizationId (D132)`,
-        );
-      }
-      conversation = {
-        conversationId: this.ids.newId(),
-        buyerOrganizationId: event.buyerOrganizationId,
-        sellerOrganizationId: event.sellerOrganizationId,
-        rfqId: null,
-        origin: 'DIRECT_OFFER',
-        sellerVisible: true,
-        status: 'OPEN',
-        lastSequence: 0,
-        lastMessageAt: null,
-        createdAt: now,
-      };
-      await tx.insertConversation(conversation);
-    }
+    const now = this.clock.now();
+    const conversation: Conversation = {
+      conversationId: this.ids.newId(),
+      buyerOrganizationId: event.buyerOrganizationId,
+      sellerOrganizationId: event.sellerOrganizationId,
+      rfqId: event.rfqId,
+      kind: 'CONTRACT',
+      sellerVisible: true,
+      status: 'OPEN',
+      lastSequence: 0,
+      lastMessageAt: null,
+      createdAt: now,
+    };
+    await tx.insertConversation(conversation);
 
     await tx.linkContract(
       {
@@ -247,7 +216,6 @@ export class ConversationEventHandlers {
       },
       now,
     );
-    await this.refreshStatus(tx, conversation, now);
     const { push } = await appendMessage(
       tx,
       this.ids,
@@ -312,7 +280,7 @@ export class ConversationEventHandlers {
     });
   }
 
-  /** rfq.updated: RFQ_UPDATED, with the new version, in every conversation of the RFQ. */
+  /** rfq.updated: RFQ_UPDATED, with the new version, in every RFQ conversation of the RFQ. */
   async rfqUpdated(
     tx: ConversationTx,
     event: RfqUpdated,
@@ -328,7 +296,7 @@ export class ConversationEventHandlers {
       now,
     );
     const pushes: MessagePush[] = [];
-    for (const conversation of await tx.conversationsOfRfq(event.rfqId, true)) {
+    for (const conversation of await rfqConversations(tx, event.rfqId)) {
       const { push } = await appendMessage(
         tx,
         this.ids,
@@ -346,7 +314,7 @@ export class ConversationEventHandlers {
     return pushes;
   }
 
-  /** rfq.closed: no message (the contract has none for it), only the READ_ONLY rule again. */
+  /** rfq.closed: no message; the RFQ's conversations become READ_ONLY (D151). */
   async rfqClosed(
     tx: ConversationTx,
     event: RfqClosed,
@@ -362,7 +330,7 @@ export class ConversationEventHandlers {
       },
       now,
     );
-    for (const conversation of await tx.conversationsOfRfq(event.rfqId, true)) {
+    for (const conversation of await rfqConversations(tx, event.rfqId)) {
       await this.refreshStatus(tx, conversation, now);
     }
     return [];
@@ -373,17 +341,32 @@ export class ConversationEventHandlers {
     conversation: Conversation,
     now: Date,
   ): Promise<void> {
-    const contracts = await tx.contractsOf(conversation.conversationId);
     const rfq =
-      conversation.rfqId === null ? null : await tx.findRfq(conversation.rfqId);
+      conversation.kind === 'RFQ' && conversation.rfqId !== null
+        ? await tx.findRfq(conversation.rfqId)
+        : null;
+    const [contract] =
+      conversation.kind === 'CONTRACT'
+        ? await tx.contractsOf(conversation.conversationId)
+        : [];
     const status = conversationStatus(
-      contracts.map((c) => c.status),
+      conversation.kind,
       rfq?.status ?? null,
-      conversation.rfqId !== null,
+      contract?.status ?? null,
     );
     if (status !== conversation.status) {
       conversation.status = status;
       await tx.updateConversation(conversation.conversationId, { status }, now);
     }
   }
+}
+
+/** The RFQ conversations of an RFQ, locked; CONTRACT conversations only keep the rfqId as a reference. */
+async function rfqConversations(
+  tx: ConversationTx,
+  rfqId: string,
+): Promise<Conversation[]> {
+  return (await tx.conversationsOfRfq(rfqId, true)).filter(
+    (c) => c.kind === 'RFQ',
+  );
 }

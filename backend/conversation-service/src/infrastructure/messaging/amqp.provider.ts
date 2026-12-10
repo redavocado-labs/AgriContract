@@ -7,7 +7,12 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Channel, ChannelModel, Options } from 'amqplib';
+import {
+  AmqpConfirmPublisher,
+  type EventPublisher,
+  type PublishMessage,
+} from '@agricontract/eventing';
+import type { ChannelModel, ConfirmChannel, Options } from 'amqplib';
 import type { AppConfig } from '../../config/env.validation';
 import { describeError } from '../describe-error';
 import { declareTopology } from './topology';
@@ -19,7 +24,7 @@ export type AmqpConnect = (
   socketOptions?: Record<string, unknown>,
 ) => Promise<ChannelModel>;
 
-export type ChannelReadyCallback = (channel: Channel) => Promise<void>;
+export type ChannelReadyCallback = (channel: ConfirmChannel) => Promise<void>;
 
 /** Messages in flight per consumer channel (node-eventing README: always set prefetch). */
 export const PREFETCH = 10;
@@ -38,12 +43,16 @@ const CONNECT_TIMEOUT_MS = 10_000;
  */
 @Injectable()
 export class AmqpService
-  implements OnModuleInit, OnModuleDestroy, OnApplicationShutdown
+  implements
+    OnModuleInit,
+    OnModuleDestroy,
+    OnApplicationShutdown,
+    EventPublisher
 {
   private readonly logger = new Logger(AmqpService.name);
   private readonly readyCallbacks: ChannelReadyCallback[] = [];
   private connection?: ChannelModel;
-  private channel?: Channel;
+  private channel?: ConfirmChannel;
   private retryTimer?: NodeJS.Timeout;
   private failures = 0;
   private stopped = false;
@@ -62,12 +71,20 @@ export class AmqpService
     return this.channel !== undefined;
   }
 
-  getChannel(): Channel {
+  getChannel(): ConfirmChannel {
     if (!this.channel) throw new Error('RabbitMQ channel is not ready');
     return this.channel;
   }
 
   /** Runs `callback` on every channel that becomes ready, including the current one. */
+  /** The outbox poller's publisher; before a connection the publish fails and the row waits. */
+  publish(message: PublishMessage): Promise<void> {
+    if (!this.channel) {
+      return Promise.reject(new Error('RabbitMQ is not connected'));
+    }
+    return new AmqpConfirmPublisher(this.channel).publish(message);
+  }
+
   async onChannelReady(callback: ChannelReadyCallback): Promise<void> {
     this.readyCallbacks.push(callback);
     if (this.channel) await callback(this.channel);
@@ -99,7 +116,7 @@ export class AmqpService
     const rabbit = this.config.get('rabbitmq', { infer: true });
     const target = `${rabbit.host}:${rabbit.port}`;
     let connection: ChannelModel | undefined;
-    let channel: Channel | undefined;
+    let channel: ConfirmChannel | undefined;
     let step: 'connect' | 'topology' = 'connect';
 
     try {
@@ -120,7 +137,9 @@ export class AmqpService
       );
       conn.on('close', () => this.lost(conn, 'connection closed'));
 
-      channel = await conn.createChannel();
+      // A confirm channel: consumers work on it as on any channel, and the outbox poller
+      // publishes on it with publisher confirms.
+      channel = await conn.createConfirmChannel();
       const ch = channel;
       ch.on('error', (err: Error) =>
         this.logger.warn(`RabbitMQ channel error: ${err.message}`),

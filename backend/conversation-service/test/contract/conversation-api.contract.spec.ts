@@ -158,7 +158,8 @@ describe('ConversationResponse and ConversationMessage', () => {
 
   it('the views match the response schemas', () => {
     const view = conversationView(conversation({ lastMessageAt: new Date() }), {
-      contractIds: [CONTRACT_ID],
+      contractId: null,
+      lastMessage: null,
       unread: 2,
       rfqUpdatedSinceLastRead: true,
     });
@@ -166,10 +167,29 @@ describe('ConversationResponse and ConversationMessage', () => {
     expect(conversationOk(view)).toBe(true);
     expect(
       conversationOk(
-        conversationView(
-          conversation({ rfqId: null, origin: 'DIRECT_OFFER' }),
-          { contractIds: [], unread: 0, rfqUpdatedSinceLastRead: false },
-        ),
+        conversationView(conversation({ rfqId: null, kind: 'CONTRACT' }), {
+          contractId: CONTRACT_ID,
+          lastMessage: sealMessage(
+            {
+              messageId: '00000000-0000-4000-8000-000000000001',
+              conversationId: '77777777-7777-4777-8777-777777777777',
+              sequence: 1,
+              type: 'TEXT',
+              senderUserId: null,
+              senderOrganizationId: null,
+              text: 'x'.repeat(500),
+              listingId: null,
+              systemEvent: null,
+              contractId: null,
+              rfqVersion: null,
+              matchScore: null,
+              createdAt: new Date(),
+            },
+            GENESIS_HASH,
+          ),
+          unread: 0,
+          rfqUpdatedSinceLastRead: false,
+        }),
       ),
     ).toBe(true);
     expect(
