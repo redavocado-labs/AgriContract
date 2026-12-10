@@ -81,23 +81,20 @@ describe('message hash chain (D131)', () => {
   });
 });
 
-describe('conversationStatus (design §2.1)', () => {
+describe('conversationStatus (design §2.1, D151)', () => {
   it.each([
-    [[], 'CLOSED', true, 'OPEN'],
-    [['SETTLED'], null, false, 'READ_ONLY'],
-    [['SETTLED', 'ACTIVE'], null, false, 'OPEN'],
-    [['SETTLED', 'WITHDRAWN'], 'OPEN', true, 'OPEN'],
-    [['SETTLED', 'WITHDRAWN'], null, true, 'OPEN'],
-    [
-      ['SUPERSEDED', 'ACTIVATION_FAILED', 'TERMINATED'],
-      'CLOSED',
-      true,
-      'READ_ONLY',
-    ],
+    ['RFQ', null, null, 'OPEN'],
+    ['RFQ', 'OPEN', null, 'OPEN'],
+    ['RFQ', 'CLOSED', null, 'READ_ONLY'],
+    ['CONTRACT', 'CLOSED', 'ACTIVE', 'OPEN'],
+    ['CONTRACT', null, 'OFFERED', 'OPEN'],
+    ['CONTRACT', null, 'SETTLED', 'READ_ONLY'],
+    ['CONTRACT', 'OPEN', 'ACTIVATION_FAILED', 'READ_ONLY'],
+    ['CONTRACT', null, 'SUPERSEDED', 'READ_ONLY'],
   ] as const)(
-    'contracts %j, RFQ %s (has RFQ %s) is %s',
-    (contracts, rfq, hasRfq, expected) => {
-      expect(conversationStatus(contracts, rfq, hasRfq)).toBe(expected);
+    '%s conversation, RFQ %s, contract %s is %s',
+    (kind, rfq, contract, expected) => {
+      expect(conversationStatus(kind, rfq, contract)).toBe(expected);
     },
   );
 });
@@ -119,7 +116,7 @@ describe('sideOf', () => {
     buyerOrganizationId: 'buyer',
     sellerOrganizationId: 'seller',
     rfqId: 'r',
-    origin: 'RFQ',
+    kind: 'RFQ',
     sellerVisible: false,
     status: 'OPEN',
     lastSequence: 0,

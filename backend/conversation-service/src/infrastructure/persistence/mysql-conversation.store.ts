@@ -1,8 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  MysqlOutboxStore,
+  Outbox,
+  type MysqlConnectionLike,
+} from '@agricontract/eventing';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { ContractStatus, Conversation } from '../../domain/conversation';
 import type { Message } from '../../domain/message';
 import type {
+  ChainHead,
   ConversationFilter,
   ConversationStore,
   ConversationTx,
@@ -11,7 +17,9 @@ import type {
   RfqReference,
   StaffReadAudit,
   StoredMessage,
+  UnanchoredConversation,
 } from '../../application/ports';
+import { chainHeadEnvelope } from '../messaging/chain-head-envelope';
 import { MYSQL_POOL } from './mysql.provider';
 
 /** What mysql2's pool and connections share: `query`. */
@@ -20,7 +28,7 @@ export interface Queryable {
 }
 
 const CONVERSATION_COLUMNS = `conversation_id, buyer_organization_id, seller_organization_id, rfq_id,
-  origin, seller_visible, status, last_sequence, last_message_at, created_at`;
+  kind, seller_visible, status, last_sequence, last_message_at, created_at`;
 
 const MESSAGE_COLUMNS = `message_id, conversation_id, sequence, type, sender_user_id,
   sender_organization_id, text, listing_id, system_event, contract_id, rfq_version, match_score,
@@ -34,7 +42,7 @@ const toConversation = (row: RowDataPacket): Conversation => ({
   buyerOrganizationId: row.buyer_organization_id as string,
   sellerOrganizationId: row.seller_organization_id as string,
   rfqId: (row.rfq_id as string | null) ?? null,
-  origin: row.origin as Conversation['origin'],
+  kind: row.kind as Conversation['kind'],
   sellerVisible: Boolean(row.seller_visible),
   status: row.status as Conversation['status'],
   lastSequence: Number(row.last_sequence),
@@ -111,7 +119,8 @@ export class MysqlConversationTx implements ConversationTx {
     forUpdate = false,
   ): Promise<Conversation | null> {
     const [found] = await this.conversations(
-      'c.rfq_id = ? AND c.seller_organization_id = ?',
+      // rfq_key is the rfq_id of RFQ conversations only (D151).
+      'c.rfq_key = ? AND c.seller_organization_id = ?',
       [rfqId, sellerOrganizationId],
       forUpdate,
     );
@@ -129,14 +138,14 @@ export class MysqlConversationTx implements ConversationTx {
     try {
       await this.run(
         `INSERT INTO conversation (conversation_id, buyer_organization_id, seller_organization_id,
-           rfq_id, origin, seller_visible, status, last_sequence, last_message_at, created_at, updated_at)
+           rfq_id, kind, seller_visible, status, last_sequence, last_message_at, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           c.conversationId,
           c.buyerOrganizationId,
           c.sellerOrganizationId,
           c.rfqId,
-          c.origin,
+          c.kind,
           c.sellerVisible,
           c.status,
           c.lastSequence,
@@ -316,28 +325,6 @@ export class MysqlConversationTx implements ConversationTx {
     );
   }
 
-  async findListingSeller(listingId: string): Promise<string | null> {
-    const [row] = await this.rows(
-      'SELECT seller_organization_id FROM listing_reference WHERE listing_id = ?',
-      [listingId],
-    );
-    return row ? (row.seller_organization_id as string) : null;
-  }
-
-  rememberListing(
-    listingId: string,
-    sellerOrganizationId: string,
-    now: Date,
-  ): Promise<void> {
-    return this.run(
-      `INSERT INTO listing_reference (listing_id, seller_organization_id, updated_at)
-       VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE seller_organization_id = VALUES(seller_organization_id),
-         updated_at = VALUES(updated_at)`,
-      [listingId, sellerOrganizationId, now],
-    );
-  }
-
   async readMarker(conversationId: string, userId: string): Promise<number> {
     const [row] = await this.rows(
       'SELECT last_read_sequence FROM conversation_read_marker WHERE conversation_id = ? AND user_id = ?',
@@ -460,7 +447,38 @@ export class MysqlConversationTx implements ConversationTx {
       ],
     );
   }
+
+  async unanchored(limit: number): Promise<UnanchoredConversation[]> {
+    // SKIP LOCKED: two instances never anchor the same head twice.
+    return (
+      await this.rows(
+        `SELECT c.conversation_id, cc.contract_id, c.last_sequence FROM conversation c
+         JOIN conversation_contract cc ON cc.conversation_id = c.conversation_id
+         WHERE c.kind = 'CONTRACT' AND c.last_sequence > c.anchored_sequence
+         ORDER BY c.conversation_id LIMIT ? FOR UPDATE OF c SKIP LOCKED`,
+        [limit],
+      )
+    ).map((row) => ({
+      conversationId: row.conversation_id as string,
+      contractId: row.contract_id as string,
+      lastSequence: Number(row.last_sequence),
+    }));
+  }
+
+  async recordChainHead(head: ChainHead): Promise<void> {
+    // MysqlOutboxStore.insert only calls query(), which every Queryable has.
+    await outbox.enqueue(
+      this.db as unknown as MysqlConnectionLike,
+      chainHeadEnvelope(head),
+    );
+    await this.run(
+      'UPDATE conversation SET anchored_sequence = GREATEST(anchored_sequence, ?) WHERE conversation_id = ?',
+      [head.lastSequence, head.conversationId],
+    );
+  }
 }
+
+const outbox = new Outbox(new MysqlOutboxStore());
 
 const toContract = (row: RowDataPacket): LinkedContract => ({
   contractId: row.contract_id as string,

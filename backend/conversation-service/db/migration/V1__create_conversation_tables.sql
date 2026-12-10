@@ -1,31 +1,36 @@
 -- conversation-service (D131, conversation-service-phase2-design.md §2, §6).
 -- Times are UTC.
 
--- One buyer–seller pair in one context: per RFQ (UNIQUE rfq_id + seller) or per direct offer.
--- MySQL lets several rows share a NULL rfq_id, so DIRECT_OFFER conversations are not constrained.
+-- Two kinds (D151): RFQ, the chat before an offer, one per (rfq_id, seller); CONTRACT, the chat of
+-- one contract (conversation_contract). A CONTRACT conversation may keep the rfq_id its contract came
+-- from as a reference, so the RFQ uniqueness is on rfq_key, which is NULL for CONTRACT rows.
 CREATE TABLE conversation (
     conversation_id        CHAR(36)     NOT NULL,
     buyer_organization_id  CHAR(36)     NOT NULL,
     seller_organization_id CHAR(36)     NOT NULL,
     rfq_id                 CHAR(36)     NULL,
-    origin                 VARCHAR(20)  NOT NULL,
+    kind                   VARCHAR(20)  NOT NULL,
+    rfq_key                CHAR(36)     AS (IF(kind = 'RFQ', rfq_id, NULL)) STORED,
     seller_visible         BOOLEAN      NOT NULL,
     status                 VARCHAR(20)  NOT NULL DEFAULT 'OPEN',
     -- Last message sequence: the row is locked to number the next message.
     last_sequence          INT          NOT NULL DEFAULT 0,
     last_message_at        DATETIME(6)  NULL,
+    -- last_sequence at the last conversation.chain_head_recorded (D151); CONTRACT conversations only.
+    anchored_sequence      INT          NOT NULL DEFAULT 0,
     created_at             DATETIME(6)  NOT NULL,
     updated_at             DATETIME(6)  NOT NULL,
     PRIMARY KEY (conversation_id),
-    UNIQUE KEY uk_conversation_rfq_seller (rfq_id, seller_organization_id),
+    UNIQUE KEY uk_conversation_rfq_seller (rfq_key, seller_organization_id),
+    INDEX idx_conversation_rfq (rfq_id),
     INDEX idx_conversation_buyer (buyer_organization_id, last_message_at),
     INDEX idx_conversation_seller (seller_organization_id, last_message_at),
-    CONSTRAINT ck_conversation_origin CHECK (origin IN ('RFQ', 'DIRECT_OFFER')),
+    CONSTRAINT ck_conversation_kind CHECK (kind IN ('RFQ', 'CONTRACT')),
     CONSTRAINT ck_conversation_status CHECK (status IN ('OPEN', 'READ_ONLY')),
-    CONSTRAINT ck_conversation_rfq CHECK ((origin = 'RFQ') = (rfq_id IS NOT NULL))
+    CONSTRAINT ck_conversation_rfq CHECK (kind <> 'RFQ' OR rfq_id IS NOT NULL)
 );
 
--- A contract belongs to exactly one conversation. status is the last lifecycle state seen in
+-- A contract has exactly one conversation, and a CONTRACT conversation exactly one contract (D151). status is the last lifecycle state seen in
 -- contract.* events, for the READ_ONLY rule (design §2.1).
 CREATE TABLE conversation_contract (
     contract_id     CHAR(36)    NOT NULL,
@@ -34,7 +39,7 @@ CREATE TABLE conversation_contract (
     linked_at       DATETIME(6) NOT NULL,
     updated_at      DATETIME(6) NOT NULL,
     PRIMARY KEY (contract_id),
-    INDEX idx_conversation_contract_conversation (conversation_id),
+    UNIQUE KEY uk_conversation_contract_conversation (conversation_id),
     CONSTRAINT fk_conversation_contract_conversation FOREIGN KEY (conversation_id)
         REFERENCES conversation (conversation_id)
 );
@@ -86,8 +91,8 @@ CREATE TABLE conversation_read_marker (
         REFERENCES conversation (conversation_id)
 );
 
--- What this service has learnt about RFQs from rfq.* events: the owner, OPEN/CLOSED for the
--- READ_ONLY rule, and the latest version.
+-- What this service has learnt about RFQs from rfq.* events: OPEN/CLOSED for the READ_ONLY rule
+-- and the latest version. The owner is never taken from here: it is asked of rfq-service (D150).
 CREATE TABLE rfq_reference (
     rfq_id                CHAR(36)    NOT NULL,
     buyer_organization_id CHAR(36)    NOT NULL,
@@ -96,14 +101,6 @@ CREATE TABLE rfq_reference (
     updated_at            DATETIME(6) NOT NULL,
     PRIMARY KEY (rfq_id),
     CONSTRAINT ck_rfq_reference_status CHECK (status IN ('OPEN', 'CLOSED'))
-);
-
--- Seller organization of a listing, learnt from rfq.listing_introduced and contract.created.
-CREATE TABLE listing_reference (
-    listing_id             CHAR(36)    NOT NULL,
-    seller_organization_id CHAR(36)    NOT NULL,
-    updated_at             DATETIME(6) NOT NULL,
-    PRIMARY KEY (listing_id)
 );
 
 -- Read-audit of every staff read during a dispute (design §2.4, data-governance §8). Insert-only.
