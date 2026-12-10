@@ -1,7 +1,6 @@
-import type { EventEnvelope } from '@agricontract/eventing';
 import { pipeline, type Readable } from 'node:stream';
 import type { StoredFile } from '../domain/stored-file';
-import { fileFailed, fileReady } from './file-events';
+import { fileFailed, fileReady, type EventCause } from './file-events';
 import { StoredBytesMismatchError } from './file-errors';
 import type { FileRepository, ScanOutcome } from './ports/file.repository';
 import {
@@ -57,7 +56,7 @@ export class ScanFileUseCase {
     private readonly logger: ScanLogger,
   ) {}
 
-  async execute(fileId: string, job: EventEnvelope): Promise<ScanResult> {
+  async execute(fileId: string, job: EventCause): Promise<ScanResult> {
     const file = await this.files.findById(fileId);
     if (!file) {
       this.logger.warn(`Scan job ${job.eventId}: file ${fileId} has no row`);
@@ -105,7 +104,7 @@ export class ScanFileUseCase {
 
   private async decide(
     file: StoredFile,
-    job: EventEnvelope,
+    job: EventCause,
     outcome: ScanOutcome,
   ): Promise<ScanResult> {
     const event =

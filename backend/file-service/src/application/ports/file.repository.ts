@@ -1,4 +1,4 @@
-import type { EventEnvelope } from '@agricontract/eventing';
+import type { FileEvent } from '../file-events';
 import type { StoredFile } from '../../domain/stored-file';
 
 export const FILE_REPOSITORY = Symbol('FILE_REPOSITORY');
@@ -21,7 +21,7 @@ export type ScanOutcome =
 /**
  * The `file` table (file-service-phase2-design.md §8) and the outbox its
  * events go through: an event is written in the same transaction as the row
- * change it reports, never published directly (@agricontract/eventing).
+ * change it reports, never published directly.
  */
 export interface FileRepository {
   /**
@@ -31,7 +31,7 @@ export interface FileRepository {
    * writes no event either; the fileId is new, so any other duplicate is a
    * bug and rejects as it is.
    */
-  insert(file: StoredFile, events?: readonly EventEnvelope[]): Promise<void>;
+  insert(file: StoredFile, events?: readonly FileEvent[]): Promise<void>;
   /**
    * Moves a PROCESSING, not deleted row to the outcome and writes `event`
    * (file.ready / file.failed) in the same transaction. Returns false and
@@ -41,7 +41,7 @@ export interface FileRepository {
   recordScanOutcome(
     fileId: string,
     outcome: ScanOutcome,
-    event: EventEnvelope,
+    event: FileEvent,
   ): Promise<boolean>;
   findById(fileId: string): Promise<StoredFile | null>;
   findByIdempotencyKey(

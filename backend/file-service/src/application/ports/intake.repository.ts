@@ -1,4 +1,4 @@
-import type { EventEnvelope } from '@agricontract/eventing';
+import type { FileEvent } from '../file-events';
 
 export const INTAKE_REPOSITORY = Symbol('INTAKE_REPOSITORY');
 
@@ -10,7 +10,7 @@ export interface ProcessedMail {
   /** email_intake_failure.failure_reason of each problem found (design §8). */
   failures: string[];
   /** file.email_notice of a mail without attachment. */
-  notice: EventEnvelope | null;
+  notice: FileEvent | null;
 }
 
 /** email_intake_message and email_intake_failure (V4), with the outbox. */

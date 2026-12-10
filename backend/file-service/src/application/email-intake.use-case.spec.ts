@@ -223,7 +223,6 @@ describe('EmailIntakeUseCase', () => {
     const [record] = intake.all;
     expect(record.notice).toMatchObject({
       eventType: 'file.email_notice',
-      producer: 'file-service',
       aggregateId: record.messageKey,
       payload: {
         senderDomain: 'sgs.example.com',
