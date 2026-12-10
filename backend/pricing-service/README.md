@@ -93,6 +93,16 @@ Public reads are `GET /api/v1/prices/COFFEE/{province}?item={itemSlug}` and
 `GET /api/v1/prices/COFFEE/{province}/items`. They return the quote source, source capture date, ingestion
 timestamp, and a computed `stale` flag. The data is advisory and is not connected to signed contract price bands.
 
+Chart and overview reads (#902):
+
+- `GET /api/v1/prices/COFFEE/{province}/history?item=&days=30|90|365`: one point per Vietnam calendar day
+  (the latest ingested that day), oldest first, today included; days without a price are absent.
+- `GET /api/v1/prices/overview?commodity=COFFEE`: the latest price of every province/item, with
+  `changePercent30d` against the latest price captured 30 or more days before it (`null` when there is none).
+- `GET /api/v1/admin/prices/ingestion-failures?page=&size=`: OPERATOR only, newest first.
+
+Invalid `days`, `page` or `size` return 400 `VALIDATION_FAILED`.
+
 ## Test
 
 ```bash
