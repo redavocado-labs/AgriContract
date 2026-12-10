@@ -2,8 +2,8 @@ package com.agricontract.reputation.application.usecase;
 
 import com.agricontract.reputation.application.port.PairRiskExpiryPublisher;
 import com.agricontract.reputation.application.port.PairRiskStore;
-import com.agricontract.reputation.application.port.PairRiskStore.Detection;
-import com.agricontract.reputation.application.port.PairRiskStore.PairId;
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.port.TransactionRunner;
 import java.time.Instant;
 import java.time.ZoneOffset;

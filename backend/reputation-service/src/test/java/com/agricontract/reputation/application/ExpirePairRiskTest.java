@@ -1,5 +1,6 @@
 package com.agricontract.reputation.application;
 
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.port.PairRiskStore;
 import com.agricontract.reputation.application.port.PairRiskStore.*;
 import com.agricontract.reputation.application.usecase.ExpirePairRisk;

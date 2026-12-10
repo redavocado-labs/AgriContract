@@ -1,8 +1,8 @@
 package com.agricontract.reputation.infrastructure;
 
 import com.agricontract.reputation.application.port.PairRiskStore;
-import com.agricontract.reputation.application.port.PairRiskStore.Detection;
-import com.agricontract.reputation.application.port.PairRiskStore.PairId;
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.port.TransactionRunner;
 import com.agricontract.reputation.application.usecase.ManagePairRisk;
 import com.agricontract.reputation.infrastructure.contract.FrozenSchemas;

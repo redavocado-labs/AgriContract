@@ -874,8 +874,8 @@ class AssignmentWaitingIntegrationTest {
             await(reachedReservation);
             return call.callRealMethod();
         }).when(waitingTarget()).tryReserve(any());
-        var first = new Level15AssignmentRequestedCommand(contract, milestone, 2, actor, UUID.randomUUID().toString(), UUID.randomUUID().toString());
-        var second = new Level15AssignmentRequestedCommand(otherContract, otherMilestone, 2, actor, UUID.randomUUID().toString(), UUID.randomUUID().toString());
+        var first = new Level15AssignmentRequestedCommand(contract, milestone, 2, actor, java.util.UUID.fromString(UUID.randomUUID().toString()), UUID.randomUUID().toString(), "inspection.level1_5_requested");
+        var second = new Level15AssignmentRequestedCommand(otherContract, otherMilestone, 2, actor, java.util.UUID.fromString(UUID.randomUUID().toString()), UUID.randomUUID().toString(), "inspection.level1_5_requested");
         try (var pool = Executors.newFixedThreadPool(2)) {
             var one = pool.submit(() -> lifecycle.requested(first));
             var two = pool.submit(() -> lifecycle.requested(second));
@@ -940,7 +940,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void earlierReadStillSeesCommittedWaitingUnderReadCommitted() throws Exception {
-        var request = new Level15AssignmentRequestedCommand(contract, milestone, 2, actor, UUID.randomUUID().toString(), UUID.randomUUID().toString());
+        var request = new Level15AssignmentRequestedCommand(contract, milestone, 2, actor, java.util.UUID.fromString(UUID.randomUUID().toString()), UUID.randomUUID().toString(), "inspection.level1_5_requested");
         try (var pool = Executors.newSingleThreadExecutor()) {
             transactions.inReadCommittedTransaction(() -> {
                 assertThat(count("level1_5_assignment_waiting")).isZero();
@@ -958,7 +958,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void repeatableReadCallerIsRejectedBeforeAssignmentWork() {
-        var request = new Level15AssignmentRequestedCommand(contract, milestone, 2, actor, UUID.randomUUID().toString(), UUID.randomUUID().toString());
+        var request = new Level15AssignmentRequestedCommand(contract, milestone, 2, actor, java.util.UUID.fromString(UUID.randomUUID().toString()), UUID.randomUUID().toString(), "inspection.level1_5_requested");
         var repeatableRead = new TransactionTemplate(manager);
         repeatableRead.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
         assertThatThrownBy(() -> repeatableRead.executeWithoutResult(status -> {

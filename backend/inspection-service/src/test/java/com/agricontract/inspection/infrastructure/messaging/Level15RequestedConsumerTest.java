@@ -1,6 +1,6 @@
 package com.agricontract.inspection.infrastructure.messaging;
 
-import com.agricontract.eventing.inbox.ProcessedEventStore;
+import com.agricontract.inspection.application.port.ProcessedEvents;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -32,9 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class Level15RequestedConsumerTest {
     private final ManageLevel15Assignments lifecycle = mock(ManageLevel15Assignments.class);
-    private final ProcessedEventStore processed = mock(ProcessedEventStore.class);
+    private final ProcessedEvents processed = mock(ProcessedEvents.class);
     private final DirectTransactionRunner transaction = new DirectTransactionRunner();
-    @BeforeEach void setup() { when(processed.markProcessed(anyString(), any())).thenReturn(true); }
+    @BeforeEach void setup() { when(processed.claim(any(), anyString())).thenReturn(true); }
     private final Level15RequestedConsumer consumer = new Level15RequestedConsumer(new EventEnvelopeCodec(), new com.agricontract.inspection.application.usecase.HandleLevel15AssignmentCommand(lifecycle, processed, transaction), mock(Level2RequestedHandler.class));
     static final String VALID = """
             {"eventId":"1349fbf6-44b6-450c-b01d-4b5abaf7c326","eventType":"inspection.level1_5_requested",
@@ -45,10 +45,10 @@ class Level15RequestedConsumerTest {
     @Test void validCanonicalEventUsesSharedCodecAndApplicationBoundary() {
         consumer.accept(message(VALID));
         var order = inOrder(processed, lifecycle);
-        order.verify(processed).markProcessed(eq("inspection.level1_5_requested"), any());
+        order.verify(processed).claim(eq(java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326")), eq("inspection.level1_5_requested"));
         order.verify(lifecycle).requested(new Level15AssignmentRequestedCommand(
                 "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
-                2, null, "1349fbf6-44b6-450c-b01d-4b5abaf7c326", "1349fbf6-44b6-450c-b01d-4b5abaf7c329"));
+                2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "1349fbf6-44b6-450c-b01d-4b5abaf7c329", "inspection.level1_5_requested"));
     }
     @ParameterizedTest
     @MethodSource("correlationCases")
@@ -56,7 +56,7 @@ class Level15RequestedConsumerTest {
         consumer.accept(message(VALID.replace("\"correlationId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c329\"", correlationField)));
         verify(lifecycle).requested(new Level15AssignmentRequestedCommand(
                 "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
-                2, null, "1349fbf6-44b6-450c-b01d-4b5abaf7c326", expected));
+                2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), expected, "inspection.level1_5_requested"));
     }
 
     static Stream<Arguments> correlationCases() {
@@ -78,7 +78,7 @@ class Level15RequestedConsumerTest {
             assertThat(logs.list).noneMatch(entry -> entry.getFormattedMessage().contains("private-untrusted-correlation"));
             verify(lifecycle).requested(new Level15AssignmentRequestedCommand(
                     "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
-                    2, null, "1349fbf6-44b6-450c-b01d-4b5abaf7c326", "1349fbf6-44b6-450c-b01d-4b5abaf7c326"));
+                    2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "1349fbf6-44b6-450c-b01d-4b5abaf7c326", "inspection.level1_5_requested"));
         } finally {
             logger.detachAppender(logs);
             logs.stop();
@@ -88,7 +88,7 @@ class Level15RequestedConsumerTest {
         consumer.accept(message(VALID.replace("\"correlationId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c329\",", "")));
         verify(lifecycle).requested(new Level15AssignmentRequestedCommand(
                 "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
-                2, null, "1349fbf6-44b6-450c-b01d-4b5abaf7c326", "1349fbf6-44b6-450c-b01d-4b5abaf7c326"));
+                2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "1349fbf6-44b6-450c-b01d-4b5abaf7c326", "inspection.level1_5_requested"));
     }
     @Test void malformedAndInspectorOverridePayloadsAreRejectedWithoutMutation() {
         for (String invalid : new String[]{"{", VALID.replace("\"eventVersion\":1", "\"eventVersion\":1.5"),
@@ -107,9 +107,24 @@ class Level15RequestedConsumerTest {
         assertThatThrownBy(() -> consumer.accept(message(VALID))).isInstanceOf(IllegalStateException.class);
     }
     @Test void duplicateClaimDoesNotInvokeUseCase() {
-        when(processed.markProcessed(anyString(), any())).thenReturn(false);
+        when(processed.claim(any(), anyString())).thenReturn(false);
         consumer.accept(message(VALID));
         verifyNoInteractions(lifecycle);
+    }
+
+    @Test void cancellationMapsIdentityAndPayloadToApplicationCommandBeforeClaim() {
+        var codec = new EventEnvelopeCodec();
+        var original = codec.parse(VALID.getBytes(StandardCharsets.UTF_8));
+        var cancelledAt = java.time.Instant.parse("2026-10-24T00:01:00Z");
+        var event = new com.agricontract.eventing.EventEnvelope(original.eventId(), "inspection.level1_5_cancelled",
+                original.eventVersion(), original.occurredAt(), original.producer(), original.aggregateId(),
+                original.correlationId(), null, null, java.util.Map.of("contractId", original.payload().get("contractId"),
+                "milestoneId", original.payload().get("milestoneId"), "reason", "DISPUTE_SETTLED", "cancelledAt", cancelledAt.toString()));
+        consumer.accept(message(codec.toJson(event)));
+        var order = inOrder(processed, lifecycle);
+        order.verify(processed).claim(event.eventId(), event.eventType());
+        order.verify(lifecycle).cancel("1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
+                cancelledAt, original.correlationId(), original.eventId().toString());
     }
 
     @ParameterizedTest

@@ -1,5 +1,9 @@
 package com.agricontract.inspection.application.port;
 
+import com.agricontract.inspection.application.dto.Pending;
+import com.agricontract.inspection.application.dto.Notice;
+import com.agricontract.inspection.application.dto.Commission;
+import com.agricontract.inspection.application.dto.Email;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -7,13 +11,6 @@ import java.util.function.Supplier;
 
 /** Additive Level 2 operations on the existing inspection_report and #266 commission storage. */
 public interface Level2IntakeStore {
-    record Email(String senderDomain, String spfDkimResult, String subject, String receivedAt) {}
-    record Commission(String commissionId, String contractId, String milestoneId, String org, String status,
-                      String requestedAt, String reportDueAt, String caseId, String requestEmail) {}
-    record Notice(String emailNoticeId, String senderDomain, String spfDkimResult, String subject, String snippet,
-                  String receivedAt, String suggestedCommissionId, String suggestedCaseId, boolean handled) {}
-    record Pending(String reportId, String fileId, String reportFileHash, String receivedAt, String senderDomain,
-                   String spfDkimResult, String subject, String commissionId, String contractId, String milestoneId) {}
     record Report(String reportId, String fileId, String reportFileHash, String status, String commissionId) {}
     record ManualFile(String fileId, String commissionId, String uploadedBy, String reportFileHash, String status) {}
     record Confirmation(Report report, Commission commission,

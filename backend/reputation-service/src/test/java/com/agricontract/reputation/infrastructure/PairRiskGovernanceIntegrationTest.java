@@ -4,8 +4,8 @@ import com.agricontract.reputation.application.port.GovernanceActionStore.Action
 import com.agricontract.reputation.application.port.GovernanceActionStore;
 import com.agricontract.reputation.application.port.GovernanceEventPublisher;
 import com.agricontract.reputation.application.port.PairRiskState;
-import com.agricontract.reputation.application.port.PairRiskStore.Detection;
-import com.agricontract.reputation.application.port.PairRiskStore.PairId;
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.port.TransactionRunner;
 import com.agricontract.reputation.application.usecase.LockEventLifecycle;
 import com.agricontract.reputation.application.usecase.ManageGovernanceActions.Actor;

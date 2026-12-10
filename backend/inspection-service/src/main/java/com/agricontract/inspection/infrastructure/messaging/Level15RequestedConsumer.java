@@ -7,6 +7,7 @@ import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.InvalidEnvelopeException;
 import com.agricontract.inspection.application.usecase.HandleLevel15AssignmentCommand;
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
+import com.agricontract.inspection.application.dto.Level15AssignmentCancelledCommand;
 import com.agricontract.inspection.application.exception.InvalidEventPayloadException;
 import com.agricontract.inspection.infrastructure.config.AssignmentRabbitConfiguration;
 import java.util.Map;
@@ -65,8 +66,9 @@ public class Level15RequestedConsumer {
         // Dependency/database failures remain retryable and roll back the processed-event claim.
         String correlation = event.correlationId();
         try { id(correlation); } catch (IllegalArgumentException invalid) { correlation = event.eventId().toString(); }
-        if (command != null) assignments.requested(event, command);
-        else assignments.cancelled(event, contract, milestone, cancelledAt, correlation);
+        if (command != null) assignments.requested(command);
+        else assignments.cancelled(new Level15AssignmentCancelledCommand(contract, milestone, cancelledAt,
+                correlation, event.eventId(), event.eventType()));
     }
 
     private Level15AssignmentRequestedCommand toCommand(EventEnvelope event) {
@@ -85,7 +87,7 @@ public class Level15RequestedConsumer {
         return new Level15AssignmentRequestedCommand(id(payload.get("contractId")),
                 id(payload.get("milestoneId")), days,
                 payload.get("initiatedByActorId") == null ? null : id(payload.get("initiatedByActorId")),
-                event.eventId().toString(), correlationId);
+                event.eventId(), correlationId, event.eventType());
     }
 
     private static String text(Object value) {

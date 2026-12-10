@@ -1,7 +1,7 @@
 package com.agricontract.inspection;
 
-import com.agricontract.eventing.EventEnvelope;
-import com.agricontract.eventing.inbox.ProcessedEventStore;
+import com.agricontract.inspection.application.dto.Level15AssignmentCancelledCommand;
+import com.agricontract.inspection.application.port.ProcessedEvents;
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
 import com.agricontract.inspection.application.usecase.*;
 import com.agricontract.inspection.testsupport.DirectTransactionRunner;
@@ -20,35 +20,36 @@ class HandleLevel15AssignmentCommandTest {
             try { work.run(); } finally { active.set(false); }
         }
     };
-    private final ProcessedEventStore receipts = mock(ProcessedEventStore.class);
+    private final ProcessedEvents receipts = mock(ProcessedEvents.class);
     private final ManageLevel15Assignments lifecycle = mock(ManageLevel15Assignments.class);
     private final HandleLevel15AssignmentCommand handler = new HandleLevel15AssignmentCommand(lifecycle, receipts, transactions);
-    private final EventEnvelope event = mock(EventEnvelope.class);
+    private final UUID eventId = UUID.randomUUID();
+    private static final String EVENT_TYPE = "inspection.level1_5_cancelled";
 
     @Test void cancellationAndReceiptShareTransactionAndFailuresEscape() {
-        UUID eventId = UUID.randomUUID();
         Instant cancelledAt = Instant.parse("2026-12-01T00:00:00Z");
-        when(event.eventId()).thenReturn(eventId);
-        when(receipts.markProcessed("inspection.level1_5_requested", event)).thenAnswer(call -> {
+        when(receipts.claim(eventId, EVENT_TYPE)).thenAnswer(call -> {
             assertThat(active).isTrue(); return true;
         });
         doAnswer(call -> {
             assertThat(active).isTrue(); throw new IllegalStateException("outbox failed");
         }).when(lifecycle).cancel("contract", "milestone", cancelledAt, "correlation", eventId.toString());
-        assertThatThrownBy(() -> handler.cancelled(event, "contract", "milestone", cancelledAt, "correlation"))
+        assertThatThrownBy(() -> handler.cancelled(new Level15AssignmentCancelledCommand("contract", "milestone", cancelledAt, "correlation", eventId, EVENT_TYPE)))
                 .isInstanceOf(IllegalStateException.class).hasMessage("outbox failed");
         var order = inOrder(receipts, lifecycle);
-        order.verify(receipts).markProcessed("inspection.level1_5_requested", event);
+        order.verify(receipts).claim(eventId, EVENT_TYPE);
         order.verify(lifecycle).cancel("contract", "milestone", cancelledAt, "correlation", eventId.toString());
         assertThat(active).isFalse();
     }
 
     @Test void requestIsInsideReceiptTransactionAndDuplicateCancellationIsSkipped() {
-        var command = mock(Level15AssignmentRequestedCommand.class);
-        when(receipts.markProcessed("inspection.level1_5_requested", event)).thenReturn(true).thenReturn(false);
+        var command = new Level15AssignmentRequestedCommand("contract", "milestone", 2, null,
+                eventId, "correlation", "inspection.level1_5_requested");
+        when(receipts.claim(eventId, command.eventType())).thenReturn(true);
+        when(receipts.claim(eventId, EVENT_TYPE)).thenReturn(false);
         doAnswer(call -> { assertThat(active).isTrue(); return null; }).when(lifecycle).requested(command);
-        handler.requested(event, command);
-        handler.cancelled(event, "contract", "milestone", Instant.EPOCH, "correlation");
+        handler.requested(command);
+        handler.cancelled(new Level15AssignmentCancelledCommand("contract", "milestone", Instant.EPOCH, "correlation", eventId, EVENT_TYPE));
         verify(lifecycle).requested(command);
         verifyNoMoreInteractions(lifecycle);
     }

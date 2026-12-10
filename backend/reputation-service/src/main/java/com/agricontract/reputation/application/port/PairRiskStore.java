@@ -1,13 +1,12 @@
 package com.agricontract.reputation.application.port;
 
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 public interface PairRiskStore {
-    record PairId(UUID buyerId, UUID sellerId) {}
-    record Detection(UUID eventId, PairId pair, Instant detectedAt, int contractCount) {}
     record ElevatedPair(PairId pair, Instant firstDetectedAt, Instant lastDetectedAt,
                         Instant reviewDueAt, int contractCount) {}
     record DuePair(PairId pair, Instant reviewDueAt) {}

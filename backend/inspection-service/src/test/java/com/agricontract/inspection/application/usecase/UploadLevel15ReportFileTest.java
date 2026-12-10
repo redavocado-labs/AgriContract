@@ -1,5 +1,6 @@
 package com.agricontract.inspection.application.usecase;
 
+import com.agricontract.inspection.application.dto.StoredFile;
 import com.agricontract.inspection.application.exception.InspectionAssignmentAccessDeniedException;
 import com.agricontract.inspection.application.port.ReportFileBindings;
 import com.agricontract.inspection.application.port.ReportFileStore;
@@ -34,7 +35,7 @@ class UploadLevel15ReportFileTest {
                 "commission", "contract", "milestone", "inspector", now.minusSeconds(30), null, "contract-service", null));
         when(eligibility.requireEligibleInspector()).thenReturn("inspector");
         when(files.storeOnBehalfOf(eq("inspector"), eq("key"), eq("application/pdf"), eq(1L), any()))
-                .thenReturn(new ReportFileStore.StoredFile("file", "PROCESSING"));
+                .thenReturn(new StoredFile("file", "PROCESSING"));
         return new UploadLevel15ReportFile(auth, eligibility, assignments, files, bindings, tx, Clock.fixed(now, ZoneOffset.UTC));
     }
 

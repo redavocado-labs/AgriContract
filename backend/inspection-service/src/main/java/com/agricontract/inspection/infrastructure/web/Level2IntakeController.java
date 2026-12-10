@@ -1,8 +1,9 @@
 package com.agricontract.inspection.infrastructure.web;
 
+import com.agricontract.inspection.application.dto.StoredFile;
+import com.agricontract.inspection.application.dto.Pending;
+import com.agricontract.inspection.application.dto.Notice;
 import com.agricontract.inspection.application.exception.Level2IntakeException;
-import com.agricontract.inspection.application.port.Level2IntakeStore.*;
-import com.agricontract.inspection.application.port.ReportFileStore;
 import com.agricontract.inspection.application.usecase.ReviewLevel2Reports;
 import com.agricontract.inspection.infrastructure.files.FileServiceClient;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,7 +38,7 @@ public class Level2IntakeController {
         workflow.review(reportId, key, parser.review(body));
     }
     @PostMapping("/commissions/{commissionId}/manual-report-files") @ResponseStatus(HttpStatus.ACCEPTED)
-    public ReportFileStore.StoredFile uploadLevel2ManualReportFile(@PathVariable String commissionId, HttpServletRequest request) throws IOException {
+    public StoredFile uploadLevel2ManualReportFile(@PathVariable String commissionId, HttpServletRequest request) throws IOException {
         String key = header(request, "Idempotency-Key"), type = header(request, "Content-Type"), length = header(request, "Content-Length");
         if (type != null) {
             try {

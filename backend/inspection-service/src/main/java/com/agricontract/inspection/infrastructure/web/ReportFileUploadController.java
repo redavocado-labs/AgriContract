@@ -1,10 +1,10 @@
 package com.agricontract.inspection.infrastructure.web;
 
+import com.agricontract.inspection.application.exception.BindingConflict;
+import com.agricontract.inspection.application.dto.StoredFile;
 import com.agricontract.inspection.application.exception.EligibilityUnavailableException;
 import com.agricontract.inspection.application.exception.InspectionAssignmentAccessDeniedException;
 import com.agricontract.inspection.application.exception.InspectorNotEligibleException;
-import com.agricontract.inspection.application.port.ReportFileStore;
-import com.agricontract.inspection.application.port.ReportFileBindings;
 import com.agricontract.inspection.application.usecase.UploadLevel15ReportFile;
 import com.agricontract.inspection.infrastructure.files.FileServiceClient;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,7 +32,7 @@ public class ReportFileUploadController {
 
     @PostMapping("/api/v1/inspections/{contractId}/milestones/{milestoneId}/report-files")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public ReportFileStore.StoredFile upload(@PathVariable UUID contractId, @PathVariable UUID milestoneId,
+    public StoredFile upload(@PathVariable UUID contractId, @PathVariable UUID milestoneId,
                                               HttpServletRequest request) throws IOException {
         String key = singleHeader(request, "Idempotency-Key");
         String rawType = singleHeader(request, "Content-Type");
@@ -55,7 +55,7 @@ public class ReportFileUploadController {
             return upload.upload(contractId.toString(), milestoneId.toString(), key, type, length, body);
         } catch (InspectionAssignmentAccessDeniedException | InspectorNotEligibleException denied) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No authorized inspection assignment");
-        } catch (ReportFileBindings.BindingConflict conflict) {
+        } catch (BindingConflict conflict) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR");
         } catch (FileServiceClient.InvalidUpload invalid) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR");

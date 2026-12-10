@@ -1,7 +1,7 @@
 package com.agricontract.inspection.infrastructure.web;
 
+import com.agricontract.inspection.application.dto.StoredFile;
 import com.agricontract.inspection.application.exception.InspectionAssignmentAccessDeniedException;
-import com.agricontract.inspection.application.port.ReportFileStore;
 import com.agricontract.inspection.application.usecase.UploadLevel15ReportFile;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -23,7 +23,7 @@ class ReportFileUploadControllerTest {
 
     @Test void returnsAcceptedForValidatedUpload() throws Exception {
         when(upload.upload(eq(contract), eq(milestone), eq("key"), eq("application/pdf"), eq(3L), any()))
-                .thenReturn(new ReportFileStore.StoredFile(UUID.randomUUID().toString(), "PROCESSING"));
+                .thenReturn(new StoredFile(UUID.randomUUID().toString(), "PROCESSING"));
         mvc.perform(post(path).header("Idempotency-Key", "key").contentType("application/pdf").content(new byte[]{1,2,3}).header("Content-Length", "3"))
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("PROCESSING"));
     }

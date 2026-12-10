@@ -23,7 +23,7 @@ class Level2RequestedHandlerTest {
         var l15 = mock(ManageLevel15Assignments.class);
         var codec = new EventEnvelopeCodec(); var request = Level2Fixtures.request(); var event = Level2Fixtures.event(request);
         when(processed.markProcessed("inspection.level2_requested",event)).thenReturn(true);
-        new Level15RequestedConsumer(codec,new com.agricontract.inspection.application.usecase.HandleLevel15AssignmentCommand(l15,processed,tx),handler).accept(new Message(codec.toJson(event).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        new Level15RequestedConsumer(codec,new com.agricontract.inspection.application.usecase.HandleLevel15AssignmentCommand(l15,mock(com.agricontract.inspection.application.port.ProcessedEvents.class),tx),handler).accept(new Message(codec.toJson(event).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         verify(service).requested(request);
         verifyNoInteractions(l15);
     }

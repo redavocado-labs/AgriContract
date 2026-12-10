@@ -1,5 +1,6 @@
 package com.agricontract.inspection.application.usecase;
 
+import com.agricontract.inspection.application.dto.StoredFile;
 import com.agricontract.inspection.application.exception.InspectionAssignmentAccessDeniedException;
 import com.agricontract.inspection.application.port.ReportFileBindings;
 import com.agricontract.inspection.application.port.ReportFileStore;
@@ -33,7 +34,7 @@ public final class UploadLevel15ReportFile {
         this.clock = Objects.requireNonNull(clock);
     }
 
-    public ReportFileStore.StoredFile upload(String contract, String milestone, String key,
+    public StoredFile upload(String contract, String milestone, String key,
             String contentType, long length, InputStream body) {
         var assignment = authorization.requireMilestone(contract, milestone);
         var stored = files.storeOnBehalfOf(assignment.inspectorId(), key, contentType, length, body);

@@ -1,5 +1,6 @@
 package com.agricontract.inspection;
 
+import com.agricontract.inspection.application.dto.StoredFile;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -214,7 +215,7 @@ class Level2IntakeIntegrationTest {
         String c=commission("REQUESTED",null),file=Level2Fixtures.uuid();
         when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any())).thenAnswer(call -> {
             assertThat(call.getArgument(0,String.class)).isEqualTo(ACTOR);assertThat(call.getArgument(4,java.io.InputStream.class).readAllBytes()).containsExactly((byte)1,(byte)2,(byte)3);
-            return new ReportFileStore.StoredFile(file,"PROCESSING");
+            return new StoredFile(file,"PROCESSING");
         });
         for(int i=0;i<2;i++) {var response=mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted()).andReturn();schema(json.readTree(response.getResponse().getContentAsString()),"StoredFileAccepted");}
         verify(files,times(1)).storeOnBehalfOf(any(),any(),any(),anyLong(),any());
@@ -240,7 +241,7 @@ class Level2IntakeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_manual_report_file",Integer.class)).isZero();
         String body="{\"fileId\":\""+file+"\",\"normalizedResult\":"+RESULT+"}";
         mvc.perform(command("/commissions/"+c+"/manual-reports",body,"submit")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORT_FILE_NOT_UPLOADED"));
-        doReturn(new ReportFileStore.StoredFile(file,"PROCESSING")).when(files).storeOnBehalfOf(any(),any(),any(),anyLong(),any());
+        doReturn(new StoredFile(file,"PROCESSING")).when(files).storeOnBehalfOf(any(),any(),any(),anyLong(),any());
         mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted());
         when(files.getReady(file)).thenThrow(new FileServiceClient.NotReady());
         mvc.perform(command("/commissions/"+c+"/manual-reports",body,"submit")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REPORT_FILE_NOT_UPLOADED"));
@@ -361,7 +362,7 @@ class Level2IntakeIntegrationTest {
     }
     private String manualBody(String file){return "{\"fileId\":\""+file+"\",\"normalizedResult\":"+RESULT+"}";}
     private void prepareManual(String c,String file) throws Exception {
-        when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any())).thenReturn(new ReportFileStore.StoredFile(file,"PROCESSING"));
+        when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any())).thenReturn(new StoredFile(file,"PROCESSING"));
         mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted());
     }
     private void assertConfirmed(String report,String org) throws Exception {

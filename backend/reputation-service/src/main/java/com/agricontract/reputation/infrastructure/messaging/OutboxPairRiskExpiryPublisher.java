@@ -5,7 +5,7 @@ import com.agricontract.eventing.EventSubject;
 import com.agricontract.eventing.SubjectType;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.reputation.application.port.PairRiskExpiryPublisher;
-import com.agricontract.reputation.application.port.PairRiskStore.PairId;
+import com.agricontract.reputation.application.dto.PairId;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;

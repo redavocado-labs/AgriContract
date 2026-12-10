@@ -1,5 +1,9 @@
 package com.agricontract.inspection.application.usecase;
 
+import com.agricontract.inspection.application.dto.StoredFile;
+import com.agricontract.inspection.application.dto.Pending;
+import com.agricontract.inspection.application.dto.Notice;
+import com.agricontract.inspection.application.dto.Commission;
 import com.agricontract.inspection.application.exception.Level2IntakeException;
 import com.agricontract.inspection.application.port.*;
 import com.agricontract.inspection.application.port.Level2IntakeStore.*;
@@ -87,7 +91,7 @@ public final class ReviewLevel2Reports {
             return true;
         }));
     }
-    public ReportFileStore.StoredFile upload(String commissionId, String key, String type, long length, InputStream body) {
+    public StoredFile upload(String commissionId, String key, String type, long length, InputStream body) {
         String actor = operator.requireOperator(); id(commissionId); key(key);
         if (length > 10485760) throw failure(413, "FILE_TOO_LARGE");
         if (length < 1 || type == null || !Set.of("application/pdf", "image/jpeg", "image/png").contains(type) || body == null) bad();
@@ -97,15 +101,15 @@ public final class ReviewLevel2Reports {
             return c;
         });
         var existing = transactions.inReadOnlyTransaction(() -> store.existingManualUpload(actor, key, commissionId));
-        if (existing.isPresent()) return new ReportFileStore.StoredFile(existing.get().fileId(), existing.get().status());
+        if (existing.isPresent()) return new StoredFile(existing.get().fileId(), existing.get().status());
         var file = files.upload(commissionId, actor, key, type, length, body);
         return transactions.inTransaction(() -> store.once(actor, key, "upload:" + commissionId,
-                List.of(type, length, file.fileId()), ReportFileStore.StoredFile.class, () -> {
+                List.of(type, length, file.fileId()), StoredFile.class, () -> {
             var c = commission(commissionId);
             if (!c.commissionId().equals(preview.commissionId()) || !Set.of("REQUESTED", "CASE_ID_CONFIRMED", "REPORT_UNDER_REVIEW").contains(c.status()))
                 conflict("COMMISSION_STATE_CONFLICT");
             store.bindManual(file, now());
-            return new ReportFileStore.StoredFile(file.fileId(), file.status());
+            return new StoredFile(file.fileId(), file.status());
         }));
     }
     public void submit(String commissionId, String key, Manual request) {

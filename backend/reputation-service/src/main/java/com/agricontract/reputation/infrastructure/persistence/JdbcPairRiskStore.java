@@ -1,5 +1,7 @@
 package com.agricontract.reputation.infrastructure.persistence;
 
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.port.PairRiskStore;
 import java.time.Instant;
 import java.time.LocalDateTime;

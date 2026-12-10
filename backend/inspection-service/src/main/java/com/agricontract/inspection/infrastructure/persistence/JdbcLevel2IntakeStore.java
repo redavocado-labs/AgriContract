@@ -1,5 +1,9 @@
 package com.agricontract.inspection.infrastructure.persistence;
 
+import com.agricontract.inspection.application.dto.Pending;
+import com.agricontract.inspection.application.dto.Notice;
+import com.agricontract.inspection.application.dto.Commission;
+import com.agricontract.inspection.application.dto.Email;
 import com.agricontract.inspection.application.exception.Level2IntakeException;
 import com.agricontract.inspection.application.port.Level2IntakeStore;
 import com.agricontract.inspection.infrastructure.hashing.JcsCanonicalizer;

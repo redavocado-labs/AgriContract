@@ -1,31 +1,30 @@
 package com.agricontract.inspection.application.usecase;
 
-import com.agricontract.eventing.EventEnvelope;
-import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
+import com.agricontract.inspection.application.dto.Level15AssignmentCancelledCommand;
+import com.agricontract.inspection.application.port.ProcessedEvents;
 import com.agricontract.inspection.application.port.TransactionRunner;
-import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class HandleLevel15AssignmentCommand {
-    private static final String CONSUMER_NAME = "inspection.level1_5_requested";
     private final ManageLevel15Assignments assignments;
-    private final ProcessedEventStore processedEvents;
+    private final ProcessedEvents processedEvents;
     private final TransactionRunner transactions;
 
-    public void requested(EventEnvelope event, Level15AssignmentRequestedCommand command) {
+    public void requested(Level15AssignmentRequestedCommand command) {
         transactions.inReadCommittedTransaction(() -> {
-            if (processedEvents.markProcessed(CONSUMER_NAME, event)) assignments.requested(command);
+            if (processedEvents.claim(command.eventId(), command.eventType())) assignments.requested(command);
         });
     }
 
-    public void cancelled(EventEnvelope event, String contract, String milestone, Instant cancelledAt, String correlation) {
+    public void cancelled(Level15AssignmentCancelledCommand command) {
         transactions.inReadCommittedTransaction(() -> {
-            if (processedEvents.markProcessed(CONSUMER_NAME, event))
-                assignments.cancel(contract, milestone, cancelledAt, correlation, event.eventId().toString());
+            if (processedEvents.claim(command.eventId(), command.eventType()))
+                assignments.cancel(command.contractId(), command.milestoneId(), command.cancelledAt(),
+                        command.correlationId(), command.eventId().toString());
         });
     }
 }

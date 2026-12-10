@@ -1,5 +1,6 @@
 package com.agricontract.inspection.application.usecase;
 
+import com.agricontract.inspection.application.dto.Email;
 import com.agricontract.inspection.application.port.Level2IntakeStore;
 import com.agricontract.inspection.application.port.Level2IntakeStore.*;
 import com.agricontract.inspection.application.port.TransactionRunner;

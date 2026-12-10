@@ -1,6 +1,6 @@
 package com.agricontract.inspection.application.usecase;
 
-import com.agricontract.inspection.application.port.Level2IntakeStore.Commission;
+import com.agricontract.inspection.application.dto.Commission;
 import java.util.*;
 import java.util.regex.Pattern;
 
