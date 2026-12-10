@@ -22,4 +22,7 @@ class ArchitectureTest {
     static final ArchRule applicationHasNoHttpSqlOrJson = com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses()
             .that().resideInAnyPackage("..application..", "..domain..").should().dependOnClassesThat()
             .resideInAnyPackage("org.springframework.web..", "org.springframework.jdbc..", "java.sql..", "com.fasterxml.jackson..");
+
+    @ArchTest
+    static final ArchRule inboundAdapters = LayerRules.inboundAdaptersCallUseCasesOnly("com.agricontract.inspection");
 }
