@@ -72,7 +72,8 @@ export class NotifyContractDocumentReadyUseCase {
 
     for (const recipient of pending) {
       await this.sender.send(
-        command.documentId,
+        // The semantic key (design §5): one final PDF per document and recipient.
+        { eventId: command.documentId, contractId: command.contractId },
         KIND,
         recipient.email,
         subject,

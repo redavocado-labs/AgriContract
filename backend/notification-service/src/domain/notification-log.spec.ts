@@ -21,11 +21,12 @@ describe('NotificationLog', () => {
       recipientUserId,
     );
 
-  it('keeps the enum values of the Java service', () => {
+  it('keeps the enum values of the Java service, plus SKIPPED_BY_PREFERENCE (D147)', () => {
     expect(Object.values(NotificationStatus)).toEqual([
       'PENDING',
       'SENT',
       'FAILED',
+      'SKIPPED_BY_PREFERENCE',
     ]);
     // SMS (D141) is new: the Java service never wrote it; it fits VARCHAR(20).
     expect(Object.values(NotificationChannel)).toEqual(['EMAIL', 'SMS']);

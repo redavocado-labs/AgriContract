@@ -46,7 +46,7 @@ export class NotifyUserLockChangedUseCase {
    */
   async execute(command: UserLockChangedRequestedCommand): Promise<void> {
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.recipientEmail,
       SUBJECTS[lockCase(command)],

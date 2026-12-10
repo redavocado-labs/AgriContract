@@ -1,8 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { isDuplicateKey } from '@agricontract/eventing';
-import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type {
+  Pool,
+  PoolConnection,
+  ResultSetHeader,
+  RowDataPacket,
+} from 'mysql2/promise';
+import type { InAppNotification } from '../../application/in-app';
 import type {
   ClaimResult,
+  InAppClaim,
   NotificationLogRepository,
 } from '../../application/ports/notification-log.repository';
 import type {
@@ -54,8 +61,23 @@ export class MysqlNotificationLogRepository implements NotificationLogRepository
   constructor(@Inject(MYSQL_POOL) private readonly pool: Pool) {}
 
   async claim(log: NotificationLog, leaseMs: number): Promise<ClaimResult> {
-    if (await this.sentBeforeV2(log)) return 'ALREADY_SENT';
-    if (await this.insertPending(log)) return 'CLAIMED';
+    return (await this.claimWithInApp(log, leaseMs, null)).result;
+  }
+
+  async claimWithInApp(
+    log: NotificationLog,
+    leaseMs: number,
+    inApp: InAppNotification | null,
+  ): Promise<InAppClaim> {
+    const done = (result: ClaimResult): InAppClaim => ({
+      result,
+      inAppCreated: false,
+    });
+    if (await this.sentBeforeV2(log)) return done('ALREADY_SENT');
+    const inserted = await this.insertWithInApp(log, 'PENDING', inApp);
+    if (inserted !== null) {
+      return { result: 'CLAIMED', inAppCreated: inserted };
+    }
 
     // The row exists. Retake it only if FAILED or if its PENDING claim is stale;
     // the row lock makes this check-and-set atomic between concurrent callers.
@@ -83,13 +105,28 @@ export class MysqlNotificationLogRepository implements NotificationLogRepository
         leaseMs * 1000,
       ],
     );
-    if (result.affectedRows === 1) return 'CLAIMED';
+    if (result.affectedRows === 1) return done('CLAIMED');
 
     const [rows] = await this.pool.query<RowDataPacket[]>(
       `SELECT status FROM notification_logs WHERE ${BY_KEY}`,
       keyParams(log.key),
     );
-    return rows[0]?.status === 'SENT' ? 'ALREADY_SENT' : 'IN_PROGRESS';
+    // A skipped email is decided too (design §11.4): never sent later.
+    const status = rows[0]?.status as string | undefined;
+    return done(
+      status === 'SENT' || status === 'SKIPPED_BY_PREFERENCE'
+        ? 'ALREADY_SENT'
+        : 'IN_PROGRESS',
+    );
+  }
+
+  async recordSkipped(
+    log: NotificationLog,
+    inApp: InAppNotification | null,
+  ): Promise<boolean> {
+    return (
+      (await this.insertWithInApp(log, 'SKIPPED_BY_PREFERENCE', inApp)) === true
+    );
   }
 
   async isSent(key: NotificationKey): Promise<boolean> {
@@ -152,33 +189,95 @@ export class MysqlNotificationLogRepository implements NotificationLogRepository
     return rows.length > 0;
   }
 
-  /** Inserts the log as PENDING; false when its key already exists. */
-  private async insertPending(log: NotificationLog): Promise<boolean> {
+  /**
+   * Inserts the log with `status`, and `inApp` in the same transaction
+   * (design §11.1). Null when the log row already exists (nothing written);
+   * otherwise whether the in-app row is new: an existing one for the same
+   * (event, user, type) is kept.
+   */
+  private async insertWithInApp(
+    log: NotificationLog,
+    status: 'PENDING' | 'SKIPPED_BY_PREFERENCE',
+    inApp: InAppNotification | null,
+  ): Promise<boolean | null> {
+    const conn = await this.pool.getConnection();
     try {
-      await this.pool.query(
-        `INSERT INTO notification_logs
-           (notification_id, event_id, event_type, notification_type, user_id, recipient_user_id,
-            recipient_email, channel, subject, body, template_version, status, retry_count,
-            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`,
-        [
-          log.notificationId,
-          log.eventId,
-          log.eventType,
-          log.notificationType,
-          log.recipientEmail,
-          log.recipientUserId,
-          log.recipientEmail,
-          log.channel,
-          log.subject,
-          log.body,
-          log.templateVersion,
-        ],
-      );
-      return true;
+      await conn.beginTransaction();
+      if (!(await insertLog(conn, log, status))) {
+        await conn.rollback();
+        return null;
+      }
+      const created = inApp !== null && (await insertInApp(conn, inApp));
+      await conn.commit();
+      return created;
     } catch (err) {
-      if (isDuplicateKey(err)) return false;
+      await conn.rollback().catch(() => undefined);
       throw err;
+    } finally {
+      conn.release();
     }
+  }
+}
+
+/** False when the log key already exists. */
+async function insertLog(
+  conn: PoolConnection,
+  log: NotificationLog,
+  status: string,
+): Promise<boolean> {
+  try {
+    await conn.query(
+      `INSERT INTO notification_logs
+         (notification_id, event_id, event_type, notification_type, user_id, recipient_user_id,
+          recipient_email, channel, subject, body, template_version, status, retry_count,
+          created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`,
+      [
+        log.notificationId,
+        log.eventId,
+        log.eventType,
+        log.notificationType,
+        log.recipientEmail,
+        log.recipientUserId,
+        log.recipientEmail,
+        log.channel,
+        log.subject,
+        log.body,
+        log.templateVersion,
+        status,
+      ],
+    );
+    return true;
+  } catch (err) {
+    if (isDuplicateKey(err)) return false;
+    throw err;
+  }
+}
+
+/** False when (event, user, type) already has its row (uq_in_app_event_user_type). */
+async function insertInApp(
+  conn: PoolConnection,
+  row: InAppNotification,
+): Promise<boolean> {
+  try {
+    await conn.query(
+      `INSERT INTO in_app_notification
+         (notification_id, recipient_user_id, notification_type, event_id,
+          contract_id, milestone_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.notificationId,
+        row.recipientUserId,
+        row.notificationType,
+        row.eventId,
+        row.contractId,
+        row.milestoneId,
+        row.createdAt,
+      ],
+    );
+    return true;
+  } catch (err) {
+    if (isDuplicateKey(err)) return false;
+    throw err;
   }
 }

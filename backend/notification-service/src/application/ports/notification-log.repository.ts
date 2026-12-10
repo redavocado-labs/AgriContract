@@ -2,6 +2,7 @@ import type {
   NotificationKey,
   NotificationLog,
 } from '../../domain/notification-log';
+import type { InAppNotification } from '../in-app';
 
 export const NOTIFICATION_LOG_REPOSITORY = Symbol(
   'NOTIFICATION_LOG_REPOSITORY',
@@ -16,6 +17,12 @@ export const NOTIFICATION_LOG_REPOSITORY = Symbol(
  *   still be sending.
  */
 export type ClaimResult = 'CLAIMED' | 'ALREADY_SENT' | 'IN_PROGRESS';
+
+/** claimWithInApp: the claim, and whether this call wrote the in-app row. */
+export interface InAppClaim {
+  result: ClaimResult;
+  inAppCreated: boolean;
+}
 
 export interface NotificationLogRepository {
   /**
@@ -34,6 +41,30 @@ export interface NotificationLogRepository {
    * twice.
    */
   claim(log: NotificationLog, leaseMs: number): Promise<ClaimResult>;
+
+  /**
+   * claim(), and when the claim inserts the log row (the first delivery of
+   * this email), `inApp` in the same transaction (design §11.1). A row
+   * already there for (event, user, type) is not written again
+   * (`inAppCreated` false), so a replay pushes nothing twice. Also
+   * ALREADY_SENT when the row is SKIPPED_BY_PREFERENCE: that decision is final.
+   */
+  claimWithInApp(
+    log: NotificationLog,
+    leaseMs: number,
+    inApp: InAppNotification | null,
+  ): Promise<InAppClaim>;
+
+  /**
+   * Records `log` as SKIPPED_BY_PREFERENCE, and `inApp` in the same
+   * transaction (design §11.4: the bell does not depend on email
+   * preferences). Does nothing when the log row already exists, whatever its
+   * status. Whether this call wrote the in-app row.
+   */
+  recordSkipped(
+    log: NotificationLog,
+    inApp: InAppNotification | null,
+  ): Promise<boolean>;
 
   /**
    * Keeps a claim alive while its email is being sent: moves `updated_at` of

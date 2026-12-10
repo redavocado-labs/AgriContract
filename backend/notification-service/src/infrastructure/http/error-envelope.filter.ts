@@ -9,6 +9,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { failureCode } from '../../application/notification-errors';
+import { InvalidRequestError } from '../../application/my-notifications.use-cases';
 import { OtpEmailRequestInvalidError } from '../../application/otp/otp-email-request';
 import {
   OtpEmailDeliveryError,
@@ -80,7 +81,8 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
 function map(exception: unknown): Mapped {
   if (
     exception instanceof OtpEmailRequestInvalidError ||
-    exception instanceof OtpSmsRequestInvalidError
+    exception instanceof OtpSmsRequestInvalidError ||
+    exception instanceof InvalidRequestError
   ) {
     return {
       status: HttpStatus.BAD_REQUEST,

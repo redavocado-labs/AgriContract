@@ -26,6 +26,13 @@ export interface AppConfig {
    */
   serviceInternalSecret: string;
   /**
+   * X-Gateway-Secret of the user-facing routes (/api/v1/notifications/**,
+   * /ws/v1/notifications, D147). Required, without a default, as in every
+   * other service: a known value would let anyone who reaches the port act
+   * as any user.
+   */
+  gatewayInternalSecret: string;
+  /**
    * `notification.operatorEmail` (design §7): where the staff alerts go,
    * which name no recipient of their own (Level 1.5 inspection waiting for an
    * inspector, D49). Null when OPERATOR_EMAIL is absent or blank: the service
@@ -166,6 +173,15 @@ export function validate(env: Record<string, unknown>): AppConfig {
     };
   };
 
+  const required = (name: string): string => {
+    const value = env[name];
+    if (typeof value !== 'string' || value.trim() === '') {
+      errors.push(`${name} is required`);
+      return '';
+    }
+    return value;
+  };
+
   const config: AppConfig = {
     db: {
       host: text('DB_HOST', 'localhost'),
@@ -189,6 +205,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
     // Same default as contract-service and user-service, so a local run
     // without .env still authenticates; compose requires it in .env.
     serviceInternalSecret: text('SERVICE_INTERNAL_SECRET', 'changeme-internal'),
+    gatewayInternalSecret: required('GATEWAY_INTERNAL_SECRET'),
     operatorEmail: optionalEmail('OPERATOR_EMAIL'),
     fileServiceUrl: text('FILE_SERVICE_URL', 'http://localhost:8089'),
     webAppUrl: httpUrl('WEB_APP_URL', 'http://localhost:5173'),

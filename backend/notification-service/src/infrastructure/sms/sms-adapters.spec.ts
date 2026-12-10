@@ -152,7 +152,11 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
   it('builds MailHog alone by default, and never calls Mocean', async () => {
     const email = new FakeEmailPort();
     const fetchImpl = jest.fn();
-    const port = smsPortOf(validate({}).sms, email, fetchImpl);
+    const port = smsPortOf(
+      validate({ GATEWAY_INTERNAL_SECRET: 'gateway-test' }).sms,
+      email,
+      fetchImpl,
+    );
 
     await port.send(MESSAGE);
 
@@ -177,6 +181,7 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
         SMS_ADAPTER: 'mocean',
         SMS_REAL_NUMBERS: '84912345678',
         MOCEAN_API_TOKEN: 'apit-x',
+        GATEWAY_INTERNAL_SECRET: 'gateway-test',
       }).sms,
       email,
       fetchImpl,

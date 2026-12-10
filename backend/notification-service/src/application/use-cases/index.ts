@@ -33,3 +33,8 @@ export { NotifyOrganizationInvitationUseCase } from './notify-organization-invit
 export { NotifyStaffAccountChangedUseCase } from './notify-staff-account-changed.use-case';
 export { NotifyInspectorLicenceReminderUseCase } from './notify-inspector-licence-reminder.use-case';
 export { NotifyAccountRecoveryNoticeUseCase } from './notify-account-recovery-notice.use-case';
+export {
+  NotifyContractActivatedUseCase,
+  NotifyContractOfferReceivedUseCase,
+  NotifyContractSignatureRecordedUseCase,
+} from './notify-contract-progress.use-case';

@@ -65,7 +65,7 @@ export class NotifyPlotEvidenceRequestedUseCase {
    */
   async execute(command: PlotEvidenceRequestedCommand): Promise<void> {
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.recipientEmail,
       SUBJECT,

@@ -43,7 +43,11 @@ describe('POST /internal/v1/notifications/otp-email', () => {
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          validate: () => validate({ SERVICE_INTERNAL_SECRET: SECRET }),
+          validate: () =>
+            validate({
+              GATEWAY_INTERNAL_SECRET: 'gateway-test',
+              SERVICE_INTERNAL_SECRET: SECRET,
+            }),
         }),
       ],
       controllers: [OtpEmailController],
