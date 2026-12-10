@@ -5,9 +5,7 @@ import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.InvalidEnvelopeException;
 import com.agricontract.reputation.application.dto.ProcessLockoutCommand;
 import com.agricontract.reputation.application.exception.ImmutableFactConflictException;
-import com.agricontract.reputation.application.port.TransactionRunner;
-import com.agricontract.reputation.application.usecase.ProcessLockoutUseCase;
-import com.agricontract.reputation.infrastructure.persistence.RemedyDeliveryReceipt;
+import com.agricontract.reputation.application.usecase.ProcessRemedyDelivery;
 import com.agricontract.reputation.domain.RemedyAttribution.Role;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -52,15 +50,10 @@ public class RemedyFinalizedConsumer {
             .enable(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS);
 
     private final EventEnvelopeCodec codec;
-    private final TransactionRunner transactions;
-    private final RemedyDeliveryReceipt receipts;
-    private final ProcessLockoutUseCase process;
+    private final ProcessRemedyDelivery process;
 
-    public RemedyFinalizedConsumer(EventEnvelopeCodec codec, TransactionRunner transactions,
-                                   RemedyDeliveryReceipt receipts, ProcessLockoutUseCase process) {
+    public RemedyFinalizedConsumer(EventEnvelopeCodec codec, ProcessRemedyDelivery process) {
         this.codec = codec;
-        this.transactions = transactions;
-        this.receipts = receipts;
         this.process = process;
     }
 
@@ -71,11 +64,7 @@ public class RemedyFinalizedConsumer {
             ProcessLockoutCommand command = command(envelope, milestoneCount(message.getBody()));
             String fingerprint = fingerprint(message.getBody());
             String decisionFingerprint = decisionFingerprint(message.getBody(), envelope, command.settledMilestoneCount());
-            transactions.inTransaction(() -> {
-                if (receipts.claim(envelope.eventId(), fingerprint)) {
-                    process.execute(command, decisionFingerprint);
-                }
-            });
+            process.execute(command, fingerprint, decisionFingerprint);
         } catch (InvalidEventPayloadException | ImmutableFactConflictException e) {
             throw new AmqpRejectAndDontRequeueException("Invalid or conflicting remedy event");
         }

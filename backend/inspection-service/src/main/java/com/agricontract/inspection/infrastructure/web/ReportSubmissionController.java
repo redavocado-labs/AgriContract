@@ -3,11 +3,9 @@ package com.agricontract.inspection.infrastructure.web;
 import com.agricontract.inspection.application.exception.EligibilityUnavailableException;
 import com.agricontract.inspection.application.exception.InspectionAssignmentAccessDeniedException;
 import com.agricontract.inspection.application.exception.InspectorNotEligibleException;
-import com.agricontract.inspection.application.port.ReportSubmissionIdempotency;
 import com.agricontract.inspection.application.usecase.ConfirmLevel15Report;
-import com.agricontract.inspection.application.usecase.InspectorEligibilityGate;
+import com.agricontract.inspection.application.usecase.SubmitLevel15Report;
 import com.agricontract.inspection.infrastructure.files.AssignmentVerifiedFiles;
-import com.agricontract.inspection.infrastructure.files.FileAttachmentRecovery;
 import com.agricontract.inspection.infrastructure.files.FileServiceClient;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,15 +23,11 @@ import java.util.UUID;
 @RestController
 @ConditionalOnProperty(name = "inspection.report-endpoints-enabled", havingValue = "true", matchIfMissing = true)
 public class ReportSubmissionController {
-    private final ConfirmLevel15Report confirmation;
-    private final InspectorEligibilityGate eligibility;
-    private final ReportSubmissionIdempotency receipts;
-    private final FileAttachmentRecovery recovery;
+    private final SubmitLevel15Report submission;
     private final InspectionReportSubmissionParser parser = new InspectionReportSubmissionParser();
 
-    public ReportSubmissionController(ConfirmLevel15Report confirmation, InspectorEligibilityGate eligibility,
-            ReportSubmissionIdempotency receipts, FileAttachmentRecovery recovery) {
-        this.confirmation = confirmation; this.eligibility = eligibility; this.receipts = receipts; this.recovery = recovery;
+    public ReportSubmissionController(SubmitLevel15Report submission) {
+        this.submission = submission;
     }
 
     @PostMapping("/api/v1/inspections/{contractId}/milestones/{milestoneId}/reports")
@@ -45,9 +39,8 @@ public class ReportSubmissionController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR");
         try {
             var input = parser.parse(json);
-            confirmation.confirmIdempotent(contractId.toString(), milestoneId.toString(), input.reportFileId(),
-                    json, input.normalizedResult(), keys.getFirst(), eligibility, receipts);
-            recovery.confirmOne(input.reportFileId());
+            submission.submit(contractId.toString(), milestoneId.toString(), input.reportFileId(),
+                    json, input.normalizedResult(), keys.getFirst());
         } catch (ConfirmLevel15Report.FreshAuthenticationRequired stale) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Fresh authentication required");
         } catch (InspectionAssignmentAccessDeniedException | InspectorNotEligibleException denied) {

@@ -21,7 +21,7 @@ class ExpireLocksJobTest {
         when(states.dueUsers(now, null, 10)).thenReturn(List.of(a, b));
         when(states.dueUsers(now, b, 10)).thenReturn(List.of());
         when(lifecycle.expire(eq(first), anyString())).thenThrow(new IllegalStateException("test rollback")).thenReturn(true);
-        var job = new ExpireLocksJob(states, lifecycle, 10);
+        var job = new ExpireLocksJob(new com.agricontract.reputation.application.usecase.ExpireLocks(states, lifecycle), 10);
         job.run(); job.run();
         verify(lifecycle, times(2)).expire(eq(first), anyString());
         verify(lifecycle, times(2)).expire(eq(second), anyString());
@@ -29,7 +29,7 @@ class ExpireLocksJobTest {
 
     @Test void rejectsInvalidBatchSize() {
         for (int size : new int[] {0, -1, 1001})
-            assertThatThrownBy(() -> new ExpireLocksJob(mock(LockStateStore.class), mock(LockEventLifecycle.class), size))
+            assertThatThrownBy(() -> new ExpireLocksJob(new com.agricontract.reputation.application.usecase.ExpireLocks(mock(LockStateStore.class), mock(LockEventLifecycle.class)), size))
                     .isInstanceOf(IllegalArgumentException.class);
     }
 }

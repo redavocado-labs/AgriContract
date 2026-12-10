@@ -1,6 +1,7 @@
 package com.agricontract.reputation.infrastructure.persistence;
 
 import com.agricontract.reputation.application.exception.ImmutableFactConflictException;
+import com.agricontract.reputation.application.port.RemedyDeliveryReceipts;
 
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -10,7 +11,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public class RemedyDeliveryReceipt {
+public class RemedyDeliveryReceipt implements RemedyDeliveryReceipts {
     private static final String CONSUMER = "reputation-service.remedy-finalized";
     private final JdbcTemplate jdbc;
 
@@ -18,6 +19,7 @@ public class RemedyDeliveryReceipt {
         this.jdbc = jdbc;
     }
 
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean claim(UUID eventId, String fingerprint) {
         try {

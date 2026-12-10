@@ -1,6 +1,6 @@
 package com.agricontract.reputation.infrastructure.web;
 
-import com.agricontract.reputation.application.port.GovernanceActionStore;
+import com.agricontract.reputation.application.dto.GovernanceViews;
 import com.agricontract.reputation.application.usecase.ManageGovernanceActions;
 import com.agricontract.reputation.infrastructure.config.SecurityConfiguration;
 import com.agricontract.reputation.infrastructure.contract.FrozenSchemas;
@@ -38,9 +38,9 @@ class GovernanceHttpTest {
         return request.header("X-Gateway-Secret", "governance-http-secret")
                 .header("X-User-Id", id.toString()).header("X-User-Role", role);
     }
-    GovernanceActionStore.Action action() {
-        return new GovernanceActionStore.Action(UUID.randomUUID(), "UNLOCK_EARLY",
-                new GovernanceActionStore.LockTarget(ENTRY, USER), null, "reviewed", MAKER,
+    GovernanceViews.Action action() {
+        return new GovernanceViews.Action(UUID.randomUUID(), "UNLOCK_EARLY",
+                ENTRY, USER, null, null, "reviewed", MAKER,
                 Instant.parse("2026-11-30T00:00:00Z"), "PROPOSED", null, null, null);
     }
 
@@ -55,13 +55,13 @@ class GovernanceHttpTest {
         FrozenSchemas.assertResponse("ReputationAction", json.readTree(proposed.getResponse().getContentAsString()));
 
         when(actions.listActions(any(), eq("PROPOSED"), eq(false), eq(0), eq(20)))
-                .thenReturn(new GovernanceActionStore.Page<>(List.of(item), 0, 20, 1));
+                .thenReturn(new GovernanceViews.Page<>(List.of(item), 0, 20, 1));
         var listed = mvc.perform(auth(get("/api/v1/admin/reputation/actions?status=PROPOSED"), CHECKER, "ARBITRATOR"))
                 .andExpect(status().isOk()).andReturn();
         FrozenSchemas.assertResponse("ReputationActionPage", json.readTree(listed.getResponse().getContentAsString()));
 
         when(actions.listLocks(any(), isNull(), eq(0), eq(20)))
-                .thenReturn(new GovernanceActionStore.Page<>(List.of(new GovernanceActionStore.ActiveLock(
+                .thenReturn(new GovernanceViews.Page<>(List.of(new GovernanceViews.ActiveLock(
                         ENTRY, USER, "BUYER", Instant.parse("2026-11-30T00:00:00Z"),
                         Instant.parse("2026-12-30T00:00:00Z"), UUID.randomUUID(), item.id())), 0, 20, 1));
         var locks = mvc.perform(auth(get("/api/v1/admin/reputation/locks"), MAKER, "OPERATOR"))
@@ -109,8 +109,7 @@ class GovernanceHttpTest {
 
     @Test void validPairTargetReachesGovernanceAndReturnsFrozenAction() throws Exception {
         UUID buyer = UUID.randomUUID(), seller = UUID.randomUUID(), id = UUID.randomUUID();
-        var result = new GovernanceActionStore.Action(id, "CLEAR_ELEVATED_RISK", null,
-                new GovernanceActionStore.PairTarget(buyer, seller), "reviewed", MAKER,
+        var result = new GovernanceViews.Action(id, "CLEAR_ELEVATED_RISK", null, null, buyer, seller, "reviewed", MAKER,
                 Instant.parse("2026-11-30T00:00:00Z"), "PROPOSED", null, null, null);
         when(actions.proposeClear(any(), eq(id), eq(buyer), eq(seller), eq("reviewed"))).thenReturn(result);
         var response = mvc.perform(auth(post(PROPOSE).header("Idempotency-Key", id)
@@ -138,11 +137,11 @@ class GovernanceHttpTest {
     }
 
     @Test void pairListResponseMatchesFrozenSchemaWhenAuthoritativeAdapterIsPresent() throws Exception {
-        var pair = new com.agricontract.reputation.application.port.PairRiskState.Pair(
+        var pair = new GovernanceViews.Pair(
                 UUID.randomUUID(), UUID.randomUUID(), Instant.parse("2026-01-01T00:00:00Z"),
                 Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2027-05-01T00:00:00Z"), 5, null);
         when(actions.listPairs(any(), eq(0), eq(20)))
-                .thenReturn(new GovernanceActionStore.Page<>(List.of(pair), 0, 20, 1));
+                .thenReturn(new GovernanceViews.Page<>(List.of(pair), 0, 20, 1));
         var result = mvc.perform(auth(get("/api/v1/admin/reputation/elevated-risk-pairs"), CHECKER, "ARBITRATOR"))
                 .andExpect(status().isOk()).andReturn();
         FrozenSchemas.assertResponse("ElevatedRiskPairPage", json.readTree(result.getResponse().getContentAsString()));

@@ -194,7 +194,7 @@ class AssignmentLifecycleIntegrationTest {
     @Test void scheduledScanFindsOverdueRowsAndCreatesReplacement() {
         deliver(event()); var first = active();
         when(clock.instant()).thenReturn(first.reportDueAt().plusSeconds(1));
-        new AssignmentTimeoutJob(assignments,lifecycle,clock).scan();
+        new AssignmentTimeoutJob(lifecycle).scan();
         assertThat(rows()).isEqualTo(2);
         assertThat(active().inspectorId()).isEqualTo(b);
     }
