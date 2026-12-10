@@ -57,7 +57,7 @@ export class NotifyUserLockChangedUseCase {
 }
 
 const BLOCKED = [
-  'Trong thời gian bị khoá, bạn không thể đăng bán, tạo chào giá hay ký',
+  'Trong thời gian bị khoá, bạn không thể đăng bán, tạo đề nghị hay ký',
   'hợp đồng.',
 ];
 
@@ -88,7 +88,7 @@ export function userLockChangedBody(
     case 'UNLOCKED':
       lines = [
         'Lệnh khoá tài khoản AgriContract của bạn đã được gỡ và không còn lệnh',
-        'khoá nào khác: bạn có thể đăng bán, tạo chào giá và ký hợp đồng trở',
+        'khoá nào khác: bạn có thể đăng bán, tạo đề nghị và ký hợp đồng trở',
         'lại.',
       ];
       break;

@@ -168,7 +168,7 @@ describe('escrowLegAlertBody', () => {
         'Loại khoản:   DEPOSIT',
         'Bên:          BUYER',
         'Trạng thái:   REQUESTED (đã gửi lệnh phong tỏa, chưa có kết quả)',
-        'Số tiền:      150.000.000 ₫',
+        'Số tiền:      150.000.000,00 ₫',
         `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
         'Chờ từ:',
         '21/11/2026 10:00:00 (giờ Việt Nam)',
@@ -190,7 +190,7 @@ describe('escrowLegAlertBody', () => {
         'Loại khoản:   DEPOSIT',
         'Bên:          BUYER',
         'Trạng thái:   LOCKED (ngân hàng đã phong tỏa)',
-        'Số tiền:      150.000.000 ₫',
+        'Số tiền:      150.000.000,00 ₫',
         `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
         'Chờ từ:',
         '21/11/2026 10:00:00 (giờ Việt Nam)',
@@ -211,7 +211,7 @@ describe('escrowLegAlertBody', () => {
         'Loại khoản:   DEPOSIT',
         'Bên:          SELLER',
         'Trạng thái:   RETURN_FAILED (hoàn không thành)',
-        'Số tiền:      150.000.000 ₫',
+        'Số tiền:      150.000.000,00 ₫',
         `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
         'Lần hoàn thất bại gần nhất:',
         '21/11/2026 16:30:00 (giờ Việt Nam)',
@@ -224,10 +224,12 @@ describe('escrowLegAlertBody', () => {
   });
 
   it.each([
-    ['0.00', '0 ₫'],
+    ['0.00', '0,00 ₫'],
     ['999.50', '999,50 ₫'],
-    ['1000.00', '1.000 ₫'],
+    ['1000.00', '1.000,00 ₫'],
     ['9999999999999999.99', '9.999.999.999.999.999,99 ₫'],
+    ['1700000000.125', '1.700.000.000,125 ₫'],
+    ['96000', '96.000,00 ₫'],
   ])('shows amount %s as %s, digit for digit', (amount, shown) => {
     expect(escrowLegAlertBody({ ...legAlertCommand(), amount })).toContain(
       `Số tiền:      ${shown}\n`,

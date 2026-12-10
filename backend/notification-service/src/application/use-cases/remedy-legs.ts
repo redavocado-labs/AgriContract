@@ -22,7 +22,7 @@ const FUNDS: Record<FundType, string> = {
   MILESTONE_PAYMENT: 'tiền của đợt',
 };
 
-/** "- 45.000.000 ₫ cho bên bán:" / "  thanh toán, từ tiền của đợt". */
+/** "- 45.000.000,00 ₫ cho bên bán:" / "  thanh toán, từ tiền của đợt". */
 export function legLines(leg: RemedyLeg): string[] {
   return [
     `- ${vnd(leg.amount)} cho ${PARTY_VI[leg.role]}:`,

@@ -46,7 +46,7 @@ describe('NotifyContractTerminatedUseCase, WITHDRAW_OFFER', () => {
     expect(email.sent).toEqual([
       {
         to: WITHDRAW_RECIPIENT.email,
-        subject: `[AgriContract] Chào giá của hợp đồng ${command.contractId} đã bị rút`,
+        subject: `[AgriContract] Đề nghị của hợp đồng ${command.contractId} đã bị rút`,
         body: offerWithdrawnBody(command),
       },
     ]);
@@ -149,10 +149,10 @@ describe('offerWithdrawnBody (offer-withdrawn/v2)', () => {
   it('says who withdrew, that the contract cannot be signed, nobody is penalised and the quantity goes back', () => {
     expect(offerWithdrawnBody(command)).toBe(
       [
-        'Bên mua đã rút chào giá của hợp đồng',
+        'Bên mua đã rút đề nghị của hợp đồng',
         `${command.contractId}.`,
         '',
-        'Chào giá đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
+        'Đề nghị đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
         'không thể ký được nữa và sẽ không có hiệu lực.',
         '',
         'Không bên nào bị phạt: chưa có tiền cọc nào được phong tỏa, nên không có',
@@ -165,7 +165,7 @@ describe('offerWithdrawnBody (offer-withdrawn/v2)', () => {
 
   it('names the seller when the seller withdrew', () => {
     expect(offerWithdrawnBody({ ...command, requestedBy: 'SELLER' })).toMatch(
-      /^Bên bán đã rút chào giá của hợp đồng\n/,
+      /^Bên bán đã rút đề nghị của hợp đồng\n/,
     );
   });
 
@@ -372,11 +372,11 @@ describe('mutualTerminationBody (contract-mutual-termination/v2)', () => {
         '',
         'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
         '(mỗi dòng ghi bên nhận):',
-        '- 15.000.000 ₫ cho bên mua:',
+        '- 15.000.000,00 ₫ cho bên mua:',
         '  hoàn tiền, từ tiền cọc của bên mua',
-        '- 5.000.000 ₫ cho bên bán:',
+        '- 5.000.000,00 ₫ cho bên bán:',
         '  hoàn tiền, từ tiền cọc của bên bán',
-        '- 45.000.000 ₫ cho bên mua:',
+        '- 45.000.000,00 ₫ cho bên mua:',
         '  hoàn tiền, từ tiền của đợt',
         '',
         'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
@@ -437,9 +437,9 @@ describe('terminationForBreachBody (contract-terminated-for-breach/v2)', () => {
         'Các đợt đã tất toán giữ nguyên.',
         '',
         'Tiền, theo quyết định (mỗi dòng ghi bên nhận):',
-        '- 5.000.000 ₫ cho bên mua:',
+        '- 5.000.000,00 ₫ cho bên mua:',
         '  mất tiền cọc, từ tiền cọc của bên bán',
-        '- 45.000.000 ₫ cho bên mua:',
+        '- 45.000.000,00 ₫ cho bên mua:',
         '  hoàn tiền, từ tiền của đợt',
         '',
         'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',

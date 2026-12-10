@@ -159,7 +159,7 @@ describe('escrow leg alert email on real MySQL and MailHog', () => {
       `Khoản (leg):  ${LEG_ALERT_LEG_ID}`,
       'Bên:          BUYER',
       'Trạng thái:   REQUESTED (đã gửi lệnh phong tỏa, chưa có kết quả)',
-      'Số tiền:      150.000.000 ₫',
+      'Số tiền:      150.000.000,00 ₫',
       `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
       '21/11/2026 10:00:00 (giờ Việt Nam)',
       'bank_command_replay_mismatch',

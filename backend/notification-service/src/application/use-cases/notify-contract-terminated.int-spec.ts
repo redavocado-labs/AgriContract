@@ -140,15 +140,13 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
     expect(mailSubject(mails[0])).toBe(
-      `[AgriContract] Chào giá của hợp đồng ${withdrawn.contractId} đã bị rút`,
+      `[AgriContract] Đề nghị của hợp đồng ${withdrawn.contractId} đã bị rút`,
     );
     // Lines within 76 characters: sent as 7bit.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
       'quoted-printable',
     ]);
-    expect(mailText(mails[0])).toContain(
-      'Bên mua đã rút chào giá của hợp đồng',
-    );
+    expect(mailText(mails[0])).toContain('Bên mua đã rút đề nghị của hợp đồng');
   });
 
   it('a redelivery of the same command sends no second copy', async () => {
