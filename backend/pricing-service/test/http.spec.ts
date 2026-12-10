@@ -256,6 +256,9 @@ describe('POST /api/v1/prices/manual', () => {
           findByIdempotencyKey: async () => undefined,
           findLatest: async () => undefined,
           listItems: async () => [],
+          dailyPrices: async () => [],
+          latestPerSeries: async () => [],
+          listIngestionFailures: async () => ({ content: [], totalElements: 0 }),
         },
       });
       const res = await postManual(app, validBody());

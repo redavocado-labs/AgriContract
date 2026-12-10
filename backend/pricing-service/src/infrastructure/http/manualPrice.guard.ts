@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/commo
 import type { IncomingMessage } from 'node:http';
 import type { Actor } from '../../application/port';
 import { GATEWAY_SECRET } from '../nest/tokens';
-import { MANUAL_PRICE_ROLES, authenticate, requireAnyRole } from './auth';
+import { INGESTION_FAILURE_ROLES, MANUAL_PRICE_ROLES, authenticate, requireAnyRole } from './auth';
 
 export type ActorRequest = IncomingMessage & { actor?: Actor };
 
@@ -19,6 +19,18 @@ export class ManualPriceGuard implements CanActivate {
     const actor = authenticate(req.headers, this.gatewaySecret);
     requireAnyRole(actor, MANUAL_PRICE_ROLES);
     req.actor = actor;
+    return true;
+  }
+}
+
+/** Gateway identity (403 GATEWAY_IDENTITY_REQUIRED), then OPERATOR (403 ROLE_FORBIDDEN): the staff read of ingestion failures. */
+@Injectable()
+export class IngestionFailureGuard implements CanActivate {
+  constructor(@Inject(GATEWAY_SECRET) private readonly gatewaySecret: string) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<ActorRequest>();
+    requireAnyRole(authenticate(req.headers, this.gatewaySecret), INGESTION_FAILURE_ROLES, 'ROLE_FORBIDDEN');
     return true;
   }
 }

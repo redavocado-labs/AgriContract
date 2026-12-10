@@ -1,6 +1,8 @@
 import mysql from 'mysql2/promise';
 import {
   DuplicateIdempotencyKeyError,
+  type DailyPrice,
+  type IngestionFailure,
   type NewPriceRow,
   type PriceHistoryRepository,
   type StoredManualPrice,
@@ -104,10 +106,19 @@ export class MysqlPriceHistoryRepository implements PriceHistoryRepository {
     return { quote: fromRow(r), requestHash: r.request_hash ?? '' };
   }
 
-  async findLatest(commodity: string, provinceSlug: string, itemSlug?: string): Promise<PriceQuote | undefined> {
+  async findLatest(
+    commodity: string,
+    provinceSlug: string,
+    itemSlug?: string,
+    onOrBefore?: string,
+  ): Promise<PriceQuote | undefined> {
     const values: unknown[] = [commodity, provinceSlug];
-    const itemClause = itemSlug ? ' AND item_slug = ?' : '';
+    let itemClause = itemSlug ? ' AND item_slug = ?' : '';
     if (itemSlug) values.push(itemSlug);
+    if (onOrBefore) {
+      itemClause += ' AND captured_at <= ?';
+      values.push(onOrBefore);
+    }
     const [rows] = await this.pool.query(
       `SELECT id, commodity, item_name, item_slug, province, province_slug, price, source,
               captured_at, ingested_at, reference_source, reason, recorded_by
@@ -129,6 +140,54 @@ export class MysqlPriceHistoryRepository implements PriceHistoryRepository {
       itemName: row.item_name,
       itemSlug: row.item_slug,
     }));
+  }
+
+  async dailyPrices(commodity: string, provinceSlug: string, itemSlug: string, fromDate: string): Promise<DailyPrice[]> {
+    const [rows] = await this.pool.query(
+      `SELECT captured_at, price FROM (
+         SELECT captured_at, price,
+                ROW_NUMBER() OVER (PARTITION BY captured_at ORDER BY ingested_at DESC, id DESC) AS rn
+           FROM price_history
+          WHERE commodity = ? AND province_slug = ? AND item_slug = ? AND captured_at >= ?
+       ) latest_of_day
+       WHERE rn = 1 ORDER BY captured_at`,
+      [commodity, provinceSlug, itemSlug, fromDate],
+    );
+    return (rows as Array<{ captured_at: string | Date; price: string | number }>).map((r) => ({
+      date: toDateOnly(r.captured_at),
+      price: typeof r.price === 'number' ? r.price.toFixed(2) : r.price,
+    }));
+  }
+
+  async latestPerSeries(commodity: string): Promise<PriceQuote[]> {
+    const [rows] = await this.pool.query(
+      `SELECT id, commodity, item_name, item_slug, province, province_slug, price, source,
+              captured_at, ingested_at, reference_source, reason, recorded_by
+         FROM (
+           SELECT *, ROW_NUMBER() OVER (
+                    PARTITION BY province_slug, item_slug
+                    ORDER BY captured_at DESC, ingested_at DESC, id DESC) AS rn
+             FROM price_history WHERE commodity = ?
+         ) latest
+        WHERE rn = 1`,
+      [commodity],
+    );
+    return (rows as PriceRow[]).map(fromRow);
+  }
+
+  async listIngestionFailures(page: number, size: number): Promise<{ content: IngestionFailure[]; totalElements: number }> {
+    const [rows] = await this.pool.query(
+      `SELECT id, commodity, failure_reason, detected_at FROM price_ingestion_failure
+        ORDER BY detected_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [size, page * size],
+    );
+    const [count] = await this.pool.query('SELECT COUNT(*) AS n FROM price_ingestion_failure');
+    return {
+      content: (rows as Array<{ id: string; commodity: string; failure_reason: string; detected_at: string | Date }>).map(
+        (r) => ({ id: r.id, commodity: r.commodity, failureReason: r.failure_reason, detectedAt: toIsoUtc(r.detected_at) }),
+      ),
+      totalElements: Number((count as Array<{ n: number | string }>)[0]!.n),
+    };
   }
 
   async recordIngestionFailure(commodity: string, reason: string): Promise<void> {
