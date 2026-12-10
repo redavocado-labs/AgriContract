@@ -194,7 +194,7 @@ OPERATOR kết luận lớp 3 bằng `concludePlotEudrReview`, **hai nhãn** (D1
 ```
 
 - **Mở review:** file giấy tờ (`LAND_USE_CERTIFICATE`, `LOCAL_AUTHORITY_LETTER`, hoặc trích lục UC10) chuyển `READY` → mở (hoặc cộng vào) review UC12 lý do `LAND_DOCUMENT`, bất kể lô đang ở lớp nào của đường A. Review đang `NEEDS_EVIDENCE` → về `OPEN` như UC10/UC11.
-- **Kết luận:** OPERATOR dùng `concludePlotLandDocumentCheck`: `legalLandUse` = `CONFIRMED` hoặc `NOT_CONFIRMED`, đánh dấu từng file khớp lô hay không (`checkedAgainstPlot`), ghi chú bắt buộc. Thiếu giấy → `REQUEST_EVIDENCE` như mọi review. Review chỉ còn lý do `LAND_DOCUMENT` → kết luận đóng review (`ACCEPTED`); review có lý do khác → chỉ ghi `legalLandUse`, review vẫn mở cho quyết định còn lại.
+- **Kết luận:** OPERATOR dùng `concludePlotLandDocumentCheck`: `legalLandUse` = `CONFIRMED` hoặc `NOT_CONFIRMED`, đánh dấu từng file khớp lô hay không (`checkedAgainstPlot`), ghi chú bắt buộc. Thiếu giấy → `REQUEST_EVIDENCE` như mọi review. Review chỉ còn lý do `LAND_DOCUMENT` → kết luận đóng review (`CONFIRMED` → `ACCEPTED`, `NOT_CONFIRMED` → `RISK_CONFIRMED`); review có lý do khác → chỉ ghi `legalLandUse`, review vẫn mở cho quyết định còn lại.
 - **Căn cứ đối chiếu (tay):** tên trên giấy ↔ seller/hộ thành viên của lô; tỉnh/xã, số thửa ↔ vị trí lô; diện tích ↔ diện tích lô. Câu chữ `CONFIRMED` giữ như đoạn trên (D135).
 - **Gắn hình lô (như D113):** sửa hình → `legalLandUse = UNKNOWN`, nộp lại giấy tờ để đối chiếu lại; review mở khoá sửa/xoá lô như mọi review (D111/D113).
 - **Không ảnh hưởng đường A:** `legalLandUse` không bao giờ đổi `eudrStatus`; `eudrStatus` không chặn đường B.
