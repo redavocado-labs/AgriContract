@@ -96,6 +96,7 @@ class AssignmentLifecycleIntegrationTest {
     @Autowired EventEnvelopeCodec codec;
     @Autowired PlatformTransactionManager transactions;
     @Autowired TransactionRunner transactionRunner;
+    @Autowired com.agricontract.inspection.application.port.ProcessedEvents processedEvents;
     @Autowired RabbitTemplate rabbit;
     @MockBean InspectorEligibilityPort inspectors;
     @MockBean RandomGenerator random;
@@ -115,6 +116,26 @@ class AssignmentLifecycleIntegrationTest {
         when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a,b,c));
         when(inspectors.loadInspectorEmail(any())).thenReturn("inspector@example.com");
     }
+    @Test void applicationReceiptAdapterRequiresCallerTransactionAndRollsBackItsClaim() {
+        UUID id = UUID.randomUUID();
+        String type = "inspection.level1_5_cancelled";
+        assertThatThrownBy(() -> processedEvents.claim(id, type))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> transactionRunner.inReadCommittedTransaction(() -> {
+            assertThat(processedEvents.claim(id, type)).isTrue();
+            throw new IllegalStateException("rollback");
+        })).isInstanceOf(IllegalStateException.class).hasMessage("rollback");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event", Integer.class)).isZero();
+        transactionRunner.inReadCommittedTransaction(() -> {
+            assertThat(processedEvents.claim(id, type)).isTrue();
+            assertThat(processedEvents.claim(id, type)).isFalse();
+        });
+        assertThat(jdbc.queryForObject("SELECT consumer_name FROM processed_event WHERE event_id=?", String.class, id.toString()))
+                .isEqualTo("inspection.level1_5_requested");
+        assertThat(jdbc.queryForObject("SELECT event_type FROM processed_event WHERE event_id=?", String.class, id.toString()))
+                .isEqualTo(type);
+    }
+
     EventEnvelope event() {
         var payload = new LinkedHashMap<String,Object>();
         payload.put("contractId", contract); payload.put("milestoneId", milestone);

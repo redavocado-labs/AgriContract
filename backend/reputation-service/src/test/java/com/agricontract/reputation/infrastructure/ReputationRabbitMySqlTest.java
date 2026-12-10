@@ -1,5 +1,7 @@
 package com.agricontract.reputation.infrastructure;
 
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.domain.model.CompletedContractFact;
 import com.agricontract.reputation.domain.model.DisputeOutcomeFact;
 import com.agricontract.reputation.infrastructure.contract.FrozenSchemas;
@@ -107,11 +109,11 @@ class ReputationRabbitMySqlTest {
     @Autowired com.agricontract.reputation.application.usecase.ManagePairRisk risk;
 
     @Test void governanceOutboxRoutesToDurableDeclaredAheadAuditQueueWithoutConsumer() throws Exception {
-        var pair = new com.agricontract.reputation.application.port.PairRiskStore.PairId(UUID.randomUUID(), UUID.randomUUID());
+        var pair = new com.agricontract.reputation.application.dto.PairId(UUID.randomUUID(), UUID.randomUUID());
         UUID action = UUID.randomUUID(), key = UUID.randomUUID();
         var maker = new com.agricontract.reputation.application.usecase.ManageGovernanceActions.Actor(UUID.randomUUID(), List.of("OPERATOR"));
         var checker = new com.agricontract.reputation.application.usecase.ManageGovernanceActions.Actor(UUID.randomUUID(), List.of("ARBITRATOR"));
-        risk.detect(new com.agricontract.reputation.application.port.PairRiskStore.Detection(UUID.randomUUID(), pair, java.time.Instant.now(), 5));
+        risk.detect(new com.agricontract.reputation.application.dto.Detection(UUID.randomUUID(), pair, java.time.Instant.now(), 5));
         governance.proposeClear(maker, action, pair.buyerId(), pair.sellerId(), "reviewed");
         governance.approve(checker, action, key, "yes");
         governance.approve(checker, action, key, "yes");

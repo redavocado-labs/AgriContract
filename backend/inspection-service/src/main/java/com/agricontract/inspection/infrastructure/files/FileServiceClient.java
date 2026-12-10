@@ -1,5 +1,6 @@
 package com.agricontract.inspection.infrastructure.files;
 
+import com.agricontract.inspection.application.dto.StoredFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;

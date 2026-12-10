@@ -46,7 +46,7 @@ public class ManageLevel15Assignments {
             }
             pick(request.contractId(), request.milestoneId(), request.reportDueBusinessDays(),
                     request.initiatedByActorId(), "contract-service",
-                    WaitingAssignment.Reason.NO_ELIGIBLE, Set.of(), request.correlationId(), request.sourceEventId());
+                    WaitingAssignment.Reason.NO_ELIGIBLE, Set.of(), request.correlationId(), request.eventId().toString());
         });
     }
 
@@ -204,7 +204,7 @@ public class ManageLevel15Assignments {
     private Instant now() { return clock.instant().truncatedTo(ChronoUnit.MICROS); }
 
     public void timeoutOverdue() {
-        for (var assignment : assignments.overdue(clock.instant(), 100)) {
+        for (var assignment : assignments.overdue(clock.instant(), BATCH_SIZE)) {
             try { timeout(assignment.commissionId()); }
             catch (RuntimeException failure) {
                 LOG.warn("inspection_assignment_timeout_failed audience=OPERATOR commissionId={}", assignment.commissionId());

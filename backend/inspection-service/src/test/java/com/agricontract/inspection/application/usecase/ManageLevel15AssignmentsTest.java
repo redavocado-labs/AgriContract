@@ -78,7 +78,7 @@ class ManageLevel15AssignmentsTest {
         assertThat(pending.getValue().waitingSince()).isEqualTo(NOW);
         var started = new WaitingAssignment("contract", "milestone", WaitingAssignment.Reason.NO_ELIGIBLE,
                 1, "contract-service", "actor", NOW, NOW, LocalDate.of(2026, 10, 23));
-        verify(alerts).waitingChanged(eq(started), eq(AssignmentAlerts.Stage.WAITING_STARTED), eq("correlation"), eq("event"));
+        verify(alerts).waitingChanged(eq(started), eq(AssignmentAlerts.Stage.WAITING_STARTED), eq("correlation"), eq("1349fbf6-44b6-450c-b01d-4b5abaf7c326"));
         verify(assignments, never()).insert(any());
         verifyNoInteractions(random);
     }
@@ -150,7 +150,7 @@ class ManageLevel15AssignmentsTest {
     }
 
     private Level15AssignmentRequestedCommand request() {
-        return new Level15AssignmentRequestedCommand("contract", "milestone", 1, "actor", "event", "correlation");
+        return new Level15AssignmentRequestedCommand("contract", "milestone", 1, "actor", java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "correlation", "inspection.level1_5_requested");
     }
 
     private TimedAssignment assignment(Instant deadline) {

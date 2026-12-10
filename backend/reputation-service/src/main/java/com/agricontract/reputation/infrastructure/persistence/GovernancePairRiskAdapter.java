@@ -4,7 +4,7 @@ import com.agricontract.reputation.application.port.GovernanceActionStore.Page;
 import com.agricontract.reputation.application.port.PairRiskState;
 import com.agricontract.reputation.application.port.PairRiskStore;
 import com.agricontract.reputation.application.port.PairRiskStore.ElevatedPair;
-import com.agricontract.reputation.application.port.PairRiskStore.PairId;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.port.TransactionRunner;
 import com.agricontract.reputation.application.usecase.ManageGovernanceActions.Conflict;
 import java.util.HashMap;

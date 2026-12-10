@@ -1,5 +1,6 @@
 package com.agricontract.inspection.infrastructure.persistence;
 
+import com.agricontract.inspection.application.exception.BindingConflict;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;

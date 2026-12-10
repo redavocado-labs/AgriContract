@@ -1,5 +1,6 @@
 package com.agricontract.inspection;
 
+import com.agricontract.inspection.application.dto.StoredFile;
 import java.sql.SQLException;
 import com.agricontract.inspection.application.exception.InspectionAssignmentAccessDeniedException;
 import com.agricontract.inspection.application.exception.InspectorNotEligibleException;
@@ -357,7 +358,7 @@ class ScaffoldBoundaryTest {
         jdbc.update("INSERT INTO level1_5_inspection_assignment (commission_id,contract_id,milestone_id,inspector_id,assigned_at,assigned_by_service,report_due_business_days,report_due_at,free_cancel_until) VALUES (?,?,?,?,?,'test-fixture',1,?,CURRENT_TIMESTAMP(6))",
                 commission, CONTRACT, MILESTONE, INSPECTOR_A, Timestamp.from(now.minusSeconds(60)), Timestamp.from(now.plusSeconds(86400)));
         when(files.storeOnBehalfOf(eq(INSPECTOR_A), eq("upload-key"), eq("application/pdf"), eq(3L), any()))
-                .thenReturn(new com.agricontract.inspection.application.port.ReportFileStore.StoredFile(file, "PROCESSING"));
+                .thenReturn(new com.agricontract.inspection.application.dto.StoredFile(file, "PROCESSING"));
         String path = "/api/v1/inspections/" + CONTRACT + "/milestones/" + MILESTONE + "/report-files";
         try {
             for (int i = 0; i < 2; i++) mvc.perform(post(path).header("X-User-Id", INSPECTOR_A)
@@ -383,7 +384,7 @@ class ScaffoldBoundaryTest {
                 .thenAnswer(call -> {
                     rendezvous.countDown();
                     if (!rendezvous.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("upload rendezvous timeout");
-                    return new com.agricontract.inspection.application.port.ReportFileStore.StoredFile(file, "PROCESSING");
+                    return new com.agricontract.inspection.application.dto.StoredFile(file, "PROCESSING");
                 });
         String path = "/api/v1/inspections/" + CONTRACT + "/milestones/" + MILESTONE + "/report-files";
         try (var pool = Executors.newFixedThreadPool(2)) {

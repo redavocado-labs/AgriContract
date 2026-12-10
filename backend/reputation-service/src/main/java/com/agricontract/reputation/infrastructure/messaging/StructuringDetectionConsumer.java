@@ -6,8 +6,8 @@ import static com.agricontract.reputation.infrastructure.config.RabbitConfigurat
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.InvalidEnvelopeException;
-import com.agricontract.reputation.application.port.PairRiskStore.Detection;
-import com.agricontract.reputation.application.port.PairRiskStore.PairId;
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.usecase.ManagePairRisk;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;

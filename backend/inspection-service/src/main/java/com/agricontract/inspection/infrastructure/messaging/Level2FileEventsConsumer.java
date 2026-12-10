@@ -2,7 +2,7 @@ package com.agricontract.inspection.infrastructure.messaging;
 
 import com.agricontract.eventing.*;
 import com.agricontract.inspection.application.exception.InvalidEventPayloadException;
-import com.agricontract.inspection.application.port.Level2IntakeStore.Email;
+import com.agricontract.inspection.application.dto.Email;
 import com.agricontract.inspection.application.usecase.Level2ReportIntake;
 import com.agricontract.inspection.infrastructure.config.Level2FileRabbitConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;

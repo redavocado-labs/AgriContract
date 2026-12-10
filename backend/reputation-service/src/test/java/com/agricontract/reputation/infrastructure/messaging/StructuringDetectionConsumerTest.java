@@ -1,8 +1,8 @@
 package com.agricontract.reputation.infrastructure.messaging;
 
 import com.agricontract.eventing.EventEnvelopeCodec;
-import com.agricontract.reputation.application.port.PairRiskStore.Detection;
-import com.agricontract.reputation.application.port.PairRiskStore.PairId;
+import com.agricontract.reputation.application.dto.Detection;
+import com.agricontract.reputation.application.dto.PairId;
 import com.agricontract.reputation.application.usecase.ManagePairRisk;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
