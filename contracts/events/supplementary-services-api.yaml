@@ -2951,7 +2951,11 @@ paths:
         Product design §2.2.6. NOT_DEFORESTATION needs at least one imagery evidence item (historical satellite
         imagery or a geotagged field photo); documents alone are refused (400 IMAGERY_EVIDENCE_REQUIRED).
         DEFORESTATION_CONFIRMED stays NOT_PASS whatever the documents say. legalLandUse is not set here: it
-        belongs to the legality track, concludePlotLandDocumentCheck (D152).
+        belongs to the legality track, concludePlotLandDocumentCheck (D152). The review closes:
+        NOT_DEFORESTATION as ACCEPTED, DEFORESTATION_CONFIRMED and STILL_INSUFFICIENT as RISK_CONFIRMED (new
+        evidence opens a new review, as UC10/UC11 do). The conclusion is bound to the layer-2 result it was made
+        on (rule version, change year, affected area): a later layer-2 run with the same change keeps it; a new
+        change year or a larger affected area clears it and opens a new FOREST_RISK review.
       parameters:
         - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
@@ -4388,7 +4392,7 @@ components:
         eudrStatus: { $ref: '#/components/schemas/EudrStatus' }
         satelliteChange: { enum: [NOT_RUN, PENDING, NONE, DETECTED, INSUFFICIENT_DATA], description: "Layer 2. NOT_RUN when layer 1 was LOW_RISK." }
         sellerResponsibility: { enum: [NOT_INVOLVED, INVOLVED, UNKNOWN] }
-        legalLandUse: { enum: [CONFIRMED, NOT_CONFIRMED, UNKNOWN], description: "Legality track (D152), independent of eudrStatus. CONFIRMED = AgriContract checked the seller's documents against the plot; not a state certification. Set by concludePlotLandDocumentCheck; UNKNOWN until then and again after a shape change." }
+        legalLandUse: { enum: [CONFIRMED, NOT_CONFIRMED, UNKNOWN], description: "Legality track (D152), independent of eudrStatus. CONFIRMED = AgriContract checked the seller's documents against the plot; not a state certification. Set by concludePlotLandDocumentCheck; UNKNOWN until then and again after a shape change. No separate waiting value: a document waiting for the check shows as an open LAND_DOCUMENT review on the seller's plot; buyers only see the CONFIRMED badge." }
         lastCheckedAt: { type: ['string', 'null'], format: date-time }
         changeYear: { type: ['integer', 'null'], minimum: 2021 }
         changeAreaHectares: { type: ['number', 'null'], minimum: 0 }
