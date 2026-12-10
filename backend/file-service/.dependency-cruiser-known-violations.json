@@ -1,0 +1,61 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/application/file-events.ts",
+    "to": "../shared/node-eventing/dist/index.js",
+    "unresolvedTo": "@agricontract/eventing",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "application-no-eventing"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/ports/file.repository.ts",
+    "to": "../shared/node-eventing/dist/index.js",
+    "unresolvedTo": "@agricontract/eventing",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "application-no-eventing"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/ports/intake.repository.ts",
+    "to": "../shared/node-eventing/dist/index.js",
+    "unresolvedTo": "@agricontract/eventing",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "application-no-eventing"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/application/scan-file.use-case.ts",
+    "to": "../shared/node-eventing/dist/index.js",
+    "unresolvedTo": "@agricontract/eventing",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "application-no-eventing"
+    }
+  }
+]
