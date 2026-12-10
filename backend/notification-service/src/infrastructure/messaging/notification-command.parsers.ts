@@ -1377,16 +1377,13 @@ export const ORGANIZATION_AUTHORITY_NOTICE_REQUIRED = [
   'recipientKind',
 ] as const;
 
-/** The contract's `minLength` of `recipientContact` (an email or a phone). */
+/** The contract's `minLength` of `recipientContact` (an email, never a phone: D149). */
 export const RECIPIENT_CONTACT_MIN_LENGTH = 5;
 
 /**
  * user-service's authority notice (D132): one person, one contact, no user
- * id. The contract allows a phone number as `recipientContact` (a legal
- * representative may have given only that), but this service has no SMS
- * channel until #879: such a command is refused to the DLQ, where it waits
- * to be replayed once SMS exists, rather than dropped. The contact, the
- * names and the token are never quoted in an error.
+ * id. The contact is always an email (D149): the notice carries links an SMS
+ * cannot. The contact, the names and the token are never quoted in an error.
  */
 export function parseOrganizationAuthorityNoticeRequested(
   body: Buffer,
@@ -1398,14 +1395,14 @@ export function parseOrganizationAuthorityNoticeRequested(
   );
   payload.only(ORGANIZATION_AUTHORITY_NOTICE_FIELDS);
 
-  const contact = payload.text('recipientContact');
+  const contact = payload.email('recipientContact');
   if ([...contact].length < RECIPIENT_CONTACT_MIN_LENGTH) {
     throw payload.error(
       `field "recipientContact" must be at least ${RECIPIENT_CONTACT_MIN_LENGTH} characters`,
     );
   }
 
-  const command: OrganizationAuthorityNoticeRequestedCommand = {
+  return {
     eventId: envelope.eventId,
     organizationId: payload.uuid('organizationId'),
     organizationName: payload.text('organizationName'),
@@ -1425,13 +1422,6 @@ export function parseOrganizationAuthorityNoticeRequested(
     pendingSigningTasks: payload.optionalNullableCount('pendingSigningTasks'),
     revokeLinkToken: payload.optionalNullableText('revokeLinkToken'),
   };
-  // Last, so a payload the contract refuses is reported as such first.
-  if (!EMAIL.test(contact)) {
-    throw payload.error(
-      'field "recipientContact" is not an email address, and this service sends no SMS yet (#879)',
-    );
-  }
-  return command;
 }
 
 export const ORGANIZATION_INVITATION_REQUESTED =
