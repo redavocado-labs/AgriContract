@@ -1,4 +1,3 @@
-import type { EventEnvelope } from '@agricontract/eventing';
 import type { NearThresholdCluster, ScanWindow } from '../domain/amlPattern';
 import type {
   ContractDimension,
@@ -117,7 +116,21 @@ export interface ReportedPatternStore<Tx> {
   recordIfNew(tx: Tx, pattern: ReportedPattern): Promise<boolean>;
 }
 
+/** Runs work in one DB transaction: commit on success, rollback on throw. */
+export interface TransactionRunner<Tx> {
+  inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
+}
+
+/** An event a use case reports; the outbox adapter wraps it in the envelope (#874). */
+export interface OutboxEvent {
+  eventId: string;
+  eventType: string;
+  aggregateId: string;
+  occurredAt: Date;
+  payload: Record<string, unknown>;
+}
+
 /** The transactional outbox: the event is published by the poller after the transaction commits. */
 export interface EventOutbox<Tx> {
-  enqueue(tx: Tx, envelope: EventEnvelope): Promise<void>;
+  enqueue(tx: Tx, event: OutboxEvent): Promise<void>;
 }
