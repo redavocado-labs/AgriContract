@@ -171,7 +171,7 @@ describe('escrow remedy alert emails on real MySQL and MailHog', () => {
       `Quyết định:   ${REMEDY_DECISION_ID}`,
       `Khoản chuyển: ${REMEDY_LEG_ID}`,
       'Bên nhận:     SELLER',
-      'Số tiền:      45.000.000 ₫',
+      'Số tiền:      45.000.000,00 ₫',
       `Lệnh ngân hàng: ${REMEDY_BANK_COMMAND_ID}`,
       '24/11/2026 15:14:59 (giờ Việt Nam)',
       'POST /api/v1/contracts/{contractId}/remedy/retry-legs',

@@ -57,7 +57,7 @@ const OFFER_WITHDRAWN: TerminationTemplate = {
       ? 'WITHDRAW_OFFER requested by SYSTEM has no email template: only a party withdraws an offer'
       : null,
   subject: (command) =>
-    `[AgriContract] Chào giá của hợp đồng ${command.contractId} đã bị rút`,
+    `[AgriContract] Đề nghị của hợp đồng ${command.contractId} đã bị rút`,
   body: (command) => offerWithdrawnBody(command),
 };
 
@@ -160,10 +160,10 @@ export function offerWithdrawnBody(
   }
   const party = PARTY_NAME[command.requestedBy];
   return [
-    `${capitalize(party)} đã rút chào giá của hợp đồng`,
+    `${capitalize(party)} đã rút đề nghị của hợp đồng`,
     `${command.contractId}.`,
     '',
-    'Chào giá đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
+    'Đề nghị đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
     'không thể ký được nữa và sẽ không có hiệu lực.',
     '',
     'Không bên nào bị phạt: chưa có tiền cọc nào được phong tỏa, nên không có',
