@@ -244,6 +244,51 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   when the invitation expires, and says how to accept at `WEB_APP_URL`. An invitation never grants `SIGN`: the
   contract and the parser both refuse it, and the email says signing comes only with an approved authorization.
 
+### Staff account changed (Phase 2, `notification.staff_account_changed_requested`, D141)
+
+| | |
+| --- | --- |
+| Queue | `notification-svc.notification.staff_account_changed_requested` (DLX `notification-svc.user.dlx`) |
+| Exchange, routing key | `agricontract.user`, `notification.staff_account_changed_requested` |
+| Recipients | `payload.recipients`: every ADMIN but the actor, chosen by user-service; any other role dead-letters the command before anyone is mailed |
+| Row per email | `notification_type = STAFF_ACCOUNT_CHANGED`, `template_version = staff-account-changed/v1` |
+
+- One subject per `action` (`CREATED`, `LOCKED`, `UNLOCKED`). The email names the account, its role, the actor
+  (by id), the time in Vietnam time and the reason (`(không nêu)` if none), so a fake staff account cannot be
+  created unseen (user-service design §13). Every recipient is tried even if the email to one fails.
+
+### Inspector licence reminder (Phase 2, `notification.inspector_licence_reminder_requested`, D141)
+
+| | |
+| --- | --- |
+| Queue | `notification-svc.notification.inspector_licence_reminder_requested` (DLX `notification-svc.user.dlx`) |
+| Exchange, routing key | `agricontract.user`, `notification.inspector_licence_reminder_requested` |
+| Recipients | `payload.recipients`: the INSPECTOR and the OPERATORs; any other role dead-letters the command |
+| Row per email | `notification_type = INSPECTOR_LICENCE_REMINDER`, `template_version = inspector-licence-reminder/v1` |
+
+- 7 days (`DAYS_7`) and 2 days (`DAYS_2`, "the last reminder") before the expiry; the INSPECTOR and the OPERATOR
+  each get their own text.
+- **Deduplicated on the licence, not the event**, as the contract's key says (inspectorUserId + expiresAt + stage):
+  `event_id` is a UUID derived from those three, so the same reminder published twice is mailed once, and a
+  licence renewed to a new expiry is reminded again.
+
+### Account recovery notice (Phase 2, `notification.account_recovery_notice_requested`, D141)
+
+| | |
+| --- | --- |
+| Queue | `notification-svc.notification.account_recovery_notice_requested` (DLX `notification-svc.user.dlx`) |
+| Exchange, routing key | `agricontract.user`, `notification.account_recovery_notice_requested` |
+| Recipients | `payload.recipients`: the account's old email and the other members of its organisation, BUYER or SELLER only |
+| Row per email | `notification_type = ACCOUNT_RECOVERY_NOTICE`, `template_version = account-recovery-notice/v1` |
+
+- One subject and text per `stage` (`REQUESTED`, `STOPPED`, `COMPLETED`, `RECOVERED_BY_PHONE`). The recipient
+  whose `userId` is the account reads "your account"; the other members read "a member's account", with its id.
+- `REQUESTED` gives the end of the wait (`waitUntil`, or "2 business days") and the "Không phải tôi" link
+  `{WEB_APP_URL}/account-recovery/objection?requestId=…&token=…`; without a token or request id it says to tell the
+  operators instead. The page path is not defined in the frontend yet (raised on #879).
+- `RECOVERED_BY_PHONE` warns that the phone may have been taken over (SIM re-issue) and tells the old email it no
+  longer signs in.
+
 ### Level 1.5 inspection waiting for an inspector (Phase 2, `notification.level1_5_assignment_waiting_requested`, D49)
 
 | | |
@@ -414,6 +459,29 @@ user request a new code, which supersedes the old one.
 
 Bruno `notification-service/20`–`25` and `npm run test:int` (`otp-email.int-spec.ts`) check it against MailHog.
 
+### OTP SMS endpoint (Phase 2, D141, #879)
+
+`POST /internal/v1/notifications/otp-sms` (`golden-flow-api.yaml` `sendOtpSms`, design §2.3): user-service sends the
+phone codes. Same rules and answers as the OTP email endpoint (service auth, idempotent by `requestId`, `200` only
+once the provider accepted, the code never stored or logged), with its own error codes:
+`502 OTP_SMS_PROVIDER_FAILED` and `503 OTP_SMS_IN_PROGRESS`.
+
+| `purpose` | The code confirms | `notification_type` | `template_version` |
+| --- | --- | --- | --- |
+| `VERIFY_PHONE` | the phone given when the profile is completed | `VERIFY_PHONE_OTP` | `otp-sms-verify-phone/v1` |
+| `RECOVER_ACCOUNT` | an account recovery by the verified phone, when the email is lost | `RECOVER_ACCOUNT_OTP` | `otp-sms-recover-account/v1` |
+
+The row has `channel = SMS` and the number (`84…`, no `+`) in `recipient_email`, which is part of the dedup key.
+
+The SMS port has two adapters, chosen by `SMS_ADAPTER`:
+
+- `mailhog` (default: dev, CI, rehearsals): the text is mailed to `<number>@sms.local` with the subject `SMS`, so
+  MailHog shows mails and SMS side by side.
+- `mocean` (demo day): only the numbers in `SMS_REAL_NUMBERS` go to MoceanAPI (`POST /rest/2/sms`, bearer
+  `MOCEAN_API_TOKEN`, form-urlencoded); every other number still goes to MailHog, so the seed's made-up numbers do
+  not burn the trial credit. Accepted = `status 0` with a `msgid`, kept as `provider_message_id`; the call gives
+  up after 4 s. A trial account replaces the text with Mocean's own template and keeps only the code.
+
 The table `notification_logs` comes from `db/migration/V1__create_notification_logs.sql`, a byte-for-byte copy of
 the Java service's Flyway V1 (same checksum), then
 `db/migration/V2__notification_logs_recipient_type_dedup.sql` (#115), which is additive: it adds the delivery
@@ -455,6 +523,9 @@ startup with a list of every invalid variable. `.env` files are not read.
 | `SERVER_PORT` | `8085` |
 | `SERVICE_INTERNAL_SECRET` | `changeme-internal` (same default as contract-service; compose requires it in `.env`) |
 | `WEB_APP_URL` | `http://localhost:5173`: the web app the organisation emails link to (trailing slash dropped; must be http or https). Compose: same |
+| `SMS_ADAPTER` | `mailhog`; `mocean` sends `SMS_REAL_NUMBERS` through MoceanAPI (OTP SMS endpoint above) |
+| `SMS_REAL_NUMBERS` | empty: comma-separated numbers like `84912345678`; others still go to MailHog |
+| `MOCEAN_API_TOKEN` / `MOCEAN_FROM` / `MOCEAN_API_URL` | none (required when `SMS_ADAPTER=mocean`; a secret, never logged) / `AgriContract` / `https://rest.moceanapi.com/rest/2/sms` |
 | `OPERATOR_EMAIL` | none: unset or blank is allowed, and the Operator alerts are then dead-lettered; a value that is not an address stops the startup. Compose: `operator@agricontract.local` |
 
 ## Run with compose

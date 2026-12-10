@@ -751,6 +751,10 @@ services:
       FILE_SERVICE_URL: http://file-service:8089
       # The web app the organisation emails link to (revoke link, invitation; #841).
       WEB_APP_URL: ${WEB_APP_URL:-http://localhost:5173}
+      # SMS port of the OTP SMS (D141): MailHog unless SMS_ADAPTER=mocean in .env.
+      SMS_ADAPTER: ${SMS_ADAPTER:-mailhog}
+      SMS_REAL_NUMBERS: ${SMS_REAL_NUMBERS:-}
+      MOCEAN_API_TOKEN: ${MOCEAN_API_TOKEN:-}
     # Local only, for Bruno and manual tests of the OTP endpoint; the gateway never routes /internal/**.
     ports:
       - "8085:8085"

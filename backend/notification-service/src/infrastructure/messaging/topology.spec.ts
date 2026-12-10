@@ -54,6 +54,10 @@ const EXPECTED_QUEUES = [
   // user-service's organisation notices and invitations (D132), same row.
   'notification-svc.notification.organization_authority_notice_requested',
   'notification-svc.notification.organization_invitation_requested',
+  // user-service's staff, licence and recovery notices (D141), same row.
+  'notification-svc.notification.staff_account_changed_requested',
+  'notification-svc.notification.inspector_licence_reminder_requested',
+  'notification-svc.notification.account_recovery_notice_requested',
   'notification-svc.notification.level1_5_assignment_waiting_requested',
   'notification-svc.notification.level1_5_inspector_assignment_requested',
   'notification-svc.notification.level2_commission_requested',
@@ -79,7 +83,10 @@ const dlxOf = (queue: string): string => {
   }
   if (
     key.startsWith('notification.user_') ||
-    key.startsWith('notification.organization_')
+    key.startsWith('notification.organization_') ||
+    key === 'notification.staff_account_changed_requested' ||
+    key === 'notification.inspector_licence_reminder_requested' ||
+    key === 'notification.account_recovery_notice_requested'
   ) {
     return 'notification-svc.user.dlx';
   }
@@ -109,7 +116,7 @@ const dlxOf = (queue: string): string => {
 };
 
 describe('topology (must match the Java RabbitMQConfig)', () => {
-  it('names the 29 queues and 29 DLQs', () => {
+  it('names the 32 queues and 32 DLQs', () => {
     expect(queueNames()).toEqual(EXPECTED_QUEUES);
     expect(dlqNames()).toEqual(EXPECTED_QUEUES.map((q) => `${q}.dlq`));
   });
@@ -144,11 +151,11 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     ]);
   });
 
-  it('declares 58 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
+  it('declares 64 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
     const { channel, queues } = recordingChannel();
     await declareTopology(channel);
 
-    expect(queues).toHaveLength(58);
+    expect(queues).toHaveLength(64);
 
     for (const q of EXPECTED_QUEUES) {
       // toEqual on the whole options object also fails on any extra option
@@ -178,7 +185,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     const { channel, bindings } = recordingChannel();
     await declareTopology(channel);
 
-    expect(bindings).toHaveLength(58);
+    expect(bindings).toHaveLength(64);
     // contract-service's mutual termination proposal (D105), on its exchange.
     expect(bindings).toContainEqual([
       'notification-svc.notification.mutual_termination_proposed_requested',
@@ -372,6 +379,25 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
       'notification-svc.user.dlx',
       'notification.user_lock_changed_requested',
     ]);
+    // The other user-service commands (D132, D141), on the same row.
+    for (const key of [
+      'notification.organization_authority_notice_requested',
+      'notification.organization_invitation_requested',
+      'notification.staff_account_changed_requested',
+      'notification.inspector_licence_reminder_requested',
+      'notification.account_recovery_notice_requested',
+    ]) {
+      expect(bindings).toContainEqual([
+        `notification-svc.${key}`,
+        'agricontract.user',
+        key,
+      ]);
+      expect(bindings).toContainEqual([
+        `notification-svc.${key}.dlq`,
+        'notification-svc.user.dlx',
+        key,
+      ]);
+    }
     // Exactly the queue, DLX and binding contract-service declares ahead of us
     // (ConsumerQueuesDeclaredAhead), so its declaration and ours are the same.
     expect(bindings).toContainEqual([
