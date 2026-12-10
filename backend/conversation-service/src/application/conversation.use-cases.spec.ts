@@ -1,4 +1,5 @@
 import {
+  FakeListingOwners,
   FakeMemberships,
   FakePush,
   FakeRfqSummaries,
@@ -41,6 +42,7 @@ describe('ConversationUseCases', () => {
   let members: FakeMemberships;
   let push: FakePush;
   let summaries: FakeRfqSummaries;
+  let listings: FakeListingOwners;
   let useCases: ConversationUseCases;
 
   const buyer = actor(BUYER_USER, 'BUYER');
@@ -52,10 +54,12 @@ describe('ConversationUseCases', () => {
     members = new FakeMemberships();
     push = new FakePush();
     summaries = new FakeRfqSummaries();
+    listings = new FakeListingOwners();
     useCases = new ConversationUseCases(
       store,
       members,
       summaries,
+      listings,
       push,
       new FixedClock(),
       new SequentialIds(),
@@ -210,11 +214,17 @@ describe('ConversationUseCases', () => {
       store.add(conversation());
       const card = { type: 'LISTING_CARD' as const, listingId: LISTING_ID };
 
+      listings.unavailable = true;
       await expect(
         useCases.send(seller, CONVERSATION_ID, IDEMPOTENCY_KEY, card),
       ).rejects.toMatchObject({ status: 503, code: 'DEPENDENCY_UNAVAILABLE' });
 
-      store.state.listings.set(LISTING_ID, OTHER_ORG);
+      listings.unavailable = false;
+      await expect(
+        useCases.send(seller, CONVERSATION_ID, IDEMPOTENCY_KEY, card),
+      ).rejects.toMatchObject({ status: 403, code: 'LISTING_NOT_OWNED' });
+
+      listings.sellers.set(LISTING_ID, OTHER_ORG);
       await expect(
         useCases.send(seller, CONVERSATION_ID, IDEMPOTENCY_KEY, card),
       ).rejects.toMatchObject({ status: 403, code: 'LISTING_NOT_OWNED' });
@@ -223,7 +233,7 @@ describe('ConversationUseCases', () => {
         useCases.send(buyer, CONVERSATION_ID, IDEMPOTENCY_KEY, card),
       ).rejects.toMatchObject({ status: 403, code: 'LISTING_NOT_OWNED' });
 
-      store.state.listings.set(LISTING_ID, SELLER_ORG);
+      listings.sellers.set(LISTING_ID, SELLER_ORG);
       const sent = await useCases.send(
         seller,
         CONVERSATION_ID,
@@ -289,16 +299,11 @@ describe('ConversationUseCases', () => {
 
   describe('openRfqConversation', () => {
     const rfq = (status: 'OPEN' | 'CLOSED' = 'OPEN') =>
-      store.state.rfqs.set(RFQ_ID, {
-        rfqId: RFQ_ID,
-        buyerOrganizationId: BUYER_ORG,
-        status,
-        latestVersion: 2,
-      });
+      summaries.owners.set(RFQ_ID, { buyerOrganizationId: BUYER_ORG, status });
 
     it('opens one conversation per (rfqId, seller), visible to the seller at once, and returns it again', async () => {
       rfq();
-      store.state.listings.set(LISTING_ID, SELLER_ORG);
+      listings.sellers.set(LISTING_ID, SELLER_ORG);
 
       const first = await useCases.openRfqConversation(
         buyer,
@@ -313,13 +318,14 @@ describe('ConversationUseCases', () => {
 
       expect(first.created).toBe(true);
       expect(first.conversation).toMatchObject({
-        origin: 'RFQ',
+        kind: 'RFQ',
         rfqId: RFQ_ID,
         buyerOrganizationId: BUYER_ORG,
         sellerOrganizationId: SELLER_ORG,
         sellerVisible: true,
         status: 'OPEN',
-        contractIds: [],
+        contractId: null,
+        lastMessagePreview: null,
         unread: 0,
         bindingNotice: 'Chỉ điều khoản trong hợp đồng có hiệu lực',
       });
@@ -332,7 +338,7 @@ describe('ConversationUseCases', () => {
 
     it('returns the introduced conversation as it is', async () => {
       rfq();
-      store.state.listings.set(LISTING_ID, SELLER_ORG);
+      listings.sellers.set(LISTING_ID, SELLER_ORG);
       store.add(conversation({ sellerVisible: false }));
 
       const opened = await useCases.openRfqConversation(
@@ -346,16 +352,21 @@ describe('ConversationUseCases', () => {
       expect(opened.conversation.sellerVisible).toBe(false);
     });
 
-    it('refuses another organization RFQ (403), a closed RFQ (409), and an unknown RFQ or listing (503)', async () => {
-      store.state.listings.set(LISTING_ID, SELLER_ORG);
-      await expect(
-        useCases.openRfqConversation(buyer, RFQ_ID, LISTING_ID),
-      ).rejects.toMatchObject({ status: 503 });
+    it('asks the owners synchronously (D150): another organization RFQ or an unknown RFQ (403), a closed RFQ (409), an unknown listing (400), no answer (503)', async () => {
+      const open = () =>
+        useCases.openRfqConversation(buyer, RFQ_ID, LISTING_ID);
+      listings.sellers.set(LISTING_ID, SELLER_ORG);
+
+      await expect(open()).rejects.toMatchObject({
+        status: 403,
+        code: 'NOT_RFQ_OWNER',
+      });
 
       rfq('CLOSED');
-      await expect(
-        useCases.openRfqConversation(buyer, RFQ_ID, LISTING_ID),
-      ).rejects.toMatchObject({ status: 409, code: 'RFQ_NOT_OPEN' });
+      await expect(open()).rejects.toMatchObject({
+        status: 409,
+        code: 'RFQ_NOT_OPEN',
+      });
 
       await expect(
         useCases.openRfqConversation(
@@ -369,12 +380,37 @@ describe('ConversationUseCases', () => {
         useCases.openRfqConversation(seller, RFQ_ID, LISTING_ID),
       ).rejects.toMatchObject({ status: 403, code: 'ROLE_FORBIDDEN' });
 
-      store.state.listings.clear();
       rfq();
+      listings.sellers.set(LISTING_ID, BUYER_ORG);
+      await expect(open()).rejects.toMatchObject({
+        status: 409,
+        code: 'OWN_LISTING',
+      });
+
+      listings.sellers.clear();
+      await expect(open()).rejects.toMatchObject({ status: 400 });
+
+      listings.unavailable = true;
+      await expect(open()).rejects.toMatchObject({ status: 503 });
+      listings.unavailable = false;
+      summaries.unavailable = true;
+      await expect(open()).rejects.toMatchObject({ status: 503 });
+      expect(store.state.conversations.size).toBe(0);
+    });
+
+    it('refuses an RFQ whose rfq.closed was already seen, even if rfq-service still says OPEN', async () => {
+      rfq();
+      listings.sellers.set(LISTING_ID, SELLER_ORG);
+      store.state.rfqs.set(RFQ_ID, {
+        rfqId: RFQ_ID,
+        buyerOrganizationId: BUYER_ORG,
+        status: 'CLOSED',
+        latestVersion: 1,
+      });
+
       await expect(
         useCases.openRfqConversation(buyer, RFQ_ID, LISTING_ID),
-      ).rejects.toMatchObject({ status: 503 });
-      expect(store.state.conversations.size).toBe(0);
+      ).rejects.toMatchObject({ status: 409, code: 'RFQ_NOT_OPEN' });
     });
   });
 
@@ -436,6 +472,26 @@ describe('ConversationUseCases', () => {
       await expect(
         useCases.markRead(buyer, CONVERSATION_ID, 4),
       ).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('previews the last message: the first 120 characters of a text, the label of anything else', async () => {
+      store.add(conversation());
+      const long = 'Cà phê '.repeat(30);
+      await useCases.send(buyer, CONVERSATION_ID, IDEMPOTENCY_KEY, text(long));
+
+      const [listed] = (
+        await useCases.list(buyer, { rfqId: null, contractId: null }, 0, 20)
+      ).content;
+      expect(listed.lastMessagePreview).toBe([...long].slice(0, 120).join(''));
+
+      listings.sellers.set(LISTING_ID, SELLER_ORG);
+      await useCases.send(seller, CONVERSATION_ID, KEY_2, {
+        type: 'LISTING_CARD',
+        listingId: LISTING_ID,
+      });
+      expect(
+        (await useCases.get(buyer, CONVERSATION_ID)).lastMessagePreview,
+      ).toBe('Thẻ nguồn hàng đính kèm');
     });
 
     it('get shows the latest RFQ summary and whether the RFQ changed since the last read', async () => {

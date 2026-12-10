@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import {
   FakeDisputes,
+  FakeListingOwners,
   FakeMemberships,
   FakePush,
   FakeRfqSummaries,
@@ -45,6 +46,8 @@ describe('conversation HTTP routes', () => {
   let app: INestApplication<App>;
   let store: InMemoryConversationStore;
   let disputes: FakeDisputes;
+  let summaries: FakeRfqSummaries;
+  let listings: FakeListingOwners;
 
   const as = (userId: string, roles: string) => ({
     'X-Gateway-Secret': SECRET,
@@ -61,6 +64,8 @@ describe('conversation HTTP routes', () => {
     members.add(membership(BUYER_USER, BUYER_ORG));
     members.add(membership(SELLER_USER, SELLER_ORG));
     const clock = new FixedClock();
+    summaries = new FakeRfqSummaries();
+    listings = new FakeListingOwners();
     const moduleRef = await Test.createTestingModule({
       controllers: [ConversationsController, AdminConversationsController],
       providers: [
@@ -76,7 +81,8 @@ describe('conversation HTTP routes', () => {
           useValue: new ConversationUseCases(
             store,
             members,
-            new FakeRfqSummaries(),
+            summaries,
+            listings,
             new FakePush(),
             clock,
             new SequentialIds(),
@@ -186,13 +192,11 @@ describe('conversation HTTP routes', () => {
   });
 
   it('opens an RFQ conversation: 201, then 200 with the same one', async () => {
-    store.state.rfqs.set(RFQ_ID, {
-      rfqId: RFQ_ID,
+    summaries.owners.set(RFQ_ID, {
       buyerOrganizationId: BUYER_ORG,
       status: 'OPEN',
-      latestVersion: 1,
     });
-    store.state.listings.set(LISTING_ID, SELLER_ORG);
+    listings.sellers.set(LISTING_ID, SELLER_ORG);
     const open = () =>
       request(app.getHttpServer())
         .post('/api/v1/conversations')
@@ -281,7 +285,7 @@ describe('conversation HTTP routes', () => {
     const operator = as(OPERATOR_USER, 'OPERATOR');
 
     beforeEach(() => {
-      store.add(conversation());
+      store.add(conversation({ kind: 'CONTRACT' }));
       store.state.contracts.set(CONTRACT_ID, {
         contractId: CONTRACT_ID,
         conversationId: CONVERSATION_ID,

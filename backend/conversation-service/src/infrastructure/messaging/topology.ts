@@ -1,4 +1,5 @@
 import type { Channel } from 'amqplib';
+import { CONVERSATION_EXCHANGE } from './chain-head-envelope';
 
 /*
  * RabbitMQ topology of conversation-service (design §5): one durable queue
@@ -79,4 +80,9 @@ export async function declareTopology(channel: TopologyChannel): Promise<void> {
       await channel.bindQueue(dlqName(routingKey), DLX, routingKey);
     }
   }
+  // Our own outbox exchange (conversation.chain_head_recorded → audit-service, D151).
+  await channel.assertExchange(CONVERSATION_EXCHANGE, 'topic', {
+    durable: true,
+    autoDelete: false,
+  });
 }

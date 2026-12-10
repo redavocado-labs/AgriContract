@@ -6,7 +6,6 @@ import { appendMessage } from './append-message';
 import {
   AccessDeniedError,
   ConversationNotFoundError,
-  DependencyUnavailableError,
   StateConflictError,
   ValidationError,
 } from './errors';
@@ -16,6 +15,7 @@ import type {
   ConversationStore,
   ConversationTx,
   IdGenerator,
+  ListingOwnerPort,
   MembershipPort,
   MessagePush,
   MessageRange,
@@ -116,6 +116,7 @@ export class ConversationUseCases {
     private readonly store: ConversationStore,
     private readonly memberships: MembershipPort,
     private readonly rfqSummaries: RfqSummaryPort,
+    private readonly listings: ListingOwnerPort,
     private readonly push: PushPort,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
@@ -164,7 +165,7 @@ export class ConversationUseCases {
         actor.userId,
       ),
     );
-    if (view.rfqId !== null) {
+    if (view.kind === 'RFQ' && view.rfqId !== null) {
       view.rfqSummary = await this.rfqSummaries.latest(view.rfqId);
     }
     return view;
@@ -229,9 +230,11 @@ export class ConversationUseCases {
   }
 
   /**
-   * openRfqConversation: the buyer opens, or gets back, the one conversation
-   * of its RFQ with the organization selling the listing. A conversation the
-   * buyer opens is visible to the seller at once (§2.2).
+   * openRfqConversation: the buyer opens, or gets back, the one RFQ
+   * conversation of its RFQ with the organization selling the listing. A
+   * conversation the buyer opens is visible to the seller at once (§2.2).
+   * The RFQ's and the listing's owners are asked of rfq-service and
+   * product-service (D150), fail-closed.
    */
   async openRfqConversation(
     actor: Actor,
@@ -249,34 +252,25 @@ export class ConversationUseCases {
       );
     }
 
-    return this.store.inTransaction(async (tx) => {
-      const rfq = await tx.findRfq(rfqId);
-      if (rfq === null) {
-        throw new DependencyUnavailableError(
-          'RFQ owner',
-          `RFQ ${rfqId} not known to conversation-service yet`,
-        );
-      }
-      if (rfq.buyerOrganizationId !== member.organizationId) {
-        throw new AccessDeniedError(
-          'NOT_RFQ_OWNER',
-          `RFQ ${rfqId} belongs to another organization`,
-        );
-      }
-      const sellerOrganizationId = await tx.findListingSeller(listingId);
-      if (sellerOrganizationId === null) {
-        throw new DependencyUnavailableError(
-          'Listing seller',
-          `listing ${listingId} not known to conversation-service yet`,
-        );
-      }
-      if (sellerOrganizationId === member.organizationId) {
-        throw new StateConflictError(
-          'OWN_LISTING',
-          'A conversation needs two organizations',
-        );
-      }
+    const rfq = await this.rfqSummaries.owner(rfqId);
+    if (rfq === null || rfq.buyerOrganizationId !== member.organizationId) {
+      throw new AccessDeniedError(
+        'NOT_RFQ_OWNER',
+        `RFQ ${rfqId} does not belong to the caller's organization`,
+      );
+    }
+    const sellerOrganizationId = await this.listings.sellerOf(listingId);
+    if (sellerOrganizationId === null) {
+      throw new ValidationError([`listing ${listingId} does not exist`]);
+    }
+    if (sellerOrganizationId === member.organizationId) {
+      throw new StateConflictError(
+        'OWN_LISTING',
+        'A conversation needs two organizations',
+      );
+    }
 
+    return this.store.inTransaction(async (tx) => {
       const existing = await tx.findByRfqAndSeller(rfqId, sellerOrganizationId);
       if (existing !== null) {
         return {
@@ -284,7 +278,11 @@ export class ConversationUseCases {
           conversation: await this.view(tx, existing, actor.userId),
         };
       }
-      if (rfq.status !== 'OPEN') {
+      // rfq-service says, or a rfq.closed this service has already seen.
+      if (
+        rfq.status !== 'OPEN' ||
+        (await tx.findRfq(rfqId))?.status === 'CLOSED'
+      ) {
         throw new StateConflictError('RFQ_NOT_OPEN', `RFQ ${rfqId} is closed`);
       }
       const now = this.clock.now();
@@ -293,7 +291,7 @@ export class ConversationUseCases {
         buyerOrganizationId: member.organizationId,
         sellerOrganizationId,
         rfqId,
-        origin: 'RFQ',
+        kind: 'RFQ',
         sellerVisible: true,
         status: 'OPEN',
         lastSequence: 0,
@@ -338,6 +336,11 @@ export class ConversationUseCases {
       trade: true,
     });
     const hash = requestHash(request);
+    // Asked before the transaction, so no row stays locked during the call (D150).
+    const ownsListing =
+      request.type === 'LISTING_CARD' &&
+      (await this.listings.sellerOf(request.listingId)) ===
+        member.organizationId;
 
     const result = await this.store.inTransaction(async (tx) => {
       const conversation = await this.visible(
@@ -376,14 +379,7 @@ export class ConversationUseCases {
             'Only the seller organization attaches its own listing',
           );
         }
-        const seller = await tx.findListingSeller(request.listingId);
-        if (seller === null) {
-          throw new DependencyUnavailableError(
-            'Listing seller',
-            `listing ${request.listingId} not known to conversation-service yet`,
-          );
-        }
-        if (seller !== member.organizationId) {
+        if (!ownsListing) {
           throw new AccessDeniedError(
             'LISTING_NOT_OWNED',
             'Only the seller organization attaches its own listing',
@@ -446,18 +442,42 @@ export class ConversationUseCases {
     return conversation;
   }
 
-  private async view(
+  private view(
     tx: ConversationTx,
     conversation: Conversation,
     userId: string,
   ): Promise<ConversationView> {
-    const contracts = await tx.contractsOf(conversation.conversationId);
-    return conversationView(conversation, {
-      contractIds: contracts.map((c) => c.contractId),
-      unread: await tx.unreadIn(conversation.conversationId, userId),
-      rfqUpdatedSinceLastRead:
-        conversation.rfqId !== null &&
-        (await tx.rfqUpdatedSinceRead(conversation.conversationId, userId)),
-    });
+    return viewOf(tx, conversation, userId);
   }
+}
+
+/**
+ * ConversationResponse of a conversation, with its contract. For a member
+ * (userId) also the last message preview, unread count and RFQ banner; staff
+ * (null) get metadata only, never message text (listConversationsForStaff).
+ */
+export async function viewOf(
+  tx: ConversationTx,
+  conversation: Conversation,
+  userId: string | null,
+): Promise<ConversationView> {
+  const id = conversation.conversationId;
+  const [contract] = await tx.contractsOf(id);
+  const [lastMessage] =
+    userId === null || conversation.lastSequence === 0
+      ? []
+      : await tx.messages(id, {
+          afterSequence: conversation.lastSequence - 1,
+          beforeSequence: null,
+          limit: 1,
+        });
+  return conversationView(conversation, {
+    contractId: contract?.contractId ?? null,
+    lastMessage: lastMessage ?? null,
+    unread: userId === null ? 0 : await tx.unreadIn(id, userId),
+    rfqUpdatedSinceLastRead:
+      userId !== null &&
+      conversation.kind === 'RFQ' &&
+      (await tx.rfqUpdatedSinceRead(id, userId)),
+  });
 }

@@ -819,6 +819,8 @@ services:
       # Not in depends_on: either one down answers 503 on the routes that need it, never stops the chat history.
       USER_SERVICE_URL: http://user-service:8081
       CONTRACT_SERVICE_URL: http://contract-service:8083
+      # getListingOwnerInternal (D150): the seller of a listing, asked when a conversation needs it.
+      PRODUCT_SERVICE_URL: http://product-service:8082
       # getRfqSummaryInternal: rfq-service is not in compose yet, so rfqSummary stays null until it is.
       # RFQ_SERVICE_URL: http://rfq-service:8095
     # Local only, for manual tests; the gateway routes /api/v1/conversations/** here (#838).

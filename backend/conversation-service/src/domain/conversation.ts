@@ -3,8 +3,12 @@
  * Pure: no I/O.
  */
 
-export const ORIGINS = ['RFQ', 'DIRECT_OFFER'] as const;
-export type Origin = (typeof ORIGINS)[number];
+/**
+ * D151: an RFQ conversation is the chat before an offer, one per (rfqId,
+ * seller); a CONTRACT conversation is the chat of exactly one contract.
+ */
+export const KINDS = ['RFQ', 'CONTRACT'] as const;
+export type Kind = (typeof KINDS)[number];
 
 export type ConversationStatus = 'OPEN' | 'READ_ONLY';
 
@@ -15,9 +19,10 @@ export interface Conversation {
   conversationId: string;
   buyerOrganizationId: string;
   sellerOrganizationId: string;
+  /** RFQ conversation: its RFQ. CONTRACT conversation: the RFQ the contract came from, if any. */
   rfqId: string | null;
-  origin: Origin;
-  /** false while an automatic introduction waits for the buyer's first reply (§2.2). */
+  kind: Kind;
+  /** false while an automatic introduction waits for the buyer's first reply (§2.2); a CONTRACT conversation is always visible. */
   sellerVisible: boolean;
   status: ConversationStatus;
   lastSequence: number;
@@ -76,20 +81,20 @@ export function nextContractStatus(
 export type RfqState = 'OPEN' | 'CLOSED';
 
 /**
- * Design §2.1: READ_ONLY once every linked contract is final AND the
- * conversation has no RFQ or its RFQ is CLOSED. With no contract at all the
- * conversation stays OPEN: closing an RFQ keeps its conversations open and
- * offers can still be sent from them (closeRfq). An RFQ this service has
- * heard nothing about counts as OPEN.
+ * Design §2.1 (D151): an RFQ conversation is READ_ONLY once its RFQ is CLOSED
+ * (an RFQ this service has heard nothing about counts as OPEN); a CONTRACT
+ * conversation once its contract is final.
  */
 export function conversationStatus(
-  contracts: readonly ContractStatus[],
+  kind: Kind,
   rfqState: RfqState | null,
-  hasRfq: boolean,
+  contract: ContractStatus | null,
 ): ConversationStatus {
-  if (contracts.length === 0 || !contracts.every(isTerminal)) return 'OPEN';
-  if (hasRfq && rfqState !== 'CLOSED') return 'OPEN';
-  return 'READ_ONLY';
+  const over =
+    kind === 'RFQ'
+      ? rfqState === 'CLOSED'
+      : contract !== null && isTerminal(contract);
+  return over ? 'READ_ONLY' : 'OPEN';
 }
 
 export type Side = 'BUYER' | 'SELLER';

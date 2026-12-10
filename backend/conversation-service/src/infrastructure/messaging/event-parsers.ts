@@ -102,9 +102,7 @@ export function parseContractCreated(envelope: EventEnvelope): ContractCreated {
   const p = PayloadReader.of(envelope);
   return {
     contractId: p.uuid('contractId'),
-    listingId: p.uuid('listingId'),
     rfqId: p.nullableUuid('rfqId'),
-    conversationId: p.nullableUuid('conversationId'),
     buyerOrganizationId: p.nullableUuid('buyerOrganizationId'),
     sellerOrganizationId: p.nullableUuid('sellerOrganizationId'),
   };
@@ -118,11 +116,11 @@ const LIFECYCLE: Record<
   'contract.activated': { status: 'ACTIVE', systemEvent: 'CONTRACT_ACTIVATED' },
   'contract.withdrawn': { status: 'WITHDRAWN', systemEvent: 'OFFER_WITHDRAWN' },
   'contract.settled': { status: 'SETTLED', systemEvent: 'CONTRACT_SETTLED' },
-  // The chat has no ACTIVATION_FAILED message: contract.terminated
-  // (ACTIVATION_FAILURE) says it; this one only moves the state.
+  // The contract is over: contract-service publishes only this event when
+  // activation fails, never contract.terminated (ACTIVATION_FAILURE).
   'contract.activation_failed': {
     status: 'ACTIVATION_FAILED',
-    systemEvent: null,
+    systemEvent: 'CONTRACT_TERMINATED',
   },
 };
 

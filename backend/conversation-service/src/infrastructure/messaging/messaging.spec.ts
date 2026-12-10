@@ -110,9 +110,7 @@ describe('event parsers', () => {
 
     expect(parseContractCreated(envelope('contract.created', base))).toEqual({
       contractId: CONTRACT_ID,
-      listingId: LISTING_ID,
       rfqId: null,
-      conversationId: null,
       buyerOrganizationId: null,
       sellerOrganizationId: null,
     });
@@ -126,6 +124,18 @@ describe('event parsers', () => {
         }),
       ),
     ).toMatchObject({ rfqId: RFQ_ID, buyerOrganizationId: BUYER_ORG });
+  });
+
+  it('contract.activation_failed ends the contract in the chat: CONTRACT_TERMINATED', () => {
+    expect(
+      parseContractLifecycle(
+        envelope('contract.activation_failed', { contractId: CONTRACT_ID }),
+      ),
+    ).toEqual({
+      contractId: CONTRACT_ID,
+      status: 'ACTIVATION_FAILED',
+      systemEvent: 'CONTRACT_TERMINATED',
+    });
   });
 
   it('maps contract.terminated by terminationType, and tolerates planned fields', () => {

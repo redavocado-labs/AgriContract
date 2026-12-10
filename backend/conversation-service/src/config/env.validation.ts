@@ -26,6 +26,7 @@ export interface AppConfig {
   /** contract-service: getContractDisputeStatus. */
   contractServiceUrl: string;
   /** rfq-service: getRfqSummaryInternal; null leaves rfqSummary null. */
+  productServiceUrl: string;
   rfqServiceUrl: string | null;
   /** How long a membership read may come from the cache (reads only). */
   membershipCacheMs: number;
@@ -100,6 +101,8 @@ export function validate(env: Record<string, unknown>): AppConfig {
     userServiceUrl: url('USER_SERVICE_URL', 'http://localhost:8081') ?? '',
     contractServiceUrl:
       url('CONTRACT_SERVICE_URL', 'http://localhost:8083') ?? '',
+    productServiceUrl:
+      url('PRODUCT_SERVICE_URL', 'http://localhost:8082') ?? '',
     rfqServiceUrl: url('RFQ_SERVICE_URL', null),
     membershipCacheMs: integer('MEMBERSHIP_CACHE_SECONDS', 30, 0, 300) * 1_000,
   };

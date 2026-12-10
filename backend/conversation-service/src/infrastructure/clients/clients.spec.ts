@@ -2,9 +2,15 @@ import {
   BUYER_ORG,
   BUYER_USER,
   CONTRACT_ID,
+  LISTING_ID,
   RFQ_ID,
+  SELLER_ORG,
 } from '../../../test/support/fixtures';
-import { DisputeStatusClient, RfqSummaryClient } from './dispute-status.client';
+import {
+  DisputeStatusClient,
+  ListingOwnerClient,
+  RfqSummaryClient,
+} from './dispute-status.client';
 import { MembershipClient } from './membership.client';
 
 const json = (status: number, body: unknown) =>
@@ -160,5 +166,72 @@ describe('RfqSummaryClient', () => {
       new RfqSummaryClient(http(() => json(503, {}))).latest(RFQ_ID),
     ).resolves.toBeNull();
     await expect(new RfqSummaryClient(null).latest(RFQ_ID)).resolves.toBeNull();
+  });
+});
+
+describe('owner lookups (D150): fail-closed', () => {
+  const http = (impl: () => Promise<Response>) => ({
+    baseUrl: 'http://dependency',
+    secret: 's',
+    fetch: jest.fn(impl),
+  });
+
+  it('RfqSummaryClient.owner reads buyerOrganizationId and status; 404 is null', async () => {
+    const owner = (impl: () => Promise<Response>) =>
+      new RfqSummaryClient(http(impl)).owner(RFQ_ID);
+
+    await expect(
+      owner(() =>
+        json(200, {
+          rfqId: RFQ_ID,
+          buyerOrganizationId: BUYER_ORG,
+          status: 'OPEN',
+        }),
+      ),
+    ).resolves.toEqual({ buyerOrganizationId: BUYER_ORG, status: 'OPEN' });
+    await expect(owner(() => json(404, {}))).resolves.toBeNull();
+    await expect(owner(() => json(503, {}))).rejects.toMatchObject({
+      status: 503,
+    });
+    // A summary without the D150 field cannot answer the owner check.
+    await expect(
+      owner(() => json(200, { rfqId: RFQ_ID, status: 'OPEN' })),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(
+      new RfqSummaryClient(null).owner(RFQ_ID),
+    ).rejects.toMatchObject({
+      status: 503,
+    });
+  });
+
+  it('ListingOwnerClient asks getListingOwnerInternal; 404 is null', async () => {
+    const fetchImpl = jest.fn(() =>
+      json(200, { listingId: LISTING_ID, sellerOrganizationId: SELLER_ORG }),
+    );
+    const client = new ListingOwnerClient({
+      baseUrl: 'http://product-service:8082',
+      secret: 'internal',
+      fetch: fetchImpl,
+    });
+
+    await expect(client.sellerOf(LISTING_ID)).resolves.toBe(SELLER_ORG);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe(
+      `http://product-service:8082/internal/v1/listings/${LISTING_ID}/owner`,
+    );
+    expect(init.headers).toMatchObject({ 'X-Internal-Secret': 'internal' });
+
+    const sellerOf = (impl: () => Promise<Response>) =>
+      new ListingOwnerClient(http(impl)).sellerOf(LISTING_ID);
+    await expect(sellerOf(() => json(404, {}))).resolves.toBeNull();
+    await expect(sellerOf(() => json(500, {}))).rejects.toMatchObject({
+      status: 503,
+    });
+    await expect(
+      sellerOf(() => json(200, { listingId: LISTING_ID })),
+    ).rejects.toMatchObject({ status: 503 });
   });
 });
