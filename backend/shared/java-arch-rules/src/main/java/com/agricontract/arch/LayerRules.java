@@ -11,6 +11,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.Arrays;
 import java.util.Set;
@@ -23,6 +24,15 @@ public final class LayerRules {
             "org.springframework.stereotype.Service", "org.springframework.stereotype.Component");
     private static final DescribedPredicate<JavaClass> SPRING_OR_TRANSACTION =
             resideInAnyPackage("org.springframework..", "jakarta.transaction..", "javax.transaction..");
+    /** Shared messaging library (envelope, outbox, processed_event); infrastructure only (CLAUDE.md consumer pattern). */
+    private static final String SHARED_EVENTING = "com.agricontract.eventing..";
+    private static final Set<String> INBOUND_CLASS_ANNOTATIONS = Set.of(
+            "org.springframework.web.bind.annotation.RestController", "org.springframework.stereotype.Controller",
+            "org.springframework.amqp.rabbit.annotation.RabbitListener");
+    private static final Set<String> INBOUND_METHOD_ANNOTATIONS = Set.of(
+            "org.springframework.amqp.rabbit.annotation.RabbitListener",
+            "org.springframework.amqp.rabbit.annotation.RabbitHandler",
+            "org.springframework.scheduling.annotation.Scheduled");
 
     private LayerRules() {}
 
@@ -38,8 +48,43 @@ public final class LayerRules {
                         .should().dependOnClassesThat().resideInAPackage(infrastructure))
                 .and(noClasses().that().resideInAPackage(domain)
                         .should().dependOnClassesThat(SPRING_OR_TRANSACTION))
+                .and(noClasses().that().resideInAnyPackage(domain, application)
+                        .should().dependOnClassesThat().resideInAPackage(SHARED_EVENTING)
+                        .because("use cases take application.dto commands and reach messaging through their own ports;"
+                                + " EventEnvelope, OutboxWriter and ProcessedEventStore stay in infrastructure"))
                 .and(classes().that().resideInAPackage(application)
                         .should(useSpringStereotypesOnly(allowedValueUsers)));
+    }
+
+    /**
+     * #874. A controller, Rabbit listener or scheduled job only calls use cases: it never injects an application port
+     * (repositories, stores, TransactionRunner, publishers) or a domain repository. Violations that existed when the
+     * rule landed are frozen in the service's archunit_store (see its archunit.properties); a new one fails the build.
+     * Fixing a frozen violation removes its line from the store: commit the store with the fix.
+     */
+    public static ArchRule inboundAdaptersCallUseCasesOnly(String rootPackage) {
+        return FreezingArchRule.freeze(inboundAdapterRule(rootPackage));
+    }
+
+    /** The unfrozen rule; package-private for LayerRulesTest. */
+    static ArchRule inboundAdapterRule(String rootPackage) {
+        return noClasses().that(inboundAdapterIn(rootPackage + ".infrastructure.."))
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        rootPackage + ".application.port..", rootPackage + ".domain.repository..")
+                .as("inbound adapters (controllers, listeners, scheduled jobs) call use cases only (#874)");
+    }
+
+    private static DescribedPredicate<JavaClass> inboundAdapterIn(String infrastructure) {
+        DescribedPredicate<JavaClass> inInfrastructure = resideInAnyPackage(infrastructure);
+        return new DescribedPredicate<>("inbound adapters in " + infrastructure) {
+            @Override
+            public boolean test(JavaClass type) {
+                if (!inInfrastructure.test(type)) return false;
+                if (INBOUND_CLASS_ANNOTATIONS.stream().anyMatch(type::isAnnotatedWith)) return true;
+                return type.getMethods().stream()
+                        .anyMatch(method -> INBOUND_METHOD_ANNOTATIONS.stream().anyMatch(method::isAnnotatedWith));
+            }
+        };
     }
 
     public static ArchRule sharedKernelMustNotDependOnInfrastructure(String rootPackage, String kernelPackage) {
