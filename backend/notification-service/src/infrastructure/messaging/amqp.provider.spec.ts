@@ -25,7 +25,11 @@ class FakeConnection extends EventEmitter {
   close = jest.fn(() => Promise.resolve());
 }
 
-const config = new ConfigService<AppConfig, true>(validate({}));
+const config = new ConfigService<AppConfig, true>(
+  validate({
+    GATEWAY_INTERNAL_SECRET: 'gateway-test',
+  }),
+);
 
 /** connect() fake: each call takes the next outcome (a connection, or an error to reject with). */
 function fakeConnect(...outcomes: Array<FakeConnection | Error>) {

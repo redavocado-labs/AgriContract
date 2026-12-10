@@ -157,3 +157,12 @@ export {
   type AccountRecoveryNoticeRequestedCommand,
   type RecoveryStage,
 } from './account-recovery-notice-requested.command';
+export {
+  CONTRACT_PARTIES,
+  OFFER_CHANGE_REASONS,
+  type ContractActivatedRequestedCommand,
+  type ContractOfferReceivedRequestedCommand,
+  type ContractParty,
+  type ContractSignatureRecordedRequestedCommand,
+  type OfferChangeReason,
+} from './contract-progress-requested.command';

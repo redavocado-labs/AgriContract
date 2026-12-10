@@ -30,7 +30,7 @@ export class NotifyUserKycResultUseCase {
    */
   async execute(command: UserKycResultRequestedCommand): Promise<void> {
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.recipientEmail,
       SUBJECTS[command.result],

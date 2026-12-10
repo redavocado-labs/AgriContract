@@ -42,7 +42,7 @@ export class NotifyLevel15InspectorAssignmentUseCase {
     command: Level15InspectorAssignmentRequestedCommand,
   ): Promise<void> {
     await this.sender.send(
-      command.eventId,
+      command,
       KINDS[command.stage],
       command.recipient.email,
       SUBJECTS[command.stage],
