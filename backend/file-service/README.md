@@ -201,6 +201,14 @@ Operator who flags it unread again, once the cause is fixed, has it taken in ane
 outage of storage or the database longer than three polls (~15 minutes) gives up the mail at the head of the
 queue, one every three polls, and leaves each for an Operator to re-flag.
 
+## `GET /api/v1/admin/files/email-intake-failures` (listEmailIntakeFailures, #905)
+
+The rows of `email_intake_failure`, newest first, for the OPERATOR to follow up with the sender. Comes through the
+gateway: a wrong or missing `X-Gateway-Secret` (or no `X-User-Id`) is 401, a caller whose `X-User-Role` has no
+`OPERATOR` is 403 `ROLE_FORBIDDEN`, and `page` (from 0) or `size` (1 to 100) out of range is 400 `VALIDATION_ERROR`.
+`receivedAt` is `detected_at`. V4 keeps no sender, subject or attachment name, so `senderDomain`, `subject` and
+`attachmentName` are `null`; the attachment name is at the start of `reason`.
+
 ## Lifecycle job (orphans, retention, legal hold)
 
 Design §7, governance §8, matrix 21d / 21e (#276). `LifecycleScheduler` runs `FileLifecycleUseCase` a minute after
@@ -276,6 +284,7 @@ Environment variables only (no `.env` file). The defaults match the compose serv
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `agricontract` / `agricontract-dev-secret` | Dev identity of `infra/seaweedfs/s3.json` |
 | `SERVER_PORT` | `8089` | |
 | `SERVICE_INTERNAL_SECRET` | `changeme-internal` | `X-Internal-Secret` of the callers. Compose requires it in `backend/.env` |
+| `GATEWAY_INTERNAL_SECRET` | `changeme-gateway` | `X-Gateway-Secret` the API gateway sends on `/api/v1/admin` routes. Compose requires it in `backend/.env` |
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` | `localhost` / `5672` | compose `rabbitmq` |
 | `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` | `guest` / `guest` | |
 | `CLAMAV_HOST` / `CLAMAV_PORT` | `localhost` / `3410` | compose `clamav` (host port 3410; `clamav:3310` inside compose) |

@@ -791,6 +791,7 @@ services:
       # Dev identity of infra/seaweedfs/s3.json. The bucket is created on first start.
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-agricontract}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-agricontract-dev-secret}
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
       S3_BUCKET: ${S3_BUCKET:-agricontract-files}
       SERVICE_INTERNAL_SECRET: ${SERVICE_INTERNAL_SECRET:?SERVICE_INTERNAL_SECRET must be set in .env}
       # Outbox (file.uploaded.direct, file.ready, file.failed on agricontract.files) and the scan queue (#131).
