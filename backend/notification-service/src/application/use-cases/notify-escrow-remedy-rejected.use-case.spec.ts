@@ -39,7 +39,7 @@ describe('NotifyEscrowRemedyRejectedUseCase', () => {
 
     expect(email.sent.map((m) => m.to)).toEqual([OPERATOR_EMAIL]);
     expect(email.sent[0].subject).toBe(
-      '[AgriContract] Escrow rejected a remedy decision',
+      '[AgriContract] Ký quỹ từ chối một quyết định xử lý',
     );
     expect(email.sent[0].body).toBe(escrowRemedyRejectedBody(command));
     expect(
@@ -52,7 +52,7 @@ describe('NotifyEscrowRemedyRejectedUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.escrow_remedy_rejected_requested',
       notificationType: COMMAND_KINDS.escrowRemedyRejected.notificationType,
-      templateVersion: 'escrow-remedy-rejected/v1',
+      templateVersion: 'escrow-remedy-rejected/v2',
       // An operator address, not a platform account.
       recipientUserId: null,
     });
@@ -97,24 +97,24 @@ describe('NotifyEscrowRemedyRejectedUseCase', () => {
 });
 
 describe('escrowRemedyRejectedBody', () => {
-  it('escrow-remedy-rejected/v1: the decision, the reason, and that no platform action fixes it', () => {
+  it('escrow-remedy-rejected/v2: the decision, the reason, and that no platform action fixes it', () => {
     expect(escrowRemedyRejectedBody(remedyRejectedCommand())).toBe(
       [
-        'escrow-service rejected a whole remedy decision: its transfers add up',
-        'to more than the money still locked for the contract, so no bank',
-        'command was sent for any of them. Normal operation never gets here: it',
-        'points to a calculation or data error.',
+        'escrow-service đã từ chối toàn bộ một quyết định xử lý: tổng các khoản',
+        'chuyển lớn hơn số tiền hợp đồng còn đang phong tỏa, nên không lệnh ngân hàng',
+        'nào được gửi. Vận hành bình thường không bao giờ tới đây: đây là dấu',
+        'hiệu lỗi tính toán hoặc lỗi dữ liệu.',
         '',
-        `Contract:     ${REMEDY_CONTRACT_ID}`,
-        `Decision:     ${REMEDY_DECISION_ID}`,
-        'Rejected at:',
-        '2026-11-24 15:00:00 Vietnam time (2026-11-24T08:00:00.000Z UTC)',
-        'Reason given by escrow-service:',
+        `Hợp đồng:     ${REMEDY_CONTRACT_ID}`,
+        `Quyết định:   ${REMEDY_DECISION_ID}`,
+        'Thời điểm từ chối:',
+        '24/11/2026 15:00:00 (giờ Việt Nam)',
+        'Lý do escrow-service đưa ra:',
         'Remedy legs total 160000000.00 but only 150000000.00 is still locked for',
         'the contract',
         '',
-        'There is no platform action for this: resending does not help, and the',
-        'contract stays ACTIVE. It needs a developer to find the error.',
+        'Nền tảng không có thao tác nào cho việc này: gửi lại không giúp được,',
+        'và hợp đồng vẫn ở trạng thái ACTIVE. Cần lập trình viên tìm lỗi.',
         '',
       ].join('\n'),
     );

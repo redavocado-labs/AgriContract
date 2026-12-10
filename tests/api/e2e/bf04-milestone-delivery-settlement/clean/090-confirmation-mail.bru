@@ -16,8 +16,8 @@ auth:bearer {
 
 script:pre-request {
   const { milestoneMail } = require('./e2e/milestone.js');
-  await milestoneMail(bru, 'buyer', 'weighed by the seller');
-  await Promise.all(['buyer', 'seller'].map((role) => milestoneMail(bru, role, 'settled')));
+  await milestoneMail(bru, 'buyer', 'bên bán đã cân giao');
+  await Promise.all(['buyer', 'seller'].map((role) => milestoneMail(bru, role, 'đã tất toán')));
 }
 
 tests {

@@ -1,7 +1,7 @@
 import type { UserLockChangedRequestedCommand } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import type { NotificationSender } from '../notification-sender';
-import { vietnamTime } from '../vietnam-time';
+import { vietnamInstant } from '../vietnam-time';
 
 /*
  * `notification.user_lock_changed_requested` -> "your account was locked /
@@ -27,9 +27,9 @@ const KIND = COMMAND_KINDS.userLockChanged;
 type LockCase = 'LOCKED' | 'UNLOCKED' | 'STILL_LOCKED';
 
 const SUBJECTS: Record<LockCase, string> = {
-  LOCKED: '[AgriContract] Your account is locked',
-  UNLOCKED: '[AgriContract] Your account is no longer locked',
-  STILL_LOCKED: '[AgriContract] A lock on your account was lifted',
+  LOCKED: '[AgriContract] Tài khoản của bạn bị khoá',
+  UNLOCKED: '[AgriContract] Tài khoản của bạn đã được mở khoá',
+  STILL_LOCKED: '[AgriContract] Một lệnh khoá tài khoản của bạn đã được gỡ',
 };
 
 const lockCase = (command: UserLockChangedRequestedCommand): LockCase => {
@@ -57,12 +57,12 @@ export class NotifyUserLockChangedUseCase {
 }
 
 const BLOCKED = [
-  'While it is locked, you cannot create listings or offers, nor sign',
-  'contracts.',
+  'Trong thời gian bị khoá, bạn không thể đăng bán, tạo đề nghị hay ký',
+  'hợp đồng.',
 ];
 
 /**
- * The email text of `user-lock-changed/v1`. Changing it is a new template
+ * The email text of `user-lock-changed/v2`. Changing it is a new template
  * version: rows already written name the text they sent. The fixed lines
  * stay within 76 characters; the reason code is quoted as sent.
  */
@@ -77,9 +77,9 @@ export function userLockChangedBody(
     case 'LOCKED':
       lines =
         until === null
-          ? ['Your AgriContract account has been locked.', '', ...BLOCKED]
+          ? ['Tài khoản AgriContract của bạn đã bị khoá.', '', ...BLOCKED]
           : [
-              'Your AgriContract account has been locked until:',
+              'Tài khoản AgriContract của bạn bị khoá đến:',
               until,
               '',
               ...BLOCKED,
@@ -87,15 +87,15 @@ export function userLockChangedBody(
       break;
     case 'UNLOCKED':
       lines = [
-        'The lock on your AgriContract account has been lifted, and no other',
-        'lock applies: the lock no longer stops you from creating listings or',
-        'offers, nor from signing contracts.',
+        'Lệnh khoá tài khoản AgriContract của bạn đã được gỡ và không còn lệnh',
+        'khoá nào khác: bạn có thể đăng bán, tạo đề nghị và ký hợp đồng trở',
+        'lại.',
       ];
       break;
     case 'STILL_LOCKED':
       lines = [
-        'A lock on your AgriContract account has been lifted, but another lock',
-        'still applies, so your account stays locked until:',
+        'Một lệnh khoá tài khoản AgriContract của bạn đã được gỡ, nhưng vẫn còn',
+        'lệnh khoá khác, nên tài khoản vẫn bị khoá đến:',
         until as string,
         '',
         ...BLOCKED,
@@ -105,7 +105,7 @@ export function userLockChangedBody(
 
   lines.push(
     '',
-    `Reason code: ${command.reasonCode.trim() === '' ? '(none given)' : command.reasonCode}`,
+    `Mã lý do: ${command.reasonCode.trim() === '' ? '(không nêu)' : command.reasonCode}`,
     '',
   );
   return lines.join('\n');
@@ -113,5 +113,5 @@ export function userLockChangedBody(
 
 function instant(value: string): string {
   const date = new Date(value);
-  return `${vietnamTime(date)} Vietnam time (${date.toISOString()} UTC)`;
+  return `${vietnamInstant(date)}`;
 }

@@ -120,7 +120,7 @@ export async function submitProfile(page: Page, name: string) {
 }
 
 export async function verifyEmail(page: Page, email: string, since: Date) {
-  const message = await mail(email, /email verification code/, since)
+  const message = await mail(email, /Mã xác thực email/, since)
   const code = decodeMail(message!.Content.Body).match(/\b\d{6}\b/)![0]
   const boxes = page.getByRole("group", { name: "Mã xác minh email" }).getByRole("textbox")
   await boxes.first().click()

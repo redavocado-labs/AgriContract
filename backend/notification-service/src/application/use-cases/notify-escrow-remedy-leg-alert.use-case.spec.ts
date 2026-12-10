@@ -40,7 +40,7 @@ describe('NotifyEscrowRemedyLegAlertUseCase', () => {
 
     expect(email.sent.map((m) => m.to)).toEqual([OPERATOR_EMAIL]);
     expect(email.sent[0].subject).toBe(
-      '[AgriContract] A remedy payment was refused by the bank, no retry left',
+      '[AgriContract] Ngân hàng từ chối một khoản chuyển theo quyết định, hết lượt gửi lại',
     );
     expect(email.sent[0].body).toBe(escrowRemedyLegAlertBody(command));
     expect(
@@ -53,7 +53,7 @@ describe('NotifyEscrowRemedyLegAlertUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.escrow_remedy_leg_alert_requested',
       notificationType: COMMAND_KINDS.escrowRemedyLegFailed.notificationType,
-      templateVersion: 'escrow-remedy-leg-failed/v1',
+      templateVersion: 'escrow-remedy-leg-failed/v2',
       // An operator address, not a platform account.
       recipientUserId: null,
     });
@@ -112,45 +112,45 @@ describe('NotifyEscrowRemedyLegAlertUseCase', () => {
 });
 
 describe('escrowRemedyLegAlertBody', () => {
-  it('escrow-remedy-leg-failed/v1: the leg, the bank command to grep for, and the resend', () => {
+  it('escrow-remedy-leg-failed/v2: the leg, the bank command to grep for, and the resend', () => {
     expect(escrowRemedyLegAlertBody(remedyLegAlertCommand())).toBe(
       [
-        'The bank refused a money transfer of a finalized remedy decision, and',
-        'escrow-service has no resend left for it. The contract stays ACTIVE:',
-        'it cannot settle or terminate until this transfer completes.',
+        'Ngân hàng đã từ chối một khoản chuyển tiền của quyết định đã chốt, và',
+        'escrow-service đã hết lượt gửi lại. Hợp đồng vẫn ở trạng thái ACTIVE:',
+        'hợp đồng không thể tất toán hay chấm dứt cho đến khi khoản này xong.',
         '',
-        `Contract:     ${REMEDY_CONTRACT_ID}`,
-        `Decision:     ${REMEDY_DECISION_ID}`,
-        `Remedy leg:   ${REMEDY_LEG_ID}`,
-        'Payee:        SELLER',
-        'Amount:       45,000,000.00 VND',
-        `Bank command: ${REMEDY_BANK_COMMAND_ID}`,
-        'Failed since:',
-        '2026-11-24 15:14:59 Vietnam time (2026-11-24T08:14:59.000Z UTC)',
+        `Hợp đồng:     ${REMEDY_CONTRACT_ID}`,
+        `Quyết định:   ${REMEDY_DECISION_ID}`,
+        `Khoản chuyển: ${REMEDY_LEG_ID}`,
+        'Bên nhận:     SELLER',
+        'Số tiền:      45.000.000,00 ₫',
+        `Lệnh ngân hàng: ${REMEDY_BANK_COMMAND_ID}`,
+        'Thất bại từ:',
+        '24/11/2026 15:14:59 (giờ Việt Nam)',
         '',
-        'Search the bank-service log for the bank command id to see why the bank',
-        'refused it (kill switch on, bank error).',
+        'Tìm mã lệnh ngân hàng trong log của bank-service để biết vì sao ngân',
+        'hàng từ chối (bật kill switch, lỗi ngân hàng).',
         '',
-        'Once the cause is fixed, press resend for this contract:',
+        'Khi đã khắc phục nguyên nhân, bấm gửi lại cho hợp đồng này:',
         'POST /api/v1/contracts/{contractId}/remedy/retry-legs',
-        'escrow-service then resends every failed transfer of the contract with',
-        'its original bank command id, so the bank never books one twice.',
-        'Transfers already completed are not sent again. The amount and the payee',
-        'cannot be changed here: a different payment needs a new decision.',
+        'escrow-service sẽ gửi lại mọi khoản chuyển thất bại của hợp đồng với mã',
+        'lệnh ngân hàng ban đầu, nên ngân hàng không bao giờ ghi một khoản hai',
+        'lần. Các khoản đã xong không bị gửi lại. Không thể đổi số tiền hay bên',
+        'nhận ở đây: một khoản thanh toán khác cần một quyết định mới.',
         '',
       ].join('\n'),
     );
   });
 
   it.each([
-    ['0.00', '0.00 VND'],
-    ['999.99', '999.99 VND'],
-    ['1000.00', '1,000.00 VND'],
-    ['9999999999999999.99', '9,999,999,999,999,999.99 VND'],
+    ['0.00', '0,00 ₫'],
+    ['999.99', '999,99 ₫'],
+    ['1000.00', '1.000,00 ₫'],
+    ['9999999999999999.99', '9.999.999.999.999.999,99 ₫'],
   ])('groups the amount %s as text: %s', (amount, shown) => {
     expect(
       escrowRemedyLegAlertBody({ ...remedyLegAlertCommand(), amount }),
-    ).toContain(`Amount:       ${shown}\n`);
+    ).toContain(`Số tiền:      ${shown}\n`);
   });
 
   it('keeps every line within 76 characters, the largest amount included', () => {

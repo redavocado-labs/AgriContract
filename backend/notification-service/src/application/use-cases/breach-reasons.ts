@@ -6,23 +6,23 @@ import type { BreachReasonCode } from '../commands';
  * compiler rejects a code added to BREACH_REASON_CODES without its words.
  */
 export const BREACH_REASONS: Record<BreachReasonCode, string> = {
-  NON_DELIVERY: 'goods not delivered',
-  SHORTFALL: 'less delivered than committed',
-  LATE_DELIVERY: 'late delivery',
-  QUALITY_BELOW_COMMITTED: 'quality below what was committed',
-  SIDE_SELLING: 'goods sold to someone else',
-  PRODUCTION_SHOCK_NON_FM: 'production shortfall that is not force majeure',
-  FUNDING_FAILURE: 'milestone not funded',
-  LATE_PAYMENT: 'late payment',
-  FAILURE_TO_RECEIVE: 'goods not received',
-  WRONGFUL_REJECTION: 'goods wrongly rejected',
-  FORCE_MAJEURE: 'force majeure',
-  MUTUAL_EXIT: 'mutual exit',
-  ACTIVATION_FAILURE: 'deposits could not be locked',
+  NON_DELIVERY: 'không giao hàng',
+  SHORTFALL: 'giao thiếu so với cam kết',
+  LATE_DELIVERY: 'giao hàng chậm',
+  QUALITY_BELOW_COMMITTED: 'chất lượng thấp hơn cam kết',
+  SIDE_SELLING: 'bán hàng cho người khác',
+  PRODUCTION_SHOCK_NON_FM: 'thiếu sản lượng, không phải bất khả kháng',
+  FUNDING_FAILURE: 'không phong tỏa tiền của đợt',
+  LATE_PAYMENT: 'thanh toán chậm',
+  FAILURE_TO_RECEIVE: 'không nhận hàng',
+  WRONGFUL_REJECTION: 'từ chối hàng không đúng',
+  FORCE_MAJEURE: 'bất khả kháng',
+  MUTUAL_EXIT: 'hai bên cùng chấm dứt',
+  ACTIVATION_FAILURE: 'không phong tỏa được tiền cọc',
 };
 
 /**
- * "Reason:" lines: the code after the label, its words on the next line
+ * "Lý do:" lines: the code after the label, its words on the next line
  * under it, so the longest code and words stay within 76 characters.
  */
 export const reasonLines = (
@@ -30,7 +30,7 @@ export const reasonLines = (
   code: BreachReasonCode | null,
 ): string[] =>
   code === null
-    ? [`${label}none`]
+    ? [`${label}không có`]
     : [
         `${label}${code}`,
         `${' '.repeat(label.length)}(${BREACH_REASONS[code]})`,

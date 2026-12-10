@@ -20,13 +20,15 @@ tests {
   });
 
   test("subject does not carry the code", function() {
-    const subject = res.getBody().items[0].Content.Headers.Subject[0];
-    expect(subject).to.equal("[AgriContract] Your contract signing code");
+    const { mailSubject } = require('./e2e/helpers.js');
+    const subject = mailSubject(res.getBody().items[0]);
+    expect(subject).to.equal("[AgriContract] Mã OTP ký hợp đồng");
     expect(subject).to.not.contain(bru.getEnvVar("notif_otp_code"));
   });
 
   test("body carries the code on its own line and the content hash", function() {
-    const lines = res.getBody().items[0].Content.Body.split(/\r?\n/);
+    const { mailText } = require('./e2e/helpers.js');
+    const lines = mailText(res.getBody().items[0]).split('\n');
     expect(lines).to.include(bru.getEnvVar("notif_otp_code"));
     expect(lines).to.include("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08");
   });

@@ -73,7 +73,7 @@ const lineLengths = (body: string) =>
   body.split('\n').every((line) => line.length <= 76);
 
 describe('NotifyBreachNoticeUseCase', () => {
-  it('mails both parties breach-notice/v1, keyed by eventId, with their user ids', async () => {
+  it('mails both parties breach-notice/v2, keyed by eventId, with their user ids', async () => {
     const { logs, email, sender: s } = sender();
     const command = notice();
 
@@ -83,7 +83,7 @@ describe('NotifyBreachNoticeUseCase', () => {
       ANCHOR_RECIPIENTS.map((r) => r.email),
     );
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] Breach case opened on contract ${DISPUTE_CONTRACT_ID}`,
+      `[AgriContract] Mở vụ việc vi phạm hợp đồng ${DISPUTE_CONTRACT_ID}`,
     );
     for (const r of ANCHOR_RECIPIENTS) {
       expect(
@@ -101,27 +101,27 @@ describe('NotifyBreachNoticeUseCase', () => {
     }
   });
 
-  it('breach-notice/v1: the case, the reason in words, when it was reported, the evidence', () => {
+  it('breach-notice/v2: the case, the reason in words, when it was reported, the evidence', () => {
     expect(breachNoticeText(notice())).toBe(
       [
-        'This is a formal notice that a breach case was opened on your',
-        'AgriContract contract.',
+        'Đây là thông báo chính thức: một vụ việc vi phạm đã được mở đối với',
+        'hợp đồng của bạn trên AgriContract.',
         '',
-        `Contract:    ${DISPUTE_CONTRACT_ID}`,
-        `Breach case: ${BREACH_CASE_ID}`,
-        'Reason:      SHORTFALL',
-        '             (less delivered than committed)',
-        'Severity:    MATERIAL',
-        'Reported at:',
-        '2026-12-02 10:30:00 Vietnam time (2026-12-02T03:30:00.250Z UTC)',
+        `Hợp đồng:    ${DISPUTE_CONTRACT_ID}`,
+        `Vụ việc:     ${BREACH_CASE_ID}`,
+        'Lý do:       SHORTFALL',
+        '             (giao thiếu so với cam kết)',
+        'Mức độ:      nghiêm trọng (MATERIAL)',
+        'Thời điểm báo:',
+        '02/12/2026 10:30:00 (giờ Việt Nam)',
         '',
-        'Evidence: 2 file reference(s)',
+        'Bằng chứng: 2 tệp',
         `- ${EVIDENCE_FILE_IDS[0]}`,
         `- ${EVIDENCE_FILE_IDS[1]}`,
         '',
-        'This is an allegation, not a decision: nobody is penalised and no money',
-        'moves because of it until the case is decided. You will get an email',
-        'with the decision.',
+        'Đây là cáo buộc, chưa phải quyết định: chưa ai bị phạt và không có',
+        'khoản tiền nào bị chuyển vì cáo buộc này cho đến khi có quyết định.',
+        'Bạn sẽ nhận email khi có quyết định.',
         '',
       ].join('\n'),
     );
@@ -130,11 +130,9 @@ describe('NotifyBreachNoticeUseCase', () => {
   it('counts a reference it does not show, and says when there is none', () => {
     expect(
       breachNoticeText(notice({ evidenceRefs: ['photo 1.jpg', 'f-1'] })),
-    ).toContain(
-      'Evidence: 2 file reference(s)\n- f-1\n- 1 more not shown here',
-    );
+    ).toContain('Bằng chứng: 2 tệp\n- f-1\n- 1 tệp khác không hiển thị ở đây');
     expect(breachNoticeText(notice({ evidenceRefs: [] }))).toContain(
-      'Evidence: none attached to the case yet.',
+      'Bằng chứng: chưa có tệp nào gắn vào vụ việc.',
     );
   });
 
@@ -149,7 +147,7 @@ describe('NotifyBreachNoticeUseCase', () => {
 });
 
 describe('NotifyRemedyFinalizedUseCase', () => {
-  it('mails both parties remedy-finalized/v1 for a decision', async () => {
+  it('mails both parties remedy-finalized/v2 for a decision', async () => {
     const { logs, email, sender: s } = sender();
     const command = remedy();
 
@@ -159,7 +157,7 @@ describe('NotifyRemedyFinalizedUseCase', () => {
       ANCHOR_RECIPIENTS.map((r) => r.email),
     );
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] Decision on contract ${DISPUTE_CONTRACT_ID}`,
+      `[AgriContract] Quyết định về hợp đồng ${DISPUTE_CONTRACT_ID}`,
     );
     expect(
       logs.get({
@@ -168,19 +166,19 @@ describe('NotifyRemedyFinalizedUseCase', () => {
         notificationType: 'REMEDY_FINALIZED',
       }),
     ).toMatchObject({
-      templateVersion: 'remedy-finalized/v1',
+      templateVersion: 'remedy-finalized/v2',
       status: NotificationStatus.SENT,
     });
   });
 
-  it('mails contract-completed/v1 for the D94 normal completion', async () => {
+  it('mails contract-completed/v2 for the D94 normal completion', async () => {
     const { logs, email, sender: s } = sender();
     const command = completion();
 
     await new NotifyRemedyFinalizedUseCase(s).execute(command);
 
     expect(email.sent[0].subject).toBe(
-      `[AgriContract] Every milestone of contract ${DISPUTE_CONTRACT_ID} has settled`,
+      `[AgriContract] Mọi đợt của hợp đồng ${DISPUTE_CONTRACT_ID} đã tất toán`,
     );
     expect(
       logs.get({
@@ -188,7 +186,7 @@ describe('NotifyRemedyFinalizedUseCase', () => {
         recipientEmail: ANCHOR_RECIPIENTS[1].email,
         notificationType: 'CONTRACT_COMPLETED',
       }),
-    ).toMatchObject({ templateVersion: 'contract-completed/v1' });
+    ).toMatchObject({ templateVersion: 'contract-completed/v2' });
   });
 
   it('tells the normal completion apart from every other no-fault SYSTEM decision', () => {
@@ -214,96 +212,100 @@ describe('NotifyRemedyFinalizedUseCase', () => {
     expect(isNormalCompletion(remedy())).toBe(false);
   });
 
-  it('remedy-finalized/v1 for a fault: who is responsible, why, and each transfer with its receiver', () => {
+  it('remedy-finalized/v2 for a fault: who is responsible, why, and each transfer with its receiver', () => {
     expect(remedyFinalizedText(remedy())).toBe(
       [
-        'A decision was made on your AgriContract contract: the seller is',
-        'responsible.',
+        'Đã có quyết định về hợp đồng của bạn trên AgriContract: bên bán',
+        'có lỗi.',
         '',
-        `Contract:     ${DISPUTE_CONTRACT_ID}`,
-        `Decision:     ${DECISION_ID}`,
-        `Breach case:  ${BREACH_CASE_ID}`,
-        'Milestones:',
+        `Hợp đồng:     ${DISPUTE_CONTRACT_ID}`,
+        `Quyết định:   ${DECISION_ID}`,
+        `Vụ việc:      ${BREACH_CASE_ID}`,
+        'Các đợt:',
         `- ${DISPUTE_MILESTONE_ID}`,
-        'Decided by:   an arbitrator',
-        'Responsible:  SELLER',
-        'Reason:       SHORTFALL',
-        '              (less delivered than committed)',
-        'Penalty:      yes',
-        'Reputation:   affected',
+        'Người quyết định: trọng tài',
+        'Bên có lỗi:   Bên bán',
+        'Lý do:        SHORTFALL',
+        '              (giao thiếu so với cam kết)',
+        'Phạt:         có',
+        'Uy tín:       bị ảnh hưởng',
         '',
-        'Money, as decided (each line names who receives it):',
-        '- 90,000,000.00 VND to the seller:',
-        '  payment, from the milestone payment',
-        '- 5,520,000.00 VND to the buyer:',
-        "  forfeited deposit, from the seller's deposit",
+        'Tiền, theo quyết định (mỗi dòng ghi bên nhận):',
+        '- 90.000.000,00 ₫ cho bên bán:',
+        '  thanh toán, từ tiền của đợt',
+        '- 5.520.000,00 ₫ cho bên mua:',
+        '  mất tiền cọc, từ tiền cọc của bên bán',
         '',
-        'The platform carries out these transfers.',
+        'Nền tảng thực hiện các khoản chuyển này.',
         '',
       ].join('\n'),
     );
   });
 
   const NO_NEW_BREACH = [
-    'This decision finds no new breach. It does not change any earlier',
-    'decision on this contract.',
+    'Quyết định này không ghi nhận vi phạm mới và không thay đổi quyết định',
+    'nào trước đó của hợp đồng.',
   ];
   const CLOSES_ON_RECONCILIATION = [
-    'The contract is not closed yet. It closes once the platform confirms',
-    'that all money of the contract has cleared, including the final',
-    'milestone payment and any earlier transfer that is still pending.',
+    'Hợp đồng chưa đóng. Hợp đồng đóng khi nền tảng xác nhận mọi khoản tiền',
+    'của hợp đồng đã xử lý xong, kể cả tiền của đợt cuối và các khoản chuyển',
+    'trước đó còn đang chờ.',
   ];
 
-  it('contract-completed/v1: no new breach, deposits returned, closure awaits reconciliation', () => {
+  it('contract-completed/v2: no new breach, deposits returned, closure awaits reconciliation', () => {
     const body = remedyFinalizedText(completion());
 
     expect(body).toBe(
       [
-        'Every milestone of your AgriContract contract has settled, and the',
-        'platform has made its completion decision.',
+        'Mọi đợt của hợp đồng trên AgriContract đã tất toán, và nền tảng đã ra',
+        'quyết định hoàn tất.',
         '',
-        `Contract: ${DISPUTE_CONTRACT_ID}`,
-        `Decision: ${DECISION_ID}`,
+        `Hợp đồng:   ${DISPUTE_CONTRACT_ID}`,
+        `Quyết định: ${DECISION_ID}`,
         '',
         ...NO_NEW_BREACH,
         '',
-        'This decision returns the deposits still locked for the contract.',
-        'Money, as decided (each line names who receives it):',
-        '- 11,040,000.00 VND to the buyer:',
-        "  refund, from the buyer's deposit",
-        '- 5,520,000.00 VND to the seller:',
-        "  payment, from the seller's deposit",
+        'Quyết định này hoàn lại tiền cọc hợp đồng còn đang phong tỏa.',
+        'Tiền, theo quyết định (mỗi dòng ghi bên nhận):',
+        '- 11.040.000,00 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền cọc của bên mua',
+        '- 5.520.000,00 ₫ cho bên bán:',
+        '  thanh toán, từ tiền cọc của bên bán',
         '',
-        'The platform carries out these transfers.',
+        'Nền tảng thực hiện các khoản chuyển này.',
         '',
         ...CLOSES_ON_RECONCILIATION,
         '',
       ].join('\n'),
     );
-    expect(body).not.toMatch(/contract is closed|is complete|Nobody breached/);
+    expect(body).not.toMatch(
+      /hợp đồng đã đóng|đã hoàn thành|Không bên nào vi phạm/,
+    );
   });
 
-  it('contract-completed/v1 with no deposit left: no transfer, still not closed', () => {
+  it('contract-completed/v2 with no deposit left: no transfer, still not closed', () => {
     const body = remedyFinalizedText({ ...completion(), remedyLegs: [] });
 
     expect(body).toBe(
       [
-        'Every milestone of your AgriContract contract has settled, and the',
-        'platform has made its completion decision.',
+        'Mọi đợt của hợp đồng trên AgriContract đã tất toán, và nền tảng đã ra',
+        'quyết định hoàn tất.',
         '',
-        `Contract: ${DISPUTE_CONTRACT_ID}`,
-        `Decision: ${DECISION_ID}`,
+        `Hợp đồng:   ${DISPUTE_CONTRACT_ID}`,
+        `Quyết định: ${DECISION_ID}`,
         '',
         ...NO_NEW_BREACH,
         '',
-        'No deposit is still locked for the contract, so this decision',
-        'moves no money.',
+        'Hợp đồng không còn tiền cọc nào đang phong tỏa, nên quyết định này không',
+        'làm chuyển khoản tiền nào.',
         '',
         ...CLOSES_ON_RECONCILIATION,
         '',
       ].join('\n'),
     );
-    expect(body).not.toMatch(/contract is closed|is complete|Nobody breached/);
+    expect(body).not.toMatch(
+      /hợp đồng đã đóng|đã hoàn thành|Không bên nào vi phạm/,
+    );
   });
 
   it('a quality resolution shows the disposition with the final attribution', () => {
@@ -320,15 +322,15 @@ describe('NotifyRemedyFinalizedUseCase', () => {
     );
 
     expect(body).toContain(
-      'The dispute on your AgriContract contract has been decided on the\nquality of the goods.',
+      'Tranh chấp về hợp đồng của bạn trên AgriContract đã được quyết định\ndựa trên chất lượng hàng.',
     );
     expect(body).toContain(
-      'Quality:      PARTIALLY_CONFORMING (part of the goods meets it)',
+      'Chất lượng:   đạt một phần (một phần hàng đúng hợp đồng)',
     );
-    expect(body).toContain('Responsible:  no party');
-    expect(body).toContain('Reason:       none');
-    expect(body).toContain('Decided by:   the Level 1.5 inspection');
-    expect(body).toContain('No money moves because of this decision.');
+    expect(body).toContain('Bên có lỗi:   không bên nào');
+    expect(body).toContain('Lý do:        không có');
+    expect(body).toContain('Người quyết định: giám định Level 1.5');
+    expect(body).toContain('Quyết định này không làm chuyển khoản tiền nào.');
   });
 
   it('a no-fault decision on the whole contract says so', () => {
@@ -344,10 +346,10 @@ describe('NotifyRemedyFinalizedUseCase', () => {
       }),
     );
 
-    expect(body).toContain('No party is at\nfault.');
-    expect(body).toContain('Milestones: the contract as a whole');
-    expect(body).toContain('Breach case:  none');
-    expect(body).toContain('Decided by:   both parties, by agreement');
+    expect(body).toContain('Không bên\nnào có lỗi.');
+    expect(body).toContain('Các đợt:     toàn bộ hợp đồng');
+    expect(body).toContain('Vụ việc:      không có');
+    expect(body).toContain('Người quyết định: hai bên, theo thoả thuận');
   });
 
   it.each(BREACH_REASON_CODES)(

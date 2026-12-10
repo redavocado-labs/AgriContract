@@ -22,6 +22,7 @@ import { parseContractTerminatedRequested } from '../../infrastructure/messaging
 import { MysqlNotificationLogRepository } from '../../infrastructure/persistence/notification-log.mysql-repository';
 import { NotificationSender } from '../notification-sender';
 import { NotifyContractTerminatedUseCase } from './notify-contract-terminated.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -129,7 +130,7 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
         recipient_user_id: '9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b',
         event_type: 'notification.contract_terminated_requested',
         notification_type: 'OFFER_WITHDRAWN',
-        template_version: 'offer-withdrawn/v1',
+        template_version: 'offer-withdrawn/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -138,16 +139,14 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
     const mails = await mailsContaining('seller-d1@withdraw.int.test');
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      `[AgriContract] Offer withdrawn for contract ${withdrawn.contractId}`,
+    expect(mailSubject(mails[0])).toBe(
+      `[AgriContract] Đề nghị của hợp đồng ${withdrawn.contractId} đã bị rút`,
     );
     // Lines within 76 characters: sent as 7bit.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    expect(mails[0].Content.Body).toContain(
-      'The buyer has withdrawn the offer for contract',
-    );
+    expect(mailText(mails[0])).toContain('Bên mua đã rút đề nghị của hợp đồng');
   });
 
   it('a redelivery of the same command sends no second copy', async () => {

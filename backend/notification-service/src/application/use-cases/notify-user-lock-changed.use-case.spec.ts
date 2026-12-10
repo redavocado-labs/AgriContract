@@ -43,12 +43,12 @@ const stillLocked = (): UserLockChangedRequestedCommand => ({
 
 describe('NotifyUserLockChangedUseCase', () => {
   it.each([
-    ['a lock', lockCommand(), 'Your account is locked'],
-    ['an unlock', unlocked(), 'Your account is no longer locked'],
+    ['a lock', lockCommand(), 'Tài khoản của bạn bị khoá'],
+    ['an unlock', unlocked(), 'Tài khoản của bạn đã được mở khoá'],
     [
       'an unlock with another lock on',
       stillLocked(),
-      'A lock on your account was lifted',
+      'Một lệnh khoá tài khoản của bạn đã được gỡ',
     ],
   ])(
     'emails the user %s, with what happened in the subject',
@@ -78,7 +78,7 @@ describe('NotifyUserLockChangedUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.user_lock_changed_requested',
       notificationType: 'USER_LOCK_CHANGED',
-      templateVersion: 'user-lock-changed/v1',
+      templateVersion: 'user-lock-changed/v2',
       recipientUserId: LOCK_USER_ID,
     });
   });
@@ -105,17 +105,17 @@ describe('NotifyUserLockChangedUseCase', () => {
   });
 });
 
-describe('userLockChangedBody (user-lock-changed/v1)', () => {
+describe('userLockChangedBody (user-lock-changed/v2)', () => {
   it('tells a locked user until when, what the lock stops, and the code', () => {
     expect(userLockChangedBody(lockCommand())).toBe(
       [
-        'Your AgriContract account has been locked until:',
-        '2026-12-11 11:00:00 Vietnam time (2026-12-11T04:00:00.000Z UTC)',
+        'Tài khoản AgriContract của bạn bị khoá đến:',
+        '11/12/2026 11:00:00 (giờ Việt Nam)',
         '',
-        'While it is locked, you cannot create listings or offers, nor sign',
-        'contracts.',
+        'Trong thời gian bị khoá, bạn không thể đăng bán, tạo đề nghị hay ký',
+        'hợp đồng.',
         '',
-        'Reason code: STRATEGIC_ABANDONMENT',
+        'Mã lý do: STRATEGIC_ABANDONMENT',
         '',
       ].join('\n'),
     );
@@ -124,11 +124,11 @@ describe('userLockChangedBody (user-lock-changed/v1)', () => {
   it('tells an unlocked user no lock is left', () => {
     expect(userLockChangedBody(unlocked())).toBe(
       [
-        'The lock on your AgriContract account has been lifted, and no other',
-        'lock applies: the lock no longer stops you from creating listings or',
-        'offers, nor from signing contracts.',
+        'Lệnh khoá tài khoản AgriContract của bạn đã được gỡ và không còn lệnh',
+        'khoá nào khác: bạn có thể đăng bán, tạo đề nghị và ký hợp đồng trở',
+        'lại.',
         '',
-        'Reason code: EARLY_UNLOCK_APPROVED',
+        'Mã lý do: EARLY_UNLOCK_APPROVED',
         '',
       ].join('\n'),
     );
@@ -139,18 +139,18 @@ describe('userLockChangedBody (user-lock-changed/v1)', () => {
 
     expect(body).toBe(
       [
-        'A lock on your AgriContract account has been lifted, but another lock',
-        'still applies, so your account stays locked until:',
-        '2026-11-20 07:00:00 Vietnam time (2026-11-20T00:00:00.000Z UTC)',
+        'Một lệnh khoá tài khoản AgriContract của bạn đã được gỡ, nhưng vẫn còn',
+        'lệnh khoá khác, nên tài khoản vẫn bị khoá đến:',
+        '20/11/2026 07:00:00 (giờ Việt Nam)',
         '',
-        'While it is locked, you cannot create listings or offers, nor sign',
-        'contracts.',
+        'Trong thời gian bị khoá, bạn không thể đăng bán, tạo đề nghị hay ký',
+        'hợp đồng.',
         '',
-        'Reason code: EARLY_UNLOCK_APPROVED',
+        'Mã lý do: EARLY_UNLOCK_APPROVED',
         '',
       ].join('\n'),
     );
-    expect(body).not.toContain('no other');
+    expect(body).not.toContain('không còn lệnh');
   });
 
   it('words a lock sent without an end, which user-service never sends', () => {
@@ -159,13 +159,13 @@ describe('userLockChangedBody (user-lock-changed/v1)', () => {
       effectiveUntil: null,
     });
 
-    expect(body).toMatch(/^Your AgriContract account has been locked\.\n/);
-    expect(body).not.toContain('until');
+    expect(body).toMatch(/^Tài khoản AgriContract của bạn đã bị khoá\.\n/);
+    expect(body).not.toContain('đến:');
   });
 
   it.each(['', '  '])('says no code was given for %p', (reasonCode) => {
     expect(userLockChangedBody({ ...lockCommand(), reasonCode })).toContain(
-      'Reason code: (none given)',
+      'Mã lý do: (không nêu)',
     );
   });
 
@@ -175,9 +175,7 @@ describe('userLockChangedBody (user-lock-changed/v1)', () => {
         ...lockCommand(),
         effectiveUntil: '2026-12-11T11:00:00+07:00',
       }),
-    ).toContain(
-      '2026-12-11 11:00:00 Vietnam time (2026-12-11T04:00:00.000Z UTC)',
-    );
+    ).toContain('11/12/2026 11:00:00 (giờ Việt Nam)');
   });
 
   it.each([

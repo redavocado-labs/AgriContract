@@ -46,7 +46,7 @@ const command = (
 const PROOF = Buffer.from(OTS_PROOF_BASE64, 'base64');
 
 describe('NotifyMilestoneAnchorUseCase', () => {
-  it('mails both parties milestone-anchor/v1 with the decoded proof attached', async () => {
+  it('mails both parties milestone-anchor/v2 with the decoded proof attached', async () => {
     const { logs, email, useCase } = setup();
     const sent = command();
 
@@ -57,7 +57,7 @@ describe('NotifyMilestoneAnchorUseCase', () => {
     );
     for (const [i, recipient] of ANCHOR_RECIPIENTS.entries()) {
       expect(email.sent[i].subject).toBe(
-        `[AgriContract] Milestone settled on contract ${DISPUTE_CONTRACT_ID}: timestamp proof`,
+        `[AgriContract] Đợt giao của hợp đồng ${DISPUTE_CONTRACT_ID} đã tất toán: bằng chứng thời gian`,
       );
       expect(email.sent[i].body).toBe(milestoneAnchorText(sent, PROOF));
       expect(email.sent[i].attachments).toEqual([
@@ -143,32 +143,32 @@ describe('decodeOtsProof', () => {
 });
 
 describe('milestoneAnchorText', () => {
-  it('milestone-anchor/v1: the record hash, the proof size and SHA-256, how to verify', () => {
+  it('milestone-anchor/v2: the record hash, the proof size and SHA-256, how to verify', () => {
     expect(milestoneAnchorText(command(), PROOF)).toBe(
       [
-        'A milestone of your AgriContract contract is settled. Its record is',
-        "written to AgriContract's audit chain, and the OpenTimestamps proof of",
-        'that record is attached to this email.',
+        'Một đợt giao của hợp đồng trên AgriContract đã tất toán. Bản ghi của',
+        'đợt đã được ghi vào chuỗi nhật ký kiểm toán của AgriContract, và bằng',
+        'chứng OpenTimestamps của bản ghi đó được đính kèm email này.',
         '',
-        `Contract:       ${DISPUTE_CONTRACT_ID}`,
-        `Milestone:      ${DISPUTE_MILESTONE_ID}`,
-        'Amount locked:  110,400,000.00 VND',
-        'Amount settled: 105,800,000.00 VND',
+        `Hợp đồng:       ${DISPUTE_CONTRACT_ID}`,
+        `Đợt:            ${DISPUTE_MILESTONE_ID}`,
+        'Đã phong tỏa:   110.400.000,00 ₫',
+        'Tiền tất toán:  105.800.000,00 ₫',
         '',
-        'Audit record hash (SHA-256), the digest the proof commits to:',
+        'Mã băm bản ghi kiểm toán (SHA-256), giá trị mà bằng chứng cam kết:',
         ANCHOR_RECORD_HASH,
         '',
-        'Attached proof (.ots):',
-        'Size:           65 bytes',
-        'SHA-256 of the proof file:',
+        'Bằng chứng đính kèm (.ots):',
+        'Dung lượng:     65 byte',
+        'SHA-256 của tệp bằng chứng:',
         OTS_PROOF_SHA256,
         '',
-        'Keep the proof with this email. It lets anyone check, without',
-        'AgriContract, that this record hash existed no later than the Bitcoin',
-        'block the proof is anchored in, using the OpenTimestamps client:',
-        '  ots verify -d <audit record hash> <attached .ots file>',
-        'A fresh proof may still be pending in the OpenTimestamps calendars;',
-        '"ots upgrade" completes it once the Bitcoin transaction is confirmed.',
+        'Hãy giữ bằng chứng cùng email này. Với nó, bất kỳ ai cũng kiểm tra được,',
+        'không cần AgriContract, rằng mã băm này đã tồn tại không muộn hơn khối',
+        'Bitcoin mà bằng chứng neo vào, bằng công cụ OpenTimestamps:',
+        '  ots verify -d <mã băm bản ghi kiểm toán> <tệp .ots đính kèm>',
+        'Bằng chứng mới có thể còn chờ trong các calendar của OpenTimestamps;',
+        '"ots upgrade" hoàn thiện nó khi giao dịch Bitcoin đã được xác nhận.',
         '',
       ].join('\n'),
     );
@@ -183,7 +183,7 @@ describe('milestoneAnchorText', () => {
   ])('leaves the amounts out for %s', (_case, settlementSummary) => {
     expect(
       milestoneAnchorText(command({ settlementSummary }), PROOF),
-    ).not.toContain('Amount');
+    ).not.toContain('Tiền');
   });
 
   it('keeps every line within 76 characters, the file name only as the attachment name', () => {

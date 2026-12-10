@@ -36,6 +36,18 @@ removed; tag `notification-java-final` is the rollback point (plan §7).
 - On shutdown the consumers are cancelled and in-flight messages finish (up to 8s) before the channel and the
   database pool close.
 
+### Language and format of every email (D146)
+
+- Every subject and body is Vietnamese, the language of the platform's users. Each changed text took a new
+  `template_version` (`/v2`): rows already in `notification_logs` keep naming the English text they sent.
+- Money: dot-grouped, always a comma and two decimals (a longer fraction as sent), and `₫` (`1.700.000.000,00 ₫`; `vnd.ts`, SRS IV.2.1).
+  Instants: `dd/MM/yyyy HH:mm:ss (giờ Việt Nam)` (`vietnam-time.ts`); UTC is no longer shown.
+- Bodies go out as quoted-printable (`NodemailerEmailAdapter` forces it), never base64, so the ASCII lines
+  (codes, ids, hashes) stay readable in the raw message. Subjects go out as RFC 2047 encoded words: the int-specs,
+  the Bruno and ST helpers and the demo seed decode both (`test/support/mailhog.ts` here) before they compare
+  text. Lines stay within 76 characters.
+- Error messages, logs and enum codes quoted in a mail (`STRATEGIC_ABANDONMENT`, `LOCKED`) stay as they are.
+
 ### Signed-contract email (Phase 2, `notification.contract_anchor_requested`)
 
 The first Phase 2 **notification command** (`contracts/events/notification-commands.yaml`
@@ -48,7 +60,7 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Queue | `notification-svc.notification.contract_anchor_requested` (DLX `notification-svc.contracts.dlx`) |
 | Exchange, routing key | `agricontract.contracts`, `notification.contract_anchor_requested` |
 | Recipients | every entry of `payload.recipients`, in order (buyer then seller today) |
-| Row per email | `notification_type = CONTRACT_ANCHOR`, `template_version = contract-anchor/v1` |
+| Row per email | `notification_type = CONTRACT_ANCHOR`, `template_version = contract-anchor/v2` |
 
 - The queue, its DLQ and the DLX are already declared by contract-service (`ConsumerQueuesDeclaredAhead`), because
   its outbox publishes with `mandatory=true` and would stall on an event no queue receives. `topology.ts` declares
@@ -75,17 +87,17 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Queue | `notification-svc.notification.activation_cancel_requested` (DLX `notification-svc.contracts.dlx`) |
 | Exchange, routing key | `agricontract.contracts`, `notification.activation_cancel_requested` |
 | Recipients | every entry of `payload.recipients`: today only the party that did not ask |
-| Row per email | `notification_type = ACTIVATION_CANCEL_REQUESTED`, `template_version = activation-cancel-requested/v1` |
+| Row per email | `notification_type = ACTIVATION_CANCEL_REQUESTED`, `template_version = activation-cancel-requested/v2` |
 
 - A party asked to cancel a SIGNED contract whose deposit lock failed. The email tells the other party who asked,
   that nobody breached so nobody is penalised, that asking too starts the refund at once, and from when the single
-  request is enough (`oneSidedCancelAllowedFrom`, in Vietnam time and UTC) unless the requester withdraws it, and
+  request is enough (`oneSidedCancelAllowedFrom`, in Vietnam time) unless the requester withdraws it, and
   that the request lapses if the deposits get locked first (the contract then becomes active). A
   recipient who is not the other party (an OPERATOR, if the publisher adds one) gets the facts without the "you can"
   lines.
 - Queue, DLQ and DLX are declared ahead by contract-service (`CANCEL_REQUESTED_QUEUE`), identically to `topology.ts`.
 - Same claim, dedup, redelivery and dead-letter rules as the signed-contract email; lines stay within 76
-  characters, so the mail goes out as 7bit. `test/contract/activation-cancel-requested.contract.spec.ts` checks the
+  characters (quoted-printable, D146). `test/contract/activation-cancel-requested.contract.spec.ts` checks the
   parser against the contract in both directions.
 
 ### Deposits not locked (Phase 2, D42, `notification.contract_activation_failed_requested`)
@@ -95,20 +107,20 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Queue | `notification-svc.notification.contract_activation_failed_requested` (DLX `notification-svc.contracts.dlx`) |
 | Exchange, routing key | `agricontract.contracts`, `notification.contract_activation_failed_requested` |
 | Recipients | every entry of `payload.recipients`: today the buyer and the seller |
-| Row per email | `notification_type = CONTRACT_ACTIVATION_FAILED`, `template_version = contract-activation-failed/v1` |
+| Row per email | `notification_type = CONTRACT_ACTIVATION_FAILED`, `template_version = contract-activation-failed/v2` |
 
 - escrow-service ran out of lock retries for a SIGNED contract (`escrow.deposit_lock_failed`), so it stays SIGNED.
   The email says which deposit failed and the state of each (`DEPOSIT_LOCKED`, `LOCK_FAILED`, `NOT_REQUIRED` in
   words; another code as sent; anything else as "not reported"), that nobody breached so nobody is penalised, and
   only the next steps `nextActions` lists: an Operator may retry the lock (the contract then becomes active and
   every cancel request lapses), and each party may request the cancel, with the instant from which one request is
-  enough (`oneSidedCancelAllowedFrom`, in Vietnam time and UTC). A recipient who is not a party reads "each party
+  enough (`oneSidedCancelAllowedFrom`, in Vietnam time). A recipient who is not a party reads "each party
   can" instead of "you can".
 - Every report is a new command (new `eventId`), so a retry cycle that fails again mails the parties again.
 - Queue, DLQ and DLX are declared ahead by contract-service (`ACTIVATION_FAILED_QUEUE`), identically to
   `topology.ts`, so commands written before this consumer existed are delivered when it starts.
 - Same claim, dedup, redelivery and dead-letter rules as the signed-contract email; lines stay within 76
-  characters, so the mail goes out as 7bit. `test/contract/contract-activation-failed-requested.contract.spec.ts`
+  characters (quoted-printable, D146). `test/contract/contract-activation-failed-requested.contract.spec.ts`
   checks the parser against the contract in both directions.
 
 ### Offer withdrawn (Phase 2, D43, `notification.contract_terminated_requested`)
@@ -118,7 +130,7 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Queue | `notification-svc.notification.contract_terminated_requested` (DLX `notification-svc.contracts.dlx`) |
 | Exchange, routing key | `agricontract.contracts`, `notification.contract_terminated_requested` |
 | Recipients | every entry of `payload.recipients`: for a withdrawal, only the party that did not withdraw |
-| Row per email | `notification_type = OFFER_WITHDRAWN`, `template_version = offer-withdrawn/v1` |
+| Row per email | `notification_type = OFFER_WITHDRAWN`, `template_version = offer-withdrawn/v2` |
 
 - The command carries every termination type; the parser checks all of them against the contract. Only
   `WITHDRAW_OFFER` has an email so far: it says who withdrew (buyer or seller), that the contract can no longer be
@@ -141,12 +153,12 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Queue | `notification-svc.notification.user_kyc_result_requested` (DLX `notification-svc.user.dlx`) |
 | Exchange, routing key | `agricontract.user`, `notification.user_kyc_result_requested` |
 | Recipients | `payload.recipientEmail` alone: the user whose organisation was decided (no `payload.recipients`) |
-| Row per email | `notification_type = USER_KYC_RESULT`, `template_version = user-kyc-result/v1` |
+| Row per email | `notification_type = USER_KYC_RESULT`, `template_version = user-kyc-result/v2` |
 
 - The first command from user-service (`OutboxKycResultPublisher`), on its own exchange: a new `TOPOLOGY` row,
   with its own DLX. An Admin verified or rejected the user's KYC. The email names the organisation, the result
-  (subject and body), for a rejection the reason the Admin gave (user-service requires one; "No reason was given."
-  if a command lacks it), and when the decision was taken, in Vietnam time and UTC. A reason sent with a
+  (subject and body), for a rejection the reason the Admin gave (user-service requires one; "Không nêu lý do."
+  if a command lacks it), and when the decision was taken, in Vietnam time. A reason sent with a
   verification is not shown. It promises no next step: user-service can move a rejected profile back to PENDING,
   but no endpoint does that yet.
 - **No queue is declared ahead.** user-service declares the exchange, not our queue, and its outbox poller treats
@@ -156,8 +168,8 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 - Every decision is a new command (new `eventId`): a user rejected, then verified after resubmitting, gets two
   emails.
 - Same claim, dedup, redelivery and dead-letter rules as the signed-contract email; the address, the organisation
-  name and the reason are never logged. The fixed lines stay within 76 characters; the name and the reason are
-  quoted as sent, so a Vietnamese one makes nodemailer send quoted-printable.
+  name and the reason are never logged. Lines stay within 76 characters; the name and the reason are quoted as
+  sent.
   `test/contract/user-kyc-result-requested.contract.spec.ts` checks the parser against the contract in both
   directions.
 
@@ -168,20 +180,20 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Queue | `notification-svc.notification.user_lock_changed_requested` (DLX `notification-svc.user.dlx`) |
 | Exchange, routing key | `agricontract.user`, `notification.user_lock_changed_requested` |
 | Recipients | `payload.recipientEmail` alone: the user whose lock changed |
-| Row per email | `notification_type = USER_LOCK_CHANGED`, `template_version = user-lock-changed/v1` |
+| Row per email | `notification_type = USER_LOCK_CHANGED`, `template_version = user-lock-changed/v2` |
 
 - user-service publishes it (`OutboxLockChangePublisher`) once it has applied a `reputation.locked` or
   `reputation.unlocked`; a stale revision it ignores publishes nothing. `effectiveUntil` is the lock stored after
   the change, so the email has three cases:
-  - `LOCKED`: locked until `effectiveUntil` (Vietnam time and UTC), and while locked the user cannot create
+  - `LOCKED`: locked until `effectiveUntil` (Vietnam time), and while locked the user cannot create
     listings or offers, nor sign contracts (user-service design §3);
   - `UNLOCKED` with `null`: no lock is left;
   - `UNLOCKED` with a date: one lock was lifted but another still applies until then; the email does not say
     "unlocked".
-- `reasonCode` is quoted as sent (`(none given)` if empty): its values have no agreed wording.
+- `reasonCode` is quoted as sent (`(không nêu)` if empty): its values have no agreed wording.
 - Same row, DLX and caveat as the KYC result: no queue is declared ahead, so lock changes applied before this
   service first starts wait in user-service's outbox. Same claim, dedup, redelivery and dead-letter rules as the
-  signed-contract email; lines stay within 76 characters, so the mail goes out as 7bit.
+  signed-contract email; lines stay within 76 characters (quoted-printable, D146).
   `test/contract/user-lock-changed-requested.contract.spec.ts` checks the parser against the contract in both
   directions.
 
@@ -193,10 +205,10 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Exchange, routing key | `agricontract.inspection`, `notification.level1_5_assignment_waiting_requested` |
 | Recipients | `OPERATOR_EMAIL` (design §7 `notification.operatorEmail`) alone: the command names nobody |
 | Row per email | one kind per `stage`, `recipient_user_id` null (an address, not an account): |
-| | `WAITING_STARTED` → `LEVEL1_5_WAITING_STARTED`, `level1-5-waiting-started/v1` |
-| | `STILL_WAITING` → `LEVEL1_5_STILL_WAITING`, `level1-5-still-waiting/v1` |
-| | `ASSIGNED` → `LEVEL1_5_ASSIGNED_AFTER_WAIT`, `level1-5-assigned-after-wait/v1` |
-| | `CANCELLED` (#493, D57) → `LEVEL1_5_WAITING_CANCELLED`, `level1-5-waiting-cancelled/v1` |
+| | `WAITING_STARTED` → `LEVEL1_5_WAITING_STARTED`, `level1-5-waiting-started/v2` |
+| | `STILL_WAITING` → `LEVEL1_5_STILL_WAITING`, `level1-5-still-waiting/v2` |
+| | `ASSIGNED` → `LEVEL1_5_ASSIGNED_AFTER_WAIT`, `level1-5-assigned-after-wait/v2` |
+| | `CANCELLED` (#493, D57) → `LEVEL1_5_WAITING_CANCELLED`, `level1-5-waiting-cancelled/v2` |
 
 - inspection-service publishes it (#439) when a Level 1.5 request finds no inspector: once when the wait starts,
   at most once per business day while it lasts, once when an inspector is assigned, or once when the request is
@@ -204,7 +216,7 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   own command, so each is its own email; a replayed `eventId` sends once.
 - The body gives `contractId`, `milestoneId`, the `reason` in plain words (`NO_ELIGIBLE`: no inspector is
   eligible; `ALL_EXCLUDED`: every eligible inspector already had this milestone) and `waitingSince` in Vietnam
-  time and UTC. While waiting, it tells the Operator to ask an Admin for more INSPECTOR accounts and never to pick
+  time. While waiting, it tells the Operator to ask an Admin for more INSPECTOR accounts and never to pick
   an inspector by hand. No stage names an inspector.
 - **`OPERATOR_EMAIL` unset or blank**: the service starts with a warning, and every one of these commands is
   dead-lettered at once (no retry) with `OPERATOR_EMAIL is not set, so this operator alert has no recipient`.
@@ -214,7 +226,7 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   yet, and #439 must publish there and declare this queue, its DLQ and the DLX ahead with these exact names and
   options. Until then nothing arrives here.
 - Same claim, dedup, redelivery and dead-letter rules as the signed-contract email; lines stay within 76
-  characters, so the mail goes out as 7bit. `test/contract/level15-assignment-waiting-requested.contract.spec.ts`
+  characters (quoted-printable, D146). `test/contract/level15-assignment-waiting-requested.contract.spec.ts`
   checks the parser against the contract in both directions.
 
 ### Level 1.5 inspector assignment (Phase 2, `notification.level1_5_inspector_assignment_requested`, D57)
@@ -225,14 +237,13 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Exchange, routing key | `agricontract.inspection`, `notification.level1_5_inspector_assignment_requested` |
 | Recipients | `payload.recipients`: exactly one, role `INSPECTOR` |
 | Row per email | one kind per `stage`, `recipient_user_id` = the inspector's `userId`: |
-| | `ASSIGNED` → `LEVEL1_5_INSPECTOR_ASSIGNED`, `level1-5-inspector-assigned/v1` |
-| | `CANCELLED` → `LEVEL1_5_INSPECTOR_CANCELLED`, `level1-5-inspector-cancelled/v1` |
+| | `ASSIGNED` → `LEVEL1_5_INSPECTOR_ASSIGNED`, `level1-5-inspector-assigned/v2` |
+| | `CANCELLED` → `LEVEL1_5_INSPECTOR_CANCELLED`, `level1-5-inspector-cancelled/v2` |
 
 - inspection-service publishes it (#493) to the inspector it picked: `ASSIGNED` once per assignment, `CANCELLED`
   once if the assignment ends because the dispute ended (concession or agreed settlement). Each is its own
   command, so each is its own email; a replayed `eventId` sends once.
-- `ASSIGNED` gives `contractId`, `milestoneId`, `commissionId`, `reportDueAt` and `freeCancelUntil` in Vietnam time
-  and UTC, and tells the inspector not to start before `freeCancelUntil`: until then the case may still be
+- `ASSIGNED` gives `contractId`, `milestoneId`, `commissionId`, `reportDueAt` and `freeCancelUntil` in Vietnam time, and tells the inspector not to start before `freeCancelUntil`: until then the case may still be
   cancelled. `CANCELLED` says the case is closed and no visit or report is needed.
 - **A second recipient, or a role other than `INSPECTOR`, is dead-lettered at once** (the contract allows one
   inspector only); the log names the problem, never the address.
@@ -249,9 +260,9 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Exchange, routing key | `agricontract.escrow`, `notification.escrow_leg_alert_requested` |
 | Recipients | `OPERATOR_EMAIL` (design §7 `notification.operatorEmail`) alone: the command names nobody |
 | Row per email | one kind per `stage`, `recipient_user_id` null (an address, not an account): |
-| | `STUCK` → `ESCROW_LEG_STUCK`, `escrow-leg-stuck/v1` |
-| | `RESOLVED` → `ESCROW_LEG_RESOLVED`, `escrow-leg-resolved/v1` |
-| | `RETURN_EXHAUSTED` → `ESCROW_LEG_RETURN_EXHAUSTED`, `escrow-leg-return-exhausted/v1` |
+| | `STUCK` → `ESCROW_LEG_STUCK`, `escrow-leg-stuck/v2` |
+| | `RESOLVED` → `ESCROW_LEG_RESOLVED`, `escrow-leg-resolved/v2` |
+| | `RETURN_EXHAUSTED` → `ESCROW_LEG_RETURN_EXHAUSTED`, `escrow-leg-return-exhausted/v2` |
 
 - escrow-service's leg monitor publishes it (#528, milestone-escrow design §3.1b): `STUCK` once per waiting
   episode when a deposit leg waits on the bank (`REQUESTED`, `CANCEL_PENDING`, `RETURN_REQUESTED`) past
@@ -259,8 +270,8 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   when a return failed with no resend left. Each is its own command, so each is its own email; a replayed
   `eventId` sends once.
 - Every mail gives `contractId`, `legId`, `legKind`, `party`, `legStatus` (with what it means), `amount` (digits
-  grouped as text, never through a float, + `VND`), `bankCommandEventId` and `since` in Vietnam time and UTC
-  ("Waiting since", or "Last failed return" for `RETURN_EXHAUSTED`). `STUCK` adds how to read the bank log for
+  grouped as text, never through a float, as `1.700.000,00 ₫`), `bankCommandEventId` and `since` in Vietnam time
+  ("Chờ từ", or "Lần hoàn thất bại gần nhất" for `RETURN_EXHAUSTED`). `STUCK` adds how to read the bank log for
   the bank command id: a `bank_command_replay_mismatch` line, a ledger line (result lost on the way back), or
   nothing (the command never reached the bank: check the escrow outbox and the DLQs).
 - Any `legStatus` parses with any `stage`: which status a stage is sent in is escrow's rule.
@@ -277,15 +288,15 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Exchange, routing keys | `agricontract.escrow`, the two eventTypes |
 | Recipients | `OPERATOR_EMAIL` (design §7 `notification.operatorEmail`) alone: neither command names anybody |
 | Row per email | `recipient_user_id` null (an address, not an account): |
-| | remedy leg alert → `ESCROW_REMEDY_LEG_FAILED`, `escrow-remedy-leg-failed/v1` |
-| | remedy rejected → `ESCROW_REMEDY_REJECTED`, `escrow-remedy-rejected/v1` |
+| | remedy leg alert → `ESCROW_REMEDY_LEG_FAILED`, `escrow-remedy-leg-failed/v2` |
+| | remedy rejected → `ESCROW_REMEDY_REJECTED`, `escrow-remedy-rejected/v2` |
 
 - escrow-service publishes both (#609, milestone-escrow design §6.8, the terminal money guard). The contract
   stays `ACTIVE` until every remedy leg has completed, so each alert is about a contract that cannot settle or
   terminate yet.
 - **Remedy leg alert**, once per leg the bank refused with no resend left: `contractId`, `remedyDecisionId`,
   `remedyLegId`, the payee `party`, `amount` (grouped as text, + `VND`), `bankCommandEventId` to grep the bank
-  log for, and `since` in Vietnam time and UTC. It tells the operator to fix the cause (kill switch, bank error),
+  log for, and `since` in Vietnam time. It tells the operator to fix the cause (kill switch, bank error),
   then press resend: `POST /api/v1/contracts/{contractId}/remedy/retry-legs`, which resends every failed leg of
   the contract with its original bank command id; amount and payee cannot be changed there.
 - **Remedy rejected**, once per decision escrow refused as a whole (its legs exceed the money still locked, so
@@ -310,11 +321,11 @@ same dedup and log rules:
 
 | `purpose` | Sent by | The code confirms | `notification_type` | `template_version` |
 | --- | --- | --- | --- | --- |
-| `SIGN_CONTRACT` (or absent, as contract-service sends a signing code) | contract-service | signing the contract | `CONTRACT_SIGNING_OTP` | `otp-email/v1` |
-| `CANCEL_ACTIVATION` | contract-service | a party's request to cancel a signed contract whose deposit lock failed | `ACTIVATION_CANCEL_OTP` | `otp-activation-cancel/v1` |
-| `CONCEDE_DISPUTE` (#493, D57) | contract-service | accepting the other party's position in a milestone dispute | `CONCEDE_DISPUTE_OTP` | `otp-concede-dispute/v1` |
-| `SETTLE_DISPUTE` (#493, D57) | contract-service | proposing or accepting an agreed settlement amount in a milestone dispute | `SETTLE_DISPUTE_OTP` | `otp-settle-dispute/v1` |
-| `VERIFY_EMAIL` (#344, D45) | user-service | the email address given at registration | `VERIFY_EMAIL_OTP` | `otp-verify-email/v1` |
+| `SIGN_CONTRACT` (or absent, as contract-service sends a signing code) | contract-service | signing the contract | `CONTRACT_SIGNING_OTP` | `otp-email/v2` |
+| `CANCEL_ACTIVATION` | contract-service | a party's request to cancel a signed contract whose deposit lock failed | `ACTIVATION_CANCEL_OTP` | `otp-activation-cancel/v2` |
+| `CONCEDE_DISPUTE` (#493, D57) | contract-service | accepting the other party's position in a milestone dispute | `CONCEDE_DISPUTE_OTP` | `otp-concede-dispute/v2` |
+| `SETTLE_DISPUTE` (#493, D57) | contract-service | proposing or accepting an agreed settlement amount in a milestone dispute | `SETTLE_DISPUTE_OTP` | `otp-settle-dispute/v2` |
+| `VERIFY_EMAIL` (#344, D45) | user-service | the email address given at registration | `VERIFY_EMAIL_OTP` | `otp-verify-email/v2` |
 
 Any other value, `null` included, is a `400`. `contractId` and `signedContentHash` depend on the purpose, as the
 contract's `if/then/else` says: required for the four contract purposes (and when `purpose` is absent or invalid),

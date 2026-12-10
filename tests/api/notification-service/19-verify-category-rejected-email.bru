@@ -21,10 +21,12 @@ tests {
   });
 
   test("subject matches category rejected template", function() {
-    expect(res.getBody().items[0].Content.Headers.Subject[0]).to.equal("[AgriContract] Category proposal rejected");
+    const { mailSubject } = require('./e2e/helpers.js');
+    expect(mailSubject(res.getBody().items[0])).to.equal("[AgriContract] Danh mục đề xuất bị từ chối");
   });
 
   test("body includes rejection reason", function() {
-    expect(res.getBody().items[0].Content.Body).to.include("Trung ten voi danh muc da co");
+    const { mailText } = require('./e2e/helpers.js');
+    expect(mailText(res.getBody().items[0])).to.include("Trung ten voi danh muc da co");
   });
 }

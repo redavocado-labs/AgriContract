@@ -56,19 +56,19 @@ describe('NotifyEscrowLegAlertUseCase', () => {
     [
       'STUCK',
       legAlertCommand(),
-      'An escrow deposit is waiting on the bank too long',
+      'Khoản tiền cọc ký quỹ chờ ngân hàng quá lâu',
       COMMAND_KINDS.escrowLegStuck,
     ],
     [
       'RESOLVED',
       RESOLVED,
-      'A stuck escrow deposit has its bank result',
+      'Khoản tiền cọc ký quỹ bị treo đã có kết quả ngân hàng',
       COMMAND_KINDS.escrowLegResolved,
     ],
     [
       'RETURN_EXHAUSTED',
       RETURN_EXHAUSTED,
-      'An escrow deposit return failed with no retry left',
+      'Hoàn tiền cọc ký quỹ thất bại, hết lượt gửi lại',
       COMMAND_KINDS.escrowLegReturnExhausted,
     ],
   ])(
@@ -146,32 +146,32 @@ describe('NotifyEscrowLegAlertUseCase', () => {
 
 describe('escrowLegAlertBody', () => {
   const GREP = [
-    'Search the bank-service log for the bank command id:',
-    '- a bank_command_replay_mismatch line: the bank got another command',
-    '  with this id and different content, and will not answer this one;',
-    '- a ledger line for it: the bank applied it, and its result was lost',
-    '  on the way back to escrow-service;',
-    '- nothing: the command never reached the bank; check the escrow-service',
-    '  outbox and the dead-letter queues.',
+    'Tìm mã lệnh ngân hàng trong log của bank-service:',
+    '- có dòng bank_command_replay_mismatch: ngân hàng đã nhận một lệnh khác',
+    '  cùng mã nhưng khác nội dung, và sẽ không trả lời lệnh này;',
+    '- có dòng sổ cái cho lệnh: ngân hàng đã thực hiện, nhưng kết quả bị mất',
+    '  trên đường về escrow-service;',
+    '- không có gì: lệnh chưa tới ngân hàng; kiểm tra outbox của',
+    '  escrow-service và các hàng đợi dead-letter.',
   ];
 
-  it('STUCK (escrow-leg-stuck/v1): every detail of the leg and how to trace the bank command', () => {
+  it('STUCK (escrow-leg-stuck/v2): every detail of the leg and how to trace the bank command', () => {
     expect(escrowLegAlertBody(legAlertCommand())).toBe(
       [
-        'An escrow deposit leg has waited on the bank longer than expected.',
-        'escrow-service sent the bank a command for it and has no result yet.',
-        'The leg stays as it is until the result arrives; you will get one',
-        'more email when it does.',
+        'Một khoản tiền cọc ký quỹ đã chờ ngân hàng lâu hơn dự kiến.',
+        'escrow-service đã gửi lệnh tới ngân hàng và chưa có kết quả. Khoản',
+        'này giữ nguyên cho đến khi có kết quả; bạn sẽ nhận thêm một email khi',
+        'có kết quả.',
         '',
-        `Contract:     ${LEG_ALERT_CONTRACT_ID}`,
-        `Leg:          ${LEG_ALERT_LEG_ID}`,
-        'Leg kind:     DEPOSIT',
-        'Party:        BUYER',
-        'Status:       REQUESTED (lock sent to the bank, no result yet)',
-        'Amount:       150,000,000.00 VND',
-        `Bank command: ${LEG_ALERT_BANK_COMMAND_ID}`,
-        'Waiting since:',
-        '2026-11-21 10:00:00 Vietnam time (2026-11-21T03:00:00.000Z UTC)',
+        `Hợp đồng:     ${LEG_ALERT_CONTRACT_ID}`,
+        `Khoản (leg):  ${LEG_ALERT_LEG_ID}`,
+        'Loại khoản:   DEPOSIT',
+        'Bên:          BUYER',
+        'Trạng thái:   REQUESTED (đã gửi lệnh phong tỏa, chưa có kết quả)',
+        'Số tiền:      150.000.000,00 ₫',
+        `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
+        'Chờ từ:',
+        '21/11/2026 10:00:00 (giờ Việt Nam)',
         '',
         ...GREP,
         '',
@@ -179,58 +179,60 @@ describe('escrowLegAlertBody', () => {
     );
   });
 
-  it('RESOLVED (escrow-leg-resolved/v1): the leg as it is now, no action', () => {
+  it('RESOLVED (escrow-leg-resolved/v2): the leg as it is now, no action', () => {
     expect(escrowLegAlertBody(RESOLVED)).toBe(
       [
-        'An escrow deposit leg that was reported stuck has now received its',
-        'bank result. Nothing more is needed from you for this leg.',
+        'Khoản tiền cọc ký quỹ đã báo bị treo nay đã có kết quả từ ngân hàng.',
+        'Bạn không cần làm gì thêm với khoản này.',
         '',
-        `Contract:     ${LEG_ALERT_CONTRACT_ID}`,
-        `Leg:          ${LEG_ALERT_LEG_ID}`,
-        'Leg kind:     DEPOSIT',
-        'Party:        BUYER',
-        'Status:       LOCKED (locked by the bank)',
-        'Amount:       150,000,000.00 VND',
-        `Bank command: ${LEG_ALERT_BANK_COMMAND_ID}`,
-        'Waiting since:',
-        '2026-11-21 10:00:00 Vietnam time (2026-11-21T03:00:00.000Z UTC)',
+        `Hợp đồng:     ${LEG_ALERT_CONTRACT_ID}`,
+        `Khoản (leg):  ${LEG_ALERT_LEG_ID}`,
+        'Loại khoản:   DEPOSIT',
+        'Bên:          BUYER',
+        'Trạng thái:   LOCKED (ngân hàng đã phong tỏa)',
+        'Số tiền:      150.000.000,00 ₫',
+        `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
+        'Chờ từ:',
+        '21/11/2026 10:00:00 (giờ Việt Nam)',
         '',
       ].join('\n'),
     );
   });
 
-  it('RETURN_EXHAUSTED (escrow-leg-return-exhausted/v1): not returned, since is the last failed return', () => {
+  it('RETURN_EXHAUSTED (escrow-leg-return-exhausted/v2): not returned, since is the last failed return', () => {
     expect(escrowLegAlertBody(RETURN_EXHAUSTED)).toBe(
       [
-        'Returning an escrow deposit to its owner failed, and no resend is',
-        'left: escrow-service will not try this return again on its own.',
-        'The deposit has not been returned.',
+        'Hoàn tiền cọc ký quỹ cho chủ sở hữu thất bại và đã hết lượt gửi lại:',
+        'escrow-service sẽ không tự thử lại lần hoàn này. Tiền cọc chưa được',
+        'hoàn.',
         '',
-        `Contract:     ${LEG_ALERT_CONTRACT_ID}`,
-        `Leg:          ${LEG_ALERT_LEG_ID}`,
-        'Leg kind:     DEPOSIT',
-        'Party:        SELLER',
-        'Status:       RETURN_FAILED (return failed)',
-        'Amount:       150,000,000.00 VND',
-        `Bank command: ${LEG_ALERT_BANK_COMMAND_ID}`,
-        'Last failed return:',
-        '2026-11-21 16:30:00 Vietnam time (2026-11-21T09:30:00.000Z UTC)',
+        `Hợp đồng:     ${LEG_ALERT_CONTRACT_ID}`,
+        `Khoản (leg):  ${LEG_ALERT_LEG_ID}`,
+        'Loại khoản:   DEPOSIT',
+        'Bên:          SELLER',
+        'Trạng thái:   RETURN_FAILED (hoàn không thành)',
+        'Số tiền:      150.000.000,00 ₫',
+        `Lệnh ngân hàng: ${LEG_ALERT_BANK_COMMAND_ID}`,
+        'Lần hoàn thất bại gần nhất:',
+        '21/11/2026 16:30:00 (giờ Việt Nam)',
         '',
-        'Search the bank-service log for the bank command id to see why the',
-        'return failed.',
+        'Tìm mã lệnh ngân hàng trong log của bank-service để biết vì sao hoàn',
+        'không thành.',
         '',
       ].join('\n'),
     );
   });
 
   it.each([
-    ['0.00', '0.00 VND'],
-    ['999.50', '999.50 VND'],
-    ['1000.00', '1,000.00 VND'],
-    ['9999999999999999.99', '9,999,999,999,999,999.99 VND'],
+    ['0.00', '0,00 ₫'],
+    ['999.50', '999,50 ₫'],
+    ['1000.00', '1.000,00 ₫'],
+    ['9999999999999999.99', '9.999.999.999.999.999,99 ₫'],
+    ['1700000000.125', '1.700.000.000,125 ₫'],
+    ['96000', '96.000,00 ₫'],
   ])('shows amount %s as %s, digit for digit', (amount, shown) => {
     expect(escrowLegAlertBody({ ...legAlertCommand(), amount })).toContain(
-      `Amount:       ${shown}\n`,
+      `Số tiền:      ${shown}\n`,
     );
   });
 

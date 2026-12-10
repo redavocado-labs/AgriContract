@@ -1,3 +1,4 @@
+import { PARTY_VI } from '../vietnamese';
 import type { FundType, RemedyLeg, RemedyType } from '../commands';
 import { vnd } from '../vnd';
 
@@ -7,24 +8,24 @@ import { vnd } from '../vnd';
  */
 
 const LEG_TYPES: Record<RemedyType, string> = {
-  NONE: 'no transfer',
-  PAYMENT_SETTLEMENT: 'payment',
-  PAYMENT_REFUND: 'refund',
-  DEPOSIT_FORFEITURE: 'forfeited deposit',
-  CONTRACTUAL_PENALTY: 'contractual penalty',
-  DAMAGES_COMPENSATION: 'damages',
+  NONE: 'không chuyển tiền',
+  PAYMENT_SETTLEMENT: 'thanh toán',
+  PAYMENT_REFUND: 'hoàn tiền',
+  DEPOSIT_FORFEITURE: 'mất tiền cọc',
+  CONTRACTUAL_PENALTY: 'phạt vi phạm hợp đồng',
+  DAMAGES_COMPENSATION: 'bồi thường thiệt hại',
 };
 
 const FUNDS: Record<FundType, string> = {
-  BUYER_DEPOSIT: "the buyer's deposit",
-  SELLER_DEPOSIT: "the seller's deposit",
-  MILESTONE_PAYMENT: 'the milestone payment',
+  BUYER_DEPOSIT: 'tiền cọc của bên mua',
+  SELLER_DEPOSIT: 'tiền cọc của bên bán',
+  MILESTONE_PAYMENT: 'tiền của đợt',
 };
 
-/** "- 45,000,000.00 VND to the seller:" / "  payment, from the milestone payment". */
+/** "- 45.000.000,00 ₫ cho bên bán:" / "  thanh toán, từ tiền của đợt". */
 export function legLines(leg: RemedyLeg): string[] {
   return [
-    `- ${vnd(leg.amount)} to the ${leg.role.toLowerCase()}:`,
-    `  ${LEG_TYPES[leg.remedyType]}, from ${FUNDS[leg.fundType]}`,
+    `- ${vnd(leg.amount)} cho ${PARTY_VI[leg.role]}:`,
+    `  ${LEG_TYPES[leg.remedyType]}, từ ${FUNDS[leg.fundType]}`,
   ];
 }

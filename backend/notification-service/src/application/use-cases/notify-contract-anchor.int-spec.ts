@@ -27,6 +27,7 @@ import { COMMAND_KINDS } from '../notification-command-kinds';
 import { NotificationSender } from '../notification-sender';
 import { NotifyContractAnchorUseCase } from './notify-contract-anchor.use-case';
 import { createTransport } from 'nodemailer';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -208,12 +209,12 @@ describe('contract anchor email on real MySQL and MailHog', () => {
     const mails = await mailsContaining('buyer-a1@anchor.int.test');
     mailIds.push(...mails.map((m) => m.ID));
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      `[AgriContract] Signed contract ${anchor.contractId}`,
+    expect(mailSubject(mails[0])).toBe(
+      `[AgriContract] Hợp đồng đã ký ${anchor.contractId}`,
     );
     // The hash and the terms it covers both reach the recipient.
-    expect(mails[0].Content.Body).toContain(anchor.signedContentHash);
-    expect(mails[0].Content.Body).toContain('110400000.00');
+    expect(mailText(mails[0])).toContain(anchor.signedContentHash);
+    expect(mailText(mails[0])).toContain('110400000.00');
   });
 
   /*
@@ -238,9 +239,7 @@ describe('contract anchor email on real MySQL and MailHog', () => {
       expect(mails).toHaveLength(1);
       const lines = decodedBody(mails[0]).split('\n');
       const canonical =
-        lines[
-          lines.indexOf('Canonical form (this is what the hash covers):') + 1
-        ];
+        lines[lines.indexOf('Dạng chuẩn hoá (phần mã vân tay bao gồm):') + 1];
       expect(sha256(canonical)).toBe(hash);
     },
   );

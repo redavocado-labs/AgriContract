@@ -34,6 +34,7 @@ import { MysqlNotificationLogRepository } from '../../infrastructure/persistence
 import { NotificationSender } from '../notification-sender';
 import { NotifyEscrowRemedyLegAlertUseCase } from './notify-escrow-remedy-leg-alert.use-case';
 import { NotifyEscrowRemedyRejectedUseCase } from './notify-escrow-remedy-rejected.use-case';
+import { mailSubject, mailText } from '../../../test/support/mailhog';
 
 const config = validate(process.env);
 const db = config.db;
@@ -149,7 +150,7 @@ describe('escrow remedy alert emails on real MySQL and MailHog', () => {
         recipient_user_id: null,
         event_type: 'notification.escrow_remedy_leg_alert_requested',
         notification_type: 'ESCROW_REMEDY_LEG_FAILED',
-        template_version: 'escrow-remedy-leg-failed/v1',
+        template_version: 'escrow-remedy-leg-failed/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -157,22 +158,22 @@ describe('escrow remedy alert emails on real MySQL and MailHog', () => {
 
     const mails = await mailsTo(to);
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] A remedy payment was refused by the bank, no retry left',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Ngân hàng từ chối một khoản chuyển theo quyết định, hết lượt gửi lại',
     );
-    // Lines within 76 characters: sent as 7bit, the ids read unbroken.
+    // Vietnamese text (D146): quoted-printable, never base64.
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    const body = mails[0].Content.Body;
+    const body = mailText(mails[0]);
     for (const line of [
-      `Contract:     ${REMEDY_CONTRACT_ID}`,
-      `Decision:     ${REMEDY_DECISION_ID}`,
-      `Remedy leg:   ${REMEDY_LEG_ID}`,
-      'Payee:        SELLER',
-      'Amount:       45,000,000.00 VND',
-      `Bank command: ${REMEDY_BANK_COMMAND_ID}`,
-      '2026-11-24 15:14:59 Vietnam time (2026-11-24T08:14:59.000Z UTC)',
+      `Hợp đồng:     ${REMEDY_CONTRACT_ID}`,
+      `Quyết định:   ${REMEDY_DECISION_ID}`,
+      `Khoản chuyển: ${REMEDY_LEG_ID}`,
+      'Bên nhận:     SELLER',
+      'Số tiền:      45.000.000,00 ₫',
+      `Lệnh ngân hàng: ${REMEDY_BANK_COMMAND_ID}`,
+      '24/11/2026 15:14:59 (giờ Việt Nam)',
       'POST /api/v1/contracts/{contractId}/remedy/retry-legs',
     ]) {
       expect(body).toContain(line);
@@ -203,7 +204,7 @@ describe('escrow remedy alert emails on real MySQL and MailHog', () => {
         recipient_user_id: null,
         event_type: 'notification.escrow_remedy_rejected_requested',
         notification_type: 'ESCROW_REMEDY_REJECTED',
-        template_version: 'escrow-remedy-rejected/v1',
+        template_version: 'escrow-remedy-rejected/v2',
         status: 'SENT',
         retry_count: 0,
       },
@@ -211,19 +212,19 @@ describe('escrow remedy alert emails on real MySQL and MailHog', () => {
 
     const mails = await mailsTo(to);
     expect(mails).toHaveLength(1);
-    expect(mails[0].Content.Headers.Subject[0]).toBe(
-      '[AgriContract] Escrow rejected a remedy decision',
+    expect(mailSubject(mails[0])).toBe(
+      '[AgriContract] Ký quỹ từ chối một quyết định xử lý',
     );
     expect(mails[0].Content.Headers['Content-Transfer-Encoding']).toEqual([
-      '7bit',
+      'quoted-printable',
     ]);
-    const body = mails[0].Content.Body;
+    const body = mailText(mails[0]);
     for (const line of [
-      `Contract:     ${REMEDY_CONTRACT_ID}`,
-      `Decision:     ${REMEDY_DECISION_ID}`,
-      '2026-11-24 15:00:00 Vietnam time (2026-11-24T08:00:00.000Z UTC)',
+      `Hợp đồng:     ${REMEDY_CONTRACT_ID}`,
+      `Quyết định:   ${REMEDY_DECISION_ID}`,
+      '24/11/2026 15:00:00 (giờ Việt Nam)',
       'Remedy legs total 160000000.00 but only 150000000.00 is still locked for',
-      'It needs a developer to find the error.',
+      'Cần lập trình viên tìm lỗi.',
     ]) {
       expect(body).toContain(line);
     }
@@ -231,7 +232,7 @@ describe('escrow remedy alert emails on real MySQL and MailHog', () => {
 
   it('a rejected decision with a non-ASCII reason still reaches the operator whole', async () => {
     const to = address('f74');
-    const reason = 'Tổng các lệnh vượt số tiền còn khoá của hợp đồng';
+    const reason = 'Tổng các lệnh vượt số tiền còn phong tỏa của hợp đồng';
     const command = rejected('f74', remedyRejectedPayload({ reason }));
 
     await new NotifyEscrowRemedyRejectedUseCase(sender, to).execute(command);
@@ -239,7 +240,7 @@ describe('escrow remedy alert emails on real MySQL and MailHog', () => {
     expect(await rowsOf(command.eventId)).toMatchObject([{ status: 'SENT' }]);
     const mails = await mailsTo(to);
     expect(mails).toHaveLength(1);
-    // Not 7bit any more: the transfer encoding is nodemailer's choice.
+    // Quoted-printable, as every mail now is (D146).
     const encoding = mails[0].Content.Headers['Content-Transfer-Encoding'];
     const raw = mails[0].Content.Body;
     const text =

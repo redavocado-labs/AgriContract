@@ -40,7 +40,7 @@ async function sign(page: Page, username: string, contractId: string) {
   const panel = page.getByRole("region", { name: "Ký hợp đồng" })
   await panel.getByRole("checkbox").check()
   await pressSign(page, username)
-  const message = await mail(email, /contract signing code/, since)
+  const message = await mail(email, /Mã OTP ký hợp đồng/, since)
   const body = decodeMail(message!.Content.Body)
   expect(body).toContain(contractId)
   const code = body.match(/\b\d{6}\b/)![0]

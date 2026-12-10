@@ -37,8 +37,8 @@ const verified = (): UserKycResultRequestedCommand => ({
 
 describe('NotifyUserKycResultUseCase', () => {
   it.each([
-    ['a rejection', kycCommand(), 'Your organisation was not verified'],
-    ['a verification', verified(), 'Your organisation is verified'],
+    ['a rejection', kycCommand(), 'Tổ chức của bạn chưa được xác minh'],
+    ['a verification', verified(), 'Tổ chức của bạn đã được xác minh'],
   ])(
     'emails the user %s, with the result in the subject',
     async (_c, command, subject) => {
@@ -67,7 +67,7 @@ describe('NotifyUserKycResultUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.user_kyc_result_requested',
       notificationType: 'USER_KYC_RESULT',
-      templateVersion: 'user-kyc-result/v1',
+      templateVersion: 'user-kyc-result/v2',
       recipientUserId: KYC_USER_ID,
     });
   });
@@ -91,8 +91,8 @@ describe('NotifyUserKycResultUseCase', () => {
     });
 
     expect(email.sent.map((m) => m.subject)).toEqual([
-      '[AgriContract] Your organisation was not verified',
-      '[AgriContract] Your organisation is verified',
+      '[AgriContract] Tổ chức của bạn chưa được xác minh',
+      '[AgriContract] Tổ chức của bạn đã được xác minh',
     ]);
   });
 
@@ -109,20 +109,20 @@ describe('NotifyUserKycResultUseCase', () => {
   });
 });
 
-describe('userKycResultBody (user-kyc-result/v1)', () => {
+describe('userKycResultBody (user-kyc-result/v2)', () => {
   it('tells a rejected user which organisation, why, and when', () => {
     expect(userKycResultBody(kycCommand())).toBe(
       [
-        'The KYC verification of your organisation on AgriContract is done.',
-        'This organisation has not been verified:',
+        'Việc xác minh hồ sơ (KYC) tổ chức của bạn trên AgriContract đã xong.',
+        'Tổ chức sau chưa được xác minh:',
         '',
         '  Dak Lak Coffee Cooperative',
         '',
-        'Reason given:',
+        'Lý do:',
         '  The business licence is not legible.',
         '',
-        'Decided at:',
-        '2026-11-11 09:30:00 Vietnam time (2026-11-11T02:30:00.123Z UTC)',
+        'Thời điểm quyết định:',
+        '11/11/2026 09:30:00 (giờ Việt Nam)',
         '',
       ].join('\n'),
     );
@@ -131,13 +131,13 @@ describe('userKycResultBody (user-kyc-result/v1)', () => {
   it('tells a verified user which organisation and when, with no reason', () => {
     expect(userKycResultBody(verified())).toBe(
       [
-        'The KYC verification of your organisation on AgriContract is done.',
-        'This organisation has been verified:',
+        'Việc xác minh hồ sơ (KYC) tổ chức của bạn trên AgriContract đã xong.',
+        'Tổ chức sau đã được xác minh:',
         '',
         '  Dak Lak Coffee Cooperative',
         '',
-        'Decided at:',
-        '2026-11-11 09:30:00 Vietnam time (2026-11-11T02:30:00.123Z UTC)',
+        'Thời điểm quyết định:',
+        '11/11/2026 09:30:00 (giờ Việt Nam)',
         '',
       ].join('\n'),
     );
@@ -154,8 +154,8 @@ describe('userKycResultBody (user-kyc-result/v1)', () => {
     (reason) => {
       const body = userKycResultBody({ ...kycCommand(), reason });
 
-      expect(body).toContain('No reason was given.');
-      expect(body).not.toContain('Reason given:');
+      expect(body).toContain('Không nêu lý do.');
+      expect(body).not.toContain('Lý do:');
     },
   );
 
@@ -167,11 +167,11 @@ describe('userKycResultBody (user-kyc-result/v1)', () => {
 
     expect(body).toContain(
       [
-        'Reason given:',
+        'Lý do:',
         '  The licence is not legible.',
         '  The tax code does not match.',
         '',
-        'Decided at:',
+        'Thời điểm quyết định:',
       ].join('\n'),
     );
   });
@@ -188,7 +188,7 @@ describe('userKycResultBody (user-kyc-result/v1)', () => {
   it('names no organisation it was not sent', () => {
     expect(
       userKycResultBody({ ...kycCommand(), organizationName: ' ' }),
-    ).toContain('\n  (no organisation name on record)\n');
+    ).toContain('\n  (chưa có tên tổ chức trong hồ sơ)\n');
   });
 
   it('converts an instant sent with an offset', () => {
@@ -197,9 +197,7 @@ describe('userKycResultBody (user-kyc-result/v1)', () => {
         ...kycCommand(),
         decidedAt: '2026-11-11T09:30:00+07:00',
       }),
-    ).toContain(
-      '2026-11-11 09:30:00 Vietnam time (2026-11-11T02:30:00.000Z UTC)',
-    );
+    ).toContain('11/11/2026 09:30:00 (giờ Việt Nam)');
   });
 
   it.each([

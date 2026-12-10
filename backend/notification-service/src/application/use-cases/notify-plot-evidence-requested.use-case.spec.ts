@@ -20,7 +20,8 @@ import {
 
 const KIND = COMMAND_KINDS.plotEvidenceRequested;
 
-const SUBJECT = '[AgriContract] More evidence needed for one of your plots';
+const SUBJECT =
+  '[AgriContract] Cần bổ sung bằng chứng cho một vùng trồng của bạn';
 
 function setup() {
   const logs = new InMemoryNotificationLogRepository();
@@ -66,7 +67,7 @@ describe('NotifyPlotEvidenceRequestedUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.plot_evidence_requested',
       notificationType: 'PLOT_EVIDENCE_REQUESTED',
-      templateVersion: 'plot-evidence-requested/v1',
+      templateVersion: 'plot-evidence-requested/v2',
       recipientUserId: PLOT_SELLER_ID,
     });
   });
@@ -105,48 +106,49 @@ describe('NotifyPlotEvidenceRequestedUseCase', () => {
   });
 });
 
-describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
+describe('plotEvidenceRequestedBody (plot-evidence-requested/v2)', () => {
   it('names the plot, the reasons, the note, what to upload and when', () => {
     expect(plotEvidenceRequestedBody(plotEvidenceCommand())).toBe(
       [
-        'The AgriContract Operator reviewed a plot you declared and needs more',
-        'evidence for it.',
+        'Nhân viên vận hành AgriContract đã xem xét một vùng trồng bạn khai và',
+        'cần thêm bằng chứng.',
         '',
-        'Plot:',
+        'Vùng trồng:',
         `  ${PLOT_LABEL}`,
         '',
-        'Why it is under review:',
-        "  - Overlap with another seller's plot (the boundaries cross)",
-        '  - Forest risk (the plot may lie in a forest area)',
+        'Lý do xem xét:',
+        '  - Chồng lấn với vùng trồng của bên bán khác (ranh giới cắt nhau)',
+        '  - Rủi ro rừng (vùng trồng có thể nằm trong khu vực rừng)',
         '',
-        'Note from the Operator:',
+        'Ghi chú của nhân viên vận hành:',
         `  ${PLOT_OPERATOR_NOTE}`,
         '',
-        'What to do:',
-        'On the "My plots" page of AgriContract, upload one of these for the plot:',
-        '  - a cadastral extract (JPG, PNG or PDF), or',
-        '  - a field photo: a JPG taken at the plot with a phone, with its GPS',
-        '    location, within the last 7 days (only for a plot with a forest risk',
-        '    label).',
-        'Once you upload it, the Operator reviews the plot again.',
+        'Việc cần làm:',
+        'Tại trang "Vùng trồng của tôi" trên AgriContract, tải lên một trong các',
+        'tài liệu sau cho vùng trồng:',
+        '  - trích lục địa chính (JPG, PNG hoặc PDF), hoặc',
+        '  - ảnh hiện trường: ảnh JPG chụp tại vùng trồng bằng điện thoại, có vị',
+        '    trí GPS, trong vòng 7 ngày gần nhất (chỉ cho vùng trồng có nhãn rủi',
+        '    ro rừng).',
+        'Khi bạn đã tải lên, nhân viên vận hành sẽ xem xét lại vùng trồng.',
         '',
-        'Requested at:',
-        '2026-11-29 10:00:00 Vietnam time (2026-11-29T03:00:00.000Z UTC)',
+        'Thời điểm yêu cầu:',
+        '29/11/2026 10:00:00 (giờ Việt Nam)',
         '',
       ].join('\n'),
     );
   });
 
   it.each([
-    ['OVERLAP', "Overlap with another seller's plot"],
-    ['DUPLICATE', 'Duplicate plot'],
-    ['FOREST_RISK', 'Forest risk'],
-    ['PROVINCE_MISMATCH', 'Province mismatch'],
+    ['OVERLAP', 'Chồng lấn với vùng trồng của bên bán khác'],
+    ['DUPLICATE', 'Trùng vùng trồng'],
+    ['FOREST_RISK', 'Rủi ro rừng'],
+    ['PROVINCE_MISMATCH', 'Sai tỉnh'],
   ] as const)('renders the reason %s alone', (reason, text) => {
     const body = plotEvidenceRequestedBody(withReasons([reason]));
     const reasonLines = body
-      .split('Why it is under review:\n')[1]
-      .split('\n\nNote from the Operator:')[0]
+      .split('Lý do xem xét:\n')[1]
+      .split('\n\nGhi chú của nhân viên vận hành:')[0]
       .split('\n');
 
     expect(reasonLines).toHaveLength(1);
@@ -160,10 +162,10 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
 
     expect(body).toContain(
       [
-        'Why it is under review:',
-        '  - Forest risk (the plot may lie in a forest area)',
-        '  - Duplicate plot (the same boundary as a plot already declared)',
-        "  - Overlap with another seller's plot (the boundaries cross)",
+        'Lý do xem xét:',
+        '  - Rủi ro rừng (vùng trồng có thể nằm trong khu vực rừng)',
+        '  - Trùng vùng trồng (cùng ranh giới với một vùng đã khai)',
+        '  - Chồng lấn với vùng trồng của bên bán khác (ranh giới cắt nhau)',
         '',
       ].join('\n'),
     );
@@ -174,18 +176,18 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
 
     expect(body).toContain(
       [
-        'Why it is under review:',
-        '  - Province mismatch (the plot is not in the province you declared)',
+        'Lý do xem xét:',
+        '  - Sai tỉnh (vùng trồng không nằm trong tỉnh bạn đã khai)',
         '',
       ].join('\n'),
     );
     expect(body).toContain(
       [
-        'What to do:',
-        'On the "My plots" page of AgriContract, upload a cadastral extract (JPG,',
-        "PNG or PDF) for the plot that shows the parcel's province. A field photo",
-        'cannot replace the extract for a province mismatch.',
-        'Once you upload it, the Operator reviews the plot again.',
+        'Việc cần làm:',
+        'Tại trang "Vùng trồng của tôi" trên AgriContract, tải lên trích lục địa',
+        'chính (JPG, PNG hoặc PDF) của vùng trồng có ghi tỉnh của thửa đất. Ảnh',
+        'hiện trường không thay được trích lục khi sai tỉnh.',
+        'Khi bạn đã tải lên, nhân viên vận hành sẽ xem xét lại vùng trồng.',
         '',
       ].join('\n'),
     );
@@ -196,11 +198,11 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
       withReasons(['FOREST_RISK', 'OVERLAP', 'PROVINCE_MISMATCH']),
     );
 
-    expect(body).toContain('  - Forest risk (');
-    expect(body).toContain('  - Province mismatch (');
-    expect(body).toContain('upload a cadastral extract (JPG,');
-    expect(body).not.toContain('a field photo: a JPG taken at the plot');
-    expect(body).not.toContain('upload one of these');
+    expect(body).toContain('  - Rủi ro rừng (');
+    expect(body).toContain('  - Sai tỉnh (');
+    expect(body).toContain('tải lên trích lục địa');
+    expect(body).not.toContain('ảnh hiện trường: ảnh JPG chụp tại vùng trồng');
+    expect(body).not.toContain('tải lên một trong các');
   });
 
   it.each([
@@ -213,16 +215,20 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
     (reasons) => {
       const body = plotEvidenceRequestedBody(withReasons([...reasons]));
 
-      expect(body).toContain('upload one of these for the plot:\n');
-      expect(body).toContain('  - a field photo: a JPG taken at the plot');
-      expect(body).not.toContain("shows the parcel's province");
+      expect(body).toContain(
+        'tải lên một trong các\ntài liệu sau cho vùng trồng:\n',
+      );
+      expect(body).toContain(
+        '  - ảnh hiện trường: ảnh JPG chụp tại vùng trồng',
+      );
+      expect(body).not.toContain('có ghi tỉnh của thửa đất');
     },
   );
 
   it('shows a reason sent twice once', () => {
     const body = plotEvidenceRequestedBody(withReasons(['OVERLAP', 'OVERLAP']));
 
-    expect(body.split("Overlap with another seller's plot")).toHaveLength(2);
+    expect(body.split('Chồng lấn với vùng trồng')).toHaveLength(2);
   });
 
   it("quotes the Operator's note as written, wrapped to 72 columns, keeping its own line breaks", () => {
@@ -231,8 +237,8 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
       operatorNote: `${'chồng lô '.repeat(20).trim()}\r\nGửi trích lục mới nhất.\n`,
     });
     const note = body
-      .split('Note from the Operator:\n')[1]
-      .split('\n\nWhat to do:')[0]
+      .split('Ghi chú của nhân viên vận hành:\n')[1]
+      .split('\n\nViệc cần làm:')[0]
       .split('\n');
 
     expect(note.length).toBeGreaterThan(2);
@@ -249,7 +255,7 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
         ...plotEvidenceCommand(),
         householdLabel: ' ',
       }),
-    ).toContain('\nPlot:\n  (plot without a name)\n');
+    ).toContain('\nVùng trồng:\n  (vùng trồng chưa đặt tên)\n');
   });
 
   it('converts an instant sent with an offset', () => {
@@ -258,9 +264,7 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
         ...plotEvidenceCommand(),
         requestedAt: '2026-11-29T10:00:00+07:00',
       }),
-    ).toContain(
-      '2026-11-29 10:00:00 Vietnam time (2026-11-29T03:00:00.000Z UTC)',
-    );
+    ).toContain('29/11/2026 10:00:00 (giờ Việt Nam)');
   });
 
   it('keeps every line within 76 characters', () => {
@@ -275,7 +279,7 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
     }
   });
 
-  it('writes every fixed line in English: only the label and the note are quoted as sent', () => {
+  it('writes every fixed line in Vietnamese: only the label and the note are quoted as sent', () => {
     const body = plotEvidenceRequestedBody(
       withReasons(['OVERLAP', 'DUPLICATE', 'FOREST_RISK', 'PROVINCE_MISMATCH']),
     );
@@ -285,7 +289,7 @@ describe('plotEvidenceRequestedBody (plot-evidence-requested/v1)', () => {
       .filter((line) => line !== `  ${PLOT_OPERATOR_NOTE}`);
 
     for (const line of fixed) {
-      expect(line).toMatch(/^[\x20-\x7e]*$/);
+      expect(line).not.toMatch(/\b(the|you|your|plot|upload)\b/i);
     }
   });
 });
