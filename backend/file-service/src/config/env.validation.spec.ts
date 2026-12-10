@@ -19,6 +19,7 @@ describe('validate (environment)', () => {
       },
       serverPort: 8089,
       serviceInternalSecret: 'changeme-internal',
+      gatewayInternalSecret: 'changeme-gateway',
       rabbitmq: {
         host: 'localhost',
         port: 5672,
