@@ -1,0 +1,395 @@
+/**
+ * Integration test against a real MySQL 8 with the V1/V2 migrations applied
+ * (the compose conversation-db after conversation-migrate). Not part of
+ * `npm test`; run it with
+ *   npm run test:int
+ * DB_* environment variables apply, with the usual defaults (localhost:3319).
+ */
+import { randomUUID } from 'node:crypto';
+import { createPool, type Pool } from 'mysql2/promise';
+import {
+  FakeDisputes,
+  FakeListingOwners,
+  FakeMemberships,
+  FakePush,
+  FakeRfqSummaries,
+  FixedClock,
+} from '../../../test/support/fakes';
+import { membership } from '../../../test/support/fixtures';
+import { AnchorChainHeads } from '../../application/anchor-chain-heads';
+import { ConversationUseCases } from '../../application/conversation.use-cases';
+import { ConversationEventHandlers } from '../../application/event-handlers';
+import type { MessageRange } from '../../application/ports';
+import { StaffUseCases } from '../../application/staff.use-cases';
+import { validate } from '../../config/env.validation';
+import { firstBrokenSequence } from '../../domain/message';
+import { MysqlConversationStore } from './mysql-conversation.store';
+
+const db = validate({
+  ...process.env,
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+}).db;
+const ALL: MessageRange = {
+  afterSequence: null,
+  beforeSequence: null,
+  limit: 50,
+};
+
+describe('MysqlConversationStore on real MySQL', () => {
+  let pool: Pool;
+  let store: MysqlConversationStore;
+  let members: FakeMemberships;
+  let push: FakePush;
+  let disputes: FakeDisputes;
+  let summaries: FakeRfqSummaries;
+  let listings: FakeListingOwners;
+  let useCases: ConversationUseCases;
+  let staff: StaffUseCases;
+  let handlers: ConversationEventHandlers;
+  const ids = { newId: () => randomUUID() };
+  const clock = new FixedClock();
+
+  let buyerOrg: string;
+  let sellerOrg: string;
+  let buyerUser: string;
+  let sellerUser: string;
+  let rfqId: string;
+  let listingId: string;
+
+  beforeAll(() => {
+    pool = createPool({
+      host: db.host,
+      port: db.port,
+      database: db.name,
+      user: db.username,
+      password: db.password,
+      timezone: 'Z',
+      connectionLimit: 5,
+    });
+    store = new MysqlConversationStore(pool);
+  });
+
+  afterAll(() => pool.end());
+
+  beforeEach(() => {
+    [buyerOrg, sellerOrg, buyerUser, sellerUser, rfqId, listingId] = Array.from(
+      { length: 6 },
+      () => randomUUID(),
+    );
+    members = new FakeMemberships();
+    members.add(membership(buyerUser, buyerOrg, { tradingRole: 'BUYER' }));
+    members.add(membership(sellerUser, sellerOrg, { tradingRole: 'SELLER' }));
+    push = new FakePush();
+    disputes = new FakeDisputes();
+    summaries = new FakeRfqSummaries();
+    listings = new FakeListingOwners();
+    listings.sellers.set(listingId, sellerOrg);
+    useCases = new ConversationUseCases(
+      store,
+      members,
+      summaries,
+      listings,
+      push,
+      clock,
+      ids,
+    );
+    staff = new StaffUseCases(store, disputes, clock);
+    handlers = new ConversationEventHandlers(clock, ids);
+    clock.current = new Date(clock.current.getTime() + 1_000);
+  });
+
+  const buyer = () => ({ userId: buyerUser, roles: ['BUYER'] });
+  const seller = () => ({ userId: sellerUser, roles: ['SELLER'] });
+  const introduce = () =>
+    store.inTransaction((tx) =>
+      handlers.listingIntroduced(tx, {
+        introductionId: randomUUID(),
+        rfqId,
+        rfqVersion: 1,
+        buyerOrganizationId: buyerOrg,
+        sellerOrganizationId: sellerOrg,
+        listingId,
+        score: '82.456',
+      }),
+    );
+  const theConversation = async () => {
+    const page = await useCases.list(
+      buyer(),
+      { rfqId, contractId: null },
+      0,
+      20,
+    );
+    expect(page.totalElements).toBe(1);
+    return page.content[0];
+  };
+
+  it('runs the chat of design §2–§3: introduction, reply, chain, unread, read marker', async () => {
+    await introduce();
+    await introduce();
+    const c = await theConversation();
+    expect(c).toMatchObject({
+      sellerVisible: false,
+      kind: 'RFQ',
+      status: 'OPEN',
+      unread: 2,
+    });
+    await expect(
+      useCases.get(seller(), c.conversationId),
+    ).rejects.toMatchObject({ status: 404 });
+
+    const key = randomUUID();
+    const sent = await useCases.send(buyer(), c.conversationId, key, {
+      type: 'TEXT',
+      text: 'Chào anh, còn 5 tấn không?',
+    });
+    const replay = await useCases.send(buyer(), c.conversationId, key, {
+      type: 'TEXT',
+      text: 'Chào anh, còn 5 tấn không?',
+    });
+    expect(replay).toEqual({ replayed: true, message: sent.message });
+    await expect(
+      useCases.send(buyer(), c.conversationId, key, {
+        type: 'TEXT',
+        text: 'khác',
+      }),
+    ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+
+    await useCases.send(seller(), c.conversationId, randomUUID(), {
+      type: 'LISTING_CARD',
+      listingId,
+    });
+    await useCases.send(seller(), c.conversationId, randomUUID(), {
+      type: 'TEXT',
+      text: 'Còn ạ',
+    });
+
+    const messages = await store.read((tx) =>
+      tx.messages(c.conversationId, ALL),
+    );
+    expect(messages.map((m) => [m.sequence, m.type])).toEqual([
+      [1, 'AUTO_INTRODUCTION'],
+      [2, 'AUTO_INTRODUCTION'],
+      [3, 'TEXT'],
+      [4, 'LISTING_CARD'],
+      [5, 'TEXT'],
+    ]);
+    expect(firstBrokenSequence(messages)).toBeNull();
+    expect(messages[0].createdAt).toEqual(clock.now());
+
+    const seq = async (range: Partial<MessageRange>) =>
+      (
+        await useCases.messages(seller(), c.conversationId, {
+          ...ALL,
+          ...range,
+        })
+      ).map((m) => m.sequence);
+    expect(await seq({ afterSequence: 3, limit: 1 })).toEqual([4]);
+    expect(await seq({ beforeSequence: 5, limit: 2 })).toEqual([3, 4]);
+    expect(await seq({ limit: 2 })).toEqual([4, 5]);
+
+    expect(await useCases.unreadCount(buyer())).toEqual({ unread: 4 });
+    expect(await useCases.unreadCount(seller())).toEqual({ unread: 3 });
+    await useCases.markRead(buyer(), c.conversationId, 4);
+    await useCases.markRead(buyer(), c.conversationId, 2);
+    expect(await useCases.unreadCount(buyer())).toEqual({ unread: 1 });
+  });
+
+  it('keeps messages insert-only (triggers)', async () => {
+    await introduce();
+    const c = await theConversation();
+
+    await expect(
+      pool.query("UPDATE message SET text = 'sửa' WHERE conversation_id = ?", [
+        c.conversationId,
+      ]),
+    ).rejects.toThrow(/insert-only/);
+    await expect(
+      pool.query('DELETE FROM message WHERE conversation_id = ?', [
+        c.conversationId,
+      ]),
+    ).rejects.toThrow(/insert-only/);
+  });
+
+  it('opens one conversation per (rfqId, seller) under the UNIQUE key', async () => {
+    summaries.owners.set(rfqId, {
+      buyerOrganizationId: buyerOrg,
+      status: 'OPEN',
+    });
+
+    const opened = await Promise.all([
+      useCases.openRfqConversation(buyer(), rfqId, listingId),
+      useCases.openRfqConversation(buyer(), rfqId, listingId),
+    ]);
+
+    expect(new Set(opened.map((o) => o.conversation.conversationId)).size).toBe(
+      1,
+    );
+    expect(opened.filter((o) => o.created)).toHaveLength(1);
+  });
+
+  it('gives a contract its own CONTRACT conversation next to the RFQ one (rfq_key), each with its own READ_ONLY rule (D151)', async () => {
+    const contractId = randomUUID();
+    await introduce();
+    const rfqChat = await theConversation();
+    await store.inTransaction((tx) =>
+      handlers.contractCreated(tx, {
+        contractId,
+        rfqId,
+        buyerOrganizationId: buyerOrg,
+        sellerOrganizationId: sellerOrg,
+      }),
+    );
+    const [contractChat] = (
+      await useCases.list(buyer(), { rfqId: null, contractId }, 0, 20)
+    ).content;
+    expect(contractChat).toMatchObject({
+      kind: 'CONTRACT',
+      rfqId,
+      contractId,
+      sellerVisible: true,
+      lastMessagePreview: 'Đã gửi đề nghị hợp đồng mới',
+    });
+    expect(contractChat.conversationId).not.toBe(rfqChat.conversationId);
+
+    await store.inTransaction((tx) =>
+      handlers.rfqUpdated(tx, {
+        rfqId,
+        rfqVersion: 2,
+        buyerOrganizationId: buyerOrg,
+      }),
+    );
+    expect(
+      (await useCases.get(buyer(), rfqChat.conversationId))
+        .rfqUpdatedSinceLastRead,
+    ).toBe(true);
+    await useCases.markRead(buyer(), rfqChat.conversationId, 2);
+    expect(
+      (await useCases.get(buyer(), rfqChat.conversationId))
+        .rfqUpdatedSinceLastRead,
+    ).toBe(false);
+
+    await store.inTransaction((tx) =>
+      handlers.rfqClosed(tx, { rfqId, buyerOrganizationId: buyerOrg }),
+    );
+    expect((await useCases.get(buyer(), rfqChat.conversationId)).status).toBe(
+      'READ_ONLY',
+    );
+    expect(
+      (await useCases.get(buyer(), contractChat.conversationId)).status,
+    ).toBe('OPEN');
+    expect(await store.read((tx) => tx.findRfq(rfqId))).toMatchObject({
+      status: 'CLOSED',
+      latestVersion: 2,
+    });
+
+    await store.inTransaction((tx) =>
+      handlers.contractLifecycle(tx, {
+        contractId,
+        status: 'ACTIVATION_FAILED',
+        systemEvent: 'CONTRACT_TERMINATED',
+      }),
+    );
+    const ended = await useCases.get(buyer(), contractChat.conversationId);
+    expect(ended).toMatchObject({
+      status: 'READ_ONLY',
+      lastMessagePreview: 'Hợp đồng đã chấm dứt',
+    });
+    await expect(
+      useCases.send(buyer(), contractChat.conversationId, randomUUID(), {
+        type: 'TEXT',
+        text: 'x',
+      }),
+    ).rejects.toMatchObject({ code: 'CONVERSATION_READ_ONLY' });
+
+    const staffFound = await staff.conversationsOfContract(
+      { userId: randomUUID(), roles: ['OPERATOR'] },
+      contractId,
+    );
+    expect(staffFound.map((f) => f.conversationId)).toEqual([
+      contractChat.conversationId,
+    ]);
+    expect(staffFound[0].lastMessagePreview).toBeNull();
+
+    disputes.open.add(contractId);
+    await expect(
+      staff.readForDispute(
+        { userId: randomUUID(), roles: ['ARBITRATOR'] },
+        rfqChat.conversationId,
+        'Tranh chấp chất lượng đợt 1',
+        ALL,
+      ),
+    ).rejects.toMatchObject({ status: 409, code: 'NO_OPEN_DISPUTE' });
+    const staffUser = randomUUID();
+    const read = await staff.readForDispute(
+      { userId: staffUser, roles: ['ARBITRATOR'] },
+      contractChat.conversationId,
+      'Tranh chấp chất lượng đợt 1',
+      ALL,
+    );
+    expect(read.map((m) => m.systemEvent)).toEqual([
+      'OFFER_SENT',
+      'CONTRACT_TERMINATED',
+    ]);
+    const [audits] = await pool.query(
+      'SELECT staff_roles, reason, open_dispute_contract_ids FROM staff_read_audit WHERE staff_user_id = ?',
+      [staffUser],
+    );
+    expect(audits).toEqual([
+      {
+        staff_roles: 'ARBITRATOR',
+        reason: 'Tranh chấp chất lượng đợt 1',
+        open_dispute_contract_ids: [contractId],
+      },
+    ]);
+  });
+
+  it('anchors the head of a CONTRACT conversation into event_outbox once, never an RFQ conversation (D151)', async () => {
+    const contractId = randomUUID();
+    await introduce();
+    await store.inTransaction((tx) =>
+      handlers.contractCreated(tx, {
+        contractId,
+        rfqId,
+        buyerOrganizationId: buyerOrg,
+        sellerOrganizationId: sellerOrg,
+      }),
+    );
+    const [chat] = (
+      await useCases.list(buyer(), { rfqId: null, contractId }, 0, 20)
+    ).content;
+    const anchor = new AnchorChainHeads(store, clock);
+
+    // Other test runs share the database: drain whatever they left first.
+    await anchor.run();
+    const outbox = async () =>
+      (
+        (await pool.query(
+          'SELECT envelope FROM event_outbox WHERE aggregate_id = ? ORDER BY id',
+          [chat.conversationId],
+        )) as unknown as [
+          Array<{ envelope: { payload: Record<string, unknown> } }>,
+        ]
+      )[0].map((row) => row.envelope.payload);
+    const [head] = await store.read((tx) =>
+      tx.messages(chat.conversationId, ALL),
+    );
+    expect(await outbox()).toEqual([
+      {
+        conversationId: chat.conversationId,
+        contractId,
+        lastSequence: 1,
+        headHash: head.contentHash,
+        recordedAt: clock.now().toISOString(),
+      },
+    ]);
+
+    expect(await anchor.run()).toBe(0);
+    expect(await outbox()).toHaveLength(1);
+    const [rfqRows] = (await pool.query(
+      'SELECT COUNT(*) AS n FROM event_outbox WHERE aggregate_id IN (SELECT conversation_id FROM conversation WHERE rfq_key = ?)',
+      [rfqId],
+    )) as unknown as [Array<{ n: number }>];
+    expect(Number(rfqRows[0].n)).toBe(0);
+  });
+});
