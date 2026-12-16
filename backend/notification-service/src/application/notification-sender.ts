@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   NotificationChannel,
@@ -18,6 +19,18 @@ import {
   type EmailPort,
   type EmailReceipt,
 } from './ports/email.port';
+import {
+  DEFAULT_EMAIL_PREFERENCES,
+  IN_APP_TYPES,
+  emailGroupOf,
+  type InAppNotification,
+  type NotificationSource,
+} from './in-app';
+import type {
+  InAppNotificationRepository,
+  InAppPushPort,
+  NotificationPreferenceRepository,
+} from './ports/in-app.port';
 import type { NotificationLogRepository } from './ports/notification-log.repository';
 
 /*
@@ -62,6 +75,16 @@ export interface NotificationSenderOptions {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   /** Aborted when the service stops: a claim wait then ends with ClaimWaitAbortedError. */
   shutdown?: AbortSignal;
+  /**
+   * In-app notifications and email preferences (design §11, D147). Without
+   * them (the OTP sender, unit tests of the email path) every email is sent
+   * and nothing lands on the bell.
+   */
+  inApp?: {
+    notifications: Pick<InAppNotificationRepository, 'unreadCount'>;
+    preferences: Pick<NotificationPreferenceRepository, 'find'>;
+    push: InAppPushPort;
+  };
 }
 
 /**
@@ -74,6 +97,7 @@ export class NotificationSender {
   private readonly now: () => number;
   private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   private readonly shutdown?: AbortSignal;
+  private readonly inApp?: NotificationSenderOptions['inApp'];
 
   constructor(
     private readonly logs: NotificationLogRepository,
@@ -86,6 +110,7 @@ export class NotificationSender {
       options.sleep ??
       ((ms, signal) => delay(ms, undefined, { signal }).catch(() => undefined));
     this.shutdown = options.shutdown;
+    this.inApp = options.inApp;
   }
 
   /**
@@ -110,7 +135,11 @@ export class NotificationSender {
    * quote the recipient address or provider/database texts (review #172).
    */
   async send(
-    eventId: string,
+    /**
+     * The event id, or the command itself: its `contractId` / `milestoneId`
+     * then go on the in-app row (design §11.3).
+     */
+    source: string | NotificationSource,
     kind: NotificationKind,
     recipientEmail: string,
     subject: string,
@@ -127,6 +156,11 @@ export class NotificationSender {
      */
     attachments: EmailAttachment[] = [],
   ): Promise<void> {
+    const {
+      eventId,
+      contractId = null,
+      milestoneId = null,
+    } = typeof source === 'string' ? { eventId: source } : source;
     const log = NotificationLog.create(
       eventId,
       kind,
@@ -136,8 +170,32 @@ export class NotificationSender {
       body,
       recipientUserId,
     );
-    const claim = await this.claimOrWait(log);
-    if (claim === 'ALREADY_SENT') return;
+    const inApp: InAppNotification | null =
+      this.inApp &&
+      recipientUserId !== null &&
+      IN_APP_TYPES.has(kind.notificationType)
+        ? {
+            notificationId: randomUUID(),
+            recipientUserId,
+            notificationType: kind.notificationType,
+            eventId,
+            contractId,
+            milestoneId,
+            createdAt: new Date(),
+          }
+        : null;
+
+    if (!(await this.emailWanted(eventId, recipientUserId, kind))) {
+      const created = await this.logStep(eventId, () =>
+        this.logs.recordSkipped(log, inApp),
+      );
+      if (created && inApp) await this.pushCreated(inApp);
+      return;
+    }
+
+    const claim = await this.claimOrWait(log, inApp);
+    if (claim.inAppCreated && inApp) await this.pushCreated(inApp);
+    if (claim.result === 'ALREADY_SENT') return;
 
     let receipt: EmailReceipt;
     try {
@@ -185,13 +243,22 @@ export class NotificationSender {
    */
   private async claimOrWait(
     log: NotificationLog,
-  ): Promise<'CLAIMED' | 'ALREADY_SENT'> {
+    inApp: InAppNotification | null,
+  ): Promise<{ result: 'CLAIMED' | 'ALREADY_SENT'; inAppCreated: boolean }> {
     const deadline = this.now() + CLAIM_WAIT_MS;
     for (;;) {
       const claim = await this.logStep(log.eventId, () =>
-        this.logs.claim(log, CLAIM_LEASE_MS),
+        inApp
+          ? this.logs.claimWithInApp(log, CLAIM_LEASE_MS, inApp)
+          : this.logs
+              .claim(log, CLAIM_LEASE_MS)
+              .then((result) => ({ result, inAppCreated: false })),
       );
-      if (claim !== 'IN_PROGRESS') return claim;
+      // Only the claim that inserts the log row writes the in-app row: a
+      // waiting delivery never sees inAppCreated, so it never pushes twice.
+      if (claim.result !== 'IN_PROGRESS') {
+        return { result: claim.result, inAppCreated: claim.inAppCreated };
+      }
       if (this.shutdown?.aborted) throw new ClaimWaitAbortedError(log.eventId);
       if (this.now() >= deadline) throw new SendInProgressError(log.eventId);
       await this.sleep(CLAIM_POLL_MS, this.shutdown);
@@ -226,6 +293,48 @@ export class NotificationSender {
       return await this.email.send(message);
     } finally {
       clearInterval(timer);
+    }
+  }
+
+  /**
+   * Whether the recipient wants this email (design §11.4): only an account
+   * holder has preferences, and only the four groups can be switched off.
+   */
+  private async emailWanted(
+    eventId: string,
+    userId: string | null,
+    kind: NotificationKind,
+  ): Promise<boolean> {
+    const group = emailGroupOf(kind.notificationType);
+    if (!this.inApp || userId === null || group === null) return true;
+    const preferences = await this.logStep(eventId, () =>
+      this.inApp!.preferences.find(userId),
+    );
+    return (preferences ?? DEFAULT_EMAIL_PREFERENCES)[group];
+  }
+
+  /**
+   * Pushes a new in-app row to its recipient's sockets, after its commit
+   * (design §11.5). Best effort: a failure is logged and the email goes on.
+   */
+  private async pushCreated(row: InAppNotification): Promise<void> {
+    try {
+      const unreadCount = await this.inApp!.notifications.unreadCount(
+        row.recipientUserId,
+      );
+      this.inApp!.push.push(row.recipientUserId, {
+        kind: 'NOTIFICATION',
+        notificationId: row.notificationId,
+        type: row.notificationType,
+        contractId: row.contractId,
+        milestoneId: row.milestoneId,
+        createdAt: row.createdAt.toISOString(),
+        unreadCount,
+      });
+    } catch (err) {
+      this.logger.error(
+        `Event ${row.eventId}: in-app push failed (${failureCode(err)})`,
+      );
     }
   }
 

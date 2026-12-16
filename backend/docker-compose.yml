@@ -741,6 +741,7 @@ services:
       MAIL_PORT: ${MAIL_PORT:-1025}
       # X-Internal-Secret of POST /internal/v1/notifications/otp-email (contract-service).
       SERVICE_INTERNAL_SECRET: ${SERVICE_INTERNAL_SECRET:?SERVICE_INTERNAL_SECRET must be set in .env}
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
       # notification.operatorEmail: staff alerts with no recipient of their own (Level 1.5 waiting for an
       # inspector, D49; escrow deposit leg stuck or out of return retries, D68; remedy leg out of retries or
       # remedy decision rejected by escrow, D93). Dev default lands in MailHog; unset in the app = those alerts

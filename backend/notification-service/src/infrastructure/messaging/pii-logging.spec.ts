@@ -18,6 +18,9 @@ import {
   NotifyPlotEvidenceRequestedUseCase,
   NotifyOrganizationAuthorityNoticeUseCase,
   NotifyOrganizationInvitationUseCase,
+  NotifyContractActivatedUseCase,
+  NotifyContractOfferReceivedUseCase,
+  NotifyContractSignatureRecordedUseCase,
   NotifyUserLockChangedUseCase,
   NotifyLevel15AssignmentWaitingUseCase,
   NotifyLevel15InspectorAssignmentUseCase,
@@ -102,7 +105,11 @@ async function harness(
   sendMail: jest.Mock,
   operatorEmail: string | null = 'ops@agricontract.test',
 ) {
-  const config = new ConfigService<AppConfig, true>(validate({}));
+  const config = new ConfigService<AppConfig, true>(
+    validate({
+      GATEWAY_INTERNAL_SECRET: 'gateway-test',
+    }),
+  );
   const email = new NodemailerEmailAdapter(config, () => ({ sendMail }));
   const sender = new NotificationSender(
     new InMemoryNotificationLogRepository(),
@@ -186,6 +193,11 @@ async function harness(
       sender,
       'http://localhost:5173',
     ),
+    contractOfferReceived: new NotifyContractOfferReceivedUseCase(sender),
+    contractSignatureRecorded: new NotifyContractSignatureRecordedUseCase(
+      sender,
+    ),
+    contractActivated: new NotifyContractActivatedUseCase(sender),
   });
   const consumer = new NotificationEventConsumer(amqp, routes, commands);
   await consumer.onModuleInit();

@@ -12,7 +12,9 @@ import {
 function adapterWith(sendMail: jest.Mock, env: Record<string, string> = {}) {
   const create = jest.fn(() => ({ sendMail })) as unknown as jest.Mock &
     CreateMailTransport;
-  const config = new ConfigService<AppConfig, true>(validate(env));
+  const config = new ConfigService<AppConfig, true>(
+    validate({ GATEWAY_INTERNAL_SECRET: 'gateway-test', ...env }),
+  );
   return { adapter: new NodemailerEmailAdapter(config, create), create };
 }
 
@@ -39,7 +41,11 @@ describe('NodemailerEmailAdapter', () => {
     const create = jest.fn(() => ({
       sendMail: jest.fn(),
     })) as unknown as jest.Mock & CreateMailTransport;
-    const config = new ConfigService<AppConfig, true>(validate({}));
+    const config = new ConfigService<AppConfig, true>(
+      validate({
+        GATEWAY_INTERNAL_SECRET: 'gateway-test',
+      }),
+    );
 
     new NodemailerEmailAdapter(config, create, OTP_SMTP_TIMEOUTS);
 

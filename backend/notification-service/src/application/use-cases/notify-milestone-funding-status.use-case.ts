@@ -57,7 +57,7 @@ export class NotifyMilestoneFundingStatusUseCase {
 
     for (const recipient of command.recipients) {
       await this.sender.send(
-        command.eventId,
+        command,
         KINDS[command.statusType],
         recipient.email,
         subject,

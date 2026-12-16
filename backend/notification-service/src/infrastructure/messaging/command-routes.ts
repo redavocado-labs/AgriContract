@@ -30,6 +30,9 @@ import {
   type NotifyReconciliationMismatchUseCase,
   type NotifyVerifierKeyAnchorUseCase,
   type NotifyMutualTerminationProposedUseCase,
+  type NotifyContractActivatedUseCase,
+  type NotifyContractOfferReceivedUseCase,
+  type NotifyContractSignatureRecordedUseCase,
   type NotifyUserKycResultUseCase,
   type NotifyPlotEvidenceRequestedUseCase,
   type NotifyUserLockChangedUseCase,
@@ -60,6 +63,9 @@ import {
   parseReconciliationMismatchRequested,
   parseVerifierKeyAnchorRequested,
   parseMutualTerminationProposedRequested,
+  parseContractActivatedRequested,
+  parseContractOfferReceivedRequested,
+  parseContractSignatureRecordedRequested,
   parseUserKycResultRequested,
   parsePlotEvidenceRequested,
   parseUserLockChangedRequested,
@@ -105,6 +111,9 @@ export interface CommandUseCases {
   verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase;
   mutualTerminationProposed: NotifyMutualTerminationProposedUseCase;
   plotEvidenceRequested: NotifyPlotEvidenceRequestedUseCase;
+  contractOfferReceived: NotifyContractOfferReceivedUseCase;
+  contractSignatureRecorded: NotifyContractSignatureRecordedUseCase;
+  contractActivated: NotifyContractActivatedUseCase;
 }
 
 /**
@@ -207,6 +216,14 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       ),
     'notification.plot_evidence_requested': (b) =>
       u.plotEvidenceRequested.execute(parsePlotEvidenceRequested(b)),
+    'notification.contract_offer_received_requested': (b) =>
+      u.contractOfferReceived.execute(parseContractOfferReceivedRequested(b)),
+    'notification.contract_signature_recorded_requested': (b) =>
+      u.contractSignatureRecorded.execute(
+        parseContractSignatureRecordedRequested(b),
+      ),
+    'notification.contract_activated_requested': (b) =>
+      u.contractActivated.execute(parseContractActivatedRequested(b)),
   };
 }
 

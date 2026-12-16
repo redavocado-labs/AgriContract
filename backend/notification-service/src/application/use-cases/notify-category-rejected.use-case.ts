@@ -19,7 +19,7 @@ export class NotifyCategoryRejectedUseCase {
     const body = `Danh mục "${command.name}" bạn đề xuất bị từ chối. Lý do: ${command.rejectionReason}`;
 
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.proposedByEmail,
       subject,
