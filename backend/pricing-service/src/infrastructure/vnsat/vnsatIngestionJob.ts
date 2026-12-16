@@ -1,6 +1,5 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
-import type { Logger, ReferencePriceSource } from '../../application/port';
-import { ingestVnsatPrices } from '../../application/usecase/ingestVnsatPrices';
+import { ingestVnsatPrices, type IngestVnsatDeps } from '../../application/usecase/ingestVnsatPrices';
 import type { ManualPriceDeps } from '../../application/usecase/recordManualPrice';
 import type { Config } from '../config';
 import { CONFIG, LOGGER, MANUAL_PRICE_DEPS, VNSAT_SOURCE } from '../nest/tokens';
@@ -17,8 +16,8 @@ export class VnsatPriceIngestionJob implements OnApplicationBootstrap, OnApplica
   constructor(
     @Inject(CONFIG) private readonly config: Config,
     @Inject(MANUAL_PRICE_DEPS) private readonly deps: ManualPriceDeps,
-    @Inject(LOGGER) private readonly logger: Logger,
-    @Inject(VNSAT_SOURCE) private readonly source: ReferencePriceSource,
+    @Inject(LOGGER) private readonly logger: IngestVnsatDeps['logger'],
+    @Inject(VNSAT_SOURCE) private readonly source: IngestVnsatDeps['source'],
   ) {}
 
   onApplicationBootstrap(): void {

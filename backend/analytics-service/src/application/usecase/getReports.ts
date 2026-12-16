@@ -17,6 +17,9 @@ import type { ReportReader } from '../port';
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2100;
 
+/** What the report use cases read through (the controller is handed one). */
+export type { ReportReader } from '../port';
+
 /** `year` must be a whole number from 2000 to 2100. */
 export function parseYear(raw: string | undefined): number {
   if (raw === undefined || !/^\d{4}$/.test(raw)) throw new InvalidReportQuery('year must be a 4-digit year from 2000 to 2100');
