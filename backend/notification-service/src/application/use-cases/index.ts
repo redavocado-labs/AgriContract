@@ -30,3 +30,6 @@ export { NotifyVerifierKeyAnchorUseCase } from './notify-verifier-key-anchor.use
 export { NotifyMutualTerminationProposedUseCase } from './notify-mutual-termination-proposed.use-case';
 export { NotifyOrganizationAuthorityNoticeUseCase } from './notify-organization-authority-notice.use-case';
 export { NotifyOrganizationInvitationUseCase } from './notify-organization-invitation.use-case';
+export { NotifyStaffAccountChangedUseCase } from './notify-staff-account-changed.use-case';
+export { NotifyInspectorLicenceReminderUseCase } from './notify-inspector-licence-reminder.use-case';
+export { NotifyAccountRecoveryNoticeUseCase } from './notify-account-recovery-notice.use-case';

@@ -10,6 +10,8 @@ export enum NotificationStatus {
 /** Same values as the Java enum; stored as VARCHAR(20) in `notification_logs.channel`. */
 export enum NotificationChannel {
   EMAIL = 'EMAIL',
+  /** The OTP SMS of D141 (design §2.3); recipient_email then holds the number. */
+  SMS = 'SMS',
 }
 
 /**
