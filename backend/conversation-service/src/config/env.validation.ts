@@ -25,8 +25,9 @@ export interface AppConfig {
   userServiceUrl: string;
   /** contract-service: getContractDisputeStatus. */
   contractServiceUrl: string;
-  /** rfq-service: getRfqSummaryInternal; null leaves rfqSummary null. */
+  /** product-service: getListingOwnerInternal (D150). */
   productServiceUrl: string;
+  /** rfq-service: getRfqSummaryInternal; null leaves rfqSummary null. */
   rfqServiceUrl: string | null;
   /** How long a membership read may come from the cache (reads only). */
   membershipCacheMs: number;

@@ -6,11 +6,9 @@ import {
   RFQ_ID,
   SELLER_ORG,
 } from '../../../test/support/fixtures';
-import {
-  DisputeStatusClient,
-  ListingOwnerClient,
-  RfqSummaryClient,
-} from './dispute-status.client';
+import { DisputeStatusClient } from './dispute-status.client';
+import { ListingOwnerClient } from './listing-owner.client';
+import { RfqSummaryClient } from './rfq-summary.client';
 import { MembershipClient } from './membership.client';
 
 const json = (status: number, body: unknown) =>
@@ -162,6 +160,17 @@ describe('RfqSummaryClient', () => {
         http(() => json(200, { rfqId: RFQ_ID, version: 2 })),
       ).latest(RFQ_ID),
     ).resolves.toEqual({ rfqId: RFQ_ID, version: 2 });
+    await expect(
+      new RfqSummaryClient(
+        http(() =>
+          json(200, {
+            rfqId: RFQ_ID,
+            version: 2,
+            buyerOrganizationId: BUYER_ORG,
+          }),
+        ),
+      ).latest(RFQ_ID),
+    ).resolves.toStrictEqual({ rfqId: RFQ_ID, version: 2 });
     await expect(
       new RfqSummaryClient(http(() => json(503, {}))).latest(RFQ_ID),
     ).resolves.toBeNull();
