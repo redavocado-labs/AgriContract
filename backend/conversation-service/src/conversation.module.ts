@@ -32,11 +32,9 @@ import {
 } from './application/ports';
 import { StaffUseCases } from './application/staff.use-cases';
 import type { AppConfig } from './config/env.validation';
-import {
-  DisputeStatusClient,
-  ListingOwnerClient,
-  RfqSummaryClient,
-} from './infrastructure/clients/dispute-status.client';
+import { DisputeStatusClient } from './infrastructure/clients/dispute-status.client';
+import { ListingOwnerClient } from './infrastructure/clients/listing-owner.client';
+import { RfqSummaryClient } from './infrastructure/clients/rfq-summary.client';
 import { MembershipClient } from './infrastructure/clients/membership.client';
 import {
   AdminConversationsController,
