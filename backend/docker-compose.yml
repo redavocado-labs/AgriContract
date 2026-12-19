@@ -722,6 +722,17 @@ services:
       AUDIT_VERIFY_CRON: ${AUDIT_VERIFY_CRON:-0 0 2 * * SUN}
       AUDIT_VERIFY_ADMIN_EMAILS: ${AUDIT_VERIFY_ADMIN_EMAILS:?AUDIT_VERIFY_ADMIN_EMAILS must be set in .env}
       AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS: ${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS:?AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS must be set in .env}
+      # Platform PDF signing key (D154), made once by scripts/generate-document-signing-key.sh. Without it only
+      # audit-service refuses to start; the other services are not held up by it.
+      DOCUMENT_SIGNING_KEYSTORE_PATH: /run/secrets/document-signing.p12
+      DOCUMENT_SIGNING_KEYSTORE_PASSWORD: ${DOCUMENT_SIGNING_KEYSTORE_PASSWORD:-}
+    volumes:
+      - type: bind
+        source: ${DOCUMENT_SIGNING_KEYSTORE_FILE:-${HOME}/.config/agricontract/document-signing.p12}
+        target: /run/secrets/document-signing.p12
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       audit-db:
         condition: service_healthy
