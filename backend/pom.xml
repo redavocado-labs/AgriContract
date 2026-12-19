@@ -31,6 +31,7 @@
         <module>inspection-service</module>
         <module>bank-service</module>
         <module>audit-service</module>
+        <module>rfq-service</module>
     </modules>
 
     <properties>
