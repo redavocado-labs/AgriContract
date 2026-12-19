@@ -1,5 +1,11 @@
 package com.agricontract.product.infrastructure.web;
 
+import com.agricontract.product.application.dto.CategoryDetail;
+import com.agricontract.product.application.dto.CategoryPage;
+import com.agricontract.product.application.usecase.ListCategoriesForReviewUseCase;
+import com.agricontract.product.application.usecase.ListMyCategoryProposalsUseCase;
+import com.agricontract.product.domain.repository.PageQuery;
+import java.time.Instant;
 import com.agricontract.product.application.dto.CategoryResponse;
 import com.agricontract.product.application.dto.CategorySummary;
 import com.agricontract.product.application.usecase.ApproveCategoryUseCase;
@@ -56,6 +62,8 @@ class CategoryControllerTest {
     @MockBean private RejectCategoryUseCase rejectCategoryUseCase;
     @MockBean private AssignCategoryCommodityUseCase assignCategoryCommodityUseCase;
     @MockBean private ListApprovedCategoriesUseCase listApprovedCategoriesUseCase;
+    @MockBean private ListMyCategoryProposalsUseCase listMyCategoryProposalsUseCase;
+    @MockBean private ListCategoriesForReviewUseCase listCategoriesForReviewUseCase;
     @Autowired private ObjectMapper objectMapper;
 
     private static MockHttpServletRequestBuilder as(String role, MockHttpServletRequestBuilder request) {
@@ -199,5 +207,51 @@ class CategoryControllerTest {
         mockMvc.perform(get("/api/v1/categories").header("X-Gateway-Secret", "gw-secret"))
                 .andExpect(status().is4xxClientError());
         verifyNoInteractions(listApprovedCategoriesUseCase);
+    }
+
+    // ---------- #901 category lists ----------
+
+    private static CategoryDetail detail(CategoryStatus status, String rejectionReason) {
+        return new CategoryDetail("0b6f7a2e-5c1d-4f4e-9a51-2a8d3c1e9f01", "Cà phê Arabica", status, rejectionReason,
+                "user-1", null, Instant.parse("2026-12-01T03:00:00Z"), 0);
+    }
+
+    @Test
+    void listMine_isTheCallersProposals_inTheFrozenCategoryDetail() throws Exception {
+        when(listMyCategoryProposalsUseCase.execute("user-1"))
+                .thenReturn(List.of(detail(CategoryStatus.REJECTED, "Trùng danh mục")));
+
+        String body = mockMvc.perform(as("SELLER", get("/api/v1/categories/mine")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("REJECTED"))
+                .andExpect(jsonPath("$[0].rejectionReason").value("Trùng danh mục"))
+                .andExpect(jsonPath("$[0].productCount").value(0))
+                .andReturn().getResponse().getContentAsString();
+        for (JsonNode item : objectMapper.readTree(body)) {
+            FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "CategoryDetail", item);
+        }
+        mockMvc.perform(as("BUYER", get("/api/v1/categories/mine"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listForReview_operatorOnly_passesStatusQAndPage_inTheFrozenCategoryPage() throws Exception {
+        when(listCategoriesForReviewUseCase.execute(any(), any(), any()))
+                .thenReturn(new CategoryPage(List.of(detail(CategoryStatus.PENDING, null)), 1, 5, 6, 2));
+
+        String body = mockMvc.perform(as("OPERATOR", get("/api/v1/admin/categories"))
+                        .param("status", "PENDING").param("q", "ca phe").param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].rejectionReason").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "CategoryPage", objectMapper.readTree(body));
+        verify(listCategoriesForReviewUseCase).execute(CategoryStatus.PENDING, "ca phe", PageQuery.of(1, 5));
+
+        mockMvc.perform(as("SELLER", get("/api/v1/admin/categories"))).andExpect(status().isForbidden());
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/categories")).param("status", "ARCHIVED"))
+                .andExpect(status().isOk());
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/categories")).param("status", "DELETED"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/categories")).param("size", "101"))
+                .andExpect(status().isBadRequest());
     }
 }

@@ -1,5 +1,11 @@
 package com.agricontract.product.infrastructure.persistence.repository;
 
+import com.agricontract.product.domain.model.vo.CategoryStatus;
+import com.agricontract.product.domain.repository.CategoryListing;
+import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.testsupport.PlotFixtures;
+import java.time.Instant;
+import java.util.List;
 import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.infrastructure.persistence.mapper.CategoryMapperImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,8 +48,25 @@ class CategoryPersistenceTest {
                 id, name, id, status, commodity);
     }
 
+    // #901: who proposed it and when, for the category lists
+    private void insert(String id, String name, String status, String proposedBy, String createdAt) {
+        jdbcTemplate.update("""
+                        INSERT INTO categories (category_id, name, normalized_name, status, proposed_by,
+                            proposed_by_email, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, 'p@test.vn', ?, ?)""",
+                id, name, id, status, proposedBy, createdAt, createdAt);
+    }
+
+    private void product(String productId, String categoryId) {
+        jdbcTemplate.update("""
+                        INSERT INTO products (product_id, name, unit, category_id, created_at, updated_at)
+                        VALUES (?, 'Ca phe', 'kg', ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())""", productId, categoryId);
+    }
+
     @BeforeEach
     void setUp() {
+        PlotFixtures.deletePlotsAndListings(jdbcTemplate);
+        jdbcTemplate.update("DELETE FROM products");
         jdbcTemplate.update("DELETE FROM categories");
     }
 
@@ -65,5 +88,46 @@ class CategoryPersistenceTest {
         insert("cat-4", "Bơ", "PENDING", null);
 
         assertThat(categoryRepository.findAllApprovedOrderByName()).isEmpty();
+    }
+
+    // listMyCategoryProposals (#901): only the caller's, any status, newest first, with createdAt and productCount
+    @Test
+    void proposedBy_newestFirst_withCreatedAtAndProductCount() {
+        insert("cat-1", "Ca phe Robusta", "APPROVED", "seller-1", "2026-12-01 03:00:00");
+        insert("cat-2", "Ca phe Arabica", "REJECTED", "seller-1", "2026-12-02 03:00:00");
+        insert("cat-3", "Tieu", "PENDING", "seller-2", "2026-12-03 03:00:00");
+        product("p-1", "cat-1");
+        product("p-2", "cat-1");
+
+        List<CategoryListing> mine = categoryRepository.findProposedBy("seller-1");
+
+        assertThat(mine).extracting(l -> l.category().getCategoryId().value()).containsExactly("cat-2", "cat-1");
+        assertThat(mine.get(0).createdAt()).isEqualTo(Instant.parse("2026-12-02T03:00:00Z"));
+        assertThat(mine).extracting(CategoryListing::productCount).containsExactly(0L, 2L);
+        assertThat(categoryRepository.findProposedBy("nobody")).isEmpty();
+    }
+
+    // listCategoriesForReview (#901): PENDING oldest first, anything else by name; q contains, case-insensitive
+    @Test
+    void forReview_ordersAndFilters() {
+        insert("cat-1", "Ca phe Robusta", "PENDING", "seller-1", "2026-12-03 03:00:00");
+        insert("cat-2", "Ca cao", "PENDING", "seller-1", "2026-12-01 03:00:00");
+        insert("cat-3", "Bo_sap", "APPROVED", "seller-2", "2026-12-02 03:00:00");
+        insert("cat-4", "Tieu", "REJECTED", "seller-2", "2026-12-04 03:00:00");
+
+        assertThat(ids(CategoryStatus.PENDING, null)).containsExactly("cat-2", "cat-1");
+        assertThat(ids(null, null)).containsExactly("cat-3", "cat-2", "cat-1", "cat-4");
+        assertThat(ids(null, "CA ")).containsExactly("cat-2", "cat-1");
+        assertThat(ids(null, "o_s")).containsExactly("cat-3");
+        assertThat(ids(null, "%")).isEmpty();
+        assertThat(categoryRepository.countForReview(CategoryStatus.PENDING, null)).isEqualTo(2);
+        assertThat(categoryRepository.countForReview(null, "ca")).isEqualTo(2);
+        assertThat(categoryRepository.findForReview(null, null, PageQuery.of(1, 3)))
+                .extracting(l -> l.category().getCategoryId().value()).containsExactly("cat-4");
+    }
+
+    private List<String> ids(CategoryStatus status, String q) {
+        return categoryRepository.findForReview(status, q, PageQuery.of(0, 20)).stream()
+                .map(l -> l.category().getCategoryId().value()).toList();
     }
 }
