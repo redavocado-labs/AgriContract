@@ -24,6 +24,7 @@ AGENTS.md
 .agents/
 backend/scripts/*
 !backend/scripts/dev-seed.sh
+!backend/scripts/generate-document-signing-key.sh
 !backend/scripts/seed/
 !backend/scripts/seed/**
 !backend/scripts/demo/

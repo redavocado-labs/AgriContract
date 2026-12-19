@@ -9,6 +9,15 @@ BACKEND="$DEMO/../backend"
 FRONTEND="$DEMO/../frontend"
 cd "$BACKEND"
 
+echo "==> PDF signing key (D154): made once in ~/.config/agricontract/, then always the same"
+# A key named in the shell or in .env wins; otherwise the default one is made (first run) or reused.
+env_value() { sed -n "s/^$1=//p" .env 2> /dev/null | tail -1; }
+if [[ -z "${DOCUMENT_SIGNING_KEYSTORE_FILE:-}" && -z "$(env_value DOCUMENT_SIGNING_KEYSTORE_FILE)" ]]; then
+  SIGNING_ENV="$(bash scripts/generate-document-signing-key.sh)"
+  export DOCUMENT_SIGNING_KEYSTORE_FILE="$(sed -n 's/^DOCUMENT_SIGNING_KEYSTORE_FILE=//p' <<< "$SIGNING_ENV")"
+  export DOCUMENT_SIGNING_KEYSTORE_PASSWORD="$(sed -n 's/^DOCUMENT_SIGNING_KEYSTORE_PASSWORD=//p' <<< "$SIGNING_ENV")"
+fi
+
 echo "==> Backend stack (docker-compose.yml + compose.demo.yml)"
 docker compose -f docker-compose.yml -f compose.demo.yml up -d
 

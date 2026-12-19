@@ -4,6 +4,7 @@
 #   bash demo/reset.sh        # asks first
 #   bash demo/reset.sh -y     # no question
 # Only the compose project of backend/ is touched; other stacks on this machine are left alone. ~6–10 minutes.
+# The PDF signing key in ~/.config/agricontract/ is kept (D154): the fresh audit chain registers the same key again.
 set -euo pipefail
 DEMO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DEMO/../backend"

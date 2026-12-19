@@ -54,10 +54,11 @@ jobs:
 
       # Throwaway secrets for this run only; the database password matches the compose MySQL default. The External
       # Verifier key pair is made per run too: bank-service trusts its public half, the kill-switch scenario (#279)
-      # signs with the private half (E2E_VERIFIER_PRIVATE_KEY_FILE).
+      # signs with the private half (E2E_VERIFIER_PRIVATE_KEY_FILE). The PDF signing key (D154) is made per run as well.
       - name: Write .env
         run: |
           secret() { openssl rand -hex 24; }
+          signing_env=$(bash scripts/generate-document-signing-key.sh --out "$RUNNER_TEMP/document-signing")
           openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/verifier-private.pem"
           verifier_public=$(openssl pkey -in "$RUNNER_TEMP/verifier-private.pem" -pubout | tr -d '\n')
           cat > .env <<EOF
@@ -92,6 +93,7 @@ jobs:
           BANK_RECONCILIATION_ADMIN_EMAILS=admin@example.com
           BANK_RECONCILIATION_CRON=-
           INSPECTION_FILE_DOWNLOAD_ENABLED=true
+          $signing_env
           EOF
 
       # The services the golden flow calls, their dependencies, and reputation-service: it is the only consumer of
