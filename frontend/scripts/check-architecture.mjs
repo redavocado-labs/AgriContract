@@ -14,7 +14,7 @@ const featureDependencies = new Map([
   ["escrow", ["contracts", "milestones"]],
   ["eudr", []],
   ["inspections", ["auth"]],
-  ["kyc", []],
+  ["kyc", ["organization"]],
   ["level2-inspection", ["inspections"]],
   ["listings", ["organization", "plots"]],
   ["milestones", ["auth", "contracts", "level2-inspection"]],
