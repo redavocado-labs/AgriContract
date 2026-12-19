@@ -2,6 +2,7 @@ package com.agricontract.product.domain.repository;
 
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.ListingId;
+import com.agricontract.product.domain.model.vo.RegistryEntryId;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -36,6 +37,9 @@ public interface ListingRepository {
     long countOpenForReservation();
 
     List<Listing> findBySellerId(String sellerId, PageQuery page);
+
+    /** Listings whose plots were copied from this registry entry, any status (getMyPlot, #901). */
+    List<Listing> findUsingPlot(RegistryEntryId registryEntryId);
     long countBySellerId(String sellerId);
 
     /**

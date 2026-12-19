@@ -16,6 +16,17 @@ public interface PlotFileStore {
     StoredFile store(String actingUserId, String idempotencyKey, String contentType, long contentLength,
                      InputStream body);
 
+    /**
+     * getFile: the bytes of a READY file, streamed; the caller closes the stream (#901).
+     *
+     * @throws com.agricontract.product.common.exception.FileServiceUnavailableException no answer, or any answer
+     *         but 200 (a file recorded READY here that file-service does not serve is file-service out of step)
+     */
+    FileContent open(String fileId);
+
+    record FileContent(String contentType, long contentLength, InputStream body) {
+    }
+
     /** status is file-service's: PROCESSING, READY or FAILED. */
     record StoredFile(String fileId, String status) {
     }

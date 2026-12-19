@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -46,6 +47,12 @@ public class PlotFileRepositoryImpl implements PlotFileRepository {
     public Optional<PlotFile> latestOf(RegistryEntryId registryEntryId, PlotFileKind kind) {
         return jpaRepository.findFirstByRegistryEntryIdAndKindOrderByUploadedAtDescFileIdDesc(registryEntryId.value(),
                 kind).map(PlotFileRepositoryImpl::toDomain);
+    }
+
+    @Override
+    public List<PlotFile> findByPlotNewestFirst(RegistryEntryId registryEntryId) {
+        return jpaRepository.findByRegistryEntryIdOrderByUploadedAtDescFileIdDesc(registryEntryId.value()).stream()
+                .map(PlotFileRepositoryImpl::toDomain).toList();
     }
 
     @Override

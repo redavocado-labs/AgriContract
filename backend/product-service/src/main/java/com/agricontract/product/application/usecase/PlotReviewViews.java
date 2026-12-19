@@ -1,6 +1,7 @@
 package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.OverlappingPlotView;
+import com.agricontract.product.application.dto.PlotFileRow;
 import com.agricontract.product.application.dto.PlotGeometryView;
 import com.agricontract.product.application.dto.PlotReviewDecisionView;
 import com.agricontract.product.application.dto.PlotReviewDetail;
@@ -9,6 +10,7 @@ import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.PlotOverlap;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
+import com.agricontract.product.domain.repository.PlotFileRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -28,6 +30,7 @@ import java.util.stream.Collectors;
 class PlotReviewViews {
 
     private final PlotRegistryRepository plotRegistryRepository;
+    private final PlotFileRepository plotFileRepository;
 
     List<PlotReviewItem> items(List<PlotReview> reviews) {
         Map<RegistryEntryId, PlotRegistryEntry> plots =
@@ -54,7 +57,9 @@ class PlotReviewViews {
                 item.status(), item.reasons(), item.overlapPercent(), item.openedAt(), PlotGeometryView.from(plot),
                 overlapping, plot.getGeoRiskLevel(), plot.getVerificationLevel(), plot.getCadastralExtractFileId(),
                 plot.getFieldPhotoVerifiedAt(),
-                review.getDecisions().stream().map(PlotReviewDecisionView::from).toList());
+                review.getDecisions().stream().map(PlotReviewDecisionView::from).toList(),
+                plotFileRepository.findByPlotNewestFirst(plot.getRegistryEntryId()).stream()
+                        .map(PlotFileRow::from).toList());
     }
 
     private static PlotReviewItem item(PlotReview review, PlotRegistryEntry plot) {

@@ -5,10 +5,12 @@ import com.agricontract.product.application.dto.PlotReviewDetail;
 import com.agricontract.product.application.dto.PlotReviewPage;
 import com.agricontract.product.application.dto.PlotReviewPageRequest;
 import com.agricontract.product.application.usecase.DecidePlotReviewUseCase;
+import com.agricontract.product.application.usecase.DownloadPlotReviewFileUseCase;
 import com.agricontract.product.application.usecase.GetPlotReviewUseCase;
 import com.agricontract.product.application.usecase.ListPlotReviewsUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,11 +29,13 @@ public class AdminPlotReviewController {
     private final ListPlotReviewsUseCase listPlotReviewsUseCase;
     private final GetPlotReviewUseCase getPlotReviewUseCase;
     private final DecidePlotReviewUseCase decidePlotReviewUseCase;
+    private final DownloadPlotReviewFileUseCase downloadPlotReviewFileUseCase;
 
     /** Default status OPEN and NEEDS_EVIDENCE, oldest opened first; {@code status=OPEN,ACCEPTED} filters. */
     @GetMapping
     public ResponseEntity<PlotReviewPage> list(@ModelAttribute @Valid PlotReviewPageRequest request) {
-        return ResponseEntity.ok(listPlotReviewsUseCase.execute(request.statuses(), request.toPageQuery()));
+        return ResponseEntity.ok(listPlotReviewsUseCase.execute(request.statuses(), request.getReason(),
+                request.toPageQuery()));
     }
 
     @GetMapping("/{reviewId}")
@@ -46,5 +50,12 @@ public class AdminPlotReviewController {
             @RequestBody @Valid DecidePlotReviewRequest request,
             @AuthenticationPrincipal String operatorId) {
         return ResponseEntity.ok(decidePlotReviewUseCase.execute(reviewId, operatorId, idempotencyKey, request));
+    }
+
+    /** downloadPlotReviewFile (#901): a READY file of the reviewed plot; files of other plots are 404. */
+    @GetMapping("/{reviewId}/files/{fileId}")
+    public ResponseEntity<InputStreamResource> downloadFile(@PathVariable String reviewId,
+                                                            @PathVariable String fileId) {
+        return PlotFileResponses.file(downloadPlotReviewFileUseCase.execute(reviewId, fileId));
     }
 }

@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * file-service storeOnBehalfOf over HTTP (supplementary-services-api.yaml, D60), the same call contract-service makes
+ * file-service storeOnBehalfOf and getFile over HTTP (supplementary-services-api.yaml, D60), the same call contract-service makes
  * for milestone evidence (D71): the raw body streamed through with its Content-Length, never buffered in memory.
  */
 @Slf4j
@@ -87,6 +87,37 @@ public class HttpPlotFileStore implements PlotFileStore {
         // can rely on, and nothing was recorded here, so both are safe to retry with the same key
         log.warn("event=file_service_unexpected_status operation=storeOnBehalfOf status={}", status);
         throw new FileServiceUnavailableException();
+    }
+
+    @Override
+    public FileContent open(String fileId) {
+        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId))
+                .timeout(readTimeout)
+                .header("X-Internal-Secret", internalSecret)
+                .GET()
+                .build();
+        HttpResponse<InputStream> response;
+        try {
+            response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        } catch (IOException e) {
+            log.warn("event=file_service_unavailable operation=getFile reason={}", e.getMessage());
+            throw new FileServiceUnavailableException();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new FileServiceUnavailableException();
+        }
+        if (response.statusCode() != 200) {
+            try (InputStream ignored = response.body()) {
+                // only released: the body of a failed read is not logged
+            } catch (IOException ignored) {
+                // nothing to release
+            }
+            log.warn("event=file_service_unexpected_status operation=getFile status={}", response.statusCode());
+            throw new FileServiceUnavailableException();
+        }
+        String contentType = response.headers().firstValue("Content-Type").orElse("application/octet-stream");
+        long length = response.headers().firstValueAsLong("Content-Length").orElse(-1);
+        return new FileContent(contentType, length, response.body());
     }
 
     private StoredFile parse(String body) {

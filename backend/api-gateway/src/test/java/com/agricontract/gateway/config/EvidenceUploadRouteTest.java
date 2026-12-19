@@ -83,6 +83,9 @@ class EvidenceUploadRouteTest {
 
         assertThat(match(HttpMethod.GET, "/api/v1/plots").getId()).isEqualTo("product-service");
         assertThat(match(HttpMethod.POST, "/api/v1/plots/p1/other").getId()).isEqualTo("product-service");
+        // #901: the import preview takes the same KML as the import
+        assertThat(match(HttpMethod.POST, "/api/v1/plots/import-preview").getId()).isEqualTo("product-plot-kml-import");
+        assertThat(limit(match(HttpMethod.POST, "/api/v1/plots/import-preview"))).isEqualTo(5_242_880L);
         assertThat(match(HttpMethod.POST, "/api/v1/inspections/c1/milestones/m1/reports").getId())
                 .isEqualTo("inspection-service");
     }

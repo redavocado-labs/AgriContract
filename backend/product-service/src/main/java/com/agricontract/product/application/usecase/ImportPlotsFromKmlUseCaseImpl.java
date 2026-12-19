@@ -107,8 +107,8 @@ public class ImportPlotsFromKmlUseCaseImpl implements ImportPlotsFromKmlUseCase 
         return new Imported(entries, result);
     }
 
-    // everything decided from the file alone, before any lock is taken
-    private static List<Candidate> candidates(List<KmlPlacemark> placemarks) {
+    // everything decided from the file alone, before any lock is taken; previewPlotImport reads the same (#901)
+    static List<Candidate> candidates(List<KmlPlacemark> placemarks) {
         if (placemarks.isEmpty()) {
             throw new IllegalArgumentException("KML contains no Placemark");
         }
@@ -156,7 +156,7 @@ public class ImportPlotsFromKmlUseCaseImpl implements ImportPlotsFromKmlUseCase 
     }
 
     /** A placemark ready to register, or the reason it is rejected. */
-    private record Candidate(String name, PlotGeometry geometry, String rejection) {
+    record Candidate(String name, PlotGeometry geometry, String rejection) {
     }
 
     private record Imported(List<PlotRegistryEntry> entries, PlotImportResult result) {

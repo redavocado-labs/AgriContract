@@ -30,6 +30,7 @@ import com.agricontract.product.infrastructure.messaging.OutboxPlotEvidenceReque
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ForestBaselineRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.PlotFileRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
 import com.agricontract.product.testsupport.PlotFixtures;
@@ -73,7 +74,8 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PlotRegistryRepositoryImpl.class, ProvinceBoundaryRepositoryImpl.class, ForestBaselineRepositoryImpl.class,
-        PlotReviewRepositoryImpl.class, PlotRegistryMapperImpl.class, ClockConfig.class, PlotReviewConfig.class,
+        PlotReviewRepositoryImpl.class, PlotFileRepositoryImpl.class, PlotRegistryMapperImpl.class, ClockConfig.class,
+        PlotReviewConfig.class,
         SpringTransactionRunner.class, PlotRegistrar.class, PlotReviewRaiser.class, PlotReviewViews.class,
         CheckPlotForestBaselineUseCaseImpl.class, ListPlotReviewsUseCaseImpl.class, GetPlotReviewUseCaseImpl.class,
         DecidePlotReviewUseCaseImpl.class, OutboxPlotEvidenceRequestPublisher.class,
