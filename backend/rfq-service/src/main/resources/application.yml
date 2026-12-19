@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: rfq-service
+  datasource:
+    url: ${RFQ_DB_URL:jdbc:mysql://localhost:3320/rfq_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${RFQ_DB_USERNAME}
+    password: ${RFQ_DB_PASSWORD}
+    hikari:
+      connection-init-sql: "SET time_zone = '+00:00'"
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${RFQ_MIGRATION_USERNAME}
+    password: ${RFQ_MIGRATION_PASSWORD}
+    clean-disabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      # RfqInput is additionalProperties: false.
+      fail-on-unknown-properties: true
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+gateway:
+  internal-secret: ${GATEWAY_INTERNAL_SECRET}
+service:
+  internal-secret: ${SERVICE_INTERNAL_SECRET}
+server:
+  port: ${SERVER_PORT:8095}
+user-service:
+  url: ${USER_SERVICE_URL:http://localhost:8081}
+product-service:
+  url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+reputation-service:
+  url: ${REPUTATION_SERVICE_URL:http://localhost:8088}
+internal-http:
+  connect-timeout-ms: ${RFQ_INTERNAL_CONNECT_TIMEOUT_MS:1000}
+  read-timeout-ms: ${RFQ_INTERNAL_READ_TIMEOUT_MS:3000}
+  match-read-timeout-ms: ${RFQ_MATCH_READ_TIMEOUT_MS:10000}
+rfq:
+  jobs:
+    enabled: ${RFQ_JOBS_ENABLED:true}
+    expiry-interval: ${RFQ_EXPIRY_INTERVAL:PT1M}
+    rematch-interval: ${RFQ_REMATCH_INTERVAL:PT1M}
+  dlq-monitor:
+    enabled: ${RFQ_DLQ_MONITOR_ENABLED:true}
+    interval-ms: ${RFQ_DLQ_MONITOR_INTERVAL_MS:300000}
+    timeout-ms: ${RFQ_DLQ_MONITOR_TIMEOUT_MS:3000}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+agricontract:
+  eventing:
+    outbox:
+      enabled: ${RFQ_OUTBOX_ENABLED:true}
+      exchange: agricontract.rfq

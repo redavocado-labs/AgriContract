@@ -17,6 +17,7 @@ COPY reputation-service/pom.xml ./reputation-service/pom.xml
 COPY inspection-service/pom.xml ./inspection-service/pom.xml
 COPY bank-service/pom.xml ./bank-service/pom.xml
 COPY audit-service/pom.xml ./audit-service/pom.xml
+COPY rfq-service/pom.xml ./rfq-service/pom.xml
 RUN --mount=type=cache,target=/root/.m2 mvn $MVN_OPTS dependency:go-offline -pl audit-service -am -q
 # Shared library modules the service may depend on; -am builds them in the same reactor.
 COPY shared/java-eventing/src ./shared/java-eventing/src
