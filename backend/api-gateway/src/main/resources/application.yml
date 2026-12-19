@@ -200,6 +200,11 @@ spring:
           order: 1
           predicates:
             - Path=/api/v1/reputation/**, /api/v1/admin/reputation/**
+        - id: rfq-service
+          uri: ${RFQ_SERVICE_URL:http://localhost:8095}
+          order: 1
+          predicates:
+            - Path=/api/v1/rfqs, /api/v1/rfqs/**
         - id: pricing-service
           uri: ${PRICING_SERVICE_URL:http://localhost:8091}
           order: 1
