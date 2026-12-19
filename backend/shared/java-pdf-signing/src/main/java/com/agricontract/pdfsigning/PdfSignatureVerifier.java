@@ -1,6 +1,9 @@
 package com.agricontract.pdfsigning;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.bouncycastle.asn1.ASN1InputStream;
@@ -19,7 +22,8 @@ import java.util.List;
 
 /**
  * Checks a PDF the way a reader does for the platform signature: exactly one signature, its byte range covering the
- * whole file except the signature itself, and the CMS signature valid over those bytes. A self-signed certificate is
+ * whole file except the signature itself, a certification with DocMDP P=1 (no change allowed), and the CMS signature
+ * valid over those bytes. A self-signed certificate is
  * valid for whoever made it, so the caller must also compare {@link Result#signerFingerprint()} with the platform's
  * registered fingerprint (hash-chain §4.7). Never throws on a damaged file: it is reported as not valid.
  */
@@ -50,6 +54,10 @@ public final class PdfSignatureVerifier {
                     || (long) range[2] + range[3] != pdf.length) {
                 return Result.invalid("the signature does not cover the whole file");
             }
+            String certification = certificationProblem(document, signature);
+            if (certification != null) {
+                return Result.invalid(certification);
+            }
             CMSSignedData cms = cms(signature, pdf);
             Collection<SignerInformation> signers = cms.getSignerInfos().getSigners();
             if (signers.size() != 1) {
@@ -72,6 +80,30 @@ public final class PdfSignatureVerifier {
             // A changed byte can break the file, the CMS blob or the digest check: all mean "not intact".
             return Result.invalid("unreadable or altered: " + e.getClass().getSimpleName() + ": " + e.getMessage());
         }
+    }
+
+    /**
+     * The platform signature certifies the document with DocMDP P=1 (PdfSigner): the catalog's /Perms /DocMDP is this
+     * signature and its transform allows no change. A signature without it would let a reader accept later edits.
+     */
+    private static String certificationProblem(PDDocument document, PDSignature signature) {
+        COSDictionary perms = document.getDocumentCatalog().getCOSObject().getCOSDictionary(COSName.PERMS);
+        COSDictionary docMdp = perms == null ? null : perms.getCOSDictionary(COSName.DOCMDP);
+        if (docMdp != signature.getCOSObject()) {
+            return "the signature is not a certification signature (no /Perms /DocMDP)";
+        }
+        if (!(signature.getCOSObject().getDictionaryObject(COSName.getPDFName("Reference")) instanceof COSArray refs)) {
+            return "the certification signature has no DocMDP reference";
+        }
+        for (int i = 0; i < refs.size(); i++) {
+            if (refs.getObject(i) instanceof COSDictionary reference
+                    && COSName.DOCMDP.equals(reference.getCOSName(COSName.getPDFName("TransformMethod")))) {
+                COSDictionary params = reference.getCOSDictionary(COSName.getPDFName("TransformParams"));
+                int permission = params == null ? -1 : params.getInt(COSName.P, 2); // ISO 32000-1: P defaults to 2
+                return permission == 1 ? null : "the certification allows changes (DocMDP P=" + permission + ")";
+            }
+        }
+        return "the certification signature has no DocMDP reference";
     }
 
     /** /Contents is zero-padded to the reserved size; the CMS blob is only its first DER object. */
