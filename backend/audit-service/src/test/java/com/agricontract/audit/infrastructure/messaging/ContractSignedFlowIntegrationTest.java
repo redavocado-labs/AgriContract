@@ -12,6 +12,7 @@ import com.agricontract.audit.infrastructure.web.InternalAuditRecordsController;
 import com.agricontract.audit.infrastructure.web.InternalSecretFilter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.agricontract.audit.infrastructure.TestSigningKeystore;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,9 +96,18 @@ class ContractSignedFlowIntegrationTest {
         registry.add("gateway.internal-secret", () -> "test-only-gateway-secret");
         registry.add("audit.external-verifier.api-key", () -> "test-only-verifier-key");
         registry.add("service.internal-secret", () -> "test-only-service-secret");
+        registry.add("document-signing.keystore-path", SIGNING_KEYSTORE::toString);
+        registry.add("document-signing.keystore-password", () -> TestSigningKeystore.PASSWORD);
     }
 
+    static final java.nio.file.Path SIGNING_KEYSTORE = TestSigningKeystore.create();
+
     @Autowired RabbitTemplate rabbit;
+    @Autowired com.agricontract.pdfsigning.DocumentSigningKey signingKey;
+    @Autowired com.agricontract.audit.application.usecase.VerifyAuditChainUseCase verifyAuditChain;
+    @Autowired com.agricontract.audit.domain.repository.AuditRecordRepository auditRecords;
+    @Autowired com.agricontract.audit.application.port.TransactionRunner transactionRunner;
+    @Autowired com.agricontract.audit.application.port.AuditNotificationPublisher auditNotifications;
     @Autowired AmqpAdmin admin;
     @Autowired VerifyChainJob verifyChainJob;
     @Autowired IngestAuditEventUseCase ingest;
@@ -129,6 +139,21 @@ class ContractSignedFlowIntegrationTest {
                 """));
     }
 
+    /** D154: start-up registered the configured PDF signing certificate in the chain, as a SYSTEM record. */
+    @Test
+    void startUpRegisteredTheSigningCertificateOnce() throws Exception {
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT subject_type, subject_id, source_event_id,"
+                + " source_hash, content FROM audit_record WHERE source_type = 'DOCUMENT_SIGNING_KEY_REGISTERED'");
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.getFirst()).containsEntry("subject_type", "SYSTEM").containsEntry("subject_id", "SYSTEM")
+                .containsEntry("source_hash", signingKey.fingerprintHex());
+        JsonNode content = JSON.readTree((String) rows.getFirst().get("content"));
+        assertThat(content.get("fingerprint").asText()).isEqualTo(signingKey.fingerprint());
+        assertThat(content.get("subjectDn").asText()).isEqualTo(signingKey.subjectDn());
+        assertThat(content.has("privateKey")).isFalse();
+    }
+
     @Test
     void tamperedChainEnqueuesOnlyOneAlertForAdminAndAllSoftwareBuyers() throws Exception {
         root().update("DELETE FROM event_outbox");
@@ -153,6 +178,28 @@ class ContractSignedFlowIntegrationTest {
         } finally {
             root().update("UPDATE audit_record SET content = ? WHERE record_id = ?", original, target);
         }
+    }
+
+    /** D154: a swapped key file is caught by the weekly check: one frozen-schema alert, no digest. */
+    @Test
+    void anotherSigningKeyEnqueuesOnlyOneAlertAndNoDigest() throws Exception {
+        root().update("DELETE FROM event_outbox");
+        String registeredId = jdbc.queryForObject("SELECT record_id FROM audit_record"
+                + " WHERE source_type = 'DOCUMENT_SIGNING_KEY_REGISTERED'", String.class);
+        var swapped = com.agricontract.pdfsigning.DocumentSigningKey.load(TestSigningKeystore.create().toString(),
+                TestSigningKeystore.PASSWORD);
+        var check = new com.agricontract.audit.application.usecase.RunScheduledChainVerificationUseCase(
+                verifyAuditChain, auditRecords, transactionRunner, auditNotifications,
+                new com.agricontract.audit.application.dto.DocumentSigningCertificate(swapped.fingerprint(),
+                        swapped.fingerprintHex(), swapped.subjectDn(), swapped.notBefore(), swapped.notAfter()));
+
+        check.execute();
+
+        JsonNode command = onlyAuditCommand("notification.audit_failure_requested");
+        assertThat(command.at("/payload/failureSummary")).isEqualTo(JSON.valueToTree(Map.of(
+                "reason", "DOCUMENT_SIGNING_KEY_MISMATCH", "recordId", registeredId,
+                "registeredFingerprint", signingKey.fingerprint(), "configuredFingerprint", swapped.fingerprint())));
+        assertThat(command.at("/payload/recipients")).hasSize(3);
     }
 
     private JsonNode onlyAuditCommand(String eventType) throws Exception {

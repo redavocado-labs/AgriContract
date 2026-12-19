@@ -28,6 +28,9 @@ public interface AuditRecordRepository {
 
     Optional<StoredAuditRecord> findBySourceEventId(String sourceEventId);
 
+    /** The oldest record of this subject with this source type (lowest global_seq); empty when there is none. */
+    Optional<StoredAuditRecord> findFirst(SubjectType subjectType, String subjectId, String sourceType);
+
     /** Up to {@code limit} records with global_seq greater than {@code afterSeq}, in global_seq order. */
     List<StoredAuditRecord> findAfter(long afterSeq, int limit);
 

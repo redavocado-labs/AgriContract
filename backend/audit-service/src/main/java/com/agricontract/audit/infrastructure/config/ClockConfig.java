@@ -1,5 +1,6 @@
 package com.agricontract.audit.infrastructure.config;
 
+import com.agricontract.audit.application.dto.DocumentSigningCertificate;
 import com.agricontract.audit.application.port.AuditNotificationPublisher;
 import com.agricontract.audit.application.port.TransactionRunner;
 import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
@@ -49,7 +50,9 @@ public class ClockConfig {
 
     @Bean
     RunScheduledChainVerificationUseCase runScheduledChainVerificationUseCase(VerifyAuditChainUseCase verify,
-            AuditRecordRepository records, TransactionRunner transactions, AuditNotificationPublisher notifications) {
-        return new RunScheduledChainVerificationUseCase(verify, records, transactions, notifications);
+            AuditRecordRepository records, TransactionRunner transactions, AuditNotificationPublisher notifications,
+            DocumentSigningCertificate signingCertificate) {
+        return new RunScheduledChainVerificationUseCase(verify, records, transactions, notifications,
+                signingCertificate);
     }
 }

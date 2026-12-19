@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +46,18 @@ public class OutboxAuditNotificationPublisher implements AuditNotificationPublis
     public void chainBroken(String recordId, String reason) {
         publish(FAILURE, Map.of("recipients", failureRecipients, "failureSummary",
                 Map.of("recordId", recordId, "reason", reason)));
+    }
+
+    @Override
+    public void signingKeyMismatch(String reason, String recordId, String registeredFingerprint,
+                                   String configuredFingerprint) {
+        // failureSummary is a free object (contract) that notification-service shows whole in the mail.
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("reason", reason);
+        summary.put("recordId", recordId);
+        summary.put("registeredFingerprint", registeredFingerprint);
+        summary.put("configuredFingerprint", configuredFingerprint);
+        publish(FAILURE, Map.of("recipients", failureRecipients, "failureSummary", summary));
     }
 
     private void publish(String type, Map<String, Object> payload) {

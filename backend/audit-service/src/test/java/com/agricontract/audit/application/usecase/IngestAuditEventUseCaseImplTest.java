@@ -92,6 +92,14 @@ class IngestAuditEventUseCaseImplTest {
         }
 
         @Override
+        public Optional<StoredAuditRecord> findFirst(SubjectType type, String subjectId, String sourceType) {
+            return chained.stream().filter(c -> c.record().subjectType() == type
+                            && c.record().subjectId().equals(subjectId) && c.record().sourceType().equals(sourceType))
+                    .findFirst().map(c -> new StoredAuditRecord(c.record().recordId(), 1, c.recordHash(),
+                            c.prevHashGlobal(), c.prevHashSubject(), c));
+        }
+
+        @Override
         public Optional<StoredAuditRecord> findBySourceEventId(String sourceEventId) {
             return chained.stream().filter(c -> c.record().sourceEventId().equals(sourceEventId)).findFirst()
                     .map(c -> new StoredAuditRecord(c.record().recordId(), 1, c.recordHash(), c.prevHashGlobal(),
