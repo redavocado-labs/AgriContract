@@ -42,6 +42,7 @@ oneOf:
   - {$ref: "#/$defs/contractOfferReceivedRequested"}
   - {$ref: "#/$defs/contractSignatureRecordedRequested"}
   - {$ref: "#/$defs/contractActivatedRequested"}
+  - {$ref: "#/$defs/listingModerationRequested"}
 $defs:
   uuid: {type: string, format: uuid}
   nullableUuid:
@@ -672,6 +673,35 @@ $defs:
               reasons: {type: array, minItems: 1, items: {enum: [OVERLAP, DUPLICATE, FOREST_RISK, PROVINCE_MISMATCH]}, description: "PROVINCE_MISMATCH added by D107; the mail asks for a cadastral extract for it."}
               operatorNote: {type: string, minLength: 1, maxLength: 1000}
               requestedAt: {type: string, format: date-time}
+  listingModerationRequested:
+    x-publisher: product-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: D158; suspendListing and unsuspendListing
+    x-deduplication-key: eventId + recipientEmail + LISTING_MODERATION
+    x-semantics: >-
+      An OPERATOR suspended or unsuspended a listing. Written in the same transaction as the change. The mail
+      tells the seller whether the listing is hidden or visible again, and the OPERATOR's reason; for SUSPENDED
+      also that offers and contracts already holding quantity continue. The reason is staff free text: render it
+      as text, never as HTML.
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.listing_moderation_requested}
+          producer: {const: product-service}
+          payload:
+            type: object
+            required: [listingId, productName, userId, recipientEmail, action, reason, occurredAt]
+            additionalProperties: false
+            properties:
+              listingId: {$ref: "#/$defs/uuid"}
+              productName: {type: string, minLength: 1}
+              userId: {$ref: "#/$defs/uuid"}
+              recipientEmail: {type: string, format: email}
+              action: {enum: [SUSPENDED, UNSUSPENDED]}
+              reason: {type: string, minLength: 1, maxLength: 500, description: The reason the OPERATOR typed on suspendListing or unsuspendListing.}
+              occurredAt: {type: string, format: date-time}
   mutualTerminationProposedRequested:
     x-publisher: contract-service
     x-consumers: [notification-service]
