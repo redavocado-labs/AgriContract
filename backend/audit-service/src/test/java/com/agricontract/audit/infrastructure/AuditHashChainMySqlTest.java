@@ -233,7 +233,7 @@ class AuditHashChainMySqlTest {
         for (int t = 0; t < 8; t++) {
             DocumentSigningCertificate certificate = t % 2 == 0 ? platform : swapped;
             futures.add(pool.submit(() -> new RegisterDocumentSigningKeyUseCase(repository, ingest, transactions,
-                    certificate, Clock.systemUTC()).execute()));
+                    alerts, certificate, Clock.systemUTC()).execute()));
         }
         for (Future<?> f : futures) f.get();
         pool.shutdown();
@@ -245,10 +245,23 @@ class AuditHashChainMySqlTest {
         assertThat(registered.getFirst()).containsEntry("subject_type", "SYSTEM").containsEntry("subject_id", "SYSTEM");
         assertThat(registered.getFirst().get("fingerprint")).isIn(platform.fingerprint(), swapped.fingerprint());
         assertThat(verify.verifyGlobal().valid()).isTrue();
+        assertThat(mismatches).as("the replicas on the other key alert, the winner's own key does not")
+                .hasSize(4).allMatch(configured -> !configured.equals(registered.getFirst().get("fingerprint")));
         assertThat(repository.findFirst(SubjectType.SYSTEM, "SYSTEM", "DOCUMENT_SIGNING_KEY_REGISTERED"))
                 .hasValueSatisfying(stored -> assertThat(stored.record().content())
                         .containsEntry("fingerprint", registered.getFirst().get("fingerprint")));
     }
+
+    static final List<String> mismatches = java.util.Collections.synchronizedList(new ArrayList<>());
+    static final com.agricontract.audit.application.port.AuditNotificationPublisher alerts =
+            new com.agricontract.audit.application.port.AuditNotificationPublisher() {
+                @Override public void digest(String recordHash) { }
+                @Override public void chainBroken(String recordId, String reason) { }
+                @Override public void signingKeyMismatch(String reason, String recordId, String registered,
+                                                         String configured) {
+                    mismatches.add(configured);
+                }
+            };
 
     private static DocumentSigningCertificate signingCertificate(String pair, String hexPair) {
         return new DocumentSigningCertificate(String.join(":", java.util.Collections.nCopies(32, pair)),

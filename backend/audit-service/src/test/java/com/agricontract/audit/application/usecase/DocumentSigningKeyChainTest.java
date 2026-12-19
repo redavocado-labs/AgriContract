@@ -70,7 +70,7 @@ class DocumentSigningKeyChainTest {
     };
 
     RegisterDocumentSigningKeyUseCase register(DocumentSigningCertificate certificate) {
-        return new RegisterDocumentSigningKeyUseCase(records, ingest, transactions, certificate, clock);
+        return new RegisterDocumentSigningKeyUseCase(records, ingest, transactions, notifications, certificate, clock);
     }
 
     RunScheduledChainVerificationUseCase verification(DocumentSigningCertificate certificate) {
@@ -115,12 +115,24 @@ class DocumentSigningKeyChainTest {
     }
 
     @Test
-    void restartWithAnotherKeyWritesNothingEither() {
+    void restartWithTheSameKeyAlertsNobody() {
         register(PLATFORM).execute();
+        register(PLATFORM).execute();
+
+        assertThat(alerts).isEmpty();
+    }
+
+    @Test
+    void restartWithAnotherKeyWritesNothingAndAlertsAtOnce() {
+        register(PLATFORM).execute();
+        String recordId = records.rows.getFirst().recordId();
+
         register(SWAPPED).execute();
 
         assertThat(records.rows).hasSize(1);
         assertThat(records.rows.getFirst().content()).containsEntry("fingerprint", PLATFORM.fingerprint());
+        assertThat(alerts).containsExactly(
+                List.of("DOCUMENT_SIGNING_KEY_MISMATCH", recordId, PLATFORM.fingerprint(), SWAPPED.fingerprint()));
     }
 
     @Test

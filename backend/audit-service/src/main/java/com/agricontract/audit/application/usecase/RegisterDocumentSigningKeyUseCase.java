@@ -2,6 +2,7 @@ package com.agricontract.audit.application.usecase;
 
 import com.agricontract.audit.application.dto.AuditIngestCommand;
 import com.agricontract.audit.application.dto.DocumentSigningCertificate;
+import com.agricontract.audit.application.port.AuditNotificationPublisher;
 import com.agricontract.audit.application.port.TransactionRunner;
 import com.agricontract.audit.domain.model.StoredAuditRecord;
 import com.agricontract.audit.domain.model.SubjectType;
@@ -20,8 +21,8 @@ import java.util.UUID;
 /**
  * Hash-chain §4.7 (D154, the key is fixed): at start-up the chain records the PDF signing certificate once. When the
  * chain has no DOCUMENT_SIGNING_KEY_REGISTERED record yet, one is written; when it has one, nothing is written, even
- * for another fingerprint, so a key swapped on the server is never taken in silently: {@link
- * RunScheduledChainVerificationUseCase} reports it. The check and the insert run under the chain lock, so restarts
+ * for another fingerprint, so a key swapped on the server is never taken in: start-up alerts ADMIN and the software
+ * buyers at once (§5.2) and {@link RunScheduledChainVerificationUseCase} keeps reporting it every week. The check and the insert run under the chain lock, so restarts
  * and replicas starting together still give one record; sourceEventId = UUIDv5(fingerprint) backs that with the
  * UNIQUE key. Wired in infrastructure.config.
  */
@@ -31,21 +32,24 @@ public class RegisterDocumentSigningKeyUseCase {
     public static final String SOURCE_TYPE = "DOCUMENT_SIGNING_KEY_REGISTERED";
     static final String SOURCE_EVENT_TYPE = "audit.document_signing_key_registered";
     static final String SYSTEM = "SYSTEM";
+    static final String KEY_MISMATCH = "DOCUMENT_SIGNING_KEY_MISMATCH";
     /** Self-chosen namespace for the UUIDv5 source event ids of this record type. */
     private static final UUID NAMESPACE = UUID.fromString("5e0f2b8a-6c1d-4f7e-9a3b-d41c2e8f7a10");
 
     private final AuditRecordRepository records;
     private final IngestAuditEventUseCase ingest;
     private final TransactionRunner transactions;
+    private final AuditNotificationPublisher notifications;
     private final DocumentSigningCertificate certificate;
     private final Clock clock;
 
     public RegisterDocumentSigningKeyUseCase(AuditRecordRepository records, IngestAuditEventUseCase ingest,
-                                             TransactionRunner transactions, DocumentSigningCertificate certificate,
-                                             Clock clock) {
+                                             TransactionRunner transactions, AuditNotificationPublisher notifications,
+                                             DocumentSigningCertificate certificate, Clock clock) {
         this.records = records;
         this.ingest = ingest;
         this.transactions = transactions;
+        this.notifications = notifications;
         this.certificate = certificate;
         this.clock = clock;
     }
@@ -59,9 +63,11 @@ public class RegisterDocumentSigningKeyUseCase {
                 if (certificate.fingerprint().equals(recorded)) {
                     log.info("event=document_signing_key_already_registered fingerprint={}", recorded);
                 } else {
-                    // Not written: the weekly chain check raises the alert (§5.2) to ADMIN and the software buyers.
+                    // Not written. Alerted now, in this transaction (outbox), and again by every weekly check.
                     log.warn("event=document_signing_key_differs registeredFingerprint={} configuredFingerprint={}",
                             recorded, certificate.fingerprint());
+                    notifications.signingKeyMismatch(KEY_MISMATCH, registered.get().recordId(), recorded,
+                            certificate.fingerprint());
                 }
                 return null;
             }

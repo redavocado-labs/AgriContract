@@ -19,7 +19,7 @@ import java.util.Optional;
 @Slf4j
 public class RunScheduledChainVerificationUseCase {
 
-    static final String KEY_MISMATCH = "DOCUMENT_SIGNING_KEY_MISMATCH";
+    static final String KEY_MISMATCH = RegisterDocumentSigningKeyUseCase.KEY_MISMATCH;
     static final String KEY_NOT_REGISTERED = "DOCUMENT_SIGNING_KEY_NOT_REGISTERED";
 
     private final VerifyAuditChainUseCase verifier;
