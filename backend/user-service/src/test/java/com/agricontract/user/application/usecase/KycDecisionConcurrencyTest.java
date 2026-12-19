@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import com.agricontract.user.testsupport.KycDocumentFixtures;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -123,6 +124,7 @@ class KycDecisionConcurrencyTest {
         // Only a verified address is notified (design §4.4).
         profile.markEmailVerified(userId + "@agricontract.test", Instant.parse("2026-10-01T00:00:00Z"));
         userProfileRepository.save(profile);
+        KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId);
         return userId;
     }
 

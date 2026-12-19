@@ -26,6 +26,11 @@ public interface UserProfileRepository {
 
     boolean existsById(UserId userId);
 
+    // Increments the profile's optimistic-lock version without changing it, so a transaction that loaded the profile
+    // before this one commits fails its update with ConcurrentProfileUpdateException. Removing a KYC document does
+    // this: a verify that read the documents before the removal must not succeed (#748). Caller's transaction.
+    void bumpVersion(UserId userId);
+
     // Removes the profile row. Caller's transaction; an absent row does nothing.
     void deleteById(UserId userId);
 

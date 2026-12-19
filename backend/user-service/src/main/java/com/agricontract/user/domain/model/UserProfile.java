@@ -2,6 +2,7 @@ package com.agricontract.user.domain.model;
 
 import com.agricontract.user.domain.event.UserRegisteredEvent;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
+import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.exception.SelfRoleChangeException;
 import com.agricontract.user.domain.model.vo.ContactInfo;
@@ -91,12 +92,19 @@ public class UserProfile {
         return events;
     }
 
-    // authorizationExpiresAt == null means the source document has no expiry.
-    public void verify(String actorId, Instant decidedAt, Instant authorizationExpiresAt) {
+    // authorizationExpiresAt == null means the source document has no expiry. readyBusinessLicense: the profile has
+    // at least one scanned READY BUSINESS_LICENSE (uploadMyKycDocument, #748); without it the profile cannot be
+    // verified. Checked after the state and the actor, so their errors keep precedence.
+    public void verify(String actorId, Instant decidedAt, Instant authorizationExpiresAt,
+                       boolean readyBusinessLicense) {
         if (this.verificationStatus != VerificationStatus.PENDING) {
             throw new InvalidVerificationTransitionException("verify", this.verificationStatus);
         }
         requireDecision(actorId, decidedAt);
+        if (!readyBusinessLicense) {
+            throw new KycDocumentConflictException(KycDocumentConflictException.DOCUMENTS_MISSING,
+                    "At least one READY BUSINESS_LICENSE is required before the profile can be verified");
+        }
         if (authorizationExpiresAt != null && !authorizationExpiresAt.isAfter(decidedAt)) {
             throw new IllegalArgumentException("authorizationExpiresAt must be after the decision time");
         }
@@ -121,10 +129,15 @@ public class UserProfile {
         this.rejectionReason = reason.trim();
     }
 
-    // Keeps verifiedByActorId / verifiedAt as the latest decision history.
-    public void resubmit() {
+    // Keeps verifiedByActorId / verifiedAt as the latest decision history. Like verify, a profile goes back to the
+    // queue only with a READY BUSINESS_LICENSE (resubmitMyKyc, #748).
+    public void resubmit(boolean readyBusinessLicense) {
         if (this.verificationStatus != VerificationStatus.REJECTED) {
             throw new InvalidVerificationTransitionException("resubmit", this.verificationStatus);
+        }
+        if (!readyBusinessLicense) {
+            throw new KycDocumentConflictException(KycDocumentConflictException.DOCUMENTS_MISSING,
+                    "Upload a BUSINESS_LICENSE and wait for its scan before resubmitting");
         }
         this.verificationStatus = VerificationStatus.PENDING;
         this.rejectionReason = null;
