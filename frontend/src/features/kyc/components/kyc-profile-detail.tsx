@@ -11,12 +11,17 @@ import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import { kycErrorMessage, type AdminUserProfile } from "../api/kyc"
 import { useRejectKycUser, useVerifyKycUser } from "../hooks/use-kyc"
+import { useKycDocumentsForReview } from "../hooks/use-kyc-documents"
+import { getKycReviewActions } from "../lib/kyc-document-actions"
+import { KycReviewDocuments } from "./kyc-review-documents"
 import { kycStatusMeta } from "./kyc-status-meta"
 
 export function KycProfileDetail({ profile }: { profile: AdminUserProfile }) {
   const toast = useToast()
   const verify = useVerifyKycUser()
   const reject = useRejectKycUser()
+  const documentsQuery = useKycDocumentsForReview(profile.userId)
+  const reviewActions = getKycReviewActions(documentsQuery.data)
 
   const [noExpiry, setNoExpiry] = useState(true)
   const [expiryDate, setExpiryDate] = useState("")
@@ -128,9 +133,10 @@ export function KycProfileDetail({ profile }: { profile: AdminUserProfile }) {
         ))}
       </dl>
 
-      <Banner variant="info">
-        Danh sách tệp giấy tờ đính kèm chưa được API hồ sơ quản trị cung cấp; đối chiếu hồ sơ tổ chức và thông tin liên hệ trước khi ra quyết định.
-      </Banner>
+      <KycReviewDocuments
+        userId={profile.userId}
+        documentsQuery={documentsQuery}
+      />
 
       {actionError && (
         <Banner role="alert" variant="danger">
@@ -161,10 +167,15 @@ export function KycProfileDetail({ profile }: { profile: AdminUserProfile }) {
               />
             )}
           </div>
+          {!reviewActions.canVerify && reviewActions.verifyBlockedReason ? (
+            <Banner variant="warning">
+              {reviewActions.verifyBlockedReason}
+            </Banner>
+          ) : null}
           <div className="flex flex-wrap gap-3">
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || !reviewActions.canVerify}
               onClick={() => void handleVerify()}
             >
               {verify.isPending ? "Đang duyệt…" : "Duyệt hồ sơ"}
