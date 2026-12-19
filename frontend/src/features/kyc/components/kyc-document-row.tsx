@@ -44,7 +44,9 @@ export function KycDocumentRow({
 
         {document.status === "FAILED" ? (
           <p className="text-caption text-danger">
-            Tệp không qua kiểm tra virus. Xoá và tải tệp khác.
+            {onDelete
+              ? "Tệp không qua kiểm tra virus. Xoá và tải tệp khác."
+              : "Tệp không qua kiểm tra virus."}
           </p>
         ) : null}
 
