@@ -71,6 +71,19 @@ function commonResponsiveApiHandler(
       verificationStatus: "VERIFIED",
     })
   }
+  if (path === "/api/v1/users/me/kyc-documents") {
+    return json(200, [
+      {
+        documentId: "aaaaaaaa-1111-4111-8111-111111111101",
+        type: "BUSINESS_LICENSE",
+        contentType: "application/pdf",
+        sizeBytes: 870400,
+        status: "READY",
+        uploadedAt: "2026-12-01T08:30:00Z",
+        fileName: "giay-phep-kinh-doanh.pdf",
+      },
+    ])
+  }
   if (path === "/api/v1/listings") {
     return json(200, {
       content: [
