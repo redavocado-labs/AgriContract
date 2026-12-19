@@ -720,6 +720,10 @@ $defs:
             x-planned-properties:
               buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
               sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              settledMilestones: {type: integer, minimum: 0, description: "Planned (D155). Milestones of the contract that reached SETTLED."}
+              onTimeMilestones: {type: integer, minimum: 0, description: "Planned (D155). Settled milestones the seller weighed within effectiveDeliveryDeadline (milestone-escrow design 6b); never more than settledMilestones."}
+              settledQuantityKg: {type: number, minimum: 0, description: "Planned (D155). Accepted quantity over the settled milestones."}
+              settledAmount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$', description: "Planned (D155). VND paid to the seller for the settled milestones."}
             properties:
               contractId: {$ref: "#/$defs/uuid"}
               buyerId: {$ref: "#/$defs/uuid"}
@@ -1648,6 +1652,29 @@ $defs:
             type: object
             required: [contractId, milestoneId, reason, reportDueBusinessDays, initiatedByActorId, requestedAt]
             additionalProperties: false
+            x-planned-properties:
+              buyerOrganizationId: {$ref: "#/$defs/uuid", description: "Planned (#903). Lets inspection-service authorize parties to read the report file."}
+              sellerOrganizationId: {$ref: "#/$defs/uuid", description: "Planned (#903). Lets inspection-service authorize parties to read the report file."}
+              goods:
+                description: "Planned (#903). What to inspect, from the signed terms; inspection-service keeps it on the commission and shows it as InspectorAssignment.goods. No party names, so the inspector stays neutral."
+                type: object
+                additionalProperties: false
+                required: [productName, milestoneIndex, committedQuantityKg, issueType, warehouseLocation, qualityLimits]
+                properties:
+                  productName: {type: string, minLength: 1}
+                  milestoneIndex: {type: integer, minimum: 1}
+                  committedQuantityKg: {type: number, exclusiveMinimum: 0}
+                  issueType: {enum: [QUANTITY, QUALITY, null], description: null for a mandatory inspection.}
+                  warehouseLocation: {type: [string, "null"]}
+                  qualityLimits:
+                    type: object
+                    additionalProperties: false
+                    required: [type, moisturePercent, foreignMatterPercent, blackBrokenBeansPercent]
+                    properties:
+                      type: {enum: [ARABICA, ROBUSTA]}
+                      moisturePercent: {type: number, minimum: 0, maximum: 100}
+                      foreignMatterPercent: {type: number, minimum: 0, maximum: 100}
+                      blackBrokenBeansPercent: {type: number, minimum: 0, maximum: 100}
             properties:
               contractId: {$ref: "#/$defs/uuid"}
               milestoneId: {$ref: "#/$defs/uuid"}
@@ -1774,6 +1801,7 @@ $defs:
         x-consumers: [rfq-service]
         x-source: product-phase2-design.md section 8d; rfq-service-phase2-design.md section 3
         x-side-effect-boundary: Thin event; rfq-service re-reads match-candidates instead of trusting listing fields from the event.
+        x-contract-note: Published on agricontract.events through product-service's outbox, like every other domain event (#947).
   rfqListingIntroduced:
     allOf:
       - $ref: "./event-envelope.yaml"

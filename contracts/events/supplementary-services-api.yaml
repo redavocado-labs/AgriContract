@@ -76,7 +76,8 @@ paths:
         - name: reviewStatus
           in: query
           required: false
-          schema: {type: string}
+          description: "Filters on the latest review of the plot's current shape (D113, the review PlotRegistryItem.review shows); plots without one are left out. Unknown value: 400."
+          schema: { $ref: '#/components/schemas/PlotReviewStatus' }
           x-implementation: planned
         - { name: q, in: query, required: false, x-implementation: planned, description: Household label (contains)., schema: { type: string, minLength: 1, maxLength: 100 } }
         - { name: geoRiskLevel, in: query, required: false, x-implementation: planned, schema: { enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE] } }
@@ -330,7 +331,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Contains, case-insensitive.
+          description: Contains, case-insensitive, on commissionId, contractId, org and the confirmed case id (#903).
           schema: {type: string, minLength: 1, maxLength: 100}
           x-implementation: planned
         - { name: status, in: query, required: false, schema: { enum: [REQUESTED, CASE_ID_CONFIRMED, REPORT_UNDER_REVIEW, CONFIRMED] } }
@@ -410,7 +411,7 @@ paths:
       operationId: downloadLevel2ReportFile
       x-implementation: planned
       summary: OPERATOR opens the report file before reviewing it
-      description: "A report must be opened before it can be confirmed. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      description: "A report must be opened before it can be confirmed: the first download by an OPERATOR records opened_by_operator_id and opened_at (#903), and reviewLevel2Report is 409 while opened_at is null. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
       x-owner: inspection-service
       x-auth: OPERATOR
       parameters:
@@ -679,7 +680,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Contains, case-insensitive.
+          description: Contains, case-insensitive, on household label and seller id; % and _ match themselves.
           schema: {type: string, minLength: 1, maxLength: 100}
           x-implementation: planned
         - name: reason
@@ -878,7 +879,7 @@ paths:
               schema: { $ref: '#/components/schemas/KycDocument' }
         "400": { description: Validation failure }
         "403": { description: Not a BUYER or SELLER }
-        "409": { description: "PROFILE_VERIFIED, or 10 documents already" }
+        "409": { description: "PROFILE_VERIFIED, or KYC_DOCUMENT_LIMIT_REACHED when 10 documents already exist" }
         "413": { description: Larger than 10 MiB }
 
   /api/v1/users/me/kyc-documents/{documentId}:
@@ -927,7 +928,7 @@ paths:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
       responses:
         "204": { description: Back in the KYC queue }
-        "409": { description: Profile is not REJECTED or has no READY BUSINESS_LICENSE }
+        "409": { description: "KYC_DOCUMENTS_MISSING when there is no READY BUSINESS_LICENSE; otherwise the profile is not REJECTED" }
 
   /api/v1/admin/users/{userId}/kyc-documents:
     get:
@@ -1011,6 +1012,10 @@ paths:
       operationId: renameCategory
       x-implementation: planned
       summary: OPERATOR renames a category
+      description: >-
+        PENDING or APPROVED only; REJECTED and ARCHIVED are 409. A name that normalizes to another category's
+        name, archived ones included, is 409 DUPLICATE_CATEGORY (D157). Products and listings keep the
+        category id; new contract snapshots read the current name.
       x-owner: product-service
       x-auth: OPERATOR
       parameters:
@@ -1108,6 +1113,34 @@ paths:
       operationId: archiveCategory
       x-implementation: planned
       summary: OPERATOR hides a category from sellers; products and listings that use it stay readable
+      description: >-
+        APPROVED to ARCHIVED only; any other status is 409. An archived category leaves
+        listApprovedCategories and createProduct/createListing refuse it; existing products, listings and
+        contracts stay readable. It keeps its name (D157), so unarchiveCategory brings it back.
+      x-owner: product-service
+      x-auth: OPERATOR
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryDetail' }
+        "400": { description: Validation failure }
+        "403": { description: Caller is not an OPERATOR }
+        "404": { description: Unknown categoryId }
+        "409": { description: The category is not in a state that allows this }
+
+  /api/v1/admin/categories/{categoryId}/unarchive:
+    post:
+      operationId: unarchiveCategory
+      x-implementation: planned
+      summary: OPERATOR brings an archived category back
+      description: >-
+        D157. ARCHIVED to APPROVED with the same categoryId, so products and listings that use it point at it
+        again; any other status is 409. Names stay unique across archived categories, which is why there is no
+        way to propose a new category with an archived one's name.
       x-owner: product-service
       x-auth: OPERATOR
       parameters:
@@ -1604,6 +1637,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PriceHistory' }
+        "400": { description: Validation failure }
         "404": { description: No quote for commodity/province/item }
   /api/v1/prices/{commodity}/{province}/items:
     get:
@@ -1680,7 +1714,7 @@ paths:
       operationId: readInspectionReportFile
       x-implementation: planned
       summary: Open a submitted inspection report
-      description: "BUYER and SELLER must be a party; INSPECTOR must be the one assigned. Parties see only a confirmed report. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      description: "BUYER and SELLER must be a party: a member (getOrganizationMembershipInternal) of buyerOrganizationId or sellerOrganizationId that inspection.level1_5_requested carried (planned, #903); until they arrive parties get 403. INSPECTOR must be the one assigned. Parties see only a confirmed report. Name, type and scan status come from the file record inspection-service kept at intake. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
       x-owner: inspection-service
       x-auth: BUYER, SELLER, ARBITRATOR, OPERATOR, INSPECTOR
       parameters:
@@ -2034,6 +2068,7 @@ paths:
       x-owner: product-service
       x-auth: BUYER
       summary: Save a listing
+      description: Saved per buyer account (userId, listingId), not per organization.
       parameters:
       - name: listingId
         in: path
@@ -2077,6 +2112,11 @@ paths:
       x-owner: product-service
       x-auth: SELLER
       summary: Take offers again on a seller-closed listing that still has quantity
+      description: >-
+        Only from CLOSED with closeReason SELLER_CLOSED. Status is recomputed as in updateListing (product
+        design 8b.1, D48): quantityAvailable > 0 gives AVAILABLE, or PARTIALLY_COMMITTED when some quantity
+        is reserved; quantityAvailable = 0 or any other status is 409 LISTING_STATE_CONFLICT. Publishes
+        listing.changed (REOPENED). A suspended listing is 409 (D158).
       parameters:
       - name: listingId
         in: path
@@ -2099,11 +2139,12 @@ paths:
       x-owner: product-service
       x-auth: OPERATOR
       summary: Every listing, any status, for support and takedown
+      description: Newest first. sellerOrgName is null until organizations exist (#836).
       parameters:
       - name: q
         in: query
         required: false
-        description: Contains, case-insensitive.
+        description: Contains, case-insensitive, on product name, listing id and seller id; % and _ match themselves.
         schema: {type: string, minLength: 1, maxLength: 100}
       - name: status
         in: query
@@ -2145,10 +2186,18 @@ paths:
     post:
       operationId: suspendListing
       x-implementation: planned
-      x-decision-needed: New OPERATOR permission.
       x-owner: product-service
       x-auth: OPERATOR
       summary: Hide a listing that breaks the rules or is broken; contracts that hold a reservation are untouched
+      description: >-
+        D158 (OPERATOR moderates listings, data-governance 5.4). A flag beside status, which does not change;
+        each suspend and unsuspend is kept with actor, reason and time. While suspended the listing is out of
+        search and suggestions, getListing is 404 for anyone but its seller and OPERATOR (who see it with the
+        reason), a new reservation is 409 LISTING_STATE_CONFLICT, the seller cannot update, close or reopen it
+        (409), and reservations and contracts that already hold quantity are untouched. Suspending a suspended
+        listing is 409 (the same Idempotency-Key answers 204 again). Publishes listing.changed (SUSPENDED) and,
+        in the same transaction, notification.listing_moderation_requested to the seller; if the seller's
+        email cannot be read nothing changes and the answer is 503.
       parameters:
       - name: listingId
         in: path
@@ -2179,10 +2228,13 @@ paths:
     post:
       operationId: unsuspendListing
       x-implementation: planned
-      x-decision-needed: New OPERATOR permission.
       x-owner: product-service
       x-auth: OPERATOR
       summary: Show it again
+      description: >-
+        D158. The listing comes back exactly as it was. A listing that is not suspended is 409 (the same
+        Idempotency-Key answers 204 again). Publishes listing.changed (UNSUSPENDED) and
+        notification.listing_moderation_requested to the seller, as suspendListing does.
       parameters:
       - name: listingId
         in: path
@@ -2323,10 +2375,18 @@ paths:
     post:
       operationId: declineInspectionAssignment
       x-implementation: planned
-      x-decision-needed: Not in the Level 1.5 assignment design.
       x-owner: inspection-service
       x-auth: INSPECTOR
-      summary: Conflict of interest or unable to attend; the assignment returns to the waiting queue
+      summary: The inspector is busy or cannot attend; the milestone is assigned again
+      description: >-
+        D156. Allowed only while the assignment is active and now < freeCancelUntil (assignedAt +
+        inspection.assignment.free-cancel-hours, the mark sent in the assignment mail); otherwise 409.
+        reason is the inspector's own text; there is no conflict-of-interest reason (the platform cannot
+        verify it, inspection design known limitations). The assignment ends (ended_at) and the milestone
+        is assigned again by the rule used after a missed deadline: every inspector ever assigned to that
+        milestone is excluded, the decliner included; nobody left gives the waiting row (D49). The new
+        assignment has its own freeCancelUntil and report_due_at and publishes inspection.level1_5_assigned.
+        The same Idempotency-Key answers the same result.
       parameters:
       - name: commissionId
         in: path
@@ -2837,6 +2897,7 @@ paths:
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PriceIngestionFailurePage' } } } }
+        "400": { description: Validation failure }
         "403": { description: Not OPERATOR }
   /api/v1/admin/files/email-intake-failures:
     get:
@@ -3282,6 +3343,9 @@ components:
         capturedAt: {type: string, format: date}
         changePercent30d:
           type: [number, 'null']
+          description: >-
+            Percent change of price against the latest price of the same province and item captured on or
+            before capturedAt minus 30 days; null when there is none (#902).
     StaffInspectionRow:
       type: object
       additionalProperties: false
@@ -3545,7 +3609,7 @@ components:
       additionalProperties: false
       required: [commissionId, contractId, milestoneId, assignedAt, reportDueAt, endedAt, status]
       properties:
-        declineAllowed: {type: boolean, x-implementation: planned}
+        declineAllowed: {type: boolean, x-implementation: planned, description: 'D156: the assignment is active and now < freeCancelUntil.'}
         goods:
           description: Planned. What to inspect. No party names, accusation text or reputation, so the inspector stays neutral.
           x-implementation: planned
@@ -3759,11 +3823,15 @@ components:
             level:
               type: [string, 'null']
             checkedAt: {type: string, format: date-time}
-            explanation: {type: string}
-          description: Why the plot got its label, in words.
+            explanation: {type: string, description: 'One Vietnamese sentence per level, written by product-service; UNVERIFIED (level null) says the check failed for a temporary reason and will be retried.'}
+          description: Why the plot got its label, in words. null while geoVerificationStatus is PENDING; level is geoRiskLevel and checkedAt is when the geo check finished.
           x-implementation: planned
         nextAction:
           enum: [NONE, WAIT, UPLOAD_EXTRACT, TAKE_FIELD_PHOTO, FIX_PROVINCE]
+          description: >-
+            First match wins: geoVerificationStatus PENDING gives WAIT; provinceMismatch gives FIX_PROVINCE;
+            HIGH_RISK without a READY cadastral extract gives UPLOAD_EXTRACT; INCONCLUSIVE without a READY
+            field photo gives TAKE_FIELD_PHOTO; otherwise NONE.
           x-implementation: planned
         item: { $ref: '#/components/schemas/PlotRegistryItem' }
         geoJson: { type: object, description: 'GeoJSON geometry, WGS84 longitude and latitude.' }
@@ -4142,10 +4210,16 @@ components:
         reportFileId: { type: string, format: uuid }
         normalizedResult: { $ref: '#/components/schemas/InspectionSettlementResultV1' }
     RfqInput:
+      description: The request body; RfqFields closed to unknown keys.
+      allOf:
+        - {$ref: '#/components/schemas/RfqFields'}
+      unevaluatedProperties: false
+    RfqFields:
       type: object
-      additionalProperties: false
       required: [coffeeType, maxMoisturePercent, maxForeignMatterPercent, maxBlackBrokenBeansPercent, quantityKg, priceCeiling, needByDate]
-      description: rfq-service design §2. Delivery point and contract terms are filled when creating the offer, not here.
+      description: >-
+        rfq-service design §2. Delivery point and contract terms are filled when creating the offer, not here.
+        Not closed itself, so RfqInput and RfqResponse can extend it (unevaluatedProperties, JSON Schema 2020-12, #947).
       properties:
         coffeeType: {enum: [ARABICA, ROBUSTA]}
         maxMoisturePercent: {type: number, exclusiveMinimum: 0, maximum: 100, multipleOf: 0.01}
@@ -4160,7 +4234,7 @@ components:
         note: {type: [string, 'null'], maxLength: 2000}
     RfqResponse:
       allOf:
-        - {$ref: '#/components/schemas/RfqInput'}
+        - {$ref: '#/components/schemas/RfqFields'}
         - type: object
           required: [rfqId, buyerOrganizationId, status, version, offeredQuantityKg, signedQuantityKg, createdAt]
           properties:
@@ -4283,6 +4357,8 @@ components:
         listingId: {type: string, format: uuid}
         listingVersionToken: {type: string}
         sellerOrganizationId: {type: string, format: uuid}
+        productName: {type: string, x-implementation: planned, description: 'Required once product-service sends it (#835, #947).'}
+        coverImageUrl: {type: [string, 'null'], x-implementation: planned, description: First product image; null when the product has none.}
         declaredQualitySpec:
           oneOf: [{$ref: '#/components/schemas/CoffeeQualitySpec'}, {type: 'null'}]
         askingUnitPrice: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}

@@ -1339,6 +1339,8 @@ paths:
         Batch read for product-service listing search (#265, #337, #338; reputation-service design 6.2).
         Never routed by the gateway; X-Gateway-Secret is not accepted. Returns exactly one item per
         requested userId, with score and locked computed exactly as in getPublicReputationSummary.
+        Planned (D132, #847): a request with organizationIds instead returns one item per organization,
+        keyed by organizationId, computed as in getOrganizationReputationSummary.
         An unknown userId gets {score: null, locked: false}; there is no 404. lockHistory is not returned.
         Item order is not frozen.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ReputationBatchSummaryRequest'}}}}
@@ -1391,7 +1393,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Contains, case-insensitive.
+          description: Contains, case-insensitive, on action id, contract id, target organization name and the reason text (#904).
           schema: {type: string, minLength: 1, maxLength: 100}
           x-implementation: planned
         - {name: status, in: query, required: false, schema: {enum: [PROPOSED, APPROVED, REJECTED]}}
@@ -1686,9 +1688,11 @@ paths:
         Private pool that inspection-service picks Level 1.5 assignees from (#160). An account
         is eligible when its role is INSPECTOR, its verificationStatus is VERIFIED, and its
         authorizationExpiresAt is NULL or strictly after the current user-service UTC clock.
-        Reputation locks are not applied here. The response carries only userId; callers that
-        need more fields use getInternalUserInfo. Order is not frozen. An empty pool is a 200
-        with an empty array.
+        Reputation locks are not applied here. The response carries userId and, planned (#877, D141),
+        authorizationExpiresAt, so inspection-service can keep only accounts whose licence is still
+        valid at the new assignment's report_due_at (NULL or strictly after it) without a call per
+        user; until it is sent, read it through getInternalUserInfo. Order is not frozen. An empty
+        pool is a 200 with an empty array.
       responses: {'200': {description: Eligible inspectors, content: {application/json: {schema: {$ref: '#/components/schemas/EligibleInspectorList'}}}}, '401': {$ref: '#/components/responses/Unauthorized'}}
   /internal/v1/users/{userId}:
     x-service-owner: user-service
@@ -3215,7 +3219,7 @@ paths:
       description: Same rules as getPublicReputationSummary, per organization (D132). Always 200 for a well-formed id; no 404.
       parameters: [{name: organizationId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
-        '200': {description: Summary., content: {application/json: {schema: {$ref: '#/components/schemas/ReputationPublicSummary'}}}}
+        '200': {description: Summary., content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationReputationSummary'}}}}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/v1/contracts/consent-statements:
@@ -4530,17 +4534,25 @@ components:
         presentedContentHash: {type: string, pattern: '^[a-f0-9]{64}$'}
     ReputationBatchSummaryRequest:
       type: object
-      required: [userIds]
+      description: Exactly one of userIds or organizationIds (#904).
+      oneOf:
+        - {required: [userIds]}
+        - {required: [organizationIds]}
       additionalProperties: false
       properties:
         organizationIds: {x-implementation: planned, description: 'D132: batch by organization for rfq-service and product-service; one of userIds or organizationIds.', type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
         userIds: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
     ReputationBatchSummaryItem:
       type: object
-      required: [userId, score, locked]
+      description: Carries userId when the request used userIds, organizationId when it used organizationIds (#904).
+      required: [score, locked]
+      oneOf:
+        - {required: [userId]}
+        - {required: [organizationId]}
       additionalProperties: false
       properties:
         userId: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid, x-implementation: planned}
         score:
           type: [integer, 'null']
           minimum: 0
@@ -4636,6 +4648,30 @@ components:
               lockDurationDays: {type: integer, minimum: 1}
               penalizedRole: {enum: [BUYER, SELLER]}
               status: {enum: [ACTIVE, EXPIRED, UNLOCKED_EARLY]}
+    OrganizationReputationSummary:
+      type: object
+      description: >-
+        D132 (#847). The same figures as ReputationPublicSummary, keyed by organization instead of user, so
+        it has no userId. Facts count for the organization that was the contract party; history is never
+        re-attributed through current membership (D132 option B).
+      required: [organizationId, score, locked, lockHistory, flagOutcome]
+      additionalProperties: false
+      properties:
+        organizationId: {type: string, format: uuid}
+        score: {$ref: '#/components/schemas/ReputationPublicSummary/properties/score'}
+        locked: {$ref: '#/components/schemas/ReputationPublicSummary/properties/locked'}
+        flagOutcome: {$ref: '#/components/schemas/ReputationPublicSummary/properties/flagOutcome'}
+        stats: {$ref: '#/components/schemas/ReputationPublicSummary/properties/stats'}
+        monthly: {$ref: '#/components/schemas/ReputationPublicSummary/properties/monthly'}
+        recentEvents: {$ref: '#/components/schemas/ReputationPublicSummary/properties/recentEvents'}
+        lockHistory: {$ref: '#/components/schemas/ReputationPublicSummary/properties/lockHistory'}
+        completedWithViewer:
+          type: integer
+          minimum: 0
+          x-implementation: planned
+          description: >-
+            Contracts this organization completed with the signed-in viewer's organization (organization to
+            organization, D132). Left out for a viewer without an organization (staff).
     ReputationActionProposalRequest:
       description: "D116 (30/11/2026): the target depends on the action. UNLOCK_EARLY names exactly one lock (lockEntryId; a user may have several). CLEAR_ELEVATED_RISK names the pair (buyerId + sellerId)."
       oneOf:
@@ -5278,6 +5314,7 @@ components:
         additionalProperties: false
         properties:
           userId: {type: string}
+          authorizationExpiresAt: {type: [string, 'null'], format: date-time, x-implementation: planned, description: 'UTC instant; null means no expiry (D141).'}
     VerifyUserRequest:
       type: object
       required: [authorizationExpiresAt]

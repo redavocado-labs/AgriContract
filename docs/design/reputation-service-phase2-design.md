@@ -323,6 +323,7 @@ Thiết kế:
 - **Chỉ chạy khi seller chủ động yêu cầu** (consent rõ ràng), không phải endpoint mở tự động đẩy dữ liệu ra ngoài — đúng cơ chế CIC vận hành (người vay tự tra cứu mang đi).
 - **Gate theo counterparty diversity** trước khi cho export — seller chỉ giao dịch với 1-2 đối tác dù đủ 5+ hợp đồng "sạch" cũng không đủ điều kiện, giảm động cơ tạo hợp đồng giả để làm đẹp hồ sơ vay vốn (xem §7).
 - **Cập nhật 02/12/2026 (D132):** export theo **tổ chức** của người gọi: `GET /api/v1/reputation/me/credit-export` (thay `{userId}`), SELLER có quyền `ADMINISTER` hoặc là người đại diện theo pháp luật. Gọi API = seller chủ động yêu cầu; mỗi lần export ghi audit. Không đủ đa dạng đối tác → 409 `COUNTERPARTY_DIVERSITY_NOT_MET`.
+- **Cập nhật 20/12/2026 (#847, D155):** ngưỡng đa dạng = **≥ 5 hợp đồng sạch** (SETTLED, không có lỗi seller đã chốt) **và ≥ 3 tổ chức mua khác nhau**, tính trọn đời như `trackRecordMultiplier` (§4.1). 4 số "lịch sử thanh toán đúng hạn" lấy từ `contract.settled`, không gọi ngược contract-service: `settledMilestones`, `onTimeMilestones`, `settledQuantityKg`, `settledAmount` (planned, contract-service điền). Đợt **đúng hạn** = seller cân trong `effectiveDeliveryDeadline` (milestone-escrow §6b). Thiếu 4 số này ở một hợp đồng đã settled → 503 `DEPENDENCY_UNAVAILABLE`, không trả số 0 giả cho bên cho vay.
 
 ---
 
