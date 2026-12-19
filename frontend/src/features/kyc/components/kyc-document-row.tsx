@@ -25,7 +25,9 @@ export function KycDocumentRow({
 }: KycDocumentRowProps) {
   const statusMeta = kycDocumentStatusMeta[document.status]
   const canView = document.status === "READY"
-  const metadata = `${kycDocumentFileName(document)} · ${formatBytes(document.sizeBytes)} · ${formatDocumentUploadedAt(document.uploadedAt)}`
+  const fileName = kycDocumentFileName(document)
+  const sizeLabel = formatBytes(document.sizeBytes)
+  const uploadedLabel = formatDocumentUploadedAt(document.uploadedAt)
 
   return (
     <li className="border-t border-border-soft px-5 py-4">
@@ -39,7 +41,13 @@ export function KycDocumentRow({
               {statusMeta.label}
             </StatusBadge>
           </div>
-          <p className="break-words text-caption text-text-muted">{metadata}</p>
+          <p className="text-caption text-text-muted">
+            <span className="break-all">{fileName}</span>
+            {" · "}
+            <span className="whitespace-nowrap">{sizeLabel}</span>
+            {" · "}
+            <span className="whitespace-nowrap">{uploadedLabel}</span>
+          </p>
         </div>
 
         {document.status === "FAILED" ? (

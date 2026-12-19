@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+vi.mock("@/shared/api/client", () => ({ apiClient: {} }))
+
 import {
   KYC_MAX_DOCUMENTS,
   kycDocumentFileName,
