@@ -1,3 +1,4 @@
+export { KycDocumentsPanel } from "./components/kyc-documents-panel"
 export { KycReviewWorkbench } from "./components/kyc-review-workbench"
 export {
   getKycProfile,

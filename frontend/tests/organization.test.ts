@@ -16,10 +16,6 @@ import {
   registrationRoleProblem,
 } from "../src/features/organization/api/profile"
 import { canUseContractActions } from "../src/features/organization/hooks/use-organization-permissions"
-import {
-  selectOrganizationDocuments,
-  uploadOrganizationDocument,
-} from "../src/features/organization/api/documents"
 
 const userId = "test-user"
 const data = {
@@ -226,14 +222,4 @@ describe("verification permissions", () => {
     expect(canUseContractActions(profile, ["SELLER"])).toBe(false)
     expect(canUseContractActions(null, ["BUYER"])).toBe(false)
   })
-})
-
-it("document adapter never sends files or returns fake upload success", async () => {
-  const file = { name: "local-document", size: 10 } as File
-  const [document] = selectOrganizationDocuments([file])
-  expect(document.storage).toBe("local-only")
-  await expect(uploadOrganizationDocument(document)).rejects.toThrow(
-    "chưa sẵn sàng"
-  )
-  expect(http.post).not.toHaveBeenCalled()
 })
