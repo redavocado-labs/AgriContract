@@ -5,6 +5,7 @@ import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.PlotOverlap;
 import com.agricontract.product.domain.model.vo.PlotReviewDecision;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
+import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
@@ -63,8 +64,9 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PageQuery page) {
-        List<String> ids = reviewJpaRepository.findIdsByStatusOldestFirst(statuses,
+    public List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PlotReviewReason reason,
+                                                    PageQuery page) {
+        List<String> ids = reviewJpaRepository.findIdsByStatusOldestFirst(statuses, reason,
                 PageRequest.of(page.page(), page.size()));
         if (ids.isEmpty()) {
             return List.of();
@@ -78,8 +80,8 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
     }
 
     @Override
-    public long countByStatus(Collection<PlotReviewStatus> statuses) {
-        return reviewJpaRepository.countByStatusIn(statuses);
+    public long countByStatus(Collection<PlotReviewStatus> statuses, PlotReviewReason reason) {
+        return reviewJpaRepository.countByStatus(statuses, reason);
     }
 
     @Override

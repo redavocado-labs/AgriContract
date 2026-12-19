@@ -31,6 +31,8 @@ public record PlotReviewDetail(
         String cadastralExtractFileId,
         Instant fieldPhotoVerifiedAt,
         // oldest first
-        List<PlotReviewDecisionView> history
+        List<PlotReviewDecisionView> history,
+        // every file of the plot, newest first, opened with downloadPlotReviewFile (#901)
+        List<PlotFileRow> files
 ) {
 }

@@ -67,6 +67,15 @@ class ListingInventoryPersistenceTest {
                 new BigDecimal("50000.00"), PlotFixtures.onePlot(), GoodsFixtures.coffeeGoods()));
     }
 
+    // getMyPlot (#901): the listings that copied the plot, found by the source registry entry
+    @Test
+    void findUsingPlot_returnsTheListingsThatCopiedThePlot() {
+        assertThat(listingRepository.findUsingPlot(new RegistryEntryId(PlotFixtures.PLOT_ID)))
+                .extracting(l -> l.getListingId().value()).containsExactly("listing-1");
+        assertThat(listingRepository.findUsingPlot(new RegistryEntryId("99999999-9999-4999-8999-999999999999")))
+                .isEmpty();
+    }
+
     @Test
     void newListing_readsBackItsCoffeeGoods() {
         Listing listing = listingRepository.findById(LISTING_ID).orElseThrow();

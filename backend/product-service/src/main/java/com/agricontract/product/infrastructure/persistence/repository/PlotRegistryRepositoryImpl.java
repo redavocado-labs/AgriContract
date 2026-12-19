@@ -8,6 +8,7 @@ import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.PlotFilter;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.service.PlotGeometries;
 import com.agricontract.product.infrastructure.persistence.entity.PlotGeoRiskCheckJpaEntity;
@@ -52,15 +53,26 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
     }
 
     @Override
-    public List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PageQuery page) {
-        return plotRegistryEntryJpaRepository.findBySellerIdAndDeletedAtIsNullOrderByImportedAtDescRegistryEntryIdAsc(
-                        sellerId, PageRequest.of(page.page(), page.size()))
+    public List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PlotFilter filter, PageQuery page) {
+        return plotRegistryEntryJpaRepository.findMine(sellerId, filter.geoVerificationStatus(),
+                        filter.geoRiskLevel(), labelPattern(filter), PageRequest.of(page.page(), page.size()))
                 .stream().map(plotRegistryMapper::toDomain).toList();
     }
 
     @Override
-    public long countBySellerId(String sellerId) {
-        return plotRegistryEntryJpaRepository.countBySellerIdAndDeletedAtIsNull(sellerId);
+    public long countBySellerId(String sellerId, PlotFilter filter) {
+        return plotRegistryEntryJpaRepository.countMine(sellerId, filter.geoVerificationStatus(),
+                filter.geoRiskLevel(), labelPattern(filter));
+    }
+
+    // "contains", case-insensitive; the seller's % and _ match themselves
+    static String labelPattern(PlotFilter filter) {
+        if (filter.labelContains() == null) {
+            return null;
+        }
+        String escaped = filter.labelContains().toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + escaped + "%";
     }
 
     @Override

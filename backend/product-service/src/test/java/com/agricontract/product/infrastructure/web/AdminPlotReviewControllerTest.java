@@ -1,5 +1,12 @@
 package com.agricontract.product.infrastructure.web;
 
+import com.agricontract.product.application.dto.PlotFileContent;
+import com.agricontract.product.application.usecase.DownloadPlotReviewFileUseCase;
+import com.agricontract.product.common.exception.PlotFileNotReadyException;
+import com.agricontract.product.domain.model.vo.PlotReviewReason;
+import java.io.ByteArrayInputStream;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import com.agricontract.product.application.dto.DecidePlotReviewRequest;
 import com.agricontract.product.application.dto.PlotReviewPage;
 import com.agricontract.product.application.usecase.DecidePlotReviewUseCase;
@@ -46,6 +53,7 @@ class AdminPlotReviewControllerTest {
     @MockBean private ListPlotReviewsUseCase listPlotReviewsUseCase;
     @MockBean private GetPlotReviewUseCase getPlotReviewUseCase;
     @MockBean private DecidePlotReviewUseCase decidePlotReviewUseCase;
+    @MockBean private DownloadPlotReviewFileUseCase downloadPlotReviewFileUseCase;
 
     private static MockHttpServletRequestBuilder as(String role, MockHttpServletRequestBuilder request) {
         return request.header("X-Gateway-Secret", "gw-secret")
@@ -59,24 +67,24 @@ class AdminPlotReviewControllerTest {
 
     @Test
     void list_defaultsToTheOpenStatuses() throws Exception {
-        when(listPlotReviewsUseCase.execute(any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
+        when(listPlotReviewsUseCase.execute(any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
 
         verify(listPlotReviewsUseCase).execute(EnumSet.of(PlotReviewStatus.OPEN, PlotReviewStatus.NEEDS_EVIDENCE),
-                PageQuery.of(0, 20));
+                null, PageQuery.of(0, 20));
     }
 
     @Test
     void list_takesACommaSeparatedStatusFilter() throws Exception {
-        when(listPlotReviewsUseCase.execute(any(), any())).thenReturn(new PlotReviewPage(List.of(), 1, 5, 0, 0));
+        when(listPlotReviewsUseCase.execute(any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 1, 5, 0, 0));
 
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews?status=ACCEPTED,RISK_CONFIRMED&page=1&size=5")))
                 .andExpect(status().isOk());
 
         verify(listPlotReviewsUseCase).execute(EnumSet.of(PlotReviewStatus.ACCEPTED, PlotReviewStatus.RISK_CONFIRMED),
-                PageQuery.of(1, 5));
+                null, PageQuery.of(1, 5));
     }
 
     @Test
@@ -135,5 +143,43 @@ class AdminPlotReviewControllerTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PLOT_REVIEW_CLOSED"));
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews/" + REVIEW)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PLOT_REVIEW_NOT_FOUND"));
+    }
+
+    // #901: only reviews with this reason
+    @Test
+    void list_takesAReasonFilter() throws Exception {
+        when(listPlotReviewsUseCase.execute(any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews?reason=FOREST_RISK")))
+                .andExpect(status().isOk());
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews?reason=NOT_A_REASON")))
+                .andExpect(status().isBadRequest());
+
+        verify(listPlotReviewsUseCase).execute(EnumSet.of(PlotReviewStatus.OPEN, PlotReviewStatus.NEEDS_EVIDENCE),
+                PlotReviewReason.FOREST_RISK, PageQuery.of(0, 20));
+    }
+
+    // #901: downloadPlotReviewFile streams the file with private headers; OPERATOR only
+    @Test
+    void downloadFile_streamsWithPrivateHeaders_operatorOnly() throws Exception {
+        byte[] pdf = "%PDF-1.4".getBytes();
+        when(downloadPlotReviewFileUseCase.execute(REVIEW, "file-1")).thenReturn(new PlotFileContent(
+                "cadastral-extract-file-1.pdf", "application/pdf", pdf.length, new ByteArrayInputStream(pdf)));
+
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews/" + REVIEW + "/files/file-1")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"cadastral-extract-file-1.pdf\""))
+                .andExpect(header().string("Cache-Control", "private, no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().bytes(pdf));
+        mockMvc.perform(as("SELLER", get("/api/v1/admin/plot-reviews/" + REVIEW + "/files/file-1")))
+                .andExpect(status().isForbidden());
+
+        when(downloadPlotReviewFileUseCase.execute(REVIEW, "file-2"))
+                .thenThrow(PlotFileNotReadyException.scanning());
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews/" + REVIEW + "/files/file-2")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FILE_NOT_READY"));
     }
 }

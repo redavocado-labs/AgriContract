@@ -5,6 +5,7 @@ import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.CoffeeQualitySpec;
 import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingId;
+import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
 import com.agricontract.product.domain.model.vo.ListingStatus;
 import com.agricontract.product.domain.repository.ListingRepository;
@@ -195,6 +196,16 @@ public class ListingRepositoryImpl implements ListingRepository {
     public boolean releaseAvailable(ListingId listingId, BigDecimal quantity) {
         requirePositive(quantity);
         return listingJpaRepository.releaseAvailable(listingId.value(), quantity) == 1;
+    }
+
+    @Override
+    public List<Listing> findUsingPlot(RegistryEntryId registryEntryId) {
+        List<String> ids = listingPlotJpaRepository.findListingIdsBySource(registryEntryId.value());
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        // no order in the contract; by id, so the answer is stable
+        return toDomain(listingJpaRepository.findByListingIdInOrderByListingIdAsc(ids));
     }
 
     private Listing toDomain(ListingJpaEntity entity) {

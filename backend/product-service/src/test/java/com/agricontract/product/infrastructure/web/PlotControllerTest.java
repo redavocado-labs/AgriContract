@@ -1,5 +1,24 @@
 package com.agricontract.product.infrastructure.web;
 
+import com.agricontract.product.application.dto.MyPlotDetail;
+import com.agricontract.product.application.dto.PlotFileContent;
+import com.agricontract.product.application.dto.PlotFileRow;
+import com.agricontract.product.application.dto.PlotImportPreview;
+import com.agricontract.product.application.usecase.DownloadMyPlotFileUseCase;
+import com.agricontract.product.application.usecase.GetMyPlotUseCase;
+import com.agricontract.product.application.usecase.ListMyPlotFilesUseCase;
+import com.agricontract.product.application.usecase.PreviewPlotImportUseCase;
+import com.agricontract.product.common.exception.NotPlotOwnerException;
+import com.agricontract.product.common.exception.PlotFileNotReadyException;
+import com.agricontract.product.domain.model.vo.GeoRiskLevel;
+import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
+import com.agricontract.product.domain.model.vo.ListingStatus;
+import com.agricontract.product.domain.model.vo.PlotFileKind;
+import java.io.ByteArrayInputStream;
+import java.util.Map;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.mockito.Mockito.never;
 import com.agricontract.product.common.exception.NoPlacemarkImportedException;
 import com.agricontract.product.application.dto.AddPlotRequest;
 import com.agricontract.product.application.dto.PlotImportResult;
@@ -27,6 +46,7 @@ import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.PlotFilter;
 import com.agricontract.product.domain.service.PlotGeometries;
 import com.agricontract.product.infrastructure.config.SecurityConfig;
 import com.agricontract.product.infrastructure.contract.FrozenSchemas;
@@ -83,6 +103,10 @@ class PlotControllerTest {
     @MockBean private DeletePlotUseCase deletePlotUseCase;
     @MockBean private UploadCadastralExtractUseCase uploadCadastralExtractUseCase;
     @MockBean private SubmitFieldPhotoUseCase submitFieldPhotoUseCase;
+    @MockBean private GetMyPlotUseCase getMyPlotUseCase;
+    @MockBean private ListMyPlotFilesUseCase listMyPlotFilesUseCase;
+    @MockBean private DownloadMyPlotFileUseCase downloadMyPlotFileUseCase;
+    @MockBean private PreviewPlotImportUseCase previewPlotImportUseCase;
     @Autowired private ObjectMapper objectMapper;
 
     private static MockHttpServletRequestBuilder asSeller(MockHttpServletRequestBuilder request) {
@@ -277,7 +301,7 @@ class PlotControllerTest {
 
     @Test
     void listMyPlots_isFrozenPlotRegistryPage_withoutGeometry_ownerFromPrincipal() throws Exception {
-        when(listMyPlotsUseCase.execute(any(), any())).thenReturn(onePage());
+        when(listMyPlotsUseCase.execute(any(), any(), any())).thenReturn(onePage());
 
         // a sellerId in the query cannot widen the read: the owner is always the authenticated principal
         String body = mockMvc.perform(asSeller(get("/api/v1/plots")).param("sellerId", "seller-2"))
@@ -301,16 +325,16 @@ class PlotControllerTest {
             assertThat(item.has("geometryHash")).isFalse();
             assertThat(item.has("sellerId")).isFalse();
         }
-        verify(listMyPlotsUseCase).execute("seller-1", PageQuery.of(0, 20));
+        verify(listMyPlotsUseCase).execute("seller-1", PlotFilter.NONE, PageQuery.of(0, 20));
     }
 
     @Test
     void listMyPlots_pagingWithinBounds_isPassedThrough() throws Exception {
-        when(listMyPlotsUseCase.execute(any(), any())).thenReturn(new PlotRegistryPage(List.of(), 10000, 100, 0, 0));
+        when(listMyPlotsUseCase.execute(any(), any(), any())).thenReturn(new PlotRegistryPage(List.of(), 10000, 100, 0, 0));
 
         mockMvc.perform(asSeller(get("/api/v1/plots")).param("page", "10000").param("size", "100"))
                 .andExpect(status().isOk());
-        verify(listMyPlotsUseCase).execute("seller-1", PageQuery.of(10000, 100));
+        verify(listMyPlotsUseCase).execute("seller-1", PlotFilter.NONE, PageQuery.of(10000, 100));
     }
 
     @Test
@@ -433,5 +457,103 @@ class PlotControllerTest {
                         .header("X-User-Id", "buyer-1").header("X-User-Role", "BUYER"))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(listMyPlotsUseCase);
+    }
+
+    // ---------- #901 plot reads ----------
+
+    @Test
+    void getMyPlot_matchesTheFrozenSchema_ownerFromPrincipal() throws Exception {
+        PlotRegistryItem item = PlotRegistryItem.from(PlotRegistryEntry.register(new RegistryEntryId(
+                        "11111111-1111-4111-8111-111111111111"), "seller-1", "Ho A", PlotFixtures.point(),
+                PlotSource.MANUAL_PIN, new BigDecimal("1.5"), Province.DAK_LAK, Instant.parse("2026-10-24T03:00:00Z")),
+                null);
+        when(getMyPlotUseCase.execute("seller-1", "plot-1")).thenReturn(new MyPlotDetail(item,
+                Map.of("type", "Point", "coordinates", List.of(108.05, 12.66)),
+                List.of(new MyPlotDetail.PlotListing("22222222-2222-4222-8222-222222222222", "Ca phe",
+                        ListingStatus.AVAILABLE))));
+
+        String body = mockMvc.perform(asSeller(get("/api/v1/plots/plot-1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.item.householdLabel").value("Ho A"))
+                .andExpect(jsonPath("$.geoJson.type").value("Point"))
+                .andExpect(jsonPath("$.listings[0].status").value("AVAILABLE"))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "MyPlotDetail", objectMapper.readTree(body));
+
+        when(getMyPlotUseCase.execute("seller-1", "plot-2")).thenThrow(new NotPlotOwnerException("plot-2"));
+        mockMvc.perform(asSeller(get("/api/v1/plots/plot-2"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listMyPlotFiles_matchesTheFrozenSchema() throws Exception {
+        when(listMyPlotFilesUseCase.execute("seller-1", "plot-1")).thenReturn(List.of(new PlotFileRow(
+                "33333333-3333-4333-8333-333333333333", PlotFileKind.FIELD_PHOTO, "image/jpeg", "READY",
+                Instant.parse("2026-12-19T03:00:00Z"))));
+
+        String body = mockMvc.perform(asSeller(get("/api/v1/plots/plot-1/files")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].kind").value("FIELD_PHOTO"))
+                .andExpect(jsonPath("$[0].status").value("READY"))
+                .andReturn().getResponse().getContentAsString();
+        for (JsonNode row : objectMapper.readTree(body)) {
+            FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotFileRow", row);
+        }
+    }
+
+    @Test
+    void downloadMyPlotFile_streamsWithPrivateHeaders() throws Exception {
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+        when(downloadMyPlotFileUseCase.execute("seller-1", "plot-1", "file-1")).thenReturn(new PlotFileContent(
+                "field-photo-file-1.jpg", "image/jpeg", jpeg.length, new ByteArrayInputStream(jpeg)));
+
+        mockMvc.perform(asSeller(get("/api/v1/plots/plot-1/files/file-1")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/jpeg"))
+                .andExpect(header().string("Content-Length", "3"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"field-photo-file-1.jpg\""))
+                .andExpect(header().string("Cache-Control", "private, no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().bytes(jpeg));
+
+        when(downloadMyPlotFileUseCase.execute("seller-1", "plot-1", "file-2"))
+                .thenThrow(PlotFileNotReadyException.rejected());
+        mockMvc.perform(asSeller(get("/api/v1/plots/plot-1/files/file-2")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FILE_REJECTED"));
+    }
+
+    @Test
+    void previewPlotImport_readsTheKml_andMatchesTheFrozenSchema() throws Exception {
+        when(previewPlotImportUseCase.execute(eq("seller-1"), any(), eq(Province.DAK_LAK))).thenReturn(
+                new PlotImportPreview(List.of(
+                        new PlotImportPreview.PlacemarkPreview("Ho Moi", true, null,
+                                Map.of("type", "Point", "coordinates", List.of(108.05, 12.66)), new BigDecimal("1.5")),
+                        new PlotImportPreview.PlacemarkPreview("Ho A", false, "PLOT_LABEL_EXISTS", null, null))));
+
+        String body = mockMvc.perform(asSeller(post("/api/v1/plots/import-preview"))
+                        .param("declaredProvince", "DAK_LAK").contentType(PlotController.KML).content(KML_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plots[1].reason").value("PLOT_LABEL_EXISTS"))
+                .andExpect(jsonPath("$.plots[1].geoJson").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "PlotImportPreview",
+                objectMapper.readTree(body));
+        verify(importPlotsFromKmlUseCase, never()).execute(any(), any(), any(), any());
+
+        mockMvc.perform(asSeller(post("/api/v1/plots/import-preview")).contentType(PlotController.KML)
+                .content(KML_BODY)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listMyPlots_passesItsFilters() throws Exception {
+        when(listMyPlotsUseCase.execute(any(), any(), any())).thenReturn(new PlotRegistryPage(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(asSeller(get("/api/v1/plots")).param("q", "Ho A")
+                        .param("geoVerificationStatus", "CHECKED").param("geoRiskLevel", "HIGH_RISK"))
+                .andExpect(status().isOk());
+        verify(listMyPlotsUseCase).execute("seller-1",
+                new PlotFilter("Ho A", GeoVerificationStatus.CHECKED, GeoRiskLevel.HIGH_RISK), PageQuery.of(0, 20));
+
+        mockMvc.perform(asSeller(get("/api/v1/plots")).param("geoRiskLevel", "LOW")).andExpect(status().isBadRequest());
+        mockMvc.perform(asSeller(get("/api/v1/plots")).param("q", "x".repeat(101))).andExpect(status().isBadRequest());
     }
 }

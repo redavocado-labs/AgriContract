@@ -2,6 +2,7 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.PlotReviewPage;
 import com.agricontract.product.domain.model.PlotReview;
+import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
@@ -19,9 +20,9 @@ public class ListPlotReviewsUseCaseImpl implements ListPlotReviewsUseCase {
     private final PlotReviewViews views;
 
     @Override
-    public PlotReviewPage execute(Set<PlotReviewStatus> statuses, PageQuery page) {
-        List<PlotReview> reviews = plotReviewRepository.findByStatusOldestFirst(statuses, page);
-        long total = plotReviewRepository.countByStatus(statuses);
+    public PlotReviewPage execute(Set<PlotReviewStatus> statuses, PlotReviewReason reason, PageQuery page) {
+        List<PlotReview> reviews = plotReviewRepository.findByStatusOldestFirst(statuses, reason, page);
+        long total = plotReviewRepository.countByStatus(statuses, reason);
         int totalPages = (int) ((total + page.size() - 1) / page.size());
         return new PlotReviewPage(views.items(reviews), page.page(), page.size(), total, totalPages);
     }

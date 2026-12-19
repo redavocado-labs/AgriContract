@@ -28,6 +28,30 @@ public interface PlotRegistryEntryJpaRepository extends JpaRepository<PlotRegist
 
     long countBySellerIdAndDeletedAtIsNull(String sellerId);
 
+    // listMyPlots with its optional filters (#901); labelPattern is a LIKE pattern with ! as the escape character
+    @Query("""
+            select e from PlotRegistryEntryJpaEntity e
+            where e.sellerId = :sellerId and e.deletedAt is null
+              and (:status is null or e.geoVerificationStatus = :status)
+              and (:risk is null or e.geoRiskLevel = :risk)
+              and (:labelPattern is null or lower(e.householdLabel) like :labelPattern escape '!')
+            order by e.importedAt desc, e.registryEntryId asc
+            """)
+    List<PlotRegistryEntryJpaEntity> findMine(@Param("sellerId") String sellerId,
+                                             @Param("status") GeoVerificationStatus status,
+                                             @Param("risk") GeoRiskLevel risk,
+                                             @Param("labelPattern") String labelPattern, Pageable pageable);
+
+    @Query("""
+            select count(e) from PlotRegistryEntryJpaEntity e
+            where e.sellerId = :sellerId and e.deletedAt is null
+              and (:status is null or e.geoVerificationStatus = :status)
+              and (:risk is null or e.geoRiskLevel = :risk)
+              and (:labelPattern is null or lower(e.householdLabel) like :labelPattern escape '!')
+            """)
+    long countMine(@Param("sellerId") String sellerId, @Param("status") GeoVerificationStatus status,
+                   @Param("risk") GeoRiskLevel risk, @Param("labelPattern") String labelPattern);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             UPDATE PlotRegistryEntryJpaEntity p

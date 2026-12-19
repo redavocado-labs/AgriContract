@@ -20,4 +20,6 @@ public interface PlotFileJpaRepository extends JpaRepository<PlotFileJpaEntity, 
 
     Optional<PlotFileJpaEntity> findFirstByRegistryEntryIdAndKindOrderByUploadedAtDescFileIdDesc(
             String registryEntryId, PlotFileKind kind);
+
+    List<PlotFileJpaEntity> findByRegistryEntryIdOrderByUploadedAtDescFileIdDesc(String registryEntryId);
 }
