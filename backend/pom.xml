@@ -21,6 +21,7 @@
         <module>shared/java-eventing</module>
         <module>shared/java-web-error</module>
         <module>shared/java-business-calendar</module>
+        <module>shared/java-pdf-signing</module>
         <module>shared/java-arch-rules</module>
         <module>api-gateway</module>
         <module>user-service</module>
@@ -41,6 +42,10 @@
         <!-- Boot 3.3.5 manages 1.19.8, whose Docker client speaks API 1.32; Docker Engine 29 rejects it (min 1.40)
              and every @Testcontainers(disabledWithoutDocker = true) test is silently skipped (#182). -->
         <testcontainers.version>1.21.4</testcontainers.version>
+        <!-- Platform PDF signing (shared/java-pdf-signing, D141/D154). Managed here so the HTML-to-PDF renderer of
+             #235 (openhtmltopdf, PDFBox 3) resolves the same PDFBox. -->
+        <pdfbox.version>3.0.8</pdfbox.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
 
     <dependencyManagement>
@@ -50,6 +55,16 @@
                 <artifactId>archunit-junit5</artifactId>
                 <version>1.3.0</version>
                 <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcpkix-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
