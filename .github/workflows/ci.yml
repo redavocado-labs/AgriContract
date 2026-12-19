@@ -53,6 +53,7 @@ jobs:
             inspection-service: ['backend/inspection-service/**', 'contracts/**']
             bank-service: ['backend/bank-service/**', 'contracts/**']
             audit-service: ['backend/audit-service/**', 'contracts/**']
+            rfq-service: ['backend/rfq-service/**', 'contracts/**']
             notification:
               - 'backend/shared/node-eventing/**'
               - 'backend/shared/node-arch-rules/**'
@@ -97,7 +98,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           # Keep in sync with the filters above (step 2 of "adding a Java service").
-          all='["shared/java-eventing","shared/java-web-error","shared/java-business-calendar","shared/java-pdf-signing","shared/java-arch-rules","api-gateway","user-service","product-service","contract-service","escrow-service","reputation-service","inspection-service","bank-service","audit-service"]'
+          all='["shared/java-eventing","shared/java-web-error","shared/java-business-calendar","shared/java-pdf-signing","shared/java-arch-rules","api-gateway","user-service","product-service","contract-service","escrow-service","reputation-service","inspection-service","bank-service","audit-service","rfq-service"]'
           if [ "$EVENT" = "push" ] || echo "$CHANGES" | jq -e 'index("all")' > /dev/null; then
             java="$all"
             notification=true

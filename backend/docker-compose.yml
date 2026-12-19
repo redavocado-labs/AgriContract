@@ -13,6 +13,7 @@ volumes:
   conversation_db_data:
   inspection_db_data:
   reputation_db_data:
+  rfq_db_data:
   bank_db_data:
   audit_db_data:
   analytics_db_data:
@@ -265,6 +266,25 @@ services:
       timeout: 5s
       retries: 5
 
+  rfq-db:
+    image: mysql:8.0
+    container_name: rfq-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
+      MYSQL_ROOT_HOST: '%'
+      MYSQL_DATABASE: rfq_db
+    ports:
+      - "3320:3306"
+    volumes:
+      - rfq_db_data:/var/lib/mysql
+    networks:
+      - agricontract-net
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   bank-db:
     image: mysql:8.0
     container_name: bank-db
@@ -444,6 +464,7 @@ services:
       PRICING_SERVICE_URL: http://pricing-service:8091
       AUDIT_SERVICE_URL: http://audit-service:8092
       ANALYTICS_SERVICE_URL: http://analytics-service:8093
+      RFQ_SERVICE_URL: http://rfq-service:8095
       # iss of tokens the browser gets from Keycloak through the published port, not the in-network keycloak:8080.
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/agricontract}
       GATEWAY_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-http://localhost:5173}
@@ -669,6 +690,43 @@ services:
       - agricontract-net
     healthcheck:
       test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8088/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  # rfq-service (D130): buyer RFQs, scored matching, automatic introduction.
+  rfq-service:
+    build:
+      context: .
+      dockerfile: rfq-service/Dockerfile
+    container_name: rfq-service
+    ports:
+      - "8095:8095"
+    environment:
+      RFQ_DB_URL: jdbc:mysql://rfq-db:3306/rfq_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      # Development uses one account for migrations and runtime; production uses separate least-privilege accounts.
+      RFQ_DB_USERNAME: ${RFQ_DB_USERNAME:-${DB_USERNAME:-root}}
+      RFQ_DB_PASSWORD: ${RFQ_DB_PASSWORD:-${DB_PASSWORD:-password}}
+      RFQ_MIGRATION_USERNAME: ${RFQ_MIGRATION_USERNAME:-${DB_USERNAME:-root}}
+      RFQ_MIGRATION_PASSWORD: ${RFQ_MIGRATION_PASSWORD:-${DB_PASSWORD:-password}}
+      GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
+      SERVICE_INTERNAL_SECRET: ${SERVICE_INTERNAL_SECRET:?SERVICE_INTERNAL_SECRET must be set in .env}
+      USER_SERVICE_URL: http://user-service:8081
+      PRODUCT_SERVICE_URL: http://product-service:8082
+      REPUTATION_SERVICE_URL: http://reputation-service:8088
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-guest}
+    depends_on:
+      rfq-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8095/actuator/health" ]
       interval: 15s
       timeout: 5s
       retries: 5
