@@ -22,10 +22,19 @@ public interface PlotRegistryRepository {
      * One page of the seller's own live entries (deleted ones left out, D113), newest import first; equal import times
      * keep a stable order by id.
      */
-    List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PageQuery page);
+    default List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PageQuery page) {
+        return findBySellerIdNewestFirst(sellerId, PlotFilter.NONE, page);
+    }
+
+    /** Same order, only the entries matching {@code filter} (listMyPlots filters, #901). */
+    List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PlotFilter filter, PageQuery page);
 
     // live entries only, like findBySellerIdNewestFirst
-    long countBySellerId(String sellerId);
+    default long countBySellerId(String sellerId) {
+        return countBySellerId(sellerId, PlotFilter.NONE);
+    }
+
+    long countBySellerId(String sellerId, PlotFilter filter);
 
     /**
      * Insert only — a concurrent insert of the same (sellerId, householdLabel) violates the unique key

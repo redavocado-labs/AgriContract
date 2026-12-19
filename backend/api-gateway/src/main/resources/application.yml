@@ -87,12 +87,13 @@ spring:
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
 
         # #746: a KML plot import is a raw body of up to 5 MiB (PlotController.MAX_KML_BYTES); the JSON manual pin on
-        # the same path stays far below it. Parsed by product-service itself, nothing streamed onward.
+        # the same path stays far below it. Parsed by product-service itself, nothing streamed onward. #901: the
+        # import preview takes the same KML.
         - id: product-plot-kml-import
           uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
           order: 0
           predicates:
-            - Path=/api/v1/plots
+            - Path=/api/v1/plots, /api/v1/plots/import-preview
             - Method=POST
           metadata:
             request-body-limit-bytes: 5242880

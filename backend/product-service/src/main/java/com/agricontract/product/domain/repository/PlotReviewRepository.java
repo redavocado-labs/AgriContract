@@ -3,6 +3,7 @@ package com.agricontract.product.domain.repository;
 import com.agricontract.product.domain.model.PlotReview;
 import com.agricontract.product.domain.model.vo.PlotReviewDecision;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
+import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.model.vo.PlotShape;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
@@ -31,9 +32,19 @@ public interface PlotReviewRepository {
     Optional<PlotReview> findOpenFor(RegistryEntryId registryEntryId);
 
     /** Reviews in one of {@code statuses}, oldest opened first, then by id. */
-    List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PageQuery page);
+    default List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PageQuery page) {
+        return findByStatusOldestFirst(statuses, null, page);
+    }
 
-    long countByStatus(Collection<PlotReviewStatus> statuses);
+    /** Same, only reviews with {@code reason} among their reasons; null = any reason (listPlotReviews, #901). */
+    List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PlotReviewReason reason,
+                                             PageQuery page);
+
+    default long countByStatus(Collection<PlotReviewStatus> statuses) {
+        return countByStatus(statuses, null);
+    }
+
+    long countByStatus(Collection<PlotReviewStatus> statuses, PlotReviewReason reason);
 
     /**
      * Inserts a new review or updates the status, reasons and overlaps of a stored one (decisions are recorded

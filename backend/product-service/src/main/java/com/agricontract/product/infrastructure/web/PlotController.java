@@ -1,25 +1,33 @@
 package com.agricontract.product.infrastructure.web;
 
 import com.agricontract.product.application.dto.AddPlotRequest;
+import com.agricontract.product.application.dto.MyPlotDetail;
 import com.agricontract.product.application.dto.PlotFileAccepted;
+import com.agricontract.product.application.dto.PlotFileRow;
 import com.agricontract.product.application.dto.PlotFileUpload;
+import com.agricontract.product.application.dto.PlotImportPreview;
 import com.agricontract.product.application.dto.PlotImportResult;
 import com.agricontract.product.application.dto.PlotPageRequest;
-import com.agricontract.product.application.dto.PlotRegistryPage;
 import com.agricontract.product.application.dto.PlotRegistryItem;
+import com.agricontract.product.application.dto.PlotRegistryPage;
 import com.agricontract.product.application.dto.PlotResponse;
 import com.agricontract.product.application.dto.UpdatePlotPinRequest;
 import com.agricontract.product.application.usecase.AddPlotManuallyUseCase;
 import com.agricontract.product.application.usecase.DeletePlotUseCase;
+import com.agricontract.product.application.usecase.DownloadMyPlotFileUseCase;
+import com.agricontract.product.application.usecase.GetMyPlotUseCase;
 import com.agricontract.product.application.usecase.ImportPlotsFromKmlUseCase;
+import com.agricontract.product.application.usecase.ListMyPlotFilesUseCase;
 import com.agricontract.product.application.usecase.ListMyPlotsUseCase;
-import com.agricontract.product.application.usecase.UpdatePlotUseCase;
+import com.agricontract.product.application.usecase.PreviewPlotImportUseCase;
 import com.agricontract.product.application.usecase.SubmitFieldPhotoUseCase;
+import com.agricontract.product.application.usecase.UpdatePlotUseCase;
 import com.agricontract.product.application.usecase.UploadCadastralExtractUseCase;
 import com.agricontract.product.domain.model.vo.Province;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,6 +38,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 
 /**
  * registerPlot (supplementary contract): one path, two inputs told apart by Content-Type —
@@ -53,13 +62,17 @@ public class PlotController {
     private final DeletePlotUseCase deletePlotUseCase;
     private final UploadCadastralExtractUseCase uploadCadastralExtractUseCase;
     private final SubmitFieldPhotoUseCase submitFieldPhotoUseCase;
+    private final GetMyPlotUseCase getMyPlotUseCase;
+    private final ListMyPlotFilesUseCase listMyPlotFilesUseCase;
+    private final DownloadMyPlotFileUseCase downloadMyPlotFileUseCase;
+    private final PreviewPlotImportUseCase previewPlotImportUseCase;
 
     /** listMyPlots: the caller's own entries only; there is no parameter that names another seller. */
     @GetMapping
     public ResponseEntity<PlotRegistryPage> listMyPlots(
             @ModelAttribute @Valid PlotPageRequest request,
             @AuthenticationPrincipal String sellerId) {
-        return ResponseEntity.ok(listMyPlotsUseCase.execute(sellerId, request.toPageQuery()));
+        return ResponseEntity.ok(listMyPlotsUseCase.execute(sellerId, request.toFilter(), request.toPageQuery()));
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -145,6 +158,37 @@ public class PlotController {
         PlotFileAccepted accepted = submitFieldPhotoUseCase.execute(new PlotFileUpload(registryEntryId, sellerId,
                 idempotencyKey, contentType, request.getContentLengthLong(), request.getInputStream()));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(accepted);
+    }
+
+    /** getMyPlot (#901): 404 for an unknown or deleted plot, 403 for another seller's. */
+    @GetMapping("/{registryEntryId}")
+    public ResponseEntity<MyPlotDetail> getMyPlot(@PathVariable String registryEntryId,
+                                                  @AuthenticationPrincipal String sellerId) {
+        return ResponseEntity.ok(getMyPlotUseCase.execute(sellerId, registryEntryId));
+    }
+
+    /** listMyPlotFiles (#901): every cadastral extract and field photo of the plot, newest first. */
+    @GetMapping("/{registryEntryId}/files")
+    public ResponseEntity<List<PlotFileRow>> listMyPlotFiles(@PathVariable String registryEntryId,
+                                                             @AuthenticationPrincipal String sellerId) {
+        return ResponseEntity.ok(listMyPlotFilesUseCase.execute(sellerId, registryEntryId));
+    }
+
+    /** downloadMyPlotFile (#901): a READY file of the seller's own plot. */
+    @GetMapping("/{registryEntryId}/files/{fileId}")
+    public ResponseEntity<InputStreamResource> downloadMyPlotFile(@PathVariable String registryEntryId,
+                                                                  @PathVariable String fileId,
+                                                                  @AuthenticationPrincipal String sellerId) {
+        return PlotFileResponses.file(downloadMyPlotFileUseCase.execute(sellerId, registryEntryId, fileId));
+    }
+
+    /** previewPlotImport (#901): what registerPlot would do with each placemark of the KML, nothing saved. */
+    @PostMapping(path = "/import-preview", consumes = {KML, MediaType.APPLICATION_XML_VALUE})
+    public ResponseEntity<PlotImportPreview> previewPlotImport(@RequestParam Province declaredProvince,
+                                                               InputStream body,
+                                                               @AuthenticationPrincipal String sellerId)
+            throws IOException {
+        return ResponseEntity.ok(previewPlotImportUseCase.execute(sellerId, readLimited(body), declaredProvince));
     }
 
     // read at most MAX_KML_BYTES + 1 so an oversized upload is refused without buffering all of it

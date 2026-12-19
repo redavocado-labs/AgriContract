@@ -1,5 +1,6 @@
 package com.agricontract.product.infrastructure.persistence.repository;
 
+import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.infrastructure.persistence.entity.PlotReviewJpaEntity;
 import jakarta.persistence.LockModeType;
@@ -25,12 +26,19 @@ public interface PlotReviewJpaRepository extends JpaRepository<PlotReviewJpaEnti
     @Query("""
             SELECT r.reviewId FROM PlotReviewJpaEntity r
             WHERE r.status IN :statuses
+              AND (:reason IS NULL OR :reason MEMBER OF r.reasons)
             ORDER BY r.openedAt ASC, r.reviewId ASC
             """)
     List<String> findIdsByStatusOldestFirst(@Param("statuses") Collection<PlotReviewStatus> statuses,
-                                            Pageable pageable);
+                                            @Param("reason") PlotReviewReason reason, Pageable pageable);
 
-    long countByStatusIn(Collection<PlotReviewStatus> statuses);
+    @Query("""
+            SELECT COUNT(r) FROM PlotReviewJpaEntity r
+            WHERE r.status IN :statuses
+              AND (:reason IS NULL OR :reason MEMBER OF r.reasons)
+            """)
+    long countByStatus(@Param("statuses") Collection<PlotReviewStatus> statuses,
+                       @Param("reason") PlotReviewReason reason);
 
     List<PlotReviewJpaEntity> findByRegistryEntryIdIn(Collection<String> registryEntryIds);
 }

@@ -1,5 +1,6 @@
 package com.agricontract.product.application.dto;
 
+import com.agricontract.product.domain.model.vo.PlotReviewReason;
 import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.repository.PageQuery;
 import jakarta.validation.constraints.Max;
@@ -15,6 +16,9 @@ import java.util.Set;
 public class PlotReviewPageRequest {
 
     private List<PlotReviewStatus> status;
+
+    // only reviews with this reason (#901)
+    private PlotReviewReason reason;
 
     @Min(0) @Max(10000)
     private Integer page = 0;
