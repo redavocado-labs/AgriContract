@@ -1,6 +1,7 @@
 package com.agricontract.audit.infrastructure.config;
 
 import com.agricontract.audit.application.dto.DocumentSigningCertificate;
+import com.agricontract.audit.application.port.AuditNotificationPublisher;
 import com.agricontract.audit.application.port.TransactionRunner;
 import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
 import com.agricontract.audit.application.usecase.RegisterDocumentSigningKeyUseCase;
@@ -35,9 +36,9 @@ public class DocumentSigningConfig {
 
     @Bean
     RegisterDocumentSigningKeyUseCase registerDocumentSigningKeyUseCase(AuditRecordRepository records,
-            IngestAuditEventUseCase ingest, TransactionRunner transactions, DocumentSigningCertificate certificate,
-            Clock clock) {
-        return new RegisterDocumentSigningKeyUseCase(records, ingest, transactions, certificate, clock);
+            IngestAuditEventUseCase ingest, TransactionRunner transactions, AuditNotificationPublisher notifications,
+            DocumentSigningCertificate certificate, Clock clock) {
+        return new RegisterDocumentSigningKeyUseCase(records, ingest, transactions, notifications, certificate, clock);
     }
 
     @Bean
