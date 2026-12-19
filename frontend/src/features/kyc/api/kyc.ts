@@ -128,6 +128,8 @@ export async function rejectKycUser(
 const kycErrorMessages: Record<string, string> = {
   USER_NOT_FOUND: "Không tìm thấy hồ sơ doanh nghiệp.",
   USER_ALREADY_VERIFIED: "Hồ sơ này đã được duyệt trước đó.",
+  KYC_DOCUMENTS_MISSING:
+    "Cần ít nhất một giấy phép kinh doanh đã kiểm tra xong (Sẵn sàng).",
   INVALID_VERIFICATION_TRANSITION:
     "Trạng thái hồ sơ hiện tại không cho phép thực hiện thao tác này. Vui lòng tải lại.",
   VALIDATION_FAILED: "Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.",
