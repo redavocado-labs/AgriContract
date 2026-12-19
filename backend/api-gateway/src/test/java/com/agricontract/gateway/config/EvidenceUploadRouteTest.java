@@ -15,8 +15,8 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * The routes of application.yml (D71, #746, D104): POST .../milestones/{mid}/evidence, inspection report files and
- * the two plot file uploads lift the body cap to 10 MiB, the KML plot import and the plot update to 5 MiB; every
+ * The routes of application.yml (D71, #746, D104, #748): POST .../milestones/{mid}/evidence, inspection report files,
+ * the two plot file uploads and the KYC document upload lift the body cap to 10 MiB, the KML plot import and the plot update to 5 MiB; every
  * other route keeps the 1 MiB default.
  */
 @SpringBootTest
@@ -43,7 +43,8 @@ class EvidenceUploadRouteTest {
                         .containsKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA))
                 .map(Route::getId).collectList().block())
                 .containsExactlyInAnyOrder("contract-milestone-evidence-upload", "product-plot-kml-import",
-                        "product-plot-kml-update", "product-plot-file-upload", "inspection-report-file-upload");
+                        "product-plot-kml-update", "product-plot-file-upload", "inspection-report-file-upload",
+                        "user-kyc-document-upload");
     }
 
     // UC10 / UC11 (D104): the two plot file uploads, and only those, get the 10 MiB cap on product-service
@@ -104,6 +105,27 @@ class EvidenceUploadRouteTest {
                 match(HttpMethod.PATCH, "/api/v1/plots/p1/other"),
                 match(HttpMethod.PATCH, "/api/v1/listings/l1")}) {
             assertThat(other.getId()).isEqualTo("product-service");
+            assertThat(other.getMetadata())
+                    .doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
+        }
+    }
+
+    // #748: the KYC document upload, and only it, gets the 10 MiB cap on user-service
+    @Test
+    void theKycDocumentUpload_gets10MiB_theRestOfUserKeepsTheDefault() {
+        Route upload = match(HttpMethod.POST, "/api/v1/users/me/kyc-documents");
+        assertThat(upload.getId()).isEqualTo("user-kyc-document-upload");
+        assertThat(upload.getUri().getPort()).isEqualTo(8081);
+        assertThat(limit(upload)).isEqualTo(10_485_760L);
+
+        for (Route other : new Route[] {
+                match(HttpMethod.GET, "/api/v1/users/me/kyc-documents"),
+                match(HttpMethod.GET, "/api/v1/users/me/kyc-documents/d1"),
+                match(HttpMethod.DELETE, "/api/v1/users/me/kyc-documents/d1"),
+                match(HttpMethod.POST, "/api/v1/users/me/kyc/resubmit"),
+                match(HttpMethod.POST, "/api/v1/users/register"),
+                match(HttpMethod.GET, "/api/v1/admin/users/u1/kyc-documents/d1")}) {
+            assertThat(other.getId()).isEqualTo("user-service");
             assertThat(other.getMetadata())
                     .doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
         }

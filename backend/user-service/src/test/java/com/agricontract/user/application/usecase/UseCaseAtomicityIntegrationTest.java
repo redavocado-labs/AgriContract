@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import com.agricontract.user.testsupport.KycDocumentFixtures;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -132,6 +133,7 @@ class UseCaseAtomicityIntegrationTest {
         // Only a verified address is notified (design §4.4), so the outbox command is written.
         profile.markEmailVerified(email, Instant.parse("2026-10-01T00:00:00Z"));
         userProfileRepository.save(profile);
+        KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId);
         return userId;
     }
 

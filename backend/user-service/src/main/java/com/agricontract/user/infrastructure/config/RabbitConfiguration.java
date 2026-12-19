@@ -30,7 +30,8 @@ import java.util.Map;
  * poller's own property, so an override cannot leave it publishing to an undeclared exchange.
  * reputation.locked/unlocked come in on agricontract.reputation; both routing keys share one queue so they are
  * consumed in publish order. The reputation exchange is declared here too (idempotent), so the binding exists
- * before reputation-service first publishes.
+ * before reputation-service first publishes. file.ready/file.failed come in on file-service's agricontract.files, bound
+ * by FilesExchangeBinder (#748).
  */
 @Configuration
 // java-eventing only enables scheduling while the outbox poller is on; the DLQ monitor must not depend on that.
@@ -43,7 +44,15 @@ public class RabbitConfiguration {
     public static final String REPUTATION_LOCK_DLQ = REPUTATION_LOCK_QUEUE + ".dlq";
     public static final String REPUTATION_LOCKED_KEY = "reputation.locked";
     public static final String REPUTATION_UNLOCKED_KEY = "reputation.unlocked";
-    public static final List<String> DLQS = List.of(REPUTATION_LOCK_DLQ);
+    // file.ready / file.failed for KYC documents (#748). agricontract.files belongs to file-service (D70): only the
+    // queues are declared here, FilesExchangeBinder binds them once file-service has declared the exchange.
+    public static final String FILES_EXCHANGE = "agricontract.files";
+    public static final String FILE_READY_QUEUE = "user-svc.file.ready";
+    public static final String FILE_FAILED_QUEUE = "user-svc.file.failed";
+    public static final String FILE_READY_KEY = "file.ready";
+    public static final String FILE_FAILED_KEY = "file.failed";
+    public static final List<String> DLQS = List.of(REPUTATION_LOCK_DLQ, FILE_READY_QUEUE + ".dlq",
+            FILE_FAILED_QUEUE + ".dlq");
 
     @Bean
     TopicExchange userExchange(@Value("${agricontract.eventing.outbox.exchange}") String name) {
@@ -62,6 +71,18 @@ public class RabbitConfiguration {
                 // Dead-lettered messages keep their original routing key.
                 BindingBuilder.bind(dlq).to(dlx).with(REPUTATION_LOCKED_KEY),
                 BindingBuilder.bind(dlq).to(dlx).with(REPUTATION_UNLOCKED_KEY));
+    }
+
+    @Bean
+    Declarables fileScanDeclarables() {
+        Queue ready = QueueBuilder.durable(FILE_READY_QUEUE).deadLetterExchange(USER_DLX).build();
+        Queue failed = QueueBuilder.durable(FILE_FAILED_QUEUE).deadLetterExchange(USER_DLX).build();
+        Queue readyDlq = QueueBuilder.durable(FILE_READY_QUEUE + ".dlq").build();
+        Queue failedDlq = QueueBuilder.durable(FILE_FAILED_QUEUE + ".dlq").build();
+        DirectExchange dlx = new DirectExchange(USER_DLX, true, false);
+        return new Declarables(ready, failed, readyDlq, failedDlq,
+                BindingBuilder.bind(readyDlq).to(dlx).with(FILE_READY_KEY),
+                BindingBuilder.bind(failedDlq).to(dlx).with(FILE_FAILED_KEY));
     }
 
     @Bean

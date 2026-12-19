@@ -16,4 +16,16 @@ public record ReadAuditEntry(
     public static ReadAuditEntry kycProfileRead(String actorId, String actorRole, String userId, Instant accessedAt) {
         return new ReadAuditEntry(actorId, actorRole, AuditResourceType.KYC_PROFILE, userId, null, accessedAt);
     }
+
+    // The list of a profile's KYC documents (#748): resourceId is the profile's userId.
+    public static ReadAuditEntry kycDocumentListRead(String actorId, String actorRole, String userId,
+                                                     Instant accessedAt) {
+        return new ReadAuditEntry(actorId, actorRole, AuditResourceType.KYC_DOCUMENT_LIST, userId, null, accessedAt);
+    }
+
+    // One opened KYC document (#748): resourceId is the documentId.
+    public static ReadAuditEntry kycDocumentRead(String actorId, String actorRole, String documentId,
+                                                 Instant accessedAt) {
+        return new ReadAuditEntry(actorId, actorRole, AuditResourceType.KYC_DOCUMENT, documentId, null, accessedAt);
+    }
 }

@@ -2,6 +2,7 @@ package com.agricontract.user.domain.model;
 
 import com.agricontract.user.domain.event.UserRegisteredEvent;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
+import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.exception.SelfRoleChangeException;
 import com.agricontract.user.domain.model.vo.ContactInfo;
@@ -92,7 +93,7 @@ class UserProfileTest {
     void verify_pendingToVerified_recordsDecision() {
         UserProfile profile = pending();
 
-        profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT);
+        profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true);
 
         assertEquals(VerificationStatus.VERIFIED, profile.getVerificationStatus());
         assertEquals(ACTOR_ID, profile.getVerifiedByActorId());
@@ -105,7 +106,7 @@ class UserProfileTest {
     void verify_allowsNullExpiryForIndefiniteAuthorization() {
         UserProfile profile = pending();
 
-        profile.verify(ACTOR_ID, DECIDED_AT, null);
+        profile.verify(ACTOR_ID, DECIDED_AT, null, true);
 
         assertEquals(VerificationStatus.VERIFIED, profile.getVerificationStatus());
         assertNull(profile.getAuthorizationExpiresAt());
@@ -115,7 +116,7 @@ class UserProfileTest {
     void verify_rejectsExpiryNotAfterDecision() {
         UserProfile profile = pending();
 
-        assertThrows(IllegalArgumentException.class, () -> profile.verify(ACTOR_ID, DECIDED_AT, DECIDED_AT));
+        assertThrows(IllegalArgumentException.class, () -> profile.verify(ACTOR_ID, DECIDED_AT, DECIDED_AT, true));
         assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
     }
 
@@ -123,10 +124,38 @@ class UserProfileTest {
     void verify_requiresActorAndDecisionTime() {
         UserProfile profile = pending();
 
-        assertThrows(IllegalArgumentException.class, () -> profile.verify(null, DECIDED_AT, EXPIRES_AT));
-        assertThrows(IllegalArgumentException.class, () -> profile.verify(" ", DECIDED_AT, EXPIRES_AT));
-        assertThrows(IllegalArgumentException.class, () -> profile.verify(ACTOR_ID, null, EXPIRES_AT));
+        assertThrows(IllegalArgumentException.class, () -> profile.verify(null, DECIDED_AT, EXPIRES_AT, true));
+        assertThrows(IllegalArgumentException.class, () -> profile.verify(" ", DECIDED_AT, EXPIRES_AT, true));
+        assertThrows(IllegalArgumentException.class, () -> profile.verify(ACTOR_ID, null, EXPIRES_AT, true));
         assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
+    }
+
+    // #748: no READY BUSINESS_LICENSE, no verification; the state and actor checks still come first
+    @Test
+    void verify_withoutReadyBusinessLicense_refusedAndStaysPending() {
+        UserProfile profile = pending();
+
+        KycDocumentConflictException e = assertThrows(KycDocumentConflictException.class,
+                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, false));
+        assertEquals(KycDocumentConflictException.DOCUMENTS_MISSING, e.getReason());
+        assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
+        assertNull(profile.getVerifiedByActorId());
+
+        assertThrows(SelfKycDecisionException.class, () -> profile.verify("user-123", DECIDED_AT, EXPIRES_AT, false));
+        profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true);
+        assertThrows(InvalidVerificationTransitionException.class,
+                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, false));
+    }
+
+    @Test
+    void resubmit_withoutReadyBusinessLicense_refusedAndStaysRejected() {
+        UserProfile profile = rejected();
+
+        KycDocumentConflictException e = assertThrows(KycDocumentConflictException.class,
+                () -> profile.resubmit(false));
+        assertEquals(KycDocumentConflictException.DOCUMENTS_MISSING, e.getReason());
+        assertEquals(VerificationStatus.REJECTED, profile.getVerificationStatus());
+        assertNotNull(profile.getRejectionReason());
     }
 
     @Test
@@ -164,7 +193,7 @@ class UserProfileTest {
     void verifyAndReject_actorCannotDecideOwnProfile() {
         UserProfile profile = pending();
 
-        assertThrows(SelfKycDecisionException.class, () -> profile.verify("user-123", DECIDED_AT, EXPIRES_AT));
+        assertThrows(SelfKycDecisionException.class, () -> profile.verify("user-123", DECIDED_AT, EXPIRES_AT, true));
         assertThrows(SelfKycDecisionException.class, () -> profile.reject("user-123", DECIDED_AT, "reason"));
         assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
         assertNull(profile.getVerifiedByActorId());
@@ -174,7 +203,7 @@ class UserProfileTest {
     void resubmit_rejectedToPending_clearsReasonKeepsDecisionHistory() {
         UserProfile profile = rejected();
 
-        profile.resubmit();
+        profile.resubmit(true);
 
         assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
         assertNull(profile.getRejectionReason());
@@ -185,10 +214,10 @@ class UserProfileTest {
     @Test
     void resubmittedProfile_canBeVerified() {
         UserProfile profile = rejected();
-        profile.resubmit();
+        profile.resubmit(true);
         Instant secondDecision = DECIDED_AT.plusSeconds(3600);
 
-        profile.verify("operator-2", secondDecision, EXPIRES_AT);
+        profile.verify("operator-2", secondDecision, EXPIRES_AT, true);
 
         assertEquals(VerificationStatus.VERIFIED, profile.getVerificationStatus());
         assertEquals("operator-2", profile.getVerifiedByActorId());
@@ -198,13 +227,13 @@ class UserProfileTest {
     @Test
     void verified_cannotTransitionFurther() {
         UserProfile profile = pending();
-        profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT);
+        profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true);
 
         assertThrows(InvalidVerificationTransitionException.class,
-                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT));
+                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true));
         assertThrows(InvalidVerificationTransitionException.class,
                 () -> profile.reject(ACTOR_ID, DECIDED_AT, "reason"));
-        assertThrows(InvalidVerificationTransitionException.class, profile::resubmit);
+        assertThrows(InvalidVerificationTransitionException.class, () -> profile.resubmit(true));
         assertEquals(VerificationStatus.VERIFIED, profile.getVerificationStatus());
     }
 
@@ -213,7 +242,7 @@ class UserProfileTest {
         UserProfile profile = rejected();
 
         assertThrows(InvalidVerificationTransitionException.class,
-                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT));
+                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true));
         assertThrows(InvalidVerificationTransitionException.class,
                 () -> profile.reject(ACTOR_ID, DECIDED_AT, "again"));
         assertEquals(VerificationStatus.REJECTED, profile.getVerificationStatus());
@@ -223,7 +252,7 @@ class UserProfileTest {
     void pending_cannotBeResubmitted() {
         UserProfile profile = pending();
 
-        assertThrows(InvalidVerificationTransitionException.class, profile::resubmit);
+        assertThrows(InvalidVerificationTransitionException.class, () -> profile.resubmit(true));
         assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
     }
 

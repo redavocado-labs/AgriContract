@@ -53,7 +53,7 @@ class OutboxKycResultPublisherTest {
     void decided_unverifiedEmail_publishesNothing() {
         UserProfile profile = UserProfile.create(new UserId(USER_ID), "HTX Ca Phe", Role.SELLER,
                 new ContactInfo("seller@example.com", null, null));
-        profile.verify(ACTOR_ID, DECIDED_AT, null);
+        profile.verify(ACTOR_ID, DECIDED_AT, null, true);
 
         publisher.decided(profile);
 
@@ -63,7 +63,7 @@ class OutboxKycResultPublisherTest {
     @Test
     void decided_verified_writesFrozenCommandWithoutReason() throws Exception {
         UserProfile profile = pendingProfile();
-        profile.verify(ACTOR_ID, DECIDED_AT, null);
+        profile.verify(ACTOR_ID, DECIDED_AT, null, true);
 
         publisher.decided(profile);
 
@@ -98,7 +98,7 @@ class OutboxKycResultPublisherTest {
     @Test
     void decided_eachCallGetsItsOwnEventId() {
         UserProfile profile = pendingProfile();
-        profile.verify(ACTOR_ID, DECIDED_AT, null);
+        profile.verify(ACTOR_ID, DECIDED_AT, null, true);
 
         publisher.decided(profile);
         publisher.decided(profile);

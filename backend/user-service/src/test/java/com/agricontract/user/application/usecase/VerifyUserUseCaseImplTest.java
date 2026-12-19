@@ -6,12 +6,15 @@ import com.agricontract.user.application.port.KycResultPublisher;
 import com.agricontract.user.testsupport.DirectTransactionRunner;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
+import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
+import com.agricontract.user.domain.model.vo.KycDocumentType;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
+import com.agricontract.user.domain.repository.KycDocumentRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,13 +43,15 @@ class VerifyUserUseCaseImplTest {
 
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private KycResultPublisher kycResultPublisher;
+    @Mock private KycDocumentRepository kycDocuments;
 
     private VerifyUserUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new VerifyUserUseCaseImpl(userProfileRepository, kycResultPublisher, Clock.fixed(NOW, ZoneOffset.UTC),
-                new DirectTransactionRunner());
+                new DirectTransactionRunner(), kycDocuments);
+        lenient().when(kycDocuments.existsReadyActive(TARGET_ID, KycDocumentType.BUSINESS_LICENSE)).thenReturn(true);
     }
 
     private UserProfile pendingProfile() {
@@ -86,6 +91,19 @@ class VerifyUserUseCaseImplTest {
         assertThat(response.verifiedAt()).isEqualTo(NOW);
     }
 
+    // #748: an OPERATOR cannot verify a profile that has no scanned BUSINESS_LICENSE
+    @Test
+    void execute_noReadyBusinessLicense_throwsDocumentsMissingAndDoesNotUpdate() {
+        when(userProfileRepository.findById(new UserId(TARGET_ID))).thenReturn(Optional.of(pendingProfile()));
+        when(kycDocuments.existsReadyActive(TARGET_ID, KycDocumentType.BUSINESS_LICENSE)).thenReturn(false);
+
+        assertThatThrownBy(() -> useCase.execute(new VerifyUserCommand(TARGET_ID, ACTOR_ID, EXPIRES_AT)))
+                .isInstanceOfSatisfying(KycDocumentConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo(KycDocumentConflictException.DOCUMENTS_MISSING));
+        verify(userProfileRepository, never()).update(any());
+        verifyNoInteractions(kycResultPublisher);
+    }
+
     @Test
     void execute_staleVersion_propagatesConflictAndDoesNotPublish() {
         when(userProfileRepository.findById(new UserId(TARGET_ID))).thenReturn(Optional.of(pendingProfile()));
@@ -99,7 +117,8 @@ class VerifyUserUseCaseImplTest {
     @Test
     void execute_truncatesDecisionTimeToDatabasePrecision() {
         useCase = new VerifyUserUseCaseImpl(userProfileRepository, kycResultPublisher,
-                Clock.fixed(Instant.parse("2026-10-07T03:00:00.123456789Z"), ZoneOffset.UTC), new DirectTransactionRunner());
+                Clock.fixed(Instant.parse("2026-10-07T03:00:00.123456789Z"), ZoneOffset.UTC), new DirectTransactionRunner(),
+                kycDocuments);
         when(userProfileRepository.findById(new UserId(TARGET_ID))).thenReturn(Optional.of(pendingProfile()));
         when(userProfileRepository.update(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -111,7 +130,7 @@ class VerifyUserUseCaseImplTest {
     @Test
     void execute_alreadyVerified_throwsConflictAndDoesNotUpdate() {
         UserProfile profile = pendingProfile();
-        profile.verify("admin-0", NOW.minusSeconds(60), null);
+        profile.verify("admin-0", NOW.minusSeconds(60), null, true);
         when(userProfileRepository.findById(new UserId(TARGET_ID))).thenReturn(Optional.of(profile));
 
         assertThatThrownBy(() -> useCase.execute(new VerifyUserCommand(TARGET_ID, ACTOR_ID, EXPIRES_AT)))

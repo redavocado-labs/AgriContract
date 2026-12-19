@@ -5,7 +5,9 @@ import com.agricontract.user.application.dto.VerifyUserCommand;
 import com.agricontract.user.application.port.KycResultPublisher;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.domain.model.UserProfile;
+import com.agricontract.user.domain.model.vo.KycDocumentType;
 import com.agricontract.user.domain.model.vo.UserId;
+import com.agricontract.user.domain.repository.KycDocumentRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ public class VerifyUserUseCaseImpl implements VerifyUserUseCase {
     private final KycResultPublisher kycResultPublisher;
     private final Clock clock;
     private final TransactionRunner transactionRunner;
+    private final KycDocumentRepository kycDocuments;
 
     @Override
     public KycDecisionResponse execute(VerifyUserCommand command) {
@@ -32,7 +35,10 @@ public class VerifyUserUseCaseImpl implements VerifyUserUseCase {
         UserProfile profile = userProfileRepository.findById(new UserId(command.targetUserId()))
                 .orElseThrow(() -> new NoSuchElementException("User not found: " + command.targetUserId()));
 
-        profile.verify(command.actorId(), Instant.now(clock).truncatedTo(ChronoUnit.MICROS), command.authorizationExpiresAt());
+        // A document removed after this read bumps the profile version, so the update below then fails (#748).
+        boolean readyLicense = kycDocuments.existsReadyActive(command.targetUserId(), KycDocumentType.BUSINESS_LICENSE);
+        profile.verify(command.actorId(), Instant.now(clock).truncatedTo(ChronoUnit.MICROS),
+                command.authorizationExpiresAt(), readyLicense);
 
         UserProfile saved = userProfileRepository.update(profile);
         // Same transaction as the update: a 409 or a rollback leaves no command behind.

@@ -15,7 +15,6 @@ import com.agricontract.user.application.usecase.ListUsersByVerificationStatusUs
 import com.agricontract.user.application.usecase.RejectUserUseCase;
 import com.agricontract.user.application.usecase.VerifyUserUseCase;
 import com.agricontract.user.common.PaginatedResponse;
-import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.infrastructure.web.dto.AdminUserQueryRequest;
 import com.agricontract.user.infrastructure.web.dto.AssignUserRoleRequest;
 import com.agricontract.user.infrastructure.web.dto.RejectUserRequest;
@@ -24,13 +23,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Arrays;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 // Role checks (OPERATOR for KYC, ADMIN for role assignment) are enforced in SecurityConfig. The actor is the authenticated principal set by
 // HeaderAuthenticationFilter, never re-read from the raw header, so decision and audit metadata always match who was authorized.
@@ -38,9 +32,6 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/v1/admin/users")
 @RequiredArgsConstructor
 public class AdminUserController {
-    private static final String ROLE_PREFIX = "ROLE_";
-    private static final Set<String> APP_ROLES = Arrays.stream(Role.values()).map(Enum::name).collect(Collectors.toSet());
-
     private final ListUsersByVerificationStatusUseCase listUsersByVerificationStatusUseCase;
     private final GetKycProfileUseCase getKycProfileUseCase;
     private final VerifyUserUseCase verifyUserUseCase;
@@ -63,7 +54,7 @@ public class AdminUserController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(getKycProfileUseCase.execute(
-                new GetKycProfileCommand(userId, authentication.getName(), appRoles(authentication))));
+                new GetKycProfileCommand(userId, authentication.getName(), StaffRoles.of(authentication))));
     }
 
     @PostMapping("/{userId}/verify")
@@ -94,16 +85,5 @@ public class AdminUserController {
     ) {
         return ResponseEntity.ok(assignUserRoleUseCase.execute(
                 new AssignUserRoleCommand(userId, actorId, req.role())));
-    }
-
-    // Application roles from the token, sorted, without Keycloak defaults such as default-roles-agricontract.
-    private static String appRoles(Authentication authentication) {
-        return authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .filter(authority -> authority.startsWith(ROLE_PREFIX))
-                .map(authority -> authority.substring(ROLE_PREFIX.length()))
-                .filter(APP_ROLES::contains)
-                .sorted()
-                .collect(Collectors.joining(","));
     }
 }
