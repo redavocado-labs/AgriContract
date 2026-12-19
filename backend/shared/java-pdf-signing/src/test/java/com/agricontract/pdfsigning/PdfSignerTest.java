@@ -192,6 +192,68 @@ class PdfSignerTest {
     }
 
     @Test
+    void anApprovalSignatureWithoutCertificationIsNotValid() throws Exception {
+        byte[] signed = otherSignature(contract(), null);
+
+        PdfSignatureVerifier.Result result = verifier.verify(signed);
+
+        assertThat(result.valid()).isFalse();
+        assertThat(result.problem()).contains("not a certification signature");
+    }
+
+    @Test
+    void aCertificationThatAllowsFormFillingIsNotValid() throws Exception {
+        byte[] signed = otherSignature(contract(), 2);
+
+        PdfSignatureVerifier.Result result = verifier.verify(signed);
+
+        assertThat(result.valid()).isFalse();
+        assertThat(result.problem()).contains("DocMDP P=2");
+    }
+
+    /** A correct CMS signature by the platform key, but no certification, or one with the given P. */
+    byte[] otherSignature(byte[] pdf, Integer permission) throws Exception {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            PDSignature signature = new PDSignature();
+            signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
+            signature.setSubFilter(COSName.getPDFName("ETSI.CAdES.detached"));
+            signature.setSignDate(java.util.Calendar.getInstance());
+            if (permission != null) {
+                COSDictionary params = new COSDictionary();
+                params.setInt(COSName.P, permission);
+                params.setName(COSName.V, "1.2");
+                COSDictionary reference = new COSDictionary();
+                reference.setItem(COSName.getPDFName("TransformMethod"), COSName.DOCMDP);
+                reference.setItem(COSName.getPDFName("TransformParams"), params);
+                COSArray references = new COSArray();
+                references.add(reference);
+                signature.getCOSObject().setItem(COSName.getPDFName("Reference"), references);
+                COSDictionary perms = new COSDictionary();
+                perms.setItem(COSName.DOCMDP, signature);
+                document.getDocumentCatalog().getCOSObject().setItem(COSName.PERMS, perms);
+                document.getDocumentCatalog().getCOSObject().setNeedToBeUpdated(true);
+            }
+            document.addSignature(signature, content -> {
+                try {
+                    var generator = new org.bouncycastle.cms.CMSSignedDataGenerator();
+                    generator.addSignerInfoGenerator(new org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder(
+                            new org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder().build())
+                            .build(new org.bouncycastle.operator.jcajce.JcaContentSignerBuilder(
+                                    key.signatureAlgorithm()).build(key.privateKey()), key.certificate()));
+                    generator.addCertificates(new org.bouncycastle.cert.jcajce.JcaCertStore(key.chain()));
+                    return generator.generate(new org.bouncycastle.cms.CMSProcessableByteArray(
+                            content.readAllBytes()), false).getEncoded();
+                } catch (Exception e) {
+                    throw new java.io.IOException(e);
+                }
+            });
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.saveIncremental(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
     void anUnsignedPdfIsNotValid() {
         assertThat(verifier.verify(contract()).valid()).isFalse();
     }
