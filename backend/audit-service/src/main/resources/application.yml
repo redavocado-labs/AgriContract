@@ -33,6 +33,11 @@ audit:
     software-buyer-emails: ${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS}
   dlq-monitor:
     interval-ms: 300000
+document-signing:
+  # Platform PDF signing key (hash-chain 4.7, D154): PKCS#12 made once by backend/scripts/generate-document-signing-key.sh,
+  # outside the repository and the image. Missing or wrong: the service does not start.
+  keystore-path: ${DOCUMENT_SIGNING_KEYSTORE_PATH:}
+  keystore-password: ${DOCUMENT_SIGNING_KEYSTORE_PASSWORD:}
 gateway:
   # The gateway sends this secret with the user identity on the D97 evidence log routes.
   internal-secret: ${GATEWAY_INTERNAL_SECRET}

@@ -3,7 +3,9 @@ package com.agricontract.audit.infrastructure;
 import com.agricontract.audit.application.dto.AuditIngestCommand;
 import com.agricontract.audit.application.dto.ChainVerificationResult;
 import com.agricontract.audit.application.dto.ChainVerificationResult.Reason;
+import com.agricontract.audit.application.dto.DocumentSigningCertificate;
 import com.agricontract.audit.application.usecase.IngestAuditEventUseCaseImpl;
+import com.agricontract.audit.application.usecase.RegisterDocumentSigningKeyUseCase;
 import com.agricontract.audit.application.usecase.VerifyAuditChainUseCaseImpl;
 import com.agricontract.audit.domain.model.SubjectType;
 import com.agricontract.audit.infrastructure.persistence.JdbcAuditRecordRepository;
@@ -45,6 +47,8 @@ class AuditHashChainMySqlTest {
     static JdbcTemplate runtime;
     static IngestAuditEventUseCaseImpl ingest;
     static VerifyAuditChainUseCaseImpl verify;
+    static JdbcAuditRecordRepository repository;
+    static SpringTransactionRunner transactions;
 
     @BeforeAll
     static void setUp() throws Exception {
@@ -58,9 +62,9 @@ class AuditHashChainMySqlTest {
         DriverManagerDataSource source = new DriverManagerDataSource(MYSQL.getJdbcUrl() + UTC, "audit_runtime",
                 "test-only-runtime-password");
         runtime = new JdbcTemplate(source);
-        JdbcAuditRecordRepository repository = new JdbcAuditRecordRepository(runtime);
-        ingest = new IngestAuditEventUseCaseImpl(repository,
-                new SpringTransactionRunner(new DataSourceTransactionManager(source)), Clock.systemUTC());
+        repository = new JdbcAuditRecordRepository(runtime);
+        transactions = new SpringTransactionRunner(new DataSourceTransactionManager(source));
+        ingest = new IngestAuditEventUseCaseImpl(repository, transactions, Clock.systemUTC());
         verify = new VerifyAuditChainUseCaseImpl(repository);
     }
 
@@ -216,6 +220,40 @@ class AuditHashChainMySqlTest {
         assertThat(root.queryForObject("SELECT COUNT(*) FROM audit_record WHERE source_event_id = ?", Integer.class,
                 eventId)).isEqualTo(1);
         assertThat(verify.verifyGlobal().valid()).isTrue();
+    }
+
+    /** D154: replicas starting together, some already on a swapped key file, still leave exactly one registration. */
+    @Test
+    void replicasStartingTogetherRegisterTheSigningKeyOnce() throws Exception {
+        ingestFor(UUID.randomUUID().toString());
+        DocumentSigningCertificate platform = signingCertificate("AB", "ab");
+        DocumentSigningCertificate swapped = signingCertificate("CD", "cd");
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        List<Future<?>> futures = new ArrayList<>();
+        for (int t = 0; t < 8; t++) {
+            DocumentSigningCertificate certificate = t % 2 == 0 ? platform : swapped;
+            futures.add(pool.submit(() -> new RegisterDocumentSigningKeyUseCase(repository, ingest, transactions,
+                    certificate, Clock.systemUTC()).execute()));
+        }
+        for (Future<?> f : futures) f.get();
+        pool.shutdown();
+
+        List<Map<String, Object>> registered = root.queryForList("SELECT subject_type, subject_id,"
+                + " JSON_UNQUOTE(JSON_EXTRACT(content, '$.fingerprint')) AS fingerprint FROM audit_record"
+                + " WHERE source_type = 'DOCUMENT_SIGNING_KEY_REGISTERED'");
+        assertThat(registered).hasSize(1);
+        assertThat(registered.getFirst()).containsEntry("subject_type", "SYSTEM").containsEntry("subject_id", "SYSTEM");
+        assertThat(registered.getFirst().get("fingerprint")).isIn(platform.fingerprint(), swapped.fingerprint());
+        assertThat(verify.verifyGlobal().valid()).isTrue();
+        assertThat(repository.findFirst(SubjectType.SYSTEM, "SYSTEM", "DOCUMENT_SIGNING_KEY_REGISTERED"))
+                .hasValueSatisfying(stored -> assertThat(stored.record().content())
+                        .containsEntry("fingerprint", registered.getFirst().get("fingerprint")));
+    }
+
+    private static DocumentSigningCertificate signingCertificate(String pair, String hexPair) {
+        return new DocumentSigningCertificate(String.join(":", java.util.Collections.nCopies(32, pair)),
+                hexPair.repeat(32), "CN=AgriContract Document Signing,O=AgriContract,C=VN",
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2036-12-01T00:00:00Z"));
     }
 
     @Test

@@ -1,0 +1,47 @@
+package com.agricontract.audit.infrastructure.config;
+
+import com.agricontract.audit.application.dto.DocumentSigningCertificate;
+import com.agricontract.audit.application.port.TransactionRunner;
+import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
+import com.agricontract.audit.application.usecase.RegisterDocumentSigningKeyUseCase;
+import com.agricontract.audit.domain.repository.AuditRecordRepository;
+import com.agricontract.pdfsigning.DocumentSigningKey;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.time.Clock;
+
+/**
+ * The platform PDF signing key (hash-chain §4.7, D154). Loaded at start-up: missing or unreadable, the service does
+ * not start. Its fingerprint is registered in the chain once as start-up ends (ApplicationRunner); a failure there
+ * stops the service too. audit-service signs the EUDR evidence package with this key (§8, #845).
+ */
+@Configuration
+public class DocumentSigningConfig {
+
+    @Bean
+    DocumentSigningKey documentSigningKey(@Value("${document-signing.keystore-path:}") String path,
+                                          @Value("${document-signing.keystore-password:}") String password) {
+        return DocumentSigningKey.load(path, password);
+    }
+
+    @Bean
+    DocumentSigningCertificate documentSigningCertificate(DocumentSigningKey key) {
+        return new DocumentSigningCertificate(key.fingerprint(), key.fingerprintHex(), key.subjectDn(),
+                key.notBefore(), key.notAfter());
+    }
+
+    @Bean
+    RegisterDocumentSigningKeyUseCase registerDocumentSigningKeyUseCase(AuditRecordRepository records,
+            IngestAuditEventUseCase ingest, TransactionRunner transactions, DocumentSigningCertificate certificate,
+            Clock clock) {
+        return new RegisterDocumentSigningKeyUseCase(records, ingest, transactions, certificate, clock);
+    }
+
+    @Bean
+    ApplicationRunner registerDocumentSigningKeyAtStartUp(RegisterDocumentSigningKeyUseCase register) {
+        return arguments -> register.execute();
+    }
+}

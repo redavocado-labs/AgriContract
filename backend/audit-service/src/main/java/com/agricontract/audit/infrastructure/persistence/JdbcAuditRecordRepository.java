@@ -46,6 +46,9 @@ public class JdbcAuditRecordRepository implements AuditRecordRepository {
             prev_hash_global, prev_hash_subject, record_hash, global_seq
             """;
     private static final String SELECT_BY_SOURCE = "SELECT " + COLUMNS + " FROM audit_record WHERE source_event_id = ?";
+    private static final String FIRST_OF_SOURCE = "SELECT " + COLUMNS
+            + " FROM audit_record WHERE subject_type = ? AND subject_id = ? AND source_type = ?"
+            + " ORDER BY global_seq LIMIT 1";
     private static final String PAGE = "SELECT " + COLUMNS
             + " FROM audit_record WHERE global_seq > ? ORDER BY global_seq LIMIT ?";
     private static final String SUBJECT_PAGE = "SELECT " + COLUMNS
@@ -135,6 +138,11 @@ public class JdbcAuditRecordRepository implements AuditRecordRepository {
     @Override
     public Optional<StoredAuditRecord> findBySourceEventId(String sourceEventId) {
         return jdbc.query(SELECT_BY_SOURCE, ROW, sourceEventId).stream().findFirst();
+    }
+
+    @Override
+    public Optional<StoredAuditRecord> findFirst(SubjectType subjectType, String subjectId, String sourceType) {
+        return jdbc.query(FIRST_OF_SOURCE, ROW, subjectType.name(), subjectId, sourceType).stream().findFirst();
     }
 
     @Override
