@@ -24,6 +24,7 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import com.agricontract.user.testsupport.KycDocumentFixtures;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -156,6 +157,7 @@ class KycResultOutboxFlowIntegrationTest {
         // Only a verified address is notified (design §4.4).
         profile.markEmailVerified(email, Instant.parse("2026-10-01T00:00:00Z"));
         userProfileRepository.save(profile);
+        KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId);
         return userId;
     }
 

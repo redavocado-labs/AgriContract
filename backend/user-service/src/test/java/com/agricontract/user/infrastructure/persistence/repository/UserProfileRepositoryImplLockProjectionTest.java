@@ -69,7 +69,7 @@ class UserProfileRepositoryImplLockProjectionTest {
             UserProfile profile = userProfileRepository.findById(USER_ID).orElseThrow();
             lockAt(LOCKED_UNTIL);
 
-            profile.verify("operator-1", Instant.parse("2026-10-20T03:00:00Z"), null);
+            profile.verify("operator-1", Instant.parse("2026-10-20T03:00:00Z"), null, true);
             userProfileRepository.update(profile);
         });
 

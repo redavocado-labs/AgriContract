@@ -84,6 +84,12 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void bumpVersion(UserId userId) {
+        jpaRepository.bumpVersion(userId.value());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void deleteById(UserId userId) {
         jpaRepository.deleteByUserId(userId.value());
     }

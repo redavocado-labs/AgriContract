@@ -1,11 +1,16 @@
 package com.agricontract.user.infrastructure.web;
 
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
+import com.agricontract.user.application.exception.FileServiceUnavailableException;
+import com.agricontract.user.application.exception.KycFileInvalidException;
+import com.agricontract.user.application.exception.KycFileTooLargeException;
 import com.agricontract.user.application.exception.VerificationEmailNotSentException;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
 import com.agricontract.user.domain.exception.EmailVerificationConflictException;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
+import com.agricontract.user.domain.exception.KycDocumentConflictException;
+import com.agricontract.user.domain.exception.KycDocumentNotFoundException;
 import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
 import com.agricontract.user.domain.exception.RoleSeparationViolationException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
@@ -99,6 +104,39 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
                                                                     HttpServletRequest request) {
         return envelope(HttpStatus.SERVICE_UNAVAILABLE, "READ_AUDIT_UNAVAILABLE",
                 "Service temporarily unavailable", request);
+    }
+
+    // KYC documents (#748): PROFILE_VERIFIED, KYC_DOCUMENT_LIMIT_REACHED, KYC_DOCUMENTS_MISSING, FILE_NOT_READY,
+    // FILE_REJECTED, LEGAL_HOLD_ACTIVE.
+    @ExceptionHandler(KycDocumentConflictException.class)
+    public ResponseEntity<ErrorEnvelope> handleKycDocumentConflict(KycDocumentConflictException ex,
+                                                                   HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(KycDocumentNotFoundException.class)
+    public ResponseEntity<ErrorEnvelope> handleKycDocumentNotFound(KycDocumentNotFoundException ex,
+                                                                   HttpServletRequest request) {
+        return envelope(HttpStatus.NOT_FOUND, "KYC_DOCUMENT_NOT_FOUND", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(KycFileInvalidException.class)
+    public ResponseEntity<ErrorEnvelope> handleKycFileInvalid(KycFileInvalidException ex, HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(KycFileTooLargeException.class)
+    public ResponseEntity<ErrorEnvelope> handleKycFileTooLarge(KycFileTooLargeException ex,
+                                                               HttpServletRequest request) {
+        return envelope(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE", ex.getMessage(), request);
+    }
+
+    // Nothing was recorded, or the read can be repeated: safe to retry with the same key.
+    @ExceptionHandler(FileServiceUnavailableException.class)
+    public ResponseEntity<ErrorEnvelope> handleFileServiceUnavailable(FileServiceUnavailableException ex,
+                                                                      HttpServletRequest request) {
+        return envelope(HttpStatus.SERVICE_UNAVAILABLE, "FILE_SERVICE_UNAVAILABLE",
+                "The file store is unavailable; try again", request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
