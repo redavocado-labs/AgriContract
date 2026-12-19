@@ -29,6 +29,7 @@ class DocumentSigningKeyTest {
         assertThat(key.fingerprintHex()).matches("^[a-f0-9]{64}$")
                 .isEqualTo(key.fingerprint().replace(":", "").toLowerCase());
         assertThat(key.subjectDn()).contains("CN=AgriContract Document Signing Test");
+        assertThat(key.commonName()).isEqualTo("AgriContract Document Signing Test");
         assertThat(key.notAfter()).isAfter(key.notBefore());
         assertThat(key.chain()).hasSize(1);
     }

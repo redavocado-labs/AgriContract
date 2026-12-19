@@ -68,6 +68,26 @@ class PdfSignerTest {
         assertThat(Arrays.copyOf(signed, original.length)).isEqualTo(original);
     }
 
+    /** Renderers (openhtmltopdf, #235) save with object and xref streams by default, unlike the fixture. */
+    @Test
+    void aPdfWithObjectStreamsSignsAndVerifies() throws Exception {
+        byte[] compressed;
+        try (PDDocument document = Loader.loadPDF(contract())) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out, CompressParameters.DEFAULT_COMPRESSION);
+            compressed = out.toByteArray();
+        }
+        assertThat(new String(compressed, StandardCharsets.ISO_8859_1)).contains("/ObjStm");
+
+        byte[] signed = signer.sign(compressed);
+
+        assertThat(verifier.verify(signed).valid()).isTrue();
+        assertThat(Arrays.copyOf(signed, compressed.length)).isEqualTo(compressed);
+        byte[] altered = signed.clone();
+        altered[compressed.length / 2] ^= 0x01;
+        assertThat(verifier.verify(altered).valid()).isFalse();
+    }
+
     @Test
     void ecKeysSignToo() throws Exception {
         DocumentSigningKey ec = DocumentSigningKey.load(TestKeys.ec(dir).toString(), TestKeys.PASSWORD);

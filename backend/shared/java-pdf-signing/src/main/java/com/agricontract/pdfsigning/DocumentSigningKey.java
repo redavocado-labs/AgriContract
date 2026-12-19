@@ -1,5 +1,10 @@
 package com.agricontract.pdfsigning;
 
+import org.bouncycastle.asn1.x500.RDN;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x500.style.BCStyle;
+import org.bouncycastle.asn1.x500.style.IETFUtils;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -158,6 +163,13 @@ public final class DocumentSigningKey {
 
     public String subjectDn() {
         return certificate().getSubjectX500Principal().getName();
+    }
+
+    /** The certificate's CN (the signer name a PDF reader shows); the whole DN when there is no CN. */
+    public String commonName() {
+        X500Name name = X500Name.getInstance(certificate().getSubjectX500Principal().getEncoded());
+        RDN[] cn = name.getRDNs(BCStyle.CN);
+        return cn.length == 0 ? subjectDn() : IETFUtils.valueToString(cn[0].getFirst().getValue());
     }
 
     public Instant notBefore() {

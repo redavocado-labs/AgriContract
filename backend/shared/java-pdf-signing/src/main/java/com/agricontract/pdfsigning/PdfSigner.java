@@ -83,7 +83,7 @@ public final class PdfSigner {
             PDSignature signature = new PDSignature();
             signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
             signature.setSubFilter(ETSI_CADES_DETACHED);
-            signature.setName(key.subjectDn());
+            signature.setName(key.commonName());
             signature.setSignDate(signDate());
             certify(document, signature);
 
