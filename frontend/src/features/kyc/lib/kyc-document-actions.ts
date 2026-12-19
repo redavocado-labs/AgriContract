@@ -40,6 +40,48 @@ export function getKycDocumentActions(
   }
 }
 
+export interface KycProfileBanner {
+  variant: "warning" | "info" | "danger" | "success"
+  message: string
+}
+
+export function getKycProfileBanner(
+  profileStatus: string | null,
+  hasReadyBusinessLicense: boolean
+): KycProfileBanner | null {
+  if (profileStatus === "PENDING") {
+    return hasReadyBusinessLicense
+      ? {
+          variant: "info",
+          message: "Đã đủ giấy tờ. Hồ sơ đang chờ Điều phối viên duyệt.",
+        }
+      : {
+          variant: "warning",
+          message:
+            "Hồ sơ chưa thể được duyệt: chưa có giấy phép kinh doanh đã kiểm tra xong.",
+        }
+  }
+  if (profileStatus === "REJECTED") {
+    return {
+      variant: "danger",
+      message:
+        'Hồ sơ bị từ chối. Bổ sung giấy tờ rồi bấm "Gửi lại hồ sơ".',
+    }
+  }
+  if (profileStatus === "VERIFIED") {
+    return {
+      variant: "success",
+      message:
+        "Hồ sơ đã được duyệt. Giấy tờ được giữ làm bằng chứng và không thể thay đổi.",
+    }
+  }
+  return null
+}
+
+export function isResubmitApplicable(profileStatus: string | null): boolean {
+  return profileStatus === "REJECTED"
+}
+
 export function getKycReviewActions(
   documents: KycDocument[] | undefined
 ): KycReviewActions {
