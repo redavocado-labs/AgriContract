@@ -1,13 +1,15 @@
 import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { ROLE_LABELS, useAuthStore, type AppRole } from "@/shared/auth/auth-store"
 import { useFreshLogin } from "@/features/auth/hooks/use-fresh-login"
 import { ConsentSettingsPanel } from "@/features/consents"
 import { EscrowStatementCard } from "@/features/escrow/components/escrow-statement-card"
+import { KycDocumentsPanel } from "@/features/kyc"
+import { organizationProfileKey } from "@/features/organization"
 import { SellerCreditExportCard } from "@/features/reputation"
 import { useOrganizationProfile } from "@/features/organization/hooks/use-organization-profile"
 import { OrganizationProfile } from "@/features/organization/components/organization-profile"
 import { EmailVerification } from "@/features/organization/components/email-verification"
-import { OrganizationDocuments } from "@/features/organization/components/organization-documents"
 import {
   ProfileError,
   ProfileLoading,
@@ -20,7 +22,8 @@ import { KeyValueList } from "@/shared/ui/key-value-list"
 import { PageHeader } from "@/shared/ui/page-header"
 
 export function AccountPage() {
-  const { authTime, email, roles } = useAuthStore()
+  const { authTime, email, roles, userId } = useAuthStore()
+  const queryClient = useQueryClient()
   const isParty = roles.includes("BUYER") || roles.includes("SELLER")
   const profile = useOrganizationProfile()
   const { ensureFreshLogin, pendingIntent, consumeIntent } = useFreshLogin()
@@ -63,8 +66,13 @@ export function AccountPage() {
               <EmailVerification profile={profile.data} />
             )}
             {isParty && profile.data ? (
-              <OrganizationDocuments
+              <KycDocumentsPanel
                 verificationStatus={profile.data.verificationStatus ?? null}
+                onProfileChanged={() => {
+                  void queryClient.invalidateQueries({
+                    queryKey: organizationProfileKey(userId),
+                  })
+                }}
               />
             ) : null}
             <section

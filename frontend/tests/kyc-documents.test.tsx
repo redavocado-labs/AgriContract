@@ -357,14 +357,23 @@ describe("KYC documents panel (BUYER/SELLER)", () => {
       })
     )
 
-    renderWithProviders(<KycDocumentsPanel verificationStatus="REJECTED" />)
+    const onProfileChanged = vi.fn()
+    renderWithProviders(
+      <KycDocumentsPanel
+        verificationStatus="REJECTED"
+        onProfileChanged={onProfileChanged}
+      />
+    )
     const enabledButton = (await screen.findByRole("button", {
       name: "Gửi lại hồ sơ",
     })) as HTMLButtonElement
     await waitFor(() => expect(enabledButton.disabled).toBe(false))
 
     await user.click(enabledButton)
-    await waitFor(() => expect(capturedKey).toMatch(UUID_PATTERN))
+    await waitFor(() => {
+      expect(capturedKey).toMatch(UUID_PATTERN)
+      expect(onProfileChanged).toHaveBeenCalledTimes(1)
+    })
   })
 })
 
@@ -503,7 +512,7 @@ describe("OPERATOR KYC review panel", () => {
   })
 })
 
-describe("OrganizationDocuments registration variant", () => {
+describe("OrganizationDocuments registration card", () => {
   it("renders only the registration guidance sentence and makes no API request", () => {
     const requestSpy = vi.fn()
     server.use(
@@ -513,7 +522,7 @@ describe("OrganizationDocuments registration variant", () => {
       })
     )
 
-    renderWithProviders(<OrganizationDocuments variant="registration" />)
+    renderWithProviders(<OrganizationDocuments />)
     expect(screen.getByText("Giấy tờ doanh nghiệp")).toBeTruthy()
     expect(
       screen.getByText(

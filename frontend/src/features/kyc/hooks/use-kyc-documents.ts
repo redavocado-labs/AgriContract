@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { organizationProfileKey } from "@/features/organization"
 import { parseApiError } from "@/shared/api/errors"
-import { useAuthStore } from "@/shared/auth/auth-store"
 import {
   deleteMyKycDocument,
   listKycDocumentsForReview,
@@ -32,7 +30,7 @@ export function useMyKycDocuments(enabled = true) {
   })
 }
 
-export function useUploadMyKycDocument() {
+export function useUploadMyKycDocument(onProfileChanged?: () => void) {
   const cache = useQueryClient()
   return useMutation({
     mutationFn: ({
@@ -45,61 +43,49 @@ export function useUploadMyKycDocument() {
       idempotencyKey: string
     }) => uploadMyKycDocument(file, type, idempotencyKey),
     onSuccess: () => {
-      const { userId } = useAuthStore.getState()
       void cache.invalidateQueries({ queryKey: myKycDocumentsKey })
-      void cache.invalidateQueries({ queryKey: organizationProfileKey(userId) })
+      onProfileChanged?.()
     },
     onError: (error) => {
       if (parseApiError(error).status === 409) {
-        const { userId } = useAuthStore.getState()
         void cache.invalidateQueries({ queryKey: myKycDocumentsKey })
-        void cache.invalidateQueries({
-          queryKey: organizationProfileKey(userId),
-        })
+        onProfileChanged?.()
       }
     },
     retry: false,
   })
 }
 
-export function useDeleteMyKycDocument() {
+export function useDeleteMyKycDocument(onProfileChanged?: () => void) {
   const cache = useQueryClient()
   return useMutation({
     mutationFn: (documentId: string) => deleteMyKycDocument(documentId),
     onSuccess: () => {
-      const { userId } = useAuthStore.getState()
       void cache.invalidateQueries({ queryKey: myKycDocumentsKey })
-      void cache.invalidateQueries({ queryKey: organizationProfileKey(userId) })
+      onProfileChanged?.()
     },
     onError: (error) => {
       if (parseApiError(error).status === 409) {
-        const { userId } = useAuthStore.getState()
         void cache.invalidateQueries({ queryKey: myKycDocumentsKey })
-        void cache.invalidateQueries({
-          queryKey: organizationProfileKey(userId),
-        })
+        onProfileChanged?.()
       }
     },
     retry: false,
   })
 }
 
-export function useResubmitMyKyc() {
+export function useResubmitMyKyc(onProfileChanged?: () => void) {
   const cache = useQueryClient()
   return useMutation({
     mutationFn: (idempotencyKey: string) => resubmitMyKyc(idempotencyKey),
     onSuccess: () => {
-      const { userId } = useAuthStore.getState()
       void cache.invalidateQueries({ queryKey: myKycDocumentsKey })
-      void cache.invalidateQueries({ queryKey: organizationProfileKey(userId) })
+      onProfileChanged?.()
     },
     onError: (error) => {
       if (parseApiError(error).status === 409) {
-        const { userId } = useAuthStore.getState()
         void cache.invalidateQueries({ queryKey: myKycDocumentsKey })
-        void cache.invalidateQueries({
-          queryKey: organizationProfileKey(userId),
-        })
+        onProfileChanged?.()
       }
     },
     retry: false,

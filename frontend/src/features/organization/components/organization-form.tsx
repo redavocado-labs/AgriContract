@@ -172,7 +172,7 @@ export function OrganizationForm() {
           />
         </fieldset>
       </section>
-      <OrganizationDocuments variant="registration" />
+      <OrganizationDocuments />
 
       <section className="space-y-3 rounded-md border border-border bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
