@@ -72,15 +72,14 @@ paths:
           required: false
           schema:
             enum: [PENDING, CHECKED, UNVERIFIED]
-          x-implementation: planned
         - name: reviewStatus
           in: query
           required: false
           description: "Filters on the latest review of the plot's current shape (D113, the review PlotRegistryItem.review shows); plots without one are left out. Unknown value: 400."
           schema: { $ref: '#/components/schemas/PlotReviewStatus' }
           x-implementation: planned
-        - { name: q, in: query, required: false, x-implementation: planned, description: Household label (contains)., schema: { type: string, minLength: 1, maxLength: 100 } }
-        - { name: geoRiskLevel, in: query, required: false, x-implementation: planned, schema: { enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE] } }
+        - { name: q, in: query, required: false, description: Household label (contains)., schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: geoRiskLevel, in: query, required: false, schema: { enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE] } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -95,7 +94,6 @@ paths:
   /api/v1/plots/{registryEntryId}:
     get:
       operationId: getMyPlot
-      x-implementation: planned
       summary: One plot of the seller with its shape, review and the listings that use it
       x-owner: product-service
       x-auth: SELLER
@@ -543,7 +541,6 @@ paths:
   /api/v1/plots/{registryEntryId}/files:
     get:
       operationId: listMyPlotFiles
-      x-implementation: planned
       summary: Cadastral extracts and field photos of one of the seller's plots
       x-owner: product-service
       x-auth: SELLER
@@ -561,7 +558,6 @@ paths:
   /api/v1/plots/{registryEntryId}/files/{fileId}:
     get:
       operationId: downloadMyPlotFile
-      x-implementation: planned
       summary: Seller opens a file of their own plot
       description: "Owner only. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
       x-owner: product-service
@@ -584,7 +580,6 @@ paths:
   /api/v1/admin/plot-reviews/{reviewId}/files/{fileId}:
     get:
       operationId: downloadPlotReviewFile
-      x-implementation: planned
       summary: OPERATOR opens the evidence of a plot review
       description: "Files of the reviewed plot only. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
       x-owner: product-service
@@ -687,7 +682,6 @@ paths:
           in: query
           required: false
           schema: {$ref: '#/components/schemas/PlotReviewReason'}
-          x-implementation: planned
         - { name: status, in: query, required: false, schema: { type: array, items: { $ref: '#/components/schemas/PlotReviewStatus' } }, style: form, explode: false }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
@@ -840,7 +834,6 @@ paths:
   /api/v1/users/me/kyc-documents:
     get:
       operationId: listMyKycDocuments
-      x-implementation: planned
       summary: The caller's own KYC documents
       x-owner: user-service
       x-auth: BUYER, SELLER
@@ -853,7 +846,6 @@ paths:
         "403": { description: Not a BUYER or SELLER }
     post:
       operationId: uploadMyKycDocument
-      x-implementation: planned
       summary: Upload one KYC document
       description: >-
         Raw body stored through file-service storeOnBehalfOf. Allowed while the profile is PENDING or REJECTED; at
@@ -885,7 +877,6 @@ paths:
   /api/v1/users/me/kyc-documents/{documentId}:
     get:
       operationId: downloadMyKycDocument
-      x-implementation: planned
       summary: The caller opens one of their own KYC documents
       description: "Own documents only. Content-Type is the stored type, Content-Disposition carries the file name, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
       x-owner: user-service
@@ -905,7 +896,6 @@ paths:
         "503": { description: file-service unavailable; safe to retry }
     delete:
       operationId: deleteMyKycDocument
-      x-implementation: planned
       summary: Remove a document before the profile is verified
       x-owner: user-service
       x-auth: BUYER, SELLER
@@ -919,7 +909,6 @@ paths:
   /api/v1/users/me/kyc/resubmit:
     post:
       operationId: resubmitMyKyc
-      x-implementation: planned
       summary: A REJECTED profile goes back to PENDING after new documents
       x-owner: user-service
       x-auth: BUYER, SELLER
@@ -933,7 +922,6 @@ paths:
   /api/v1/admin/users/{userId}/kyc-documents:
     get:
       operationId: listKycDocumentsForReview
-      x-implementation: planned
       summary: OPERATOR lists the KYC documents of a profile
       description: Restricted read, writes one kyc_read_audit entry before data is returned (#155).
       x-owner: user-service
@@ -952,7 +940,6 @@ paths:
   /api/v1/admin/users/{userId}/kyc-documents/{documentId}:
     get:
       operationId: downloadKycDocument
-      x-implementation: planned
       summary: OPERATOR opens one KYC document
       description: Streams a READY file. Restricted read, one kyc_read_audit entry per open; no data if the audit write fails.
       x-owner: user-service
@@ -1621,7 +1608,6 @@ paths:
   /api/v1/prices/{commodity}/{province}/history:
     get:
       operationId: getPriceHistory
-      x-implementation: planned
       summary: Daily reference prices for a chart
       description: One point per day (latest ingested of that day) from price_history, oldest first; days without a price are absent.
       x-owner: pricing-service
@@ -2286,7 +2272,6 @@ paths:
   /api/v1/plots/import-preview:
     post:
       operationId: previewPlotImport
-      x-implementation: planned
       x-owner: product-service
       x-auth: SELLER
       summary: Parse a KML and show its shapes and problems without saving
@@ -2312,7 +2297,6 @@ paths:
   /api/v1/prices/overview:
     get:
       operationId: listPriceOverview
-      x-implementation: planned
       x-owner: pricing-service
       x-auth: public
       summary: Latest price of every province with its 30 day change
@@ -2687,7 +2671,6 @@ paths:
   /api/v1/conversations:
     get:
       operationId: listMyConversations
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
       summary: Conversations of the caller's organization, latest message first
@@ -2707,7 +2690,6 @@ paths:
         '403': {description: Role or ownership refused}
     post:
       operationId: openRfqConversation
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER
       summary: Open, or return the existing, conversation between the caller's RFQ and one seller organization
@@ -2744,7 +2726,6 @@ paths:
   /api/v1/conversations/unread-count:
     get:
       operationId: countMyUnreadMessages
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
       summary: Unread messages for the caller across visible conversations
@@ -2763,7 +2744,6 @@ paths:
   /api/v1/conversations/{conversationId}:
     get:
       operationId: getConversation
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
       summary: One conversation, with the latest RFQ summary for an RFQ conversation
@@ -2781,7 +2761,6 @@ paths:
   /api/v1/conversations/{conversationId}/messages:
     get:
       operationId: listConversationMessages
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
       summary: Messages in sequence order; afterSequence fetches what a dropped websocket missed, beforeSequence pages back through history
@@ -2807,7 +2786,6 @@ paths:
         '404': {description: Not found}
     post:
       operationId: sendConversationMessage
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
       summary: Send a text or listing-card message; messages are never edited or deleted
@@ -2837,7 +2815,6 @@ paths:
   /api/v1/conversations/{conversationId}/read:
     post:
       operationId: markConversationRead
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: BUYER, SELLER
       summary: Move the caller's read marker forward; never backwards
@@ -2875,7 +2852,6 @@ paths:
   /api/v1/admin/conversations:
     get:
       operationId: listConversationsForStaff
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: OPERATOR, ARBITRATOR
       summary: The CONTRACT conversation of a contract (D151), to find the conversationId for readConversationForDispute
@@ -2888,7 +2864,6 @@ paths:
   /api/v1/admin/prices/ingestion-failures:
     get:
       operationId: listPriceIngestionFailures
-      x-implementation: planned
       x-owner: pricing-service
       x-auth: OPERATOR
       summary: Rows of price_ingestion_failure, newest first, so the OPERATOR knows when to enter a price by hand (pricing design 3)
@@ -2915,7 +2890,6 @@ paths:
   /api/v1/admin/conversations/{conversationId}/messages:
     get:
       operationId: readConversationForDispute
-      x-implementation: planned
       x-owner: conversation-service
       x-auth: OPERATOR, ARBITRATOR
       summary: Staff read of a CONTRACT conversation, only while its contract has an open dispute
@@ -3708,7 +3682,7 @@ components:
         - type: object
           required: [plot, overlappingPlots, geoRiskLevel, verificationLevel, cadastralExtractFileId, fieldPhotoVerifiedAt, history]
           properties:
-            files: { type: array, items: { $ref: '#/components/schemas/PlotFileRow' }, x-implementation: planned, description: 'Every file of the plot, opened with downloadPlotReviewFile (#844).' }
+            files: { type: array, items: { $ref: '#/components/schemas/PlotFileRow' }, description: 'Every file of the plot, opened with downloadPlotReviewFile (#844).' }
             eudrAssessment: { oneOf: [{ $ref: '#/components/schemas/PlotEudrAssessment' }, { type: 'null' }], x-implementation: planned, description: 'Layer 1-2 detail and the legal documents, read before concludePlotEudrReview or concludePlotLandDocumentCheck; null when the review has neither a FOREST_RISK nor a LAND_DOCUMENT reason.' }
             plot: { $ref: '#/components/schemas/PlotGeometryView' }
             overlappingPlots:
