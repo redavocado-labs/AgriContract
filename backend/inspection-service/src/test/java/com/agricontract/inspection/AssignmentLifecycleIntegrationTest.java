@@ -17,9 +17,12 @@ import org.awaitility.Awaitility;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
+import com.agricontract.inspection.application.port.InspectorEligibilityPort.AssignmentRecipient;
+import com.agricontract.inspection.application.port.InspectorEligibilityPort.EligibleInspector;
 import com.agricontract.inspection.application.port.AssignmentAlerts;
 import com.agricontract.inspection.application.port.TransactionRunner;
 import com.agricontract.inspection.application.usecase.ManageLevel15Assignments;
+import com.agricontract.inspection.domain.model.InspectorEligibility;
 import com.agricontract.inspection.domain.model.TimedAssignment;
 import com.agricontract.inspection.domain.model.WaitingAssignment;
 import com.agricontract.inspection.domain.repository.AssignmentLifecycleRepository;
@@ -113,8 +116,9 @@ class AssignmentLifecycleIntegrationTest {
         jdbc.update("DELETE FROM level1_5_assignment_waiting");
         jdbc.update("DELETE FROM level1_5_assignment_lock");
         when(clock.instant()).thenReturn(NOW);
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a,b,c));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a,b,c));
         when(inspectors.loadInspectorEmail(any())).thenReturn("inspector@example.com");
+        when(inspectors.loadAssignmentRecipient(any())).thenAnswer(call -> recipient(call.getArgument(0)));
     }
     @Test void applicationReceiptAdapterRequiresCallerTransactionAndRollsBackItsClaim() {
         UUID id = UUID.randomUUID();
@@ -179,7 +183,7 @@ class AssignmentLifecycleIntegrationTest {
         assertThatThrownBy(() -> deliver(event)).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event", Integer.class)).isZero();
         assertThat(rows()).isZero();
-        doReturn(List.of(a)).when(inspectors).loadEligibleInspectors();
+        doReturn(pool(a)).when(inspectors).loadEligibleInspectors();
         deliver(event);
         assertThat(rows()).isEqualTo(1);
     }
@@ -312,21 +316,21 @@ class AssignmentLifecycleIntegrationTest {
         assertThat(active().commissionId()).isEqualTo(old.commissionId());
         assertThat(active().endedAt()).isNull();
         assertThat(rows()).isEqualTo(1);
-        doReturn(List.of(a,b)).when(inspectors).loadEligibleInspectors();
+        doReturn(pool(a,b)).when(inspectors).loadEligibleInspectors();
         lifecycle.timeout(old.commissionId());
         assertThat(active().inspectorId()).isEqualTo(b);
         assertThat(rows()).isEqualTo(2);
     }
 
     @Test void redeliveryAndNewCommandWhileWaitingAreNoOpsUntilRetryUsesCurrentPool() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         var original = event(); deliver(original); var old = active();
         when(clock.instant()).thenReturn(old.reportDueAt());
         lifecycle.timeout(old.commissionId());
         deliver(original);
         assertThat(assignments.active(contract,milestone)).isEmpty();
         assertThat(rows()).isEqualTo(1);
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(b));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(b));
         deliver(event());
         assertThat(assignments.active(contract, milestone)).isEmpty();
         lifecycle.retryWaiting(new WaitingAssignment.Key(contract, milestone));
@@ -523,5 +527,13 @@ class AssignmentLifecycleIntegrationTest {
     }
     private static void await(CountDownLatch latch) {
         try { latch.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+    }
+
+    private static List<EligibleInspector> pool(String... ids) {
+        return java.util.Arrays.stream(ids).map(id -> new EligibleInspector(id, null)).toList();
+    }
+
+    private static AssignmentRecipient recipient(String userId) {
+        return new AssignmentRecipient("inspector@example.com", new InspectorEligibility(userId, "INSPECTOR", "VERIFIED", null));
     }
 }

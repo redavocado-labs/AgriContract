@@ -9,6 +9,8 @@ import com.agricontract.inspection.application.exception.EligibilityUnavailableE
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
 import com.agricontract.inspection.application.port.AssignmentAlerts.Stage;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
+import com.agricontract.inspection.application.port.InspectorEligibilityPort.AssignmentRecipient;
+import com.agricontract.inspection.application.port.InspectorEligibilityPort.EligibleInspector;
 import com.agricontract.inspection.application.port.AuthenticatedInspectorPort;
 import com.agricontract.inspection.application.usecase.InspectionAuthorization;
 import com.agricontract.inspection.application.exception.InspectionAssignmentAccessDeniedException;
@@ -20,7 +22,9 @@ import com.agricontract.inspection.domain.model.WaitingAssignment.Key;
 import com.agricontract.inspection.domain.model.WaitingAssignment.Reason;
 import com.agricontract.inspection.domain.repository.AssignmentLifecycleRepository;
 import com.agricontract.inspection.infrastructure.config.WaitingNotificationConfiguration;
+import com.agricontract.inspection.infrastructure.config.AssignmentRabbitConfiguration;
 import com.agricontract.inspection.infrastructure.messaging.Level15RequestedConsumer;
+import com.agricontract.inspection.infrastructure.messaging.StaffAccountChangedConsumer;
 import com.agricontract.inspection.infrastructure.messaging.OutboxAssignmentAlerts;
 import com.agricontract.inspection.infrastructure.client.InternalUserEligibilityClient;
 import com.sun.net.httpserver.HttpServer;
@@ -115,6 +119,7 @@ class AssignmentWaitingIntegrationTest {
     @Autowired ManageLevel15Assignments lifecycle;
     @Autowired AssignmentLifecycleRepository assignments;
     @Autowired Level15RequestedConsumer consumer;
+    @Autowired StaffAccountChangedConsumer staffConsumer;
     @Autowired EventEnvelopeCodec codec;
     @Autowired TransactionRunner transactions;
     @Autowired PlatformTransactionManager manager;
@@ -140,9 +145,11 @@ class AssignmentWaitingIntegrationTest {
         jdbc.update("DELETE FROM inspection_report");
         jdbc.update("DELETE FROM level1_5_inspection_assignment");
         jdbc.update("DELETE FROM level1_5_assignment_lock");
+        jdbc.update("DELETE FROM level1_5_inspector_assignment_lock");
         when(clock.instant()).thenReturn(NOW);
         when(inspectors.loadEligibleInspectors()).thenReturn(List.of());
         when(inspectors.loadInspectorEmail(any())).thenReturn("inspector@example.com");
+        when(inspectors.loadAssignmentRecipient(any())).thenAnswer(call -> recipient(call.getArgument(0)));
     }
 
     EventEnvelope event() {
@@ -155,6 +162,173 @@ class AssignmentWaitingIntegrationTest {
         return new EventEnvelope(UUID.randomUUID(), "inspection.level1_5_cancelled", 1, NOW,
                 "contract-service", contract, UUID.randomUUID().toString(), null, null,
                 Map.of("contractId", contract, "milestoneId", milestone, "reason", "DISPUTE_SETTLED", "cancelledAt", at.toString()));
+    }
+
+    @Test void lockReassignsOnceAndUnlockDoesNotRestoreTheOriginal() {
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+        deliver(event());
+        var original = assignments.active(contract, milestone).orElseThrow();
+        when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(4)));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a, b));
+        var lock = staffEvent("LOCKED", null);
+
+        staffConsumer.accept(lock);
+        staffConsumer.accept(lock);
+        staffConsumer.accept(staffEvent("UNLOCKED", null));
+
+        var replacement = assignments.active(contract, milestone).orElseThrow();
+        assertThat(replacement.inspectorId()).isEqualTo(b);
+        assertThat(replacement.reportDueAt()).isEqualTo(calendar.deadline(replacement.assignedAt(), 2))
+                .isAfter(original.reportDueAt());
+        assertThat(replacement.initiatedByActorId()).isEqualTo(original.initiatedByActorId());
+        assertThat(assignments.find(original.commissionId()).orElseThrow().endedAt()).isEqualTo(clock.instant());
+        assertThat(count("processed_event")).isEqualTo(3);
+        assertAssignmentPair(2);
+    }
+
+    @Test void shorteningToTheDeadlineMovesToWaitingAndHourlyRetryKeepsTheExclusion() {
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+        deliver(event());
+        var original = assignments.active(contract, milestone).orElseThrow();
+        staffConsumer.accept(staffEvent("LICENCE_SHORTENED", original.reportDueAt().plusSeconds(1)));
+        assertThat(assignments.active(contract, milestone)).contains(original);
+
+        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(new EligibleInspector(b, original.reportDueAt())));
+        staffConsumer.accept(staffEvent("LICENCE_SHORTENED", original.reportDueAt()));
+        assertThat(assignments.active(contract, milestone)).isEmpty();
+        assertThat(pending().reason()).isEqualTo(Reason.ALL_EXCLUDED);
+        assertThat(commands(Stage.WAITING_STARTED)).isEqualTo(1);
+
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+        job().scan();
+        assertThat(pending().key()).isEqualTo(key);
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a, b));
+        job().scan();
+        assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(b);
+        assertThat(count("level1_5_assignment_waiting")).isZero();
+        assertThat(commands(Stage.ASSIGNED)).isEqualTo(1);
+    }
+
+    @Test void staffLockWaitsForInFlightAssignmentAndRepicksIt() throws Exception {
+        var assigning = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a)).thenReturn(pool(b));
+        when(inspectors.loadAssignmentRecipient(a)).thenAnswer(call -> {
+            assigning.countDown();
+            await(release);
+            return recipient(a);
+        });
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var request = workers.submit(() -> deliver(event()));
+            try {
+                await(assigning);
+                var lock = staffEvent("LOCKED", null);
+                var started = new CountDownLatch(1);
+                var locked = workers.submit(() -> {
+                    started.countDown();
+                    staffConsumer.accept(lock);
+                });
+                await(started);
+                assertThatThrownBy(() -> locked.get(300, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(java.util.concurrent.TimeoutException.class);
+                release.countDown();
+                request.get(15, TimeUnit.SECONDS);
+                locked.get(15, TimeUnit.SECONDS);
+            } finally {
+                release.countDown();
+            }
+        }
+        assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(b);
+        assertAssignmentPair(2);
+    }
+
+    @Test void malformedStaffDeliveryGoesToItsDlqWithoutClaimingTheEvent() {
+        var malformed = staffEvent("LICENCE_SHORTENED", null);
+        var rabbit = new RabbitTemplate(connectionFactory);
+        rabbit.send("agricontract.user", AssignmentRabbitConfiguration.STAFF_KEY, malformed);
+        var dead = rabbit.receive(AssignmentRabbitConfiguration.STAFF_DLQ, 5000);
+        assertThat(dead).isNotNull();
+        assertThat(dead.getBody()).isEqualTo(malformed.getBody());
+        assertThat(count("processed_event")).isZero();
+        verifyNoInteractions(inspectors);
+    }
+
+    @Test void staffFixturesValidateAgainstTheContractWithPlannedUserSubject() throws Exception {
+        var yaml = new ObjectMapper(new YAMLFactory());
+        var directory = Path.of(System.getProperty("contracts.directory"), "events");
+        var golden = (ObjectNode) yaml.readTree(directory.resolve("golden-flow-events.yaml").toFile());
+        var envelope = (ObjectNode) yaml.readTree(directory.resolve("event-envelope.yaml").toFile());
+        var subject = envelope.path("$defs").path("subject");
+        var type = (ObjectNode) subject.path("properties").path("type");
+        var plannedTypes = (com.fasterxml.jackson.databind.node.ArrayNode) type.path("x-planned-values").path("values");
+        var userType = java.util.stream.StreamSupport.stream(plannedTypes.spliterator(), false)
+                .filter(value -> "USER".equals(value.asText())).findFirst().orElseThrow();
+        type.withArray("enum").add(userType);
+        ((ObjectNode) golden.path("$defs")).set("staffEnvelope", envelope);
+        ((ObjectNode) golden.path("$defs")).set("subject", subject);
+        ((ObjectNode) golden.path("$defs").path("userStaffAccountChanged").path("allOf").get(0))
+                .put("$ref", "#/$defs/staffEnvelope");
+        golden.remove("oneOf");
+        golden.put("$ref", "#/$defs/userStaffAccountChanged");
+        var schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(golden,
+                SchemaValidatorsConfig.builder().formatAssertionsEnabled(true).build());
+
+        var json = new ObjectMapper();
+        assertThat(schema.validate(json.readTree(staffEvent("LOCKED", null).getBody()))).isEmpty();
+        assertThat(schema.validate(json.readTree(staffEvent("LICENCE_SHORTENED", NOW.plusSeconds(1)).getBody()))).isEmpty();
+        assertThat(schema.validate(json.readTree(staffEvent("UNLOCKED", null).getBody()))).isEmpty();
+    }
+
+    @Test void staffDeliveryRetriesToItsDlqAndRollsBackEveryMilestone() {
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+        var first = event();
+        deliver(first);
+        String secondMilestone = UUID.randomUUID().toString();
+        var secondPayload = new HashMap<>(first.payload());
+        secondPayload.put("milestoneId", secondMilestone);
+        deliver(new EventEnvelope(UUID.randomUUID(), first.eventType(), first.eventVersion(), NOW,
+                first.producer(), contract, first.correlationId(), null, null, secondPayload));
+        var attempts = new AtomicInteger();
+        when(inspectors.loadEligibleInspectors()).thenAnswer(call -> {
+            if (attempts.incrementAndGet() % 2 == 0) throw new EligibilityUnavailableException();
+            return pool(b);
+        });
+        var lock = staffEvent("LOCKED", null);
+        var rabbit = new RabbitTemplate(connectionFactory);
+        rabbit.send("agricontract.user", AssignmentRabbitConfiguration.STAFF_KEY, lock);
+        var dead = rabbit.receive(AssignmentRabbitConfiguration.STAFF_DLQ, 15000);
+
+        assertThat(dead).isNotNull();
+        assertThat(dead.getBody()).isEqualTo(lock.getBody());
+        assertThat(attempts.get()).isEqualTo(6);
+        assertThat(count("processed_event")).isEqualTo(2);
+        assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(a);
+        assertThat(assignments.active(contract, secondMilestone).orElseThrow().inspectorId()).isEqualTo(a);
+        assertAssignmentPair(2);
+        assertThat(count("level1_5_assignment_waiting")).isZero();
+
+        doReturn(pool(b)).when(inspectors).loadEligibleInspectors();
+        staffConsumer.accept(dead);
+        assertThat(count("processed_event")).isEqualTo(3);
+        assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(b);
+        assertThat(assignments.active(contract, secondMilestone).orElseThrow().inspectorId()).isEqualTo(b);
+        assertAssignmentPair(4);
+    }
+
+    private Message staffEvent(String action, Instant expiry) {
+        var payload = new HashMap<String, Object>(Map.of("userId", a, "role", "INSPECTOR", "action", action,
+                "actorUserId", actor, "reason", "Staff eligibility changed", "occurredAt", clock.instant().toString()));
+        if (expiry != null) payload.put("authorizationExpiresAt", expiry.toString());
+        var envelope = new EventEnvelope(UUID.randomUUID(), AssignmentRabbitConfiguration.STAFF_KEY, 1,
+                clock.instant(), "user-service", a, UUID.randomUUID().toString(), null, null, payload);
+        var mapper = new ObjectMapper();
+        try {
+            var wire = (ObjectNode) mapper.readTree(codec.toJson(envelope));
+            wire.putObject("subject").put("type", "USER").put("id", a);
+            return new Message(mapper.writeValueAsBytes(wire));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
+            throw new AssertionError(failure);
+        }
     }
     @Test void cancellationRemovesWaitingAndDeduplicates() {
         deliver(event());
@@ -169,7 +343,7 @@ class AssignmentWaitingIntegrationTest {
                 .containsEntry("waitingSince", before.waitingSince().toString()).doesNotContainKey("recipients");
     }
     @Test void cancellationEndsActiveAssignmentAndDeduplicates() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var assignment = assignments.active(contract, milestone).orElseThrow();
         var at = NOW.plusSeconds(5);
@@ -187,7 +361,7 @@ class AssignmentWaitingIntegrationTest {
         org.springframework.test.util.ReflectionTestUtils.setField(target, "freeCancellationWindow", Duration.ofHours(4));
         try {
             when(clock.instant()).thenReturn(NOW.plusNanos(123456000));
-            when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+            when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
             deliver(event());
             var before = assignments.active(contract, milestone).orElseThrow();
             var stored = assignments.find(before.commissionId()).orElseThrow();
@@ -208,7 +382,7 @@ class AssignmentWaitingIntegrationTest {
         }
     }
     @Test void storedDeadlineCannotBeCleared() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var assignment = assignments.active(contract, milestone).orElseThrow();
         assertThatThrownBy(() -> jdbc.update("UPDATE level1_5_inspection_assignment SET free_cancel_until=NULL WHERE commission_id=?", assignment.commissionId()))
@@ -218,7 +392,7 @@ class AssignmentWaitingIntegrationTest {
         assertThat(events("notification.level1_5_inspector_assignment_requested")).isEqualTo(1);
     }
     @Test void failedCancellationRollsBackReceiptAndCanRetry() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var assignment = assignments.active(contract, milestone).orElseThrow();
         var cancel = cancellation(NOW.plusSeconds(1));
@@ -233,7 +407,7 @@ class AssignmentWaitingIntegrationTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void outboxFailureRollsBackCancellationAndReceipt(boolean active) {
-        when(inspectors.loadEligibleInspectors()).thenReturn(active ? List.of(a) : List.of());
+        when(inspectors.loadEligibleInspectors()).thenReturn(active ? pool(a) : List.of());
         deliver(event());
         var cancel = cancellation(NOW.plusSeconds(1));
         var writer = org.springframework.test.util.AopTestUtils.<OutboxWriter>getUltimateTargetObject(outbox);
@@ -255,7 +429,7 @@ class AssignmentWaitingIntegrationTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void cancellationOutboxValidatesFrozenSchema(boolean active) throws Exception {
-        when(inspectors.loadEligibleInspectors()).thenReturn(active ? List.of(a) : List.of());
+        when(inspectors.loadEligibleInspectors()).thenReturn(active ? pool(a) : List.of());
         deliver(event()); deliver(cancellation(NOW.plusSeconds(1)));
         String type = active ? "notification.level1_5_inspector_assignment_requested" : "notification.level1_5_assignment_waiting_requested";
         String definition = active ? "level15InspectorAssignmentRequested" : "level15AssignmentWaitingRequested";
@@ -270,7 +444,7 @@ class AssignmentWaitingIntegrationTest {
         deliver(event());
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(inspectors.loadEligibleInspectors()).thenAnswer(call -> { entered.countDown(); await(release); return List.of(a); });
+        when(inspectors.loadEligibleInspectors()).thenAnswer(call -> { entered.countDown(); await(release); return pool(a); });
         var cancel = cancellation(NOW.plusSeconds(1));
         try (var pool = Executors.newFixedThreadPool(2)) {
             var retry = pool.submit(() -> lifecycle.retryWaiting(key));
@@ -295,7 +469,7 @@ class AssignmentWaitingIntegrationTest {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var cancellationStarted = new CountDownLatch(1);
-        when(inspectors.loadEligibleInspectors()).thenAnswer(call -> { entered.countDown(); await(release); return List.of(a); });
+        when(inspectors.loadEligibleInspectors()).thenAnswer(call -> { entered.countDown(); await(release); return pool(a); });
         var cancel = cancellation(NOW.plusSeconds(1));
         try (var pool = Executors.newFixedThreadPool(2)) {
             var retry = pool.submit(() -> lifecycle.retryWaiting(key));
@@ -334,7 +508,7 @@ class AssignmentWaitingIntegrationTest {
                 .isInstanceOf(IllegalStateException.class);
     }
     @Test void cancellationTimeWarningIsNotLoggedForRollbackOrNormalOrder() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(OutboxAssignmentAlerts.class);
         var captured = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
@@ -362,13 +536,13 @@ class AssignmentWaitingIntegrationTest {
         assertThat(count("processed_event")).isEqualTo(2);
     }
     @Test void cancellationAfterTimeoutRepickEndsNewAssignment() throws Exception {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var old = assignments.active(contract, milestone).orElseThrow();
         when(clock.instant()).thenReturn(old.reportDueAt());
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(inspectors.loadEligibleInspectors()).thenAnswer(call -> { entered.countDown(); await(release); return List.of(b); });
+        when(inspectors.loadEligibleInspectors()).thenAnswer(call -> { entered.countDown(); await(release); return pool(b); });
         var cancel = cancellation(old.reportDueAt().plusSeconds(1));
         try (var pool = Executors.newFixedThreadPool(2)) {
             var timeout = pool.submit(() -> lifecycle.timeout(old.commissionId()));
@@ -387,14 +561,14 @@ class AssignmentWaitingIntegrationTest {
     @Test void retryAfterCancellationDoesNotRecreateWaiting() {
         deliver(event());
         deliver(cancellation(NOW.plusSeconds(1)));
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         lifecycle.retryWaiting(key);
         assertThat(count("level1_5_assignment_waiting")).isZero();
         assertThat(count("level1_5_inspection_assignment")).isZero();
         assertThat(commands(Stage.CANCELLED)).isEqualTo(1);
     }
     @Test void cancellationBeforeAssignmentEndsAtAssignmentStart() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var cancel = cancellation(NOW.minusSeconds(1));
         var assignment = assignments.active(contract, milestone).orElseThrow();
@@ -442,7 +616,7 @@ class AssignmentWaitingIntegrationTest {
         }
     }
     @Test void cancellationRejectsAuthorizationAndPreservesEndedHistory() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         when(identity.requireInspectorId()).thenReturn(a);
         when(inspectors.load(a)).thenReturn(new InspectorEligibility(a, "INSPECTOR", "VERIFIED", null));
         deliver(event());
@@ -459,7 +633,7 @@ class AssignmentWaitingIntegrationTest {
         assertThat(assignments.find(assignment.commissionId()).orElseThrow().endedAt()).isEqualTo(NOW.plusSeconds(1));
     }
     @Test void cancellationAfterConfirmedCloseIsNoOp() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var assignment = assignments.active(contract, milestone).orElseThrow();
         String reportId = UUID.randomUUID().toString();
@@ -479,8 +653,32 @@ class AssignmentWaitingIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT status FROM inspection_report WHERE report_id=?", String.class, reportId)).isEqualTo("CONFIRMED");
         assertThat(jdbc.queryForObject("SELECT report_hash FROM inspection_report WHERE report_id=?", String.class, reportId)).isEqualTo("c".repeat(64));
     }
+
+    @Test void staffLockPreservesConfirmedReport() {
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+        deliver(event());
+        var assignment = assignments.active(contract, milestone).orElseThrow();
+        String reportId = UUID.randomUUID().toString();
+        transactions.inTransaction(() -> {
+            jdbc.update("""
+                    INSERT INTO inspection_report (report_id,l15_commission_id,contract_id,milestone_id,inspector_id,
+                    tier,status,content,normalized_result,report_file_hash,result_hash,report_hash,confirmed_at)
+                    VALUES (?,?,?,?,?,'LEVEL_1_5','CONFIRMED','{}','{}',?,?,?,?)
+                    """, reportId, assignment.commissionId(), contract, milestone, a,
+                    "a".repeat(64), "b".repeat(64), "c".repeat(64), java.sql.Timestamp.from(NOW));
+            lifecycle.closeConfirmed(contract, milestone, assignment.commissionId(), a, NOW);
+        });
+        when(clock.instant()).thenReturn(NOW.plusSeconds(10));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(b));
+        staffConsumer.accept(staffEvent("LOCKED", null));
+        assertThat(assignments.active(contract, milestone)).isEmpty();
+        assertThat(assignments.find(assignment.commissionId()).orElseThrow().endedAt()).isEqualTo(NOW);
+        assertThat(jdbc.queryForObject("SELECT report_hash FROM inspection_report WHERE report_id=?", String.class, reportId))
+                .isEqualTo("c".repeat(64));
+        assertAssignmentPair(1);
+    }
     @Test void cancellationWaitsForConfirmedCloseAndDoesNotOverwriteIt() throws Exception {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var assignment = assignments.active(contract, milestone).orElseThrow();
         var closed = new CountDownLatch(1);
@@ -503,7 +701,7 @@ class AssignmentWaitingIntegrationTest {
         assertThat(events("notification.level1_5_inspector_assignment_requested")).isEqualTo(1);
     }
     @Test void confirmedCloseAfterCancellationFails() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var assignment = assignments.active(contract, milestone).orElseThrow();
         deliver(cancellation(NOW.plusSeconds(1)));
@@ -539,7 +737,7 @@ class AssignmentWaitingIntegrationTest {
 
     @Test void firstPickAndTimeoutWriteFreshAssignmentPairs() {
         when(clock.instant()).thenReturn(Instant.parse("2026-10-23T23:30:00Z"));
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a, b));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a, b));
         var request = event();
         deliver(request);
         var first = assignments.active(contract, milestone).orElseThrow();
@@ -563,7 +761,7 @@ class AssignmentWaitingIntegrationTest {
 
     @Test void waitingRetryPublishesPairAlongsideOperatorCommand() {
         deliver(event());
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         job().scan();
         assertAssignmentPair(1);
         var assigned = assignments.active(contract, milestone).orElseThrow();
@@ -580,7 +778,7 @@ class AssignmentWaitingIntegrationTest {
         admin.declareBinding(BindingBuilder.bind(queue).to(new TopicExchange(WaitingNotificationConfiguration.EXCHANGE))
                 .with("inspection.level1_5_assigned"));
         try {
-            when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+            when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
             deliver(event());
             var rabbit = new RabbitTemplate(connectionFactory);
             rabbit.setMandatory(true); rabbit.setReturnsCallback(returned -> {});
@@ -596,7 +794,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void actualAssignmentEnvelopesValidateFrozenSchemas() throws Exception {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var yaml = new ObjectMapper(new YAMLFactory());
         var json = new ObjectMapper();
@@ -622,8 +820,8 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void emailFailureRollsBackAndRedeliverySucceedsOnce() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
-        when(inspectors.loadInspectorEmail(a)).thenThrow(new EligibilityUnavailableException()).thenReturn("inspector@example.com");
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+        when(inspectors.loadAssignmentRecipient(a)).thenThrow(new EligibilityUnavailableException()).thenReturn(recipient(a));
         var request = event();
         assertThatThrownBy(() -> deliver(request)).isInstanceOf(EligibilityUnavailableException.class);
         assertEmptyState();
@@ -650,8 +848,8 @@ class AssignmentWaitingIntegrationTest {
         var client = new InternalUserEligibilityClient(RestClient.builder(),
                 "http://127.0.0.1:" + server.getAddress().getPort(), "secret", 500, 500);
         try {
-            when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
-            when(inspectors.loadInspectorEmail(a)).thenAnswer(call -> client.loadInspectorEmail(a));
+            when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+            when(inspectors.loadAssignmentRecipient(a)).thenAnswer(call -> client.loadAssignmentRecipient(a));
             long started = System.nanoTime();
             assertThatThrownBy(() -> deliver(event())).isInstanceOf(EligibilityUnavailableException.class);
             assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).isLessThan(3000);
@@ -666,7 +864,7 @@ class AssignmentWaitingIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"inspection.level1_5_assigned", "notification.level1_5_inspector_assignment_requested"})
     void outboxAppendFailureRollsBackAssignmentAndAnyEarlierEvent(String failedType) {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         var writer = org.springframework.test.util.AopTestUtils.<OutboxWriter>getUltimateTargetObject(outbox);
         doAnswer(call -> {
             EventEnvelope envelope = call.getArgument(0);
@@ -786,7 +984,7 @@ class AssignmentWaitingIntegrationTest {
         assertThat(UUID.fromString(reminder.correlationId())).isNotNull();
         assertThat(reminder.correlationId()).isNotEqualTo(source.correlationId()).isNotEqualTo(contract).isNotEqualTo(milestone);
         assertThat(reminder.causationId()).isNull();
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         job().scan();
         var assigned = command(Stage.ASSIGNED);
         assertThat(UUID.fromString(assigned.correlationId())).isNotNull();
@@ -795,7 +993,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void timeoutAlertHasIndependentRootMetadata() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         var source = event();
         deliver(source);
         var old = assignments.active(contract, milestone).orElseThrow();
@@ -808,7 +1006,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void activeAssignmentPreventsWaitingEvenWhenPoolBecomesEmpty() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         when(inspectors.loadEligibleInspectors()).thenReturn(List.of());
         deliver(event());
@@ -900,7 +1098,7 @@ class AssignmentWaitingIntegrationTest {
         when(inspectors.loadEligibleInspectors()).thenAnswer(call -> {
             bothReady.countDown();
             await(bothReady);
-            return List.of(a);
+            return pool(a);
         });
         var first = event();
         var second = new EventEnvelope(UUID.randomUUID(), "inspection.level1_5_requested", 1, NOW,
@@ -981,7 +1179,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void earlierReadSeesNewActiveAssignmentUnderReadCommitted() throws Exception {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         try (var pool = Executors.newSingleThreadExecutor()) {
             transactions.inReadCommittedTransaction(() -> {
                 assertThat(count("level1_5_inspection_assignment")).isZero();
@@ -1000,7 +1198,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void timeoutAndWaitingScanDoNotDoubleAssign() throws Exception {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var old = assignments.active(contract, milestone).orElseThrow();
         when(clock.instant()).thenReturn(old.reportDueAt());
@@ -1022,7 +1220,7 @@ class AssignmentWaitingIntegrationTest {
             }
             timeout.get(15, TimeUnit.SECONDS);
         }
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(b));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(b));
         job().scan();
         assertThat(count("level1_5_assignment_waiting")).isZero();
         assertThat(count("level1_5_inspection_assignment")).isEqualTo(2);
@@ -1032,7 +1230,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void reportConfirmationAndTimeoutSerializeOnMilestone() throws Exception {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var old = assignments.active(contract, milestone).orElseThrow();
         when(clock.instant()).thenReturn(old.reportDueAt());
@@ -1067,7 +1265,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void overdueAllExcludedPreservesHistoryContextAndRetriesWithFreshDeadline() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var old = assignments.active(contract, milestone).orElseThrow();
         // Assert provenance is read from persistence, rather than replaced with a constant on retry.
@@ -1083,7 +1281,7 @@ class AssignmentWaitingIntegrationTest {
         assertThat(commands(Stage.WAITING_STARTED)).isEqualTo(1);
         Instant retryTime = old.reportDueAt().plusSeconds(86400 * 3);
         when(clock.instant()).thenReturn(retryTime);
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a, b));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a, b));
         job().scan(); job().scan();
         var assigned = assignments.active(contract, milestone).orElseThrow();
         assertThat(assigned.inspectorId()).isEqualTo(b);
@@ -1100,7 +1298,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void overdueNotificationFailureRollsBackEndingAndWaitingTogether() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event()); var old = assignments.active(contract, milestone).orElseThrow();
         when(clock.instant()).thenReturn(old.reportDueAt());
         doThrow(new IllegalStateException("outbox failed")).when(alertTarget()).waitingChanged(any(), any(), any(), any());
@@ -1116,7 +1314,7 @@ class AssignmentWaitingIntegrationTest {
     @ParameterizedTest @ValueSource(strings = {"beforeDelete", "beforeCommand", "afterCommand"})
     void retryFailureRollsBackAssignmentDeletionAndCommand(String point) {
         deliver(event()); var original = pending();
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(b));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(b));
         when(clock.instant()).thenReturn(NOW.plusSeconds(3600));
         if (point.equals("beforeDelete")) doAnswer(call -> {
             assertThat(count("level1_5_inspection_assignment")).isEqualTo(1);
@@ -1230,7 +1428,7 @@ class AssignmentWaitingIntegrationTest {
         AtomicInteger attempts = new AtomicInteger();
         when(inspectors.loadEligibleInspectors()).thenAnswer(call -> {
             if (attempts.getAndIncrement() == 0) throw new EligibilityUnavailableException();
-            return List.of(a);
+            return pool(a);
         });
         job().scan();
         assertThat(attempts).hasValue(101);
@@ -1245,7 +1443,7 @@ class AssignmentWaitingIntegrationTest {
         var firstConnection = new AtomicLong(); var secondConnection = new AtomicLong();
         when(inspectors.loadEligibleInspectors()).thenAnswer(call -> {
             firstConnection.set(jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class));
-            entered.countDown(); await(release); return List.of(b);
+            entered.countDown(); await(release); return pool(b);
         });
         try (var pool = Executors.newFixedThreadPool(2)) {
             var first = pool.submit(() -> job().scan());
@@ -1279,7 +1477,7 @@ class AssignmentWaitingIntegrationTest {
             }));
             try {
                 assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
-                when(inspectors.loadEligibleInspectors()).thenReturn(List.of(b));
+                when(inspectors.loadEligibleInspectors()).thenReturn(pool(b));
                 job().scan();
                 assertThat(count("level1_5_inspection_assignment")).isZero();
                 assertThat(commands(Stage.ASSIGNED)).isZero();
@@ -1291,7 +1489,7 @@ class AssignmentWaitingIntegrationTest {
     }
 
     @Test void staleWaitingWithActiveAssignmentIsPreservedWithoutRepicking() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(a));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         transactions.inTransaction(() -> {
             assignments.lock(contract, milestone);
@@ -1366,5 +1564,13 @@ class AssignmentWaitingIntegrationTest {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt(); throw new AssertionError(interrupted);
         }
+    }
+
+    private static List<EligibleInspector> pool(String... ids) {
+        return java.util.Arrays.stream(ids).map(id -> new EligibleInspector(id, null)).toList();
+    }
+
+    private static AssignmentRecipient recipient(String userId) {
+        return new AssignmentRecipient("inspector@example.com", new InspectorEligibility(userId, "INSPECTOR", "VERIFIED", null));
     }
 }

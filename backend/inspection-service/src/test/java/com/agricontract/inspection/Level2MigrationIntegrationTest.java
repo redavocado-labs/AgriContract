@@ -19,7 +19,7 @@ class Level2MigrationIntegrationTest {
         var jdbc = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()));
         var history = jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
         var flyway = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3); flyway.validate();
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4); flyway.validate();
         assertThat(jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7','8','9') ORDER BY installed_rank")).isEqualTo(history);
         var c = Level2Fixtures.commission(); var repo = new JdbcLevel2Commissions(jdbc);
         assertThat(repo.insertIfAbsent(c)).isTrue(); assertThat(repo.insertIfAbsent(c)).isFalse();

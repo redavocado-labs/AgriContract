@@ -4,8 +4,11 @@ import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
 import com.agricontract.inspection.application.port.AssignmentAlerts;
 import com.agricontract.inspection.application.port.AssignmentWaitingRepository;
+import com.agricontract.inspection.domain.model.InspectorEligibility;
 import com.agricontract.inspection.domain.model.WaitingAssignment;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
+import com.agricontract.inspection.application.port.InspectorEligibilityPort.AssignmentRecipient;
+import com.agricontract.inspection.application.port.InspectorEligibilityPort.EligibleInspector;
 import com.agricontract.inspection.domain.model.TimedAssignment;
 import com.agricontract.inspection.domain.repository.AssignmentLifecycleRepository;
 import com.agricontract.inspection.testsupport.DirectTransactionRunner;
@@ -36,17 +39,19 @@ class ManageLevel15AssignmentsTest {
     private final DirectTransactionRunner transactions = spy(new DirectTransactionRunner());
     private final VietnamBusinessDays calendar = VietnamBusinessDays.fromConfiguration("2026-01-01");
     private final ManageLevel15Assignments lifecycle = new ManageLevel15Assignments(
-            assignments, inspectors, calendar, random, alerts, Clock.fixed(NOW, ZoneOffset.UTC), transactions, waiting,
+            assignments, mock(com.agricontract.inspection.domain.repository.Level15ReportRepository.class),
+            inspectors, calendar, random, alerts, Clock.fixed(NOW, ZoneOffset.UTC), transactions, waiting,
             java.time.Duration.ofHours(4));
 
     @BeforeEach
     void reserveNewRequest() {
         when(waiting.tryReserve(any())).thenReturn(true);
+        when(inspectors.loadAssignmentRecipient(anyString())).thenAnswer(call -> recipient(call.getArgument(0)));
     }
 
     @Test
     void requestCreatesAssignmentWithExistingDeadlineAndProvenance() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of("a", "a", "b"));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool("a", "a", "b"));
         when(random.nextInt(2)).thenReturn(1);
         lifecycle.requested(request());
         var inserted = ArgumentCaptor.forClass(TimedAssignment.class);
@@ -84,6 +89,27 @@ class ManageLevel15AssignmentsTest {
     }
 
     @Test
+    void initialPickFiltersExpiryAndRechecksTheSelectedProfile() {
+        Instant deadline = calendar.deadline(NOW, 1);
+        when(inspectors.loadEligibleInspectors()).thenReturn(List.of(
+                new EligibleInspector("before", deadline.minusSeconds(1)),
+                new EligibleInspector("equal", deadline),
+                new EligibleInspector("shortened", null),
+                new EligibleInspector("after", deadline.plusSeconds(1))));
+        when(inspectors.loadAssignmentRecipient("shortened")).thenReturn(new AssignmentRecipient(
+                "inspector@example.com", new InspectorEligibility("shortened", "INSPECTOR", "VERIFIED", deadline)));
+
+        lifecycle.requested(request());
+
+        var inserted = ArgumentCaptor.forClass(TimedAssignment.class);
+        verify(assignments).insert(inserted.capture());
+        assertThat(inserted.getValue().inspectorId()).isEqualTo("after");
+        assertThat(inserted.getValue().reportDueAt()).isEqualTo(deadline);
+        verify(inspectors, never()).loadAssignmentRecipient("before");
+        verify(inspectors, never()).loadAssignmentRecipient("equal");
+    }
+
+    @Test
     void waitingRequestIsNoOpWithoutLookingUpEligibility() {
         when(waiting.tryReserve(any())).thenReturn(false);
         lifecycle.requested(request());
@@ -94,7 +120,7 @@ class ManageLevel15AssignmentsTest {
 
     @Test
     void newRequestUsesExistingFirstPickRules() {
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of("a", "b"));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool("a", "b"));
         lifecycle.requested(request());
         var inserted = ArgumentCaptor.forClass(TimedAssignment.class);
         verify(assignments).insert(inserted.capture());
@@ -119,7 +145,7 @@ class ManageLevel15AssignmentsTest {
         when(assignments.active("contract", "milestone")).thenReturn(Optional.of(old));
         when(assignments.end("commission", NOW)).thenReturn(true);
         when(assignments.previousInspectors("contract", "milestone")).thenReturn(Set.of("a"));
-        when(inspectors.loadEligibleInspectors()).thenReturn(List.of("a", "b"));
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool("a", "b"));
         lifecycle.timeout("commission");
         verify(assignments).end("commission", NOW);
         var inserted = ArgumentCaptor.forClass(TimedAssignment.class);
@@ -156,5 +182,13 @@ class ManageLevel15AssignmentsTest {
     private TimedAssignment assignment(Instant deadline) {
         return new TimedAssignment("commission", "contract", "milestone", "a", NOW.minusSeconds(1),
                 null, 1, deadline, "actor", "contract-service", NOW.plusSeconds(3600));
+    }
+
+    private static List<EligibleInspector> pool(String... ids) {
+        return java.util.Arrays.stream(ids).map(id -> new EligibleInspector(id, null)).toList();
+    }
+
+    private static AssignmentRecipient recipient(String userId) {
+        return new AssignmentRecipient("inspector@example.com", new InspectorEligibility(userId, "INSPECTOR", "VERIFIED", null));
     }
 }

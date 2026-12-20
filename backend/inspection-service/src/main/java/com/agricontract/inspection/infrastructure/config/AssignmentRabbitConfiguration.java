@@ -30,7 +30,10 @@ public class AssignmentRabbitConfiguration {
     public static final String QUEUE = "inspection-svc." + KEY;
     public static final String DLQ = QUEUE + ".dlq";
     public static final String DLX = "agricontract.inspection.dlx";
-    public static final List<String> DLQS = List.of(DLQ, Level2FileRabbitConfiguration.READY_QUEUE + ".dlq",
+    public static final String STAFF_KEY = "user.staff_account_changed";
+    public static final String STAFF_QUEUE = "inspection-svc." + STAFF_KEY;
+    public static final String STAFF_DLQ = STAFF_QUEUE + ".dlq";
+    public static final List<String> DLQS = List.of(DLQ, STAFF_DLQ, Level2FileRabbitConfiguration.READY_QUEUE + ".dlq",
             Level2FileRabbitConfiguration.NOTICE_QUEUE + ".dlq");
 
     @Bean
@@ -43,10 +46,15 @@ public class AssignmentRabbitConfiguration {
     @Bean
     Declarables assignmentBindings() {
         var exchange = new TopicExchange("agricontract.contracts", true, false);
+        var userExchange = new TopicExchange("agricontract.user", true, false);
         var dlx = new DirectExchange(DLX, true, false);
         var queue = QueueBuilder.durable(QUEUE).deadLetterExchange(dlx.getName()).build();
         var dlq = QueueBuilder.durable(DLQ).build();
-        return new Declarables(exchange, dlx, queue, dlq,
+        var staffQueue = QueueBuilder.durable(STAFF_QUEUE).deadLetterExchange(dlx.getName()).build();
+        var staffDlq = QueueBuilder.durable(STAFF_DLQ).build();
+        return new Declarables(exchange, userExchange, dlx, queue, dlq, staffQueue, staffDlq,
+                BindingBuilder.bind(staffQueue).to(userExchange).with(STAFF_KEY),
+                BindingBuilder.bind(staffDlq).to(dlx).with(STAFF_KEY),
                 BindingBuilder.bind(queue).to(exchange).with(KEY),
                 BindingBuilder.bind(queue).to(exchange).with(LEVEL2_KEY),
                 BindingBuilder.bind(queue).to(exchange).with(CANCEL_KEY),

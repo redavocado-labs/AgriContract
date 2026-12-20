@@ -1,8 +1,10 @@
 package com.agricontract.inspection.infrastructure.client;
 
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import com.agricontract.inspection.application.exception.EligibilityUnavailableException;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
 import com.agricontract.inspection.domain.model.InspectorEligibility;
@@ -81,35 +83,7 @@ public class InternalUserEligibilityClient implements InspectorEligibilityPort, 
     @Override
     public InspectorEligibility load(String authenticatedUserId) {
         try {
-            JsonNode body = client.get().uri("/internal/v1/users/{userId}", authenticatedUserId)
-                    .exchange((request, response) -> {
-                        if (!response.getStatusCode().is2xxSuccessful()) {
-                            throw new InvalidEligibility("dependency_http");
-                        }
-                        try {
-                            var contentType = response.getHeaders().getContentType();
-                            if (contentType == null || !(MediaType.APPLICATION_JSON.isCompatibleWith(contentType)
-                                    || new MediaType("application", "*+json").isCompatibleWith(contentType))) {
-                                throw new InvalidEligibility("malformed_response");
-                            }
-                            return eligiblePoolReader.readValue(bounded(response.getBody(), 65536));
-                        } catch (JsonProcessingException | InvalidMediaTypeException malformed) {
-                            throw new InvalidEligibility("malformed_response");
-                        }
-                        // Other I/O failures propagate to RestClient's ResourceAccessException.
-                    });
-            if (body == null || !body.isObject() || !body.has("authorizationExpiresAt")) {
-                throw new InvalidEligibility("malformed_response");
-            }
-            // Missing expiry must not be confused with an explicit unlimited license (JSON null).
-            var expires = body.get("authorizationExpiresAt");
-            Instant expiry = expires.isNull() ? null : Instant.parse(requiredText(body, "authorizationExpiresAt"));
-            String userId = requiredText(body, "userId");
-            if (!authenticatedUserId.equals(userId)) {
-                throw new InvalidEligibility("identity_mismatch");
-            }
-            return new InspectorEligibility(userId, requiredText(body, "role"),
-                    requiredText(body, "verificationStatus"), expiry);
+            return eligibility(userInfo(authenticatedUserId), authenticatedUserId);
         } catch (InvalidEligibility failure) {
             throw unavailable(failure.category);
         } catch (ResourceAccessException failure) {
@@ -122,33 +96,58 @@ public class InternalUserEligibilityClient implements InspectorEligibilityPort, 
         }
     }
 
+    private JsonNode userInfo(String userId) {
+        return client.get().uri("/internal/v1/users/{userId}", userId)
+                .exchange((request, response) -> {
+                    if (!response.getStatusCode().is2xxSuccessful()) {
+                        throw new InvalidEligibility("dependency_http");
+                    }
+                    try {
+                        var contentType = response.getHeaders().getContentType();
+                        if (contentType == null || !(MediaType.APPLICATION_JSON.isCompatibleWith(contentType)
+                                || new MediaType("application", "*+json").isCompatibleWith(contentType))) {
+                            throw new InvalidEligibility("malformed_response");
+                        }
+                        return eligiblePoolReader.readValue(bounded(response.getBody(), 65536));
+                    } catch (JsonProcessingException | InvalidMediaTypeException malformed) {
+                        throw new InvalidEligibility("malformed_response");
+                    }
+                    // Other I/O failures propagate to RestClient's ResourceAccessException.
+                });
+    }
+
+    private static InspectorEligibility eligibility(JsonNode body, String expectedUserId) {
+        if (body == null || !body.isObject() || !body.has("authorizationExpiresAt")) {
+            throw new InvalidEligibility("malformed_response");
+        }
+        String userId = requiredText(body, "userId");
+        if (!expectedUserId.equals(userId)) {
+            throw new InvalidEligibility("identity_mismatch");
+        }
+        return new InspectorEligibility(userId, requiredText(body, "role"),
+                requiredText(body, "verificationStatus"), expiry(body));
+    }
+
+    private static Instant expiry(JsonNode body) {
+        return body.get("authorizationExpiresAt").isNull()
+                ? null : Instant.parse(requiredText(body, "authorizationExpiresAt"));
+    }
+
     @Override
     public String loadInspectorEmail(String userId) {
+        return verifiedEmail(userId, body -> email(body, userId));
+    }
+
+    @Override
+    public AssignmentRecipient loadAssignmentRecipient(String userId) {
+        return verifiedEmail(userId, body -> new AssignmentRecipient(email(body, userId), eligibility(body, userId)));
+    }
+
+    private <T> T verifiedEmail(String userId, Function<JsonNode, T> decode) {
         try {
             String canonical = UUID.fromString(userId).toString();
             if (!canonical.equals(userId)) throw new InvalidEligibility("malformed_response");
-            JsonNode body = client.get().uri("/internal/v1/users/{userId}", userId)
-                    .exchange((request, response) -> {
-                        if (!response.getStatusCode().is2xxSuccessful()) throw new InvalidEligibility("dependency_http");
-                        try {
-                            var type = response.getHeaders().getContentType();
-                            if (type == null || !(MediaType.APPLICATION_JSON.isCompatibleWith(type)
-                                    || new MediaType("application", "*+json").isCompatibleWith(type)))
-                                throw new InvalidEligibility("malformed_response");
-                            return eligiblePoolReader.readValue(bounded(response.getBody(), 65536));
-                        } catch (JsonProcessingException | InvalidMediaTypeException malformed) {
-                            throw new InvalidEligibility("malformed_response");
-                        }
-                    });
-            if (body == null || !body.isObject() || !userId.equals(requiredText(body, "userId"))
-                    || !body.path("emailVerified").isBoolean() || !body.path("emailVerified").booleanValue())
-                throw new InvalidEligibility("malformed_response");
-            String email = requiredText(body, "email");
-            if (email.length() > 254 || !email.matches(
-                    "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@"
-                            + "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$"))
-                throw new InvalidEligibility("malformed_response");
-            return email;
+            return decode.apply(userInfo(userId));
         } catch (InvalidEligibility failure) {
             throw unavailable(failure.category);
         } catch (ResourceAccessException failure) {
@@ -158,8 +157,22 @@ public class InternalUserEligibilityClient implements InspectorEligibilityPort, 
         }
     }
 
+    private static String email(JsonNode body, String userId) {
+        if (body == null || !body.isObject() || !userId.equals(requiredText(body, "userId"))
+                || !body.path("emailVerified").isBoolean() || !body.path("emailVerified").booleanValue()) {
+            throw new InvalidEligibility("malformed_response");
+        }
+        String email = requiredText(body, "email");
+        if (email.length() > 254 || !email.matches(
+                "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@"
+                        + "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$")) {
+            throw new InvalidEligibility("malformed_response");
+        }
+        return email;
+    }
+
     @Override
-    public List<String> loadEligibleInspectors() {
+    public List<EligibleInspector> loadEligibleInspectors() {
         try {
             JsonNode body = client.get().uri("/internal/v1/users/inspectors/eligible")
                     .exchange((request, response) -> {
@@ -175,15 +188,27 @@ public class InternalUserEligibilityClient implements InspectorEligibilityPort, 
                         }
                     });
             if (body == null || !body.isArray()) throw new InvalidEligibility("malformed_response");
-            var ids = new LinkedHashSet<String>();
+            var ids = new HashSet<String>();
+            var candidates = new ArrayList<EligibleInspector>();
             for (JsonNode item : body) {
-                if (!item.isObject() || item.size() != 1) throw new InvalidEligibility("malformed_response");
+                if (!item.isObject() || item.size() != (item.has("authorizationExpiresAt") ? 2 : 1)) {
+                    throw new InvalidEligibility("malformed_response");
+                }
                 String id = requiredText(item, "userId");
                 String canonical = UUID.fromString(id).toString();
                 if (!canonical.equalsIgnoreCase(id) || !ids.add(canonical))
                     throw new InvalidEligibility("malformed_response");
+                if (item.has("authorizationExpiresAt")) {
+                    candidates.add(new EligibleInspector(canonical, expiry(item)));
+                } else {
+                    var profile = eligibility(userInfo(canonical), canonical);
+                    if (!"INSPECTOR".equals(profile.role()) || !"VERIFIED".equals(profile.verificationStatus())) {
+                        throw new InvalidEligibility("malformed_response");
+                    }
+                    candidates.add(new EligibleInspector(canonical, profile.authorizationExpiresAt()));
+                }
             }
-            return List.copyOf(ids);
+            return List.copyOf(candidates);
         } catch (InvalidEligibility failure) {
             throw unavailable(failure.category);
         } catch (ResourceAccessException failure) {

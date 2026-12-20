@@ -9,6 +9,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.Logger;
 import org.slf4j.LoggerFactory;
 import com.agricontract.inspection.application.exception.EligibilityUnavailableException;
+import com.agricontract.inspection.application.port.InspectorEligibilityPort.EligibleInspector;
 import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +49,7 @@ class InternalUserEligibilityClientTest {
     private InternalUserEligibilityClient client;
     private volatile int status = 200;
     private volatile String response = VALID;
+    private volatile String profileResponse;
     private volatile String contentType = "application/json";
     private final AtomicReference<String> requestedPath = new AtomicReference<>();
     private final AtomicReference<String> internalSecret = new AtomicReference<>();
@@ -60,7 +62,8 @@ class InternalUserEligibilityClientTest {
         server.createContext("/", exchange -> {
             requestedPath.set(exchange.getRequestURI().getPath());
             internalSecret.set(exchange.getRequestHeaders().getFirst("X-Internal-Secret"));
-            byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+            String body = profileResponse != null && requestedPath.get().endsWith("/" + ID) ? profileResponse : response;
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", contentType);
             awaitResponseGate();
             exchange.sendResponseHeaders(status, bytes.length);
@@ -204,11 +207,37 @@ class InternalUserEligibilityClientTest {
     }
 
     @Test
-    void poolUsesPrivateServiceEndpointAndMinimalIdentityResponse() {
-        response = "[{\"userId\":\"" + ID + "\"}]";
-        assertThat(client.loadEligibleInspectors()).containsExactly(ID);
+    void plannedNullExpiryDoesNotFetchTheProfile() {
+        response = "[{\"userId\":\"" + ID + "\",\"authorizationExpiresAt\":null}]";
+        assertThat(client.loadEligibleInspectors()).containsExactly(new EligibleInspector(ID, null));
         assertThat(requestedPath.get()).isEqualTo("/internal/v1/users/inspectors/eligible");
         assertThat(internalSecret.get()).isEqualTo("test-service-secret");
+    }
+
+    @Test
+    void plannedTimestampIsParsedWithoutFetchingTheProfile() {
+        response = "[{\"userId\":\"" + ID + "\",\"authorizationExpiresAt\":\"2027-06-30T23:59:59+07:00\"}]";
+        assertThat(client.loadEligibleInspectors())
+                .containsExactly(new EligibleInspector(ID, Instant.parse("2027-06-30T16:59:59Z")));
+        assertThat(requestedPath.get()).isEqualTo("/internal/v1/users/inspectors/eligible");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"2027-06-30T16:59:59Z\""})
+    void omittedPoolExpiryUsesProfile(String expiry) {
+        response = "[{\"userId\":\"" + ID + "\"}]";
+        profileResponse = VALID.replace("\"authorizationExpiresAt\":null", "\"authorizationExpiresAt\":" + expiry);
+        Instant expected = "null".equals(expiry) ? null : Instant.parse("2027-06-30T16:59:59Z");
+        assertThat(client.loadEligibleInspectors()).containsExactly(new EligibleInspector(ID, expected));
+        assertThat(requestedPath.get()).isEqualTo("/internal/v1/users/" + ID);
+    }
+
+    @Test
+    void missingFallbackExpiryDoesNotBecomeAnUnlimitedLicence() {
+        response = "[{\"userId\":\"" + ID + "\"}]";
+        profileResponse = VALID.replace(",\"authorizationExpiresAt\":null", "");
+        expectedCategory = "malformed_response";
+        assertThatThrownBy(client::loadEligibleInspectors).isInstanceOf(EligibilityUnavailableException.class);
     }
 
     @Test
@@ -233,7 +262,8 @@ class InternalUserEligibilityClientTest {
 
     @Test
     void duplicatedPoolIdsCannotBiasSelection() {
-        response = "[{\"userId\":\"" + ID + "\"},{\"userId\":\"" + ID + "\"}]";
+        response = "[{\"userId\":\"" + ID + "\",\"authorizationExpiresAt\":null},{\"userId\":\"" + ID
+                + "\",\"authorizationExpiresAt\":null}]";
         expectedCategory = "malformed_response";
         assertThatThrownBy(client::loadEligibleInspectors).isInstanceOf(EligibilityUnavailableException.class);
     }
