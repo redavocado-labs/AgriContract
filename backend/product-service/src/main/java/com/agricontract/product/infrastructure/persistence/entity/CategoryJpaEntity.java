@@ -4,10 +4,9 @@ import com.agricontract.product.domain.model.vo.CategoryStatus;
 import com.agricontract.product.domain.model.vo.Commodity;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "categories")
@@ -47,11 +46,24 @@ public class CategoryJpaEntity {
     @Column(length = 20)
     private Commodity commodity;
 
-    @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    // Written in UTC explicitly, as ListingJpaEntity does: @CreationTimestamp would use the JVM default zone.
+    @PrePersist
+    void stampCreated() {
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    void stampUpdated() {
+        updatedAt = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
+    }
 }

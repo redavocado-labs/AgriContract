@@ -247,6 +247,7 @@ class CategoryControllerTest {
         verify(listCategoriesForReviewUseCase).execute(CategoryStatus.PENDING, "ca phe", PageQuery.of(1, 5));
 
         mockMvc.perform(as("SELLER", get("/api/v1/admin/categories"))).andExpect(status().isForbidden());
+        mockMvc.perform(as("ADMIN", get("/api/v1/admin/categories"))).andExpect(status().isForbidden());
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/categories")).param("status", "ARCHIVED"))
                 .andExpect(status().isOk());
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/categories")).param("status", "DELETED"))

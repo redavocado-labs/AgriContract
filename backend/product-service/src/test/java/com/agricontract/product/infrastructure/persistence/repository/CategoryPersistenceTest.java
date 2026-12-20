@@ -1,11 +1,15 @@
 package com.agricontract.product.infrastructure.persistence.repository;
 
+import com.agricontract.product.domain.model.Category;
+import com.agricontract.product.domain.model.vo.CategoryId;
 import com.agricontract.product.domain.model.vo.CategoryStatus;
 import com.agricontract.product.domain.repository.CategoryListing;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.testsupport.PlotFixtures;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.TimeZone;
 import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.infrastructure.persistence.mapper.CategoryMapperImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -105,6 +109,22 @@ class CategoryPersistenceTest {
         assertThat(mine.get(0).createdAt()).isEqualTo(Instant.parse("2026-12-02T03:00:00Z"));
         assertThat(mine).extracting(CategoryListing::productCount).containsExactly(0L, 2L);
         assertThat(categoryRepository.findProposedBy("nobody")).isEmpty();
+    }
+
+    // created_at is written in UTC whatever the JVM zone is (review on #950: @CreationTimestamp used the JVM zone)
+    @Test
+    void createdAt_isUtc_evenWhenTheJvmZoneIsNot() {
+        TimeZone original = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
+            categoryRepository.save(Category.propose(new CategoryId("cat-tz"), "Ca phe", "ca phe",
+                    "seller-tz", "tz@test.vn"));
+        } finally {
+            TimeZone.setDefault(original);
+        }
+
+        Instant createdAt = categoryRepository.findProposedBy("seller-tz").get(0).createdAt();
+        assertThat(Duration.between(createdAt, Instant.now()).abs()).isLessThan(Duration.ofSeconds(5));
     }
 
     // listCategoriesForReview (#901): PENDING oldest first, anything else by name; q contains, case-insensitive
