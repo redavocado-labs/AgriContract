@@ -11,9 +11,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * reputation-service getPublicReputationSummaries with organizationIds (D132, planned). The contract keys each item
- * by userId only; until it says otherwise an item is matched to the organization by organizationId when present,
- * else by userId. Batches of 100; any missing or foreign item fails the whole lookup (the lock is a hard filter).
+ * reputation-service getPublicReputationSummaries with organizationIds (D132, planned). A request by organizationIds
+ * gets items keyed by organizationId (answer to Q3 on #947), so an item is matched by organizationId only. Batches of
+ * 100; any missing or foreign item fails the whole lookup (the lock is a hard filter).
  */
 public class ReputationClient implements SellerReputationPort {
 
@@ -59,7 +59,10 @@ public class ReputationClient implements SellerReputationPort {
     }
 
     private UUID identity(JsonNode item) {
-        JsonNode id = item.hasNonNull("organizationId") ? item.get("organizationId") : item.get("userId");
+        JsonNode id = item.get("organizationId");
+        if (id == null || !id.isTextual()) {
+            throw http.invalid();
+        }
         try {
             return UUID.fromString(id.asText());
         } catch (RuntimeException e) {

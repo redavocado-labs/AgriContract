@@ -114,6 +114,39 @@ class MatchRfqTest {
                 .satisfies(i -> assertThat(i.listingId()).isEqualTo(perfect.listingId()));
     }
 
+    private ListingCandidate listed(UUID seller, String price) {
+        ListingCandidate listing = Fixtures.listing(UUID.randomUUID(), seller, new QualitySpec(new BigDecimal("12.5"),
+                new BigDecimal("1"), new BigDecimal("5")), price, "10000", Fixtures.NEED_BY);
+        candidates.market.add(listing);
+        return listing;
+    }
+
+    // review on #947: listing A scores about 92 without seller consent, listing B about 82 with it
+    @Test
+    void sellerIsIntroducedWithTheirBestListingThatHasConsent() {
+        UUID seller = UUID.randomUUID();
+        listed(seller, "51200.00");
+        ListingCandidate b = listed(seller, "53000.00");
+        consents.grantSeller(b.listingId());
+        matcher.matchQuietly(rfq.rfqId(), "corr");
+        assertThat(matches.count(rfq.rfqId(), 1)).isEqualTo(2);
+        assertThat(consents.asked).singleElement().satisfies(checks -> assertThat(checks).hasSize(3));
+        assertThat(introductions.rows).singleElement()
+                .satisfies(i -> assertThat(i.listingId()).isEqualTo(b.listingId()));
+        assertThat(events.published).containsExactly("rfq.listing_introduced:" + b.listingId());
+    }
+
+    @Test
+    void sellerWithNoConsentedPassingListingIsNotIntroduced() {
+        UUID seller = UUID.randomUUID();
+        listed(seller, "51200.00");
+        listed(seller, "53000.00");
+        matcher.matchQuietly(rfq.rfqId(), "corr");
+        assertThat(matches.count(rfq.rfqId(), 1)).isEqualTo(2);
+        assertThat(introductions.rows).isEmpty();
+        assertThat(events.published).isEmpty();
+    }
+
     @Test
     void sameEventReplayedOrAnotherListingLaterNeverIntroducesTheSellerTwice() {
         UUID seller = UUID.randomUUID();

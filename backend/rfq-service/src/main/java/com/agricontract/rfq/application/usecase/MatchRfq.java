@@ -168,20 +168,17 @@ public class MatchRfq {
     }
 
     /**
-     * §4: one introduction per seller organization and RFQ, the seller's best listing first. Both consents are asked
-     * right before writing (fail-closed); the write re-checks OPEN and the scored version, and the UNIQUE key keeps
-     * two concurrent runs from introducing the same seller twice.
+     * §4: one introduction per seller organization and RFQ, with the seller's best passing listing that has the
+     * seller's consent ("cho đúng listing này": LISTING_AUTO_INTRODUCTION is per listing). Consent is asked for every
+     * passing listing of a seller not yet introduced, right before writing and fail-closed: a refused buyer consent or
+     * a short answer writes nothing. The write re-checks OPEN and the scored version, and the UNIQUE key keeps two
+     * concurrent runs from introducing the same seller twice.
      */
     private void introduce(Rfq rfq, List<StoredMatch> passing, String correlationId) {
         Set<UUID> already = transactions.inTransaction(() -> introductions.introducedSellers(rfq.rfqId()));
-        Map<UUID, StoredMatch> bestPerSeller = new LinkedHashMap<>();
-        for (StoredMatch match : passing) {
-            UUID seller = match.listing().sellerOrganizationId();
-            if (!already.contains(seller)) {
-                bestPerSeller.putIfAbsent(seller, match);
-            }
-        }
-        List<StoredMatch> queue = new ArrayList<>(bestPerSeller.values());
+        List<StoredMatch> queue = passing.stream()
+                .filter(match -> !already.contains(match.listing().sellerOrganizationId())).toList();
+        List<StoredMatch> consented = new ArrayList<>();
         for (int from = 0; from < queue.size(); from += MAX_CONSENT_CHECKS - 1) {
             List<StoredMatch> chunk = queue.subList(from, Math.min(queue.size(), from + MAX_CONSENT_CHECKS - 1));
             List<ConsentCheck> checks = new ArrayList<>();
@@ -193,10 +190,14 @@ public class MatchRfq {
             }
             for (int i = 0; i < chunk.size(); i++) {
                 if (granted.get(i + 1)) {
-                    write(rfq, chunk.get(i), correlationId);
+                    consented.add(chunk.get(i));
                 }
             }
         }
+        // passing is sorted by score, highest first, so the first consented listing of a seller is its best one
+        Map<UUID, StoredMatch> bestPerSeller = new LinkedHashMap<>();
+        consented.forEach(match -> bestPerSeller.putIfAbsent(match.listing().sellerOrganizationId(), match));
+        bestPerSeller.values().forEach(match -> write(rfq, match, correlationId));
     }
 
     private void write(Rfq scored, StoredMatch match, String correlationId) {
