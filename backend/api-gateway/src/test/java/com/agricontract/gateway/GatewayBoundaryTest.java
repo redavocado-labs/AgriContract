@@ -100,6 +100,9 @@ class GatewayBoundaryTest {
         registry.add("RFQ_SERVICE_URL", () -> url);
         registry.add("CONVERSATION_SERVICE_URL", () -> url);
         registry.add("CONVERSATION_SERVICE_WS_URL", () -> "ws://localhost:" + downstream.getPort());
+        registry.add("NOTIFICATION_SERVICE_URL", () -> url);
+        registry.add("NOTIFICATION_SERVICE_WS_URL", () -> "ws://localhost:" + downstream.getPort());
+        registry.add("FILE_SERVICE_URL", () -> url);
         registry.add("gateway.internal-secret", () -> SECRET);
         registry.add("gateway.cors.allowed-origins", () -> ALLOWED_ORIGIN);
         // One trusted proxy lets each rate-limit test pick its own client IP through X-Forwarded-For.
@@ -367,9 +370,10 @@ class GatewayBoundaryTest {
 
     // Route map
 
+    // D147 (#906): /api/v1/notifications/** is routed again, but the OTP API of notification-service stays internal.
     @Test
-    void removedNotificationRoute_isNotFound() throws InterruptedException {
-        client.get().uri("/api/v1/notifications/anything")
+    void internalNotificationRoute_isNotFound() throws InterruptedException {
+        client.post().uri("/internal/v1/notifications/otp-email")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN)
                 .exchange()
                 .expectStatus().isNotFound();
@@ -525,7 +529,15 @@ class GatewayBoundaryTest {
             // searchAccounts: read-only, the one deliberate multi-role staff path (gateway design 3.3, 22/12/2026)
             new StaffAction("GET", "/api/v1/admin/accounts?q=Coop", "ADMIN", "OPERATOR", "ARBITRATOR"),
             new StaffAction("GET", "/api/v1/admin/accounts?role=OPERATOR&page=0&size=20", "ADMIN", "OPERATOR",
-                    "ARBITRATOR")
+                    "ARBITRATOR"),
+            // #906: staff contract reads, arbitration read, failed money legs, Level 1.5 assignments and price
+            // ingestion failures
+            new StaffAction("GET", "/api/v1/admin/contracts?q=abc", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/contracts/" + LISTING_ID, "OPERATOR"),
+            new StaffAction("GET", "/api/v1/arbitration/contracts/" + LISTING_ID, "ARBITRATOR"),
+            new StaffAction("GET", "/api/v1/escrows/failed-legs", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/inspections/assignments?status=PENDING", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/prices/ingestion-failures", "OPERATOR")
     );
 
     private record StaffAction(String method, String path, String... allowedRoles) {
@@ -1468,12 +1480,17 @@ class GatewayBoundaryTest {
         }
     }
 
-    /** Opens /ws/v1/conversations with the ticket, receives one push and returns the handshake the service saw. */
     private RecordedRequest openConversationSocket(String ticket) throws InterruptedException {
+        return openSocket("/ws/v1/conversations", ticket,
+                "{\"conversationId\":\"c1\",\"messageId\":\"m1\",\"sequence\":1}");
+    }
+
+    /** Opens the websocket with the ticket, receives one push and returns the handshake the service saw. */
+    private RecordedRequest openSocket(String path, String ticket, String push) throws InterruptedException {
         downstream.enqueue(new MockResponse().withWebSocketUpgrade(new WebSocketListener() {
             @Override
             public void onOpen(WebSocket webSocket, okhttp3.Response response) {
-                webSocket.send("{\"conversationId\":\"c1\",\"messageId\":\"m1\",\"sequence\":1}");
+                webSocket.send(push);
                 // closed by the server side, so the downstream shuts down cleanly after the test
                 webSocket.close(1000, "done");
             }
@@ -1484,16 +1501,148 @@ class GatewayBoundaryTest {
         List<String> pushed = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         new ReactorNettyWebSocketClient()
-                .execute(URI.create("ws://localhost:" + port + "/ws/v1/conversations?ticket=" + ticket), headers,
+                .execute(URI.create("ws://localhost:" + port + path + "?ticket=" + ticket), headers,
                         session -> session.receive().take(1)
                                 .doOnNext(message -> pushed.add(message.getPayloadAsText()))
                                 .then())
                 .block(Duration.ofSeconds(5));
 
-        assertThat(pushed).containsExactly("{\"conversationId\":\"c1\",\"messageId\":\"m1\",\"sequence\":1}");
+        assertThat(pushed).containsExactly(push);
         RecordedRequest handshake = downstream.takeRequest(2, TimeUnit.SECONDS);
         assertThat(handshake).isNotNull();
         return handshake;
+    }
+
+    // #906: routes of the planned read APIs of #897-#905 (gateway design 3, x-auth / x-roles of each operation)
+
+    @ParameterizedTest
+    @CsvSource({
+            "BUYER, GET, /api/v1/notifications/mine?page=0&size=20",
+            "SELLER, POST, /api/v1/notifications/mine/read",
+            "OPERATOR, GET, /api/v1/notifications/preferences",
+            "BUYER, PUT, /api/v1/notifications/preferences",
+            "BUYER, GET, /api/v1/listings/saved",
+            "BUYER, PUT, /api/v1/listings/" + LISTING_ID + "/saved",
+            "BUYER, DELETE, /api/v1/listings/" + LISTING_ID + "/saved",
+            "SELLER, POST, /api/v1/listings/" + LISTING_ID + "/reopen",
+            "SELLER, POST, /api/v1/listings/" + LISTING_ID + "/close",
+            "SELLER, GET, /api/v1/categories/mine",
+            "SELLER, GET, /api/v1/products/mine",
+            "SELLER, POST, /api/v1/products/" + LISTING_ID + "/archive",
+            "BUYER, GET, /api/v1/escrows/summary",
+            "SELLER, GET, /api/v1/escrows/entries",
+            "OPERATOR, GET, /api/v1/escrows/contracts/" + LISTING_ID,
+            "BUYER, GET, /api/v1/contracts/my-tasks",
+            "SELLER, GET, /api/v1/contracts/my-milestones",
+            "BUYER, GET, /api/v1/contracts/my-disputes",
+            "SELLER, GET, /api/v1/contracts/my-files",
+            "BUYER, POST, /api/v1/contracts/quote"
+    })
+    void plannedAuthenticatedRoute_withToken_isForwardedWithJwtIdentity(String role, String method, String path)
+            throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(200));
+
+        client.method(HttpMethod.valueOf(method)).uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(role))
+                .header("X-User-Id", "attacker")
+                .exchange()
+                .expectStatus().isOk();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getMethod()).isEqualTo(method);
+        assertThat(received.getPath()).isEqualTo(path);
+        assertThat(received.getHeaders().values("X-User-Id")).containsExactly("user-123");
+        assertThat(received.getHeaders().values("X-User-Role")).containsExactly(role);
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+        assertThat(received.getHeader(HttpHeaders.AUTHORIZATION)).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "GET, /api/v1/notifications/mine",
+            "GET, /api/v1/listings/saved",
+            "POST, /api/v1/listings/" + LISTING_ID + "/reopen",
+            "GET, /api/v1/categories/mine",
+            "GET, /api/v1/products/mine",
+            "GET, /api/v1/escrows/summary",
+            "GET, /api/v1/contracts/my-tasks",
+            "POST, /api/v1/contracts/quote",
+            "GET, /api/v1/admin/listings",
+            "GET, /api/v1/admin/contracts",
+            "GET, /api/v1/admin/files/email-intake-failures",
+            "GET, /ws/v1/notifications",
+            // only the exact public reads are open, not their siblings or other methods
+            "GET, /api/v1/reference/other",
+            "POST, /api/v1/public/stats",
+            "GET, /api/v1/public/other"
+    })
+    void plannedProtectedRoute_withoutToken_is401AndNeverForwarded(String method, String path)
+            throws InterruptedException {
+        client.method(HttpMethod.valueOf(method)).uri(path)
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        assertNotForwarded();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/v1/listings/suggestions?q=ca",
+            "/api/v1/reference/provinces",
+            "/api/v1/reference/business-days?from=2026-12-01&to=2026-12-31",
+            "/api/v1/public/stats"
+    })
+    void plannedPublicRead_withoutToken_isForwardedWithoutIdentity(String path) throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(200));
+
+        client.get().uri(path)
+                .header("X-User-Id", "attacker")
+                .header("X-User-Role", "ADMIN")
+                .exchange()
+                .expectStatus().isOk();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getPath()).isEqualTo(path);
+        assertThat(received.getHeader("X-User-Id")).isNull();
+        assertThat(received.getHeader("X-User-Role")).isNull();
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/internal/v1/contracts/" + LISTING_ID + "/dispute-status",
+            "/internal/v1/notifications/otp-sms"
+    })
+    void plannedInternalPaths_areNotFoundAndNeverForwarded(String path) throws InterruptedException {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ARBITRATOR_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+
+        assertNotForwarded();
+    }
+
+    @Test
+    void notificationWebsocket_ticketOpensTheSocketWithTheJwtIdentity() throws InterruptedException {
+        RecordedRequest handshake = openSocket("/ws/v1/notifications", issueTicket(SELLER_TOKEN),
+                "{\"kind\":\"UNREAD_COUNT\",\"unreadCount\":3}");
+
+        assertThat(handshake.getPath()).isEqualTo("/ws/v1/notifications");
+        assertThat(handshake.getHeaders().values("X-User-Id")).containsExactly("user-123");
+        assertThat(handshake.getHeaders().values("X-User-Role")).containsExactly("SELLER");
+        assertThat(handshake.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+        assertThat(handshake.getHeader(HttpHeaders.AUTHORIZATION)).isNull();
+    }
+
+    @Test
+    void notificationWebsocket_bearerTokenWithoutATicket_is401() throws InterruptedException {
+        client.get().uri("/ws/v1/notifications")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + SELLER_TOKEN)
+                .exchange()
+                .expectStatus().isUnauthorized();
+        assertNotForwarded();
     }
 
     private static final int REPRESENTATIVE_REQUEST_LIMIT = 5;
