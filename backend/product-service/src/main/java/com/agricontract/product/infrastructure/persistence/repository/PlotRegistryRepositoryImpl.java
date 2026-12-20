@@ -5,6 +5,7 @@ import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.vo.GeoRiskCheck;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
+import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.model.vo.ProvinceCheck;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PageQuery;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +37,9 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
     private static final String SELLER_HOUSEHOLD_KEY = "uk_plot_registry_seller_active_household";
 
     private final PlotRegistryMapper plotRegistryMapper;
+    private static final List<PlotReviewStatus> OPEN_REVIEW_STATUSES =
+            Arrays.stream(PlotReviewStatus.values()).filter(PlotReviewStatus::isOpen).toList();
+
     private final PlotRegistryEntryJpaRepository plotRegistryEntryJpaRepository;
     private final PlotGeoRiskCheckJpaRepository plotGeoRiskCheckJpaRepository;
     private final PlotProvinceCheckJpaRepository plotProvinceCheckJpaRepository;
@@ -55,24 +60,20 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
     @Override
     public List<PlotRegistryEntry> findBySellerIdNewestFirst(String sellerId, PlotFilter filter, PageQuery page) {
         return plotRegistryEntryJpaRepository.findMine(sellerId, filter.geoVerificationStatus(),
-                        filter.geoRiskLevel(), labelPattern(filter), PageRequest.of(page.page(), page.size()))
+                        filter.geoRiskLevel(), labelPattern(filter), filter.reviewStatus(), OPEN_REVIEW_STATUSES,
+                        PageRequest.of(page.page(), page.size()))
                 .stream().map(plotRegistryMapper::toDomain).toList();
     }
 
     @Override
     public long countBySellerId(String sellerId, PlotFilter filter) {
         return plotRegistryEntryJpaRepository.countMine(sellerId, filter.geoVerificationStatus(),
-                filter.geoRiskLevel(), labelPattern(filter));
+                filter.geoRiskLevel(), labelPattern(filter), filter.reviewStatus(), OPEN_REVIEW_STATUSES);
     }
 
     // "contains", case-insensitive; the seller's % and _ match themselves
     static String labelPattern(PlotFilter filter) {
-        if (filter.labelContains() == null) {
-            return null;
-        }
-        String escaped = filter.labelContains().toLowerCase(java.util.Locale.ROOT)
-                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        return "%" + escaped + "%";
+        return LikePatterns.contains(filter.labelContains());
     }
 
     @Override
@@ -113,9 +114,10 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
 
     @Override
     @Transactional
-    public int markUnverifiedGeoCheckStartedBefore(Instant cutoff) {
+    public int markUnverifiedGeoCheckStartedBefore(Instant cutoff, Instant at) {
         return plotRegistryEntryJpaRepository.transitionGeoCheckStartedBefore(GeoVerificationStatus.PENDING,
-                GeoVerificationStatus.UNVERIFIED, LocalDateTime.ofInstant(cutoff, ZoneOffset.UTC));
+                GeoVerificationStatus.UNVERIFIED, LocalDateTime.ofInstant(cutoff, ZoneOffset.UTC),
+                LocalDateTime.ofInstant(at, ZoneOffset.UTC));
     }
 
     @Override
@@ -139,7 +141,8 @@ public class PlotRegistryRepositoryImpl implements PlotRegistryRepository {
     @Transactional
     public boolean recordGeoCheck(GeoRiskCheck check) {
         int applied = plotRegistryEntryJpaRepository.applyGeoRisk(check.registryEntryId().value(),
-                check.geometryHash(), check.shape().pointAreaHectares(), GeoVerificationStatus.PENDING, GeoVerificationStatus.CHECKED, check.riskLevel());
+                check.geometryHash(), check.shape().pointAreaHectares(), GeoVerificationStatus.PENDING, GeoVerificationStatus.CHECKED, check.riskLevel(),
+                LocalDateTime.ofInstant(check.checkedAt(), ZoneOffset.UTC));
         if (applied == 0) {
             return false;
         }

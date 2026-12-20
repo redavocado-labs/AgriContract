@@ -35,7 +35,7 @@ public class AdminPlotReviewController {
     @GetMapping
     public ResponseEntity<PlotReviewPage> list(@ModelAttribute @Valid PlotReviewPageRequest request) {
         return ResponseEntity.ok(listPlotReviewsUseCase.execute(request.statuses(), request.getReason(),
-                request.toPageQuery()));
+                request.getQ(), request.toPageQuery()));
     }
 
     @GetMapping("/{reviewId}")

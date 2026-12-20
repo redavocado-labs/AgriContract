@@ -154,12 +154,17 @@ class PlotRegistryPersistenceTest {
                 + "geo_risk_level = 'LOW_RISK' WHERE registry_entry_id = 'checked'");
 
         Instant cutoff = NOW.minus(6, ChronoUnit.HOURS);
-        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(cutoff)).isEqualTo(1);
-        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(cutoff)).isZero();
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(cutoff, NOW)).isEqualTo(1);
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(cutoff, NOW)).isZero();
 
         assertThat(status("old")).isEqualTo("UNVERIFIED");
         assertThat(status("fresh")).isEqualTo("PENDING");
         assertThat(status("checked")).isEqualTo("CHECKED");
+        // #901: the timeout is when the check finished; a PENDING plot has none
+        assertThat(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho A").orElseThrow()
+                .getGeoCheckedAt()).isEqualTo(NOW);
+        assertThat(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho B").orElseThrow()
+                .getGeoCheckedAt()).isNull();
     }
 
     @Test
@@ -171,7 +176,7 @@ class PlotRegistryPersistenceTest {
                 + "geo_check_started_at = ?, geo_check_attempted_at = NULL WHERE registry_entry_id = 'rechecked'",
                 Timestamp.valueOf(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC)));
 
-        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.minus(6, ChronoUnit.HOURS)))
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.minus(6, ChronoUnit.HOURS), NOW))
                 .isZero();
         assertThat(status("rechecked")).isEqualTo("PENDING");
 
@@ -185,7 +190,7 @@ class PlotRegistryPersistenceTest {
         assertThat(plotRegistryRepository.findBySellerIdAndHouseholdLabel("seller-1", "Ho A").orElseThrow()
                 .getGeoCheckStartedAt()).isEqualTo(NOW);
 
-        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.plusSeconds(1))).isEqualTo(1);
+        assertThat(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.plusSeconds(1), NOW)).isEqualTo(1);
         assertThat(status("rechecked")).isEqualTo("UNVERIFIED");
     }
 

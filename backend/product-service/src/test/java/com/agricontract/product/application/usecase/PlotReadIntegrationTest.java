@@ -173,6 +173,30 @@ class PlotReadIntegrationTest {
                 new MyPlotDetail.PlotListing("listing-1", "Ca phe Robusta", ListingStatus.AVAILABLE));
     }
 
+    // #901 Q6: PENDING waits without a geoCheck; once the check times out the plot is UNVERIFIED, dated, nothing to do
+    @Test
+    void getMyPlot_geoCheckAndNextAction() {
+        MyPlotDetail pending = getMyPlot.execute(SELLER, PLOT);
+        assertThat(pending.geoCheck()).isNull();
+        assertThat(pending.nextAction()).isEqualTo(MyPlotDetail.NextAction.WAIT);
+
+        Instant timedOutAt = Instant.now().plusSeconds(60).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        plots.markUnverifiedGeoCheckStartedBefore(timedOutAt, timedOutAt);
+
+        MyPlotDetail unverified = getMyPlot.execute(SELLER, PLOT);
+        assertThat(unverified.geoCheck()).isEqualTo(new MyPlotDetail.GeoCheck(null, timedOutAt,
+                "Chưa kiểm tra được do lỗi tạm thời. Hệ thống sẽ thử lại."));
+        assertThat(unverified.nextAction()).isEqualTo(MyPlotDetail.NextAction.NONE);
+
+        jdbcTemplate.update("UPDATE plot_registry_entry SET geo_verification_status = 'CHECKED', "
+                + "geo_risk_level = 'HIGH_RISK' WHERE registry_entry_id = ?", PLOT);
+        assertThat(getMyPlot.execute(SELLER, PLOT).nextAction()).isEqualTo(MyPlotDetail.NextAction.UPLOAD_EXTRACT);
+        scanned(uploadFile(PLOT, SELLER), true);
+        assertThat(getMyPlot.execute(SELLER, PLOT).nextAction()).isEqualTo(MyPlotDetail.NextAction.NONE);
+        jdbcTemplate.update("UPDATE plot_registry_entry SET province_mismatch_flag = TRUE WHERE registry_entry_id = ?", PLOT);
+        assertThat(getMyPlot.execute(SELLER, PLOT).nextAction()).isEqualTo(MyPlotDetail.NextAction.FIX_PROVINCE);
+    }
+
     @Test
     void anotherSellersPlot_is403_unknownOrDeleted_is404() {
         assertThatThrownBy(() -> getMyPlot.execute(SELLER, OTHERS_PLOT)).isInstanceOf(NotPlotOwnerException.class);
@@ -270,6 +294,60 @@ class PlotReadIntegrationTest {
         assertThat(labels(new PlotFilter("Ho C", null, null), page)).isEmpty();
     }
 
+    // #901 Q7: the latest review of the plot's current shape (D113): an open one first, then the newest
+    @Test
+    void listMyPlots_reviewStatusFilter() {
+        RegistryEntryId plot2 = new RegistryEntryId(PLOT_2);
+        raiser.raise(new RegistryEntryId(PLOT), PlotShape.of(PlotFixtures.point()), PlotReviewFindings.forestRisk());
+        raiser.raise(plot2, PlotShape.of(PlotFixtures.point()), PlotReviewFindings.forestRisk());
+        jdbcTemplate.update("UPDATE plot_review SET status = 'ACCEPTED', opened_at = ? WHERE registry_entry_id = ?",
+                java.sql.Timestamp.valueOf("2026-01-01 00:00:00"), PLOT_2);
+        PageQuery page = PageQuery.of(0, 20);
+
+        assertThat(labels(reviewStatus(PlotReviewStatus.OPEN), page)).containsExactly("Ho A");
+        assertThat(labels(reviewStatus(PlotReviewStatus.ACCEPTED), page)).containsExactly("Ho_B");
+        assertThat(listMyPlots.execute(SELLER, reviewStatus(PlotReviewStatus.ACCEPTED), page).totalElements())
+                .isEqualTo(1);
+        // plots without such a review are left out
+        assertThat(labels(reviewStatus(PlotReviewStatus.RISK_CONFIRMED), page)).isEmpty();
+
+        // a newer open review on Ho_B is now its latest
+        raiser.raise(plot2, PlotShape.of(PlotFixtures.point()), PlotReviewFindings.provinceMismatch());
+        assertThat(labels(reviewStatus(PlotReviewStatus.ACCEPTED), page)).isEmpty();
+        assertThat(labels(reviewStatus(PlotReviewStatus.OPEN), page)).containsExactlyInAnyOrder("Ho A", "Ho_B");
+
+        // a review of an earlier shape does not count (D113)
+        jdbcTemplate.update("UPDATE plot_review SET geometry_hash = REPEAT('0', 64) WHERE registry_entry_id = ?",
+                PLOT);
+        assertThat(labels(reviewStatus(PlotReviewStatus.OPEN), page)).containsExactly("Ho_B");
+        assertThat(listMyPlots.execute(SELLER, reviewStatus(PlotReviewStatus.OPEN), page).totalElements())
+                .isEqualTo(1);
+    }
+
+    private static PlotFilter reviewStatus(PlotReviewStatus status) {
+        return new PlotFilter(null, null, null, status);
+    }
+
+    // #901 Q8: household label or seller id contains q, case-insensitive, % and _ literal
+    @Test
+    void listPlotReviews_qFilter() {
+        raiser.raise(new RegistryEntryId(PLOT), PlotShape.of(PlotFixtures.point()), PlotReviewFindings.forestRisk());
+        raiser.raise(new RegistryEntryId(PLOT_2), PlotShape.of(PlotFixtures.point()), PlotReviewFindings.forestRisk());
+        raiser.raise(new RegistryEntryId(OTHERS_PLOT), PlotShape.of(PlotFixtures.point()),
+                PlotReviewFindings.forestRisk());
+        Set<PlotReviewStatus> open = EnumSet.of(PlotReviewStatus.OPEN, PlotReviewStatus.NEEDS_EVIDENCE);
+        PageQuery page = PageQuery.of(0, 20);
+
+        assertThat(listReviews.execute(open, null, "ho_", page).content()).extracting(r -> r.registryEntryId())
+                .containsExactly(PLOT_2);
+        assertThat(listReviews.execute(open, null, "SELLER-2", page).content()).extracting(r -> r.registryEntryId())
+                .containsExactly(OTHERS_PLOT);
+        assertThat(listReviews.execute(open, null, "ho", page).totalElements()).isEqualTo(3);
+        assertThat(listReviews.execute(open, null, "%", page).totalElements()).isZero();
+        assertThat(listReviews.execute(open, PlotReviewReason.FOREST_RISK, "seller-1", page).totalElements())
+                .isEqualTo(2);
+    }
+
     @Test
     void listPlotReviews_reasonFilter() {
         raiser.raise(new RegistryEntryId(PLOT), PlotShape.of(PlotFixtures.point()), PlotReviewFindings.forestRisk());
@@ -277,10 +355,10 @@ class PlotReadIntegrationTest {
                 PlotReviewFindings.provinceMismatch());
         Set<PlotReviewStatus> open = EnumSet.of(PlotReviewStatus.OPEN, PlotReviewStatus.NEEDS_EVIDENCE);
 
-        var forest = listReviews.execute(open, PlotReviewReason.FOREST_RISK, PageQuery.of(0, 20));
+        var forest = listReviews.execute(open, PlotReviewReason.FOREST_RISK, null, PageQuery.of(0, 20));
         assertThat(forest.content()).extracting(r -> r.registryEntryId()).containsExactly(PLOT);
         assertThat(forest.totalElements()).isEqualTo(1);
-        assertThat(listReviews.execute(open, null, PageQuery.of(0, 20)).totalElements()).isEqualTo(2);
+        assertThat(listReviews.execute(open, null, null, PageQuery.of(0, 20)).totalElements()).isEqualTo(2);
     }
 
     @Test

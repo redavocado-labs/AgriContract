@@ -65,9 +65,9 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
     @Override
     @Transactional(readOnly = true)
     public List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PlotReviewReason reason,
-                                                    PageQuery page) {
+                                                    String contains, PageQuery page) {
         List<String> ids = reviewJpaRepository.findIdsByStatusOldestFirst(statuses, reason,
-                PageRequest.of(page.page(), page.size()));
+                LikePatterns.contains(contains), PageRequest.of(page.page(), page.size()));
         if (ids.isEmpty()) {
             return List.of();
         }
@@ -80,8 +80,8 @@ public class PlotReviewRepositoryImpl implements PlotReviewRepository {
     }
 
     @Override
-    public long countByStatus(Collection<PlotReviewStatus> statuses, PlotReviewReason reason) {
-        return reviewJpaRepository.countByStatus(statuses, reason);
+    public long countByStatus(Collection<PlotReviewStatus> statuses, PlotReviewReason reason, String contains) {
+        return reviewJpaRepository.countByStatus(statuses, reason, LikePatterns.contains(contains));
     }
 
     @Override

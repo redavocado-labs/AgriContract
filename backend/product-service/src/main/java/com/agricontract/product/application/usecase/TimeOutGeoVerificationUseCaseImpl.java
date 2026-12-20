@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 
 /**
  * Geo check timeout (design §2.2.4): a plot still PENDING after the timeout becomes UNVERIFIED ("not known", not
@@ -24,7 +25,8 @@ public class TimeOutGeoVerificationUseCaseImpl implements TimeOutGeoVerification
 
     @Override
     public int markTimedOutUnverified(Duration timeout) {
-        int moved = plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(clock.instant().minus(timeout));
+        Instant now = clock.instant();
+        int moved = plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(now.minus(timeout), now);
         if (moved > 0) {
             log.info("Geo verification timed out for {} plot(s): PENDING -> UNVERIFIED", moved);
         }

@@ -10,9 +10,9 @@ import java.util.Set;
 /** listPlotReviews (UC12): the Operator's queue, oldest opened first. */
 public interface ListPlotReviewsUseCase {
     default PlotReviewPage execute(Set<PlotReviewStatus> statuses, PageQuery page) {
-        return execute(statuses, null, page);
+        return execute(statuses, null, null, page);
     }
 
-    /** reason null = any reason (#901). */
-    PlotReviewPage execute(Set<PlotReviewStatus> statuses, PlotReviewReason reason, PageQuery page);
+    /** reason null = any reason; q (household label or seller id contains) null = any (#901). */
+    PlotReviewPage execute(Set<PlotReviewStatus> statuses, PlotReviewReason reason, String q, PageQuery page);
 }

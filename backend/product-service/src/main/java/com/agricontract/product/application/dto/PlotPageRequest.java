@@ -1,5 +1,6 @@
 package com.agricontract.product.application.dto;
 
+import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.model.vo.GeoRiskLevel;
 import com.agricontract.product.domain.model.vo.GeoVerificationStatus;
@@ -27,8 +28,11 @@ public class PlotPageRequest {
 
     private GeoRiskLevel geoRiskLevel;
 
+    // the latest review of the plot's current shape (answer Q7 on #901)
+    private PlotReviewStatus reviewStatus;
+
     public PlotFilter toFilter() {
-        return new PlotFilter(q, geoVerificationStatus, geoRiskLevel);
+        return new PlotFilter(q, geoVerificationStatus, geoRiskLevel, reviewStatus);
     }
 
     public PageQuery toPageQuery() {

@@ -26,12 +26,12 @@ class TimeOutGeoVerificationUseCaseImplTest {
     void markTimedOutUnverified_movesPlotsWhoseCheckStartedBeforeNowMinusTimeout() {
         TimeOutGeoVerificationUseCase useCase =
                 new TimeOutGeoVerificationUseCaseImpl(plotRegistryRepository, Clock.fixed(NOW, ZoneOffset.UTC));
-        when(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(Instant.parse("2026-12-16T04:00:00Z")))
+        when(plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(Instant.parse("2026-12-16T04:00:00Z"), NOW))
                 .thenReturn(3);
 
         int moved = useCase.markTimedOutUnverified(Duration.ofHours(6));
 
         assertThat(moved).isEqualTo(3);
-        verify(plotRegistryRepository).markUnverifiedGeoCheckStartedBefore(Instant.parse("2026-12-16T04:00:00Z"));
+        verify(plotRegistryRepository).markUnverifiedGeoCheckStartedBefore(Instant.parse("2026-12-16T04:00:00Z"), NOW);
     }
 }

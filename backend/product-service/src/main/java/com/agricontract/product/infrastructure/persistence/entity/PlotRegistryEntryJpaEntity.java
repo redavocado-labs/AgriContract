@@ -94,6 +94,10 @@ public class PlotRegistryEntryJpaEntity {
     @Column(name = "field_photo_verified_at")
     private LocalDateTime fieldPhotoVerifiedAt;
 
+    // UTC; when the current geo check finished (CHECKED or UNVERIFIED), null while PENDING or unknown (#901)
+    @Column(name = "geo_checked_at")
+    private LocalDateTime geoCheckedAt;
+
     // UTC; last time the forest baseline check picked this plot up. Scheduling state only, not part of the domain:
     // set by PlotRegistryRepository.markGeoCheckAttempted, never written by the mapper.
     @Column(name = "geo_check_attempted_at")

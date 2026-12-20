@@ -49,9 +49,10 @@ public interface PlotRegistryRepository {
      * (registration, shape edit or the forest baseline loader's re-check, D127). Conditional on the
      * row still being PENDING, so overlapping runs or a late check result change each row at most once.
      *
+     * @param at when the check gave up, stored as the time the geo check finished
      * @return number of entries moved
      */
-    int markUnverifiedGeoCheckStartedBefore(Instant cutoff);
+    int markUnverifiedGeoCheckStartedBefore(Instant cutoff, Instant at);
 
     /**
      * PENDING entries to check, at most {@code limit}: never-attempted first, then least recently attempted, then

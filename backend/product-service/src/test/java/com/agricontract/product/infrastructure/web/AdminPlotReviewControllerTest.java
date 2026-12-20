@@ -67,24 +67,24 @@ class AdminPlotReviewControllerTest {
 
     @Test
     void list_defaultsToTheOpenStatuses() throws Exception {
-        when(listPlotReviewsUseCase.execute(any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
+        when(listPlotReviewsUseCase.execute(any(), any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
 
         verify(listPlotReviewsUseCase).execute(EnumSet.of(PlotReviewStatus.OPEN, PlotReviewStatus.NEEDS_EVIDENCE),
-                null, PageQuery.of(0, 20));
+                null, null, PageQuery.of(0, 20));
     }
 
     @Test
     void list_takesACommaSeparatedStatusFilter() throws Exception {
-        when(listPlotReviewsUseCase.execute(any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 1, 5, 0, 0));
+        when(listPlotReviewsUseCase.execute(any(), any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 1, 5, 0, 0));
 
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews?status=ACCEPTED,RISK_CONFIRMED&page=1&size=5")))
                 .andExpect(status().isOk());
 
         verify(listPlotReviewsUseCase).execute(EnumSet.of(PlotReviewStatus.ACCEPTED, PlotReviewStatus.RISK_CONFIRMED),
-                null, PageQuery.of(1, 5));
+                null, null, PageQuery.of(1, 5));
     }
 
     @Test
@@ -148,7 +148,7 @@ class AdminPlotReviewControllerTest {
     // #901: only reviews with this reason
     @Test
     void list_takesAReasonFilter() throws Exception {
-        when(listPlotReviewsUseCase.execute(any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
+        when(listPlotReviewsUseCase.execute(any(), any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
 
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews?reason=FOREST_RISK")))
                 .andExpect(status().isOk());
@@ -156,7 +156,23 @@ class AdminPlotReviewControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(listPlotReviewsUseCase).execute(EnumSet.of(PlotReviewStatus.OPEN, PlotReviewStatus.NEEDS_EVIDENCE),
-                PlotReviewReason.FOREST_RISK, PageQuery.of(0, 20));
+                PlotReviewReason.FOREST_RISK, null, PageQuery.of(0, 20));
+    }
+
+    // #901 Q8: household label or seller id contains q; ADMIN gets no fallback
+    @Test
+    void list_takesAQFilter_operatorOnly() throws Exception {
+        when(listPlotReviewsUseCase.execute(any(), any(), any(), any())).thenReturn(new PlotReviewPage(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews?q=Ho_A")))
+                .andExpect(status().isOk());
+        mockMvc.perform(as("OPERATOR", get("/api/v1/admin/plot-reviews?q=" + "x".repeat(101))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(as("ADMIN", get("/api/v1/admin/plot-reviews?q=Ho")))
+                .andExpect(status().isForbidden());
+
+        verify(listPlotReviewsUseCase).execute(EnumSet.of(PlotReviewStatus.OPEN, PlotReviewStatus.NEEDS_EVIDENCE),
+                null, "Ho_A", PageQuery.of(0, 20));
     }
 
     // #901: downloadPlotReviewFile streams the file with private headers; OPERATOR only

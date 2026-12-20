@@ -42,6 +42,7 @@ import com.agricontract.product.domain.model.vo.PlotReviewDecisionType;
 import com.agricontract.product.domain.model.vo.PlotReviewFindings;
 import com.agricontract.product.domain.model.vo.PlotReviewId;
 import com.agricontract.product.domain.model.vo.ForestBaselineAssessment;
+import com.agricontract.product.domain.model.vo.PlotReviewStatus;
 import com.agricontract.product.domain.model.vo.PlotSource;
 import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
@@ -467,7 +468,10 @@ class PlotControllerTest {
                         "11111111-1111-4111-8111-111111111111"), "seller-1", "Ho A", PlotFixtures.point(),
                 PlotSource.MANUAL_PIN, new BigDecimal("1.5"), Province.DAK_LAK, Instant.parse("2026-10-24T03:00:00Z")),
                 null);
-        when(getMyPlotUseCase.execute("seller-1", "plot-1")).thenReturn(new MyPlotDetail(item,
+        when(getMyPlotUseCase.execute("seller-1", "plot-1")).thenReturn(new MyPlotDetail(
+                new MyPlotDetail.GeoCheck(null, Instant.parse("2026-10-24T09:00:00Z"),
+                        "Chưa kiểm tra được do lỗi tạm thời. Hệ thống sẽ thử lại."),
+                MyPlotDetail.NextAction.NONE, item,
                 Map.of("type", "Point", "coordinates", List.of(108.05, 12.66)),
                 List.of(new MyPlotDetail.PlotListing("22222222-2222-4222-8222-222222222222", "Ca phe",
                         ListingStatus.AVAILABLE))));
@@ -477,8 +481,13 @@ class PlotControllerTest {
                 .andExpect(jsonPath("$.item.householdLabel").value("Ho A"))
                 .andExpect(jsonPath("$.geoJson.type").value("Point"))
                 .andExpect(jsonPath("$.listings[0].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.geoCheck.level").doesNotExist())
+                .andExpect(jsonPath("$.geoCheck.checkedAt").value("2026-10-24T09:00:00Z"))
+                .andExpect(jsonPath("$.nextAction").value("NONE"))
                 .andReturn().getResponse().getContentAsString();
         FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "MyPlotDetail", objectMapper.readTree(body));
+        // level null is sent, not left out (the schema requires it)
+        assertThat(objectMapper.readTree(body).path("geoCheck").has("level")).isTrue();
 
         when(getMyPlotUseCase.execute("seller-1", "plot-2")).thenThrow(new NotPlotOwnerException("plot-2"));
         mockMvc.perform(asSeller(get("/api/v1/plots/plot-2"))).andExpect(status().isForbidden());
@@ -555,5 +564,19 @@ class PlotControllerTest {
 
         mockMvc.perform(asSeller(get("/api/v1/plots")).param("geoRiskLevel", "LOW")).andExpect(status().isBadRequest());
         mockMvc.perform(asSeller(get("/api/v1/plots")).param("q", "x".repeat(101))).andExpect(status().isBadRequest());
+    }
+
+    // #901 Q7: reviewStatus takes the PlotReviewStatus values; anything else is 400
+    @Test
+    void listMyPlots_passesReviewStatus() throws Exception {
+        when(listMyPlotsUseCase.execute(any(), any(), any())).thenReturn(new PlotRegistryPage(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(asSeller(get("/api/v1/plots")).param("reviewStatus", "NEEDS_EVIDENCE"))
+                .andExpect(status().isOk());
+        verify(listMyPlotsUseCase).execute("seller-1",
+                new PlotFilter(null, null, null, PlotReviewStatus.NEEDS_EVIDENCE), PageQuery.of(0, 20));
+
+        mockMvc.perform(asSeller(get("/api/v1/plots")).param("reviewStatus", "CLOSED"))
+                .andExpect(status().isBadRequest());
     }
 }
