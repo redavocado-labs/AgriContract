@@ -106,6 +106,8 @@ class PlotRegistryEntryTest {
         assertThat(entry.getImportedAt()).isEqualTo(T1);
         // the timeout counts from the new check, not the first registration (D127)
         assertThat(entry.getGeoCheckStartedAt()).isEqualTo(T1);
+        // the finished check was for the old shape (#901 geoCheck)
+        assertThat(entry.getGeoCheckedAt()).isNull();
         assertThat(entry.canBackListing()).isFalse();
     }
 
@@ -162,6 +164,7 @@ class PlotRegistryEntryTest {
 
         assertThat(entry.getGeoVerificationStatus()).isEqualTo(GeoVerificationStatus.CHECKED);
         assertThat(entry.getGeoRiskLevel()).isEqualTo(GeoRiskLevel.HIGH_RISK);
+        assertThat(entry.getGeoCheckedAt()).isEqualTo(T1);
         // a risk signal, not a rejection
         assertThat(entry.canBackListing()).isTrue();
         assertThat(check).isEqualTo(new GeoRiskCheck(new RegistryEntryId("plot-1"), PlotShape.of(polygon()),

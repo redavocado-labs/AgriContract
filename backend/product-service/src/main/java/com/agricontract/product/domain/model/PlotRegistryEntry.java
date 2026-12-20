@@ -50,6 +50,9 @@ public class PlotRegistryEntry {
     // when the current geo check started: registration, a shape edit, or the forest baseline loader's re-check of an
     // UNVERIFIED plot (D127). geoVerificationTimeoutHours counts from it.
     private Instant geoCheckStartedAt;
+    // when the current geo check finished (CHECKED or UNVERIFIED, #901 MyPlotDetail.geoCheck.checkedAt); null while
+    // PENDING, and for older rows whose finish time is not known
+    private Instant geoCheckedAt;
     // soft delete (D113); null while the plot is live
     private Instant deletedAt;
     // UC10: the extract in force (newest READY upload) and the scan status of the latest upload; both null until the
@@ -123,6 +126,23 @@ public class PlotRegistryEntry {
         return entry;
     }
 
+    public static PlotRegistryEntry reconstruct(RegistryEntryId registryEntryId, String sellerId, String householdLabel,
+                                                PlotGeometry geometry, PlotSource source, BigDecimal accuracyMeters,
+                                                VerificationLevel verificationLevel, Province declaredProvince,
+                                                boolean provinceMismatch, GeoVerificationStatus geoVerificationStatus,
+                                                GeoRiskLevel geoRiskLevel, Instant importedAt, Instant deletedAt,
+                                                String cadastralExtractFileId,
+                                                CadastralExtractStatus cadastralExtractStatus,
+                                                Instant fieldPhotoVerifiedAt, Instant geoCheckStartedAt,
+                                                Instant geoCheckedAt) {
+        PlotRegistryEntry entry = reconstruct(registryEntryId, sellerId, householdLabel, geometry, source,
+                accuracyMeters, verificationLevel, declaredProvince, provinceMismatch, geoVerificationStatus,
+                geoRiskLevel, importedAt, deletedAt, cadastralExtractFileId, cadastralExtractStatus,
+                fieldPhotoVerifiedAt, geoCheckStartedAt);
+        entry.geoCheckedAt = geoCheckedAt;
+        return entry;
+    }
+
     /** UC11: only a plot the forest baseline labelled HIGH_RISK or INCONCLUSIVE may ask for a re-evaluation. */
     public boolean acceptsFieldPhoto() {
         return geoRiskLevel == GeoRiskLevel.HIGH_RISK || geoRiskLevel == GeoRiskLevel.INCONCLUSIVE;
@@ -190,6 +210,7 @@ public class PlotRegistryEntry {
             this.geoVerificationStatus = GeoVerificationStatus.PENDING;
             this.geoRiskLevel = null;
             this.geoCheckStartedAt = now;
+            this.geoCheckedAt = null;
             this.fieldPhotoVerifiedAt = null;
             return PlotEdit.SHAPE;
         }
@@ -239,6 +260,7 @@ public class PlotRegistryEntry {
         }
         this.geoVerificationStatus = GeoVerificationStatus.CHECKED;
         this.geoRiskLevel = assessment.riskLevel();
+        this.geoCheckedAt = checkedAt;
         return new GeoRiskCheck(registryEntryId, shape(), assessment.datasetVersion(), geoRiskLevel,
                 assessment.matchedBaselineAreaIds(), checkedAt);
     }

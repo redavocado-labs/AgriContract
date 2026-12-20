@@ -20,9 +20,10 @@ public class ListPlotReviewsUseCaseImpl implements ListPlotReviewsUseCase {
     private final PlotReviewViews views;
 
     @Override
-    public PlotReviewPage execute(Set<PlotReviewStatus> statuses, PlotReviewReason reason, PageQuery page) {
-        List<PlotReview> reviews = plotReviewRepository.findByStatusOldestFirst(statuses, reason, page);
-        long total = plotReviewRepository.countByStatus(statuses, reason);
+    public PlotReviewPage execute(Set<PlotReviewStatus> statuses, PlotReviewReason reason, String q,
+                                  PageQuery page) {
+        List<PlotReview> reviews = plotReviewRepository.findByStatusOldestFirst(statuses, reason, q, page);
+        long total = plotReviewRepository.countByStatus(statuses, reason, q);
         int totalPages = (int) ((total + page.size() - 1) / page.size());
         return new PlotReviewPage(views.items(reviews), page.page(), page.size(), total, totalPages);
     }

@@ -33,18 +33,21 @@ public interface PlotReviewRepository {
 
     /** Reviews in one of {@code statuses}, oldest opened first, then by id. */
     default List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PageQuery page) {
-        return findByStatusOldestFirst(statuses, null, page);
+        return findByStatusOldestFirst(statuses, null, null, page);
     }
 
-    /** Same, only reviews with {@code reason} among their reasons; null = any reason (listPlotReviews, #901). */
+    /**
+     * Same, only reviews with {@code reason} among their reasons (null = any reason) whose plot's household label or
+     * seller id contains {@code contains} (case-insensitive, % and _ literal; null = any) (listPlotReviews, #901).
+     */
     List<PlotReview> findByStatusOldestFirst(Collection<PlotReviewStatus> statuses, PlotReviewReason reason,
-                                             PageQuery page);
+                                             String contains, PageQuery page);
 
     default long countByStatus(Collection<PlotReviewStatus> statuses) {
-        return countByStatus(statuses, null);
+        return countByStatus(statuses, null, null);
     }
 
-    long countByStatus(Collection<PlotReviewStatus> statuses, PlotReviewReason reason);
+    long countByStatus(Collection<PlotReviewStatus> statuses, PlotReviewReason reason, String contains);
 
     /**
      * Inserts a new review or updates the status, reasons and overlaps of a stored one (decisions are recorded

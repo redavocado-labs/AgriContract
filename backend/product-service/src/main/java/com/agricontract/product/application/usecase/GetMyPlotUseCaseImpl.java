@@ -13,7 +13,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-// getMyPlot (#901): the item as listMyPlots shows it, the geometry and the listings that use the plot.
+// getMyPlot (#901): the item as listMyPlots shows it, the geometry, the listings that use the plot, geoCheck and
+// nextAction.
 @Service
 @RequiredArgsConstructor
 public class GetMyPlotUseCaseImpl implements GetMyPlotUseCase {
@@ -31,7 +32,7 @@ public class GetMyPlotUseCaseImpl implements GetMyPlotUseCase {
         List<MyPlotDetail.PlotListing> listings = listingRepository.findUsingPlot(plot.getRegistryEntryId()).stream()
                 .map(l -> new MyPlotDetail.PlotListing(l.getListingId().value(), l.getProductName(), l.getStatus()))
                 .toList();
-        return new MyPlotDetail(PlotRegistryItem.from(plot, review), PlotGeometries.toGeoJson(plot.getGeometry()),
-                listings);
+        return MyPlotDetail.of(plot, PlotRegistryItem.from(plot, review),
+                PlotGeometries.toGeoJson(plot.getGeometry()), listings);
     }
 }

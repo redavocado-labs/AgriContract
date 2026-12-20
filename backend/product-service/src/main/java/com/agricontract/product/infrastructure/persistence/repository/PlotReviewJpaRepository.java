@@ -27,18 +27,29 @@ public interface PlotReviewJpaRepository extends JpaRepository<PlotReviewJpaEnti
             SELECT r.reviewId FROM PlotReviewJpaEntity r
             WHERE r.status IN :statuses
               AND (:reason IS NULL OR :reason MEMBER OF r.reasons)
+              AND (:pattern IS NULL OR EXISTS (
+                    SELECT e.registryEntryId FROM PlotRegistryEntryJpaEntity e
+                    WHERE e.registryEntryId = r.registryEntryId
+                      AND (LOWER(e.householdLabel) LIKE :pattern ESCAPE '!'
+                        OR LOWER(e.sellerId) LIKE :pattern ESCAPE '!')))
             ORDER BY r.openedAt ASC, r.reviewId ASC
             """)
     List<String> findIdsByStatusOldestFirst(@Param("statuses") Collection<PlotReviewStatus> statuses,
-                                            @Param("reason") PlotReviewReason reason, Pageable pageable);
+                                            @Param("reason") PlotReviewReason reason,
+                                            @Param("pattern") String pattern, Pageable pageable);
 
     @Query("""
             SELECT COUNT(r) FROM PlotReviewJpaEntity r
             WHERE r.status IN :statuses
               AND (:reason IS NULL OR :reason MEMBER OF r.reasons)
+              AND (:pattern IS NULL OR EXISTS (
+                    SELECT e.registryEntryId FROM PlotRegistryEntryJpaEntity e
+                    WHERE e.registryEntryId = r.registryEntryId
+                      AND (LOWER(e.householdLabel) LIKE :pattern ESCAPE '!'
+                        OR LOWER(e.sellerId) LIKE :pattern ESCAPE '!')))
             """)
     long countByStatus(@Param("statuses") Collection<PlotReviewStatus> statuses,
-                       @Param("reason") PlotReviewReason reason);
+                       @Param("reason") PlotReviewReason reason, @Param("pattern") String pattern);
 
     List<PlotReviewJpaEntity> findByRegistryEntryIdIn(Collection<String> registryEntryIds);
 }

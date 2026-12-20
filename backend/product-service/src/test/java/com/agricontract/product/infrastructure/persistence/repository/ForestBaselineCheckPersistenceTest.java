@@ -141,6 +141,8 @@ class ForestBaselineCheckPersistenceTest {
         assertThat(plotRow("intercropped")).containsEntry("geo_risk_level", "INCONCLUSIVE");
         assertThat(plotRow("clear")).containsEntry("geo_risk_level", "LOW_RISK");
         assertThat(plotRow("other-dataset")).containsEntry("geo_risk_level", "LOW_RISK");
+        // #901: when the check finished, for MyPlotDetail.geoCheck.checkedAt
+        assertThat(load("in-forest").getGeoCheckedAt()).isEqualTo(NOW);
 
         assertThat(audit("in-forest")).singleElement().satisfies(row -> {
             assertThat(row).containsEntry("geometry_hash", plot(108.009, 12.609).geometryHash())
@@ -218,7 +220,7 @@ class ForestBaselineCheckPersistenceTest {
         current.edit(plot(108.05, 12.66), PlotSource.KML_IMPORT, null, Province.DAK_LAK, NOW);
         plotRegistryRepository.update(current);
         // the timeout job wins the race
-        plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.minusSeconds(1));
+        plotRegistryRepository.markUnverifiedGeoCheckStartedBefore(NOW.minusSeconds(1), NOW);
 
         assertThat(plotRegistryRepository.recordGeoCheck(staleCheck)).isFalse();
         assertThat(plotRegistryRepository.recordGeoCheck(lateCheck)).isFalse();
