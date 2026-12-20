@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 class RabbitTopologyTest {
     @Test void ownsDlxAndPreservesCanonicalDeadLetterKeys() {
         var topology = new RabbitConfiguration().reputationBindings();
-        assertThat(topology.getDeclarablesByType(DirectExchange.class)).singleElement()
+        assertThat(topology.getDeclarablesByType(DirectExchange.class)).filteredOn(e -> e.getName().equals(RabbitConfiguration.DLX)).singleElement()
                 .satisfies(exchange -> {
                     assertThat(exchange.getName()).isEqualTo("agricontract.reputation.dlx");
                     assertThat(exchange.isDurable()).isTrue();
@@ -31,6 +31,12 @@ class RabbitTopologyTest {
                         assertThat(binding.getRoutingKey()).isEqualTo(key);
                     });
         }
+        assertThat(topology.getDeclarablesByType(Queue.class)).filteredOn(q -> q.getName().equals(RabbitConfiguration.STAFF_QUEUE))
+                .singleElement().satisfies(q -> assertThat(q.getArguments()).containsEntry("x-dead-letter-exchange", RabbitConfiguration.STAFF_DLX));
+        assertThat(topology.getDeclarablesByType(Binding.class)).filteredOn(b -> b.getDestination().equals(RabbitConfiguration.STAFF_QUEUE))
+                .singleElement().satisfies(b -> assertThat(b.getExchange()).isEqualTo("agricontract.user"));
+        assertThat(topology.getDeclarablesByType(Binding.class)).filteredOn(b -> b.getDestination().equals(RabbitConfiguration.STAFF_QUEUE + ".dlq"))
+                .singleElement().satisfies(b -> assertThat(b.getExchange()).isEqualTo(RabbitConfiguration.STAFF_DLX));
     }
     @Test void declaredAheadGovernanceQueueMatchesAuditCatalogConventions() {
         var topology = new ConsumerQueuesDeclaredAhead().auditGovernanceQueueDeclaredAhead();

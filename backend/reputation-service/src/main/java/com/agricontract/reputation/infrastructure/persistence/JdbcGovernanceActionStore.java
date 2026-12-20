@@ -5,6 +5,7 @@ import com.agricontract.reputation.application.usecase.ManageGovernanceActions.C
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.dao.DuplicateKeyException;
@@ -68,6 +69,38 @@ public class JdbcGovernanceActionStore implements GovernanceActionStore {
                 FROM governance_action_request WHERE request_id=? FOR UPDATE
                 """, actionMapper(), actionId.toString());
         return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    @Override public boolean claimStaffEvent(UUID eventId) {
+        try {
+            jdbc.update("INSERT INTO governance_staff_event_receipt (event_id) VALUES (?)", eventId.toString());
+            return true;
+        } catch (DuplicateKeyException duplicate) { return false; }
+    }
+
+    @Override public void lockProposer(UUID proposer) {
+        jdbc.update("INSERT INTO governance_proposer_mutex (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=user_id", proposer.toString());
+    }
+
+    @Override public List<Action> pendingByProposer(UUID proposer) {
+        // Read candidates without taking secondary-index locks, then acquire the primary rows in
+        // the same order as checker decisions. The proposer mutex excludes concurrent inserts.
+        var ids = jdbc.queryForList("SELECT request_id FROM governance_action_request WHERE proposed_by=? AND status='PROPOSED' ORDER BY request_id",
+                String.class, proposer.toString());
+        var pending = new java.util.ArrayList<Action>();
+        for (String id : ids) {
+            var action = acquire(UUID.fromString(id));
+            if (action != null && "PROPOSED".equals(action.status())) pending.add(action);
+        }
+        return pending;
+    }
+
+    @Override public void cancel(UUID actionId, Instant decidedAt) {
+        int updated = jdbc.update("""
+                UPDATE governance_action_request SET status='CANCELLED', decided_by=NULL, decided_role=NULL,
+                    decision_note='PROPOSER_LOCKED', decided_at=? WHERE request_id=? AND status='PROPOSED'
+                """, time(decidedAt), actionId.toString());
+        if (updated != 1) throw new Conflict("Concurrent decision");
     }
 
     @Override public void appendOverride(Action action, UUID arbitrator) {

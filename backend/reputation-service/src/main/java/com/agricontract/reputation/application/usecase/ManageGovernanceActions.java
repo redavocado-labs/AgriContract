@@ -46,6 +46,7 @@ public class ManageGovernanceActions {
         Objects.requireNonNull(actionId); Objects.requireNonNull(lockEntryId);
         String clean = required(reason, "Reason");
         return transactions.inTransaction(() -> {
+            actions.lockProposer(operator.id());
             var replay = actions.acquire(actionId);
             if (replay != null) {
                 if (replay.type().equals("UNLOCK_EARLY") && replay.proposer().equals(operator.id())
@@ -70,6 +71,7 @@ public class ManageGovernanceActions {
         if (buyerId.equals(sellerId)) throw new IllegalArgumentException("Buyer and seller must differ");
         String clean = required(reason, "Reason");
         return transactions.inTransaction(() -> {
+            actions.lockProposer(operator.id());
             var replay = actions.acquire(actionId);
             if (replay != null) {
                 if (replay.type().equals("CLEAR_ELEVATED_RISK") && replay.proposer().equals(operator.id())
@@ -89,6 +91,20 @@ public class ManageGovernanceActions {
 
     public void approve(Actor arbitrator, UUID actionId, UUID commandId, String note) { decide(arbitrator, actionId, commandId, note, true); }
     public void reject(Actor arbitrator, UUID actionId, UUID commandId, String note) { decide(arbitrator, actionId, commandId, note, false); }
+
+    public void staffAccountChanged(UUID eventId, UUID userId, boolean locked) {
+        Objects.requireNonNull(eventId);
+        Objects.requireNonNull(userId);
+        transactions.inTransaction(() -> {
+            if (!actions.claimStaffEvent(eventId) || !locked) return;
+            actions.lockProposer(userId);
+            for (var action : actions.pendingByProposer(userId)) {
+                var now = actions.now();
+                actions.cancel(action.id(), now);
+                events.recorded(action, "CANCELLED", null, "PROPOSER_LOCKED", now);
+            }
+        });
+    }
 
     private void decide(Actor arbitrator, UUID actionId, UUID commandId, String note, boolean approve) {
         arbitrator.require("ARBITRATOR");
@@ -129,7 +145,7 @@ public class ManageGovernanceActions {
                                                                                  boolean mine, int page, int size) {
         actor.requireStaff();
         if (mine) actor.require("OPERATOR");
-        if (status != null && !List.of("PROPOSED", "APPROVED", "REJECTED").contains(status))
+        if (status != null && !List.of("PROPOSED", "APPROVED", "REJECTED", "CANCELLED").contains(status))
             throw new IllegalArgumentException("Invalid status");
         pageSize(page, size);
         var result = actions.listActions(status, mine ? actor.id() : null, page, size);

@@ -56,6 +56,7 @@ class ReputationRabbitMySqlTest {
     static final String DISPUTE = "reputation-svc.milestone.dispute_resolved";
     static final String REMEDY = "reputation-svc.remedy.finalized";
     static final String STRUCTURING = "reputation-svc.analytics.structuring_pattern_detected";
+    static final String STAFF = "reputation-svc.user.staff_account_changed";
     static final String BROKER_USER = "reputation_test";
     static final String BROKER_PASSWORD = "test-only-broker-password";
     static final GenericContainer<?> RABBIT = new GenericContainer<>("rabbitmq:3.13.7-management")
@@ -85,19 +86,20 @@ class ReputationRabbitMySqlTest {
     @SpyBean(proxyTargetAware = true) JdbcRemedyDecisionLedger decisionLedger;
     @SpyBean(proxyTargetAware = true) OutboxLockEventPublisher lockPublisher;
     @SpyBean(proxyTargetAware = true) JdbcPairRiskStore pairStore;
+    @SpyBean(proxyTargetAware = true) com.agricontract.reputation.infrastructure.persistence.JdbcGovernanceActionStore governanceStore;
     final HttpClient management = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @BeforeEach void resetFixtures() {
-        reset(facts, remedyReceipts, lockPublisher, pairStore);
+        reset(facts, remedyReceipts, lockPublisher, pairStore, governanceStore);
         brokerAdmin.purgeQueue(AUDIT_QUEUE, false);
         brokerAdmin.purgeQueue(AUDIT_DLQ, false);
-        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY, STRUCTURING)) {
+        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY, STRUCTURING, STAFF)) {
             brokerAdmin.purgeQueue(queue, false);
             brokerAdmin.purgeQueue(queue + ".dlq", false);
         }
         ReputationDatabaseFixture.ADMIN.update("DELETE FROM completed_contract_fact");
         ReputationDatabaseFixture.ADMIN.update("DELETE FROM dispute_outcome_fact");
-        for (String table : List.of("governance_decision_command", "governance_action_request", "pair_risk_detection_receipt", "pair_risk_state",
+        for (String table : List.of("governance_staff_event_receipt", "governance_proposer_mutex", "governance_decision_command", "governance_action_request", "pair_risk_detection_receipt", "pair_risk_state",
                 "remedy_delivery_fingerprint", "processed_event", "lock_event_receipt", "event_outbox",
                 "user_lock_state", "lock_override_event", "remedy_event_identity", "remedy_lock_evidence", "lock_entry")) {
             ReputationDatabaseFixture.ADMIN.update("DELETE FROM " + table);
@@ -107,6 +109,28 @@ class ReputationRabbitMySqlTest {
 
     @Autowired com.agricontract.reputation.application.usecase.ManageGovernanceActions governance;
     @Autowired com.agricontract.reputation.application.usecase.ManagePairRisk risk;
+
+    @Test void staffEventRetriesAndDeadLettersOnItsOwnQueue() {
+        UUID eventId = UUID.randomUUID(), userId = UUID.randomUUID();
+        var e = json.createObjectNode();
+        e.put("eventId", eventId.toString()); e.put("eventType", "user.staff_account_changed");
+        e.put("eventVersion", 1); e.put("occurredAt", "2026-12-01T00:00:00Z");
+        e.put("producer", "user-service"); e.put("aggregateId", userId.toString());
+        var subject = e.putObject("subject"); subject.put("type", "USER"); subject.put("id", userId.toString());
+        var p = e.putObject("payload"); p.put("userId", userId.toString()); p.put("role", "OPERATOR");
+        p.put("action", "LOCKED"); p.put("actorUserId", UUID.randomUUID().toString());
+        p.put("reason", "locked"); p.put("occurredAt", "2026-12-01T00:00:00Z");
+        doThrow(new DataAccessResourceFailureException("temporary")).doCallRealMethod().when(governanceStore).claimStaffEvent(eventId);
+        rabbit.send("agricontract.user", "user.staff_account_changed", ReputationFactConsumerTest.message(e));
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(runtime.queryForObject(
+                "SELECT COUNT(*) FROM governance_staff_event_receipt WHERE event_id=?", Integer.class, eventId.toString())).isEqualTo(1));
+        verify(governanceStore, atLeast(2)).claimStaffEvent(eventId);
+        UUID failed = UUID.randomUUID(); e.put("eventId", failed.toString());
+        doThrow(new DataAccessResourceFailureException("unavailable")).when(governanceStore).claimStaffEvent(failed);
+        rabbit.send("agricontract.user", "user.staff_account_changed", ReputationFactConsumerTest.message(e));
+        assertThat(rabbit.receive(STAFF + ".dlq", 20000)).isNotNull();
+        verify(governanceStore, times(3)).claimStaffEvent(failed);
+    }
 
     @Test void governanceOutboxRoutesToDurableDeclaredAheadAuditQueueWithoutConsumer() throws Exception {
         var pair = new com.agricontract.reputation.application.dto.PairId(UUID.randomUUID(), UUID.randomUUID());

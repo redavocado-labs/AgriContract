@@ -69,6 +69,17 @@ class GovernanceHttpTest {
         FrozenSchemas.assertResponse("ReputationActiveLockPage", json.readTree(locks.getResponse().getContentAsString()));
     }
 
+    @Test void cancelledActionListMatchesFrozenResponse() throws Exception {
+        var item = new GovernanceViews.Action(UUID.randomUUID(), "UNLOCK_EARLY", ENTRY, USER, null, null,
+                "reason", MAKER, Instant.parse("2026-11-30T00:00:00Z"), "CANCELLED", null,
+                Instant.parse("2026-12-01T00:00:00Z"), "PROPOSER_LOCKED");
+        when(actions.listActions(any(), eq("CANCELLED"), eq(false), eq(0), eq(20)))
+                .thenReturn(new GovernanceViews.Page<>(List.of(item), 0, 20, 1));
+        var response = mvc.perform(auth(get("/api/v1/admin/reputation/actions?status=CANCELLED"), CHECKER, "ARBITRATOR"))
+                .andExpect(status().isOk()).andReturn();
+        FrozenSchemas.assertResponse("ReputationActionPage", json.readTree(response.getResponse().getContentAsString()));
+    }
+
     @Test void oneOfAndNotesAreStrictAtHttpBoundary() throws Exception {
         String invalid = json.writeValueAsString(java.util.Map.of("actionType", "UNLOCK_EARLY",
                 "lockEntryId", ENTRY, "buyerId", UUID.randomUUID(), "reason", "reviewed"));

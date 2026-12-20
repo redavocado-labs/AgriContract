@@ -1,5 +1,5 @@
 package com.agricontract.eventing;
 
 public enum SubjectType {
-    CONTRACT, USER_PAIR, SYSTEM
+    CONTRACT, USER_PAIR, SYSTEM, USER
 }
