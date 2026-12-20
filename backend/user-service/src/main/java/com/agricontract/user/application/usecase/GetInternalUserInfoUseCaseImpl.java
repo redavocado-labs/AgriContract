@@ -17,7 +17,10 @@ public class GetInternalUserInfoUseCaseImpl implements GetInternalUserInfoUseCas
 
     @Override
     public InternalUserInfoResponse execute(String userId) {
+        // A staff account an ADMIN locked fails at once, like an unknown user, so every caller fails closed without
+        // knowing about staff locks (design §13).
         UserProfile profile = userProfileRepository.findById(new UserId(userId))
+                .filter(found -> !found.isStaffLocked())
                 .orElseThrow(() -> new NoSuchElementException("User not found: " + userId));
         return InternalUserInfoResponse.builder()
                 .userId(profile.getUserId().value())

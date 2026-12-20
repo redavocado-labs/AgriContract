@@ -1,7 +1,6 @@
 package com.agricontract.user.infrastructure.web;
 
 import com.agricontract.user.application.dto.AdminUserResponse;
-import com.agricontract.user.application.dto.AssignUserRoleCommand;
 import com.agricontract.user.application.dto.GetKycProfileCommand;
 import com.agricontract.user.application.dto.KycDecisionResponse;
 import com.agricontract.user.application.dto.KycQueueItemResponse;
@@ -9,17 +8,14 @@ import com.agricontract.user.application.dto.ListUsersByVerificationStatusComman
 import com.agricontract.user.application.dto.PageResult;
 import com.agricontract.user.application.dto.RejectUserCommand;
 import com.agricontract.user.application.dto.VerifyUserCommand;
-import com.agricontract.user.application.usecase.AssignUserRoleUseCase;
 import com.agricontract.user.application.usecase.GetKycProfileUseCase;
 import com.agricontract.user.application.usecase.ListUsersByVerificationStatusUseCase;
 import com.agricontract.user.application.usecase.RejectUserUseCase;
 import com.agricontract.user.application.usecase.VerifyUserUseCase;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
-import com.agricontract.user.domain.exception.RoleSeparationViolationException;
 import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
-import com.agricontract.user.domain.exception.SelfRoleChangeException;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import com.agricontract.user.infrastructure.config.SecurityConfig;
@@ -61,7 +57,6 @@ class AdminUserControllerTest {
     private static final String ACTOR_ID = "operator-1";
     private static final String VERIFY_URL = "/api/v1/admin/users/" + TARGET_ID + "/verify";
     private static final String REJECT_URL = "/api/v1/admin/users/" + TARGET_ID + "/reject";
-    private static final String ROLE_URL = "/api/v1/admin/users/" + TARGET_ID + "/role";
     private static final String DETAIL_URL = "/api/v1/admin/users/" + TARGET_ID;
     private static final String VERIFY_BODY = "{\"authorizationExpiresAt\":\"2027-06-30T16:59:59.999Z\"}";
 
@@ -71,7 +66,6 @@ class AdminUserControllerTest {
     @MockBean private GetKycProfileUseCase getKycProfileUseCase;
     @MockBean private VerifyUserUseCase verifyUserUseCase;
     @MockBean private RejectUserUseCase rejectUserUseCase;
-    @MockBean private AssignUserRoleUseCase assignUserRoleUseCase;
 
     private MockHttpServletRequestBuilder viaGateway(MockHttpServletRequestBuilder request, String roles) {
         return request
@@ -525,122 +519,4 @@ class AdminUserControllerTest {
                 .andExpect(status().isForbidden());
     }
 
-    // --- role assignment ---
-
-    @Test
-    void assignRole_asAdmin_passesTargetActorAndRole() throws Exception {
-        when(assignUserRoleUseCase.execute(any())).thenReturn(AdminUserResponse.builder()
-                .userId(TARGET_ID).role(Role.ARBITRATOR).verificationStatus(VerificationStatus.PENDING).build());
-
-        mockMvc.perform(viaGateway(put(ROLE_URL), "default-roles-agricontract,ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ARBITRATOR\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("ARBITRATOR"));
-
-        verify(assignUserRoleUseCase).execute(new AssignUserRoleCommand(TARGET_ID, ACTOR_ID, Role.ARBITRATOR));
-    }
-
-    @Test
-    void assignRole_asOperator_forbidden() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "OPERATOR")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ARBITRATOR\"}"))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_asArbitrator_forbidden() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ARBITRATOR")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"OPERATOR\"}"))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_operatorArbitratorSwap_conflict() throws Exception {
-        when(assignUserRoleUseCase.execute(any()))
-                .thenThrow(new RoleSeparationViolationException(TARGET_ID, Role.OPERATOR, Role.ARBITRATOR));
-
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ARBITRATOR\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("ROLE_SEPARATION_VIOLATION"));
-    }
-
-    @Test
-    void assignRole_ownRole_forbidden() throws Exception {
-        when(assignUserRoleUseCase.execute(any())).thenThrow(new SelfRoleChangeException(ACTOR_ID));
-
-        mockMvc.perform(viaGateway(put("/api/v1/admin/users/" + ACTOR_ID + "/role"), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ARBITRATOR\"}"))
-                .andExpect(status().isForbidden());
-
-        verify(assignUserRoleUseCase).execute(new AssignUserRoleCommand(ACTOR_ID, ACTOR_ID, Role.ARBITRATOR));
-    }
-
-    @Test
-    void assignRole_userNotFound_notFound() throws Exception {
-        when(assignUserRoleUseCase.execute(any())).thenThrow(new NoSuchElementException("User not found: " + TARGET_ID));
-
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"OPERATOR\"}"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void assignRole_unknownRole_badRequest() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"SUPERADMIN\"}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_integerRole_badRequest() throws Exception {
-        // ordinal 2 is ADMIN; Jackson's default enum coercion would accept it
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":2}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_numericStringRole_badRequest() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"2\"}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_nullRole_badRequest() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":null}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_lowercaseRole_badRequest() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"operator\"}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_missingRole_badRequest() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
-
-    @Test
-    void assignRole_extraRoleField_badRequest() throws Exception {
-        mockMvc.perform(viaGateway(put(ROLE_URL), "ADMIN")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"OPERATOR\",\"roles\":[\"ARBITRATOR\"]}"))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(assignUserRoleUseCase);
-    }
 }

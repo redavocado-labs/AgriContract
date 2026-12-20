@@ -1,11 +1,13 @@
 package com.agricontract.user.infrastructure.keycloak;
 
+import com.agricontract.user.application.exception.IdentityAccountExistsException;
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -15,6 +17,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Clock;
+import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +27,8 @@ import java.util.Set;
 /**
  * Keycloak Admin REST API as the service account of client "user-service", which holds only realm-management
  * view-users and manage-users (D59). Those roles cannot list a role's members, so candidates are the unverified users,
- * each then checked for a BUYER or SELLER realm role. Logs and exceptions never carry the token or the secret.
+ * each then checked for a BUYER or SELLER realm role. Nor can they read a realm role by name (view-realm), so a staff
+ * role is taken from the account's available role mappings. Logs and exceptions never carry the token or the secret.
  */
 @Component
 @EnableConfigurationProperties(KeycloakProperties.class)
@@ -33,6 +37,7 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     static final int READ_TIMEOUT_MS = 5000;
     static final int PAGE_SIZE = 100;
     private static final Set<String> SELF_REGISTERED_ROLES = Set.of("BUYER", "SELLER");
+    private static final String UPDATE_PASSWORD = "UPDATE_PASSWORD";
     // Renew a little before expiry so a token never runs out between the check and the call.
     private static final long TOKEN_MARGIN_SECONDS = 30;
 
@@ -110,6 +115,117 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
         }
     }
 
+    @Override
+    public String createStaffAccount(String email, String displayName, String realmRole) {
+        String userId;
+        try {
+            ResponseEntity<Void> created = restClient.post()
+                    .uri("/admin/realms/{realm}/users", properties.realm())
+                    .header("Authorization", bearer())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("username", email, "email", email, "emailVerified", true, "enabled", true,
+                            "firstName", displayName, "requiredActions", List.of(UPDATE_PASSWORD)))
+                    .retrieve()
+                    .toBodilessEntity();
+            userId = idFromLocation(created.getHeaders().getLocation());
+        } catch (HttpClientErrorException.Conflict exists) {
+            throw new IdentityAccountExistsException();
+        } catch (RestClientException e) {
+            throw unavailable("create staff user", e);
+        }
+        try {
+            KeycloakRole role = availableRealmRole(userId, realmRole);
+            restClient.post()
+                    .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.realm(), userId)
+                    .header("Authorization", bearer())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(List.of(role))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RuntimeException e) {
+            // No account without its role: remove the half-created login before failing.
+            try {
+                delete(userId);
+            } catch (RuntimeException cleanupFailed) {
+                // The original failure is the one to report.
+            }
+            throw e instanceof RestClientException rest ? unavailable("map staff role", rest) : e;
+        }
+        return userId;
+    }
+
+    @Override
+    public void sendSetPasswordEmail(String userId) {
+        try {
+            restClient.put()
+                    .uri("/admin/realms/{realm}/users/{id}/execute-actions-email", properties.realm(), userId)
+                    .header("Authorization", bearer())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(List.of(UPDATE_PASSWORD))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            throw unavailable("send set-password email", e);
+        }
+    }
+
+    @Override
+    public void disableAndLogout(String userId) {
+        setEnabled(userId, false);
+        try {
+            restClient.post()
+                    .uri("/admin/realms/{realm}/users/{id}/logout", properties.realm(), userId)
+                    .header("Authorization", bearer())
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            throw unavailable("log out user", e);
+        }
+    }
+
+    @Override
+    public void enable(String userId) {
+        setEnabled(userId, true);
+    }
+
+    private void setEnabled(String userId, boolean enabled) {
+        try {
+            restClient.put()
+                    .uri("/admin/realms/{realm}/users/{id}", properties.realm(), userId)
+                    .header("Authorization", bearer())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("enabled", enabled))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            throw unavailable(enabled ? "enable user" : "disable user", e);
+        }
+    }
+
+    private KeycloakRole availableRealmRole(String userId, String name) {
+        KeycloakRole[] available = restClient.get()
+                .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm/available", properties.realm(), userId)
+                .header("Authorization", bearer())
+                .retrieve()
+                .body(KeycloakRole[].class);
+        if (available != null) {
+            for (KeycloakRole role : available) {
+                if (name.equals(role.name())) {
+                    return role;
+                }
+            }
+        }
+        throw new IdentityProviderUnavailableException("Keycloak has no realm role " + name, null);
+    }
+
+    private static String idFromLocation(URI location) {
+        String path = location == null ? null : location.getPath();
+        if (path == null || path.lastIndexOf('/') < 0) {
+            throw new IdentityProviderUnavailableException("Keycloak returned no location for the new user", null);
+        }
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
     // Direct realm roles: the registration provider (D47) maps BUYER or SELLER directly; staff never have them.
     private boolean hasSelfRegisteredRole(String userId) {
         KeycloakRole[] roles = restClient.get()
@@ -167,8 +283,9 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
         }
     }
 
+    // id and name are what a role mapping needs.
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record KeycloakRole(String name) {
+    record KeycloakRole(String id, String name) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

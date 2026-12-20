@@ -3,6 +3,7 @@ package com.agricontract.user.infrastructure.persistence.repository;
 import com.agricontract.user.application.dto.EligibleInspectorResponse;
 import com.agricontract.user.application.usecase.ListEligibleInspectorsUseCaseImpl;
 import com.agricontract.user.domain.repository.UserProfileRepository;
+import com.agricontract.user.infrastructure.persistence.entity.UserProfileJpaEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -50,7 +51,11 @@ class EligibleInspectorQueryTest {
         for (String role : new String[]{"BUYER", "SELLER", "ADMIN", "OPERATOR", "ARBITRATOR"}) {
             insert(role, "VERIFIED", null);
         }
-        assertThat(query.findEligibleInspectorIds(NOW)).containsExactlyInAnyOrder(unlimited, future);
+        String locked = insert("INSPECTOR", "VERIFIED", null);
+        jdbc.update("UPDATE user_profiles SET staff_locked_at = ? WHERE user_id = ?",
+                LocalDateTime.ofInstant(NOW.minusSeconds(60), ZoneOffset.UTC), locked);
+        assertThat(query.findEligibleInspectors(NOW)).extracting(UserProfileJpaEntity::getUserId)
+                .containsExactlyInAnyOrder(unlimited, future);
         var service = new ListEligibleInspectorsUseCaseImpl(users, Clock.fixed(NOW, ZoneOffset.UTC));
         assertThat(service.execute()).extracting(EligibleInspectorResponse::userId).containsExactlyInAnyOrder(unlimited, future);
     }
@@ -58,13 +63,14 @@ class EligibleInspectorQueryTest {
     @Test
     void futureReputationLockDoesNotExcludeEligibleInspectorFromEndpoint() throws Exception {
         jdbc.update("DELETE FROM user_profiles");
-        String inspector = insert("INSPECTOR", "VERIFIED", null);
+        String inspector = insert("INSPECTOR", "VERIFIED", NOW.plusSeconds(365 * 86400L));
         jdbc.update("UPDATE user_profiles SET locked_until = ? WHERE user_id = ?",
                 LocalDateTime.ofInstant(Instant.now().plusSeconds(86400), ZoneOffset.UTC), inspector);
 
         mvc.perform(get("/internal/v1/users/inspectors/eligible").header("X-Internal-Secret", "service"))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[{\"userId\":\"" + inspector + "\"}]", true));
+                .andExpect(content().json("[{\"userId\":\"" + inspector
+                        + "\",\"authorizationExpiresAt\":\"2027-10-24T03:00:00Z\"}]", true));
     }
 
     private String insert(String role, String status, Instant expiry) {

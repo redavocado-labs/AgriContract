@@ -4,6 +4,7 @@ import com.agricontract.user.common.exception.UserAlreadyExistsException;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
 import com.agricontract.user.domain.model.UserProfile;
+import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import com.agricontract.user.domain.repository.UserProfileRepository;
@@ -12,6 +13,7 @@ import com.agricontract.user.infrastructure.persistence.mapper.UserProfileMapper
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
@@ -31,8 +33,38 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
     private final UserProfileMapper mapper;
 
     @Override
-    public List<String> findEligibleInspectorIds(Instant now) {
-        return jpaRepository.findEligibleInspectorIds(now);
+    public List<UserProfile> findEligibleInspectors(Instant now) {
+        return jpaRepository.findEligibleInspectors(now).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<UserProfile> findAdminsForUpdate() {
+        return jpaRepository.findAdminsForUpdate().stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<UserProfile> findUnlockedByRole(Role role) {
+        return jpaRepository.findByRoleAndStaffLockedAtIsNullOrderByUserId(role).stream()
+                .map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public boolean existsByEmail(String email) {
+        return jpaRepository.existsByEmailOrVerifiedEmail(email, email);
+    }
+
+    @Override
+    public PageSlice<UserProfile> search(String nameContains, Role role, int page, int size) {
+        String pattern = nameContains == null ? null : "%" + escapeLike(nameContains) + "%";
+        PageRequest byName = PageRequest.of(page, size, Sort.by("organizationName", "userId"));
+        Page<UserProfileJpaEntity> found = jpaRepository.search(pattern, role, byName);
+        return new PageSlice<>(found.getContent().stream().map(mapper::toDomain).toList(), found.getTotalElements());
+    }
+
+    // The caller's text is matched literally: % and _ are not wildcards.
+    private static String escapeLike(String text) {
+        return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     @Override

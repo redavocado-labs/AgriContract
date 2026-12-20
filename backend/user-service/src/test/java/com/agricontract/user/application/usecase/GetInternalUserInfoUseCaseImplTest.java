@@ -44,6 +44,19 @@ class GetInternalUserInfoUseCaseImplTest {
     }
 
     @Test
+    void execute_staffAccountLockedByAdmin_failsLikeAnUnknownUser() {
+        UserId operator = new UserId("operator-1");
+        when(userProfileRepository.findById(operator)).thenReturn(Optional.of(UserProfile.reconstitute(operator,
+                "Ban Van hanh", Role.OPERATOR, new ContactInfo("op@agricontract.test", null, null),
+                VerificationStatus.VERIFIED, null, null, null, null, null, "op@agricontract.test", EXPIRES_AT,
+                Instant.parse("2026-12-01T00:00:00Z"), null)));
+
+        assertThatThrownBy(() -> useCase.execute("operator-1"))
+                .isInstanceOf(NoSuchElementException.class)
+                .hasMessage("User not found: operator-1");
+    }
+
+    @Test
     void execute_unverifiedEmail_isNotHandedOut() {
         when(userProfileRepository.findById(USER_ID)).thenReturn(Optional.of(UserProfile.reconstitute(USER_ID,
                 "HTX Ca Phe", Role.SELLER, new ContactInfo("someone-else@agricontract.test", null, null),

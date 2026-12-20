@@ -4,10 +4,9 @@ import com.agricontract.user.domain.event.UserRegisteredEvent;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
-import com.agricontract.user.domain.exception.SelfRoleChangeException;
+import com.agricontract.user.domain.exception.SelfStaffLockException;
 import com.agricontract.user.domain.model.vo.ContactInfo;
 import com.agricontract.user.domain.model.vo.Role;
-import com.agricontract.user.domain.model.vo.RoleChangeOutcome;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import lombok.Getter;
@@ -40,6 +39,11 @@ public class UserProfile {
     // The address the user proved to own with an emailed code (design §4.4). Only a proven address gets notifications.
     private String verifiedEmail;
     private Instant emailVerifiedAt;
+    // Staff accounts only (design §13, D141): set while an ADMIN has the account locked. Independent of lockedUntil,
+    // which is the reputation lock of a trading account.
+    private Instant staffLockedAt;
+    // Null for a profile not yet stored.
+    private Instant createdAt;
 
     private UserProfile() {
     }
@@ -60,6 +64,33 @@ public class UserProfile {
         return userProfile;
     }
 
+    // A staff account created by an ADMIN (design §13): no KYC, so the profile is VERIFIED at once by that ADMIN, and
+    // the email is proven because Keycloak sends the set-password link there. displayName is kept as the profile name
+    // (organizationName), as for the seeded staff. The role is fixed for the account's life.
+    public static UserProfile createStaff(UserId userId, String displayName, Role role, String email,
+                                          String actorId, Instant createdAt) {
+        if (role == null || !role.isStaff()) {
+            throw new IllegalArgumentException("A staff account needs a staff role, not " + role);
+        }
+        if (displayName == null || displayName.isBlank()) {
+            throw new IllegalArgumentException("Display name must not be blank");
+        }
+        if (actorId == null || actorId.isBlank() || createdAt == null) {
+            throw new IllegalArgumentException("Staff account creator and time are required");
+        }
+        UserProfile userProfile = new UserProfile();
+        userProfile.userId = userId;
+        userProfile.organizationName = displayName.trim();
+        userProfile.role = role;
+        userProfile.contactInfo = new ContactInfo(email, null, null);
+        userProfile.verificationStatus = VerificationStatus.VERIFIED;
+        userProfile.verifiedByActorId = actorId;
+        userProfile.verifiedAt = createdAt;
+        userProfile.verifiedEmail = email;
+        userProfile.emailVerifiedAt = createdAt;
+        return userProfile;
+    }
+
     public static UserProfile reconstitute(UserId userId, String organizationName,
                                            Role role, ContactInfo contactInfo,
                                            VerificationStatus verificationStatus,
@@ -70,6 +101,23 @@ public class UserProfile {
                                            Instant lockedUntil,
                                            String verifiedEmail,
                                            Instant emailVerifiedAt) {
+        return reconstitute(userId, organizationName, role, contactInfo, verificationStatus, authorizationExpiresAt,
+                verifiedByActorId, verifiedAt, rejectionReason, lockedUntil, verifiedEmail, emailVerifiedAt,
+                null, null);
+    }
+
+    public static UserProfile reconstitute(UserId userId, String organizationName,
+                                           Role role, ContactInfo contactInfo,
+                                           VerificationStatus verificationStatus,
+                                           Instant authorizationExpiresAt,
+                                           String verifiedByActorId,
+                                           Instant verifiedAt,
+                                           String rejectionReason,
+                                           Instant lockedUntil,
+                                           String verifiedEmail,
+                                           Instant emailVerifiedAt,
+                                           Instant staffLockedAt,
+                                           Instant createdAt) {
         UserProfile userProfile = new UserProfile();
         userProfile.userId = userId;
         userProfile.organizationName = organizationName;
@@ -83,6 +131,8 @@ public class UserProfile {
         userProfile.lockedUntil = lockedUntil;
         userProfile.verifiedEmail = verifiedEmail;
         userProfile.emailVerifiedAt = emailVerifiedAt;
+        userProfile.staffLockedAt = staffLockedAt;
+        userProfile.createdAt = createdAt;
         return userProfile;
     }
 
@@ -146,28 +196,41 @@ public class UserProfile {
         this.rejectionReason = null;
     }
 
-    // One role per account. A direct OPERATOR <-> ARBITRATOR move would let one person propose and then approve
-    // the same maker-checker action, so it is refused: the role stays and the outcome reports it, because the refusal
-    // is audited rather than only reported (#261). An actor never changes its own role, even to the role it already
-    // holds (checked before the no-op); that and invalid input are caller errors and still throw.
-    public RoleChangeOutcome assignRole(String actorId, Role newRole) {
-        if (actorId == null || actorId.isBlank()) {
-            throw new IllegalArgumentException("Role change actor must not be blank");
+    // ADMIN locks a staff account (design §13). Returns false when it is already locked (a no-op). No one locks their
+    // own account. The last-active-ADMIN rule needs the other accounts, so the use case checks it.
+    public boolean lockStaff(String actorId, Instant lockedAt) {
+        requireStaff();
+        if (actorId == null || actorId.isBlank() || lockedAt == null) {
+            throw new IllegalArgumentException("Lock actor and time are required");
         }
         if (actorId.equals(this.userId.value())) {
-            throw new SelfRoleChangeException(actorId);
+            throw new SelfStaffLockException(actorId);
         }
-        if (newRole == null) {
-            throw new IllegalArgumentException("Role must not be null");
+        if (this.staffLockedAt != null) {
+            return false;
         }
-        if (newRole == this.role) {
-            return RoleChangeOutcome.NO_CHANGE;
+        this.staffLockedAt = lockedAt;
+        return true;
+    }
+
+    // Returns false when the account is not locked (a no-op). Restores nothing the lock cancelled elsewhere.
+    public boolean unlockStaff() {
+        requireStaff();
+        if (this.staffLockedAt == null) {
+            return false;
         }
-        if (newRole.isSeparatedFrom(this.role)) {
-            return RoleChangeOutcome.REJECTED_ROLE_SEPARATION;
+        this.staffLockedAt = null;
+        return true;
+    }
+
+    public boolean isStaffLocked() {
+        return staffLockedAt != null;
+    }
+
+    private void requireStaff() {
+        if (!this.role.isStaff()) {
+            throw new IllegalStateException("Not a staff account: " + this.userId.value());
         }
-        this.role = newRole;
-        return RoleChangeOutcome.APPLIED;
     }
 
     public void updateContactInfo(ContactInfo newInfo) {

@@ -8,6 +8,8 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 
+import java.time.ZoneId;
+
 @Mapper(componentModel = "spring")
 public interface UserProfileMapper {
 
@@ -16,6 +18,8 @@ public interface UserProfileMapper {
     @Mapping(target = "phone", source = "contactInfo.phone")
     @Mapping(target = "address", source = "contactInfo.address")
     @Mapping(target = "version", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
     UserProfileJpaEntity toJpaEntity(UserProfile domain);
 
     // Copies mutable state onto an already-managed entity; identity and audit columns are never overwritten.
@@ -45,7 +49,10 @@ public interface UserProfileMapper {
                 entity.getRejectionReason(),
                 entity.getLockedUntil(),
                 entity.getVerifiedEmail(),
-                entity.getEmailVerifiedAt()
+                entity.getEmailVerifiedAt(),
+                entity.getStaffLockedAt(),
+                // @CreationTimestamp writes the JVM's local time.
+                entity.getCreatedAt() == null ? null : entity.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant()
         );
     }
 }

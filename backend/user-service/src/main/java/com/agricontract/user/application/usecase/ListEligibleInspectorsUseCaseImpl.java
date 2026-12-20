@@ -17,7 +17,8 @@ public class ListEligibleInspectorsUseCaseImpl implements ListEligibleInspectors
 
     @Override
     public List<EligibleInspectorResponse> execute() {
-        return users.findEligibleInspectorIds(clock.instant()).stream()
-                .map(EligibleInspectorResponse::new).toList();
+        return users.findEligibleInspectors(clock.instant()).stream()
+                .map(p -> new EligibleInspectorResponse(p.getUserId().value(), p.getAuthorizationExpiresAt()))
+                .toList();
     }
 }

@@ -31,9 +31,9 @@ class EligibleInspectorEndpointTest {
 
     @Test
     void onlyServiceCredentialReturnsMinimalIdentityArray() throws Exception {
-        when(inspectors.execute()).thenReturn(List.of(new EligibleInspectorResponse("1349fbf6-44b6-450c-b01d-4b5abaf7c326")));
+        when(inspectors.execute()).thenReturn(List.of(new EligibleInspectorResponse("1349fbf6-44b6-450c-b01d-4b5abaf7c326", null)));
         mvc.perform(get(PATH).header("X-Internal-Secret", "service")).andExpect(status().isOk())
-                .andExpect(content().json("[{\"userId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c326\"}]", true));
+                .andExpect(content().json("[{\"userId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c326\",\"authorizationExpiresAt\":null}]", true));
     }
     @Test
     void publicJwtAndGatewayRolesCannotReadPool() throws Exception {

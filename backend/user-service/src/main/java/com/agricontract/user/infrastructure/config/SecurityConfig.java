@@ -28,7 +28,6 @@ public class SecurityConfig {
                         UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         // Exactly one staff role per function, no ADMIN fallback (governance §5.2/§5.4).
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/users/*/role").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/users").hasRole("OPERATOR")
                         // KYC documents of a profile: audited reads (#748, #155)
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/users/*/kyc-documents",
@@ -37,6 +36,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/users/*").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/admin/users/*/verify", "/api/v1/admin/users/*/reject").hasRole("OPERATOR")
+                        // Staff accounts (design §13, D141): ADMIN creates, locks and unlocks.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/staff", "/api/v1/admin/staff/*/lock",
+                                "/api/v1/admin/staff/*/unlock").hasRole("ADMIN")
+                        // searchAccounts (contract x-roles)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/accounts")
+                        .hasAnyRole("ADMIN", "OPERATOR", "ARBITRATOR")
                         .requestMatchers("/api/v1/admin/**").denyAll()
                         // The caller's own KYC documents and resubmission, every method (#748)
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",

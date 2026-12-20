@@ -1,8 +1,10 @@
 package com.agricontract.user.infrastructure.persistence.repository;
 
 import com.agricontract.user.infrastructure.persistence.entity.UserProfileJpaEntity;
+import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -15,14 +17,42 @@ import java.util.List;
 import java.util.Optional;
 
 public interface UserProfileJpaRepository extends JpaRepository<UserProfileJpaEntity, Long> {
+    // A locked staff account leaves the pool at once (design §13).
     @Query("""
-            select u.userId from UserProfileJpaEntity u
+            select u from UserProfileJpaEntity u
             where u.role = com.agricontract.user.domain.model.vo.Role.INSPECTOR
               and u.verificationStatus = com.agricontract.user.domain.model.vo.VerificationStatus.VERIFIED
               and (u.authorizationExpiresAt is null or u.authorizationExpiresAt > :now)
+              and u.staffLockedAt is null
             order by u.userId
             """)
-    List<String> findEligibleInspectorIds(@Param("now") Instant now);
+    List<UserProfileJpaEntity> findEligibleInspectors(@Param("now") Instant now);
+
+    // Every ADMIN row, locked in id order so two ADMINs locking each other wait instead of deadlocking.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select u from UserProfileJpaEntity u
+            where u.role = com.agricontract.user.domain.model.vo.Role.ADMIN
+            order by u.id
+            """)
+    List<UserProfileJpaEntity> findAdminsForUpdate();
+
+    List<UserProfileJpaEntity> findByRoleAndStaffLockedAtIsNullOrderByUserId(Role role);
+
+    // The column collation is case-insensitive, so this matches the address in any case.
+    boolean existsByEmailOrVerifiedEmail(String email, String verifiedEmail);
+
+    // q is a LIKE pattern already escaped with '!'; null means no name filter.
+    @Query(value = """
+            select u from UserProfileJpaEntity u
+            where (:role is null or u.role = :role)
+              and (:pattern is null or u.organizationName like :pattern escape '!')
+            """, countQuery = """
+            select count(u) from UserProfileJpaEntity u
+            where (:role is null or u.role = :role)
+              and (:pattern is null or u.organizationName like :pattern escape '!')
+            """)
+    Page<UserProfileJpaEntity> search(@Param("pattern") String pattern, @Param("role") Role role, Pageable pageable);
     Optional<UserProfileJpaEntity> findByUserId(String userId);
 
     // SELECT ... FOR UPDATE on uk_user_profiles_user_id: a record lock on the user's row, and a locking read returns

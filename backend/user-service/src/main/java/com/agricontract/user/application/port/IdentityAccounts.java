@@ -18,4 +18,17 @@ public interface IdentityAccounts {
 
     // Deleting an account that no longer exists does nothing.
     void delete(String userId);
+
+    // Staff accounts (design §13, D141). Creates an enabled login with emailVerified, the email as username, the
+    // display name as first name and exactly one realm role, with no password: the person sets it through the mail of
+    // sendSetPasswordEmail. Returns the Keycloak id. An email Keycloak already has: IdentityAccountExistsException.
+    String createStaffAccount(String email, String displayName, String realmRole);
+
+    // Keycloak's UPDATE_PASSWORD action mail, so no ADMIN ever holds the password.
+    void sendSetPasswordEmail(String userId);
+
+    // Disables the login and ends every live session of the account (a refresh then fails).
+    void disableAndLogout(String userId);
+
+    void enable(String userId);
 }

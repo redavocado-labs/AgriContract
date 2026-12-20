@@ -189,6 +189,9 @@ public class SecurityConfig {
                                 "/api/v1/admin/users/*/kyc-documents",
                                 "/api/v1/admin/users/*/kyc-documents/*").hasRole("OPERATOR")
                         .pathMatchers("/api/v1/admin/users", "/api/v1/admin/users/**").hasRole("ADMIN")
+                        // D141 (#875): OPERATOR enters the INSPECTOR licence; ADMIN creates, locks and unlocks staff.
+                        .pathMatchers(HttpMethod.PUT, "/api/v1/admin/staff/*/inspector-licence").hasRole("OPERATOR")
+                        .pathMatchers("/api/v1/admin/staff", "/api/v1/admin/staff/**").hasRole("ADMIN")
                         // searchAccounts: a read-only lookup by organization name, the one deliberate exception to one
                         // staff role per path (gateway design 3.3, 22/12/2026).
                         .pathMatchers("/api/v1/admin/accounts").hasAnyRole("ADMIN", "OPERATOR", "ARBITRATOR")

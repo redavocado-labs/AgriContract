@@ -2,6 +2,9 @@ package com.agricontract.user.infrastructure.web;
 
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
+import com.agricontract.user.application.exception.IdempotencyKeyReusedException;
+import com.agricontract.user.application.exception.IdentityAccountExistsException;
+import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.exception.KycFileInvalidException;
 import com.agricontract.user.application.exception.KycFileTooLargeException;
 import com.agricontract.user.application.exception.VerificationEmailNotSentException;
@@ -11,10 +14,10 @@ import com.agricontract.user.domain.exception.EmailVerificationConflictException
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.KycDocumentNotFoundException;
+import com.agricontract.user.domain.exception.LastAdminProtectedException;
 import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
-import com.agricontract.user.domain.exception.RoleSeparationViolationException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
-import com.agricontract.user.domain.exception.SelfRoleChangeException;
+import com.agricontract.user.domain.exception.SelfStaffLockException;
 import com.agricontract.web.error.ErrorEnvelope;
 import com.agricontract.web.error.ErrorEnvelopeExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
@@ -80,22 +83,10 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
         return envelope(HttpStatus.CONFLICT, "USER_PROFILE_VERSION_MISMATCH", ex.getMessage(), request);
     }
 
-    @ExceptionHandler(RoleSeparationViolationException.class)
-    public ResponseEntity<ErrorEnvelope> handleRoleSeparation(RoleSeparationViolationException ex,
-                                                              HttpServletRequest request) {
-        return envelope(HttpStatus.CONFLICT, RoleSeparationViolationException.CODE, ex.getMessage(), request);
-    }
-
     @ExceptionHandler(SelfKycDecisionException.class)
     public ResponseEntity<ErrorEnvelope> handleSelfKycDecision(SelfKycDecisionException ex,
                                                                HttpServletRequest request) {
         return envelope(HttpStatus.FORBIDDEN, "SELF_KYC_DECISION", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(SelfRoleChangeException.class)
-    public ResponseEntity<ErrorEnvelope> handleSelfRoleChange(SelfRoleChangeException ex,
-                                                              HttpServletRequest request) {
-        return envelope(HttpStatus.FORBIDDEN, "SELF_ROLE_CHANGE", ex.getMessage(), request);
     }
 
     // Fail-closed: the audit store is a dependency of the read, so its failure is unavailability, not a client error.
@@ -137,6 +128,38 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
                                                                       HttpServletRequest request) {
         return envelope(HttpStatus.SERVICE_UNAVAILABLE, "FILE_SERVICE_UNAVAILABLE",
                 "The file store is unavailable; try again", request);
+    }
+
+    // Staff accounts (design §13). An email Keycloak already has is the same conflict as one a profile already has.
+    @ExceptionHandler(IdentityAccountExistsException.class)
+    public ResponseEntity<ErrorEnvelope> handleIdentityAccountExists(IdentityAccountExistsException ex,
+                                                                     HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, EmailAlreadyClaimedException.REASON, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    public ResponseEntity<ErrorEnvelope> handleIdempotencyKeyReused(IdempotencyKeyReusedException ex,
+                                                                    HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(LastAdminProtectedException.class)
+    public ResponseEntity<ErrorEnvelope> handleLastAdminProtected(LastAdminProtectedException ex,
+                                                                  HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, LastAdminProtectedException.CODE, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(SelfStaffLockException.class)
+    public ResponseEntity<ErrorEnvelope> handleSelfStaffLock(SelfStaffLockException ex, HttpServletRequest request) {
+        return envelope(HttpStatus.FORBIDDEN, "SELF_STAFF_LOCK", ex.getMessage(), request);
+    }
+
+    // Nothing was committed: safe to retry with the same Idempotency-Key.
+    @ExceptionHandler(IdentityProviderUnavailableException.class)
+    public ResponseEntity<ErrorEnvelope> handleIdentityProviderUnavailable(IdentityProviderUnavailableException ex,
+                                                                           HttpServletRequest request) {
+        return envelope(HttpStatus.SERVICE_UNAVAILABLE, "IDENTITY_PROVIDER_UNAVAILABLE",
+                "The identity provider is unavailable; try again", request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
