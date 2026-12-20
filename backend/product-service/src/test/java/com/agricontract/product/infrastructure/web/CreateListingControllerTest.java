@@ -1,19 +1,33 @@
 package com.agricontract.product.infrastructure.web;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.ReputationStatus;
+import com.agricontract.product.application.dto.ListingSearchItem;
+import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
 import com.agricontract.product.application.dto.ListingPlotSummary;
 import com.agricontract.product.application.dto.ListingResponse;
+import com.agricontract.product.application.dto.PagedResult;
+import com.agricontract.product.application.dto.SellerListingPage;
+import com.agricontract.product.application.usecase.CloseListingUseCase;
 import com.agricontract.product.application.usecase.CreateListingUseCase;
 import com.agricontract.product.application.usecase.GetListingUseCase;
 import com.agricontract.product.application.usecase.GetSellerListingsUseCase;
+import com.agricontract.product.application.usecase.UnsaveListingUseCase;
+import com.agricontract.product.application.usecase.SaveListingUseCase;
+import com.agricontract.product.application.usecase.ListSavedListingsUseCase;
 import com.agricontract.product.application.usecase.ListActiveListingsUseCase;
+import com.agricontract.product.application.usecase.ReopenListingUseCase;
 import com.agricontract.product.application.usecase.UpdateListingUseCase;
 import com.agricontract.product.common.exception.ActorNotEligibleException;
 import com.agricontract.product.common.exception.EligibilityUnavailableException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
+import com.agricontract.product.common.exception.ListingNotFoundException;
 import com.agricontract.product.common.exception.NotListingSellerException;
 import com.agricontract.product.common.exception.OfferedQuantityBelowReservedException;
+import com.agricontract.product.common.exception.ReservationConflictException;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.CategoryId;
 import com.agricontract.product.domain.model.vo.Commodity;
@@ -21,6 +35,8 @@ import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingStatus;
 import com.agricontract.product.domain.model.vo.ProductId;
+import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.SellerListingFilter;
 import com.agricontract.product.infrastructure.config.SecurityConfig;
 import com.agricontract.product.infrastructure.contract.FrozenSchemas;
 import com.agricontract.product.testsupport.GoodsFixtures;
@@ -36,18 +52,22 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -84,6 +104,11 @@ class CreateListingControllerTest {
     @MockBean private CreateListingUseCase createListingUseCase;
     @MockBean private GetSellerListingsUseCase getSellerListingsUseCase;
     @MockBean private UpdateListingUseCase updateListingUseCase;
+    @MockBean private CloseListingUseCase closeListingUseCase;
+    @MockBean private ReopenListingUseCase reopenListingUseCase;
+    @MockBean private ListSavedListingsUseCase listSavedListingsUseCase;
+    @MockBean private SaveListingUseCase saveListingUseCase;
+    @MockBean private UnsaveListingUseCase unsaveListingUseCase;
 
     private ResultActions createAsSeller(String body) throws Exception {
         return mockMvc.perform(post("/api/v1/listings")
@@ -261,13 +286,14 @@ class CreateListingControllerTest {
 
     private static final String PHASE1_ACTION = "close";
 
-    // The Phase 1 close endpoint is gone (#424 §2): no handler for PUT on that path.
+    // The Phase 1 close endpoint is gone (#424 §2): no handler for PUT on that path (405 since closeListing is a POST
+    // there, #901).
     @Test
     void phase1CloseEndpoint_isGone() throws Exception {
         mockMvc.perform(put("/api/v1/listings/listing-1/{action}", PHASE1_ACTION)
                         .header("X-Gateway-Secret", "gw-secret")
                         .header("X-User-Id", SELLER).header("X-User-Role", "SELLER"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isMethodNotAllowed());
     }
 
     // ---------- updateListing (D48) ----------
@@ -320,5 +346,127 @@ class CreateListingControllerTest {
         updateAs("SELLER", BODY)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("OFFERED_QUANTITY_BELOW_RESERVED"));
+    }
+
+    // ---------- #901 listSellerListings, closeListing, reopenListing ----------
+
+    private ResultActions as(String role, MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.header("X-Gateway-Secret", "gw-secret")
+                .header("X-User-Id", SELLER).header("X-User-Role", role));
+    }
+
+    @Test
+    void sellerListings_frozenSellerListingPage_withStatusCountsAndReservedOffers() throws Exception {
+        ListingResponse mine = listing().toBuilder().reservedOffers(2).build();
+        when(getSellerListingsUseCase.execute(eq(SELLER), any(), any())).thenReturn(SellerListingPage.of(
+                Map.of(ListingStatus.PARTIALLY_COMMITTED, 1L, ListingStatus.CLOSED, 3L),
+                new PagedResult<>(List.of(mine), 1, 1), PageQuery.of(0, 20)));
+
+        String body = as("SELLER", get("/api/v1/listings/seller").param("q", "ca phe")
+                        .param("status", "PARTIALLY_COMMITTED").param("sort", "OLDEST"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusCounts.CLOSED").value(3))
+                .andExpect(jsonPath("$.content[0].reservedOffers").value(2))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "SellerListingPage",
+                objectMapper.readTree(body));
+        verify(getSellerListingsUseCase).execute(SELLER,
+                new SellerListingFilter("ca phe", ListingStatus.PARTIALLY_COMMITTED, true), PageQuery.of(0, 20));
+
+        as("SELLER", get("/api/v1/listings/seller").param("status", "SOLD")).andExpect(status().isBadRequest());
+        as("SELLER", get("/api/v1/listings/seller").param("sort", "PRICE")).andExpect(status().isBadRequest());
+        as("SELLER", get("/api/v1/listings/seller").param("q", "x".repeat(101))).andExpect(status().isBadRequest());
+        as("BUYER", get("/api/v1/listings/seller")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void reservedOffers_isLeftOutOfOtherListingResponses() throws Exception {
+        when(getListingUseCase.execute(eq(LISTING), any())).thenReturn(listing());
+
+        as("BUYER", get("/api/v1/listings/{id}", LISTING))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservedOffers").doesNotExist());
+    }
+
+    @Test
+    void closeAndReopen_204_sellerOnly_keyRequired_404_409() throws Exception {
+        as("SELLER", post("/api/v1/listings/{id}/close", LISTING).header("Idempotency-Key", "k-1"))
+                .andExpect(status().isNoContent());
+        verify(closeListingUseCase).execute(SELLER, LISTING, "k-1");
+        as("SELLER", post("/api/v1/listings/{id}/reopen", LISTING).header("Idempotency-Key", "k-2"))
+                .andExpect(status().isNoContent());
+        verify(reopenListingUseCase).execute(SELLER, LISTING, "k-2");
+
+        as("SELLER", post("/api/v1/listings/{id}/close", LISTING)).andExpect(status().isBadRequest());
+        for (String role : new String[]{"BUYER", "OPERATOR", "ADMIN"}) {
+            as(role, post("/api/v1/listings/{id}/close", LISTING).header("Idempotency-Key", "k-3"))
+                    .andExpect(status().isForbidden());
+            as(role, post("/api/v1/listings/{id}/reopen", LISTING).header("Idempotency-Key", "k-3"))
+                    .andExpect(status().isForbidden());
+        }
+
+        doThrow(new NotListingSellerException()).when(closeListingUseCase).execute(SELLER, "other", "k-4");
+        as("SELLER", post("/api/v1/listings/{id}/close", "other").header("Idempotency-Key", "k-4"))
+                .andExpect(status().isForbidden());
+        doThrow(new ListingNotFoundException("missing")).when(reopenListingUseCase).execute(SELLER, "missing", "k-5");
+        as("SELLER", post("/api/v1/listings/{id}/reopen", "missing").header("Idempotency-Key", "k-5"))
+                .andExpect(status().isNotFound());
+        doThrow(new ReservationConflictException(ReservationConflictException.LISTING_STATE_CONFLICT, "closed"))
+                .when(reopenListingUseCase).execute(SELLER, LISTING, "k-6");
+        as("SELLER", post("/api/v1/listings/{id}/reopen", LISTING).header("Idempotency-Key", "k-6"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LISTING_STATE_CONFLICT"));
+    }
+
+    // ---------- #901 saved listings (BUYER) ----------
+
+    @Test
+    void savedListings_frozenListingSearchPage_buyerOnly() throws Exception {
+        when(listSavedListingsUseCase.execute(any(), eq(PageQuery.of(1, 5)))).thenReturn(new ListingSearchResult(
+                new PagedResult<>(List.of(new ListingSearchItem(listing().toBuilder().saved(true).build(), null)),
+                        6, 2), ReputationStatus.AVAILABLE));
+
+        String body = as("BUYER", get("/api/v1/listings/saved").param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].saved").value(true))
+                .andExpect(jsonPath("$.reputationStatus").value("AVAILABLE"))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "ListingSearchPage",
+                objectMapper.readTree(body));
+        verify(listSavedListingsUseCase).execute(new ReputationViewer(SELLER, List.of("BUYER")), PageQuery.of(1, 5));
+
+        as("BUYER", get("/api/v1/listings/saved").param("size", "101")).andExpect(status().isBadRequest());
+        as("SELLER", get("/api/v1/listings/saved")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void saveAndUnsave_204_buyerOnly_keyRequired_404() throws Exception {
+        as("BUYER", put("/api/v1/listings/{id}/saved", LISTING).header("Idempotency-Key", "k-1"))
+                .andExpect(status().isNoContent());
+        verify(saveListingUseCase).execute(SELLER, LISTING, "k-1");
+        as("BUYER", delete("/api/v1/listings/{id}/saved", LISTING).header("Idempotency-Key", "k-2"))
+                .andExpect(status().isNoContent());
+        verify(unsaveListingUseCase).execute(SELLER, LISTING, "k-2");
+
+        as("BUYER", put("/api/v1/listings/{id}/saved", LISTING)).andExpect(status().isBadRequest());
+        for (String role : new String[]{"SELLER", "OPERATOR"}) {
+            as(role, put("/api/v1/listings/{id}/saved", LISTING).header("Idempotency-Key", "k-3"))
+                    .andExpect(status().isForbidden());
+            as(role, delete("/api/v1/listings/{id}/saved", LISTING).header("Idempotency-Key", "k-3"))
+                    .andExpect(status().isForbidden());
+        }
+        doThrow(new ListingNotFoundException("missing")).when(saveListingUseCase).execute(SELLER, "missing", "k-4");
+        as("BUYER", put("/api/v1/listings/{id}/saved", "missing").header("Idempotency-Key", "k-4"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getListing_passesTheViewer_forTheSavedFlag() throws Exception {
+        when(getListingUseCase.execute(eq(LISTING), any())).thenReturn(listing().toBuilder().saved(false).build());
+
+        as("BUYER", get("/api/v1/listings/{id}", LISTING))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saved").value(false));
+        verify(getListingUseCase).execute(LISTING, new ReputationViewer(SELLER, List.of("BUYER")));
     }
 }

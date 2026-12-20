@@ -37,6 +37,10 @@ public class Listing {
     private List<ListingPlot> plots;
     // the coffee goods a contract will snapshot; fields are null on legacy rows
     private ListingGoods goods;
+    // D158: set while an OPERATOR has suspended the listing; status and inventory stay as they are
+    private ListingSuspension suspension;
+    // set by the store on insert; null on a listing not yet saved
+    private Instant createdAt;
 
     private Listing() {
     }
@@ -63,6 +67,20 @@ public class Listing {
         listing.plots = List.copyOf(plots);
         listing.goods = goods;
 
+        return listing;
+    }
+
+    public static Listing reconstruct(ListingId listingId, String sellerId,
+                                      ProductId productId, String productName, String coverImageUrl,
+                                      BigDecimal offeredQuantity, BigDecimal quantityAvailable,
+                                      BigDecimal minOrderQuantity, BigDecimal askingUnitPrice,
+                                      ListingStatus status, CloseReason closeReason,
+                                      Instant updatedAt, List<ListingPlot> plots, ListingGoods goods,
+                                      ListingSuspension suspension, Instant createdAt) {
+        Listing listing = reconstruct(listingId, sellerId, productId, productName, coverImageUrl, offeredQuantity,
+                quantityAvailable, minOrderQuantity, askingUnitPrice, status, closeReason, updatedAt, plots, goods);
+        listing.suspension = suspension;
+        listing.createdAt = createdAt;
         return listing;
     }
 
@@ -131,6 +149,74 @@ public class Listing {
         } else {
             this.status = reservedQuantity.signum() == 0 ? ListingStatus.AVAILABLE : ListingStatus.PARTIALLY_COMMITTED;
             this.closeReason = null;
+        }
+    }
+
+    /**
+     * closeListing (#901): the seller stops new offers. CLOSED with SELLER_CLOSED, so a later reservation release
+     * never reopens it; quantityAvailable stays as it is. Offers and contracts that hold a reservation are untouched.
+     *
+     * @return whether anything changed; an already closed listing stays as it is (idempotent)
+     */
+    public boolean closeBySeller() {
+        requireNotSuspended();
+        if (status == ListingStatus.CLOSED && closeReason != CloseReason.INVENTORY_EXHAUSTED) {
+            // seller-closed already, or a legacy close: nothing to do
+            return false;
+        }
+        this.status = ListingStatus.CLOSED;
+        this.closeReason = CloseReason.SELLER_CLOSED;
+        return true;
+    }
+
+    /**
+     * reopenListing (#901 Q1): only a seller-closed listing that still has quantity. The status is recomputed as in
+     * {@link #edit} (design §8b.1, D48): PARTIALLY_COMMITTED while something is reserved, otherwise AVAILABLE.
+     *
+     * @param reservedQuantity the listing's reservations that are not RELEASED, read under the listing's lock
+     */
+    public void reopen(BigDecimal reservedQuantity) {
+        requireNotSuspended();
+        if (status != ListingStatus.CLOSED || closeReason != CloseReason.SELLER_CLOSED) {
+            throw new IllegalStateException("Only a listing the seller closed can be reopened");
+        }
+        if (quantityAvailable == null || quantityAvailable.signum() <= 0) {
+            throw new IllegalStateException("A listing without available quantity cannot be reopened");
+        }
+        if (reservedQuantity == null || reservedQuantity.signum() < 0) {
+            throw new IllegalArgumentException("reservedQuantity must not be negative");
+        }
+        this.status = reservedQuantity.signum() == 0 ? ListingStatus.AVAILABLE : ListingStatus.PARTIALLY_COMMITTED;
+        this.closeReason = null;
+    }
+
+    /**
+     * suspendListing (D158): hidden from buyers until unsuspended. Status, inventory, reservations and contracts are
+     * untouched. Suspending a suspended listing is a state conflict.
+     */
+    public void suspend(String reason, String operatorId, Instant at) {
+        if (isSuspended()) {
+            throw new IllegalStateException("Listing " + listingId.value() + " is already suspended");
+        }
+        this.suspension = new ListingSuspension(at, reason, operatorId);
+    }
+
+    /** unsuspendListing (D158): the listing comes back exactly as it was. */
+    public void unsuspend() {
+        if (!isSuspended()) {
+            throw new IllegalStateException("Listing " + listingId.value() + " is not suspended");
+        }
+        this.suspension = null;
+    }
+
+    public boolean isSuspended() {
+        return suspension != null;
+    }
+
+    /** D158: a suspended listing cannot be updated, closed or reopened by its seller. */
+    public void requireNotSuspended() {
+        if (isSuspended()) {
+            throw new IllegalStateException("Listing " + listingId.value() + " is suspended");
         }
     }
 
@@ -219,6 +305,9 @@ public class Listing {
      * Quantity problems win over state/version so a buyer losing the last stock sees "insufficient".
      */
     public ReservationRejection classifyRejectedReserve(BigDecimal requestedQuantity, String versionToken) {
+        if (isSuspended()) {
+            return ReservationRejection.LISTING_STATE_CONFLICT;
+        }
         if (quantityAvailable == null
                 || quantityAvailable.compareTo(requestedQuantity) < 0
                 || (minOrderQuantity != null && minOrderQuantity.compareTo(requestedQuantity) > 0)) {

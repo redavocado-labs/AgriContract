@@ -8,7 +8,9 @@ import com.agricontract.product.domain.model.vo.ReservationStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface ReservationRepository {
@@ -41,6 +43,12 @@ public interface ReservationRepository {
      * @return true if this call performed the transition
      */
     boolean transition(ContractId contractId, ReservationStatus expected, ReservationStatus target);
+
+    /**
+     * Open reservations per listing (listSellerListings reservedOffers, #901): RESERVED or SIGNED_RELEASABLE, the
+     * offers still in progress. A listing without any is left out of the map.
+     */
+    Map<ListingId, Long> countOpenByListing(Collection<ListingId> listingIds);
 
     /** Sum of the listing's reservations that are not RELEASED (RESERVED, SIGNED_RELEASABLE, COMMITTED); 0 if none. */
     BigDecimal sumUnreleasedQuantity(ListingId listingId);

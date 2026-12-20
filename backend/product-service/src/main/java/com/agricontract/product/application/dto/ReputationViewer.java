@@ -8,6 +8,14 @@ import java.util.Objects;
  * The viewer is never forwarded: product-service reads reputation-service as itself (internal batch endpoint).
  */
 public record ReputationViewer(String userId, List<String> roles) {
+    public boolean isBuyer() {
+        return roles.contains("BUYER");
+    }
+
+    public boolean isOperator() {
+        return roles.contains("OPERATOR");
+    }
+
     public ReputationViewer {
         Objects.requireNonNull(userId, "userId");
         roles = List.copyOf(roles);

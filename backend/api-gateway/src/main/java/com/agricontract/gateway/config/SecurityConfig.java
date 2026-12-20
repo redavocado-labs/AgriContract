@@ -230,6 +230,8 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/admin/categories/**", "/api/v1/admin/products/**").hasRole("OPERATOR")
                         // D104 UC12: plot review queue, OPERATOR only (no ADMIN fallback).
                         .pathMatchers("/api/v1/admin/plot-reviews", "/api/v1/admin/plot-reviews/**").hasRole("OPERATOR")
+                        // D158 (#901): listing moderation, OPERATOR only (no ADMIN fallback).
+                        .pathMatchers("/api/v1/admin/listings", "/api/v1/admin/listings/**").hasRole("OPERATOR")
                         .pathMatchers(HttpMethod.POST, "/api/v1/admin/reputation/actions/propose").hasRole("OPERATOR")
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/admin/reputation/actions/*/approve",

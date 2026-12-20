@@ -56,6 +56,8 @@ public final class PlotFixtures {
         jdbc.update("DELETE FROM plot_province_check");
         jdbc.update("DELETE FROM listing_reservations");
         jdbc.update("DELETE FROM listing_edit_keys");
+        jdbc.update("DELETE FROM saved_listings");
+        jdbc.update("DELETE FROM listing_moderation_events");
         jdbc.update("DELETE FROM listings");
         jdbc.update("DELETE FROM plot_registry_entry");
     }

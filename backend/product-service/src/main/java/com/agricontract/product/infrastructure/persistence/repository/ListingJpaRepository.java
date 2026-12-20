@@ -31,8 +31,9 @@ public interface ListingJpaRepository extends JpaRepository<ListingJpaEntity, Lo
     Page<ListingJpaEntity> findBySellerId(String sellerId, Pageable pageable);
     long countBySellerId(String sellerId);
 
-    Page<ListingJpaEntity> findByStatusIn(Collection<ListingStatus> statuses, Pageable pageable);
-    long countByStatusIn(Collection<ListingStatus> statuses);
+    // searchListings: a suspended listing is hidden (D158)
+    Page<ListingJpaEntity> findByStatusInAndSuspendedAtIsNull(Collection<ListingStatus> statuses, Pageable pageable);
+    long countByStatusInAndSuspendedAtIsNull(Collection<ListingStatus> statuses);
 
     // MySQL applies single-table SET assignments left to right on already-updated values,
     // so status/closeReason are computed before quantityAvailable changes.
@@ -51,6 +52,7 @@ public interface ListingJpaRepository extends JpaRepository<ListingJpaEntity, Lo
               AND l.status IN (com.agricontract.product.domain.model.vo.ListingStatus.AVAILABLE,
                                com.agricontract.product.domain.model.vo.ListingStatus.PARTIALLY_COMMITTED)
               AND l.updatedAt = :expectedUpdatedAt
+              AND l.suspendedAt IS NULL
               AND l.quantityAvailable IS NOT NULL
               AND l.quantityAvailable >= :quantity
               AND (l.minOrderQuantity IS NULL OR l.minOrderQuantity <= :quantity)
@@ -124,4 +126,91 @@ public interface ListingJpaRepository extends JpaRepository<ListingJpaEntity, Lo
                   @Param("updatedAt") LocalDateTime updatedAt);
 
     List<ListingJpaEntity> findByListingIdInOrderByListingIdAsc(Collection<String> listingIds);
+
+    // listSellerListings (#901): q on the product name (LIKE pattern, ! escapes), status; the caller's Sort orders it
+    @Query("""
+            SELECT l FROM ListingJpaEntity l
+            WHERE l.sellerId = :sellerId
+              AND (:status IS NULL OR l.status = :status)
+              AND (:pattern IS NULL OR LOWER(l.productName) LIKE :pattern ESCAPE '!')
+            """)
+    List<ListingJpaEntity> findBySeller(@Param("sellerId") String sellerId, @Param("status") ListingStatus status,
+                                        @Param("pattern") String pattern, Pageable pageable);
+
+    @Query("""
+            SELECT COUNT(l) FROM ListingJpaEntity l
+            WHERE l.sellerId = :sellerId
+              AND (:status IS NULL OR l.status = :status)
+              AND (:pattern IS NULL OR LOWER(l.productName) LIKE :pattern ESCAPE '!')
+            """)
+    long countBySeller(@Param("sellerId") String sellerId, @Param("status") ListingStatus status,
+                       @Param("pattern") String pattern);
+
+    @Query("""
+            SELECT l.status, COUNT(l) FROM ListingJpaEntity l
+            WHERE l.sellerId = :sellerId
+              AND (:pattern IS NULL OR LOWER(l.productName) LIKE :pattern ESCAPE '!')
+            GROUP BY l.status
+            """)
+    List<Object[]> countBySellerPerStatus(@Param("sellerId") String sellerId, @Param("pattern") String pattern);
+
+    // listSavedListings (#901): newest save first; a suspended listing is hidden as getListing hides it (D158)
+    @Query("""
+            SELECT l FROM SavedListingJpaEntity s, ListingJpaEntity l
+            WHERE s.listingId = l.listingId AND s.userId = :userId AND l.suspendedAt IS NULL
+            ORDER BY s.savedAt DESC, s.id DESC
+            """)
+    List<ListingJpaEntity> findSavedBy(@Param("userId") String userId, Pageable pageable);
+
+    @Query("""
+            SELECT COUNT(s) FROM SavedListingJpaEntity s, ListingJpaEntity l
+            WHERE s.listingId = l.listingId AND s.userId = :userId AND l.suspendedAt IS NULL
+            """)
+    long countSavedBy(@Param("userId") String userId);
+
+    // searchListingsForStaff (#901): q on product name, listing id and seller id; any status; newest first
+    @Query("""
+            SELECT l FROM ListingJpaEntity l
+            WHERE (:status IS NULL OR l.status = :status)
+              AND (:suspended IS NULL OR (:suspended = TRUE AND l.suspendedAt IS NOT NULL)
+                                      OR (:suspended = FALSE AND l.suspendedAt IS NULL))
+              AND (:pattern IS NULL OR LOWER(l.productName) LIKE :pattern ESCAPE '!'
+                                    OR LOWER(l.listingId) LIKE :pattern ESCAPE '!'
+                                    OR LOWER(l.sellerId) LIKE :pattern ESCAPE '!')
+            ORDER BY l.createdAt DESC, l.listingId DESC
+            """)
+    List<ListingJpaEntity> findForStaff(@Param("status") ListingStatus status, @Param("suspended") Boolean suspended,
+                                        @Param("pattern") String pattern, Pageable pageable);
+
+    @Query("""
+            SELECT COUNT(l) FROM ListingJpaEntity l
+            WHERE (:status IS NULL OR l.status = :status)
+              AND (:suspended IS NULL OR (:suspended = TRUE AND l.suspendedAt IS NOT NULL)
+                                      OR (:suspended = FALSE AND l.suspendedAt IS NULL))
+              AND (:pattern IS NULL OR LOWER(l.productName) LIKE :pattern ESCAPE '!'
+                                    OR LOWER(l.listingId) LIKE :pattern ESCAPE '!'
+                                    OR LOWER(l.sellerId) LIKE :pattern ESCAPE '!')
+            """)
+    long countForStaff(@Param("status") ListingStatus status, @Param("suspended") Boolean suspended,
+                       @Param("pattern") String pattern);
+
+    // suspendListing / unsuspendListing (D158); status, inventory and updatedAt (the version token) stay as they are
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE ListingJpaEntity l
+            SET l.suspendedAt = :suspendedAt, l.suspendedReason = :reason, l.suspendedBy = :suspendedBy
+            WHERE l.listingId = :listingId
+            """)
+    int applySuspension(@Param("listingId") String listingId, @Param("suspendedAt") LocalDateTime suspendedAt,
+                        @Param("reason") String reason, @Param("suspendedBy") String suspendedBy);
+
+    // closeListing / reopenListing (#901); called only on a row locked by lockByListingId
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE ListingJpaEntity l
+            SET l.status = :status, l.closeReason = :closeReason, l.updatedAt = :updatedAt
+            WHERE l.listingId = :listingId
+            """)
+    int applyStatus(@Param("listingId") String listingId, @Param("status") ListingStatus status,
+                    @Param("closeReason") String closeReason, @Param("updatedAt") LocalDateTime updatedAt);
 }

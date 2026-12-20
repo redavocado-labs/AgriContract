@@ -1,14 +1,7 @@
 package com.agricontract.product.application.usecase;
 
-import com.agricontract.product.application.dto.ListingResponse;
-import com.agricontract.product.application.dto.ListingSearchItem;
 import com.agricontract.product.application.dto.ListingSearchQuery;
 import com.agricontract.product.application.dto.ListingSearchResult;
-import com.agricontract.product.application.dto.PagedResult;
-import com.agricontract.product.application.dto.ReputationLookup;
-import com.agricontract.product.application.dto.ReputationStatus;
-import com.agricontract.product.application.dto.SellerReputation;
-import com.agricontract.product.application.port.SellerReputationPort;
 import com.agricontract.product.common.exception.ReputationSignInRequiredException;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.repository.ListingRepository;
@@ -16,10 +9,7 @@ import com.agricontract.product.domain.repository.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Active listing search with seller reputation from the reputation-service public summary (reputation design §6.2).
@@ -30,8 +20,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ListActiveListingsUseCaseImpl implements ListActiveListingsUseCase {
     private final ListingRepository listingRepository;
-    private final SellerReputationPort sellerReputationPort;
-    private final ListingViews listingViews;
+    private final ListingSearchItems searchItems;
 
     @Override
     public ListingSearchResult execute(ListingSearchQuery query) {
@@ -41,34 +30,6 @@ public class ListActiveListingsUseCaseImpl implements ListActiveListingsUseCase 
         PageQuery page = query.page();
         List<Listing> listings = listingRepository.findOpenForReservation(page);
         long total = listingRepository.countOpenForReservation();
-        int totalPages = (int) Math.ceil((double) total / page.size());
-
-        List<ListingResponse> responses = listingViews.of(listings);
-
-        if (query.viewer() == null) {
-            List<ListingSearchItem> items = responses.stream()
-                    .map(response -> new ListingSearchItem(response, null)).toList();
-            return new ListingSearchResult(new PagedResult<>(items, total, totalPages),
-                    ReputationStatus.SIGN_IN_REQUIRED);
-        }
-
-        Set<String> sellerIds = new LinkedHashSet<>();
-        listings.forEach(listing -> sellerIds.add(listing.getSellerId()));
-        ReputationLookup lookup = sellerIds.isEmpty()
-                ? new ReputationLookup(Map.of(), true)
-                : sellerReputationPort.lookup(sellerIds);
-
-        List<ListingSearchItem> items = responses.stream()
-                .map(response -> new ListingSearchItem(response, lookup.bySeller().get(response.sellerId())))
-                .filter(item -> passes(item.sellerReputation(), query.minSellerScore()))
-                .toList();
-        ReputationStatus status = lookup.complete() ? ReputationStatus.AVAILABLE : ReputationStatus.UNAVAILABLE;
-        return new ListingSearchResult(new PagedResult<>(items, total, totalPages), status);
-    }
-
-    // Unknown (read failed) and unrated (no history yet) sellers pass: a new seller is not penalized for being new.
-    private static boolean passes(SellerReputation reputation, Integer minSellerScore) {
-        return minSellerScore == null || reputation == null || reputation.score() == null
-                || reputation.score() >= minSellerScore;
+        return searchItems.page(listings, total, page, query.viewer(), query.minSellerScore());
     }
 }

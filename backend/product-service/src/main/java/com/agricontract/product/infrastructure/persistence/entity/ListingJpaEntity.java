@@ -5,7 +5,6 @@ import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.model.vo.ListingStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -124,11 +123,21 @@ public class ListingJpaEntity {
     private String closeReason;
 
     // Idempotency-Key of the createListing request that inserted the row, unique per seller (V10); null on rows
+    // D158 suspension (V19): all three set while an OPERATOR has the listing suspended, all null otherwise. UTC.
+    @Column(name = "suspended_at")
+    private LocalDateTime suspendedAt;
+
+    @Column(name = "suspended_reason", length = 500)
+    private String suspendedReason;
+
+    @Column(name = "suspended_by", length = 255)
+    private String suspendedBy;
+
     // created before V10. Not part of the domain: only CreateListing's replay check reads it.
     @Column(name = "create_idempotency_key", length = 255, updatable = false)
     private String createIdempotencyKey;
 
-    @CreationTimestamp
+    // UTC, set on insert (#901 exposes it on StaffListingRow; @CreationTimestamp would use the JVM zone)
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -137,6 +146,13 @@ public class ListingJpaEntity {
     private LocalDateTime updatedAt;
 
     @PrePersist
+    void stampCreated() {
+        touchUpdatedAt();
+        if (createdAt == null) {
+            createdAt = updatedAt;
+        }
+    }
+
     @PreUpdate
     void touchUpdatedAt() {
         updatedAt = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);

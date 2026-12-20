@@ -18,7 +18,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -75,6 +78,20 @@ public class ReservationRepositoryImpl implements ReservationRepository {
             throw new IllegalArgumentException("Illegal reservation transition " + expected + " -> " + target);
         }
         return reservationJpaRepository.transition(contractId.value(), expected, target, LocalDateTime.now()) == 1;
+    }
+
+    @Override
+    public Map<ListingId, Long> countOpenByListing(Collection<ListingId> listingIds) {
+        if (listingIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<ListingId, Long> counts = new HashMap<>();
+        for (Object[] row : reservationJpaRepository.countByListingIdsAndStatuses(
+                listingIds.stream().map(ListingId::value).distinct().toList(),
+                List.of(ReservationStatus.RESERVED, ReservationStatus.SIGNED_RELEASABLE))) {
+            counts.put(new ListingId((String) row[0]), ((Number) row[1]).longValue());
+        }
+        return counts;
     }
 
     @Override

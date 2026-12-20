@@ -175,4 +175,49 @@ class ListingTest {
 
         assertThatThrownBy(() -> edit(listing, "999", "0")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    // ---------- D158 suspension ----------
+
+    @Test
+    void suspend_keepsStatusAndInventory_andBlocksTheSeller() {
+        Listing listing = coffee(new BigDecimal("30000"), ListingStatus.PARTIALLY_COMMITTED, null);
+
+        listing.suspend("Anh sai san pham", "operator-1", UPDATED_AT);
+
+        assertThat(listing.isSuspended()).isTrue();
+        assertThat(listing.getSuspension()).isEqualTo(
+                new ListingSuspension(UPDATED_AT, "Anh sai san pham", "operator-1"));
+        assertThat(listing.getStatus()).isEqualTo(ListingStatus.PARTIALLY_COMMITTED);
+        assertThat(listing.getQuantityAvailable()).isEqualByComparingTo("30000");
+        assertThatThrownBy(listing::closeBySeller).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> listing.reopen(BigDecimal.ZERO)).isInstanceOf(IllegalStateException.class);
+        assertThat(listing.classifyRejectedReserve(new BigDecimal("1000"), TOKEN)).isEqualTo(LISTING_STATE_CONFLICT);
+    }
+
+    @Test
+    void suspendTwice_orUnsuspendWhenNotSuspended_isAStateConflict() {
+        Listing listing = coffee(new BigDecimal("50000"), ListingStatus.AVAILABLE, null);
+
+        assertThatThrownBy(listing::unsuspend).isInstanceOf(IllegalStateException.class);
+        listing.suspend("Gia sai", "operator-1", UPDATED_AT);
+        assertThatThrownBy(() -> listing.suspend("Gia sai", "operator-1", UPDATED_AT))
+                .isInstanceOf(IllegalStateException.class);
+
+        listing.unsuspend();
+
+        assertThat(listing.isSuspended()).isFalse();
+        assertThat(listing.getSuspension()).isNull();
+        assertThat(listing.getStatus()).isEqualTo(ListingStatus.AVAILABLE);
+    }
+
+    @Test
+    void suspension_needsAReasonOfAtMost500Characters() {
+        Listing listing = coffee(new BigDecimal("50000"), ListingStatus.AVAILABLE, null);
+
+        assertThatThrownBy(() -> listing.suspend(" ", "operator-1", UPDATED_AT))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> listing.suspend("x".repeat(501), "operator-1", UPDATED_AT))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(listing.isSuspended()).isFalse();
+    }
 }

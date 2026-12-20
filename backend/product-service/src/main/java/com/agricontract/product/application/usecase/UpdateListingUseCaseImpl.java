@@ -7,6 +7,7 @@ import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ListingNotFoundException;
 import com.agricontract.product.common.exception.NotListingSellerException;
 import com.agricontract.product.common.exception.OfferedQuantityBelowReservedException;
+import com.agricontract.product.common.exception.ReservationConflictException;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.ListingId;
@@ -77,6 +78,11 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
             return replayed.get();
         }
 
+        if (listing.isSuspended()) {
+            // D158: an OPERATOR suspended it; the seller cannot change it until it is unsuspended
+            throw new ReservationConflictException(ReservationConflictException.LISTING_STATE_CONFLICT,
+                    "Listing " + id.value() + " is suspended");
+        }
         if (!listing.getProductId().equals(new ProductId(request.productId()))) {
             throw new IllegalArgumentException("productId of a listing cannot change");
         }
