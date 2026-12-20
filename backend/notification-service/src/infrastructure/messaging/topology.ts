@@ -30,14 +30,15 @@ export const TOPOLOGY = [
   },
   {
     // product-service's outbox exchange (OutboxPoller publishes every row
-    // here, routed by its event type): the Phase 1 category events and the
-    // plot evidence command share it, and its DLX.
+    // here, routed by its event type): the Phase 1 category events, the
+    // plot evidence and the listing moderation commands share it, and its DLX.
     exchange: 'agricontract.events',
     dlx: 'notification-svc.events.dlx',
     routingKeys: [
       'category.approved',
       'category.rejected',
       'notification.plot_evidence_requested',
+      'notification.listing_moderation_requested',
     ],
   },
   {
@@ -243,6 +244,11 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * and `contract_activated_requested`. Same exchange, row and DLX as the other
  * contract-service commands; contract-service declares them ahead (#909) with
  * these names and options byte for byte.
+ *
+ * `notification.listing_moderation_requested` (D158) tells a seller that an
+ * OPERATOR suspended or unsuspended a listing; same exchange, row and DLX as
+ * the plot evidence command, and the same rule should product-service declare
+ * it ahead.
  */
 export const COMMAND_ROUTING_KEYS = [
   'notification.contract_anchor_requested',
@@ -278,6 +284,7 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.contract_offer_received_requested',
   'notification.contract_signature_recorded_requested',
   'notification.contract_activated_requested',
+  'notification.listing_moderation_requested',
 ] as const;
 
 export type CommandRoutingKey = (typeof COMMAND_ROUTING_KEYS)[number];

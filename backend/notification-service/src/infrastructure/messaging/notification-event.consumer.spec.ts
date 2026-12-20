@@ -27,6 +27,8 @@ import {
   kycEnvelope,
   plotEvidenceCommand,
   plotEvidenceEnvelope,
+  listingModerationCommand,
+  listingModerationEnvelope,
   orgNoticeCommand,
   orgNoticeEnvelope,
   orgInvitationCommand,
@@ -145,6 +147,7 @@ const HANDLERS = [
   'verifierKeyAnchor',
   'mutualTerminationProposed',
   'plotEvidenceRequested',
+  'listingModeration',
   'organizationAuthorityNotice',
   'organizationInvitation',
   'staffAccountChanged',
@@ -659,6 +662,12 @@ describe('NotificationEventConsumer', () => {
       plotEvidenceCommand,
     ],
     [
+      'listingModeration',
+      'notification-svc.notification.listing_moderation_requested',
+      listingModerationEnvelope,
+      listingModerationCommand,
+    ],
+    [
       'organizationAuthorityNotice',
       'notification-svc.notification.organization_authority_notice_requested',
       orgNoticeEnvelope,
@@ -750,6 +759,16 @@ describe('NotificationEventConsumer', () => {
       'a plot evidence command on the KYC-result queue',
       'notification-svc.notification.user_kyc_result_requested',
       plotEvidenceEnvelope,
+    ],
+    [
+      'a plot evidence command on the listing moderation queue',
+      'notification-svc.notification.listing_moderation_requested',
+      plotEvidenceEnvelope,
+    ],
+    [
+      'a listing moderation command on the plot evidence queue',
+      'notification-svc.notification.plot_evidence_requested',
+      listingModerationEnvelope,
     ],
     [
       'an invitation on the authority notice queue',

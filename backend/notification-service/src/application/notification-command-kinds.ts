@@ -259,6 +259,15 @@ export const COMMAND_KINDS = {
     notificationType: 'PLOT_EVIDENCE_REQUESTED',
     templateVersion: 'plot-evidence-requested/v2',
   },
+  // notification.listing_moderation_requested (D158): an OPERATOR suspended or
+  // unsuspended a listing, to the seller's own address. One type for both
+  // actions: the contract's dedup key is eventId + recipientEmail +
+  // LISTING_MODERATION.
+  listingModeration: {
+    eventType: 'notification.listing_moderation_requested',
+    notificationType: 'LISTING_MODERATION',
+    templateVersion: 'listing-moderation/v1',
+  },
   // notification.audit_digest_requested (hash-chain §5.1): the weekly digest
   // to the Software Buyer contacts, only after WEEKLY_VERIFY_OK.
   auditDigest: {

@@ -23,6 +23,7 @@ import type {
   RemedyFinalizedRequestedCommand,
   NotificationRecipient,
   PlotEvidenceRequestedCommand,
+  ListingModerationRequestedCommand,
   OrganizationAuthorityNoticeRequestedCommand,
   OrganizationInvitationRequestedCommand,
   UserKycResultRequestedCommand,
@@ -1555,6 +1556,68 @@ export function plotEvidenceCommand(): PlotEvidenceRequestedCommand {
     reasons: ['OVERLAP', 'FOREST_RISK'],
     operatorNote: PLOT_OPERATOR_NOTE,
     requestedAt: '2026-11-29T03:00:00Z',
+  };
+}
+
+/*
+ * `notification.listing_moderation_requested`, as product-service is to write
+ * it (D158, #901): an OPERATOR suspended one of the seller's listings.
+ */
+export const LISTING_SELLER_ID = '6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d';
+export const LISTING_SELLER_EMAIL = 'seller@listing.test';
+export const LISTING_ID = '7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e';
+export const LISTING_PRODUCT_NAME = 'Cà phê Robusta Cư M’gar, vụ 2026';
+export const LISTING_REASON =
+  'Ảnh lô hàng không khớp với giấy chứng nhận đã tải lên.';
+const LISTING_MODERATION_EVENT_ID = '8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f';
+
+export function listingModerationEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: LISTING_MODERATION_EVENT_ID,
+    eventType: 'notification.listing_moderation_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-20T02:30:00.250Z',
+    producer: 'product-service',
+    aggregateId: LISTING_ID,
+    correlationId: '9d0e1f2a-3b4c-4d5e-9f6a-7b8c9d0e1f2a',
+    causationId: null,
+    payload: listingModerationPayload(),
+    ...overrides,
+  };
+}
+
+export function listingModerationPayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    listingId: LISTING_ID,
+    productName: LISTING_PRODUCT_NAME,
+    userId: LISTING_SELLER_ID,
+    recipientEmail: LISTING_SELLER_EMAIL,
+    action: 'SUSPENDED',
+    reason: LISTING_REASON,
+    occurredAt: '2026-12-20T02:30:00Z',
+    ...overrides,
+  };
+}
+
+export const listingModerationBody = (
+  overrides: Record<string, unknown> = {},
+): Buffer => Buffer.from(JSON.stringify(listingModerationEnvelope(overrides)));
+
+/** The command the parser is expected to produce from `listingModerationEnvelope()`. */
+export function listingModerationCommand(): ListingModerationRequestedCommand {
+  return {
+    eventId: LISTING_MODERATION_EVENT_ID,
+    listingId: LISTING_ID,
+    productName: LISTING_PRODUCT_NAME,
+    userId: LISTING_SELLER_ID,
+    recipientEmail: LISTING_SELLER_EMAIL,
+    action: 'SUSPENDED',
+    reason: LISTING_REASON,
+    occurredAt: '2026-12-20T02:30:00Z',
   };
 }
 
