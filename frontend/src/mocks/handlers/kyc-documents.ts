@@ -84,8 +84,7 @@ function downloadDocumentResponse(documentId: string, path: string) {
       path
     )
   }
-  const bytes = new TextEncoder().encode(`mock-kyc-document:${found.documentId}`)
-  return new HttpResponse(bytes, {
+  return new HttpResponse(`%PDF-1.4\n% mock kyc ${found.documentId}\n%%EOF`, {
     status: 200,
     headers: {
       "Content-Type": found.contentType,

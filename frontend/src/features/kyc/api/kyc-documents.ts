@@ -37,20 +37,33 @@ const CONTENT_TYPE_EXT: Record<KycDocument["contentType"], string> = {
   "image/png": ".png",
 }
 
-async function decodeBlobError(error: unknown): Promise<never> {
-  if (
-    axios.isAxiosError(error) &&
-    error.response &&
-    error.response.data instanceof Blob
-  ) {
+async function decodeBinaryError(error: unknown): Promise<never> {
+  if (axios.isAxiosError(error) && error.response) {
     try {
-      const text = await error.response.data.text()
-      error.response.data = JSON.parse(text) as unknown
+      const payload = error.response.data
+      if (payload instanceof Blob) {
+        error.response.data = JSON.parse(await payload.text()) as unknown
+      } else if (payload instanceof ArrayBuffer) {
+        error.response.data = JSON.parse(
+          new TextDecoder().decode(payload)
+        ) as unknown
+      } else if (ArrayBuffer.isView(payload)) {
+        error.response.data = JSON.parse(
+          new TextDecoder().decode(payload)
+        ) as unknown
+      }
     } catch {
       // Keep original response payload when body is not JSON.
     }
   }
   throw error
+}
+
+function toBlob(data: ArrayBuffer | Blob, contentType?: string): Blob {
+  if (data instanceof Blob) return data
+  return new Blob([data], {
+    type: contentType || "application/octet-stream",
+  })
 }
 
 export async function listMyKycDocuments(
@@ -84,13 +97,17 @@ export async function uploadMyKycDocument(
 
 export async function downloadMyKycDocument(documentId: string): Promise<Blob> {
   try {
-    const { data } = await apiClient.get<Blob>(
+    const response = await apiClient.get<ArrayBuffer>(
       `/api/v1/users/me/kyc-documents/${encodeURIComponent(documentId)}`,
-      { responseType: "blob" }
+      { responseType: "arraybuffer" }
     )
-    return data
+    const contentType =
+      typeof response.headers?.["content-type"] === "string"
+        ? response.headers["content-type"]
+        : undefined
+    return toBlob(response.data, contentType)
   } catch (error) {
-    return decodeBlobError(error)
+    return decodeBinaryError(error)
   }
 }
 
@@ -127,13 +144,17 @@ export async function downloadKycDocument(
   documentId: string
 ): Promise<Blob> {
   try {
-    const { data } = await apiClient.get<Blob>(
+    const response = await apiClient.get<ArrayBuffer>(
       `/api/v1/admin/users/${encodeURIComponent(userId)}/kyc-documents/${encodeURIComponent(documentId)}`,
-      { responseType: "blob" }
+      { responseType: "arraybuffer" }
     )
-    return data
+    const contentType =
+      typeof response.headers?.["content-type"] === "string"
+        ? response.headers["content-type"]
+        : undefined
+    return toBlob(response.data, contentType)
   } catch (error) {
-    return decodeBlobError(error)
+    return decodeBinaryError(error)
   }
 }
 

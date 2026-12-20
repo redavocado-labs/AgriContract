@@ -441,7 +441,7 @@ describe("OPERATOR KYC review panel", () => {
         "*/api/v1/admin/users/:userId/kyc-documents/:documentId",
         ({ params }) => {
           downloadSpy(params.userId, params.documentId)
-          return new HttpResponse(new Uint8Array([1, 2, 3]), {
+          return new HttpResponse("%PDF-1.4\n% mock kyc\n%%EOF", {
             status: 200,
             headers: { "Content-Type": "application/pdf" },
           })
@@ -488,18 +488,18 @@ describe("OPERATOR KYC review panel", () => {
     expect(downloadSpy).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole("button", { name: "Xem" }))
-    await waitFor(() =>
+    await waitFor(() => {
       expect(downloadSpy).toHaveBeenCalledWith(
         "22222222-2222-4222-8222-222222222222",
         "ready-license-id"
       )
-    )
-    expect(createObjectURLSpy).toHaveBeenCalledTimes(1)
-    expect(openSpy).toHaveBeenCalledWith(
-      "blob:kyc-preview",
-      "_blank",
-      "noopener"
-    )
+      expect(createObjectURLSpy).toHaveBeenCalledTimes(1)
+      expect(openSpy).toHaveBeenCalledWith(
+        "blob:kyc-preview",
+        "_blank",
+        "noopener"
+      )
+    })
   })
 })
 
