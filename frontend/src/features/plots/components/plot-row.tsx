@@ -15,12 +15,19 @@ const plotEudrMeta: Record<
   INCONCLUSIVE: { label: "Chưa đủ dữ liệu", variant: "neutral" },
 }
 
+interface PlotRowLabel {
+  label: string
+  variant: "success" | "warning" | "danger" | "neutral" | "info"
+}
+
 interface PlotRowProps {
   name: string
   province: string
   areaHectares?: number | null
   eudrStatus: PlotEudrStatus
   sourceLabel?: string
+  /** #765: further labels after the EUDR badge (verification level, extract, field photo, review). */
+  labels?: PlotRowLabel[]
   to?: string
   onSelect?: () => void
   className?: string
@@ -39,6 +46,7 @@ function PlotRow({
   areaHectares,
   eudrStatus,
   sourceLabel,
+  labels,
   to,
   onSelect,
   className,
@@ -61,6 +69,11 @@ function PlotRow({
 
       <div className="flex flex-wrap items-center gap-2 lg:justify-end">
         <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
+        {labels?.map((item) => (
+          <StatusBadge key={item.label} variant={item.variant}>
+            {item.label}
+          </StatusBadge>
+        ))}
       </div>
 
       <span
@@ -107,4 +120,4 @@ function PlotRow({
 }
 
 export { PlotRow }
-export type { PlotEudrStatus, PlotRowProps }
+export type { PlotEudrStatus, PlotRowLabel, PlotRowProps }

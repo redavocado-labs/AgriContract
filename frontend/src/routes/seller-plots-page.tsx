@@ -4,6 +4,7 @@ import { PlotRow, type PlotEudrStatus } from "@/features/plots"
 import type { PlotRegistryItem } from "@/features/seller-catalog/api/catalog"
 import { AddPlotModal } from "@/features/seller-catalog/components/add-plot-modal"
 import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
+import { plotStatusLabels } from "@/features/seller-catalog/lib/plot-labels"
 import { declaredProvinceLabel } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { cn } from "@/shared/lib/utils"
@@ -194,6 +195,7 @@ export function SellerPlotsPage() {
                 areaHectares={item.areaHectares}
                 eudrStatus={mapPlotEudr(item)}
                 sourceLabel={item.source === "KML_IMPORT" ? "Đa giác KML" : "Ghim GPS"}
+                labels={plotStatusLabels(item)}
                 to={`/seller/plots/${encodeURIComponent(item.registryEntryId)}`}
               />
             ))}

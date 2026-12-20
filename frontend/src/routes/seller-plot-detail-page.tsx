@@ -13,6 +13,7 @@ import {
   PlotEvidencePanel,
 } from "@/features/seller-catalog/components/plot-actions-panel"
 import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
+import { hasOpenReview } from "@/features/seller-catalog/lib/plot-labels"
 import { declaredProvinceLabel } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { TwoColumn } from "@/shared/layout"
@@ -70,7 +71,8 @@ export function SellerPlotDetailPage() {
     )
   }
 
-  const underReview = plot.geoVerificationStatus === "PENDING"
+  // D111: an open UC12 review locks the shape like a pending forest check; the server answers 409 PLOT_UNDER_REVIEW
+  const underReview = plot.geoVerificationStatus === "PENDING" || hasOpenReview(plot)
   const provinceLabel = declaredProvinceLabel(plot.declaredProvince)
   const eudrLabels = eudrQuery.data?.labels
   const overallMeta = eudrLabels

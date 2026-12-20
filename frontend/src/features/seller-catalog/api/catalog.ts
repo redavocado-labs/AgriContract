@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { apiClient, newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
+import { plotReviewReasons, plotReviewStatuses } from "@/features/plots"
 import type { ProvinceCode } from "../lib/provinces"
 
 const numOrDecimal = z
@@ -17,8 +18,26 @@ export const plotRegistryItemSchema = z.object({
   geoVerificationStatus: z.enum(["PENDING", "CHECKED", "UNVERIFIED"]),
   geoRiskLevel: z.enum(["LOW_RISK", "HIGH_RISK", "INCONCLUSIVE"]).nullable(),
   importedAt: z.string(),
+  // UC10/UC11/UC12 (#765): verification level, latest extract scan, field photo and the plot's latest review
+  verificationLevel: z.enum(["SELF_DECLARED", "CADASTRAL_BACKED"]).default("SELF_DECLARED"),
+  cadastralExtractStatus: z.enum(["PENDING_SCAN", "ACCEPTED", "REJECTED"]).nullable().default(null),
+  fieldPhotoVerifiedAt: z.string().nullable().default(null),
+  review: z
+    .object({
+      reviewId: z.string().min(1),
+      status: z.enum(plotReviewStatuses),
+      reasons: z.array(z.enum(plotReviewReasons)),
+      note: z.string().nullable(),
+      decidedAt: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
 })
 export type PlotRegistryItem = z.infer<typeof plotRegistryItemSchema>
+
+/** UC10/UC11 upload cap of product-service and the gateway (10 MiB). */
+export const PLOT_FILE_MAX_BYTES = 10 * 1024 * 1024
+export const CADASTRAL_EXTRACT_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const
 
 export const plotRegistryPageSchema = z.object({
   content: z.array(plotRegistryItemSchema),
@@ -499,6 +518,20 @@ const catalogErrors: Record<string, string> = {
   IDEMPOTENCY_KEY_REUSED:
     "Mã giao dịch đã được dùng cho nội dung khác. Vui lòng thử lại.",
   VALIDATION_FAILED: "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường.",
+  PLOT_NOT_FOUND: "Không tìm thấy lô đất, có thể lô đã bị xoá.",
+  NOT_PLOT_OWNER: "Lô đất này không thuộc tài khoản của bạn.",
+  PLOT_UNDER_REVIEW:
+    "Lô đất đang được vận hành xem xét, chưa thể sửa hoặc xoá cho tới khi có kết luận.",
+  FILE_TOO_LARGE: "Tệp vượt quá 10 MB. Vui lòng chọn tệp nhỏ hơn.",
+  PLOT_REEVALUATION_NOT_ALLOWED:
+    "Chỉ lô có rủi ro rừng cao hoặc chưa kết luận mới được gửi ảnh tại vườn để đánh giá lại.",
+  PHOTO_GPS_MISSING:
+    "Ảnh không có dữ liệu vị trí GPS. Bật định vị cho máy ảnh rồi chụp lại tại vườn.",
+  PHOTO_TOO_OLD:
+    "Ảnh không có ngày chụp hoặc đã chụp quá 7 ngày. Vui lòng chụp ảnh mới tại vườn.",
+  // MSG25
+  PHOTO_OUTSIDE_PLOT:
+    "Ảnh không được chụp bên trong lô đất đã đăng ký. Hãy chụp ảnh mới tại lô bằng máy ảnh.",
 }
 
 export function catalogErrorMessage(error: unknown): string {
@@ -514,7 +547,7 @@ export function catalogErrorMessage(error: unknown): string {
   if (parsed.status === 403)
     return "Chỉ tài khoản Bên bán đã xác minh mới được thực hiện thao tác này."
   if (parsed.status === 413)
-    return "Tệp vượt quá giới hạn dung lượng của cổng API (mặc định 1 MB trên Gateway)."
+    return "Tệp vượt quá giới hạn dung lượng cho phép."
   if (parsed.status >= 500)
     return "Dịch vụ sản phẩm tạm thời không khả dụng. Vui lòng thử lại sau."
   if (error instanceof Error && !parsed.status) return error.message
