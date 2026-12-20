@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /**
  * `notification.audit_digest_requested` (notification-commands.yaml
@@ -10,8 +11,7 @@ import type { NotificationRecipient } from './notification-recipient';
  *
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface AuditDigestRequestedCommand {
-  eventId: string;
+export interface AuditDigestRequestedCommand extends CommandEnvelope {
   recipients: NotificationRecipient[];
   /** SHA-256 of the chain's head record, lowercase hex. */
   recordHash: string;

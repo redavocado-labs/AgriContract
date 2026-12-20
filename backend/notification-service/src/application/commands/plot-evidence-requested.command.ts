@@ -1,3 +1,5 @@
+import type { CommandEnvelope } from './command-envelope';
+
 /**
  * Why the Operator reviews the plot: the contract's `reasons` enum (D104;
  * PROVINCE_MISMATCH added by D107).
@@ -24,8 +26,7 @@ export const PLOT_EVIDENCE_NOTE_MAX_LENGTH = 1000;
  * is the envelope's: the dedup key's event (design §5), so a second request
  * on the same plot is a new command and a second email.
  */
-export interface PlotEvidenceRequestedCommand {
-  eventId: string;
+export interface PlotEvidenceRequestedCommand extends CommandEnvelope {
   registryEntryId: string;
   /** The seller's own label for the plot, shown as sent. */
   householdLabel: string;

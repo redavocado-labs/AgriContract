@@ -1,3 +1,5 @@
+import type { CommandEnvelope } from './command-envelope';
+
 /** What happened to an organisation's authority: the contract's `noticeType` enum. */
 export const ORGANIZATION_NOTICE_TYPES = [
   'AUTHORITY_GRANTED',
@@ -38,8 +40,7 @@ export type OrganizationPermission = (typeof ORGANIZATION_PERMISSIONS)[number];
  * null (or an empty list) when absent; the template leaves out what it was
  * not sent.
  */
-export interface OrganizationAuthorityNoticeRequestedCommand {
-  eventId: string;
+export interface OrganizationAuthorityNoticeRequestedCommand extends CommandEnvelope {
   organizationId: string;
   organizationName: string;
   noticeType: OrganizationNoticeType;

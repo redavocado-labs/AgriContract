@@ -1,3 +1,5 @@
+import type { CommandEnvelope } from './command-envelope';
+
 /** Why no inspector could be assigned: the contract's `reason` enum. */
 export const LEVEL15_WAITING_REASONS = ['NO_ELIGIBLE', 'ALL_EXCLUDED'] as const;
 export type Level15WaitingReason = (typeof LEVEL15_WAITING_REASONS)[number];
@@ -24,8 +26,7 @@ export type Level15WaitingStage = (typeof LEVEL15_WAITING_STAGES)[number];
  * because the dispute ended while it was still waiting (D57). `eventId` is the envelope's: the dedup key's event
  * (design §5), so each stage is its own email.
  */
-export interface Level15AssignmentWaitingRequestedCommand {
-  eventId: string;
+export interface Level15AssignmentWaitingRequestedCommand extends CommandEnvelope {
   contractId: string;
   milestoneId: string;
   reason: Level15WaitingReason;

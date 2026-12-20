@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /**
  * `notification.reconciliation_mismatch_requested` (notification-commands.yaml
@@ -11,8 +12,7 @@ import type { NotificationRecipient } from './notification-recipient';
  * (`type: object`): the email shows it whole and reads no field from it.
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface ReconciliationMismatchRequestedCommand {
-  eventId: string;
+export interface ReconciliationMismatchRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   mismatchSummary: Record<string, unknown>;

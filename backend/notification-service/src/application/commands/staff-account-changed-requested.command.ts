@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The staff roles a staff account holds, exactly one each (user-service design §13). */
 export const STAFF_ROLES = [
@@ -23,8 +24,7 @@ export const STAFF_REASON_MAX_LENGTH = 1000;
  * quietly create staff accounts to propose and approve alone; `recipients`
  * are those ADMINs, chosen by user-service.
  */
-export interface StaffAccountChangedRequestedCommand {
-  eventId: string;
+export interface StaffAccountChangedRequestedCommand extends CommandEnvelope {
   userId: string;
   role: StaffRole;
   action: StaffAction;

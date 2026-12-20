@@ -45,6 +45,7 @@ describe('D147 contract commands: Vietnamese mails (D146) and the bell', () => {
   it('NEW_OFFER and TERMS_REVISED are two kinds, two texts', async () => {
     const base = {
       eventId: 'e-1',
+      occurredAt: '2026-12-11T03:00:00Z',
       contractId: CONTRACT,
       recipients: [SELLER],
       changedBy: 'BUYER' as const,
@@ -74,6 +75,7 @@ describe('D147 contract commands: Vietnamese mails (D146) and the bell', () => {
   it('the first signature asks the other party to sign the same fingerprint', async () => {
     await new NotifyContractSignatureRecordedUseCase(sender).execute({
       eventId: 'e-3',
+      occurredAt: '2026-12-11T03:00:00Z',
       contractId: CONTRACT,
       recipients: [BUYER],
       signedBy: 'SELLER',
@@ -92,6 +94,7 @@ describe('D147 contract commands: Vietnamese mails (D146) and the bell', () => {
   it('the activation goes to both parties, with the first milestone on the bell', async () => {
     await new NotifyContractActivatedUseCase(sender).execute({
       eventId: 'e-4',
+      occurredAt: '2026-12-11T03:00:00Z',
       contractId: CONTRACT,
       recipients: [BUYER, SELLER],
       activatedAt: '2026-12-11T03:00:00Z',
@@ -109,6 +112,8 @@ describe('D147 contract commands: Vietnamese mails (D146) and the bell', () => {
         recipientUserId: 'buyer-1',
         contractId: CONTRACT,
         milestoneId: MILESTONE,
+        // This use case builds its own source: it must keep occurredAt.
+        createdAt: new Date('2026-12-11T03:00:00Z'),
       }),
       expect.objectContaining({
         recipientUserId: 'seller-1',

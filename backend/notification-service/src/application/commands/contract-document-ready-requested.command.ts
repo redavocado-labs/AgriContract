@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /**
  * `notification.contract_document_ready_requested` (notification-commands.yaml
@@ -12,8 +13,7 @@ import type { NotificationRecipient } from './notification-recipient';
  * `x-deduplication-key`): a second command for the same document never sends
  * a second final PDF to the same recipient.
  */
-export interface ContractDocumentReadyRequestedCommand {
-  eventId: string;
+export interface ContractDocumentReadyRequestedCommand extends CommandEnvelope {
   documentId: string;
   contractId: string;
   recipients: NotificationRecipient[];

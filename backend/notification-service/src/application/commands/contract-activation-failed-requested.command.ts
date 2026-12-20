@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** Whose deposit could not be locked: the contract's `failedLeg` enum. */
 export const FAILED_LEGS = ['BUYER', 'SELLER', 'BOTH'] as const;
@@ -21,8 +22,7 @@ export type ActivationNextAction = (typeof ACTIVATION_NEXT_ACTIONS)[number];
  *
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface ContractActivationFailedRequestedCommand {
-  eventId: string;
+export interface ContractActivationFailedRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   failedLeg: FailedLeg;

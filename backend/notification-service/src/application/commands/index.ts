@@ -1,3 +1,4 @@
+export type { CommandEnvelope } from './command-envelope';
 export type { CategoryApprovedCommand } from './category-approved.command';
 export type { CategoryRejectedCommand } from './category-rejected.command';
 export {

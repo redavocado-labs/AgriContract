@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** Which milestone email this is: the contract's `statusType` enum. */
 export const MILESTONE_STATUS_TYPES = [
@@ -25,8 +26,7 @@ export type MilestoneStatusType = (typeof MILESTONE_STATUS_TYPES)[number];
  * email, never a reason to dead-letter the command. `eventId` is the
  * envelope's: the dedup key's event (design §5).
  */
-export interface MilestoneStatusRequestedCommand {
-  eventId: string;
+export interface MilestoneStatusRequestedCommand extends CommandEnvelope {
   contractId: string;
   milestoneId: string;
   recipients: NotificationRecipient[];

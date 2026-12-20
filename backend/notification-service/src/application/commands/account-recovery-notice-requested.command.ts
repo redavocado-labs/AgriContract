@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 export const RECOVERY_STAGES = [
   'REQUESTED',
@@ -20,8 +21,7 @@ export type RecoveryStage = (typeof RECOVERY_STAGES)[number];
  * - COMPLETED: the wait ended with no objection, the new contacts apply;
  * - RECOVERED_BY_PHONE: the account moved to a new email after a phone OTP.
  */
-export interface AccountRecoveryNoticeRequestedCommand {
-  eventId: string;
+export interface AccountRecoveryNoticeRequestedCommand extends CommandEnvelope {
   userId: string;
   requestId: string | null;
   stage: RecoveryStage;

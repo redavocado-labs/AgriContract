@@ -1,3 +1,5 @@
+import type { CommandEnvelope } from './command-envelope';
+
 /** The contract's `reason`: 1 to 500 characters. */
 export const ESCROW_REMEDY_REJECTED_REASON_MAX_LENGTH = 500;
 
@@ -14,8 +16,7 @@ export const ESCROW_REMEDY_REJECTED_REASON_MAX_LENGTH = 500;
  * this service's `notification.operatorEmail`. `eventId` is the envelope's:
  * the dedup key's event (design §5).
  */
-export interface EscrowRemedyRejectedRequestedCommand {
-  eventId: string;
+export interface EscrowRemedyRejectedRequestedCommand extends CommandEnvelope {
   contractId: string;
   remedyDecisionId: string;
   /** escrow-service's own words: free text, never logged. */

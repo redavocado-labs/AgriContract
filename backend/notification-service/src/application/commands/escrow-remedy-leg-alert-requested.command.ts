@@ -1,4 +1,5 @@
 import type { PartyRole } from './contract-terminated-requested.command';
+import type { CommandEnvelope } from './command-envelope';
 
 /**
  * `notification.escrow_remedy_leg_alert_requested` (notification-commands.yaml
@@ -13,8 +14,7 @@ import type { PartyRole } from './contract-terminated-requested.command';
  * failed legs (RetryRemedyLegs); escrow resends with the same bank command id.
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface EscrowRemedyLegAlertRequestedCommand {
-  eventId: string;
+export interface EscrowRemedyLegAlertRequestedCommand extends CommandEnvelope {
   contractId: string;
   remedyDecisionId: string;
   remedyLegId: string;

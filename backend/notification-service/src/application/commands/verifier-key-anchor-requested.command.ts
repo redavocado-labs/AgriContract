@@ -1,3 +1,5 @@
+import type { CommandEnvelope } from './command-envelope';
+
 /**
  * `notification.verifier_key_anchor_requested` (notification-commands.yaml
  * `verifierKeyAnchorRequested`), published by bank-service once a rotation of
@@ -9,8 +11,7 @@
  * One address, `recipientEmail`; there is no `payload.recipients`. `eventId`
  * is the envelope's: the dedup key's event (design §5).
  */
-export interface VerifierKeyAnchorRequestedCommand {
-  eventId: string;
+export interface VerifierKeyAnchorRequestedCommand extends CommandEnvelope {
   recipientEmail: string;
   /** Any non-empty string, shown as sent. */
   publicKeyFingerprint: string;

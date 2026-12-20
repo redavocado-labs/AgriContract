@@ -4,6 +4,7 @@ import type {
   RemedyLeg,
 } from './contract-terminated-requested.command';
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The contract's `finalQualityDisposition` values (besides null). */
 export const QUALITY_DISPOSITIONS = [
@@ -33,8 +34,7 @@ export type DecisionSource = (typeof DECISION_SOURCES)[number];
  * `remedyLegs[].role` is the party that RECEIVES the money of the leg (D86).
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface RemedyFinalizedRequestedCommand {
-  eventId: string;
+export interface RemedyFinalizedRequestedCommand extends CommandEnvelope {
   remedyDecisionId: string;
   attributionDecisionId: string;
   breachCaseId: string | null;

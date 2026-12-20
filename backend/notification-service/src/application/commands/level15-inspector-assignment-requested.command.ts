@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** Which point of the assignment the command reports: the contract's `stage` enum. */
 export const LEVEL15_INSPECTOR_STAGES = ['ASSIGNED', 'CANCELLED'] as const;
@@ -17,8 +18,7 @@ export type Level15InspectorStage = (typeof LEVEL15_INSPECTOR_STAGES)[number];
  * envelope's: the dedup key's event (design §5), so each stage is its own
  * email.
  */
-export interface Level15InspectorAssignmentRequestedCommand {
-  eventId: string;
+export interface Level15InspectorAssignmentRequestedCommand extends CommandEnvelope {
   contractId: string;
   milestoneId: string;
   commissionId: string;
