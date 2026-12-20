@@ -16,4 +16,6 @@ public interface AssignmentLifecycleRepository {
     void insert(TimedAssignment assignment);
     boolean end(String commissionId, Instant endedAt);
     List<TimedAssignment> overdue(Instant now, int limit);
+    void lockInspector(String inspectorId);
+    List<TimedAssignment> activeForInspector(String inspectorId);
 }

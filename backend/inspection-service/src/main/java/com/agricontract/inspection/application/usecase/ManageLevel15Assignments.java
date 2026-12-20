@@ -1,6 +1,7 @@
 package com.agricontract.inspection.application.usecase;
 
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
+import com.agricontract.inspection.application.dto.StaffAccountChangedCommand;
 import com.agricontract.inspection.application.port.AssignmentAlerts;
 import com.agricontract.inspection.application.port.AssignmentWaitingRepository;
 import com.agricontract.inspection.application.port.InspectorEligibilityPort;
@@ -8,13 +9,15 @@ import com.agricontract.inspection.application.port.TransactionRunner;
 import com.agricontract.inspection.domain.model.TimedAssignment;
 import com.agricontract.inspection.domain.model.WaitingAssignment;
 import com.agricontract.inspection.domain.repository.AssignmentLifecycleRepository;
+import com.agricontract.inspection.domain.repository.Level15ReportRepository;
 import com.agricontract.calendar.VietnamBusinessDays;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
@@ -29,6 +32,7 @@ public class ManageLevel15Assignments {
     private static final Logger LOG = LoggerFactory.getLogger(ManageLevel15Assignments.class);
     private static final int BATCH_SIZE = 100;
     private final AssignmentLifecycleRepository assignments;
+    private final Level15ReportRepository reports;
     private final InspectorEligibilityPort inspectors;
     private final VietnamBusinessDays calendar;
     private final RandomGenerator random;
@@ -93,13 +97,50 @@ public class ManageLevel15Assignments {
             if (old.reportDueAt().isAfter(now)) {
                 return;
             }
-            if (!assignments.end(commissionId, old.reportDueAt())) {
-                throw new IllegalStateException("Assignment already ended");
-            }
-            pick(old.contractId(), old.milestoneId(), old.reportDueBusinessDays(), old.initiatedByActorId(),
-                    old.assignedByService(), WaitingAssignment.Reason.ALL_EXCLUDED,
-                    assignments.previousInspectors(old.contractId(), old.milestoneId()), UUID.randomUUID().toString(), null);
+            replace(old, old.reportDueAt(), UUID.randomUUID().toString(), null);
         });
+    }
+
+    public void staffChanged(StaffAccountChangedCommand change) {
+        if (!"INSPECTOR".equals(change.role())) {
+            return;
+        }
+        switch (change.action()) {
+            case LOCKED -> reassignInspector(change, null);
+            case LICENCE_SHORTENED -> reassignInspector(change,
+                    Objects.requireNonNull(change.authorizationExpiresAt()));
+            case CREATED, UNLOCKED -> { }
+        }
+    }
+
+    private void reassignInspector(StaffAccountChangedCommand change, Instant expiry) {
+        transactions.inExistingTransaction(() -> {
+            // Serialize the scan with assignment creation for this inspector, including uncommitted inserts.
+            assignments.lockInspector(change.userId());
+            for (var candidate : assignments.activeForInspector(change.userId())) {
+                if (expiry != null && candidate.reportDueAt().isBefore(expiry)) {
+                    continue;
+                }
+                assignments.lock(candidate.contractId(), candidate.milestoneId());
+                var active = assignments.active(candidate.contractId(), candidate.milestoneId());
+                if (active.isEmpty() || !active.get().commissionId().equals(candidate.commissionId())
+                        || reports.hasConfirmedReport(candidate.commissionId())) {
+                    continue;
+                }
+                Instant endedAt = now();
+                replace(candidate, endedAt.isBefore(candidate.assignedAt()) ? candidate.assignedAt() : endedAt,
+                        change.correlationId(), change.eventId().toString());
+            }
+        });
+    }
+
+    private void replace(TimedAssignment old, Instant endedAt, String correlationId, String causationId) {
+        if (!assignments.end(old.commissionId(), endedAt)) {
+            throw new IllegalStateException("Assignment already ended");
+        }
+        pick(old.contractId(), old.milestoneId(), old.reportDueBusinessDays(), old.initiatedByActorId(),
+                old.assignedByService(), WaitingAssignment.Reason.ALL_EXCLUDED,
+                assignments.previousInspectors(old.contractId(), old.milestoneId()), correlationId, causationId);
     }
 
     private void pick(String contract, String milestone, int days, String actor, String service,
@@ -114,8 +155,9 @@ public class ManageLevel15Assignments {
             }
             return;
         }
-        var candidates = candidates(excluded);
-        if (candidates.isEmpty()) {
+        if (tryAssign(pending, excluded, correlationId, causationId)) {
+            waiting.delete(pending.key());
+        } else {
             attempted = now();
             LocalDate startDate = attempted.atZone(VietnamBusinessDays.ICT).toLocalDate();
             LocalDate reminder = calendar.isBusinessDay(startDate) ? startDate : null;
@@ -123,28 +165,35 @@ public class ManageLevel15Assignments {
             pending = new WaitingAssignment(contract, milestone, reason, days, service, actor,
                     attempted, attempted, reminder);
             alerts.waitingChanged(pending, AssignmentAlerts.Stage.WAITING_STARTED, correlationId, causationId);
-        } else {
-            assign(contract, milestone, days, actor, service, candidates, correlationId, causationId);
-            waiting.delete(pending.key());
         }
     }
 
-    private List<String> candidates(Set<String> excluded) {
+    private boolean tryAssign(WaitingAssignment pending, Set<String> excluded, String correlationId, String causationId) {
         // The complete authoritative pool is fetched for each attempt. No local registry or cached eligibility.
-        return inspectors.loadEligibleInspectors().stream().distinct()
-                .filter(id -> !excluded.contains(id)).toList();
-    }
-
-    private void assign(String contract, String milestone, int days, String actor, String service,
-                        List<String> candidates, String correlationId, String causationId) {
-        String inspector = candidates.get(random.nextInt(candidates.size()));
-        String email = inspectors.loadInspectorEmail(inspector);
-        Instant assigned = now();
-        var assignment = new TimedAssignment(UUID.randomUUID().toString(), contract, milestone,
-                inspector, assigned, null, days, calendar.deadline(assigned, days), actor, service,
-                assigned.plus(freeCancellationWindow));
-        assignments.insert(assignment);
-        alerts.assigned(assignment, email, correlationId, causationId);
+        var pool = inspectors.loadEligibleInspectors();
+        int days = pending.reportDueBusinessDays();
+        Instant deadline = calendar.deadline(now(), days);
+        var candidates = new ArrayList<>(pool.stream().distinct()
+                .filter(candidate -> !excluded.contains(candidate.userId()) && candidate.licensedPast(deadline))
+                .toList());
+        while (!candidates.isEmpty()) {
+            var candidate = candidates.remove(random.nextInt(candidates.size()));
+            assignments.lockInspector(candidate.userId());
+            // The existing notification lookup also refreshes eligibility after taking the inspector lock.
+            var recipient = inspectors.loadAssignmentRecipient(candidate.userId());
+            Instant assigned = now();
+            Instant actualDeadline = calendar.deadline(assigned, days);
+            if (!candidate.licensedPast(actualDeadline) || !recipient.eligibility().isEligibleAt(actualDeadline)) {
+                continue;
+            }
+            var assignment = new TimedAssignment(UUID.randomUUID().toString(), pending.contractId(),
+                    pending.milestoneId(), candidate.userId(), assigned, null, days, actualDeadline,
+                    pending.initiatedByActorId(), pending.assignedByService(), assigned.plus(freeCancellationWindow));
+            assignments.insert(assignment);
+            alerts.assigned(assignment, recipient.email(), correlationId, causationId);
+            return true;
+        }
+        return false;
     }
 
     public void retryWaiting(WaitingAssignment.Key key) {
@@ -163,11 +212,8 @@ public class ManageLevel15Assignments {
             if (assignments.active(key.contractId(), key.milestoneId()).isPresent()) {
                 throw new IllegalStateException("Waiting request has an active assignment");
             }
-            var candidates = candidates(assignments.previousInspectors(key.contractId(), key.milestoneId()));
-            if (!candidates.isEmpty()) {
-                assign(key.contractId(), key.milestoneId(), pending.reportDueBusinessDays(),
-                        pending.initiatedByActorId(), pending.assignedByService(), candidates,
-                        UUID.randomUUID().toString(), null);
+            var excluded = assignments.previousInspectors(key.contractId(), key.milestoneId());
+            if (tryAssign(pending, excluded, UUID.randomUUID().toString(), null)) {
                 waiting.delete(key);
                 alerts.waitingChanged(pending, AssignmentAlerts.Stage.ASSIGNED, UUID.randomUUID().toString(), null);
                 return;

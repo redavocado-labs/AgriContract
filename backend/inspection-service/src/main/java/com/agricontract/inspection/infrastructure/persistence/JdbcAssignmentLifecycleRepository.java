@@ -88,4 +88,22 @@ public class JdbcAssignmentLifecycleRepository implements AssignmentLifecycleRep
         return jdbc.query("SELECT * FROM level1_5_inspection_assignment WHERE active_slot=1 AND report_due_at<=? ORDER BY report_due_at,commission_id LIMIT ?",
                 ROW, Timestamp.from(now), limit);
     }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockInspector(String inspectorId) {
+        jdbc.update("""
+                INSERT INTO level1_5_inspector_assignment_lock (inspector_id) VALUES (?)
+                ON DUPLICATE KEY UPDATE inspector_id=VALUES(inspector_id)
+                """, inspectorId);
+    }
+
+    @Override
+    public List<TimedAssignment> activeForInspector(String inspectorId) {
+        return jdbc.query("""
+                SELECT * FROM level1_5_inspection_assignment
+                WHERE inspector_id=? AND ended_at IS NULL
+                ORDER BY contract_id, milestone_id
+                """, ROW, inspectorId);
+    }
 }

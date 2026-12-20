@@ -17,6 +17,7 @@ class AssignmentBatchTest {
     private final AssignmentWaitingRepository waiting = mock(AssignmentWaitingRepository.class);
     private final Instant now = Instant.parse("2026-12-01T00:00:00Z");
     private final ManageLevel15Assignments lifecycle = spy(new ManageLevel15Assignments(assignments,
+            mock(com.agricontract.inspection.domain.repository.Level15ReportRepository.class),
             mock(InspectorEligibilityPort.class), mock(VietnamBusinessDays.class), mock(RandomGenerator.class),
             mock(AssignmentAlerts.class), Clock.fixed(now, ZoneOffset.UTC), mock(TransactionRunner.class), waiting, Duration.ofHours(1)));
 
