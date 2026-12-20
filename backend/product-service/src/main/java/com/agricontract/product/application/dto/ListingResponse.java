@@ -9,6 +9,7 @@ import lombok.Builder;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -49,7 +50,11 @@ public record ListingResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean saved,
         // D158: the owner and OPERATOR only; left out for anyone else
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean suspended,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String suspendedReason
+        @JsonInclude(JsonInclude.Include.NON_NULL) String suspendedReason,
+        // #901: when the listing was created (UTC)
+        @JsonInclude(JsonInclude.Include.NON_NULL) Instant createdAt,
+        // #901: the product's current images, cover first; left out when the product cannot be read
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<String> imageUrls
 ) {
 
     /** suspended and suspendedReason, for the owner or an OPERATOR (D158). */
@@ -88,6 +93,7 @@ public record ListingResponse(
                 .estimatedAvailabilityDate(goods.estimatedAvailabilityDate())
                 .traceabilityEvidencePackageId(goods.traceabilityEvidencePackageId())
                 .plots(List.copyOf(plots))
+                .createdAt(listing.getCreatedAt())
                 .build();
     }
 }

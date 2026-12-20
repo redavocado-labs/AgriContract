@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface ProductJpaRepository extends JpaRepository<ProductJpaEntity, Long> {
     Optional<ProductJpaEntity> findByProductId(String productId);
 
+    List<ProductJpaEntity> findByProductIdIn(Collection<String> productIds);
+
     // productCount of the category lists (#901): products per category, only the categories asked for
     @Query("select p.categoryId, count(p) from ProductJpaEntity p where p.categoryId in :categoryIds group by p.categoryId")
     List<Object[]> countByCategoryIds(@Param("categoryIds") Collection<String> categoryIds);

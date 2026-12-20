@@ -9,7 +9,9 @@ import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
 import com.agricontract.product.domain.model.vo.ListingStatus;
 import com.agricontract.product.domain.model.vo.ListingSuspension;
+import com.agricontract.product.domain.repository.ListingFacets;
 import com.agricontract.product.domain.repository.ListingRepository;
+import com.agricontract.product.domain.repository.ListingSearchFilter;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.SellerListingFilter;
 import com.agricontract.product.domain.repository.StaffListingFilter;
@@ -17,6 +19,7 @@ import com.agricontract.product.infrastructure.persistence.entity.ListingJpaEnti
 import com.agricontract.product.infrastructure.persistence.entity.ListingPlotJpaEntity;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapper;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapper;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -44,13 +47,11 @@ import java.util.stream.Collectors;
 @Repository
 @RequiredArgsConstructor
 public class ListingRepositoryImpl implements ListingRepository {
-    private static final List<ListingStatus> OPEN_FOR_RESERVATION =
-            List.of(ListingStatus.AVAILABLE, ListingStatus.PARTIALLY_COMMITTED);
-
     private final ListingMapper listingMapper;
     private final ListingJpaRepository listingJpaRepository;
     private final ListingPlotJpaRepository listingPlotJpaRepository;
     private final PlotRegistryMapper plotRegistryMapper;
+    private final EntityManager entityManager;
 
     @Override
     @Transactional // a self-call does not go through the proxy, so this needs its own annotation
@@ -163,13 +164,18 @@ public class ListingRepositoryImpl implements ListingRepository {
     }
 
     @Override
-    public List<Listing> findOpenForReservation(PageQuery page) {
-        return toDomain(listingJpaRepository.findByStatusInAndSuspendedAtIsNull(OPEN_FOR_RESERVATION, toPageable(page)).getContent());
+    public List<Listing> searchOpen(ListingSearchFilter filter, PageQuery page) {
+        return toDomain(new ListingSearchQueries(entityManager).search(filter, page.page(), page.size()));
     }
 
     @Override
-    public long countOpenForReservation() {
-        return listingJpaRepository.countByStatusInAndSuspendedAtIsNull(OPEN_FOR_RESERVATION);
+    public long countOpen(ListingSearchFilter filter) {
+        return new ListingSearchQueries(entityManager).count(filter);
+    }
+
+    @Override
+    public ListingFacets facetsOfOpen(ListingSearchFilter filter) {
+        return new ListingSearchQueries(entityManager).facets(filter);
     }
 
     @Override

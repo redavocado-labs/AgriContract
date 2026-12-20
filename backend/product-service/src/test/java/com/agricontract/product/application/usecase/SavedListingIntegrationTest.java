@@ -31,11 +31,13 @@ import com.agricontract.product.infrastructure.config.ClockConfig;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapperImpl;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
+import com.agricontract.product.infrastructure.persistence.mapper.ProductMapper;
 import com.agricontract.product.infrastructure.persistence.mapper.ReservationMapperImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ListingEditKeyRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ListingRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.ProductRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ReservationRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.SavedListingRepositoryImpl;
 import com.agricontract.product.testsupport.GoodsFixtures;
@@ -43,6 +45,7 @@ import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -81,7 +84,8 @@ import static org.mockito.Mockito.when;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({ListingRepositoryImpl.class, ReservationRepositoryImpl.class, PlotRegistryRepositoryImpl.class,
         ListingEditKeyRepositoryImpl.class, ListingMapperImpl.class, ReservationMapperImpl.class,
-        PlotRegistryMapperImpl.class, SpringTransactionRunner.class, ClockConfig.class, ListingViews.class,
+        PlotRegistryMapperImpl.class, SpringTransactionRunner.class, ClockConfig.class, ListingViews.class, ProductRepositoryImpl.class, ProductMapper.class,
+        JacksonAutoConfiguration.class,
         PlotReviewRepositoryImpl.class, SavedListingRepositoryImpl.class, ListingSearchItems.class,
         SaveListingUseCaseImpl.class, UnsaveListingUseCaseImpl.class, ListSavedListingsUseCaseImpl.class,
         GetListingUseCaseImpl.class, ListActiveListingsUseCaseImpl.class, ListingStatusChanges.class,
