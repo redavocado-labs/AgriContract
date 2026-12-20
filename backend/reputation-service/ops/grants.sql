@@ -19,3 +19,5 @@ GRANT SELECT, INSERT, UPDATE ON reputation_db.event_outbox TO 'reputation_runtim
 GRANT SELECT, INSERT, UPDATE ON reputation_db.pair_risk_state TO 'reputation_runtime'@'%';
 GRANT SELECT, INSERT ON reputation_db.pair_risk_detection_receipt TO 'reputation_runtime'@'%';
 GRANT SELECT, INSERT ON reputation_db.governance_decision_command TO 'reputation_runtime'@'%';
+GRANT SELECT, INSERT ON reputation_db.governance_staff_event_receipt TO 'reputation_runtime'@'%';
+GRANT SELECT, INSERT, UPDATE ON reputation_db.governance_proposer_mutex TO 'reputation_runtime'@'%';

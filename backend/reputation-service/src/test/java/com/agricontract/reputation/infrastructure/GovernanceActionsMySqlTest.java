@@ -39,7 +39,7 @@ class GovernanceActionsMySqlTest {
     final UUID arbitrator = UUID.randomUUID();
 
     @AfterEach void clear() {
-        for (String table : List.of("governance_decision_command", "governance_action_request", "lock_event_receipt", "event_outbox",
+        for (String table : List.of("governance_staff_event_receipt", "governance_proposer_mutex", "governance_decision_command", "governance_action_request", "pair_risk_state", "lock_event_receipt", "event_outbox",
                 "user_lock_state", "lock_override_event", "lock_entry")) jdbc.update("DELETE FROM " + table);
     }
 
@@ -58,6 +58,78 @@ class GovernanceActionsMySqlTest {
     int count(String table) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class); }
     UUID proposeUnlock(Actor actor, UUID entry, String reason) {
         return actions.proposeUnlock(actor, UUID.randomUUID(), entry, reason).id();
+    }
+
+    @Test void staffLockCancelsPendingOncePreservesReasonAndAllowsReplacement() throws Exception {
+        UUID entry = lock(UUID.randomUUID(), 2);
+        UUID id = proposeUnlock(maker(), entry, "original reason");
+        UUID eventId = UUID.randomUUID();
+        actions.staffAccountChanged(eventId, operator, true);
+        actions.staffAccountChanged(eventId, operator, true);
+        var row = jdbc.queryForMap("SELECT status,reason,decided_by,decided_role,decided_at,decision_note FROM governance_action_request WHERE request_id=?", id.toString());
+        assertThat(row).containsEntry("status", "CANCELLED").containsEntry("reason", "original reason")
+                .containsEntry("decided_by", null).containsEntry("decided_role", null).containsEntry("decision_note", "PROPOSER_LOCKED");
+        assertThat(row.get("decided_at")).isNotNull();
+        assertThatThrownBy(() -> actions.approve(checker(), id, UUID.randomUUID(), "approve")).isInstanceOf(ManageGovernanceActions.Conflict.class);
+        assertThatThrownBy(() -> actions.reject(checker(), id, UUID.randomUUID(), "reject")).isInstanceOf(ManageGovernanceActions.Conflict.class);
+        var envelope = new ObjectMapper().readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox ORDER BY id DESC LIMIT 1", String.class));
+        assertThat(envelope.path("payload").path("stage").asText()).isEqualTo("CANCELLED");
+        assertThat(envelope.path("payload").path("reason").asText()).isEqualTo("original reason");
+        assertThat(envelope.path("payload").path("note").asText()).isEqualTo("PROPOSER_LOCKED");
+        assertThat(envelope.path("payload").path("arbitratorId").isNull()).isTrue();
+        assertThat(count("event_outbox")).isEqualTo(2);
+        actions.staffAccountChanged(UUID.randomUUID(), operator, false);
+        assertThat(actions.listActions(maker(), "CANCELLED", true, 0, 10).content()).hasSize(1);
+        proposeUnlock(new Actor(UUID.randomUUID(), List.of("OPERATOR")), entry, "replacement");
+        assertThat(count("event_outbox")).isEqualTo(3);
+    }
+
+    @Test void cancellationAndDecisionSerializeOnActionRow() throws Exception {
+        UUID id = proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "reason");
+        var results = ReputationMySqlTest.race(() -> { actions.staffAccountChanged(UUID.randomUUID(), operator, true); return "LOCK"; },
+                () -> decideSafely(id, false));
+        assertThat(results).contains("LOCK");
+        String status = jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, id.toString());
+        assertThat(status).isIn("CANCELLED", "REJECTED");
+        assertThat(count("event_outbox")).isEqualTo(2);
+    }
+
+    @Test void lockCancelsBothProposalTypesAndLeavesOtherMakersAndDecisionsUntouched() {
+        UUID buyer = UUID.randomUUID(), seller = UUID.randomUUID();
+        jdbc.update("INSERT INTO pair_risk_state VALUES (?,?,'ELEVATED_RISK',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 1 DAY),1)", buyer.toString(), seller.toString());
+        UUID clear = actions.proposeClear(maker(), UUID.randomUUID(), buyer, seller, "clear reason").id();
+        UUID unlock = proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "unlock reason");
+        UUID other = proposeUnlock(new Actor(UUID.randomUUID(), List.of("OPERATOR")), lock(UUID.randomUUID(), 2), "other");
+        UUID decided = proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "decided");
+        actions.reject(checker(), decided, UUID.randomUUID(), "rejected");
+        actions.staffAccountChanged(UUID.randomUUID(), operator, true);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM governance_action_request WHERE request_id IN (?,?) AND status='CANCELLED'", Integer.class, clear.toString(), unlock.toString())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, other.toString())).isEqualTo("PROPOSED");
+        assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, decided.toString())).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForObject("SELECT status FROM pair_risk_state WHERE buyer_id=? AND seller_id=?", String.class, buyer.toString(), seller.toString())).isEqualTo("ELEVATED_RISK");
+        assertThat(count("event_outbox")).isEqualTo(7);
+    }
+
+    @Test void failedOutboxRollsBackCancellationAndReceiptSoDeliveryCanRetry() {
+        UUID id = proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "reason");
+        UUID eventId = UUID.randomUUID();
+        var publisher = org.mockito.Mockito.mock(GovernanceEventPublisher.class);
+        org.mockito.Mockito.doThrow(new IllegalStateException("outbox unavailable")).when(publisher)
+                .recorded(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("CANCELLED"),
+                        org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        var failing = new ManageGovernanceActions(transactions, new JdbcGovernanceActionStore(runtime), null, null, publisher);
+        assertThatThrownBy(() -> failing.staffAccountChanged(eventId, operator, true)).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, id.toString())).isEqualTo("PROPOSED");
+        assertThat(count("governance_staff_event_receipt")).isZero();
+        actions.staffAccountChanged(eventId, operator, true);
+        assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, id.toString())).isEqualTo("CANCELLED");
+    }
+
+    @Test void cancellationEventMatchesGovernanceContract() throws Exception {
+        proposeUnlock(maker(), lock(UUID.randomUUID(), 2), "reason");
+        actions.staffAccountChanged(UUID.randomUUID(), operator, true);
+        var envelope = new ObjectMapper().readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox ORDER BY id DESC LIMIT 1", String.class));
+        FrozenSchemas.assertEvent("reputationGovernanceActionRecorded", envelope);
     }
 
     @Test void approvalIsAtomicAndRetainsOverlappingLock() throws Exception {

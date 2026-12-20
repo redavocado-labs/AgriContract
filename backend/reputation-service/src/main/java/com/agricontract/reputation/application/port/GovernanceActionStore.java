@@ -21,6 +21,10 @@ public interface GovernanceActionStore {
     LockTarget activeLock(UUID entryId);
     void propose(Action action);
     Action acquire(UUID actionId);
+    void lockProposer(UUID proposer);
+    boolean claimStaffEvent(UUID eventId);
+    List<Action> pendingByProposer(UUID proposer);
+    void cancel(UUID actionId, Instant decidedAt);
     void appendOverride(Action action, UUID arbitrator);
     void decide(UUID actionId, String status, UUID arbitrator, String note, Instant decidedAt);
     Page<Action> listActions(String status, UUID proposer, int page, int size);
