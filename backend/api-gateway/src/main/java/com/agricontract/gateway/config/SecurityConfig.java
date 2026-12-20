@@ -211,6 +211,13 @@ public class SecurityConfig {
                                 "/api/v1/contracts/*/milestones/*/force-majeure/resolve").hasRole("ARBITRATOR")
                         // D127 (#244): the force majeure queue is ARBITRATOR only; only the seller claims.
                         .pathMatchers(HttpMethod.GET, "/api/v1/arbitration/force-majeure").hasRole("ARBITRATOR")
+                        // #906: a contract read for arbitration (getContractForArbitration) is ARBITRATOR only.
+                        .pathMatchers(HttpMethod.GET, "/api/v1/arbitration/contracts/*").hasRole("ARBITRATOR")
+                        // #906: staff contract search and detail (searchContractsForStaff, getContractForStaff).
+                        .pathMatchers("/api/v1/admin/contracts", "/api/v1/admin/contracts/**").hasRole("OPERATOR")
+                        // #906: the failed money leg queue (listFailedMoneyLegs) is OPERATOR only; the other escrow
+                        // reads stay on the authenticated wildcard and escrow-service checks the party.
+                        .pathMatchers(HttpMethod.GET, "/api/v1/escrows/failed-legs").hasRole("OPERATOR")
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/contracts/*/milestones/*/force-majeure").hasRole("SELLER")
                         // #239: the failed milestone funding queue is OPERATOR only (listMilestoneFundingFailures).

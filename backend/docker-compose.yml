@@ -458,6 +458,8 @@ services:
       CONTRACT_SERVICE_URL: http://contract-service:8083
       ESCROW_SERVICE_URL: http://escrow-service:8084
       NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      # the push-only websocket /ws/v1/notifications is proxied over ws:// (#906)
+      NOTIFICATION_SERVICE_WS_URL: ws://notification-service:8085
       BANK_SERVICE_URL: http://bank-service:8086
       INSPECTION_SERVICE_URL: http://inspection-service:8087
       REPUTATION_SERVICE_URL: http://reputation-service:8088

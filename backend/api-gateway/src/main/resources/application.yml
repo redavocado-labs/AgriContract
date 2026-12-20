@@ -235,6 +235,14 @@ spring:
           predicates:
             - Path=/ws/v1/conversations
 
+        # #906 (D147): push-only websocket of the caller's in-app notifications, handled like /ws/v1/conversations:
+        # one-time ticket (D160) redeemed by SecurityConfig, identity set by UserContextInjectionFilter.
+        - id: notification-websocket
+          uri: ${NOTIFICATION_SERVICE_WS_URL:ws://localhost:8085}
+          order: 0
+          predicates:
+            - Path=/ws/v1/notifications
+
         - id: user-service
           uri: ${USER_SERVICE_URL:http://localhost:8081}
           order: 1
@@ -252,7 +260,7 @@ spring:
           uri: ${CONTRACT_SERVICE_URL:http://localhost:8083}
           order: 1
           predicates:
-            - Path=/api/v1/contracts/**, /api/v1/arbitration/**
+            - Path=/api/v1/contracts/**, /api/v1/arbitration/**, /api/v1/admin/contracts/**
         - id: escrow-service
           uri: ${ESCROW_SERVICE_URL:http://localhost:8084}
           order: 1
@@ -313,6 +321,13 @@ spring:
           order: 1
           predicates:
             - Path=/api/v1/conversations/**, /api/v1/admin/conversations/**
+        # #906 (D147): the caller's in-app notifications and email preferences. /internal/v1/notifications/** (OTP)
+        # is still never routed.
+        - id: notification-service
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
+          order: 1
+          predicates:
+            - Path=/api/v1/notifications/**
 
 gateway:
   internal-secret: ${GATEWAY_INTERNAL_SECRET}
