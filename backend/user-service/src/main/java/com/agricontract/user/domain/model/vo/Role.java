@@ -1,5 +1,8 @@
 package com.agricontract.user.domain.model.vo;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 public enum Role {
     SELLER,
     BUYER,
@@ -8,9 +11,11 @@ public enum Role {
     OPERATOR,
     ARBITRATOR;
 
-    // OPERATOR proposes and ARBITRATOR approves maker-checker actions, so one account must never hold both
-    // (data-governance-phase2-design.md §5.2).
-    public boolean isSeparatedFrom(Role other) {
-        return (this == OPERATOR && other == ARBITRATOR) || (this == ARBITRATOR && other == OPERATOR);
+    private static final Set<Role> STAFF = EnumSet.of(ADMIN, INSPECTOR, OPERATOR, ARBITRATOR);
+
+    // Staff accounts are created by an ADMIN and keep their role for life; self-registration only gives BUYER or
+    // SELLER, so a trading account never becomes staff (user-service design §13, D141).
+    public boolean isStaff() {
+        return STAFF.contains(this);
     }
 }

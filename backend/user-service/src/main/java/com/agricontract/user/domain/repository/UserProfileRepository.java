@@ -1,6 +1,7 @@
 package com.agricontract.user.domain.repository;
 
 import com.agricontract.user.domain.model.UserProfile;
+import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 
@@ -9,7 +10,25 @@ import java.util.List;
 import java.util.Optional;
 
 public interface UserProfileRepository {
-    List<String> findEligibleInspectorIds(Instant now);
+    // INSPECTOR, VERIFIED, licence not expired at now, not locked by an ADMIN (design §4.3, §13).
+    List<UserProfile> findEligibleInspectors(Instant now);
+
+    // Locks every ADMIN row until the caller's transaction ends and returns them, so the last-active-ADMIN check and
+    // the lock it guards cannot interleave with another lock. Caller's transaction.
+    List<UserProfile> findAdminsForUpdate();
+
+    // Accounts of this role that no ADMIN has locked, ordered by userId.
+    List<UserProfile> findUnlockedByRole(Role role);
+
+    // True when any profile has this address as contact or proven email (case-insensitive).
+    boolean existsByEmail(String email);
+
+    // nameContains: part of organizationName, null for no name filter; role: null for every role. Ordered by
+    // organizationName, then userId. page is zero-based.
+    PageSlice<UserProfile> search(String nameContains, Role role, int page, int size);
+
+    record PageSlice<T>(List<T> content, long totalElements) {
+    }
     // Insert only: a duplicate userId raises UserAlreadyExistsException.
     UserProfile save(UserProfile userProfile);
 

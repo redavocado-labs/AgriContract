@@ -1,7 +1,6 @@
 package com.agricontract.user.infrastructure.web;
 
 import com.agricontract.user.application.dto.AdminUserResponse;
-import com.agricontract.user.application.dto.AssignUserRoleCommand;
 import com.agricontract.user.application.dto.GetKycProfileCommand;
 import com.agricontract.user.application.dto.KycDecisionResponse;
 import com.agricontract.user.application.dto.KycQueueItemResponse;
@@ -9,14 +8,12 @@ import com.agricontract.user.application.dto.ListUsersByVerificationStatusComman
 import com.agricontract.user.application.dto.PageResult;
 import com.agricontract.user.application.dto.RejectUserCommand;
 import com.agricontract.user.application.dto.VerifyUserCommand;
-import com.agricontract.user.application.usecase.AssignUserRoleUseCase;
 import com.agricontract.user.application.usecase.GetKycProfileUseCase;
 import com.agricontract.user.application.usecase.ListUsersByVerificationStatusUseCase;
 import com.agricontract.user.application.usecase.RejectUserUseCase;
 import com.agricontract.user.application.usecase.VerifyUserUseCase;
 import com.agricontract.user.common.PaginatedResponse;
 import com.agricontract.user.infrastructure.web.dto.AdminUserQueryRequest;
-import com.agricontract.user.infrastructure.web.dto.AssignUserRoleRequest;
 import com.agricontract.user.infrastructure.web.dto.RejectUserRequest;
 import com.agricontract.user.infrastructure.web.dto.VerifyUserRequest;
 import jakarta.validation.Valid;
@@ -26,7 +23,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-// Role checks (OPERATOR for KYC, ADMIN for role assignment) are enforced in SecurityConfig. The actor is the authenticated principal set by
+// Role checks (OPERATOR for KYC) are enforced in SecurityConfig. The actor is the authenticated principal set by
 // HeaderAuthenticationFilter, never re-read from the raw header, so decision and audit metadata always match who was authorized.
 @RestController
 @RequestMapping("/api/v1/admin/users")
@@ -36,7 +33,6 @@ public class AdminUserController {
     private final GetKycProfileUseCase getKycProfileUseCase;
     private final VerifyUserUseCase verifyUserUseCase;
     private final RejectUserUseCase rejectUserUseCase;
-    private final AssignUserRoleUseCase assignUserRoleUseCase;
 
     @GetMapping
     public ResponseEntity<PaginatedResponse<KycQueueItemResponse>> listUsers(
@@ -77,13 +73,4 @@ public class AdminUserController {
                 new RejectUserCommand(userId, actorId, req.reason())));
     }
 
-    @PutMapping("/{userId}/role")
-    public ResponseEntity<AdminUserResponse> assignRole(
-            @PathVariable String userId,
-            @RequestBody @Valid AssignUserRoleRequest req,
-            @AuthenticationPrincipal String actorId
-    ) {
-        return ResponseEntity.ok(assignUserRoleUseCase.execute(
-                new AssignUserRoleCommand(userId, actorId, req.role())));
-    }
 }

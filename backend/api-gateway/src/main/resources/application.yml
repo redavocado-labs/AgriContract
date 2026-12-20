@@ -242,7 +242,7 @@ spring:
             # KYC admin API is owned by user-service; other /api/v1/admin/** prefixes belong to their own services.
             # #838 (D132, D136): organizations, members, authorizations and the caller's own consent ledger.
             # searchAccounts (/api/v1/admin/accounts) is the staff lookup by organization name.
-            - Path=/api/v1/users/**, /api/v1/admin/users/**, /api/v1/admin/accounts, /api/v1/organizations/**, /api/v1/admin/organizations/**, /api/v1/consents/**
+            - Path=/api/v1/users/**, /api/v1/admin/users/**, /api/v1/admin/staff/**, /api/v1/admin/accounts, /api/v1/organizations/**, /api/v1/admin/organizations/**, /api/v1/consents/**
         - id: product-service
           uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
           order: 1

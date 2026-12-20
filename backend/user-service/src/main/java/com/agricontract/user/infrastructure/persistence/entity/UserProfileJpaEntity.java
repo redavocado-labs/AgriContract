@@ -69,6 +69,10 @@ public class UserProfileJpaEntity {
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
+    // Staff accounts only (V13, design §13): set while an ADMIN has the account locked.
+    @Column(name = "staff_locked_at")
+    private Instant staffLockedAt;
+
     @Version
     @Column(nullable = false)
     private Long version;
