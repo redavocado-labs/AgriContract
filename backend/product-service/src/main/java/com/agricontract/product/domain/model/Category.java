@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // Aggregate Root
-// State machine: PENDING → APPROVED | REJECTED
+// State machine: PENDING → APPROVED | REJECTED; APPROVED ⇄ ARCHIVED (D157)
 @Getter
 public class Category {
 
@@ -98,6 +98,40 @@ public class Category {
         this.status = CategoryStatus.REJECTED;
         this.rejectionReason = reason;
         this.domainEvents.add(new CategoryRejectedEvent(this.categoryId.value(), this.name, this.proposedByEmail, reason));
+    }
+
+    /**
+     * Operator rename (renameCategory, #901 Q4): PENDING or APPROVED only. Products and listings keep the category
+     * id; new contract snapshots read the current name. The caller checks the name against every other category.
+     */
+    public void rename(String name, String normalizedName) {
+        if (this.status != CategoryStatus.PENDING && this.status != CategoryStatus.APPROVED) {
+            throw new IllegalStateException("Category status must be PENDING or APPROVED to rename it");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Category name must not be blank");
+        }
+        if (normalizedName == null || normalizedName.isBlank()) {
+            throw new IllegalArgumentException("Category normalizedName must not be blank");
+        }
+        this.name = name;
+        this.normalizedName = normalizedName;
+    }
+
+    /** archiveCategory (D157): APPROVED → ARCHIVED. The name stays taken, so unarchive can bring it back. */
+    public void archive() {
+        if (this.status != CategoryStatus.APPROVED) {
+            throw new IllegalStateException("Category status must be APPROVED to archive it");
+        }
+        this.status = CategoryStatus.ARCHIVED;
+    }
+
+    /** unarchiveCategory (D157): ARCHIVED → APPROVED, same id, so its products and listings point at it again. */
+    public void unarchive() {
+        if (this.status != CategoryStatus.ARCHIVED) {
+            throw new IllegalStateException("Category status must be ARCHIVED to unarchive it");
+        }
+        this.status = CategoryStatus.APPROVED;
     }
 
     // New products and listings need an approved coffee category (design §1, matrix 22).
