@@ -555,6 +555,8 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-guest}
       # Forest baseline rows the geo check reads (V9). The demo stack uses demo-daklak-v1 (compose.demo.yml, #725).
       PLOT_FOREST_BASELINE_DATASET_VERSION: ${PLOT_FOREST_BASELINE_DATASET_VERSION:-nf2020v1-forty2020v1-a70-b40-daklak}
+      # listBusinessDays (#901); same list as contract-service
+      VIETNAM_HOLIDAYS: ${VIETNAM_HOLIDAYS:-2026-01-01,2026-02-16,2026-02-17,2026-02-18,2026-02-19,2026-02-20,2026-04-27,2026-04-30,2026-05-01,2026-09-01,2026-09-02,2027-01-01}
     depends_on:
       product-db:
         condition: service_healthy

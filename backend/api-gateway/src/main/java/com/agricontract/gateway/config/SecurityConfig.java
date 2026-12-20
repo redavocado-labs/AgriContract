@@ -162,6 +162,11 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET,
                                 "/api/v1/listings",
                                 "/api/v1/listings/{listingId:" + UUID + "}",
+                                // #901 public reads: search box suggestions, reference lists, home page counts
+                                "/api/v1/listings/suggestions",
+                                "/api/v1/reference/provinces",
+                                "/api/v1/reference/business-days",
+                                "/api/v1/public/stats",
                                 "/api/v1/products/{productId:" + UUID + "}",
                                 // Reference prices.
                                 "/api/v1/prices/{commodity:" + UPPER_CODE + "}/{province}",

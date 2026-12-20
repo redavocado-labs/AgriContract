@@ -12,6 +12,7 @@ import com.agricontract.product.application.usecase.CloseListingUseCase;
 import com.agricontract.product.application.usecase.CreateListingUseCase;
 import com.agricontract.product.application.usecase.GetListingUseCase;
 import com.agricontract.product.application.usecase.GetSellerListingsUseCase;
+import com.agricontract.product.application.usecase.SuggestListingsUseCase;
 import com.agricontract.product.application.usecase.UnsaveListingUseCase;
 import com.agricontract.product.application.usecase.SaveListingUseCase;
 import com.agricontract.product.application.usecase.ListSavedListingsUseCase;
@@ -58,6 +59,7 @@ class ListingSearchControllerTest {
     @MockBean private ListSavedListingsUseCase listSavedListingsUseCase;
     @MockBean private SaveListingUseCase saveListingUseCase;
     @MockBean private UnsaveListingUseCase unsaveListingUseCase;
+    @MockBean private SuggestListingsUseCase suggestListingsUseCase;
 
     private static ListingSearchResult result(SellerReputation reputation, ReputationStatus status) {
         ListingResponse listing = ListingResponse.builder().listingId("listing-1").sellerId("seller-1")

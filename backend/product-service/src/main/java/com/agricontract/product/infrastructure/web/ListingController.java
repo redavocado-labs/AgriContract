@@ -8,6 +8,7 @@ import com.agricontract.product.application.dto.ListingSearchQuery;
 import com.agricontract.product.application.dto.ListingSearchRequest;
 import com.agricontract.product.application.dto.ListingSearchResponse;
 import com.agricontract.product.application.dto.ListingSearchResult;
+import com.agricontract.product.application.dto.ListingSuggestion;
 import com.agricontract.product.application.dto.PagedResult;
 import com.agricontract.product.application.dto.ReputationViewer;
 import com.agricontract.product.application.dto.SavedListingsRequest;
@@ -40,6 +41,7 @@ public class ListingController {
     private final ListSavedListingsUseCase listSavedListingsUseCase;
     private final SaveListingUseCase saveListingUseCase;
     private final UnsaveListingUseCase unsaveListingUseCase;
+    private final SuggestListingsUseCase suggestListingsUseCase;
     private final UpdateListingUseCase updateListingUseCase;
 
     // Public search. A signed-in viewer also gets seller reputation and may filter by it (reputation design §6.2);
@@ -70,6 +72,13 @@ public class ListingController {
     @GetMapping("/{listingId}")
     public ResponseEntity<ListingResponse> getListing(@PathVariable String listingId, Authentication authentication) {
         return ResponseEntity.ok(getListingUseCase.execute(listingId, viewer(authentication)));
+    }
+
+    /** suggestListings (#901): public; at most 10 product names, then regions. */
+    @GetMapping("/suggestions")
+    public ResponseEntity<List<ListingSuggestion>> suggestListings(
+            @RequestParam String q) {
+        return ResponseEntity.ok(suggestListingsUseCase.execute(q));
     }
 
     /** listSavedListings (#901): the buyer's saved listings, newest save first, as a ListingSearchPage. */
