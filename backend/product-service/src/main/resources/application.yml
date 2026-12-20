@@ -61,6 +61,10 @@ reservation:
   orphan-reaper-batch-size: ${RESERVATION_ORPHAN_REAPER_BATCH_SIZE:100}
 
 product:
+  calendar:
+    # Comma-separated YYYY-MM-DD Vietnam public holidays (shared/java-business-calendar), served by
+    # listBusinessDays (#901). Required: startup fails without it.
+    vietnam-holidays: ${VIETNAM_HOLIDAYS:}
   dlq-monitor:
     # WARN event=product_dlq_nonempty while product-svc.*.dlq has messages
     enabled: ${PRODUCT_DLQ_MONITOR_ENABLED:true}

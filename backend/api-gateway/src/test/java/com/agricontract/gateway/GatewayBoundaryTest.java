@@ -647,6 +647,24 @@ class GatewayBoundaryTest {
     }
 
     @Test
+    void publicReferenceRoutes_withoutToken_areForwardedAnonymously() throws InterruptedException {
+        for (String path : List.of("/api/v1/listings/suggestions?q=ca", "/api/v1/reference/provinces",
+                "/api/v1/reference/business-days?from=2026-09-01&to=2026-09-30", "/api/v1/public/stats")) {
+            downstream.enqueue(new MockResponse().setResponseCode(200));
+
+            client.get().uri(path)
+                    .header("X-User-Id", "attacker")
+                    .exchange()
+                    .expectStatus().isOk();
+
+            RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+            assertThat(received).isNotNull();
+            assertThat(received.getPath()).isEqualTo(path);
+            assertThat(received.getHeader("X-User-Id")).isNull();
+        }
+    }
+
+    @Test
     void manualPrice_withoutToken_isRejected() throws InterruptedException {
         client.post().uri("/api/v1/prices/manual")
                 .exchange()

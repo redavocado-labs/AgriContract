@@ -39,7 +39,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/listings",
                                 "/api/v1/listings/{listingId}",
-                                "/api/v1/products/{productId}").permitAll()
+                                "/api/v1/products/{productId}",
+                                // #901 public reference reads; /listings/suggestions also matches {listingId}
+                                "/api/v1/reference/provinces",
+                                "/api/v1/reference/business-days",
+                                "/api/v1/public/stats").permitAll()
                         // docker compose healthcheck probes this without gateway headers; HeaderAuthenticationFilter skips the
                         // same two paths, so without this rule the probe got a 403 and the container stayed unhealthy
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/info").permitAll()
