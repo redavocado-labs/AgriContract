@@ -31,9 +31,6 @@ public interface ListingJpaRepository extends JpaRepository<ListingJpaEntity, Lo
     Page<ListingJpaEntity> findBySellerId(String sellerId, Pageable pageable);
     long countBySellerId(String sellerId);
 
-    // searchListings: a suspended listing is hidden (D158)
-    Page<ListingJpaEntity> findByStatusInAndSuspendedAtIsNull(Collection<ListingStatus> statuses, Pageable pageable);
-    long countByStatusInAndSuspendedAtIsNull(Collection<ListingStatus> statuses);
 
     // MySQL applies single-table SET assignments left to right on already-updated values,
     // so status/closeReason are computed before quantityAvailable changes.

@@ -11,6 +11,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -37,5 +39,14 @@ public class ProductRepositoryImpl implements ProductRepository {
     @Override
     public Optional<Product> findById(ProductId productId) {
         return productJpaRepository.findByProductId(productId.value()).map(productMapper::toDomain);
+    }
+
+    @Override
+    public List<Product> findAllById(Collection<ProductId> productIds) {
+        if (productIds.isEmpty()) {
+            return List.of();
+        }
+        return productJpaRepository.findByProductIdIn(productIds.stream().map(ProductId::value).distinct().toList())
+                .stream().map(productMapper::toDomain).toList();
     }
 }

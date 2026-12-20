@@ -37,12 +37,14 @@ import com.agricontract.product.infrastructure.messaging.OutboxListingModeration
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapperImpl;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
+import com.agricontract.product.infrastructure.persistence.mapper.ProductMapper;
 import com.agricontract.product.infrastructure.persistence.mapper.ReservationMapperImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ListingEditKeyRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ListingModerationRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ListingRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.ProductRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ReservationRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.SavedListingRepositoryImpl;
 import com.agricontract.product.testsupport.GoodsFixtures;
@@ -53,6 +55,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -97,7 +100,8 @@ import static org.mockito.Mockito.when;
         PlotRegistryMapperImpl.class, SpringTransactionRunner.class, ClockConfig.class,
         UpdateListingUseCaseImpl.class, ListingPlotPicker.class, SellerTradingGate.class,
         ReserveListingQuantityUseCaseImpl.class, ReleaseListingReservationUseCaseImpl.class,
-        ReservationReleaser.class, ListingViews.class, PlotReviewRepositoryImpl.class,
+        ReservationReleaser.class, ListingViews.class, ProductRepositoryImpl.class, ProductMapper.class,
+        JacksonAutoConfiguration.class, PlotReviewRepositoryImpl.class,
         ListingStatusChanges.class, CloseListingUseCaseImpl.class, ReopenListingUseCaseImpl.class,
         GetSellerListingsUseCaseImpl.class, ListingModerationRepositoryImpl.class,
         OutboxListingModerationNotifier.class, ModerateListingUseCaseImpl.class,
@@ -300,9 +304,13 @@ class ListingModerationIntegrationTest {
     }
 
     @Test
-    void staffSearch_anyStatus_newestFirst_filters() throws Exception {
-        Thread.sleep(2);
+    void staffSearch_anyStatus_newestFirst_filters() {
         listing(new ListingId("listing-3"), "Ho tieu 100%");
+        // listings.created_at keeps whole seconds (V1): set distinct times
+        for (int i = 1; i <= 3; i++) {
+            jdbcTemplate.update("UPDATE listings SET created_at = ? WHERE listing_id = ?",
+                    "2026-12-01 0" + i + ":00:00", "listing-" + i);
+        }
         closeUseCase.execute(SELLER, OTHER_ID.value(), key());
         suspend(key());
 

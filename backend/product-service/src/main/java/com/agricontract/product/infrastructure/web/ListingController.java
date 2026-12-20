@@ -2,6 +2,7 @@ package com.agricontract.product.infrastructure.web;
 
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
+import com.agricontract.product.application.dto.ListingFacetsResponse;
 import com.agricontract.product.application.dto.ListingQueryRequest;
 import com.agricontract.product.application.dto.ListingResponse;
 import com.agricontract.product.application.dto.ListingSearchQuery;
@@ -50,10 +51,11 @@ public class ListingController {
     public ResponseEntity<ListingSearchResponse> getActiveListings(
             @ModelAttribute @Valid ListingSearchRequest request, Authentication authentication) {
         PageQuery page = request.toPageQuery();
-        ListingSearchResult result = listActiveListingsUseCase.execute(
-                new ListingSearchQuery(page, request.getMinSellerScore(), viewer(authentication)));
-        return ResponseEntity.ok(new ListingSearchResponse(
-                PaginatedResponse.from(result.page(), page), result.reputationStatus()));
+        ListingSearchResult result = listActiveListingsUseCase.execute(new ListingSearchQuery(
+                page, request.getMinSellerScore(), viewer(authentication), request.toFilter()));
+        return ResponseEntity.ok(new ListingSearchResponse(PaginatedResponse.from(result.page(), page),
+                result.reputationStatus(),
+                result.facets() == null ? null : ListingFacetsResponse.from(result.facets())));
     }
 
     private static ReputationViewer viewer(Authentication authentication) {

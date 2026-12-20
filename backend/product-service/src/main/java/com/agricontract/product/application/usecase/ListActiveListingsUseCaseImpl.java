@@ -5,6 +5,7 @@ import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.common.exception.ReputationSignInRequiredException;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.repository.ListingRepository;
+import com.agricontract.product.domain.repository.ListingSearchFilter;
 import com.agricontract.product.domain.repository.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,8 +29,10 @@ public class ListActiveListingsUseCaseImpl implements ListActiveListingsUseCase 
             throw new ReputationSignInRequiredException();
         }
         PageQuery page = query.page();
-        List<Listing> listings = listingRepository.findOpenForReservation(page);
-        long total = listingRepository.countOpenForReservation();
-        return searchItems.page(listings, total, page, query.viewer(), query.minSellerScore());
+        ListingSearchFilter filter = query.filter();
+        List<Listing> listings = listingRepository.searchOpen(filter, page);
+        long total = listingRepository.countOpen(filter);
+        return searchItems.page(listings, total, page, query.viewer(), query.minSellerScore())
+                .withFacets(listingRepository.facetsOfOpen(filter));
     }
 }

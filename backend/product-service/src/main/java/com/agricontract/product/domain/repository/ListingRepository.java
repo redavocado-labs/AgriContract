@@ -34,9 +34,15 @@ public interface ListingRepository {
 
     Optional<Listing> findBySellerIdAndCreateIdempotencyKey(String sellerId, String createIdempotencyKey);
 
-    /** Listings a buyer can still reserve from: AVAILABLE or PARTIALLY_COMMITTED. */
-    List<Listing> findOpenForReservation(PageQuery page);
-    long countOpenForReservation();
+    /**
+     * searchListings: listings a buyer can still reserve from (AVAILABLE or PARTIALLY_COMMITTED, not suspended, D158)
+     * that match the filter, in its sort order with listingId as tie-break.
+     */
+    List<Listing> searchOpen(ListingSearchFilter filter, PageQuery page);
+
+    long countOpen(ListingSearchFilter filter);
+
+    ListingFacets facetsOfOpen(ListingSearchFilter filter);
 
     List<Listing> findBySellerId(String sellerId, PageQuery page);
 

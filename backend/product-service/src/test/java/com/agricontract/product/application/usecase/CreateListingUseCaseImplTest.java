@@ -80,7 +80,7 @@ class CreateListingUseCaseImplTest {
     void setUp() {
         useCase = new CreateListingUseCaseImpl(listingRepository, productRepository, categoryRepository,
                 new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, clock),
-                new ListingViews(plotRegistryRepository, plotReviewRepository));
+                new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)));
         lenient().when(userEligibilityPort.load(SELLER)).thenReturn(Optional.of(
                 new UserEligibility(SELLER, "VERIFIED", null, null)));
     }

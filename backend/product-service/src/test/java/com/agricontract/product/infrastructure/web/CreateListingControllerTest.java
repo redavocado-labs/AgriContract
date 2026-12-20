@@ -31,11 +31,14 @@ import com.agricontract.product.common.exception.OfferedQuantityBelowReservedExc
 import com.agricontract.product.common.exception.ReservationConflictException;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.CategoryId;
+import com.agricontract.product.domain.model.vo.CoffeeType;
 import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingStatus;
 import com.agricontract.product.domain.model.vo.ProductId;
+import com.agricontract.product.domain.model.vo.Province;
+import com.agricontract.product.domain.repository.ListingFacets;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.SellerListingFilter;
 import com.agricontract.product.infrastructure.config.SecurityConfig;
@@ -470,5 +473,23 @@ class CreateListingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.saved").value(false));
         verify(getListingUseCase).execute(LISTING, new ReputationViewer(SELLER, List.of("BUYER")));
+    }
+
+    @Test
+    void searchListings_withFacets_createdAtAndImageUrls_matchTheFrozenPage() throws Exception {
+        ListingResponse full = listing().toBuilder().createdAt(Instant.parse("2026-12-01T03:00:00Z"))
+                .imageUrls(List.of("https://cdn.test/1.jpg")).build();
+        when(listActiveListingsUseCase.execute(any())).thenReturn(new ListingSearchResult(
+                new PagedResult<>(List.of(new ListingSearchItem(full, null)), 1, 1), ReputationStatus.SIGN_IN_REQUIRED,
+                new ListingFacets(List.of(new ListingFacets.Count<>(Province.DAK_LAK, 1)),
+                        List.of(new ListingFacets.Count<>(CoffeeType.ROBUSTA, 1)), null, null)));
+
+        String body = mockMvc.perform(get("/api/v1/listings").header("X-Gateway-Secret", "gw-secret"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].createdAt").value("2026-12-01T03:00:00Z"))
+                .andExpect(jsonPath("$.content[0].imageUrls[0]").value("https://cdn.test/1.jpg"))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "ListingSearchPage",
+                objectMapper.readTree(body));
     }
 }

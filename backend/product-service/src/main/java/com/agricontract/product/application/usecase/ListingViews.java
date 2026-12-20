@@ -5,12 +5,15 @@ import com.agricontract.product.application.dto.ListingResponse;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
+import com.agricontract.product.domain.model.Product;
 import com.agricontract.product.domain.model.vo.ListingPlot;
 import com.agricontract.product.domain.model.vo.PlotShape;
+import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository.PlotOnShape;
+import com.agricontract.product.domain.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -31,6 +34,7 @@ class ListingViews {
 
     private final PlotRegistryRepository plotRegistryRepository;
     private final PlotReviewRepository plotReviewRepository;
+    private final ProductRepository productRepository;
 
     ListingResponse of(Listing listing) {
         return of(List.of(listing)).get(0);
@@ -46,12 +50,19 @@ class ListingViews {
         Map<PlotOnShape, PlotReview> reviews = ids.isEmpty() ? Map.of() : plotReviewRepository.findLatestOn(
                 listings.stream().flatMap(l -> l.getPlots().stream()).map(ListingViews::copiedShape)
                         .collect(Collectors.toSet()));
+        // #901 imageUrls: the product's images as they are now (cover first); the listing's coverImageUrl stays a snapshot
+        Map<ProductId, List<String>> images = listings.isEmpty() ? Map.of() : productRepository.findAllById(
+                        listings.stream().map(Listing::getProductId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(Product::getProductId, Product::getImages, (a, b) -> a));
         return listings.stream().map(listing -> ListingResponse.from(listing, listing.getPlots().stream()
                         .map(p -> ListingPlotSummary.of(p, live.get(p.sourceRegistryEntryId()),
                                 reviews.get(copiedShape(p))))
                         .sorted(Comparator.comparing(ListingPlotSummary::householdLabel)
                                 .thenComparing(ListingPlotSummary::registryEntryId))
-                        .toList()))
+                        .toList()).toBuilder()
+                        .imageUrls(images.containsKey(listing.getProductId())
+                                ? List.copyOf(images.get(listing.getProductId())) : null)
+                        .build())
                 .toList();
     }
 

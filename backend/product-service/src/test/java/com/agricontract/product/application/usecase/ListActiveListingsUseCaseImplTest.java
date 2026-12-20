@@ -14,7 +14,9 @@ import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingStatus;
 import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.repository.ListingRepository;
+import com.agricontract.product.domain.repository.ListingSearchFilter;
 import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.ProductRepository;
 import com.agricontract.product.domain.repository.SavedListingRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
@@ -52,7 +54,7 @@ class ListActiveListingsUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new ListActiveListingsUseCaseImpl(listingRepository, new ListingSearchItems(sellerReputationPort,
-                savedListingRepository, new ListingViews(plotRegistryRepository, plotReviewRepository)));
+                savedListingRepository, new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class))));
     }
 
     private static Listing listing(String id, String sellerId) {
@@ -62,8 +64,8 @@ class ListActiveListingsUseCaseImplTest {
     }
 
     private void page(Listing... listings) {
-        when(listingRepository.findOpenForReservation(PAGE)).thenReturn(List.of(listings));
-        when(listingRepository.countOpenForReservation()).thenReturn(45L);
+        when(listingRepository.searchOpen(ListingSearchFilter.NONE, PAGE)).thenReturn(List.of(listings));
+        when(listingRepository.countOpen(ListingSearchFilter.NONE)).thenReturn(45L);
     }
 
     private static List<String> ids(ListingSearchResult result) {

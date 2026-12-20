@@ -1,6 +1,7 @@
 package com.agricontract.product.application.usecase;
 
 import java.util.Set;
+import com.agricontract.product.domain.repository.ProductRepository;
 import com.agricontract.product.domain.service.PlotGeometries;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.application.dto.ListingPlotSummary;
@@ -47,7 +48,7 @@ class ListingViewsTest {
 
     private final PlotRegistryRepository plotRegistryRepository = mock(PlotRegistryRepository.class);
     private final PlotReviewRepository plotReviewRepository = mock(PlotReviewRepository.class);
-    private final ListingViews views = new ListingViews(plotRegistryRepository, plotReviewRepository);
+    private final ListingViews views = new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class));
 
     private static ListingPlot copy(String id, String label) {
         return new ListingPlot(new RegistryEntryId(id), label, PlotFixtures.point(), VerificationLevel.SELF_DECLARED);
