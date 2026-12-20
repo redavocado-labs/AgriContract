@@ -119,6 +119,7 @@ export function anchorCommand(): ContractAnchorRequestedCommand {
   const envelope = anchorEnvelope();
   return {
     eventId: envelope.eventId as string,
+    occurredAt: anchorEnvelope().occurredAt as string,
     contractId: CONTRACT_ID,
     recipients: ANCHOR_RECIPIENTS.map((r) => ({ ...r })),
     contractTermsSnapshot: { ...TERMS_SNAPSHOT },
@@ -174,6 +175,7 @@ export const cancelBody = (overrides: Record<string, unknown> = {}): Buffer =>
 export function cancelCommand(): ActivationCancelRequestedCommand {
   return {
     eventId: cancelEnvelope().eventId as string,
+    occurredAt: cancelEnvelope().occurredAt as string,
     contractId: CONTRACT_ID,
     recipients: [{ ...CANCEL_RECIPIENT }],
     requestedByRole: 'BUYER',
@@ -240,6 +242,7 @@ export const activationFailedBody = (
 export function activationFailedCommand(): ContractActivationFailedRequestedCommand {
   return {
     eventId: activationFailedEnvelope().eventId as string,
+    occurredAt: activationFailedEnvelope().occurredAt as string,
     contractId: CONTRACT_ID,
     recipients: ACTIVATION_FAILED_RECIPIENTS.map((r) => ({ ...r })),
     failedLeg: 'BUYER',
@@ -307,6 +310,7 @@ export const terminatedBody = (
 export function terminatedCommand(): ContractTerminatedRequestedCommand {
   return {
     eventId: terminatedEnvelope().eventId as string,
+    occurredAt: terminatedEnvelope().occurredAt as string,
     contractId: CONTRACT_ID,
     recipients: [{ ...WITHDRAW_RECIPIENT }],
     terminationType: 'WITHDRAW_OFFER',
@@ -405,6 +409,7 @@ export const kycBody = (overrides: Record<string, unknown> = {}): Buffer =>
 export function kycCommand(): UserKycResultRequestedCommand {
   return {
     eventId: KYC_EVENT_ID,
+    occurredAt: kycEnvelope().occurredAt as string,
     userId: KYC_USER_ID,
     recipientEmail: KYC_EMAIL,
     organizationName: 'Dak Lak Coffee Cooperative',
@@ -462,6 +467,7 @@ export const lockBody = (overrides: Record<string, unknown> = {}): Buffer =>
 export function lockCommand(): UserLockChangedRequestedCommand {
   return {
     eventId: LOCK_EVENT_ID,
+    occurredAt: lockEnvelope().occurredAt as string,
     userId: LOCK_USER_ID,
     recipientEmail: LOCK_EMAIL,
     action: 'LOCKED',
@@ -518,6 +524,7 @@ export const waitingBody = (overrides: Record<string, unknown> = {}): Buffer =>
 export function waitingCommand(): Level15AssignmentWaitingRequestedCommand {
   return {
     eventId: WAITING_EVENT_ID,
+    occurredAt: waitingEnvelope().occurredAt as string,
     contractId: WAITING_CONTRACT_ID,
     milestoneId: WAITING_MILESTONE_ID,
     reason: 'NO_ELIGIBLE',
@@ -581,6 +588,7 @@ export const inspectorBody = (
 export function inspectorCommand(): Level15InspectorAssignmentRequestedCommand {
   return {
     eventId: INSPECTOR_EVENT_ID,
+    occurredAt: inspectorEnvelope().occurredAt as string,
     contractId: INSPECTOR_CONTRACT_ID,
     milestoneId: INSPECTOR_MILESTONE_ID,
     commissionId: INSPECTOR_COMMISSION_ID,
@@ -643,6 +651,7 @@ export const legAlertBody = (overrides: Record<string, unknown> = {}): Buffer =>
 export function legAlertCommand(): EscrowLegAlertRequestedCommand {
   return {
     eventId: LEG_ALERT_EVENT_ID,
+    occurredAt: legAlertEnvelope().occurredAt as string,
     contractId: LEG_ALERT_CONTRACT_ID,
     legId: LEG_ALERT_LEG_ID,
     legKind: 'DEPOSIT',
@@ -708,6 +717,7 @@ export const remedyLegAlertBody = (
 export function remedyLegAlertCommand(): EscrowRemedyLegAlertRequestedCommand {
   return {
     eventId: REMEDY_LEG_ALERT_EVENT_ID,
+    occurredAt: remedyLegAlertEnvelope().occurredAt as string,
     contractId: REMEDY_CONTRACT_ID,
     remedyDecisionId: REMEDY_DECISION_ID,
     remedyLegId: REMEDY_LEG_ID,
@@ -762,6 +772,7 @@ export const remedyRejectedBody = (
 export function remedyRejectedCommand(): EscrowRemedyRejectedRequestedCommand {
   return {
     eventId: REMEDY_REJECTED_EVENT_ID,
+    occurredAt: remedyRejectedEnvelope().occurredAt as string,
     contractId: REMEDY_CONTRACT_ID,
     remedyDecisionId: REMEDY_DECISION_ID,
     reason: REMEDY_REJECTED_REASON,
@@ -833,6 +844,7 @@ export const fundingBody = (overrides: Record<string, unknown> = {}): Buffer =>
 export function fundingCommand(): MilestoneFundingStatusRequestedCommand {
   return {
     eventId: FUNDING_EVENT_ID,
+    occurredAt: fundingEnvelope().occurredAt as string,
     contractId: FUNDING_CONTRACT_ID,
     milestoneId: FUNDING_MILESTONE_ID,
     recipients: FUNDING_RECIPIENTS.map((r) => ({ ...r })),
@@ -902,6 +914,7 @@ export const documentReadyBody = (
 export function documentReadyCommand(): ContractDocumentReadyRequestedCommand {
   return {
     eventId: DOCUMENT_EVENT_ID,
+    occurredAt: documentReadyEnvelope().occurredAt as string,
     documentId: DOCUMENT_ID,
     contractId: CONTRACT_ID,
     recipients: ANCHOR_RECIPIENTS.map((r) => ({ ...r })),
@@ -994,6 +1007,7 @@ export const milestoneStatusBody = (
 export function milestoneStatusCommand(): MilestoneStatusRequestedCommand {
   return {
     eventId: MILESTONE_STATUS_EVENT_ID,
+    occurredAt: milestoneStatusEnvelope().occurredAt as string,
     contractId: DISPUTE_CONTRACT_ID,
     milestoneId: DISPUTE_MILESTONE_ID,
     recipients: [{ ...ANCHOR_RECIPIENTS[0] }],
@@ -1043,6 +1057,7 @@ export const breachNoticeBody = (
 export function breachNoticeCommand(): BreachNoticeRequestedCommand {
   return {
     eventId: BREACH_NOTICE_EVENT_ID,
+    occurredAt: breachNoticeEnvelope().occurredAt as string,
     reportedAt: '2026-12-02T03:30:00.250Z',
     breachCaseId: BREACH_CASE_ID,
     contractId: DISPUTE_CONTRACT_ID,
@@ -1147,6 +1162,7 @@ export function remedyFinalizedCommand(): RemedyFinalizedRequestedCommand {
   const p = remedyFinalizedPayload();
   return {
     eventId: REMEDY_FINALIZED_EVENT_ID,
+    occurredAt: remedyFinalizedEnvelope().occurredAt as string,
     remedyDecisionId: DECISION_ID,
     attributionDecisionId: ATTRIBUTION_ID,
     breachCaseId: BREACH_CASE_ID,
@@ -1222,6 +1238,7 @@ export const milestoneAnchorBody = (
 export function milestoneAnchorCommand(): MilestoneAnchorRequestedCommand {
   return {
     eventId: MILESTONE_ANCHOR_EVENT_ID,
+    occurredAt: milestoneAnchorEnvelope().occurredAt as string,
     contractId: DISPUTE_CONTRACT_ID,
     milestoneId: DISPUTE_MILESTONE_ID,
     recipients: ANCHOR_RECIPIENTS.map((r) => ({ ...r })),
@@ -1318,6 +1335,7 @@ export const auditDigestBody = toBody(auditDigestEnvelope);
 export function auditDigestCommand(): AuditDigestRequestedCommand {
   return {
     eventId: AUDIT_DIGEST_EVENT_ID,
+    occurredAt: auditDigestEnvelope().occurredAt as string,
     recipients: INTEGRITY_SOFTWARE_BUYERS.map((r) => ({ ...r })),
     recordHash: DIGEST_RECORD_HASH,
   };
@@ -1359,6 +1377,7 @@ export const auditFailureBody = toBody(auditFailureEnvelope);
 export function auditFailureCommand(): AuditFailureRequestedCommand {
   return {
     eventId: AUDIT_FAILURE_EVENT_ID,
+    occurredAt: auditFailureEnvelope().occurredAt as string,
     recipients: [INTEGRITY_ADMIN, ...INTEGRITY_SOFTWARE_BUYERS].map((r) => ({
       ...r,
     })),
@@ -1393,6 +1412,7 @@ export const securityLockBody = toBody(securityLockEnvelope);
 export function securityLockCommand(): SecurityLockChangedRequestedCommand {
   return {
     eventId: SECURITY_LOCK_EVENT_ID,
+    occurredAt: securityLockEnvelope().occurredAt as string,
     recipients: [INTEGRITY_ADMIN, VERIFIER_RECIPIENT].map((r) => ({ ...r })),
     action: 'LOCKED',
     reason: SECURITY_LOCK_REASON,
@@ -1434,6 +1454,7 @@ export const reconciliationBody = toBody(reconciliationEnvelope);
 export function reconciliationCommand(): ReconciliationMismatchRequestedCommand {
   return {
     eventId: RECONCILIATION_EVENT_ID,
+    occurredAt: reconciliationEnvelope().occurredAt as string,
     contractId: MISMATCH_CONTRACT_ID,
     recipients: [{ ...INTEGRITY_ADMIN }],
     mismatchSummary: structuredClone(MISMATCH_SUMMARY),
@@ -1467,6 +1488,7 @@ export const verifierKeyBody = toBody(verifierKeyEnvelope);
 export function verifierKeyCommand(): VerifierKeyAnchorRequestedCommand {
   return {
     eventId: VERIFIER_KEY_EVENT_ID,
+    occurredAt: verifierKeyEnvelope().occurredAt as string,
     recipientEmail: VERIFIER_EMAIL,
     publicKeyFingerprint: VERIFIER_KEY_FINGERPRINT,
   };
@@ -1525,6 +1547,7 @@ export const plotEvidenceBody = (
 export function plotEvidenceCommand(): PlotEvidenceRequestedCommand {
   return {
     eventId: PLOT_EVIDENCE_EVENT_ID,
+    occurredAt: plotEvidenceEnvelope().occurredAt as string,
     registryEntryId: PLOT_REGISTRY_ENTRY_ID,
     householdLabel: PLOT_LABEL,
     userId: PLOT_SELLER_ID,
@@ -1585,6 +1608,7 @@ export const proposalBody = (overrides: Record<string, unknown> = {}): Buffer =>
 export function proposalCommand(): MutualTerminationProposedRequestedCommand {
   return {
     eventId: proposalEnvelope().eventId as string,
+    occurredAt: proposalEnvelope().occurredAt as string,
     contractId: CONTRACT_ID,
     recipients: [{ ...PROPOSAL_RECIPIENT }],
     proposedBy: 'BUYER',
@@ -1671,6 +1695,7 @@ export const level2Body = (overrides: Record<string, unknown> = {}): Buffer =>
 export function level2Command(): Level2CommissionRequestedCommand {
   return {
     eventId: LEVEL2_EVENT_ID,
+    occurredAt: level2Envelope().occurredAt as string,
     commissionId: LEVEL2_COMMISSION_ID,
     contractId: LEVEL2_CONTRACT_ID,
     milestoneId: LEVEL2_MILESTONE_ID,
@@ -1752,6 +1777,7 @@ export const orgNoticeBody = (
 export function orgNoticeCommand(): OrganizationAuthorityNoticeRequestedCommand {
   return {
     eventId: ORG_NOTICE_EVENT_ID,
+    occurredAt: orgNoticeEnvelope().occurredAt as string,
     organizationId: ORG_ID,
     organizationName: ORG_NAME,
     noticeType: 'AUTHORITY_GRANTED',
@@ -1812,6 +1838,7 @@ export const orgInvitationBody = (
 export function orgInvitationCommand(): OrganizationInvitationRequestedCommand {
   return {
     eventId: ORG_INVITATION_EVENT_ID,
+    occurredAt: orgInvitationEnvelope().occurredAt as string,
     invitationId: ORG_INVITATION_ID,
     organizationName: ORG_NAME,
     recipientEmail: ORG_INVITEE_EMAIL,
@@ -1934,6 +1961,7 @@ export function licencePayload(
 export function licenceCommand(): InspectorLicenceReminderRequestedCommand {
   return {
     eventId: LICENCE_EVENT_ID,
+    occurredAt: licenceEnvelope().occurredAt as string,
     inspectorUserId: LICENCE_INSPECTOR_ID,
     stage: 'DAYS_7',
     expiresAt: '2026-12-10T17:00:00Z',
@@ -2007,6 +2035,7 @@ export function recoveryPayload(
 export function recoveryCommand(): AccountRecoveryNoticeRequestedCommand {
   return {
     eventId: RECOVERY_EVENT_ID,
+    occurredAt: recoveryEnvelope().occurredAt as string,
     userId: RECOVERY_USER_ID,
     requestId: RECOVERY_REQUEST_ID,
     stage: 'REQUESTED',

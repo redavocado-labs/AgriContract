@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /*
  * `notification.contract_terminated_requested` (notification-commands.yaml
@@ -73,8 +74,7 @@ export interface RemedyLeg {
 }
 
 /** `eventId` is the envelope's: the dedup key's event (design §5). */
-export interface ContractTerminatedRequestedCommand {
-  eventId: string;
+export interface ContractTerminatedRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   terminationType: TerminationType;

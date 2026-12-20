@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The party who asked to cancel: the contract's `requestedByRole` enum. */
 export const CANCEL_REQUESTER_ROLES = ['BUYER', 'SELLER'] as const;
@@ -14,8 +15,7 @@ export type CancelRequesterRole = (typeof CANCEL_REQUESTER_ROLES)[number];
  *
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface ActivationCancelRequestedCommand {
-  eventId: string;
+export interface ActivationCancelRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   requestedByRole: CancelRequesterRole;

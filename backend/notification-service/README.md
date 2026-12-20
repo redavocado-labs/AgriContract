@@ -488,8 +488,9 @@ Every command that sends an email of an allowed type (`IN_APP_TYPES`, §11.2) al
 row per recipient with a `userId`, in the same transaction as the `notification_logs` row it claims. The bell does
 not depend on the email: the row is written whether the email is sent, fails, or is skipped. A replay writes no
 second row (unique `(event_id, recipient_user_id, notification_type)`) and pushes nothing. `contractId` and
-`milestoneId` come from the command. OTPs, staff/operator alerts and mails to people without an account never
-reach the bell.
+`milestoneId` come from the command, and `created_at` is its envelope `occurredAt` (§11.3): after an outage the
+bell shows when it happened, in that order, not when it was consumed. OTPs, staff/operator alerts and mails to
+people without an account never reach the bell.
 
 Email preferences are per user, in four groups (`contract`, `delivery`, `dispute`, `money`, all on by default).
 An email of a group the recipient switched off is not sent: its log row is `SKIPPED_BY_PREFERENCE`, final, and

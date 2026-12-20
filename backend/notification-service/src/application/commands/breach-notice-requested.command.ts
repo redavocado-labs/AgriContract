@@ -1,5 +1,6 @@
 import type { BreachReasonCode } from './contract-terminated-requested.command';
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The contract's `severity` enum. */
 export const BREACH_SEVERITIES = ['MINOR', 'MATERIAL'] as const;
@@ -14,8 +15,7 @@ export type BreachSeverity = (typeof BREACH_SEVERITIES)[number];
  * `reportedAt` is the envelope's `occurredAt`, which contract-service sets to
  * the case's reportedAt. `eventId` is the envelope's: the dedup key's event.
  */
-export interface BreachNoticeRequestedCommand {
-  eventId: string;
+export interface BreachNoticeRequestedCommand extends CommandEnvelope {
   reportedAt: string;
   breachCaseId: string;
   contractId: string;

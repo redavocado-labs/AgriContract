@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The party who proposed: the contract's `proposedBy` enum. */
 export const MUTUAL_TERMINATION_PROPOSERS = ['BUYER', 'SELLER'] as const;
@@ -20,8 +21,7 @@ export const MUTUAL_TERMINATION_MAX_PROPOSALS = 3;
  * `eventId` is the envelope's: the dedup key's event (design §5). Proposing
  * again while a proposal is open is not a new proposal and publishes nothing.
  */
-export interface MutualTerminationProposedRequestedCommand {
-  eventId: string;
+export interface MutualTerminationProposedRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   proposedBy: MutualTerminationProposer;

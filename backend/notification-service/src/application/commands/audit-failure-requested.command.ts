@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /**
  * `notification.audit_failure_requested` (notification-commands.yaml
@@ -12,8 +13,7 @@ import type { NotificationRecipient } from './notification-recipient';
  * it whole and reads no field from it. `eventId` is the envelope's: the
  * dedup key's event (design §5).
  */
-export interface AuditFailureRequestedCommand {
-  eventId: string;
+export interface AuditFailureRequestedCommand extends CommandEnvelope {
   recipients: NotificationRecipient[];
   failureSummary: Record<string, unknown>;
 }

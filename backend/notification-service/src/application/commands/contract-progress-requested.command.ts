@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /*
  * The three contract-service commands of D147 (notification-commands.yaml
@@ -18,8 +19,7 @@ export const OFFER_CHANGE_REASONS = ['NEW_OFFER', 'TERMS_REVISED'] as const;
 export type OfferChangeReason = (typeof OFFER_CHANGE_REASONS)[number];
 
 /** To the other party only (not the one who sent or revised). */
-export interface ContractOfferReceivedRequestedCommand {
-  eventId: string;
+export interface ContractOfferReceivedRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   reason: OfferChangeReason;
@@ -30,8 +30,7 @@ export interface ContractOfferReceivedRequestedCommand {
 }
 
 /** Only for the first signature, to the party that has not signed yet. */
-export interface ContractSignatureRecordedRequestedCommand {
-  eventId: string;
+export interface ContractSignatureRecordedRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   signedBy: ContractParty;
@@ -40,8 +39,7 @@ export interface ContractSignatureRecordedRequestedCommand {
 }
 
 /** To both parties when the contract turns ACTIVE (after escrow.deposit_locked). */
-export interface ContractActivatedRequestedCommand {
-  eventId: string;
+export interface ContractActivatedRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   activatedAt: string;

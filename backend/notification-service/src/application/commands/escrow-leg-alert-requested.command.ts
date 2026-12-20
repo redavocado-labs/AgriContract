@@ -1,4 +1,5 @@
 import type { PartyRole } from './contract-terminated-requested.command';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The kind of leg: the contract's `legKind` enum. Milestone legs come later (§3.1b). */
 export const ESCROW_LEG_KINDS = ['DEPOSIT'] as const;
@@ -37,8 +38,7 @@ export type EscrowLegAlertStage = (typeof ESCROW_LEG_ALERT_STAGES)[number];
  * when a return failed with no resend left. `eventId` is the envelope's: the
  * dedup key's event (design §5), so each alert is its own email.
  */
-export interface EscrowLegAlertRequestedCommand {
-  eventId: string;
+export interface EscrowLegAlertRequestedCommand extends CommandEnvelope {
   contractId: string;
   legId: string;
   legKind: EscrowLegKind;

@@ -95,6 +95,12 @@ export interface NotificationSource {
   eventId: string;
   contractId?: string | null;
   milestoneId?: string | null;
+  /**
+   * The envelope's occurredAt: the row's created_at, so the bell shows when
+   * the fact happened, not when it was consumed. Absent only for the flat
+   * Phase 1 events, which carry none: the row then takes the consume time.
+   */
+  occurredAt?: string;
 }
 
 /** One row of `in_app_notification`. */

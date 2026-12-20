@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The system lock's change: the contract's `action` enum. */
 export const SECURITY_LOCK_ACTIONS = ['LOCKED', 'UNLOCKED'] as const;
@@ -16,8 +17,7 @@ export type SecurityLockAction = (typeof SECURITY_LOCK_ACTIONS)[number];
  * sent, never logged. `eventId` is the envelope's: the dedup key's event
  * (design §5).
  */
-export interface SecurityLockChangedRequestedCommand {
-  eventId: string;
+export interface SecurityLockChangedRequestedCommand extends CommandEnvelope {
   recipients: NotificationRecipient[];
   action: SecurityLockAction;
   reason: string;

@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /** The contract's `contractContext.commodity` enum. */
 export const LEVEL2_COMMODITIES = ['COFFEE'] as const;
@@ -34,8 +35,7 @@ export interface Level2ContractContext {
  *
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface Level2CommissionRequestedCommand {
-  eventId: string;
+export interface Level2CommissionRequestedCommand extends CommandEnvelope {
   commissionId: string;
   contractId: string;
   milestoneId: string;

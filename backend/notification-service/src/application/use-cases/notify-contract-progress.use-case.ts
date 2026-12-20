@@ -127,6 +127,7 @@ export class NotifyContractActivatedUseCase {
           eventId: command.eventId,
           contractId: command.contractId,
           milestoneId: command.firstMilestoneId,
+          occurredAt: command.occurredAt,
         },
         COMMAND_KINDS.contractActivated,
         recipient.email,

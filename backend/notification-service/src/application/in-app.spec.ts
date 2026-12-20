@@ -90,6 +90,31 @@ describe('in-app notifications and email preferences (design §11, D147)', () =>
     });
   });
 
+  it("dates the row and its push at the command's occurredAt, not the consume time (§11.3)", async () => {
+    // Consumed long after the fact, as after an outage.
+    const occurredAt = '2026-12-01T03:05:00.250Z';
+    await sender.send(
+      { ...SOURCE, occurredAt },
+      COMMAND_KINDS.contractSignatureRecorded,
+      'seller@example.test',
+      'S',
+      'B',
+      SELLER,
+    );
+
+    expect(logs.inApp.rows[0].createdAt.toISOString()).toBe(occurredAt);
+    expect(push.pushed[0].message).toMatchObject({ createdAt: occurredAt });
+  });
+
+  it('dates the row at the consume time when the source has no occurredAt (Phase 1 flat events)', async () => {
+    const before = Date.now();
+    await send(COMMAND_KINDS.contractSignatureRecorded);
+
+    expect(logs.inApp.rows[0].createdAt.getTime()).toBeGreaterThanOrEqual(
+      before,
+    );
+  });
+
   it('dedups on replay: the same command again writes no second row and pushes nothing', async () => {
     await send(COMMAND_KINDS.contractActivated);
     await send(COMMAND_KINDS.contractActivated);

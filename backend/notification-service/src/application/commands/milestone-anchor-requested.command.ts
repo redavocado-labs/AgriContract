@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /**
  * `notification.milestone_anchor_requested` (notification-commands.yaml
@@ -13,8 +14,7 @@ import type { NotificationRecipient } from './notification-recipient';
  * email reads only the values it knows, each checked for its shape.
  * `eventId` is the envelope's: the dedup key's event (design §5).
  */
-export interface MilestoneAnchorRequestedCommand {
-  eventId: string;
+export interface MilestoneAnchorRequestedCommand extends CommandEnvelope {
   contractId: string;
   milestoneId: string;
   recipients: NotificationRecipient[];

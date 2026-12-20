@@ -1,3 +1,5 @@
+import type { CommandEnvelope } from './command-envelope';
+
 /** The KYC decision: the contract's `result` enum. */
 export const KYC_RESULTS = ['VERIFIED', 'REJECTED'] as const;
 export type KycResult = (typeof KYC_RESULTS)[number];
@@ -13,8 +15,7 @@ export type KycResult = (typeof KYC_RESULTS)[number];
  * decision is a new command, so a user rejected, resubmitted and rejected
  * again is mailed twice.
  */
-export interface UserKycResultRequestedCommand {
-  eventId: string;
+export interface UserKycResultRequestedCommand extends CommandEnvelope {
   userId: string;
   recipientEmail: string;
   organizationName: string;

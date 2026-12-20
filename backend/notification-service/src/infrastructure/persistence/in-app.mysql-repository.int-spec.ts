@@ -5,7 +5,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createPool, type Pool, type RowDataPacket } from 'mysql2/promise';
+import { FakeEmailPort, RecordingPush } from '../../../test/support/fakes';
 import type { InAppNotification } from '../../application/in-app';
+import { NotificationSender } from '../../application/notification-sender';
 import { validate } from '../../config/env.validation';
 import {
   NotificationChannel,
@@ -144,6 +146,35 @@ describe('in-app notifications on real MySQL (V3)', () => {
     await inApp.markRead(user, null);
     expect(await inApp.unreadCount(user)).toBe(0);
     expect(await inApp.unreadCount(other)).toBe(1);
+  });
+
+  it("lists by the command's occurredAt, not by consume order (§11.3)", async () => {
+    const sender = new NotificationSender(logs, new FakeEmailPort(), {
+      inApp: {
+        notifications: inApp,
+        preferences: prefs,
+        push: new RecordingPush(),
+      },
+    });
+    const send = (eventId: string, occurredAt: string) =>
+      sender.send(
+        { eventId, occurredAt },
+        KIND,
+        'seller@it.test',
+        'S',
+        'B',
+        user,
+      );
+    const [recent, late] = [randomUUID(), randomUUID()];
+    await send(recent, '2026-12-11T03:05:00.000Z');
+    // Consumed after `recent`, as after an outage, but it happened earlier.
+    await send(late, '2026-12-01T01:00:00.000Z');
+
+    const page = await inApp.page(user, false, 0, 10);
+    expect(page.content.map((n) => n.eventId)).toEqual([recent, late]);
+    expect(page.content[1].createdAt.toISOString()).toBe(
+      '2026-12-01T01:00:00.000Z',
+    );
   });
 
   it('stores email preferences per user, replacing them on save', async () => {

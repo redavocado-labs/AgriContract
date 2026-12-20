@@ -84,6 +84,7 @@ import {
   type AccountRecoveryNoticeRequestedCommand,
   type InspectorLicenceReminderRequestedCommand,
   type StaffAccountChangedRequestedCommand,
+  type CommandEnvelope,
 } from '../../application/commands';
 
 /*
@@ -647,6 +648,11 @@ export function unsupportedCommand(
   );
 }
 
+/** What every command copies from its envelope: one place for all parsers. */
+function fromEnvelope(envelope: EventEnvelope): CommandEnvelope {
+  return { eventId: envelope.eventId, occurredAt: envelope.occurredAt };
+}
+
 /**
  * Validates the envelope of a command and returns a reader over its payload.
  * `producer` is checked against the contract's `const`: a command from another
@@ -723,7 +729,7 @@ export function parseContractAnchorRequested(
   payload.only(CONTRACT_ANCHOR_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     contractTermsSnapshot: payload.object('contractTermsSnapshot'),
@@ -754,7 +760,7 @@ export function parseActivationCancelRequested(
   payload.only(ACTIVATION_CANCEL_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     requestedByRole: payload.enumValue(
@@ -794,7 +800,7 @@ export function parseMutualTerminationProposedRequested(
   payload.only(MUTUAL_TERMINATION_PROPOSED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     proposedBy: payload.enumValue('proposedBy', MUTUAL_TERMINATION_PROPOSERS),
@@ -854,7 +860,7 @@ export function parseContractOfferReceivedRequested(
   payload.only(CONTRACT_OFFER_RECEIVED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     reason: payload.enumValue('reason', OFFER_CHANGE_REASONS),
@@ -876,7 +882,7 @@ export function parseContractSignatureRecordedRequested(
   payload.only(CONTRACT_SIGNATURE_RECORDED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     signedBy: payload.enumValue('signedBy', CONTRACT_PARTIES),
@@ -897,7 +903,7 @@ export function parseContractActivatedRequested(
   payload.only(CONTRACT_ACTIVATED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     activatedAt: payload.dateTime('activatedAt'),
@@ -943,7 +949,7 @@ export function parseMilestoneStatusRequested(
   payload.only(MILESTONE_STATUS_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     milestoneId: payload.uuid('milestoneId'),
     recipients: payload.recipients(),
@@ -980,7 +986,7 @@ export function parseBreachNoticeRequested(
   payload.only(BREACH_NOTICE_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     reportedAt: envelope.occurredAt,
     breachCaseId: payload.uuid('breachCaseId'),
     contractId: payload.uuid('contractId'),
@@ -1038,7 +1044,7 @@ export function parseRemedyFinalizedRequested(
   payload.only(REMEDY_FINALIZED_FIELDS);
 
   const command: RemedyFinalizedRequestedCommand = {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     remedyDecisionId: payload.uuid('remedyDecisionId'),
     attributionDecisionId: payload.uuid('attributionDecisionId'),
     breachCaseId: payload.nullableUuid('breachCaseId'),
@@ -1141,7 +1147,7 @@ export function parseMilestoneAnchorRequested(
   payload.only(MILESTONE_ANCHOR_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     milestoneId: payload.uuid('milestoneId'),
     recipients: payload.recipients(),
@@ -1198,7 +1204,7 @@ export function parseContractDocumentReadyRequested(
   }
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     documentId: payload.uuid('documentId'),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
@@ -1249,7 +1255,7 @@ export function parseMilestoneFundingStatusRequested(
   payload.only(MILESTONE_FUNDING_STATUS_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     milestoneId: payload.uuid('milestoneId'),
     recipients: payload.recipients(),
@@ -1284,7 +1290,7 @@ export function parseContractActivationFailedRequested(
   payload.only(CONTRACT_ACTIVATION_FAILED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     failedLeg: payload.enumValue('failedLeg', FAILED_LEGS),
@@ -1329,7 +1335,7 @@ export function parseContractTerminatedRequested(
   payload.only(CONTRACT_TERMINATED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     terminationType: payload.enumValue('terminationType', TERMINATION_TYPES),
@@ -1382,7 +1388,7 @@ export function parseUserKycResultRequested(
   payload.only(USER_KYC_RESULT_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     userId: payload.uuid('userId'),
     recipientEmail: payload.email('recipientEmail'),
     organizationName: payload.text('organizationName'),
@@ -1422,7 +1428,7 @@ export function parsePlotEvidenceRequested(
   payload.only(PLOT_EVIDENCE_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     registryEntryId: payload.uuid('registryEntryId'),
     householdLabel: payload.nonEmptyText('householdLabel'),
     userId: payload.uuid('userId'),
@@ -1469,7 +1475,7 @@ export function parseUserLockChangedRequested(
   payload.only(USER_LOCK_CHANGED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     userId: payload.uuid('userId'),
     recipientEmail: payload.email('recipientEmail'),
     action: payload.enumValue('action', LOCK_ACTIONS),
@@ -1531,7 +1537,7 @@ export function parseOrganizationAuthorityNoticeRequested(
   }
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     organizationId: payload.uuid('organizationId'),
     organizationName: payload.text('organizationName'),
     noticeType: payload.enumValue('noticeType', ORGANIZATION_NOTICE_TYPES),
@@ -1576,7 +1582,7 @@ export function parseOrganizationInvitationRequested(
   payload.only(ORGANIZATION_INVITATION_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     invitationId: payload.uuid('invitationId'),
     organizationName: payload.text('organizationName'),
     recipientEmail: payload.email('recipientEmail'),
@@ -1615,7 +1621,7 @@ export function parseStaffAccountChangedRequested(
   payload.only(STAFF_ACCOUNT_CHANGED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     userId: payload.uuid('userId'),
     role: payload.enumValue('role', STAFF_ROLES),
     action: payload.enumValue('action', STAFF_ACTIONS),
@@ -1649,7 +1655,7 @@ export function parseInspectorLicenceReminderRequested(
   payload.only(INSPECTOR_LICENCE_REMINDER_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     inspectorUserId: payload.uuid('inspectorUserId'),
     stage: payload.enumValue('stage', LICENCE_REMINDER_STAGES),
     expiresAt: payload.dateTime('expiresAt'),
@@ -1692,7 +1698,7 @@ export function parseAccountRecoveryNoticeRequested(
   payload.only(ACCOUNT_RECOVERY_NOTICE_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     userId: payload.uuid('userId'),
     requestId: payload.optionalNullableUuid('requestId'),
     stage: payload.enumValue('stage', RECOVERY_STAGES),
@@ -1731,7 +1737,7 @@ export function parseLevel15AssignmentWaitingRequested(
   payload.only(LEVEL15_ASSIGNMENT_WAITING_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     milestoneId: payload.uuid('milestoneId'),
     reason: payload.enumValue('reason', LEVEL15_WAITING_REASONS),
@@ -1785,7 +1791,7 @@ export function parseLevel15InspectorAssignmentRequested(
   }
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId,
     milestoneId,
     commissionId,
@@ -1891,7 +1897,7 @@ export function parseLevel2CommissionRequested(
   );
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     commissionId,
     contractId,
     milestoneId,
@@ -1947,7 +1953,7 @@ export function parseEscrowLegAlertRequested(
   payload.only(ESCROW_LEG_ALERT_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     legId: payload.uuid('legId'),
     legKind: payload.enumValue('legKind', ESCROW_LEG_KINDS),
@@ -1990,7 +1996,7 @@ export function parseEscrowRemedyLegAlertRequested(
   payload.only(ESCROW_REMEDY_LEG_ALERT_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     remedyDecisionId: payload.uuid('remedyDecisionId'),
     remedyLegId: payload.uuid('remedyLegId'),
@@ -2029,7 +2035,7 @@ export function parseEscrowRemedyRejectedRequested(
   payload.only(ESCROW_REMEDY_REJECTED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     remedyDecisionId: payload.uuid('remedyDecisionId'),
     reason: payload.boundedText(
@@ -2060,7 +2066,7 @@ export function parseAuditDigestRequested(
   payload.only(AUDIT_DIGEST_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     recipients: payload.recipients(),
     recordHash: payload.hash('recordHash'),
   };
@@ -2087,7 +2093,7 @@ export function parseAuditFailureRequested(
   payload.only(AUDIT_FAILURE_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     recipients: payload.recipients(),
     failureSummary: payload.object('failureSummary'),
   };
@@ -2120,7 +2126,7 @@ export function parseSecurityLockChangedRequested(
   payload.only(SECURITY_LOCK_CHANGED_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     recipients: payload.recipients(),
     action: payload.enumValue('action', SECURITY_LOCK_ACTIONS),
     reason: payload.text('reason'),
@@ -2154,7 +2160,7 @@ export function parseReconciliationMismatchRequested(
   payload.only(RECONCILIATION_MISMATCH_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     contractId: payload.uuid('contractId'),
     recipients: payload.recipients(),
     mismatchSummary: payload.object('mismatchSummary'),
@@ -2186,7 +2192,7 @@ export function parseVerifierKeyAnchorRequested(
   payload.only(VERIFIER_KEY_ANCHOR_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     recipientEmail: payload.email('recipientEmail'),
     publicKeyFingerprint: payload.nonEmptyText('publicKeyFingerprint'),
   };

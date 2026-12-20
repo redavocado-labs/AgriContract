@@ -1,3 +1,5 @@
+import type { CommandEnvelope } from './command-envelope';
+
 /** What happened to the user's reputation lock: the contract's `action` enum. */
 export const LOCK_ACTIONS = ['LOCKED', 'UNLOCKED'] as const;
 export type LockAction = (typeof LOCK_ACTIONS)[number];
@@ -13,8 +15,7 @@ export type LockAction = (typeof LOCK_ACTIONS)[number];
  * applied change is a new command; a stale revision user-service ignores
  * publishes nothing.
  */
-export interface UserLockChangedRequestedCommand {
-  eventId: string;
+export interface UserLockChangedRequestedCommand extends CommandEnvelope {
   userId: string;
   recipientEmail: string;
   action: LockAction;

@@ -1,4 +1,5 @@
 import type { NotificationRecipient } from './notification-recipient';
+import type { CommandEnvelope } from './command-envelope';
 
 /**
  * `notification.contract_anchor_requested` (notification-commands.yaml
@@ -8,8 +9,7 @@ import type { NotificationRecipient } from './notification-recipient';
  * `eventId` is the envelope's, not a payload field: it is the dedup key's event
  * (design §5), so a redelivery of the same command sends nothing twice.
  */
-export interface ContractAnchorRequestedCommand {
-  eventId: string;
+export interface ContractAnchorRequestedCommand extends CommandEnvelope {
   contractId: string;
   recipients: NotificationRecipient[];
   /**

@@ -136,8 +136,8 @@ export class NotificationSender {
    */
   async send(
     /**
-     * The event id, or the command itself: its `contractId` / `milestoneId`
-     * then go on the in-app row (design §11.3).
+     * The event id, or the command itself: its `contractId`, `milestoneId`
+     * and `occurredAt` (the row's created_at) go on the in-app row (§11.3).
      */
     source: string | NotificationSource,
     kind: NotificationKind,
@@ -160,6 +160,7 @@ export class NotificationSender {
       eventId,
       contractId = null,
       milestoneId = null,
+      occurredAt,
     } = typeof source === 'string' ? { eventId: source } : source;
     const log = NotificationLog.create(
       eventId,
@@ -181,7 +182,7 @@ export class NotificationSender {
             eventId,
             contractId,
             milestoneId,
-            createdAt: new Date(),
+            createdAt: occurredAt ? new Date(occurredAt) : new Date(),
           }
         : null;
 
