@@ -2,8 +2,13 @@ package com.agricontract.product.infrastructure.web;
 
 import com.agricontract.product.application.dto.CategoryDetail;
 import com.agricontract.product.application.dto.CategoryPage;
+import com.agricontract.product.application.usecase.ArchiveCategoryUseCase;
 import com.agricontract.product.application.usecase.ListCategoriesForReviewUseCase;
 import com.agricontract.product.application.usecase.ListMyCategoryProposalsUseCase;
+import com.agricontract.product.application.usecase.RenameCategoryUseCase;
+import com.agricontract.product.application.usecase.UnarchiveCategoryUseCase;
+import com.agricontract.product.common.exception.CategoryNotFoundException;
+import com.agricontract.product.common.exception.DuplicateCategoryException;
 import com.agricontract.product.domain.repository.PageQuery;
 import java.time.Instant;
 import com.agricontract.product.application.dto.CategoryResponse;
@@ -36,6 +41,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -64,6 +70,9 @@ class CategoryControllerTest {
     @MockBean private ListApprovedCategoriesUseCase listApprovedCategoriesUseCase;
     @MockBean private ListMyCategoryProposalsUseCase listMyCategoryProposalsUseCase;
     @MockBean private ListCategoriesForReviewUseCase listCategoriesForReviewUseCase;
+    @MockBean private RenameCategoryUseCase renameCategoryUseCase;
+    @MockBean private ArchiveCategoryUseCase archiveCategoryUseCase;
+    @MockBean private UnarchiveCategoryUseCase unarchiveCategoryUseCase;
     @Autowired private ObjectMapper objectMapper;
 
     private static MockHttpServletRequestBuilder as(String role, MockHttpServletRequestBuilder request) {
@@ -254,5 +263,69 @@ class CategoryControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(as("OPERATOR", get("/api/v1/admin/categories")).param("size", "101"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---------- renameCategory / archiveCategory / unarchiveCategory (#901, D157), OPERATOR only ----------
+
+    @Test
+    void rename_returnsTheFrozenCategoryDetail_400_404_409() throws Exception {
+        when(renameCategoryUseCase.execute("cat-1", "Robusta Đắk Lắk")).thenReturn(detail(CategoryStatus.APPROVED, null));
+
+        String body = mockMvc.perform(as("OPERATOR", put("/api/v1/admin/categories/cat-1"))
+                        .content("{\"name\":\"Robusta Đắk Lắk\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "CategoryDetail", objectMapper.readTree(body));
+
+        mockMvc.perform(as("OPERATOR", put("/api/v1/admin/categories/cat-1")).content("{\"name\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(as("OPERATOR", put("/api/v1/admin/categories/cat-1"))
+                        .content("{\"name\":\"" + "x".repeat(101) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        when(renameCategoryUseCase.execute("missing", "Tieu")).thenThrow(new CategoryNotFoundException("missing"));
+        mockMvc.perform(as("OPERATOR", put("/api/v1/admin/categories/missing")).content("{\"name\":\"Tieu\"}"))
+                .andExpect(status().isNotFound());
+        when(renameCategoryUseCase.execute("cat-1", "Tieu")).thenThrow(new DuplicateCategoryException("Tieu"));
+        mockMvc.perform(as("OPERATOR", put("/api/v1/admin/categories/cat-1")).content("{\"name\":\"Tieu\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DUPLICATE_CATEGORY"));
+        when(renameCategoryUseCase.execute("cat-2", "Tieu")).thenThrow(new IllegalStateException("REJECTED"));
+        mockMvc.perform(as("OPERATOR", put("/api/v1/admin/categories/cat-2")).content("{\"name\":\"Tieu\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void archiveAndUnarchive_returnTheFrozenCategoryDetail_404_409() throws Exception {
+        when(archiveCategoryUseCase.execute("cat-1")).thenReturn(detail(CategoryStatus.ARCHIVED, null));
+        when(unarchiveCategoryUseCase.execute("cat-1")).thenReturn(detail(CategoryStatus.APPROVED, null));
+
+        String archived = mockMvc.perform(as("OPERATOR", post("/api/v1/admin/categories/cat-1/archive")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ARCHIVED"))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "CategoryDetail", objectMapper.readTree(archived));
+        String back = mockMvc.perform(as("OPERATOR", post("/api/v1/admin/categories/cat-1/unarchive")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
+                .andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "CategoryDetail", objectMapper.readTree(back));
+
+        when(archiveCategoryUseCase.execute("missing")).thenThrow(new CategoryNotFoundException("missing"));
+        mockMvc.perform(as("OPERATOR", post("/api/v1/admin/categories/missing/archive")))
+                .andExpect(status().isNotFound());
+        when(unarchiveCategoryUseCase.execute("cat-2")).thenThrow(new IllegalStateException("APPROVED"));
+        mockMvc.perform(as("OPERATOR", post("/api/v1/admin/categories/cat-2/unarchive")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void renameArchiveUnarchive_asAdminOrSeller_is403() throws Exception {
+        for (String role : new String[]{"ADMIN", "SELLER"}) {
+            mockMvc.perform(as(role, put("/api/v1/admin/categories/cat-1")).content("{\"name\":\"Tieu\"}"))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(as(role, post("/api/v1/admin/categories/cat-1/archive")))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(as(role, post("/api/v1/admin/categories/cat-1/unarchive")))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(renameCategoryUseCase, archiveCategoryUseCase, unarchiveCategoryUseCase);
     }
 }

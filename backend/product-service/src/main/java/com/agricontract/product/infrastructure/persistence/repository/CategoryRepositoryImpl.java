@@ -42,7 +42,12 @@ public class CategoryRepositoryImpl implements CategoryRepository {
     public Category save(Category category) {
         CategoryJpaEntity entity = categoryMapper.toJpaEntity(category);
         categoryJpaRepository.findByCategoryId(category.getCategoryId().value())
-                .ifPresent(existing -> entity.setId(existing.getId()));
+                .ifPresent(existing -> {
+                    entity.setId(existing.getId());
+                    // created_at is not updatable; keep it on the merged entity so a read in the same
+                    // transaction does not see null
+                    entity.setCreatedAt(existing.getCreatedAt());
+                });
 
         try {
             // flush so uq_categories_normalized_name trips here, not at commit
@@ -62,6 +67,12 @@ public class CategoryRepositoryImpl implements CategoryRepository {
     public Optional<Category> findById(CategoryId categoryId) {
         return categoryJpaRepository.findByCategoryId(categoryId.value())
                 .map(categoryMapper::toDomain);
+    }
+
+    @Override
+    public Optional<CategoryListing> findListingById(CategoryId categoryId) {
+        return categoryJpaRepository.findByCategoryId(categoryId.value())
+                .map(entity -> listings(List.of(entity)).get(0));
     }
 
     @Override

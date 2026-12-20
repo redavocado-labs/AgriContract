@@ -12,6 +12,9 @@ public interface CategoryRepository {
 
     Optional<Category> findById(CategoryId categoryId);
 
+    /** The category with its createdAt and productCount, as the category lists show it (#901). */
+    Optional<CategoryListing> findListingById(CategoryId categoryId);
+
     Optional<Category> findByNormalizedName(String normalizedName);
 
     /** APPROVED categories only, ordered by name. */

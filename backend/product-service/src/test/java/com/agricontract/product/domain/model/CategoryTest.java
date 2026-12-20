@@ -155,4 +155,69 @@ class CategoryTest {
 
         assertThat(category.pullDomainEvents()).isEmpty();
     }
+
+    // ---------- rename / archive / unarchive (#901, D157) ----------
+
+    private Category approved() {
+        Category category = pending();
+        category.approve(Commodity.COFFEE);
+        category.pullDomainEvents();
+        return category;
+    }
+
+    @Test
+    void rename_pendingOrApproved_changesNameKeepsIdAndStatus() {
+        Category pending = pending();
+        pending.rename("Ca Phe Moi", "ca phe moi");
+        assertThat(pending.getName()).isEqualTo("Ca Phe Moi");
+        assertThat(pending.getNormalizedName()).isEqualTo("ca phe moi");
+        assertThat(pending.getStatus()).isEqualTo(CategoryStatus.PENDING);
+
+        Category approved = approved();
+        approved.rename("Robusta", "robusta");
+        assertThat(approved.getCategoryId()).isEqualTo(CATEGORY_ID);
+        assertThat(approved.getStatus()).isEqualTo(CategoryStatus.APPROVED);
+        assertThat(approved.pullDomainEvents()).isEmpty();
+    }
+
+    @Test
+    void rename_rejectedOrArchived_isAStateConflict() {
+        Category rejected = pending();
+        rejected.reject("trung");
+        assertThatThrownBy(() -> rejected.rename("X", "x")).isInstanceOf(IllegalStateException.class);
+
+        Category archived = approved();
+        archived.archive();
+        assertThatThrownBy(() -> archived.rename("X", "x")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> pending().rename(" ", "x")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void archive_thenUnarchive_roundTrip() {
+        Category category = approved();
+
+        category.archive();
+        assertThat(category.getStatus()).isEqualTo(CategoryStatus.ARCHIVED);
+        assertThat(category.isApprovedCoffee()).isFalse();
+
+        category.unarchive();
+        assertThat(category.getStatus()).isEqualTo(CategoryStatus.APPROVED);
+        assertThat(category.getCommodity()).isEqualTo(Commodity.COFFEE);
+        assertThat(category.isApprovedCoffee()).isTrue();
+    }
+
+    @Test
+    void archive_onlyFromApproved_unarchive_onlyFromArchived() {
+        assertThatThrownBy(() -> pending().archive()).isInstanceOf(IllegalStateException.class);
+        Category rejected = pending();
+        rejected.reject("trung");
+        assertThatThrownBy(rejected::archive).isInstanceOf(IllegalStateException.class);
+        Category archived = approved();
+        archived.archive();
+        assertThatThrownBy(archived::archive).isInstanceOf(IllegalStateException.class);
+
+        assertThatThrownBy(() -> approved().unarchive()).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> pending().unarchive()).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(rejected::unarchive).isInstanceOf(IllegalStateException.class);
+    }
 }

@@ -1,14 +1,19 @@
 package com.agricontract.product.infrastructure.web;
 
 import com.agricontract.product.application.dto.CategoryCommodityRequest;
+import com.agricontract.product.application.dto.CategoryDetail;
 import com.agricontract.product.application.dto.CategoryPage;
 import com.agricontract.product.application.dto.CategoryResponse;
 import com.agricontract.product.application.dto.CategoryReviewQuery;
 import com.agricontract.product.application.dto.RejectCategoryRequest;
+import com.agricontract.product.application.dto.RenameCategoryRequest;
 import com.agricontract.product.application.usecase.ApproveCategoryUseCase;
+import com.agricontract.product.application.usecase.ArchiveCategoryUseCase;
 import com.agricontract.product.application.usecase.AssignCategoryCommodityUseCase;
 import com.agricontract.product.application.usecase.ListCategoriesForReviewUseCase;
 import com.agricontract.product.application.usecase.RejectCategoryUseCase;
+import com.agricontract.product.application.usecase.RenameCategoryUseCase;
+import com.agricontract.product.application.usecase.UnarchiveCategoryUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +32,9 @@ public class AdminCategoryController {
     private final RejectCategoryUseCase rejectCategoryUseCase;
     private final AssignCategoryCommodityUseCase assignCategoryCommodityUseCase;
     private final ListCategoriesForReviewUseCase listCategoriesForReviewUseCase;
+    private final RenameCategoryUseCase renameCategoryUseCase;
+    private final ArchiveCategoryUseCase archiveCategoryUseCase;
+    private final UnarchiveCategoryUseCase unarchiveCategoryUseCase;
 
     // The Operator picks the commodity on approval; a body without it is 400.
     @PutMapping("/{categoryId}/approve")
@@ -56,5 +64,24 @@ public class AdminCategoryController {
     public ResponseEntity<CategoryPage> list(@ModelAttribute @Valid CategoryReviewQuery query) {
         return ResponseEntity.ok(listCategoriesForReviewUseCase.execute(query.getStatus(), query.getQ(),
                 query.toPageQuery()));
+    }
+
+    /** renameCategory (#901): PENDING or APPROVED; a name taken by another category, archived included, is 409. */
+    @PutMapping("/{categoryId}")
+    public ResponseEntity<CategoryDetail> rename(@PathVariable String categoryId,
+                                                 @RequestBody @Valid RenameCategoryRequest request) {
+        return ResponseEntity.ok(renameCategoryUseCase.execute(categoryId, request.name()));
+    }
+
+    /** archiveCategory (#901, D157): APPROVED → ARCHIVED. */
+    @PostMapping("/{categoryId}/archive")
+    public ResponseEntity<CategoryDetail> archive(@PathVariable String categoryId) {
+        return ResponseEntity.ok(archiveCategoryUseCase.execute(categoryId));
+    }
+
+    /** unarchiveCategory (#901, D157): ARCHIVED → APPROVED, same id. */
+    @PostMapping("/{categoryId}/unarchive")
+    public ResponseEntity<CategoryDetail> unarchive(@PathVariable String categoryId) {
+        return ResponseEntity.ok(unarchiveCategoryUseCase.execute(categoryId));
     }
 }
