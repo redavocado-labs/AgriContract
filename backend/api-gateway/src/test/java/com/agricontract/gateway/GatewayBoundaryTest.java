@@ -83,6 +83,7 @@ class GatewayBoundaryTest {
         registry.add("PRICING_SERVICE_URL", () -> url);
         registry.add("AUDIT_SERVICE_URL", () -> url);
         registry.add("ANALYTICS_SERVICE_URL", () -> url);
+        registry.add("FILE_SERVICE_URL", () -> url);
         registry.add("gateway.internal-secret", () -> SECRET);
         registry.add("gateway.cors.allowed-origins", () -> ALLOWED_ORIGIN);
         // One trusted proxy lets each rate-limit test pick its own client IP through X-Forwarded-For.
@@ -426,6 +427,9 @@ class GatewayBoundaryTest {
             new StaffAction("POST", "/api/v1/admin/inspections/cases", "OPERATOR"),
             new StaffAction("POST", "/api/v1/prices/manual", "OPERATOR"),
             new StaffAction("GET", "/api/v1/admin/prices/sources", "OPERATOR"),
+            // #943 (#905): file-service failure rows, OPERATOR only
+            new StaffAction("GET", "/api/v1/admin/files/email-intake-failures", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/files/email-intake-failures?page=0&size=20", "OPERATOR"),
             new StaffAction("GET", "/api/v1/analytics/terminations?year=2026", "ADMIN"),
             new StaffAction("GET", "/api/v1/analytics/escrow-effectiveness?month=2026-10", "ADMIN"),
             new StaffAction("GET", "/api/v1/admin/analytics/overview", "ADMIN"),
@@ -509,7 +513,10 @@ class GatewayBoundaryTest {
 
     @Test
     void publicPriceRoutes_withoutToken_areForwardedAnonymously() throws InterruptedException {
-        for (String path : List.of("/api/v1/prices/COFFEE/DAK_LAK", "/api/v1/prices/COFFEE/DAK_LAK/items")) {
+        for (String path : List.of("/api/v1/prices/COFFEE/DAK_LAK", "/api/v1/prices/COFFEE/DAK_LAK/items",
+                // #943 (#902)
+                "/api/v1/prices/COFFEE/DAK_LAK/history?from=2026-11-01&to=2026-11-30",
+                "/api/v1/prices/overview")) {
             downstream.enqueue(new MockResponse().setResponseCode(200));
 
             client.get().uri(path)
@@ -522,6 +529,33 @@ class GatewayBoundaryTest {
             assertThat(received.getPath()).isEqualTo(path);
             assertThat(received.getHeader("X-User-Id")).isNull();
         }
+    }
+
+    // #943: only the listed file-service path is exposed; anonymous callers and other file-service paths never reach it
+    @ParameterizedTest
+    @CsvSource({
+            "GET, /api/v1/admin/files/email-intake-failures",
+            "POST, /api/v1/prices/overview",
+            "GET, /api/v1/prices/COFFEE/DAK_LAK/other"
+    })
+    void fileAndPriceSiblings_withoutToken_are401AndNeverForwarded(String method, String path)
+            throws InterruptedException {
+        client.method(HttpMethod.valueOf(method)).uri(path)
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        assertNotForwarded();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/files/" + LISTING_ID, "/internal/v1/files/" + LISTING_ID})
+    void fileServicePathsOutsideAdminFiles_areNotRoutedToFileService(String path) throws InterruptedException {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + OPERATOR_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+
+        assertNotForwarded();
     }
 
     @Test

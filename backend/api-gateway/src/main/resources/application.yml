@@ -197,6 +197,13 @@ spring:
           order: 1
           predicates:
             - Path=/api/v1/analytics/**, /api/v1/admin/analytics/**
+        # #943 (#905): file-service's first route through the gateway, OPERATOR reads of its own failure rows
+        # (listEmailIntakeFailures). Raw upload/download and every other file-service path stay internal.
+        - id: file-service
+          uri: ${FILE_SERVICE_URL:http://localhost:8089}
+          order: 1
+          predicates:
+            - Path=/api/v1/admin/files/**
 
 gateway:
   internal-secret: ${GATEWAY_INTERNAL_SECRET}
