@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -63,4 +64,13 @@ public interface ReservationJpaRepository extends JpaRepository<ReservationJpaEn
               AND r.status <> com.agricontract.product.domain.model.vo.ReservationStatus.RELEASED
             """)
     BigDecimal sumUnreleasedQuantity(@Param("listingId") String listingId);
+
+    // listSellerListings reservedOffers (#901): [listingId, count] of the reservations at one of these statuses
+    @Query("""
+            SELECT r.listingId, COUNT(r) FROM ReservationJpaEntity r
+            WHERE r.listingId IN :listingIds AND r.status IN :statuses
+            GROUP BY r.listingId
+            """)
+    List<Object[]> countByListingIdsAndStatuses(@Param("listingIds") Collection<String> listingIds,
+                                                @Param("statuses") Collection<ReservationStatus> statuses);
 }

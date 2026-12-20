@@ -2,10 +2,12 @@ package com.agricontract.product.domain.repository;
 
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.ListingId;
+import com.agricontract.product.domain.model.vo.ListingStatus;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface ListingRepository {
@@ -37,6 +39,33 @@ public interface ListingRepository {
     long countOpenForReservation();
 
     List<Listing> findBySellerId(String sellerId, PageQuery page);
+
+    /** listSellerListings (#901): the seller's listings matching the filter, in its order. */
+    List<Listing> findBySeller(String sellerId, SellerListingFilter filter, PageQuery page);
+
+    long countBySeller(String sellerId, SellerListingFilter filter);
+
+    /** searchListingsForStaff (#901): any status, newest first. */
+    List<Listing> findForStaff(StaffListingFilter filter, PageQuery page);
+
+    long countForStaff(StaffListingFilter filter);
+
+    /** suspendListing / unsuspendListing (D158): writes only the suspension; status and version token stay. */
+    void saveSuspension(Listing listing);
+
+    /** listSavedListings (#901): the listings this user saved, newest save first, any status. */
+    List<Listing> findSavedBy(String userId, PageQuery page);
+
+    long countSavedBy(String userId);
+
+    /** listSellerListings statusCounts (#901): the seller's listings matching {@code nameContains}, per status. */
+    Map<ListingStatus, Long> countBySellerPerStatus(String sellerId, String nameContains);
+
+    /**
+     * closeListing / reopenListing (#901): writes the status and close reason of a listing locked by
+     * {@link #lockForEdit}, and moves its version token on, as a seller edit does.
+     */
+    void saveStatus(Listing listing);
 
     /** Listings whose plots were copied from this registry entry, any status (getMyPlot, #901). */
     List<Listing> findUsingPlot(RegistryEntryId registryEntryId);

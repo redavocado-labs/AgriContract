@@ -8,9 +8,14 @@ import com.agricontract.product.application.dto.PagedResult;
 import com.agricontract.product.application.dto.ReputationStatus;
 import com.agricontract.product.application.dto.ReputationViewer;
 import com.agricontract.product.application.dto.SellerReputation;
+import com.agricontract.product.application.usecase.CloseListingUseCase;
 import com.agricontract.product.application.usecase.CreateListingUseCase;
 import com.agricontract.product.application.usecase.GetListingUseCase;
 import com.agricontract.product.application.usecase.GetSellerListingsUseCase;
+import com.agricontract.product.application.usecase.UnsaveListingUseCase;
+import com.agricontract.product.application.usecase.SaveListingUseCase;
+import com.agricontract.product.application.usecase.ListSavedListingsUseCase;
+import com.agricontract.product.application.usecase.ReopenListingUseCase;
 import com.agricontract.product.application.usecase.UpdateListingUseCase;
 import com.agricontract.product.application.usecase.ListActiveListingsUseCase;
 import com.agricontract.product.common.exception.ReputationSignInRequiredException;
@@ -48,6 +53,11 @@ class ListingSearchControllerTest {
     @MockBean private CreateListingUseCase createListingUseCase;
     @MockBean private GetSellerListingsUseCase getSellerListingsUseCase;
     @MockBean private UpdateListingUseCase updateListingUseCase;
+    @MockBean private CloseListingUseCase closeListingUseCase;
+    @MockBean private ReopenListingUseCase reopenListingUseCase;
+    @MockBean private ListSavedListingsUseCase listSavedListingsUseCase;
+    @MockBean private SaveListingUseCase saveListingUseCase;
+    @MockBean private UnsaveListingUseCase unsaveListingUseCase;
 
     private static ListingSearchResult result(SellerReputation reputation, ReputationStatus status) {
         ListingResponse listing = ListingResponse.builder().listingId("listing-1").sellerId("seller-1")

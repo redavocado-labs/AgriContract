@@ -4,6 +4,7 @@ import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;
 
 import java.math.BigDecimal;
@@ -12,7 +13,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Contract ListingResponse (CoffeeListingResponse); no other field may appear (unevaluatedProperties: false). */
-@Builder
+@Builder(toBuilder = true)
 public record ListingResponse(
         String listingId,
         String sellerId,
@@ -41,8 +42,23 @@ public record ListingResponse(
         LocalDate estimatedAvailabilityDate,
         String traceabilityEvidencePackageId,
         // D104: what the buyer sees of each plot; ordered by householdLabel, empty for legacy listings
-        List<ListingPlotSummary> plots
+        List<ListingPlotSummary> plots,
+        // open reservations; only the owner's listSellerListings sends it (#901), left out everywhere else
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer reservedOffers,
+        // saved by the signed-in BUYER (#901); left out for anyone else
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean saved,
+        // D158: the owner and OPERATOR only; left out for anyone else
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean suspended,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String suspendedReason
 ) {
+
+    /** suspended and suspendedReason, for the owner or an OPERATOR (D158). */
+    public ListingResponse withSuspension(Listing listing) {
+        return toBuilder()
+                .suspended(listing.isSuspended())
+                .suspendedReason(listing.isSuspended() ? listing.getSuspension().reason() : null)
+                .build();
+    }
     /** {@code plots} come from ListingViews, which reads the registry's current labels for them. */
     public static ListingResponse from(Listing listing, List<ListingPlotSummary> plots) {
         ListingGoods goods = listing.getGoods();

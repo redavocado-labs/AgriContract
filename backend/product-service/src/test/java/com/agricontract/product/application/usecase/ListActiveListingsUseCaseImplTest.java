@@ -15,15 +15,15 @@ import com.agricontract.product.domain.model.vo.ListingStatus;
 import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.SavedListingRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
 import com.agricontract.product.testsupport.GoodsFixtures;
 import com.agricontract.product.testsupport.PlotFixtures;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -46,8 +46,14 @@ class ListActiveListingsUseCaseImplTest {
     @Mock private SellerReputationPort sellerReputationPort;
     private final PlotRegistryRepository plotRegistryRepository = mock(PlotRegistryRepository.class);
     private final PlotReviewRepository plotReviewRepository = mock(PlotReviewRepository.class);
-    @Spy private ListingViews listingViews = new ListingViews(plotRegistryRepository, plotReviewRepository);
-    @InjectMocks private ListActiveListingsUseCaseImpl useCase;
+    private final SavedListingRepository savedListingRepository = mock(SavedListingRepository.class);
+    private ListActiveListingsUseCaseImpl useCase;
+
+    @BeforeEach
+    void setUp() {
+        useCase = new ListActiveListingsUseCaseImpl(listingRepository, new ListingSearchItems(sellerReputationPort,
+                savedListingRepository, new ListingViews(plotRegistryRepository, plotReviewRepository)));
+    }
 
     private static Listing listing(String id, String sellerId) {
         return Listing.create(new ListingId(id), sellerId, new ProductId("product-1"), "Ca phe Robusta", "",

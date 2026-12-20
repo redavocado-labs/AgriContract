@@ -10,6 +10,8 @@ import com.agricontract.product.application.dto.ListingSearchResponse;
 import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.application.dto.PagedResult;
 import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.SavedListingsRequest;
+import com.agricontract.product.application.dto.SellerListingPage;
 import com.agricontract.product.application.usecase.*;
 import com.agricontract.product.common.PaginatedResponse;
 import com.agricontract.product.domain.repository.PageQuery;
@@ -33,6 +35,11 @@ public class ListingController {
     private final ListActiveListingsUseCase listActiveListingsUseCase;
     private final CreateListingUseCase createListingUseCase;
     private final GetSellerListingsUseCase getSellerListingsUseCase;
+    private final CloseListingUseCase closeListingUseCase;
+    private final ReopenListingUseCase reopenListingUseCase;
+    private final ListSavedListingsUseCase listSavedListingsUseCase;
+    private final SaveListingUseCase saveListingUseCase;
+    private final UnsaveListingUseCase unsaveListingUseCase;
     private final UpdateListingUseCase updateListingUseCase;
 
     // Public search. A signed-in viewer also gets seller reputation and may filter by it (reputation design §6.2);
@@ -61,18 +68,71 @@ public class ListingController {
     }
 
     @GetMapping("/{listingId}")
-    public ResponseEntity<ListingResponse> getListing(@PathVariable String listingId) {
-        return ResponseEntity.ok(getListingUseCase.execute(listingId));
+    public ResponseEntity<ListingResponse> getListing(@PathVariable String listingId, Authentication authentication) {
+        return ResponseEntity.ok(getListingUseCase.execute(listingId, viewer(authentication)));
     }
 
+    /** listSavedListings (#901): the buyer's saved listings, newest save first, as a ListingSearchPage. */
+    @PreAuthorize("hasRole('BUYER')")
+    @GetMapping("/saved")
+    public ResponseEntity<ListingSearchResponse> listSavedListings(@ModelAttribute @Valid SavedListingsRequest request,
+                                                                   Authentication authentication) {
+        PageQuery page = request.toPageQuery();
+        ListingSearchResult result = listSavedListingsUseCase.execute(viewer(authentication), page);
+        return ResponseEntity.ok(new ListingSearchResponse(
+                PaginatedResponse.from(result.page(), page), result.reputationStatus()));
+    }
+
+    /** saveListing (#901): per buyer account; idempotent, 204. */
+    @PreAuthorize("hasRole('BUYER')")
+    @PutMapping("/{listingId}/saved")
+    public ResponseEntity<Void> saveListing(@PathVariable String listingId,
+                                            @RequestHeader("Idempotency-Key") String idempotencyKey,
+                                            @RequestHeader("X-User-Id") String buyerId) {
+        saveListingUseCase.execute(buyerId, listingId, idempotencyKey);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** unsaveListing (#901): idempotent, 204. */
+    @PreAuthorize("hasRole('BUYER')")
+    @DeleteMapping("/{listingId}/saved")
+    public ResponseEntity<Void> unsaveListing(@PathVariable String listingId,
+                                              @RequestHeader("Idempotency-Key") String idempotencyKey,
+                                              @RequestHeader("X-User-Id") String buyerId) {
+        unsaveListingUseCase.execute(buyerId, listingId, idempotencyKey);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** listSellerListings (#901): q, status, sort NEWEST/OLDEST, statusCounts and reservedOffers. */
     @PreAuthorize("hasRole('SELLER')")
     @GetMapping("/seller")
-    public ResponseEntity<PaginatedResponse<ListingResponse>> getSellerListings(
+    public ResponseEntity<SellerListingPage> getSellerListings(
             @ModelAttribute @Valid ListingQueryRequest request,
             @RequestHeader("X-User-Id") String sellerId) {
-        PageQuery page = request.toPageQuery();
-        PagedResult<ListingResponse> result = getSellerListingsUseCase.execute(sellerId, page);
-        return ResponseEntity.ok(PaginatedResponse.from(result, page));
+        return ResponseEntity.ok(getSellerListingsUseCase.execute(sellerId, request.toFilter(),
+                request.toPageQuery()));
+    }
+
+    /** closeListing (#901): idempotent; 204. */
+    @PreAuthorize("hasRole('SELLER')")
+    @PostMapping("/{listingId}/close")
+    public ResponseEntity<Void> closeListing(
+            @PathVariable String listingId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestHeader("X-User-Id") String sellerId) {
+        closeListingUseCase.execute(sellerId, listingId, idempotencyKey);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** reopenListing (#901 Q1): only a seller-closed listing with quantity left; 204, else 409. */
+    @PreAuthorize("hasRole('SELLER')")
+    @PostMapping("/{listingId}/reopen")
+    public ResponseEntity<Void> reopenListing(
+            @PathVariable String listingId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestHeader("X-User-Id") String sellerId) {
+        reopenListingUseCase.execute(sellerId, listingId, idempotencyKey);
+        return ResponseEntity.noContent().build();
     }
 
     /**

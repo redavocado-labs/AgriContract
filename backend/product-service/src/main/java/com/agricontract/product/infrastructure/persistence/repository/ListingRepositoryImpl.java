@@ -8,8 +8,11 @@ import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
 import com.agricontract.product.domain.model.vo.ListingStatus;
+import com.agricontract.product.domain.model.vo.ListingSuspension;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.PageQuery;
+import com.agricontract.product.domain.repository.SellerListingFilter;
+import com.agricontract.product.domain.repository.StaffListingFilter;
 import com.agricontract.product.infrastructure.persistence.entity.ListingJpaEntity;
 import com.agricontract.product.infrastructure.persistence.entity.ListingPlotJpaEntity;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapper;
@@ -29,6 +32,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -160,17 +164,88 @@ public class ListingRepositoryImpl implements ListingRepository {
 
     @Override
     public List<Listing> findOpenForReservation(PageQuery page) {
-        return toDomain(listingJpaRepository.findByStatusIn(OPEN_FOR_RESERVATION, toPageable(page)).getContent());
+        return toDomain(listingJpaRepository.findByStatusInAndSuspendedAtIsNull(OPEN_FOR_RESERVATION, toPageable(page)).getContent());
     }
 
     @Override
     public long countOpenForReservation() {
-        return listingJpaRepository.countByStatusIn(OPEN_FOR_RESERVATION);
+        return listingJpaRepository.countByStatusInAndSuspendedAtIsNull(OPEN_FOR_RESERVATION);
     }
 
     @Override
     public List<Listing> findBySellerId(String sellerId, PageQuery page) {
         return toDomain(listingJpaRepository.findBySellerId(sellerId, toPageable(page)).getContent());
+    }
+
+    @Override
+    public List<Listing> findBySeller(String sellerId, SellerListingFilter filter, PageQuery page) {
+        Sort.Direction direction = filter.oldestFirst() ? Sort.Direction.ASC : Sort.Direction.DESC;
+        // legacy rows may lack created_at; the surrogate id keeps the order stable and follows insertion
+        Sort sort = Sort.by(direction, "createdAt").and(Sort.by(direction, "id"));
+        return toDomain(listingJpaRepository.findBySeller(sellerId, filter.status(),
+                LikePatterns.contains(filter.nameContains()), PageRequest.of(page.page(), page.size(), sort)));
+    }
+
+    @Override
+    public long countBySeller(String sellerId, SellerListingFilter filter) {
+        return listingJpaRepository.countBySeller(sellerId, filter.status(),
+                LikePatterns.contains(filter.nameContains()));
+    }
+
+    @Override
+    public List<Listing> findForStaff(StaffListingFilter filter, PageQuery page) {
+        return toDomain(listingJpaRepository.findForStaff(filter.status(), filter.suspended(),
+                filter.contains() == null ? null : LikePatterns.contains(filter.contains()),
+                PageRequest.of(page.page(), page.size())));
+    }
+
+    @Override
+    public long countForStaff(StaffListingFilter filter) {
+        return listingJpaRepository.countForStaff(filter.status(), filter.suspended(),
+                filter.contains() == null ? null : LikePatterns.contains(filter.contains()));
+    }
+
+    @Override
+    public void saveSuspension(Listing listing) {
+        ListingSuspension suspension = listing.getSuspension();
+        int updated = listingJpaRepository.applySuspension(listing.getListingId().value(),
+                suspension == null ? null : LocalDateTime.ofInstant(suspension.suspendedAt(), ZoneOffset.UTC)
+                        .truncatedTo(ChronoUnit.MICROS),
+                suspension == null ? null : suspension.reason(),
+                suspension == null ? null : suspension.suspendedBy());
+        if (updated != 1) {
+            throw new IllegalStateException("Listing " + listing.getListingId().value() + " not found");
+        }
+    }
+
+    @Override
+    public List<Listing> findSavedBy(String userId, PageQuery page) {
+        return toDomain(listingJpaRepository.findSavedBy(userId, PageRequest.of(page.page(), page.size())));
+    }
+
+    @Override
+    public long countSavedBy(String userId) {
+        return listingJpaRepository.countSavedBy(userId);
+    }
+
+    @Override
+    public Map<ListingStatus, Long> countBySellerPerStatus(String sellerId, String nameContains) {
+        Map<ListingStatus, Long> counts = new EnumMap<>(ListingStatus.class);
+        for (Object[] row : listingJpaRepository.countBySellerPerStatus(sellerId,
+                LikePatterns.contains(nameContains))) {
+            counts.put((ListingStatus) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
+    }
+
+    @Override
+    public void saveStatus(Listing listing) {
+        int updated = listingJpaRepository.applyStatus(listing.getListingId().value(), listing.getStatus(),
+                listing.getCloseReason() == null ? null : listing.getCloseReason().name(),
+                nextUpdatedAt(listing.getUpdatedAt()));
+        if (updated != 1) {
+            throw new IllegalStateException("Listing " + listing.getListingId().value() + " was not locked");
+        }
     }
 
     @Override

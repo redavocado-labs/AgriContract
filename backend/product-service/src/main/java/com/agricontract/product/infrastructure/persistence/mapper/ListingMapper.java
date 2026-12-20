@@ -7,6 +7,7 @@ import com.agricontract.product.domain.model.vo.CoffeeQualitySpec;
 import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
+import com.agricontract.product.domain.model.vo.ListingSuspension;
 import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.infrastructure.persistence.entity.ListingJpaEntity;
 import org.mapstruct.Mapper;
@@ -50,6 +51,10 @@ public interface ListingMapper {
                 .warehouseLocation(domain.getGoods().warehouseLocation())
                 .estimatedAvailabilityDate(domain.getGoods().estimatedAvailabilityDate())
                 .traceabilityEvidencePackageId(domain.getGoods().traceabilityEvidencePackageId())
+                .suspendedAt(domain.getSuspension() == null ? null
+                        : LocalDateTime.ofInstant(domain.getSuspension().suspendedAt(), ZoneOffset.UTC))
+                .suspendedReason(domain.getSuspension() == null ? null : domain.getSuspension().reason())
+                .suspendedBy(domain.getSuspension() == null ? null : domain.getSuspension().suspendedBy())
                 .build();
     }
 
@@ -85,7 +90,11 @@ public interface ListingMapper {
                         entity.getPackagingDeclaration(),
                         entity.getWarehouseLocation(),
                         entity.getEstimatedAvailabilityDate(),
-                        entity.getTraceabilityEvidencePackageId())
+                        entity.getTraceabilityEvidencePackageId()),
+                entity.getSuspendedAt() == null ? null : new ListingSuspension(
+                        entity.getSuspendedAt().toInstant(ZoneOffset.UTC), entity.getSuspendedReason(),
+                        entity.getSuspendedBy()),
+                entity.getCreatedAt() == null ? null : entity.getCreatedAt().toInstant(ZoneOffset.UTC)
         );
     }
 
