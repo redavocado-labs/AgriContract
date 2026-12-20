@@ -27,16 +27,18 @@ import { KycDocumentUpload } from "./kyc-document-upload"
 
 interface KycDocumentsPanelProps {
   verificationStatus: string | null
+  onProfileChanged?: () => void
 }
 
 export function KycDocumentsPanel({
   verificationStatus,
+  onProfileChanged,
 }: KycDocumentsPanelProps) {
   const toast = useToast()
   const documentsQuery = useMyKycDocuments()
-  const uploadMutation = useUploadMyKycDocument()
-  const deleteMutation = useDeleteMyKycDocument()
-  const resubmitMutation = useResubmitMyKyc()
+  const uploadMutation = useUploadMyKycDocument(onProfileChanged)
+  const deleteMutation = useDeleteMyKycDocument(onProfileChanged)
+  const resubmitMutation = useResubmitMyKyc(onProfileChanged)
 
   const [actionError, setActionError] = useState<string | null>(null)
   const [viewingId, setViewingId] = useState<string | null>(null)
