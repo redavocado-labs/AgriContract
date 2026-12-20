@@ -35,6 +35,7 @@ import {
   type NotifyContractSignatureRecordedUseCase,
   type NotifyUserKycResultUseCase,
   type NotifyPlotEvidenceRequestedUseCase,
+  type NotifyListingModerationUseCase,
   type NotifyUserLockChangedUseCase,
   type NotifyOrganizationAuthorityNoticeUseCase,
   type NotifyOrganizationInvitationUseCase,
@@ -71,6 +72,7 @@ import {
   parseContractSignatureRecordedRequested,
   parseUserKycResultRequested,
   parsePlotEvidenceRequested,
+  parseListingModerationRequested,
   parseUserLockChangedRequested,
   parseOrganizationAuthorityNoticeRequested,
   parseOrganizationInvitationRequested,
@@ -123,6 +125,7 @@ export interface CommandUseCases {
   contractOfferReceived: NotifyContractOfferReceivedUseCase;
   contractSignatureRecorded: NotifyContractSignatureRecordedUseCase;
   contractActivated: NotifyContractActivatedUseCase;
+  listingModeration: NotifyListingModerationUseCase;
 }
 
 /**
@@ -249,6 +252,8 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       ),
     'notification.contract_activated_requested': (b) =>
       u.contractActivated.execute(parseContractActivatedRequested(b)),
+    'notification.listing_moderation_requested': (b) =>
+      u.listingModeration.execute(parseListingModerationRequested(b)),
   };
 }
 

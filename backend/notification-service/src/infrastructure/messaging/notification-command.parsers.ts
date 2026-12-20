@@ -38,6 +38,8 @@ import {
   PARTY_ROLES,
   PLOT_EVIDENCE_NOTE_MAX_LENGTH,
   PLOT_EVIDENCE_REASONS,
+  LISTING_MODERATION_ACTIONS,
+  LISTING_MODERATION_REASON_MAX_LENGTH,
   INVITATION_PERMISSIONS,
   ORGANIZATION_NOTICE_TYPES,
   ORGANIZATION_PERMISSIONS,
@@ -73,6 +75,7 @@ import {
   type RemedyFinalizedRequestedCommand,
   type NotificationRecipient,
   type PlotEvidenceRequestedCommand,
+  type ListingModerationRequestedCommand,
   type RecipientRole,
   type UserKycResultRequestedCommand,
   type UserLockChangedRequestedCommand,
@@ -1439,6 +1442,48 @@ export function parsePlotEvidenceRequested(
       PLOT_EVIDENCE_NOTE_MAX_LENGTH,
     ),
     requestedAt: payload.dateTime('requestedAt'),
+  };
+}
+
+export const LISTING_MODERATION_REQUESTED =
+  'notification.listing_moderation_requested';
+
+/** Payload properties of `listingModerationRequested`, all required. */
+export const LISTING_MODERATION_FIELDS = [
+  'listingId',
+  'productName',
+  'userId',
+  'recipientEmail',
+  'action',
+  'reason',
+  'occurredAt',
+] as const;
+
+/**
+ * product-service's command (D158): one seller, one address, no
+ * `payload.recipients`. `reason` is the OPERATOR's free text, 1 to 500
+ * characters for both actions, and `productName` the seller's: an error
+ * names a field or a length, never their words.
+ */
+export function parseListingModerationRequested(
+  body: Buffer,
+): ListingModerationRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    LISTING_MODERATION_REQUESTED,
+    'product-service',
+  );
+  payload.only(LISTING_MODERATION_FIELDS);
+
+  return {
+    eventId: envelope.eventId,
+    listingId: payload.uuid('listingId'),
+    productName: payload.nonEmptyText('productName'),
+    userId: payload.uuid('userId'),
+    recipientEmail: payload.email('recipientEmail'),
+    action: payload.enumValue('action', LISTING_MODERATION_ACTIONS),
+    reason: payload.boundedText('reason', LISTING_MODERATION_REASON_MAX_LENGTH),
+    occurredAt: payload.dateTime('occurredAt'),
   };
 }
 

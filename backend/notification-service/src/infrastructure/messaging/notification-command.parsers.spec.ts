@@ -5,6 +5,11 @@ import {
   plotEvidenceBody,
   plotEvidenceCommand,
   plotEvidencePayload,
+  LISTING_PRODUCT_NAME,
+  LISTING_SELLER_EMAIL,
+  listingModerationBody,
+  listingModerationCommand,
+  listingModerationPayload,
   activationFailedBody,
   activationFailedCommand,
   activationFailedPayload,
@@ -141,6 +146,8 @@ import {
   parseVerifierKeyAnchorRequested,
   PLOT_EVIDENCE_FIELDS,
   parsePlotEvidenceRequested,
+  LISTING_MODERATION_FIELDS,
+  parseListingModerationRequested,
 } from './notification-command.parsers';
 
 /** Delivers a message built from `overrides` on the envelope. */
@@ -2536,5 +2543,107 @@ describe('parsePlotEvidenceRequested', () => {
     expect(message(() => parsePlotEvidenceRequested(kycBody()))).toContain(
       "is not this queue's command",
     );
+  });
+});
+
+describe('parseListingModerationRequested', () => {
+  const parseListing = (
+    payload: Record<string, unknown> = listingModerationPayload(),
+  ) => parseListingModerationRequested(listingModerationBody({ payload }));
+
+  it('reads the envelope eventId and every payload field', () => {
+    expect(parseListing()).toEqual(listingModerationCommand());
+  });
+
+  it.each([
+    ['an unsuspension', { action: 'UNSUSPENDED' }],
+    ['a one-character reason', { reason: 'x' }],
+    ['a 500-character reason', { reason: 'r'.repeat(500) }],
+    // JSON Schema counts code points: these 500 are 1000 UTF-16 units.
+    ['500 characters outside the BMP', { reason: '\u{1F33F}'.repeat(500) }],
+    ['an instant with an offset', { occurredAt: '2026-12-20T09:30:00+07:00' }],
+  ])('accepts %s, as the contract does', (_case, patch) => {
+    expect(parseListing(listingModerationPayload(patch))).toMatchObject(patch);
+  });
+
+  it.each([
+    ['action', 'DELETED', 'must be one of SUSPENDED, UNSUSPENDED'],
+    ['reason', '', 'field "reason" must be 1 to 500 characters, got 0'],
+    [
+      'reason',
+      'r'.repeat(501),
+      'field "reason" must be 1 to 500 characters, got 501',
+    ],
+    ['reason', null, 'field "reason" must be a string, got null'],
+    ['productName', '', 'field "productName" must be a non-empty string'],
+    ['recipientEmail', 'seller.listing.test', 'must be an email address'],
+    ['userId', 'user-1', 'field "userId" must be a UUID'],
+    ['listingId', 'listing-1', 'field "listingId" must be a UUID'],
+    ['occurredAt', '2026-12-20', 'RFC 3339'],
+    ['recipients', [], 'unknown payload property "recipients"'],
+  ])(
+    'rejects %s = %p as an invalid payload, without retrying',
+    (field, value, reason) => {
+      const text = message(() =>
+        parseListing(listingModerationPayload({ [field]: value })),
+      );
+
+      expect(text).toContain(
+        'Malformed notification.listing_moderation_requested',
+      );
+      expect(text).toContain(reason);
+    },
+  );
+
+  it.each(LISTING_MODERATION_FIELDS)('rejects a missing %s', (field) => {
+    const payload = listingModerationPayload();
+    delete payload[field];
+
+    expect(message(() => parseListing(payload))).toContain(`"${field}"`);
+  });
+
+  it('never quotes the reason, the product name or the address it rejects', () => {
+    const text = [
+      message(() =>
+        parseListing(
+          listingModerationPayload({ reason: 'secret words '.repeat(50) }),
+        ),
+      ),
+      message(() =>
+        parseListing(
+          listingModerationPayload({
+            productName: LISTING_PRODUCT_NAME,
+            action: 'HIDDEN',
+          }),
+        ),
+      ),
+      message(() =>
+        parseListing(
+          listingModerationPayload({
+            recipientEmail: `${LISTING_SELLER_EMAIL} `,
+          }),
+        ),
+      ),
+    ].join('\n');
+
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain(LISTING_PRODUCT_NAME);
+    expect(text).not.toContain(LISTING_SELLER_EMAIL);
+  });
+
+  it('rejects the command from another producer', () => {
+    expect(
+      message(() =>
+        parseListingModerationRequested(
+          listingModerationBody({ producer: 'contract-service' }),
+        ),
+      ),
+    ).toContain('producer must be "product-service"');
+  });
+
+  it('rejects the plot evidence command, whose eventType is not this queue’s', () => {
+    expect(
+      message(() => parseListingModerationRequested(plotEvidenceBody())),
+    ).toContain("is not this queue's command");
   });
 });

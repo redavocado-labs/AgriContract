@@ -289,6 +289,26 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 - `RECOVERED_BY_PHONE` warns that the phone may have been taken over (SIM re-issue) and tells the old email it no
   longer signs in.
 
+### Listing suspended or unsuspended (Phase 2, `notification.listing_moderation_requested`, D158)
+
+| | |
+| --- | --- |
+| Queue | `notification-svc.notification.listing_moderation_requested` (DLX `notification-svc.events.dlx`) |
+| Exchange, routing key | `agricontract.events`, `notification.listing_moderation_requested` |
+| Recipients | `payload.recipientEmail` alone: the seller of the listing (no `payload.recipients`) |
+| Row per email | `notification_type = LISTING_MODERATION`, `template_version = listing-moderation/v1` |
+
+- product-service publishes it in the transaction of `suspendListing` or `unsuspendListing`, on its outbox
+  exchange with the category events. `action` picks the text: `SUSPENDED` says the listing is hidden, takes no new
+  offers, and that offers and contracts already holding quantity go on; `UNSUSPENDED` says it is back as it was.
+  Both quote the OPERATOR's `reason` (required for both) and give the time in Vietnam time.
+- One type for both actions, as the contract's dedup key is `eventId + recipientEmail + LISTING_MODERATION`; every
+  suspension and every unsuspension is a new command and a new email. Email only: not on the in-app bell (design §11.2).
+- Mails are plain text, so the reason and the product name, both free text, are quoted as typed and never become
+  HTML; the product name is kept on one line in the subject. Neither, nor the address, is logged.
+  `test/contract/listing-moderation-requested.contract.spec.ts` checks the parser against the contract in both
+  directions.
+
 ### Level 1.5 inspection waiting for an inspector (Phase 2, `notification.level1_5_assignment_waiting_requested`, D49)
 
 | | |

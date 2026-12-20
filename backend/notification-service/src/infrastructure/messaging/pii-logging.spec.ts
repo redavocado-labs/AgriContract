@@ -16,6 +16,7 @@ import {
   NotifyContractTerminatedUseCase,
   NotifyUserKycResultUseCase,
   NotifyPlotEvidenceRequestedUseCase,
+  NotifyListingModerationUseCase,
   NotifyOrganizationAuthorityNoticeUseCase,
   NotifyOrganizationInvitationUseCase,
   NotifyStaffAccountChangedUseCase,
@@ -65,6 +66,8 @@ import {
   kycPayload,
   plotEvidenceEnvelope,
   plotEvidencePayload,
+  listingModerationEnvelope,
+  listingModerationPayload,
   orgNoticeEnvelope,
   orgNoticePayload,
   orgInvitationEnvelope,
@@ -192,6 +195,7 @@ async function harness(
       sender,
     ),
     plotEvidenceRequested: new NotifyPlotEvidenceRequestedUseCase(sender),
+    listingModeration: new NotifyListingModerationUseCase(sender),
     organizationAuthorityNotice: new NotifyOrganizationAuthorityNoticeUseCase(
       sender,
       'http://localhost:5173',
@@ -584,6 +588,36 @@ describe('no personal data in the logs', () => {
       'Malformed notification.plot_evidence_requested command',
     );
     expect(log).toContain('must be 1 to 1000 characters, got');
+    expect(log).not.toContain(BUYER);
+    expect(log).not.toContain(SELLER);
+    expect(log).not.toContain(NAME);
+    expect(log).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+  });
+
+  it('a rejected listing moderation command: the dead-letter log quotes neither the address, the product name nor the reason', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+
+    deliver(
+      'notification-svc.notification.listing_moderation_requested',
+      JSON.stringify(
+        listingModerationEnvelope({
+          payload: listingModerationPayload({
+            recipientEmail: SELLER,
+            productName: NAME,
+            reason: `Call ${BUYER} `.repeat(60),
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]); // dead-lettered at once, no retry
+    const log = lines.join('\n');
+    expect(log).toContain(
+      'Malformed notification.listing_moderation_requested command',
+    );
+    expect(log).toContain('must be 1 to 500 characters, got');
     expect(log).not.toContain(BUYER);
     expect(log).not.toContain(SELLER);
     expect(log).not.toContain(NAME);

@@ -52,6 +52,8 @@ const EXPECTED_QUEUES = [
   'notification-svc.category.rejected',
   // product-service's plot evidence command (D104), on the same exchange.
   'notification-svc.notification.plot_evidence_requested',
+  // and its listing moderation command (D158).
+  'notification-svc.notification.listing_moderation_requested',
   'notification-svc.notification.user_kyc_result_requested',
   'notification-svc.notification.user_lock_changed_requested',
   // user-service's organisation notices and invitations (D132), same row.
@@ -80,7 +82,8 @@ const dlxOf = (queue: string): string => {
   const key = queue.replace('notification-svc.', '').replace(/\.dlq$/, '');
   if (
     key.startsWith('category.') ||
-    key === 'notification.plot_evidence_requested'
+    key === 'notification.plot_evidence_requested' ||
+    key === 'notification.listing_moderation_requested'
   ) {
     return 'notification-svc.events.dlx';
   }
@@ -119,7 +122,7 @@ const dlxOf = (queue: string): string => {
 };
 
 describe('topology (must match the Java RabbitMQConfig)', () => {
-  it('names the 35 queues and 35 DLQs', () => {
+  it('names the 36 queues and 36 DLQs', () => {
     expect(queueNames()).toEqual(EXPECTED_QUEUES);
     expect(dlqNames()).toEqual(EXPECTED_QUEUES.map((q) => `${q}.dlq`));
   });
@@ -154,11 +157,11 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     ]);
   });
 
-  it('declares 70 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
+  it('declares 72 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
     const { channel, queues } = recordingChannel();
     await declareTopology(channel);
 
-    expect(queues).toHaveLength(70);
+    expect(queues).toHaveLength(72);
 
     for (const q of EXPECTED_QUEUES) {
       // toEqual on the whole options object also fails on any extra option
@@ -188,7 +191,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     const { channel, bindings } = recordingChannel();
     await declareTopology(channel);
 
-    expect(bindings).toHaveLength(70);
+    expect(bindings).toHaveLength(72);
     // contract-service's mutual termination proposal (D105), on its exchange.
     expect(bindings).toContainEqual([
       'notification-svc.notification.mutual_termination_proposed_requested',
@@ -211,6 +214,17 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
       'notification-svc.notification.plot_evidence_requested.dlq',
       'notification-svc.events.dlx',
       'notification.plot_evidence_requested',
+    ]);
+    // So does its listing moderation command (D158).
+    expect(bindings).toContainEqual([
+      'notification-svc.notification.listing_moderation_requested',
+      'agricontract.events',
+      'notification.listing_moderation_requested',
+    ]);
+    expect(bindings).toContainEqual([
+      'notification-svc.notification.listing_moderation_requested.dlq',
+      'notification-svc.events.dlx',
+      'notification.listing_moderation_requested',
     ]);
     // audit-service's settlement anchor (hash-chain §4.3), on its own exchange.
     expect(bindings).toContainEqual([

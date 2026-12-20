@@ -23,6 +23,7 @@ import {
   NotifyContractTerminatedUseCase,
   NotifyUserKycResultUseCase,
   NotifyPlotEvidenceRequestedUseCase,
+  NotifyListingModerationUseCase,
   NotifyOrganizationAuthorityNoticeUseCase,
   NotifyOrganizationInvitationUseCase,
   NotifyStaffAccountChangedUseCase,
@@ -182,6 +183,7 @@ describe('shutdown park on real MySQL', () => {
         sender,
       ),
       plotEvidenceRequested: new NotifyPlotEvidenceRequestedUseCase(sender),
+      listingModeration: new NotifyListingModerationUseCase(sender),
       organizationAuthorityNotice: new NotifyOrganizationAuthorityNoticeUseCase(
         sender,
         'http://localhost:5173',
