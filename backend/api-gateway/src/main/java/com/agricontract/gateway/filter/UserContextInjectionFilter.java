@@ -4,6 +4,7 @@ import com.agricontract.gateway.infrastructure.security.KeycloakRealmRoleConvert
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
+import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -24,14 +25,25 @@ import java.util.Locale;
  * Strips client-supplied identity headers from every routed request and re-injects identity from the
  * verified JWT. Which paths require a JWT is decided by SecurityConfig: a request reaching this filter
  * without a principal is on a public route and is forwarded without X-User-* headers.
+ *
+ * <p>It runs at {@link #ORDER}, ahead of every routing filter. Left at the default lowest precedence it would run
+ * after WebsocketRoutingFilter (lowest - 1), so a websocket upgrade would reach the service with the client's own
+ * X-User-* headers and no gateway secret (#838).
  */
 @Component
-public class UserContextInjectionFilter implements GlobalFilter {
+public class UserContextInjectionFilter implements GlobalFilter, Ordered {
+    /** Before the route filters and every routing filter (NettyRoutingFilter, WebsocketRoutingFilter). */
+    public static final int ORDER = 0;
     static final String AUTH_TIME_CLAIM = "auth_time";
     static final String AUTH_TIME_HEADER = "X-User-Auth-Time";
 
     @Value("${gateway.internal-secret}")
     private String internalSecret;
+
+    @Override
+    public int getOrder() {
+        return ORDER;
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {

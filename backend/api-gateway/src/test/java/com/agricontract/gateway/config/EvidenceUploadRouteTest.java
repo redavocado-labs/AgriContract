@@ -17,7 +17,7 @@ import reactor.core.publisher.Mono;
 /**
  * The routes of application.yml (D71, #746, D104, #748): POST .../milestones/{mid}/evidence, inspection report files,
  * the two plot file uploads, the KYC document upload and the Level 2 manual report file (#987) lift the body cap to 10 MiB, the KML plot import and the plot update to 5 MiB; every
- * other route keeps the 1 MiB default.
+ * other route keeps the 1 MiB default. #838 adds the product image upload (5 MiB) and the public representative form.
  */
 @SpringBootTest
 class EvidenceUploadRouteTest {
@@ -44,7 +44,8 @@ class EvidenceUploadRouteTest {
                 .map(Route::getId).collectList().block())
                 .containsExactlyInAnyOrder("contract-milestone-evidence-upload", "product-plot-kml-import",
                         "product-plot-kml-update", "product-plot-file-upload", "inspection-report-file-upload",
-                        "user-kyc-document-upload", "inspection-level2-manual-report-upload");
+                        "user-kyc-document-upload", "inspection-level2-manual-report-upload",
+                        "product-image-upload", "organization-representative-request");
     }
 
     // UC10 / UC11 (D104): the two plot file uploads, and only those, get the 10 MiB cap on product-service
@@ -150,6 +151,62 @@ class EvidenceUploadRouteTest {
             assertThat(other.getId()).isEqualTo("inspection-service");
             assertThat(other.getMetadata())
                     .doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
+        }
+    }
+
+    // #838: product image upload 5 MiB; the public representative form carries a letter and an ID document
+    @Test
+    void productImageUploadAndRepresentativeForm_getTheirOwnCaps_theirSiblingsKeepTheDefault() {
+        Route image = match(HttpMethod.POST, "/api/v1/product-images");
+        assertThat(image.getId()).isEqualTo("product-image-upload");
+        assertThat(image.getUri().getPort()).isEqualTo(8082);
+        assertThat(limit(image)).isEqualTo(5_242_880L);
+
+        Route form = match(HttpMethod.POST, "/api/v1/public/organizations/representative-requests");
+        assertThat(form.getId()).isEqualTo("organization-representative-request");
+        assertThat(form.getUri().getPort()).isEqualTo(8081);
+        assertThat(limit(form)).isEqualTo(20_971_520L);
+
+        Route imageRead = match(HttpMethod.GET, "/api/v1/product-images/i1");
+        assertThat(imageRead.getId()).isEqualTo("product-service");
+        assertThat(imageRead.getMetadata()).doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
+        // no public wildcard: other /api/v1/public/organizations paths have no route at all
+        assertThat(match(HttpMethod.GET, "/api/v1/public/organizations/representative-requests")).isNull();
+    }
+
+    // #838: each new path reaches the service that owns it (gateway design 3, rows of 02/12/2026)
+    @Test
+    void phase2CollaborationPaths_reachTheirOwningService() {
+        record Expected(HttpMethod method, String path, String routeId, int port) { }
+        for (Expected e : new Expected[] {
+                new Expected(HttpMethod.GET, "/api/v1/rfqs", "rfq-service", 8095),
+                new Expected(HttpMethod.POST, "/api/v1/rfqs/r1/publish", "rfq-service", 8095),
+                new Expected(HttpMethod.GET, "/api/v1/conversations", "conversation-service", 8094),
+                new Expected(HttpMethod.POST, "/api/v1/conversations/c1/messages", "conversation-service", 8094),
+                new Expected(HttpMethod.GET, "/api/v1/admin/conversations", "conversation-service", 8094),
+                new Expected(HttpMethod.GET, "/api/v1/admin/conversations/c1/messages", "conversation-service", 8094),
+                new Expected(HttpMethod.GET, "/ws/v1/conversations", "conversation-websocket", 8094),
+                new Expected(HttpMethod.GET, "/api/v1/organizations/me", "user-service", 8081),
+                new Expected(HttpMethod.POST, "/api/v1/organizations/applications", "user-service", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/admin/organizations/reviews", "user-service", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/consents", "user-service", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/consents/statements/TERMS_OF_USE", "user-service", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/eudr/evidence-packages", "audit-service", 8092),
+                new Expected(HttpMethod.GET, "/api/v1/eudr/evidence-packages/p1/files/PDF",
+                        "eudr-evidence-package-file", 8092),
+                new Expected(HttpMethod.POST, "/api/v1/admin/eudr/evidence-packages/p1/regeneration",
+                        "audit-service", 8092)}) {
+            Route route = match(e.method(), e.path());
+            assertThat(route).as(e.method() + " " + e.path()).isNotNull();
+            assertThat(route.getId()).as(e.method() + " " + e.path()).isEqualTo(e.routeId());
+            assertThat(route.getUri().getPort()).as(e.method() + " " + e.path()).isEqualTo(e.port());
+        }
+        assertThat(match(HttpMethod.GET, "/ws/v1/conversations").getUri().getScheme()).isEqualTo("ws");
+        // downloads and the upload get the longer timeout of gateway design 5.1
+        for (String id : new String[] {"eudr-evidence-package-file", "product-image-upload",
+                "organization-representative-request"}) {
+            assertThat(routes.getRoutes().filter(r -> r.getId().equals(id)).blockFirst().getMetadata())
+                    .containsKey("response-timeout");
         }
     }
 

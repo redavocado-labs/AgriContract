@@ -28,6 +28,7 @@ public class SecurityConfig {
     // or /products/mine fall through to the authenticated default instead of being exposed anonymously.
     private static final String UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
     private static final String COMMODITY = "[A-Z][A-Z_]*";
+    private static final String ENUM_CODE = "[A-Z][A-Z_]*";
 
     /**
      * /internal/** is answered with 404 before any bearer token is parsed: this chain has no resource
@@ -98,7 +99,15 @@ public class SecurityConfig {
                                 "/api/v1/prices/{commodity:" + COMMODITY + "}/{province}/items",
                                 // #943 (#902): price history and the overview of every commodity and province.
                                 "/api/v1/prices/{commodity:" + COMMODITY + "}/{province}/history",
-                                "/api/v1/prices/overview").permitAll()
+                                "/api/v1/prices/overview",
+                                // #838: a READY product image (getProductImage) and the consent wording in force,
+                                // readable before sign-in. The upper-case code keeps the caller's own ledger reads
+                                // under /consents authenticated.
+                                "/api/v1/product-images/{imageId:" + UUID + "}",
+                                "/api/v1/consents/statements/{code:" + ENUM_CODE + "}").permitAll()
+                        // #838 (D132): a legal representative without an account; rate limited per IP on its route.
+                        .pathMatchers(HttpMethod.POST,
+                                "/api/v1/public/organizations/representative-requests").permitAll()
                         // Coarse staff gate (gateway design 3.3, SRS v1.6): each action takes exactly its own staff
                         // role, no ADMIN fallback. Exact method+path matchers sit before the wildcards they narrow;
                         // the owning service still re-checks role and resource.
@@ -160,6 +169,14 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/admin/prices/**").hasRole("OPERATOR")
                         // #943 (#905): file-service failure rows such as email_intake_failure, no ADMIN fallback.
                         .pathMatchers("/api/v1/admin/files", "/api/v1/admin/files/**").hasRole("OPERATOR")
+                        // #838: staff read a CONTRACT conversation only under an open dispute (D151); conversation-
+                        // service checks the dispute, the reason and writes the read-audit.
+                        .pathMatchers("/api/v1/admin/conversations", "/api/v1/admin/conversations/**")
+                                .hasAnyRole("OPERATOR", "ARBITRATOR")
+                        // #838 (D132): organization reviews (maker-checker of two OPERATORs) and emergency suspension.
+                        .pathMatchers("/api/v1/admin/organizations", "/api/v1/admin/organizations/**").hasRole("OPERATOR")
+                        // #838 (D135): the queue of failed EUDR evidence packages and their regeneration.
+                        .pathMatchers("/api/v1/admin/eudr", "/api/v1/admin/eudr/**").hasRole("OPERATOR")
                         .pathMatchers("/api/v1/analytics/**", "/api/v1/admin/analytics/**").hasRole("ADMIN")
                         .pathMatchers("/api/v1/admin/security/**", "/api/v1/admin/audit/**").hasRole("ADMIN")
                         // D97: a contract's evidence log for its parties only; staff read it under /admin/audit, no

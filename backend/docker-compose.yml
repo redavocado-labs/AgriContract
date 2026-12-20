@@ -466,6 +466,9 @@ services:
       PRICING_SERVICE_URL: http://pricing-service:8091
       AUDIT_SERVICE_URL: http://audit-service:8092
       ANALYTICS_SERVICE_URL: http://analytics-service:8093
+      CONVERSATION_SERVICE_URL: http://conversation-service:8094
+      # the push-only websocket /ws/v1/conversations is proxied over ws://
+      CONVERSATION_SERVICE_WS_URL: ws://conversation-service:8094
       RFQ_SERVICE_URL: http://rfq-service:8095
       # iss of tokens the browser gets from Keycloak through the published port, not the in-network keycloak:8080.
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/agricontract}

@@ -164,17 +164,65 @@ spring:
             request-body-limit-bytes: 10485760
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
 
+        # #838: a product image is a raw JPEG/PNG body of up to 5 MiB (uploadProductImage), streamed through
+        # product-service to file-service; GET /api/v1/product-images/{imageId} stays on the product wildcard.
+        - id: product-image-upload
+          uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+          order: 0
+          predicates:
+            - Path=/api/v1/product-images
+            - Method=POST
+          metadata:
+            request-body-limit-bytes: 5242880
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+
+        # #838 (D132): the public form of a legal representative without an account. No JWT, so a per-IP bucket
+        # keeps it from being flooded (gateway design 3.1, 5.3); user-service answers the same 202 to every request.
+        - id: organization-representative-request
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          order: 0
+          predicates:
+            - Path=/api/v1/public/organizations/representative-requests
+            - Method=POST
+          filters:
+            - name: ClientIpRateLimit
+              args:
+                requestsPerMinute: ${GATEWAY_REPRESENTATIVE_REQUEST_RATE_LIMIT_PER_MINUTE:5}
+          metadata:
+            request-body-limit-bytes: ${GATEWAY_REPRESENTATIVE_REQUEST_MAX_BODY_BYTES:20971520}
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+
+        # #838 (D135): an EUDR evidence package file is a download, so it gets the longer timeout (gateway design 5.1).
+        - id: eudr-evidence-package-file
+          uri: ${AUDIT_SERVICE_URL:http://localhost:8092}
+          order: 0
+          predicates:
+            - Path=/api/v1/eudr/evidence-packages/*/files/*
+            - Method=GET
+          metadata:
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+
+        # #838 (D131): push-only websocket. SecurityConfig checks the JWT on the upgrade request and
+        # UserContextInjectionFilter sets X-User-* and X-Gateway-Secret on it, as for HTTP; the gateway then
+        # proxies the socket to conversation-service.
+        - id: conversation-websocket
+          uri: ${CONVERSATION_SERVICE_WS_URL:ws://localhost:8094}
+          order: 0
+          predicates:
+            - Path=/ws/v1/conversations
+
         - id: user-service
           uri: ${USER_SERVICE_URL:http://localhost:8081}
           order: 1
           predicates:
             # KYC admin API is owned by user-service; other /api/v1/admin/** prefixes belong to their own services.
-            - Path=/api/v1/users/**, /api/v1/admin/users/**
+            # #838 (D132, D136): organizations, members, authorizations and the caller's own consent ledger.
+            - Path=/api/v1/users/**, /api/v1/admin/users/**, /api/v1/organizations/**, /api/v1/admin/organizations/**, /api/v1/consents/**
         - id: product-service
           uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
           order: 1
           predicates:
-            - Path=/api/v1/products/**, /api/v1/listings/**, /api/v1/categories/**, /api/v1/plots/**, /api/v1/admin/categories/**, /api/v1/admin/products/**, /api/v1/admin/plot-reviews/**
+            - Path=/api/v1/products/**, /api/v1/listings/**, /api/v1/categories/**, /api/v1/plots/**, /api/v1/admin/categories/**, /api/v1/admin/products/**, /api/v1/admin/plot-reviews/**, /api/v1/product-images/**
         - id: contract-service
           uri: ${CONTRACT_SERVICE_URL:http://localhost:8083}
           order: 1
@@ -215,7 +263,7 @@ spring:
           order: 1
           predicates:
             # D97: /api/v1/audit/** is a contract party's evidence log; audit-service checks the party itself
-            - Path=/api/v1/audit/**, /api/v1/admin/audit/**
+            - Path=/api/v1/audit/**, /api/v1/admin/audit/**, /api/v1/eudr/**, /api/v1/admin/eudr/**
         - id: analytics-service
           uri: ${ANALYTICS_SERVICE_URL:http://localhost:8093}
           order: 1
@@ -228,6 +276,18 @@ spring:
           order: 1
           predicates:
             - Path=/api/v1/admin/files/**
+        # #838 (D130): RFQs of a buyer organization; role and trade permission are checked by rfq-service.
+        - id: rfq-service
+          uri: ${RFQ_SERVICE_URL:http://localhost:8095}
+          order: 1
+          predicates:
+            - Path=/api/v1/rfqs/**
+        # #838 (D131): chat per RFQ or contract; organization membership is checked by conversation-service.
+        - id: conversation-service
+          uri: ${CONVERSATION_SERVICE_URL:http://localhost:8094}
+          order: 1
+          predicates:
+            - Path=/api/v1/conversations/**, /api/v1/admin/conversations/**
 
 gateway:
   internal-secret: ${GATEWAY_INTERNAL_SECRET}
