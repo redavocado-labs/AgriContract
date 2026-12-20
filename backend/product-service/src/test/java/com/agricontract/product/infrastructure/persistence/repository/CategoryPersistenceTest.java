@@ -111,19 +111,22 @@ class CategoryPersistenceTest {
         assertThat(categoryRepository.findProposedBy("nobody")).isEmpty();
     }
 
-    // created_at is written in UTC whatever the JVM zone is (review on #950: @CreationTimestamp used the JVM zone)
+    // created_at is written in UTC whatever the JVM zone is (review on #950: @CreationTimestamp used the JVM zone).
+    // The zone stays set for the write and the read, as in a service that runs in that zone: the JDBC driver converts
+    // with the JVM zone both ways, so changing it between the two would shift the value by itself.
     @Test
     void createdAt_isUtc_evenWhenTheJvmZoneIsNot() {
         TimeZone original = TimeZone.getDefault();
+        Instant createdAt;
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
             categoryRepository.save(Category.propose(new CategoryId("cat-tz"), "Ca phe", "ca phe",
                     "seller-tz", "tz@test.vn"));
+            createdAt = categoryRepository.findProposedBy("seller-tz").get(0).createdAt();
         } finally {
             TimeZone.setDefault(original);
         }
 
-        Instant createdAt = categoryRepository.findProposedBy("seller-tz").get(0).createdAt();
         assertThat(Duration.between(createdAt, Instant.now()).abs()).isLessThan(Duration.ofSeconds(5));
     }
 
