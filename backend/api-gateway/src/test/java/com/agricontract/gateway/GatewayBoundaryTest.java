@@ -3,6 +3,8 @@ package com.agricontract.gateway;
 import com.agricontract.gateway.contract.FrozenErrorEnvelope;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.QueueDispatcher;
@@ -33,6 +35,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.socket.client.ReactorNettyWebSocketClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -84,6 +87,9 @@ class GatewayBoundaryTest {
         registry.add("AUDIT_SERVICE_URL", () -> url);
         registry.add("ANALYTICS_SERVICE_URL", () -> url);
         registry.add("FILE_SERVICE_URL", () -> url);
+        registry.add("RFQ_SERVICE_URL", () -> url);
+        registry.add("CONVERSATION_SERVICE_URL", () -> url);
+        registry.add("CONVERSATION_SERVICE_WS_URL", () -> "ws://localhost:" + downstream.getPort());
         registry.add("gateway.internal-secret", () -> SECRET);
         registry.add("gateway.cors.allowed-origins", () -> ALLOWED_ORIGIN);
         // One trusted proxy lets each rate-limit test pick its own client IP through X-Forwarded-For.
@@ -440,7 +446,17 @@ class GatewayBoundaryTest {
             new StaffAction("GET", "/api/v1/admin/audit/contracts/" + LISTING_ID + "/export", "ADMIN"),
             // D97 (#630): a contract's evidence log, parties only, no staff fallback
             new StaffAction("GET", "/api/v1/audit/contracts/" + LISTING_ID + "/records", "BUYER", "SELLER"),
-            new StaffAction("GET", "/api/v1/audit/contracts/" + LISTING_ID + "/verification", "BUYER", "SELLER")
+            new StaffAction("GET", "/api/v1/audit/contracts/" + LISTING_ID + "/verification", "BUYER", "SELLER"),
+            // #838: dispute read of a contract conversation, organization reviews, EUDR package queue
+            new StaffAction("GET", "/api/v1/admin/conversations?contractId=" + LISTING_ID, "OPERATOR", "ARBITRATOR"),
+            new StaffAction("GET", "/api/v1/admin/conversations/" + LISTING_ID + "/messages", "OPERATOR", "ARBITRATOR"),
+            new StaffAction("GET", "/api/v1/admin/organizations", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/organizations/reviews", "OPERATOR"),
+            new StaffAction("POST", "/api/v1/admin/organizations/reviews/" + LISTING_ID + "/approval", "OPERATOR"),
+            new StaffAction("POST", "/api/v1/admin/organizations/" + LISTING_ID + "/members/" + LISTING_ID
+                    + "/emergency-suspension", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/eudr/evidence-packages", "OPERATOR"),
+            new StaffAction("POST", "/api/v1/admin/eudr/evidence-packages/" + LISTING_ID + "/regeneration", "OPERATOR")
     );
 
     private record StaffAction(String method, String path, String... allowedRoles) {
@@ -1071,6 +1087,192 @@ class GatewayBoundaryTest {
         assertThat(body.path("traceId").asText()).isEqualTo(correlationId);
         assertNotForwarded();
     }
+
+    // #838: routes of rfq, conversation, organizations, consents, EUDR and product images (gateway design 3, 02/12/2026)
+
+    @ParameterizedTest
+    @CsvSource({
+            "GET, /api/v1/rfqs",
+            "POST, /api/v1/rfqs/" + LISTING_ID + "/publish",
+            "GET, /api/v1/conversations/unread-count",
+            "POST, /api/v1/conversations/" + LISTING_ID + "/messages",
+            "GET, /api/v1/organizations/me/members",
+            "POST, /api/v1/organizations/invitations/" + LISTING_ID + "/accept",
+            "GET, /api/v1/consents",
+            "PUT, /api/v1/consents",
+            "GET, /api/v1/eudr/evidence-packages",
+            "GET, /api/v1/eudr/evidence-packages/" + LISTING_ID + "/files/PDF",
+            "POST, /api/v1/product-images"
+    })
+    void collaborationRoute_withToken_isForwardedWithJwtIdentity(String method, String path)
+            throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(200));
+
+        client.method(HttpMethod.valueOf(method)).uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + SELLER_TOKEN)
+                .header("X-User-Id", "attacker")
+                .exchange()
+                .expectStatus().isOk();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getPath()).isEqualTo(path);
+        assertThat(received.getHeaders().values("X-User-Id")).containsExactly("user-123");
+        assertThat(received.getHeaders().values("X-User-Role")).containsExactly("SELLER");
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+        assertThat(received.getHeader(HttpHeaders.AUTHORIZATION)).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "GET, /api/v1/rfqs",
+            "GET, /api/v1/conversations",
+            "GET, /api/v1/organizations/me",
+            "GET, /api/v1/consents",
+            "GET, /api/v1/consents/history",
+            "GET, /api/v1/consents/statements/terms",
+            "GET, /api/v1/eudr/evidence-packages",
+            "POST, /api/v1/product-images",
+            "GET, /api/v1/product-images/not-a-uuid",
+            "GET, /api/v1/admin/conversations",
+            "GET, /api/v1/admin/organizations/reviews",
+            "GET, /api/v1/admin/eudr/evidence-packages",
+            "GET, /ws/v1/conversations"
+    })
+    void collaborationRoute_withoutToken_is401AndNeverForwarded(String method, String path)
+            throws InterruptedException {
+        client.method(HttpMethod.valueOf(method)).uri(path)
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        assertNotForwarded();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/v1/product-images/" + LISTING_ID,
+            "/api/v1/consents/statements/TERMS_OF_USE"
+    })
+    void publicCollaborationRead_withoutToken_isForwardedWithoutIdentity(String path) throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(200));
+
+        client.get().uri(path)
+                .header("X-User-Id", "attacker")
+                .exchange()
+                .expectStatus().isOk();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getPath()).isEqualTo(path);
+        assertThat(received.getHeader("X-User-Id")).isNull();
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/internal/v1/rfqs/" + LISTING_ID + "/summary",
+            "/internal/v1/listings/match-candidates",
+            "/internal/v1/organizations/" + LISTING_ID + "/members/user-123",
+            "/internal/v1/consents/user-123"
+    })
+    void newInternalPaths_areNotFoundAndNeverForwarded(String path) throws InterruptedException {
+        client.get().uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+
+        assertNotForwarded();
+    }
+
+    @Test
+    void representativeRequest_withoutToken_isForwardedWithoutIdentity_evenAboveTheJsonCap()
+            throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(202));
+        byte[] letter = new byte[2 * 1024 * 1024];
+
+        client.post().uri("/api/v1/public/organizations/representative-requests")
+                .header("X-Forwarded-For", newClientIp())
+                .header("X-User-Id", "attacker")
+                .bodyValue(letter)
+                .exchange()
+                .expectStatus().isAccepted();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getBodySize()).isEqualTo(letter.length);
+        assertThat(received.getHeader("X-User-Id")).isNull();
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+    }
+
+    @Test
+    void representativeRequest_overPerIpLimit_isRejectedWith429AndNeverForwarded() throws InterruptedException {
+        String ip = newClientIp();
+        for (int i = 0; i < REPRESENTATIVE_REQUEST_LIMIT; i++) {
+            downstream.enqueue(new MockResponse().setResponseCode(202));
+            client.post().uri("/api/v1/public/organizations/representative-requests")
+                    .header("X-Forwarded-For", ip)
+                    .bodyValue("form")
+                    .exchange()
+                    .expectStatus().isAccepted();
+        }
+        for (int i = 0; i < REPRESENTATIVE_REQUEST_LIMIT; i++) {
+            assertThat(downstream.takeRequest(2, TimeUnit.SECONDS)).isNotNull();
+        }
+
+        client.post().uri("/api/v1/public/organizations/representative-requests")
+                .header("X-Forwarded-For", ip)
+                .bodyValue("form")
+                .exchange()
+                .expectStatus().isEqualTo(429)
+                .expectHeader().exists("Retry-After");
+        assertNotForwarded();
+    }
+
+    @Test
+    void productImageUpload_above5MiB_isRejectedWith413() throws InterruptedException {
+        client.post().uri("/api/v1/product-images")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + SELLER_TOKEN)
+                .bodyValue(new byte[5 * 1024 * 1024 + 1])
+                .exchange()
+                .expectStatus().isEqualTo(413);
+
+        assertNotForwarded();
+    }
+
+    @Test
+    void conversationWebsocket_handshakeCarriesJwtIdentity_andTheSocketIsProxied() throws InterruptedException {
+        downstream.enqueue(new MockResponse().withWebSocketUpgrade(new WebSocketListener() {
+            @Override
+            public void onOpen(WebSocket webSocket, okhttp3.Response response) {
+                webSocket.send("{\"conversationId\":\"c1\",\"messageId\":\"m1\",\"sequence\":1}");
+                // closed by the server side, so the downstream shuts down cleanly after the test
+                webSocket.close(1000, "done");
+            }
+        }));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(VALID_TOKEN);
+        headers.set("X-User-Id", "attacker");
+        headers.set("X-User-Role", "ADMIN");
+        List<String> pushed = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        new ReactorNettyWebSocketClient()
+                .execute(URI.create("ws://localhost:" + port + "/ws/v1/conversations"), headers,
+                        session -> session.receive().take(1)
+                                .doOnNext(message -> pushed.add(message.getPayloadAsText()))
+                                .then())
+                .block(java.time.Duration.ofSeconds(5));
+
+        assertThat(pushed).containsExactly("{\"conversationId\":\"c1\",\"messageId\":\"m1\",\"sequence\":1}");
+        RecordedRequest handshake = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(handshake).isNotNull();
+        assertThat(handshake.getPath()).isEqualTo("/ws/v1/conversations");
+        assertThat(handshake.getHeaders().values("X-User-Id")).containsExactly("user-123");
+        assertThat(handshake.getHeaders().values("X-User-Role")).containsExactly("BUYER");
+        assertThat(handshake.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+        assertThat(handshake.getHeader(HttpHeaders.AUTHORIZATION)).isNull();
+    }
+
+    private static final int REPRESENTATIVE_REQUEST_LIMIT = 5;
 
     private static void assertNotForwarded() throws InterruptedException {
         assertThat(downstream.takeRequest(300, TimeUnit.MILLISECONDS))
