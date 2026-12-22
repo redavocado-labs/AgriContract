@@ -5,6 +5,7 @@ import com.agricontract.contract.application.dto.CoffeeContractView;
 import com.agricontract.contract.application.dto.ListingReservation;
 import com.agricontract.contract.application.dto.ListingResponse;
 import com.agricontract.contract.application.dto.ReplacementCommand;
+import com.agricontract.contract.application.dto.ReplacementView;
 import com.agricontract.contract.application.dto.UserInfo;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
 import com.agricontract.contract.application.exception.IdempotencyKeyReusedException;
@@ -41,6 +42,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -174,7 +176,7 @@ public class ReplacementUseCases {
                 calendar.deadline(now, ReplacementProposal.VALID_BUSINESS_DAYS), number, null, null));
         events.contractCreated(draft, now);
         idempotencyStore.recordResult(command.actorId(), PROPOSE, command.idempotencyKey(), draftId);
-        return CoffeeContractView.from(draft);
+        return draftView(draft, now);
     }
 
     public void confirm(ReplacementCommand command) {
@@ -213,7 +215,12 @@ public class ReplacementUseCases {
                         + " was recorded without its draft"));
         Contract draft = contracts.findById(new ContractId(draftId))
                 .orElseThrow(() -> new IllegalStateException("Draft " + draftId + " is missing"));
-        return new Result(CoffeeContractView.from(draft), true);
+        return new Result(draftView(draft, now()), true);
+    }
+
+    /** The draft as GET shows it (#942): an OFFERED draft carries replacesContractId and has no proposals of its own. */
+    private static CoffeeContractView draftView(Contract draft, Instant now) {
+        return CoffeeContractView.from(draft).withReplacement(ReplacementView.of(draft, List.of(), now));
     }
 
     private Contract lock(String contractId) {
