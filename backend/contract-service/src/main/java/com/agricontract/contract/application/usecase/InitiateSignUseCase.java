@@ -97,7 +97,10 @@ public class InitiateSignUseCase {
             return Issued.replay(replayed(command));
         }
 
-        Contract contract = contractRepository.findById(new ContractId(command.contractId()))
+        // Row lock before the cooldown and hourly counts (OtpChallengeIssuer counts under it): two parallel
+        // initiates with different keys must not both pass the limit (#992). The claim above is an INSERT, so no
+        // plain read has fixed the snapshot yet.
+        Contract contract = contractRepository.findByIdForUpdate(new ContractId(command.contractId()))
                 .orElseThrow(() -> new ContractNotFoundException(command.contractId()));
         ReplacementSigning.requireSignable(replacementProposals, contract, clock.instant()); // D128
         ConsentEvidence consent = consentRecorder.record(contract, command.actorId(), command.signerRole(),

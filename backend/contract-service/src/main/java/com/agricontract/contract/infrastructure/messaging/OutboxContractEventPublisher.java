@@ -895,8 +895,9 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         String milestoneId = uuid(milestone.milestoneId(), "milestoneId");
         Map<String, Object> payload = Map.of("contractId", contractId, "milestoneId", milestoneId,
                 "operatorUserId", uuid(operatorUserId, "operatorUserId"), "requestedAt", at.toString());
+        // A root event (OPERATOR request): no causationId, as depositLockRetryRequested (event-envelope.yaml).
         outbox.append(new EventEnvelope(UUID.randomUUID(), "contract.milestone_funding_retry_requested", 1, at,
-                PRODUCER, milestoneId, contractId, contractId, null, payload));
+                PRODUCER, milestoneId, contractId, null, null, payload));
     }
 
     /** notification-commands.yaml milestoneStatusRequested (D96); statusData is what the template shows. */
