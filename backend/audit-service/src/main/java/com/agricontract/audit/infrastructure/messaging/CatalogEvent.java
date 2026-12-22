@@ -40,6 +40,7 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
     static final String BANK = "agricontract.bank";
     static final String REPUTATION = "agricontract.reputation";
     static final String USER = "agricontract.user";
+    static final String CONVERSATION = "agricontract.conversation";
     private static final Set<String> RISK_CLEAR_ACTOR_KEYS = Set.of(
             "clearedByArbitratorId", "proposedByOperatorId", "approvedByArbitratorId");
 
@@ -141,6 +142,11 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                         case "UNLOCKED" -> "SECURITY_UNLOCK_TRIGGERED";
                         default -> throw new InvalidEventPayloadException("action is not LOCKED or UNLOCKED");
                     }, SubjectType.SYSTEM),
+            // D151: the hourly head of a contract chat's hash chain; a rewritten chain no longer matches it.
+            new CatalogEvent("conversation.chain_head_recorded", CONVERSATION,
+                    List.of("conversationId", "contractId", "lastSequence", "headHash", "recordedAt"), List.of(),
+                    Set.of(), Set.of(), Set.of("conversationId", "contractId"), Set.of("headHash"), "headHash",
+                    p -> "CONVERSATION_CHAIN_HEAD", SubjectType.CONTRACT),
             // D163: a transfer of at least 500M VND, evidence for the reporting duty (bank §3.4).
             new CatalogEvent("bank.large_transaction_flagged", BANK,
                     List.of("transferId", "contractId", "userId", "amount", "transferType", "occurredAt"),
