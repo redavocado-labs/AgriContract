@@ -73,7 +73,10 @@ export function useApprovedCategories() {
 export function useProposeCategory() {
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: (name: string) => proposeCategory(name),
+    mutationFn: (arg: string | { name: string; idempotencyKey: string }) =>
+      typeof arg === "string"
+        ? proposeCategory(arg)
+        : proposeCategory(arg.name, arg.idempotencyKey),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ["approved-categories"] })
     },
@@ -82,7 +85,12 @@ export function useProposeCategory() {
 
 export function useCreateProduct() {
   return useMutation({
-    mutationFn: (input: CreateProductInput) => createProduct(input),
+    mutationFn: (
+      arg: CreateProductInput | { input: CreateProductInput; idempotencyKey: string }
+    ) =>
+      "input" in arg
+        ? createProduct(arg.input, arg.idempotencyKey)
+        : createProduct(arg),
   })
 }
 

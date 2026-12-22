@@ -13,7 +13,7 @@ import {
   PlotEvidencePanel,
 } from "@/features/seller-catalog/components/plot-actions-panel"
 import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
-import { PROVINCE_LABELS } from "@/features/seller-catalog/lib/provinces"
+import { declaredProvinceLabel } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { TwoColumn } from "@/shared/layout"
 import { Button } from "@/shared/ui/button"
@@ -71,8 +71,7 @@ export function SellerPlotDetailPage() {
   }
 
   const underReview = plot.geoVerificationStatus === "PENDING"
-  const provinceLabel =
-    PROVINCE_LABELS[plot.declaredProvince] ?? plot.declaredProvince
+  const provinceLabel = declaredProvinceLabel(plot.declaredProvince)
   const eudrLabels = eudrQuery.data?.labels
   const overallMeta = eudrLabels
     ? eudrStatusMeta(eudrLabels.eudrStatus)

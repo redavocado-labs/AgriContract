@@ -122,7 +122,7 @@ export function ForceMajeureReviewPanel({
       )}
 
       {isContestedReview && (
-        <Banner variant="info">Đang chờ Arbitrator khác xét lại.</Banner>
+        <Banner variant="info">Đang chờ Trọng tài khác xét lại.</Banner>
       )}
       {isContestOpen && fm && (
         <Banner variant={fm.decision === "APPROVED" ? "info" : "warning"}>
@@ -177,7 +177,7 @@ export function ForceMajeureReviewPanel({
           <Skeleton className="h-32" />
         ) : sameArbitratorLocked ? (
           <Banner variant="warning">
-            Hồ sơ bị phản đối phải do Arbitrator khác xét lại.
+            Hồ sơ bị phản đối phải do Trọng tài khác xét lại.
           </Banner>
         ) : (
           <ForceMajeureDecisionForm

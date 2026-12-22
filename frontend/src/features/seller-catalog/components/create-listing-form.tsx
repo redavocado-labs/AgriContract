@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useNavigate } from "react-router-dom"
 
-import { newIdempotencyKey } from "@/shared/api/client"
+import { useIdempotentKey } from "@/shared/api/use-idempotent-key"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { useToast } from "@/shared/ui/toast"
@@ -50,6 +50,32 @@ export function CreateListingForm() {
   const [error, setError] = useState("")
 
   const resolvedCategoryId = categoryId || categories[0]?.categoryId || ""
+  const productKey = useIdempotentKey(
+    JSON.stringify([
+      productName.trim(),
+      resolvedCategoryId,
+      imageUrlsText.trim(),
+      cropYear.trim(),
+      harvestSeason.trim(),
+    ])
+  )
+  const listingKey = useIdempotentKey(
+    JSON.stringify([
+      productName.trim(),
+      offeredQuantity,
+      minOrderQuantity,
+      askingPrice,
+      selectedPlots,
+      regionText.trim(),
+      coffeeType,
+      moisturePercent,
+      foreignMatterPercent,
+      blackBrokenPercent,
+      packagingDeclaration.trim(),
+      warehouseLocation.trim(),
+      estimatedAvailabilityDate,
+    ])
+  )
   const busy = createProductMutation.isPending || createListingMutation.isPending
 
   function togglePlot(id: string) {
@@ -106,12 +132,15 @@ export function CreateListingForm() {
 
     try {
       const product = await createProductMutation.mutateAsync({
-        name: productName.trim(),
-        unit: "KG",
-        categoryId: resolvedCategoryId,
-        imageUrls,
-        cropYear: yearNum && Number.isInteger(yearNum) ? yearNum : undefined,
-        harvestSeason: harvestSeason.trim() || undefined,
+        input: {
+          name: productName.trim(),
+          unit: "KG",
+          categoryId: resolvedCategoryId,
+          imageUrls,
+          cropYear: yearNum && Number.isInteger(yearNum) ? yearNum : undefined,
+          harvestSeason: harvestSeason.trim() || undefined,
+        },
+        idempotencyKey: productKey.getKey(),
       })
 
       const listing = await createListingMutation.mutateAsync({
@@ -134,9 +163,11 @@ export function CreateListingForm() {
           warehouseLocation: warehouseLocation.trim() || undefined,
           estimatedAvailabilityDate: estimatedAvailabilityDate || undefined,
         },
-        idempotencyKey: newIdempotencyKey(),
+        idempotencyKey: listingKey.getKey(),
       })
 
+      productKey.reset()
+      listingKey.reset()
       toast.add({ title: "Đã tạo tin bán mới thành công.", type: "success" })
       navigate(`/listings/${encodeURIComponent(listing.listingId)}`)
     } catch (failure) {

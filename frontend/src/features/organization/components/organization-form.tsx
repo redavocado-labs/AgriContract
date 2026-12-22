@@ -98,7 +98,7 @@ export function OrganizationForm() {
       >
         <h2 className="text-base">Thông tin doanh nghiệp</h2>
         <p className="text-sm text-text-secondary">
-          Tên doanh nghiệp là thông tin bắt buộc. Hồ sơ được Operator xem xét
+          Tên doanh nghiệp là thông tin bắt buộc. Hồ sơ được Bộ phận vận hành xem xét
           sau khi gửi; đăng ký không đồng nghĩa đã được xác minh.
         </p>
         <fieldset disabled={busy} className="space-y-5">

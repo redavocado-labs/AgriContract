@@ -202,13 +202,13 @@ function RouteContent() {
             <Route element={<RequireOrganizationProfile />}>
               <Route element={<RequireRole roles={["BUYER", "SELLER"]} />}>
                 <Route path="/contracts" element={<ContractsPage />} />
-                <Route path="/contracts/new" element={<CreateContractPage />} />
                 <Route path="/contracts/:id" element={<ContractDetailPage />} />
                 <Route path="/workspace/messages" element={<MessagesPage />} />
                 <Route path="/workspace/messages/:conversationId" element={<MessagesPage />} />
                 <Route path="/workspace/organization" element={<OrganizationTeamPage />} />
               </Route>
               <Route element={<RequireRole roles={["BUYER"]} />}>
+                <Route path="/contracts/new" element={<CreateContractPage />} />
                 <Route path="/workspace/rfq" element={<RfqsPage />} />
                 <Route path="/workspace/rfq/new" element={<RfqNewPage />} />
                 <Route path="/workspace/rfq/:rfqId" element={<RfqDetailPage />} />
