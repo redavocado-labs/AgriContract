@@ -2,7 +2,6 @@ package com.agricontract.contract.domain.model;
 
 import com.agricontract.contract.domain.event.*;
 import com.agricontract.contract.domain.exception.ContractConflictException;
-import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.vo.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,56 +58,6 @@ class ContractTest {
         assertThat(events.get(0)).isInstanceOf(ContractOfferedEvent.class);
     }
 
-    // ─── counterOffer ─────────────────────────────────────────────────────────
-
-    @Test
-    void counterOffer_fromOffered_statusNegotiatingAndEventEmitted() {
-        Contract contract = offered();
-        ContractTerms newTerms = newTerms();
-
-        contract.counterOffer(BUYER_ID, newTerms);
-
-        assertThat(contract.getStatus()).isEqualTo(ContractStatus.NEGOTIATING);
-        assertThat(contract.getTerms()).isEqualTo(newTerms);
-
-        List<DomainEvent> events = contract.pullDomainEvents();
-        assertThat(events).hasSize(2);
-        assertThat(events.get(1)).isInstanceOf(ContractNegotiatingEvent.class);
-    }
-
-    @Test
-    void counterOffer_fromNegotiating_eventEmittedAgain() {
-        Contract contract = offered();
-        contract.counterOffer(BUYER_ID, newTerms());
-        contract.pullDomainEvents();
-
-        ContractTerms secondTerms = newTerms();
-        contract.counterOffer(SELLER_ID, secondTerms);
-
-        assertThat(contract.getStatus()).isEqualTo(ContractStatus.NEGOTIATING);
-        assertThat(contract.getTerms()).isEqualTo(secondTerms);
-
-        List<DomainEvent> events = contract.pullDomainEvents();
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0)).isInstanceOf(ContractNegotiatingEvent.class);
-    }
-
-    @Test
-    void counterOffer_invalidStatus_throws() {
-        Contract contract = signedContract();
-
-        assertThatThrownBy(() -> contract.counterOffer(BUYER_ID, newTerms()))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void counterOffer_invalidUser_throws() {
-        Contract contract = offered();
-
-        assertThatThrownBy(() -> contract.counterOffer("stranger-id", newTerms()))
-                .isInstanceOf(UnauthorizedContractAccessException.class);
-    }
-
     // ─── activate ────────────────────────────────────────────────────────────
 
     @Test
@@ -146,17 +95,6 @@ class ContractTest {
     }
 
     // ─── helpers ─────────────────────────────────────────────────────────────
-
-    private ContractTerms newTerms() {
-        return new ContractTerms(
-                new Quantity(new BigDecimal("200"), "kg"),
-                new Money(new BigDecimal("450000"), "VND"),
-                LocalDate.now().plusDays(45),
-                new BigDecimal("0.30"),
-                new BigDecimal("0.10"),
-                "Grade B"
-        );
-    }
 
     /** Signing itself is covered by ContractSignTest (Phase 2 coffee terms only). */
     private Contract signedContract() {

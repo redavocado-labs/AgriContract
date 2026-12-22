@@ -37,7 +37,7 @@ class WithdrawOfferEndpointTest {
     @BeforeEach
     void setUp() {
         ContractController controller = new ContractController(mock(CreateContractUseCase.class),
-                mock(NegotiateContractUseCase.class), mock(GetContractUseCase.class),
+                mock(GetContractUseCase.class),
                 mock(ListContractsUseCase.class), mock(UpdateContractTermsUseCase.class), useCase,
                 new JcsTermsCanonicalizer());
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
