@@ -40,6 +40,14 @@ class StaffAccountChangedConsumerTest {
         assertThatThrownBy(() -> consumer.accept(ReputationFactConsumerTest.message(event()))).isSameAs(failure);
     }
 
+    @Test void subjectIdOtherThanPayloadUserIsRejected() {
+        var input = event();
+        ((ObjectNode) input.get("subject")).put("id", UUID.randomUUID().toString());
+        assertThatThrownBy(() -> consumer.accept(ReputationFactConsumerTest.message(input)))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        verifyNoInteractions(actions);
+    }
+
     @Test void reasonLimitCountsUnicodeCodePoints() {
         var input = event();
         var payload = (ObjectNode) input.get("payload");

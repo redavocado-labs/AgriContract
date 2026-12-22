@@ -24,7 +24,6 @@ public class RabbitConfiguration {
     public static final String STRUCTURING_QUEUE = "reputation-svc." + STRUCTURING_DETECTED;
     public static final String STAFF_CHANGED = "user.staff_account_changed";
     public static final String STAFF_QUEUE = "reputation-svc." + STAFF_CHANGED;
-    public static final String STAFF_DLX = "agricontract.reputation.staff.dlx";
     public static final List<String> EVENT_KEYS = List.of(
             "contract.settled", "milestone.dispute_resolved", "remedy.finalized", STRUCTURING_DETECTED);
     public static final List<String> DLQS = java.util.stream.Stream.concat(EVENT_KEYS.stream().map(key -> "reputation-svc." + key + ".dlq"),
@@ -45,12 +44,11 @@ public class RabbitConfiguration {
                     BindingBuilder.bind(dlq).to(dlx).with(key)));
         }
         var users = new TopicExchange("agricontract.user", true, false);
-        var staffDlx = new DirectExchange(STAFF_DLX, true, false);
-        var staffQueue = QueueBuilder.durable(STAFF_QUEUE).deadLetterExchange(STAFF_DLX).build();
+        var staffQueue = QueueBuilder.durable(STAFF_QUEUE).deadLetterExchange(DLX).build();
         var staffDlq = QueueBuilder.durable(STAFF_QUEUE + ".dlq").build();
-        declarations.addAll(List.of(users, staffDlx, staffQueue, staffDlq,
+        declarations.addAll(List.of(users, staffQueue, staffDlq,
                 BindingBuilder.bind(staffQueue).to(users).with(STAFF_CHANGED),
-                BindingBuilder.bind(staffDlq).to(staffDlx).with(STAFF_CHANGED)));
+                BindingBuilder.bind(staffDlq).to(dlx).with(STAFF_CHANGED)));
         return new Declarables(declarations);
     }
     @Bean
