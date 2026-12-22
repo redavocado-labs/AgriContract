@@ -1,5 +1,6 @@
 package com.agricontract.audit.infrastructure.web;
 
+import com.agricontract.audit.application.usecase.GetDocumentSigningCertificateUseCase;
 import com.agricontract.audit.application.dto.AuditRecordPage;
 import com.agricontract.audit.application.dto.AuditTrailView;
 import com.agricontract.audit.application.dto.ChainVerificationResult;
@@ -32,13 +33,15 @@ final class AuditResponses {
         }
     }
 
-    record AdminAuditRecord(String recordId, long globalSeq, String subjectType, String subjectId, String sourceType,
-                            String sourceEventType, String sourceEventId, Map<String, Object> content,
-                            String recordHash, String prevHashSubject, String prevHashGlobal, String createdAt) {
+    /** subjectLabel is always null in Phase 2: the chain holds no names (governance §6, D165). */
+    record AdminAuditRecord(String subjectLabel, String recordId, long globalSeq, String subjectType, String subjectId,
+                            String sourceType, String sourceEventType, String sourceEventId,
+                            Map<String, Object> content, String recordHash, String prevHashSubject,
+                            String prevHashGlobal, String createdAt) {
         /** An unreadable (tampered) row still shows its chain columns; its record fields are null. */
         static AdminAuditRecord of(StoredAuditRecord r) {
             AuditRecord a = r.readable() ? r.record() : null;
-            return new AdminAuditRecord(r.recordId(), r.globalSeq(), a == null ? null : a.subjectType().name(),
+            return new AdminAuditRecord(null, r.recordId(), r.globalSeq(), a == null ? null : a.subjectType().name(),
                     a == null ? null : a.subjectId(), a == null ? null : a.sourceType(),
                     a == null ? null : a.sourceEventType(), a == null ? null : a.sourceEventId(),
                     a == null ? null : a.content(), r.recordHash(), r.prevHashSubject(), r.prevHashGlobal(),
@@ -51,6 +54,15 @@ final class AuditResponses {
         static AdminContractAuditTrail of(AuditTrailView view) {
             return new AdminContractAuditTrail(view.contractId(), view.currentRecordHash(), anchor(view.anchored()),
                     view.records().stream().map(AdminAuditRecord::of).toList());
+        }
+    }
+
+    record DocumentSigningCertificate(String certificatePem, String sha256Fingerprint, String validFrom,
+                                      String validTo, String registeredRecordHash) {
+        static DocumentSigningCertificate of(GetDocumentSigningCertificateUseCase.Published published) {
+            var c = published.certificate();
+            return new DocumentSigningCertificate(c.certificatePem(), c.fingerprint(), c.notBefore().toString(),
+                    c.notAfter().toString(), published.registeredRecordHash());
         }
     }
 

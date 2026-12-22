@@ -40,9 +40,9 @@ public interface AuditRecordRepository {
     /** Contract records in chain order, optionally filtered by source and half-open creation time range. */
     List<StoredAuditRecord> findContractRecords(String contractId, String sourceType, Instant from, Instant to);
 
-    /** D97: one page of the global chain, newest first (global_seq descending), optionally one subject type. */
-    List<StoredAuditRecord> findNewestFirst(SubjectType subjectType, int offset, int limit);
+    /** D97: one page of the global chain, newest first (global_seq descending), narrowed by the filter. */
+    List<StoredAuditRecord> findNewestFirst(GlobalRecordFilter filter, int offset, int limit);
 
     /** D97: how many records {@link #findNewestFirst} pages over. */
-    long count(SubjectType subjectType);
+    long count(GlobalRecordFilter filter);
 }

@@ -37,6 +37,8 @@ public class GatewayIdentityFilter extends OncePerRequestFilter {
 
     public static final String VIEWER = "auditViewer";
     private static final PathPattern API = PathPatternParser.defaultInstance.parse("/api/**");
+    /** security: [] operations (getDocumentSigningCertificate): no caller identity to check. */
+    private static final PathPattern PUBLIC = PathPatternParser.defaultInstance.parse("/api/v1/public/**");
     private static final PathPattern EXTERNAL_VERIFIER = PathPatternParser.defaultInstance.parse(AuditHashController.PATH);
     private static final Set<String> ROLES = Set.of("BUYER", "SELLER", "INSPECTOR", "OPERATOR", "ARBITRATOR", "ADMIN");
     private static final Pattern UUID_TEXT =
@@ -63,7 +65,7 @@ public class GatewayIdentityFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         var path = RequestPath.parse(request.getRequestURI(), request.getContextPath()).pathWithinApplication();
-        return !API.matches(path) || EXTERNAL_VERIFIER.matches(path);
+        return !API.matches(path) || EXTERNAL_VERIFIER.matches(path) || PUBLIC.matches(path);
     }
 
     @Override

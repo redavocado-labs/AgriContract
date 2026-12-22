@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.agricontract.audit.application.dto.AdminRecordsQuery;
+import com.agricontract.audit.application.dto.AuditRecordPage;
 import com.agricontract.audit.application.dto.AuditTrailView;
 import com.agricontract.audit.application.dto.ChainVerificationResult;
 import com.agricontract.audit.application.exception.AuditTrailNotFoundException;
@@ -97,13 +99,33 @@ class AuditTrailControllerTest {
     }
 
     @Test
+    void globalFilters_reachTheUseCase_andSubjectLabelIsNull() throws Exception {
+        when(trails.globalForAdmin(any(), anyInt(), anyInt(), any()))
+                .thenReturn(new AuditRecordPage(List.of(stored()), 0, 20, 1));
+
+        mvc.perform(as("ADMIN", "/api/v1/admin/audit/records").param("contractId", CONTRACT)
+                        .param("eventType", "milestone.settled").param("from", "2026-11-24T10:00:00+07:00")
+                        .param("to", "2026-11-25T00:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].subjectLabel").isEmpty())
+                .andExpect(jsonPath("$.content[0].subjectId").value(CONTRACT));
+
+        verify(trails).globalForAdmin(eq(new AdminRecordsQuery(null, CONTRACT, "milestone.settled",
+                Instant.parse("2026-11-24T03:00:00Z"), Instant.parse("2026-11-25T00:00:00Z"))), eq(0), eq(20),
+                eq(USER));
+    }
+
+    @Test
     void notFound_badParams_andTheVerificationShape() throws Exception {
         when(trails.forParty(eq(CONTRACT), any())).thenThrow(new AuditTrailNotFoundException(CONTRACT));
         mvc.perform(as("SELLER", "/api/v1/audit/contracts/" + CONTRACT + "/records")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("AUDIT_TRAIL_NOT_FOUND"));
         mvc.perform(as("BUYER", "/api/v1/audit/contracts/abc/records")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        for (String q : List.of("subjectType=ORGANIZATION", "page=-1", "size=0", "size=101", "page=x")) {
+        for (String q : List.of("subjectType=ORGANIZATION", "page=-1", "size=0", "size=101", "page=x",
+                "contractId=abc", "eventType=", "eventType=" + "e".repeat(101), "from=2026-11-24",
+                "to=yesterday", "from=2026-11-24T00:00:00Z&to=2026-11-24T00:00:00Z",
+                "from=2026-11-25T00:00:00Z&to=2026-11-24T00:00:00Z")) {
             mvc.perform(as("ADMIN", "/api/v1/admin/audit/records?" + q)).andExpect(status().isBadRequest());
         }
 

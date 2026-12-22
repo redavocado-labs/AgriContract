@@ -12,6 +12,7 @@ import com.agricontract.audit.domain.model.ChainedAuditRecord;
 import com.agricontract.audit.domain.model.StoredAuditRecord;
 import com.agricontract.audit.domain.model.SubjectType;
 import com.agricontract.audit.domain.repository.AuditRecordRepository;
+import com.agricontract.audit.domain.repository.GlobalRecordFilter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,12 +83,12 @@ class IngestAuditEventUseCaseImplTest {
         }
 
         @Override
-        public List<StoredAuditRecord> findNewestFirst(SubjectType subjectType, int offset, int limit) {
+        public List<StoredAuditRecord> findNewestFirst(GlobalRecordFilter filter, int offset, int limit) {
             return List.of();
         }
 
         @Override
-        public long count(SubjectType subjectType) {
+        public long count(GlobalRecordFilter filter) {
             return 0;
         }
 
