@@ -211,11 +211,6 @@ class DisputeExitIntegrationTest {
         UserPort userPort() {
             return new UserPort() {
                 @Override
-                public UserInfo getUser(String userId) {
-                    return findUser(userId).orElse(null);
-                }
-
-                @Override
                 public Optional<UserInfo> findUser(String userId) {
                     return Optional.of(new UserInfo(userId, "HTX", userId + "@x.test",
                             userId.equals(BUYER) ? "BUYER" : "SELLER", "VERIFIED", null, null));

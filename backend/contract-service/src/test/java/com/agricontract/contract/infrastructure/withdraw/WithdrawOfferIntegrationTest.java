@@ -137,11 +137,6 @@ class WithdrawOfferIntegrationTest {
         UserPort userPort() {
             return new UserPort() {
                 @Override
-                public UserInfo getUser(String userId) {
-                    return profiles.get(userId);
-                }
-
-                @Override
                 public Optional<UserInfo> findUser(String userId) {
                     return Optional.ofNullable(profiles.get(userId));
                 }
