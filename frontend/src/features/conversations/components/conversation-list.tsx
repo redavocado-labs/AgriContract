@@ -5,7 +5,7 @@ import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { Conversation } from "../api/conversations"
-import { conversationOriginLabel } from "../lib/presentation"
+import { conversationKindLabel } from "../lib/presentation"
 
 interface ConversationListProps {
   conversations: Conversation[]
@@ -61,7 +61,7 @@ export function ConversationList({
             </div>
             <div className="flex items-center justify-between gap-2 text-caption text-text-secondary">
               <span className="truncate">
-                {conversationOriginLabel(conv.origin)}
+                {conversationKindLabel(conv.kind)}
               </span>
               {conv.lastMessageAt ? (
                 <span className="shrink-0 whitespace-nowrap text-text-muted">

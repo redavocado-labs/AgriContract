@@ -7,6 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { setupServer } from "msw/node"
 
 import {
+  conversationKindLabel,
+  conversationSchema,
   getConversationAvailableActions,
   type Conversation,
 } from "@/features/conversations"
@@ -86,17 +88,76 @@ const sampleConv: Conversation = {
   conversationId: "91000000-0000-4000-8000-000000000001",
   buyerOrganizationId: "00000000-0000-4000-8000-000000000101",
   sellerOrganizationId: "00000000-0000-4000-8000-000000000201",
-  origin: "RFQ",
+  kind: "RFQ",
   rfqId: "71000000-0000-4000-8000-000000000001",
   rfqSummary: null,
   rfqUpdatedSinceLastRead: false,
-  contractIds: [],
+  contractId: null,
   status: "OPEN",
   sellerVisible: false,
+  lastMessagePreview: null,
   lastMessageAt: "2026-12-01T10:00:00Z",
   unread: 0,
   bindingNotice: "Chỉ điều khoản trong hợp đồng có hiệu lực",
 }
+
+describe("Conversation schema D151 (#982)", () => {
+  it("parses contract-shaped RFQ and CONTRACT payloads", () => {
+    const rfqPayload = {
+      conversationId: "91000000-0000-4000-8000-000000000001",
+      buyerOrganizationId: "00000000-0000-4000-8000-000000000101",
+      sellerOrganizationId: "00000000-0000-4000-8000-000000000201",
+      kind: "RFQ",
+      rfqId: "71000000-0000-4000-8000-000000000001",
+      rfqSummary: null,
+      contractId: null,
+      status: "OPEN",
+      sellerVisible: true,
+      unread: 2,
+    }
+    const parsedRfq = conversationSchema.parse(rfqPayload)
+    expect(parsedRfq.kind).toBe("RFQ")
+    expect(parsedRfq.contractId).toBeNull()
+    expect(conversationKindLabel(parsedRfq.kind)).toBe("Từ yêu cầu báo giá")
+
+    const contractPayload = {
+      conversationId: "91000000-0000-4000-8000-000000000002",
+      buyerOrganizationId: "00000000-0000-4000-8000-000000000101",
+      sellerOrganizationId: "00000000-0000-4000-8000-000000000202",
+      kind: "CONTRACT",
+      rfqId: null,
+      rfqSummary: null,
+      contractId: "44444444-4444-4444-8444-444444444444",
+      status: "OPEN",
+      sellerVisible: true,
+      lastMessagePreview: "Hai bên đã ký hợp đồng",
+      unread: 0,
+    }
+    const parsedContract = conversationSchema.parse(contractPayload)
+    expect(parsedContract.kind).toBe("CONTRACT")
+    expect(parsedContract.contractId).toBe(
+      "44444444-4444-4444-8444-444444444444"
+    )
+    expect(parsedContract.lastMessagePreview).toBe("Hai bên đã ký hợp đồng")
+    expect(conversationKindLabel(parsedContract.kind)).toBe(
+      "Trao đổi về hợp đồng"
+    )
+  })
+
+  it("rejects the legacy origin/contractIds shape (#982)", () => {
+    const legacyPayload = {
+      conversationId: "91000000-0000-4000-8000-000000000002",
+      buyerOrganizationId: "00000000-0000-4000-8000-000000000101",
+      sellerOrganizationId: "00000000-0000-4000-8000-000000000202",
+      origin: "DIRECT_OFFER",
+      contractIds: ["44444444-4444-4444-8444-444444444444"],
+      status: "OPEN",
+      sellerVisible: true,
+      unread: 0,
+    }
+    expect(conversationSchema.safeParse(legacyPayload).success).toBe(false)
+  })
+})
 
 describe("Conversation available actions (D131)", () => {
   it("allows sending in OPEN and flags first-reply notice while sellerVisible is false", () => {
@@ -126,6 +187,7 @@ describe("MessagesPage (MSW planned handlers)", () => {
     expect(
       await screen.findByText(/lô sàn 18 kho Ea Tu vừa đo sáng nay/)
     ).toBeTruthy()
+    expect(screen.queryByRole("link", { name: "Mở hợp đồng" })).toBeNull()
 
     const input = screen.getByLabelText("Nhập tin nhắn")
     await userEvent.type(input, "Ok, bên mình sẽ gửi đề nghị ngay hôm nay.")
@@ -134,5 +196,16 @@ describe("MessagesPage (MSW planned handlers)", () => {
     expect(
       await screen.findByText("Ok, bên mình sẽ gửi đề nghị ngay hôm nay.")
     ).toBeTruthy()
+  })
+
+  it("shows contract kind label and contract link for CONTRACT conversation (#982)", async () => {
+    renderAt("/workspace/messages/91000000-0000-4000-8000-000000000002")
+    const contractLinks = await screen.findAllByRole("link", {
+      name: "Mở hợp đồng",
+    })
+    expect(contractLinks[0]?.getAttribute("href")).toBe(
+      "/contracts/44444444-4444-4444-8444-444444444444"
+    )
+    expect(screen.getAllByText("Trao đổi về hợp đồng").length).toBeGreaterThan(0)
   })
 })

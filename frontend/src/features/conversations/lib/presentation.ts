@@ -1,7 +1,7 @@
-import type { ConversationOrigin, SystemEventType } from "../api/conversations"
+import type { ConversationKind, SystemEventType } from "../api/conversations"
 
-export function conversationOriginLabel(origin: ConversationOrigin): string {
-  return origin === "RFQ" ? "Từ yêu cầu báo giá" : "Từ đề nghị hợp đồng"
+export function conversationKindLabel(kind: ConversationKind): string {
+  return kind === "RFQ" ? "Từ yêu cầu báo giá" : "Trao đổi về hợp đồng"
 }
 
 export function systemEventLabel(event: SystemEventType): string {
