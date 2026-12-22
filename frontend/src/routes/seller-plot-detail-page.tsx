@@ -73,6 +73,7 @@ export function SellerPlotDetailPage() {
 
   // D111: an open UC12 review locks the shape like a pending forest check; the server answers 409 PLOT_UNDER_REVIEW
   const underReview = plot.geoVerificationStatus === "PENDING" || hasOpenReview(plot)
+  const needsEvidence = plot.review?.status === "NEEDS_EVIDENCE"
   const provinceLabel = declaredProvinceLabel(plot.declaredProvince)
   const eudrLabels = eudrQuery.data?.labels
   const overallMeta = eudrLabels
@@ -81,7 +82,9 @@ export function SellerPlotDetailPage() {
       ? { label: "Đạt sàng lọc EUDR", variant: "success" as const }
       : plot.geoRiskLevel === "HIGH_RISK"
         ? { label: "Chưa đạt sàng lọc EUDR", variant: "danger" as const }
-        : { label: "Đang xác minh biến động", variant: "warning" as const }
+        : needsEvidence
+          ? { label: "Cần bổ sung bằng chứng", variant: "warning" as const }
+          : { label: "Đang xác minh biến động", variant: "warning" as const }
   const landMeta = eudrLabels
     ? legalLandUseMeta(eudrLabels.legalLandUse)
     : { label: "Chưa đối chiếu giấy tờ", variant: "neutral" as const }
@@ -121,8 +124,16 @@ export function SellerPlotDetailPage() {
       {underReview ? (
         <NextStep
           tone="warn"
-          heading="Lô đất đang được xác minh biến động"
-          detail="Bạn có thể chuẩn bị sẵn trích lục địa chính và ảnh thực địa nếu vận hành yêu cầu bổ sung."
+          heading={
+            needsEvidence
+              ? "Cần bổ sung bằng chứng: tải trích lục địa chính hoặc chụp ảnh tại vườn."
+              : "Lô đất đang được xác minh biến động"
+          }
+          detail={
+            needsEvidence
+              ? "Nộp bằng chứng ở mục Hồ sơ lớp 3 bên dưới. Lô vẫn tạm khoá sửa cho đến khi vận hành xem xét xong."
+              : "Bạn có thể chuẩn bị sẵn trích lục địa chính và ảnh thực địa nếu vận hành yêu cầu bổ sung."
+          }
           cta="Quay về danh sách lô"
           to="/seller/plots"
         />

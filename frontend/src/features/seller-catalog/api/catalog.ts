@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { apiClient, newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
-import { plotReviewReasons, plotReviewStatuses } from "@/features/plots"
+import { plotReviewStatuses } from "@/features/plots"
 import type { ProvinceCode } from "../lib/provinces"
 
 const numOrDecimal = z
@@ -18,7 +18,7 @@ export const plotRegistryItemSchema = z.object({
   geoVerificationStatus: z.enum(["PENDING", "CHECKED", "UNVERIFIED"]),
   geoRiskLevel: z.enum(["LOW_RISK", "HIGH_RISK", "INCONCLUSIVE"]).nullable(),
   importedAt: z.string(),
-  // UC10/UC11/UC12 (#765): verification level, latest extract scan, field photo and the plot's latest review
+  // UC10/UC11/UC12 (issue 765): verification level, latest extract scan, field photo and the plot's latest review
   verificationLevel: z.enum(["SELF_DECLARED", "CADASTRAL_BACKED"]).default("SELF_DECLARED"),
   cadastralExtractStatus: z.enum(["PENDING_SCAN", "ACCEPTED", "REJECTED"]).nullable().default(null),
   fieldPhotoVerifiedAt: z.string().nullable().default(null),
@@ -26,7 +26,8 @@ export const plotRegistryItemSchema = z.object({
     .object({
       reviewId: z.string().min(1),
       status: z.enum(plotReviewStatuses),
-      reasons: z.array(z.enum(plotReviewReasons)),
+      // plain strings: a reason this build does not know (e.g. LAND_DOCUMENT, D152) must not fail the page
+      reasons: z.array(z.string()),
       note: z.string().nullable(),
       decidedAt: z.string().nullable(),
     })
@@ -38,6 +39,26 @@ export type PlotRegistryItem = z.infer<typeof plotRegistryItemSchema>
 /** UC10/UC11 upload cap of product-service and the gateway (10 MiB). */
 export const PLOT_FILE_MAX_BYTES = 10 * 1024 * 1024
 export const CADASTRAL_EXTRACT_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const
+export const FIELD_PHOTO_TYPES = ["image/jpeg"] as const
+
+const typeByExtension: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+}
+
+/**
+ * Content type of an evidence file: the browser's MIME type, "image/jpg" read as "image/jpeg",
+ * and the file extension when the browser gives none. Empty when neither says anything.
+ */
+export function plotFileContentType(file: File): string {
+  const type = file.type.toLowerCase()
+  if (type === "image/jpg") return "image/jpeg"
+  if (type) return type
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? ""
+  return file.name.includes(".") ? (typeByExtension[extension] ?? "") : ""
+}
 
 export const plotRegistryPageSchema = z.object({
   content: z.array(plotRegistryItemSchema),
@@ -225,7 +246,7 @@ export async function uploadCadastralExtract(
     file,
     {
       headers: {
-        "Content-Type": file.type || "application/octet-stream",
+        "Content-Type": plotFileContentType(file) || "application/octet-stream",
         "Idempotency-Key": idempotencyKey,
       },
     }
@@ -243,7 +264,7 @@ export async function submitFieldPhoto(
     file,
     {
       headers: {
-        "Content-Type": file.type || "image/jpeg",
+        "Content-Type": plotFileContentType(file) || "image/jpeg",
         "Idempotency-Key": idempotencyKey,
       },
     }

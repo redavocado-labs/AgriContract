@@ -6,7 +6,9 @@ import { useToast } from "@/shared/ui/toast"
 import {
   CADASTRAL_EXTRACT_TYPES,
   catalogErrorMessage,
+  FIELD_PHOTO_TYPES,
   PLOT_FILE_MAX_BYTES,
+  plotFileContentType,
   type PlotRegistryItem,
 } from "../api/catalog"
 import {
@@ -23,7 +25,7 @@ const bannerVariant = { info: "info", success: "success", danger: "danger" } as 
 
 /** Checked before sending so a wrong file never costs an upload; the server checks the same rules again. */
 function fileProblem(file: File, types: readonly string[], typeMessage: string): string {
-  if (!types.includes(file.type)) return typeMessage
+  if (!types.includes(plotFileContentType(file))) return typeMessage
   if (file.size > PLOT_FILE_MAX_BYTES) return "Tệp vượt quá 10 MB. Vui lòng chọn tệp nhỏ hơn."
   return ""
 }
@@ -60,7 +62,7 @@ export function PlotEvidencePanel({ plot }: { plot: PlotRegistryItem }) {
 
   async function handleFieldPhoto(file: File | undefined) {
     if (!file) return
-    const problem = fileProblem(file, ["image/jpeg"], "Chỉ nhận ảnh JPEG chụp bằng máy ảnh.")
+    const problem = fileProblem(file, FIELD_PHOTO_TYPES, "Chỉ nhận ảnh JPEG chụp bằng máy ảnh.")
     setPhotoError(problem)
     if (problem) return
     try {

@@ -46,7 +46,7 @@ export function fieldPhotoLabel(plot: PlotRegistryItem): string | null {
     : null
 }
 
-/** Labels of "Lô đất của tôi" next to the forest-risk badge (#765). */
+/** Labels of "Lô đất của tôi" next to the forest-risk badge (issue 765). */
 export function plotStatusLabels(plot: PlotRegistryItem): PlotRowLabel[] {
   const labels: PlotRowLabel[] = [
     {
