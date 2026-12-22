@@ -108,20 +108,10 @@ const ORGANIZATION_ERROR_MESSAGES: Record<string, string> = {
   REVIEW_NOT_FOUND: "Không tìm thấy hồ sơ duyệt tổ chức này.",
   SAME_OPERATOR:
     "Bạn là vận hành viên đã đề xuất bước 1 nên không thể tự phê duyệt bước 2.",
-  OVERRIDE_REASON_REQUIRED:
-    "Cần nhập lý do duyệt dù dữ liệu nguồn không khớp trước khi phê duyệt.",
-  TAX_LOOKUP_UNAVAILABLE:
-    "Cổng tra cứu mã số thuế đang tạm gián đoạn. Vui lòng thử lại sau.",
-  TAX_CODE_INVALID: "Mã số thuế không hợp lệ. Vui lòng kiểm tra lại.",
-  ORGANIZATION_NOT_FOUND: "Không tìm thấy thông tin tổ chức.",
   ORGANIZATION_NOT_VERIFIED: "Tổ chức chưa được xác minh.",
   ORGANIZATION_LOCKED: "Tổ chức hiện đang bị khoá giao dịch.",
-  MEMBER_NOT_FOUND: "Không tìm thấy thành viên trong tổ chức.",
   MEMBER_SUSPENDED: "Thành viên đang bị tạm đình chỉ.",
   NOT_ORGANIZATION_MEMBER: "Bạn không thuộc tổ chức này.",
-  INVITATION_NOT_FOUND: "Không tìm thấy lời mời thành viên.",
-  INVITATION_EXPIRED: "Lời mời đã hết hạn.",
-  AUTHORIZATION_NOT_FOUND: "Không tìm thấy uỷ quyền đang hiệu lực của thành viên.",
   AUTHORIZATION_EXPIRED: "Uỷ quyền của thành viên đã hết hạn.",
   PERMISSION_MISSING: "Bạn không có đủ quyền trong tổ chức để thực hiện thao tác này.",
   ROLE_FORBIDDEN: "Tài khoản của bạn không có quyền thực hiện thao tác này.",
