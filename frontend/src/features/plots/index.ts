@@ -8,4 +8,4 @@ export {
   plotReviewStatusVariant,
   verificationLevelLabel,
 } from "./lib/presentation"
-export { plotReviewReasons, plotReviewStatuses } from "./api/plot-reviews"
+export { plotReviewStatuses } from "./api/plot-reviews"

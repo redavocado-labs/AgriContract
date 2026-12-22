@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AxiosError } from "axios"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { catalogErrorMessage } from "@/features/seller-catalog/api/catalog"
+import { catalogErrorMessage, plotFileContentType } from "@/features/seller-catalog/api/catalog"
 import { SellerPlotDetailPage } from "@/routes/seller-plot-detail-page"
 import { SellerPlotsPage } from "@/routes/seller-plots-page"
 import { ToastProvider } from "@/shared/ui/toast"
@@ -112,6 +112,17 @@ describe("Lô đất của tôi — labels", () => {
     expect(within(row).getByText("Xem xét: Chờ bên bán bổ sung")).toBeTruthy()
   })
 
+  it("still renders a page whose review carries a reason this build does not know", async () => {
+    serve(plot({
+      review: { reviewId: "r1", status: "OPEN", reasons: ["LAND_DOCUMENT"], note: null, decidedAt: null },
+    }))
+
+    show("/seller/plots")
+
+    const row = await screen.findByRole("link", { name: /Hộ Lê Văn A/ })
+    expect(within(row).getByText("Xem xét: Chờ xem xét")).toBeTruthy()
+  })
+
   it("reads a plot without the UC10-UC12 fields as self declared with no extra labels", async () => {
     const legacy: Record<string, unknown> = plot()
     delete legacy.verificationLevel
@@ -170,6 +181,34 @@ describe("UC10 cadastral extract", () => {
     expect(await screen.findByText("Chỉ nhận tệp JPG, PNG hoặc PDF.")).toBeTruthy()
     expect(stub.post).not.toHaveBeenCalled()
   })
+
+  it("decides by extension when the browser gives no MIME type and sends the mapped type", async () => {
+    serve(plot())
+    stub.post.mockResolvedValue({ data: { registryEntryId: PLOT, fileId: "f1", status: "PENDING_SCAN" } })
+    show(`/seller/plots/${PLOT}`)
+    const input = await screen.findByLabelText("Tải lên trích lục địa chính")
+
+    fireEvent.change(input, { target: { files: [file("extract.PDF", "")] } })
+    await waitFor(() => expect(stub.post).toHaveBeenCalledTimes(1))
+    expect(stub.post.mock.calls[0][2].headers["Content-Type"]).toBe("application/pdf")
+
+    fireEvent.change(input, { target: { files: [file("notes.txt", "")] } })
+    expect(await screen.findByText("Chỉ nhận tệp JPG, PNG hoặc PDF.")).toBeTruthy()
+    expect(stub.post).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ["scan.jpg", "", "image/jpeg"],
+    ["scan.jpeg", "", "image/jpeg"],
+    ["scan.png", "", "image/png"],
+    ["scan.pdf", "", "application/pdf"],
+    ["scan.jpg", "image/jpg", "image/jpeg"],
+    ["scan.pdf", "application/pdf", "application/pdf"],
+    ["scan", "", ""],
+    ["scan.heic", "", ""],
+  ])("reads %s with browser type %j as %j", (name, type, expected) => {
+    expect(plotFileContentType(file(name, type))).toBe(expected)
+  })
 })
 
 describe("UC11 field photo", () => {
@@ -204,6 +243,35 @@ describe("UC11 field photo", () => {
     expect(stub.post.mock.calls[0][0]).toBe(`/api/v1/plots/${PLOT}/field-photos`)
   })
 
+  it.each([
+    ["photo.jpg", ""],
+    ["photo.JPEG", ""],
+    ["photo.jpg", "image/jpg"],
+  ])("accepts %s with browser type %j and sends image/jpeg", async (name, type) => {
+    serve(plot())
+    stub.post.mockResolvedValue({ data: { registryEntryId: PLOT, fileId: "f1", status: "PENDING_SCAN" } })
+    show(`/seller/plots/${PLOT}`)
+
+    fireEvent.change(await screen.findByLabelText("Chụp ảnh tại vườn"), {
+      target: { files: [file(name, type)] },
+    })
+
+    await waitFor(() => expect(stub.post).toHaveBeenCalledTimes(1))
+    expect(stub.post.mock.calls[0][2].headers["Content-Type"]).toBe("image/jpeg")
+  })
+
+  it("refuses a PNG field photo without a MIME type", async () => {
+    serve(plot())
+    show(`/seller/plots/${PLOT}`)
+
+    fireEvent.change(await screen.findByLabelText("Chụp ảnh tại vườn"), {
+      target: { files: [file("photo.png", "")] },
+    })
+
+    expect(await screen.findByText("Chỉ nhận ảnh JPEG chụp bằng máy ảnh.")).toBeTruthy()
+    expect(stub.post).not.toHaveBeenCalled()
+  })
+
   it("shows when a field photo verified the plot", async () => {
     serve(plot({ fieldPhotoVerifiedAt: "2026-12-01T02:00:00Z" }))
     show(`/seller/plots/${PLOT}`)
@@ -218,6 +286,30 @@ describe("Sửa lô / Xoá lô", () => {
 
     const edit = await screen.findByRole("button", { name: "Sửa lô" })
     expect((edit as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it("asks for evidence and locks editing while a review needs evidence", async () => {
+    serve(plot({
+      geoRiskLevel: "INCONCLUSIVE",
+      review: { reviewId: "r1", status: "NEEDS_EVIDENCE", reasons: ["FOREST_RISK"], note: null, decidedAt: null },
+    }))
+    show(`/seller/plots/${PLOT}`)
+
+    const edit = await screen.findByRole("button", { name: "Sửa lô" })
+    expect((edit as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      screen.getByText("Cần bổ sung bằng chứng: tải trích lục địa chính hoặc chụp ảnh tại vườn.")
+    ).toBeTruthy()
+    expect(screen.getByText("Cần bổ sung bằng chứng")).toBeTruthy()
+    expect(screen.queryByText(/xác minh biến động/)).toBeNull()
+  })
+
+  it("keeps the verifying copy while a review is OPEN", async () => {
+    serve(plot({ review: { reviewId: "r1", status: "OPEN", reasons: ["OVERLAP"], note: null, decidedAt: null } }))
+    show(`/seller/plots/${PLOT}`)
+
+    expect(await screen.findByText("Lô đất đang được xác minh biến động")).toBeTruthy()
+    expect(screen.queryByText(/Cần bổ sung bằng chứng/)).toBeNull()
   })
 
   it("explains 409 PLOT_UNDER_REVIEW", () => {

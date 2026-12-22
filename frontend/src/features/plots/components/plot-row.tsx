@@ -26,7 +26,7 @@ interface PlotRowProps {
   areaHectares?: number | null
   eudrStatus: PlotEudrStatus
   sourceLabel?: string
-  /** #765: further labels after the EUDR badge (verification level, extract, field photo, review). */
+  /** issue 765: further labels after the EUDR badge (verification level, extract, field photo, review). */
   labels?: PlotRowLabel[]
   to?: string
   onSelect?: () => void
