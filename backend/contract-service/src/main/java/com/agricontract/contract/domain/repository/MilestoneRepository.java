@@ -30,8 +30,12 @@ public interface MilestoneRepository {
      */
     List<String> findIdsDueForFunding(LocalDate today, int limit);
 
-    /** Ids of BUYER_RECEIVED milestones of ACTIVE contracts, oldest receipt first (D78 auto-confirm candidates). */
-    List<String> findIdsBuyerReceivedOfActiveContracts(int limit);
+    /**
+     * One page of BUYER_RECEIVED milestones of ACTIVE contracts (D78 auto-confirm candidates), ordered by id and
+     * starting after {@code afterMilestoneId} ({@code ""} for the first page). Paging by id lets the caller walk past
+     * milestones it skips (not due yet, inspection pending), which stay in the set.
+     */
+    List<String> findIdsBuyerReceivedOfActiveContracts(String afterMilestoneId, int limit);
 
     /** Ids of AWAITING_SELLER_RESPONSE milestones of ACTIVE contracts, oldest flag first (D82 seller-silence candidates). */
     List<String> findIdsAwaitingSellerResponseOfActiveContracts(int limit);

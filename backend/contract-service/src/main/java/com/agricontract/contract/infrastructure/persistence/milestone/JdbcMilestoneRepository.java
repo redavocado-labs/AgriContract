@@ -149,11 +149,11 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
     }
 
     @Override
-    public List<String> findIdsBuyerReceivedOfActiveContracts(int limit) {
+    public List<String> findIdsBuyerReceivedOfActiveContracts(String afterMilestoneId, int limit) {
         return jdbc.queryForList("SELECT m.milestone_id FROM milestone m JOIN contracts c ON c.contract_id ="
                         + " m.contract_id WHERE m.status = 'BUYER_RECEIVED' AND c.status = 'ACTIVE'"
-                        + " ORDER BY m.buyer_received_at, m.milestone_id LIMIT ?",
-                String.class, limit);
+                        + " AND m.milestone_id > ? ORDER BY m.milestone_id LIMIT ?",
+                String.class, afterMilestoneId, limit);
     }
 
     @Override
