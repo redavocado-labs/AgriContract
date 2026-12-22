@@ -101,6 +101,11 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/admin/users/*/verify",
                                 "/api/v1/admin/users/*/reject").hasRole("OPERATOR")
+                        // #978 (#748): KYC document review takes OPERATOR; `*` matches one segment only, so these
+                        // deeper paths would otherwise fall through to the ADMIN wildcard below.
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/v1/admin/users/*/kyc-documents",
+                                "/api/v1/admin/users/*/kyc-documents/*").hasRole("OPERATOR")
                         .pathMatchers("/api/v1/admin/users", "/api/v1/admin/users/**").hasRole("ADMIN")
                         // Breach review/resolve decides fault: ARBITRATOR only (OpenAPI x-roles, D14). An inspector
                         // only supplies findings, which reach attribution via the Level 1.5 report.
