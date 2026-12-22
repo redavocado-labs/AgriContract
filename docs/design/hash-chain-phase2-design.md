@@ -72,6 +72,7 @@ Cả 3 dùng chung schema `AuditRecord` §3 — `content` mang payload đã ký 
 | `EXTERNAL_VERIFIER_KEY_REGISTERED` | `bank.verifier_key_registered` | bank-service |
 | `SECURITY_LOCK_TRIGGERED` / `SECURITY_UNLOCK_TRIGGERED` | `bank.security_lock_changed {action}` | bank-service |
 | `STRUCTURING_REPORT` | `bank.suspicious_report_created` | bank-service (bank §3.4b) |
+| `LARGE_TRANSACTION_FLAGGED` (**mới 22/12/2026, D163**) | `bank.large_transaction_flagged` | bank-service (bank §3.4 — chuyển tiền ≥ 500 triệu; bằng chứng cho nghĩa vụ báo cáo khi nối ngân hàng thật); subject `CONTRACT` |
 | `AML_RISK_CLEARED` | `reputation.elevated_risk_cleared` | reputation-service (reputation §8 mục 6 — quyết định gỡ `ELEVATED_RISK` phải defensible). D116: thêm `clearReason`, 3 id người nullable khi tự hết hạn |
 | `REPUTATION_GOVERNANCE_ACTION` (**mới 30/11/2026, D116**) | `reputation.governance_action_recorded` | reputation-service — mỗi bước maker-checker (đề xuất, duyệt, từ chối); subject `USER` cho `UNLOCK_EARLY`, `USER_PAIR` cho `CLEAR_ELEVATED_RISK` |
 | `BREACH_REPORTED` (**mới 19/07/2026**) | `breach.reported` | contract-service (milestone-escrow §6.4 — thời điểm mở cáo buộc + notice là bằng chứng then chốt khi tranh cãi wrongful termination / cure deadline; mốc cáo buộc là evidence bắt buộc; event `milestone.flagged` đã bỏ 26/11/2026, D101) |

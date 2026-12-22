@@ -1493,8 +1493,12 @@ $defs:
               transferType: {type: string, minLength: 1}
               occurredAt: {type: string, format: date-time}
         x-publisher: bank-service
-        x-consumers: [reputation-service, audit-service]
+        x-consumers: [audit-service]
         x-source: bank-service-phase2-design.md section 3.4
+        x-contract-note: >-
+          D163 (22/12/2026). audit-service chains it as source_type LARGE_TRANSACTION_FLAGGED, subject CONTRACT
+          (evidence for the reporting duty, bank §3.4; hash-chain §2.4). reputation-service is not a Phase 2
+          consumer: the composite fraud score that would read it is Future Work (reputation §8).
   bankSuspiciousReportCreated:
     allOf:
       - $ref: "./event-envelope.yaml"
