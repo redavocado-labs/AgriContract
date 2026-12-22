@@ -57,6 +57,8 @@ export const settlementPathLabel: Record<SettlementPath, string> = {
   INSPECTION_RESOLVED: "Theo kết quả giám định",
   CONCEDED: "Bên bán chấp nhận số bên mua",
   MUTUAL_SETTLEMENT: "Hai bên thoả thuận",
+  FORCE_MAJEURE: "Bất khả kháng, không còn hàng để giao",
+  BREACH_DECISION: "Tất toán theo kết luận vi phạm giao nhận",
 }
 
 export const issueTypeLabel = {
