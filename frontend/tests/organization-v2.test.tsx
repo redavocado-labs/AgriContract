@@ -90,6 +90,7 @@ const sampleReview: OrgReview = {
   taxCode: "0316892451",
   existingOrganizationId: null,
   applicantUserId: null,
+  submission: null,
   documentIds: [],
   taxVerification: null,
   anomalySignals: [],
