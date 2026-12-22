@@ -15,6 +15,7 @@ import com.agricontract.contract.domain.model.inspection.Level15Assignment;
 import com.agricontract.contract.domain.model.inspection.Level15Request;
 import com.agricontract.contract.domain.model.inspection.InspectionReportPurpose;
 import com.agricontract.contract.domain.model.milestone.Milestone;
+import com.agricontract.contract.domain.model.milestone.SettlementPath;
 import com.agricontract.contract.domain.model.milestone.MilestoneStatus;
 import com.agricontract.contract.domain.model.remedy.InspectionFeeParty;
 import com.agricontract.contract.domain.model.remedy.RemedyCalculator;
@@ -156,8 +157,9 @@ public class DisputeExitStep {
 
         BigDecimal billableKg = agreed.qualityDisposition() == QualityDisposition.NON_CONFORMING ? BigDecimal.ZERO
                 : agreed.acceptedQuantityKg();
-        milestone.settleByAgreement(resolved.breachCaseId(), billableKg, decision.sellerPayment(),
-                decision.buyerRefund(), now);
+        milestone.settleByAgreement(resolved.breachCaseId(),
+                type == DisputeExitType.CONCEDE ? SettlementPath.CONCEDED : SettlementPath.MUTUAL_SETTLEMENT,
+                billableKg, decision.sellerPayment(), decision.buyerRefund(), now);
         milestones.update(milestone);
         events.remedyFinalized(contract, decision, now);
         events.remedyFinalizedRequested(contract, decision, now);

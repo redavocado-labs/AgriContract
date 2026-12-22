@@ -54,7 +54,7 @@ import java.time.temporal.ChronoUnit;
  *   <li>milestone CONTESTED with an open BreachCase: the computed resolution is attached to the case; the Arbitrator
  *       approves it later (#135). No money moves here;</li>
  *   <li>milestone BUYER_RECEIVED of a MANDATORY_BEFORE_SETTLEMENT contract, nobody flagged: CONFORMING settles the
- *       milestone at once (INSPECTED_CONFORMING, milestone.settled); PARTIALLY or NON conforming makes the system open a
+ *       milestone at once (INSPECTION_RESOLVED, milestone.settled); PARTIALLY or NON conforming makes the system open a
  *       BreachCase (milestone CONTESTED, breach.reported) with the computed resolution attached;</li>
  *   <li>INCONCLUSIVE: the report is stored; a first one asks inspection-service again with the reason of the
  *       original request (a second INCONCLUSIVE is final: the milestone and its money stay locked, WARN

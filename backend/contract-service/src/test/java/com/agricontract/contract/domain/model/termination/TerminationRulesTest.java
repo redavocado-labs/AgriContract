@@ -85,7 +85,7 @@ class TerminationRulesTest {
         Instant later = NOW.plusSeconds(86400 * 7);
         var zero = VndAmount.parse("0.00");
         org.mockito.Mockito.when(delivery.settlement()).thenReturn(new MilestoneSettlement(
-                SettlementPath.DISPUTE_RESOLVED, BigDecimal.ZERO, zero, zero, later));
+                SettlementPath.BREACH_DECISION, BigDecimal.ZERO, zero, zero, later));
         var resumed = new TerminationRights(faults, List.of(delivery), calendar, later);
         assertThat(resumed.open().getFirst().expiresAt()).isEqualTo(calendar.deadline(later, 3));
         org.mockito.Mockito.when(delivery.sellerWeighing()).thenReturn(

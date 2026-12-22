@@ -285,7 +285,7 @@ class DisputeExitIntegrationTest {
 
         Milestone settled = reload(first);
         assertThat(settled.status()).isEqualTo(MilestoneStatus.SETTLED);
-        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.DISPUTE_RESOLVED);
+        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.CONCEDED);
         assertThat(settled.settlement().sellerAmount().wire()).isEqualTo("147000000.00");
         assertThat(settled.settlement().buyerRefundAmount().wire()).isEqualTo("3000000.00");
         String caseId = settled.flag().breachCaseId();
@@ -456,6 +456,7 @@ class DisputeExitIntegrationTest {
 
         Milestone settled = reload(first);
         assertThat(settled.status()).isEqualTo(MilestoneStatus.SETTLED);
+        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.MUTUAL_SETTLEMENT);
         assertThat(settled.settlement().sellerAmount().wire()).isEqualTo("125000000.00");
         assertThat(settled.settlement().buyerRefundAmount().wire()).isEqualTo("25000000.00");
         String caseId = settled.flag().breachCaseId();

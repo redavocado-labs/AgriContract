@@ -201,7 +201,7 @@ public final class Milestone {
         }
         VndAmount zero = new VndAmount(BigDecimal.ZERO);
         VndAmount refund = fundingStatus == FundingStatus.LOCKED ? batchAmount : zero;
-        this.settlement = new MilestoneSettlement(SettlementPath.DISPUTE_RESOLVED, BigDecimal.ZERO, zero, refund,
+        this.settlement = new MilestoneSettlement(SettlementPath.FORCE_MAJEURE, BigDecimal.ZERO, zero, refund,
                 settledAt);
         this.status = MilestoneStatus.SETTLED;
         return settlement;
@@ -475,7 +475,7 @@ public final class Milestone {
             throw new InvalidMilestoneTransitionException("Settlement of milestone " + milestoneId
                     + " does not add up to the locked batch");
         }
-        this.settlement = new MilestoneSettlement(SettlementPath.INSPECTED_CONFORMING,
+        this.settlement = new MilestoneSettlement(SettlementPath.INSPECTION_RESOLVED,
                 acceptedQuantityKg.stripTrailingZeros(), sellerAmount, buyerRefund, settledAt);
         this.status = MilestoneStatus.SETTLED;
         return settlement;
@@ -504,6 +504,12 @@ public final class Milestone {
      */
     public MilestoneSettlement settleDisputeResolved(BigDecimal billableQuantityKg, VndAmount sellerAmount,
                                                      VndAmount buyerRefund, Instant settledAt) {
+        return settleContested(SettlementPath.INSPECTION_RESOLVED, billableQuantityKg, sellerAmount, buyerRefund,
+                settledAt);
+    }
+
+    private MilestoneSettlement settleContested(SettlementPath path, BigDecimal billableQuantityKg,
+                                                VndAmount sellerAmount, VndAmount buyerRefund, Instant settledAt) {
         Objects.requireNonNull(billableQuantityKg, "billableQuantityKg");
         Objects.requireNonNull(sellerAmount, "sellerAmount");
         Objects.requireNonNull(buyerRefund, "buyerRefund");
@@ -519,8 +525,8 @@ public final class Milestone {
             throw new InvalidMilestoneTransitionException("Settlement of milestone " + milestoneId
                     + " does not add up to the locked batch");
         }
-        this.settlement = new MilestoneSettlement(SettlementPath.DISPUTE_RESOLVED,
-                billableQuantityKg.stripTrailingZeros(), sellerAmount, buyerRefund, settledAt);
+        this.settlement = new MilestoneSettlement(path, billableQuantityKg.stripTrailingZeros(), sellerAmount,
+                buyerRefund, settledAt);
         this.status = MilestoneStatus.SETTLED;
         return settlement;
     }
@@ -528,7 +534,7 @@ public final class Milestone {
     /**
      * D125 (#240): the RemedyDecision of a NON_DELIVERY or FAILURE_TO_RECEIVE case is final. IN_PROGRESS (nothing was
      * weighed) or SELLER_WEIGHED (the buyer never received) becomes SETTLED on the money of its MILESTONE_PAYMENT legs,
-     * on the DISPUTE_RESOLVED path; sellerAmount + buyerRefund must equal the locked batch.
+     * on the BREACH_DECISION path; sellerAmount + buyerRefund must equal the locked batch.
      */
     public MilestoneSettlement settleByBreachDecision(BigDecimal billableQuantityKg, VndAmount sellerAmount,
                                                       VndAmount buyerRefund, Instant settledAt) {
@@ -548,7 +554,7 @@ public final class Milestone {
             throw new InvalidMilestoneTransitionException("Settlement of milestone " + milestoneId
                     + " does not add up to the locked batch");
         }
-        this.settlement = new MilestoneSettlement(SettlementPath.DISPUTE_RESOLVED,
+        this.settlement = new MilestoneSettlement(SettlementPath.BREACH_DECISION,
                 billableQuantityKg.stripTrailingZeros(), sellerAmount, buyerRefund, settledAt);
         this.status = MilestoneStatus.SETTLED;
         return settlement;
@@ -557,12 +563,17 @@ public final class Milestone {
     /**
      * D57, D92: the parties ended the dispute themselves (a concession or an agreed settlement). From
      * AWAITING_SELLER_RESPONSE (the case opened for the exit is remembered on the flag, which stays uncontested) or from
-     * CONTESTED, the milestone becomes SETTLED on the money of the MUTUAL RemedyDecision (DISPUTE_RESOLVED path);
-     * sellerAmount + buyerRefund must equal the locked batch.
+     * CONTESTED, the milestone becomes SETTLED on the money of the MUTUAL RemedyDecision, on the CONCEDED or
+     * MUTUAL_SETTLEMENT path; sellerAmount + buyerRefund must equal the locked batch.
      */
-    public MilestoneSettlement settleByAgreement(String breachCaseId, BigDecimal billableQuantityKg,
-                                                 VndAmount sellerAmount, VndAmount buyerRefund, Instant settledAt) {
+    public MilestoneSettlement settleByAgreement(String breachCaseId, SettlementPath path,
+                                                 BigDecimal billableQuantityKg, VndAmount sellerAmount,
+                                                 VndAmount buyerRefund, Instant settledAt) {
         Objects.requireNonNull(breachCaseId, "breachCaseId");
+        if (path != SettlementPath.CONCEDED && path != SettlementPath.MUTUAL_SETTLEMENT) {
+            throw new IllegalArgumentException("A dispute ends by agreement on CONCEDED or MUTUAL_SETTLEMENT, not "
+                    + path);
+        }
         if (status == MilestoneStatus.AWAITING_SELLER_RESPONSE && flag != null) {
             this.flag = new MilestoneFlag(flag.issueType(), flag.flaggedAt(), null, null, breachCaseId);
             this.status = MilestoneStatus.CONTESTED;
@@ -570,7 +581,7 @@ public final class Milestone {
             throw new ContractConflictException(ContractConflictException.DISPUTE_EXIT_NOT_ALLOWED,
                     "Only a flagged or contested milestone can end its dispute by agreement (" + status + ").");
         }
-        return settleDisputeResolved(billableQuantityKg, sellerAmount, buyerRefund, settledAt);
+        return settleContested(path, billableQuantityKg, sellerAmount, buyerRefund, settledAt);
     }
 
     private void requireAwaitingSellerResponse(String action) {
