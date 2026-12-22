@@ -50,8 +50,10 @@ public class SecurityConfig {
     /**
      * Callers that never carry a user JWT (gateway design 3.1 and 3.4): the External Verifier lock/unlock routes,
      * authenticated by the ES256 signature in the body at bank-service, and audit-hash, authenticated by
-     * X-Api-Key at audit-service. No resource server here, so a stray Authorization header is neither
-     * validated nor forwarded, and no X-User-* identity is injected. Any other method on these paths is 404.
+     * X-Api-Key at audit-service, plus the document-signing certificate of the public "verify document
+     * signature" page (#1024, security: []). No resource server here, so a stray Authorization header is
+     * neither validated nor forwarded, and no X-User-* identity is injected: a signed-in visitor with an
+     * expired token still reads the page. Any other method on these paths is 404.
      */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 1)
@@ -60,13 +62,16 @@ public class SecurityConfig {
                 .securityMatcher(ServerWebExchangeMatchers.pathMatchers(
                         "/api/v1/security/emergency-lock",
                         "/api/v1/security/emergency-unlock",
-                        "/api/v1/security/audit-hash"))
+                        "/api/v1/security/audit-hash",
+                        "/api/v1/public/document-signing-certificate"))
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(HttpMethod.POST,
                                 "/api/v1/security/emergency-lock",
                                 "/api/v1/security/emergency-unlock").permitAll()
-                        .pathMatchers(HttpMethod.GET, "/api/v1/security/audit-hash").permitAll()
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/v1/security/audit-hash",
+                                "/api/v1/public/document-signing-certificate").permitAll()
                         .anyExchange().denyAll()
                 )
                 .exceptionHandling(exceptions -> exceptions
