@@ -67,7 +67,7 @@ public class AuditTrailController {
             try {
                 filter = SubjectType.valueOf(subjectType);
             } catch (IllegalArgumentException e) {
-                throw AuditApiException.invalid("subjectType must be CONTRACT, USER_PAIR or SYSTEM");
+                throw AuditApiException.invalid("subjectType must be CONTRACT, USER_PAIR, SYSTEM or USER");
             }
         }
         int p = integer("page", page, 0, 0, Integer.MAX_VALUE / 100);

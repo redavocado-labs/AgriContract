@@ -103,7 +103,7 @@ class AuditTrailControllerTest {
                 .andExpect(jsonPath("$.code").value("AUDIT_TRAIL_NOT_FOUND"));
         mvc.perform(as("BUYER", "/api/v1/audit/contracts/abc/records")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        for (String q : List.of("subjectType=USER", "page=-1", "size=0", "size=101", "page=x")) {
+        for (String q : List.of("subjectType=ORGANIZATION", "page=-1", "size=0", "size=101", "page=x")) {
             mvc.perform(as("ADMIN", "/api/v1/admin/audit/records?" + q)).andExpect(status().isBadRequest());
         }
 
