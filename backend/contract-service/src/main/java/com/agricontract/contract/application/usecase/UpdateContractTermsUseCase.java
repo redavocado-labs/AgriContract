@@ -42,6 +42,12 @@ public class UpdateContractTermsUseCase {
     }
 
     private CoffeeContractView update(UpdateContractTermsCommand command) {
+        // Lock first, before any other read: the first signature only inserts a signature row and does not bump the
+        // contract version, so the freeze check below must see the signatures committed by a signer who held this
+        // lock (same lock as VerifyOtpAndSignUseCase). A read before the lock would fix the snapshot too early.
+        Contract contract = contractRepository.findByIdForUpdate(new ContractId(command.contractId()))
+                .orElseThrow(() -> new ContractNotFoundException(command.contractId()));
+
         String requestHash = CanonicalTerms.sha256(command.contractId() + "\n" + canonicalizer.canonicalInputJson(command.terms()));
         IdempotencyStore.Outcome outcome = idempotencyStore.claim(command.actorId(), OPERATION,
                 command.idempotencyKey(), requestHash);
@@ -49,8 +55,6 @@ public class UpdateContractTermsUseCase {
             throw new IdempotencyKeyReusedException();
         }
 
-        Contract contract = contractRepository.findById(new ContractId(command.contractId()))
-                .orElseThrow(() -> new ContractNotFoundException(command.contractId()));
         if (!command.actorId().equals(contract.getBuyerId()) && !command.actorId().equals(contract.getSellerId())) {
             throw new UnauthorizedContractAccessException("This user doesn't have right to access.");
         }

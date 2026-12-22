@@ -28,6 +28,9 @@ import com.agricontract.contract.infrastructure.persistence.signature.JdbcSignat
 import com.agricontract.contract.infrastructure.terms.ContractTermsConfiguration;
 import com.agricontract.contract.infrastructure.terms.JcsTermsCanonicalizer;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -39,7 +42,9 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -74,6 +79,7 @@ class UpdateContractTermsIntegrationTest {
     @Autowired ContractTermsRules rules;
     @Autowired ContractTemplateProfile template;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactionManager;
 
     @Test
     void revisionIsStoredWithANewFingerprint() {
@@ -164,6 +170,52 @@ class UpdateContractTermsIntegrationTest {
                 .isEqualTo("96000.00");
     }
 
+    /**
+     * #983: the first signature inserts a signature row under the contract row lock without bumping the version. A
+     * PATCH that runs while the signer holds the lock must wait and then see that signature, not commit new terms
+     * next to a signature on the old hash.
+     */
+    @Test
+    void patchWaitingOnASignerSeesTheSignatureAndIsRefused() throws Exception {
+        String id = offer();
+        String signedHash = hashOf(id);
+        CountDownLatch signerHoldsLock = new CountDownLatch(1);
+        CountDownLatch releaseSigner = new CountDownLatch(1);
+
+        CompletableFuture<Void> signer = CompletableFuture.runAsync(() ->
+                new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                    contracts.findByIdForUpdate(new ContractId(id)).orElseThrow();
+                    insertBuyerSignature(id, signedHash);
+                    signerHoldsLock.countDown();
+                    await(releaseSigner);
+                }));
+        assertThat(signerHoldsLock.await(10, TimeUnit.SECONDS)).isTrue();
+
+        CompletableFuture<CoffeeContractView> patch = CompletableFuture.supplyAsync(() ->
+                useCase.execute(command(id, SELLER, UUID.randomUUID(), withPrice("96000.00"))));
+        // Give the PATCH time to reach the database while the signature is still uncommitted.
+        Thread.sleep(500);
+        assertThat(patch).isNotDone();
+        releaseSigner.countDown();
+        signer.get(10, TimeUnit.SECONDS);
+
+        assertThatThrownBy(() -> patch.get(10, TimeUnit.SECONDS))
+                .hasCauseInstanceOf(ContractConflictException.class)
+                .hasMessageContaining("frozen");
+        assertThat(hashOf(id)).isEqualTo(signedHash);
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("latch timed out");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     private String offer() {
         String id = UUID.randomUUID().toString();
         contracts.save(Contract.offerCoffee(new ContractId(id), goods().listingId().toString(), BUYER, SELLER,
@@ -194,7 +246,11 @@ class UpdateContractTermsIntegrationTest {
 
     /** A buyer signature row as #97 writes it (consent + verified challenge + signature), straight in SQL. */
     private void signAsBuyer(String contractId) {
-        String hash = contracts.findById(new ContractId(contractId)).orElseThrow().getCoffeeTerms().signedContentHash();
+        insertBuyerSignature(contractId,
+                contracts.findById(new ContractId(contractId)).orElseThrow().getCoffeeTerms().signedContentHash());
+    }
+
+    private void insertBuyerSignature(String contractId, String hash) {
         String consentId = UUID.randomUUID().toString();
         String otpId = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO consent_evidence (consent_id, action_type, subject_type, subject_id, actor_user_id,"
