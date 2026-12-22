@@ -37,7 +37,8 @@ public interface UserProfileRepository {
     // True when a user other than userId has already proven this address (case-insensitive).
     boolean isEmailVerifiedByAnotherUser(String email, UserId userId);
 
-    // Oldest registration first, so the KYC queue is reviewed in submission order. page is zero-based.
+    // Oldest registration first, so the KYC queue is reviewed in submission order. page is zero-based. Only profiles
+    // whose email is verified (UserProfile.isEmailVerified()) are listed and counted (D45).
     List<UserProfile> findByVerificationStatus(VerificationStatus status, int page, int size);
 
     long countByVerificationStatus(VerificationStatus status);

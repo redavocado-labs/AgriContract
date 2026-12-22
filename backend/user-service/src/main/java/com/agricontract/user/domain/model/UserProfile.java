@@ -94,13 +94,15 @@ public class UserProfile {
 
     // authorizationExpiresAt == null means the source document has no expiry. readyBusinessLicense: the profile has
     // at least one scanned READY BUSINESS_LICENSE (uploadMyKycDocument, #748); without it the profile cannot be
-    // verified. Checked after the state and the actor, so their errors keep precedence.
+    // verified. Checked after the state and the actor, so their errors keep precedence. D45: a profile whose email is
+    // not verified cannot be decided (409), checked right after the actor.
     public void verify(String actorId, Instant decidedAt, Instant authorizationExpiresAt,
                        boolean readyBusinessLicense) {
         if (this.verificationStatus != VerificationStatus.PENDING) {
             throw new InvalidVerificationTransitionException("verify", this.verificationStatus);
         }
         requireDecision(actorId, decidedAt);
+        requireEmailVerified("verify");
         if (!readyBusinessLicense) {
             throw new KycDocumentConflictException(KycDocumentConflictException.DOCUMENTS_MISSING,
                     "At least one READY BUSINESS_LICENSE is required before the profile can be verified");
@@ -120,6 +122,7 @@ public class UserProfile {
             throw new InvalidVerificationTransitionException("reject", this.verificationStatus);
         }
         requireDecision(actorId, decidedAt);
+        requireEmailVerified("reject");
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Rejection reason must not be blank");
         }
@@ -204,6 +207,12 @@ public class UserProfile {
     // Addresses compare case-insensitively, like the unique key on user_profiles.verified_email under MySQL collation.
     private static boolean sameAddress(String a, String b) {
         return a != null && a.equalsIgnoreCase(b);
+    }
+
+    private void requireEmailVerified(String action) {
+        if (!isEmailVerified()) {
+            throw InvalidVerificationTransitionException.emailNotVerified(action);
+        }
     }
 
     private void requireDecision(String actorId, Instant decidedAt) {

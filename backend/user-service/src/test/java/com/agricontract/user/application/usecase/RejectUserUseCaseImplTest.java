@@ -48,8 +48,10 @@ class RejectUserUseCaseImplTest {
     }
 
     private UserProfile pendingProfile() {
-        return UserProfile.create(new UserId(TARGET_ID), "Cong ty Xuat Khau",
+        UserProfile profile = UserProfile.create(new UserId(TARGET_ID), "Cong ty Xuat Khau",
                 Role.BUYER, new ContactInfo("buyer@agricontract.test", null, null));
+        profile.markEmailVerified("buyer@agricontract.test", Instant.parse("2026-10-01T00:00:00Z"));
+        return profile;
     }
 
     @Test
@@ -98,6 +100,20 @@ class RejectUserUseCaseImplTest {
 
         assertThatThrownBy(() -> useCase.execute(new RejectUserCommand(TARGET_ID, ACTOR_ID, "  ")))
                 .isInstanceOf(IllegalArgumentException.class);
+        verify(userProfileRepository, never()).update(any());
+        verifyNoInteractions(kycResultPublisher);
+    }
+
+    // D45: an OPERATOR cannot reject a profile whose email was never confirmed
+    @Test
+    void execute_emailNotVerified_throwsConflictAndDoesNotUpdate() {
+        UserProfile profile = UserProfile.create(new UserId(TARGET_ID), "Cong ty Xuat Khau",
+                Role.BUYER, new ContactInfo("buyer@agricontract.test", null, null));
+        when(userProfileRepository.findById(new UserId(TARGET_ID))).thenReturn(Optional.of(profile));
+
+        assertThatThrownBy(() -> useCase.execute(new RejectUserCommand(TARGET_ID, ACTOR_ID, "Thieu giay to")))
+                .isInstanceOf(InvalidVerificationTransitionException.class)
+                .hasMessageContaining("email is not verified");
         verify(userProfileRepository, never()).update(any());
         verifyNoInteractions(kycResultPublisher);
     }

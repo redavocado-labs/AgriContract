@@ -46,8 +46,10 @@ class UserProfileRepositoryImplLockProjectionTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("DELETE FROM user_profiles");
-        userProfileRepository.save(UserProfile.create(USER_ID, "HTX Ca Phe", Role.SELLER,
-                new ContactInfo("seller-locked@agricontract.test", null, null)));
+        UserProfile profile = UserProfile.create(USER_ID, "HTX Ca Phe", Role.SELLER,
+                new ContactInfo("seller-locked@agricontract.test", null, null));
+        profile.markEmailVerified("seller-locked@agricontract.test", Instant.parse("2026-10-01T00:00:00Z")); // D45
+        userProfileRepository.save(profile);
     }
 
     @Test

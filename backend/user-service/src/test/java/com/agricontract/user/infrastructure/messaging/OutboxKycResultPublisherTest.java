@@ -49,11 +49,12 @@ class OutboxKycResultPublisherTest {
         return profile;
     }
 
+    // D45 refuses a decision on an unverified email, so this is the address changing after the decision
     @Test
     void decided_unverifiedEmail_publishesNothing() {
-        UserProfile profile = UserProfile.create(new UserId(USER_ID), "HTX Ca Phe", Role.SELLER,
-                new ContactInfo("seller@example.com", null, null));
+        UserProfile profile = pendingProfile();
         profile.verify(ACTOR_ID, DECIDED_AT, null, true);
+        profile.updateContactInfo(new ContactInfo("other@example.com", null, null));
 
         publisher.decided(profile);
 
