@@ -354,28 +354,6 @@ public class Contract {
                 null);
     }
 
-    public void counterOffer(String userId, ContractTerms newTerms) {
-        //Guard
-        if (!userId.equals(this.sellerId) && !userId.equals(this.buyerId)) {
-            throw new UnauthorizedContractAccessException("This user doesn't have right to access.");
-        }
-
-        if (this.status != ContractStatus.OFFERED && this.status != ContractStatus.NEGOTIATING) {
-            throw new IllegalArgumentException("This contract can't be update.");
-        }
-        if (isReplacementDraft()) {
-            throw new ContractConflictException(ContractConflictException.NOT_NEGOTIABLE,
-                    "A replacement draft is not negotiated; propose a new replacement to change its terms.");
-        }
-
-        //Mutate
-        this.status = ContractStatus.NEGOTIATING;
-        this.terms = newTerms;
-
-        //Emit
-        this.domainEvents.add(new ContractNegotiatingEvent(this.contractId.value(), this.buyerEmail, this.sellerEmail, userId, newTerms));
-    }
-
     /** The party this user is on this contract, empty for anyone else. */
     public Optional<SignerRole> roleOf(String userId) {
         if (userId.equals(buyerId)) {

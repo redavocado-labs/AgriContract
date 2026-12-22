@@ -24,7 +24,6 @@ import java.util.UUID;
 public class ContractController {
 
     private final CreateContractUseCase createContractUseCase;
-    private final NegotiateContractUseCase negotiateContractUseCase;
     private final GetContractUseCase getContractUseCase;
     private final ListContractsUseCase listContractsUseCase;
     private final UpdateContractTermsUseCase updateContractTermsUseCase;
@@ -93,18 +92,6 @@ public class ContractController {
                 request.terms()));
         // A replay answers like the first call, so a client that lost the 201 sees the same response.
         return ResponseEntity.status(201).body(CoffeeContractResponse.from(result.contract()));
-    }
-
-    @PutMapping("/{contractId}/negotiate")
-    public ResponseEntity<ContractResponse> negotiate(
-            @PathVariable String contractId,
-            @Valid @RequestBody NegotiateContractRequest request,
-            Authentication auth) {
-        String userId = auth.getName();
-        ContractResponse response = negotiateContractUseCase.execute(
-                new NegotiateContractCommand(contractId, userId, request.newTerms())
-        );
-        return ResponseEntity.ok(response);
     }
 
     /**
