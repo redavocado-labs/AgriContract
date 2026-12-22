@@ -101,6 +101,19 @@ class ListingSearchControllerTest {
         assertThat(query.minSellerScore()).isEqualTo(80);
     }
 
+    // #987: the contract has no sortBy; a free field name used to reach Sort.by and answer 500. It is ignored now.
+    @Test
+    void sortByAndSortDirection_areIgnored() throws Exception {
+        when(listActiveListingsUseCase.execute(any())).thenReturn(result(null, ReputationStatus.SIGN_IN_REQUIRED));
+
+        mockMvc.perform(get("/api/v1/listings").param("sortBy", "x").param("sortDirection", "sideways")
+                        .param("page", "1").param("size", "5")
+                        .header("X-Gateway-Secret", "gw-secret"))
+                .andExpect(status().isOk());
+
+        assertThat(captured().page()).isEqualTo(com.agricontract.product.domain.repository.PageQuery.of(1, 5));
+    }
+
     @Test
     void reputationOutage_isStill200() throws Exception {
         when(listActiveListingsUseCase.execute(any())).thenReturn(result(null, ReputationStatus.UNAVAILABLE));

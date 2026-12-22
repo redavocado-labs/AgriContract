@@ -229,12 +229,11 @@ public class ListingRepositoryImpl implements ListingRepository {
                         Collectors.mapping(plotRegistryMapper::toDomain, Collectors.toList())));
     }
 
+    // #987: the contract's default sort NEWEST, with listingId as tie-break so paging is stable. Never a client field.
+    private static final Sort NEWEST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("listingId"));
+
     private static Pageable toPageable(PageQuery page) {
-        if (page.sortBy() == null) {
-            return PageRequest.of(page.page(), page.size());
-        }
-        Sort.Direction direction = page.descending() ? Sort.Direction.DESC : Sort.Direction.ASC;
-        return PageRequest.of(page.page(), page.size(), Sort.by(direction, page.sortBy()));
+        return PageRequest.of(page.page(), page.size(), NEWEST);
     }
 
     private static void requirePositive(BigDecimal quantity) {
