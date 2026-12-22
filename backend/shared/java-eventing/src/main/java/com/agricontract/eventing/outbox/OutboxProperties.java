@@ -20,4 +20,21 @@ public record OutboxProperties(
         @DefaultValue("5s") Duration confirmTimeout,
         @DefaultValue("PT5M") Duration staleThreshold,
         @DefaultValue("PT1M") Duration staleCheckInterval) {
+
+    /** A zero batch or timeout publishes nothing and says nothing; fail at start-up instead (#992). */
+    public OutboxProperties {
+        if (batchSize < 1) {
+            throw new IllegalArgumentException("agricontract.eventing.outbox.batch-size must be at least 1");
+        }
+        requirePositive(pollInterval, "poll-interval");
+        requirePositive(confirmTimeout, "confirm-timeout");
+        requirePositive(staleThreshold, "stale-threshold");
+        requirePositive(staleCheckInterval, "stale-check-interval");
+    }
+
+    private static void requirePositive(Duration value, String name) {
+        if (value == null || value.isZero() || value.isNegative()) {
+            throw new IllegalArgumentException("agricontract.eventing.outbox." + name + " must be positive");
+        }
+    }
 }

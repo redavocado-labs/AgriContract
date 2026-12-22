@@ -52,8 +52,12 @@ public abstract class ErrorEnvelopeExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorEnvelope> handleValidation(MethodArgumentNotValidException ex,
                                                           HttpServletRequest request) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+        // Field errors, then object-level ones (a class-level constraint has no field), so the message is never empty.
+        String message = java.util.stream.Stream.concat(
+                        ex.getBindingResult().getFieldErrors().stream()
+                                .map(e -> e.getField() + ": " + e.getDefaultMessage()),
+                        ex.getBindingResult().getGlobalErrors().stream()
+                                .map(e -> e.getObjectName() + ": " + e.getDefaultMessage()))
                 .collect(Collectors.joining(", "));
         return envelope(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", message, request);
     }
