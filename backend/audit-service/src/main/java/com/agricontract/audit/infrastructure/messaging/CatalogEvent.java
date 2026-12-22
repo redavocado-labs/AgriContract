@@ -141,6 +141,12 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                         case "UNLOCKED" -> "SECURITY_UNLOCK_TRIGGERED";
                         default -> throw new InvalidEventPayloadException("action is not LOCKED or UNLOCKED");
                     }, SubjectType.SYSTEM),
+            // D163: a transfer of at least 500M VND, evidence for the reporting duty (bank §3.4).
+            new CatalogEvent("bank.large_transaction_flagged", BANK,
+                    List.of("transferId", "contractId", "userId", "amount", "transferType", "occurredAt"),
+                    List.of("relatedEntryId"), Set.of("relatedEntryId"), Set.of(),
+                    Set.of("transferId", "relatedEntryId", "contractId", "userId"), Set.of(), null,
+                    p -> "LARGE_TRANSACTION_FLAGGED", SubjectType.CONTRACT),
             new CatalogEvent("bank.suspicious_report_created", BANK,
                     List.of("buyerId", "sellerId", "windowEnd", "reportHash"), List.of(), Set.of(), Set.of(),
                     Set.of("buyerId", "sellerId"), Set.of("reportHash"), "reportHash", p -> "STRUCTURING_REPORT",
