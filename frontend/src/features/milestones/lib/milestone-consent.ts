@@ -17,7 +17,11 @@ export type IssueType = "QUANTITY" | "QUALITY"
 export type ForceMajeureDecision = "APPROVED" | "REJECTED"
 
 export function milestoneStatementVersion(action: MilestoneConsentAction) {
-  return action === "FLAG_MILESTONE_ISSUE" ? "1.1" : "1.0"
+  return action === "FLAG_MILESTONE_ISSUE" ||
+    action === "CLAIM_FORCE_MAJEURE_AS_SELLER" ||
+    action === "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
+    ? "1.1"
+    : "1.0"
 }
 
 /** Placeholder rendering for the statement: Vietnamese grouping, up to 3 decimals. */
@@ -50,9 +54,9 @@ export function milestoneStatement(
     case "CONTEST_MILESTONE_FLAG":
       return "Tôi không đồng ý với báo lỗi của bên mua và yêu cầu giám định độc lập. Tôi hiểu kết quả giám định là căn cứ tất toán đợt này, và bên không được kết quả giám định ủng hộ chịu phí giám định."
     case "CLAIM_FORCE_MAJEURE_AS_SELLER":
-      return "Tôi xác nhận đợt giao này bị ảnh hưởng bởi sự kiện bất khả kháng như đã khai; ngày tôi biết sự kiện, khối lượng còn giao được và lý do báo trễ (nếu có) là đúng sự thật, và bằng chứng đính kèm là thật. Tôi hiểu bất khả kháng chỉ được công nhận sau khi Arbitrator xem xét; nếu bị bác, đợt giao tiếp tục theo hợp đồng và tôi chỉ được khai lại một lần. Khai sai sự thật có thể bị xử lý theo hợp đồng và pháp luật."
+      return "Tôi xác nhận đợt giao này bị ảnh hưởng bởi sự kiện bất khả kháng như đã khai; ngày tôi biết sự kiện, khối lượng còn giao được và lý do báo trễ (nếu có) là đúng sự thật, và bằng chứng đính kèm là thật. Tôi hiểu bất khả kháng chỉ được công nhận sau khi Trọng tài của nền tảng xem xét; nếu bị bác, đợt giao tiếp tục theo hợp đồng và tôi chỉ được khai lại một lần. Khai sai sự thật có thể bị xử lý theo hợp đồng và pháp luật."
     case "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR":
-      return "Tôi đã xem xét bằng chứng của yêu cầu bất khả kháng này đối chiếu với điều khoản hợp đồng đã ký, và quyết định trên là đánh giá độc lập của tôi. Tôi hiểu các bên được phản đối quyết định này trong 2 ngày làm việc, khi đó một Arbitrator khác sẽ xem xét lại."
+      return "Tôi đã xem xét bằng chứng của yêu cầu bất khả kháng này đối chiếu với điều khoản hợp đồng đã ký, và quyết định trên là đánh giá độc lập của tôi. Tôi hiểu các bên được phản đối quyết định này trong 2 ngày làm việc, khi đó một Trọng tài khác của nền tảng sẽ xem xét lại."
   }
 }
 

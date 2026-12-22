@@ -32,7 +32,7 @@ export function DisputeContestBanner({
         </>
       ) : breachCase.status === "RESOLVED" ? (
         <Banner variant="info">
-          Kết luận lần 2 là quyết định cuối cùng. Muốn khiếu nại tiếp: trọng tài VIAC hoặc toà án.
+          Kết luận lần 2 là quyết định cuối cùng. Muốn khiếu nại tiếp: trọng tài thương mại (VIAC) hoặc toà án.
         </Banner>
       ) : sameArbitratorLocked ? (
         <Banner variant="warning">

@@ -132,7 +132,7 @@ function BreachDetail({
           ) : (
             <Banner variant="info">
               {breach.status === "RESOLVED"
-                ? "Kết luận lần 2 là quyết định cuối cùng. Muốn khiếu nại tiếp: trọng tài VIAC hoặc toà án."
+                ? "Kết luận lần 2 là quyết định cuối cùng. Muốn khiếu nại tiếp: trọng tài thương mại (VIAC) hoặc toà án."
                 : "Đã gửi phản đối. Hồ sơ đang chờ Trọng tài viên khác xem xét và kết luận lần hai."}
             </Banner>
           )}
