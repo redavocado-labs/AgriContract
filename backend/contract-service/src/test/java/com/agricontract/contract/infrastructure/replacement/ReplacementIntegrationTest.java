@@ -205,6 +205,8 @@ class ReplacementIntegrationTest {
         String draftId = first.draft().contractId();
         assertThat(again.replayed()).isTrue();
         assertThat(again.draft().contractId()).isEqualTo(draftId);
+        assertThat(first.draft().replacement().replacesContractId()).as("#942: the 201 carries the link").isEqualTo(id());
+        assertThat(again.draft().replacement().replacesContractId()).as("and so does a replay").isEqualTo(id());
         verify(listingPort).reserve(eq(draftId), anyString(), eq(new BigDecimal("2500.5")), eq(TOKEN));
         Contract draft = contracts.findById(new ContractId(draftId)).orElseThrow();
         assertThat(draft.getStatus()).isEqualTo(ContractStatus.OFFERED);
