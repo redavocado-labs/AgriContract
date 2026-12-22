@@ -65,7 +65,7 @@ class CatalogEventConsumerTest {
             });
         }
         assertThat(CatalogEvent.ALL).extracting(CatalogEvent::eventType).doesNotHaveDuplicates()
-                .doesNotContain("contract.signed").hasSize(20);
+                .doesNotContain("contract.signed").hasSize(21);
     }
 
     @Test
@@ -113,6 +113,12 @@ class CatalogEventConsumerTest {
         assertThat(lock.subjectId()).isEqualTo("SYSTEM");
         samples.get("bank.security_lock_changed").put("action", "UNLOCKED");
         assertThat(command("bank.security_lock_changed", samples).sourceType()).isEqualTo("SECURITY_UNLOCK_TRIGGERED");
+
+        AuditIngestCommand large = command("bank.large_transaction_flagged", samples);
+        assertThat(large.sourceType()).isEqualTo("LARGE_TRANSACTION_FLAGGED");
+        assertThat(large.subjectType()).isEqualTo(SubjectType.CONTRACT);
+        assertThat(large.subjectId()).isEqualTo(samples.get("bank.large_transaction_flagged").get("contractId"));
+        assertThat(large.content()).containsEntry("amount", "620000000.00").containsEntry("relatedEntryId", null);
 
         AuditIngestCommand str = command("bank.suspicious_report_created", samples);
         Map<String, Object> strPayload = samples.get("bank.suspicious_report_created");
@@ -212,6 +218,7 @@ class CatalogEventConsumerTest {
         bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("buyerId", id())));
         bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("operatorId", null)));
         bad.add(() -> mutate("user.staff_account_changed", p -> p.put("action", "DELETED")));
+        bad.add(() -> mutate("bank.large_transaction_flagged", p -> p.put("transferId", "not-a-uuid")));
         bad.add(() -> mutate("user.staff_account_changed", p -> p.put("userId", "not-a-uuid")));
         bad.add(() -> mutate("user.staff_account_changed", p -> p.remove("actorUserId")));
         for (Runnable r : bad) {
@@ -298,6 +305,9 @@ class CatalogEventConsumerTest {
         s.put("bank.verifier_key_registered", map("publicKeyFingerprint", "SHA256:abc", "rotationSignedByOldKey", null));
         s.put("bank.security_lock_changed", map("action", "LOCKED", "verifierOrgId", "VICOFA", "reason", "hash mismatch",
                 "signedPayload", map("nonce", "n-1", "signature", "sig")));
+        s.put("bank.large_transaction_flagged", map("transferId", id(), "relatedEntryId", null, "contractId", contract,
+                "userId", id(), "amount", "620000000.00", "transferType", "LOCK_MILESTONE",
+                "occurredAt", "2026-11-24T03:00:00Z"));
         s.put("bank.suspicious_report_created", map("buyerId", id(), "sellerId", id(),
                 "windowEnd", "2026-11-24T00:00:00Z", "reportHash", HASH_A));
         s.put("reputation.elevated_risk_cleared", map("buyerId", id(), "sellerId", id(),
