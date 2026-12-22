@@ -260,10 +260,11 @@ class AssignmentWaitingIntegrationTest {
         var envelope = (ObjectNode) yaml.readTree(directory.resolve("event-envelope.yaml").toFile());
         var subject = envelope.path("$defs").path("subject");
         var type = (ObjectNode) subject.path("properties").path("type");
-        var plannedTypes = (com.fasterxml.jackson.databind.node.ArrayNode) type.path("x-planned-values").path("values");
-        var userType = java.util.stream.StreamSupport.stream(plannedTypes.spliterator(), false)
-                .filter(value -> "USER".equals(value.asText())).findFirst().orElseThrow();
-        type.withArray("enum").add(userType);
+        var types = type.withArray("enum");
+        if (java.util.stream.StreamSupport.stream(types.spliterator(), false)
+                .noneMatch(value -> "USER".equals(value.asText()))) {
+            types.add("USER");
+        }
         ((ObjectNode) golden.path("$defs")).set("staffEnvelope", envelope);
         ((ObjectNode) golden.path("$defs")).set("subject", subject);
         ((ObjectNode) golden.path("$defs").path("userStaffAccountChanged").path("allOf").get(0))
@@ -654,7 +655,7 @@ class AssignmentWaitingIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT report_hash FROM inspection_report WHERE report_id=?", String.class, reportId)).isEqualTo("c".repeat(64));
     }
 
-    @Test void staffLockPreservesConfirmedReport() {
+    @Test void staffLockLeavesEndedAssignmentAndConfirmedReportUntouched() {
         when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         var assignment = assignments.active(contract, milestone).orElseThrow();

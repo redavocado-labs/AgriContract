@@ -115,7 +115,8 @@ public class ManageLevel15Assignments {
 
     private void reassignInspector(StaffAccountChangedCommand change, Instant expiry) {
         transactions.inExistingTransaction(() -> {
-            // Serialize the scan with assignment creation for this inspector, including uncommitted inserts.
+            // Lock order is inspector, milestone, then candidate inspector. InnoDB resolves
+            // any deadlock with concurrent picks and the failed message is retried.
             assignments.lockInspector(change.userId());
             for (var candidate : assignments.activeForInspector(change.userId())) {
                 if (expiry != null && candidate.reportDueAt().isBefore(expiry)) {
