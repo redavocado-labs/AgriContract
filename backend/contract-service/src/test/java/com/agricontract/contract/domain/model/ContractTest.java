@@ -1,6 +1,5 @@
 package com.agricontract.contract.domain.model;
 
-import com.agricontract.contract.domain.event.*;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.vo.*;
@@ -45,17 +44,13 @@ class ContractTest {
     // ─── offer ───────────────────────────────────────────────────────────────
 
     @Test
-    void offer_happyPath_contractCreatedWithOfferedStatusAndEvent() {
+    void offer_happyPath_contractCreatedWithOfferedStatus() {
         Contract contract = offered();
 
         assertThat(contract.getStatus()).isEqualTo(ContractStatus.OFFERED);
         assertThat(contract.getBuyerId()).isEqualTo(BUYER_ID);
         assertThat(contract.getSellerId()).isEqualTo(SELLER_ID);
         assertThat(contract.getTerms()).isEqualTo(terms);
-
-        List<DomainEvent> events = contract.pullDomainEvents();
-        assertThat(events).hasSize(1);
-        assertThat(events.get(0)).isInstanceOf(ContractOfferedEvent.class);
     }
 
     // ─── activate ────────────────────────────────────────────────────────────
@@ -63,13 +58,10 @@ class ContractTest {
     @Test
     void activate_signedContract_becomesActive_withoutALegacyEvent() {
         Contract contract = signedContract();
-        contract.pullDomainEvents();
 
         contract.activate();
 
         assertThat(contract.getStatus()).isEqualTo(ContractStatus.ACTIVE);
-        // contract.activated goes through the event outbox (#103), not the Phase 1 domain events.
-        assertThat(contract.pullDomainEvents()).isEmpty();
     }
 
     @Test
@@ -80,18 +72,6 @@ class ContractTest {
                 .isInstanceOf(ContractConflictException.class)
                 .extracting(e -> ((ContractConflictException) e).getCode())
                 .isEqualTo(ContractConflictException.NOT_ACTIVATABLE);
-    }
-
-    // ─── pullDomainEvents ─────────────────────────────────────────────────────
-
-    @Test
-    void pullDomainEvents_calledTwice_secondCallReturnsEmpty() {
-        Contract contract = offered();
-
-        contract.pullDomainEvents();
-        List<DomainEvent> second = contract.pullDomainEvents();
-
-        assertThat(second).isEmpty();
     }
 
     // ─── helpers ─────────────────────────────────────────────────────────────

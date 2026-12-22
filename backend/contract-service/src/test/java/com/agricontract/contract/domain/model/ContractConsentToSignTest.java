@@ -84,7 +84,6 @@ class ContractConsentToSignTest {
         assertThat(e.statementHash()).isEqualTo("c".repeat(64));
         assertThat(contract.getStatus()).isEqualTo(ContractStatus.OFFERED);
         assertThat(contract.getSignedRoles()).isEmpty();
-        assertThat(contract.pullDomainEvents()).isEmpty();
     }
 
     @Test

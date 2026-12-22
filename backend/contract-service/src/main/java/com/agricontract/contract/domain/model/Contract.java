@@ -1,6 +1,5 @@
 package com.agricontract.contract.domain.model;
 
-import com.agricontract.contract.domain.event.*;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.consent.ConsentActionType;
@@ -79,12 +78,9 @@ public class Contract {
     /** signedContentHash per party that has signed, loaded from the signature table (the only source). */
     @Getter(AccessLevel.NONE)
     private Map<SignerRole, String> signedHashes;
-    @Getter(AccessLevel.NONE)
-    private List<DomainEvent> domainEvents;
 
     private Contract() {
         this.signedHashes = new EnumMap<>(SignerRole.class);
-        this.domainEvents = new ArrayList<>();
     }
 
     public static Contract reconstitute(
@@ -191,8 +187,6 @@ public class Contract {
         contract.terms = terms;
         contract.status = ContractStatus.OFFERED;
         contract.productName = productName;
-
-        contract.domainEvents.add(new ContractOfferedEvent(contractId.value(), buyerEmail, sellerEmail, buyerId, sellerId, listingId, terms));
 
         return contract;
     }
@@ -580,11 +574,5 @@ public class Contract {
         this.status = ContractStatus.SUPERSEDE_REFUND_PENDING;
         this.pendingTerminalDecisionId = remedyDecisionId.toLowerCase(Locale.ROOT);
         this.pendingTerminalStatus = ContractStatus.SUPERSEDED;
-    }
-
-    public List<DomainEvent> pullDomainEvents() {
-        List<DomainEvent> events = new ArrayList<>(this.domainEvents);
-        this.domainEvents.clear();
-        return events;
     }
 }
