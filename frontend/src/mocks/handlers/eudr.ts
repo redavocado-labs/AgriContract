@@ -431,10 +431,17 @@ export const eudrHandlers = [
   http.get("*/api/v1/admin/eudr/evidence-packages", ({ request }) => {
     const url = new URL(request.url)
     const status = url.searchParams.get("status")
+    const page = Number(url.searchParams.get("page") ?? 0)
+    const size = Number(url.searchParams.get("size") ?? 20)
     const filtered = status
       ? operatorPackages.filter((pkg) => pkg.status === status)
       : operatorPackages
-    return HttpResponse.json(filtered)
+    return HttpResponse.json({
+      content: filtered.slice(page * size, (page + 1) * size),
+      page,
+      size,
+      totalElements: filtered.length,
+    })
   }),
 
   // TODO(api): eudr-3-layers-and-packages (regenerateEvidencePackageFiles)

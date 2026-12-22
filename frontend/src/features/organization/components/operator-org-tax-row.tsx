@@ -1,13 +1,16 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Button } from "@/shared/ui/button"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import type { OrgReview } from "../api/organizations"
 import { useRecheckReviewTaxCode } from "../hooks/use-organizations"
-import { taxMethodLabel, taxStatusMeta } from "../lib/org-presentation"
+import {
+  organizationError,
+  taxMethodLabel,
+  taxStatusMeta,
+} from "../lib/org-presentation"
 import { OperatorOrgManualTaxForm } from "./operator-org-manual-tax-form"
 
 interface OperatorOrgTaxRowProps {
@@ -30,7 +33,7 @@ export function OperatorOrgTaxRow({ review }: OperatorOrgTaxRowProps) {
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: organizationError(err), type: "error" })
     }
   }
 

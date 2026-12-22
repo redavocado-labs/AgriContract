@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -8,7 +7,7 @@ import { KeyValueList } from "@/shared/ui/key-value-list"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { TextInput } from "@/shared/ui/text-input"
 import { useTaxLookup } from "../hooks/use-organizations"
-import { taxStatusMeta } from "../lib/org-presentation"
+import { organizationError, taxStatusMeta } from "../lib/org-presentation"
 
 interface TaxLookupCardProps {
   initialTaxCode?: string
@@ -64,7 +63,7 @@ export function TaxLookupCard({ initialTaxCode = "" }: TaxLookupCardProps) {
       </form>
 
       {lookup.isError ? (
-        <Banner variant="danger">{parseApiError(lookup.error).message}</Banner>
+        <Banner variant="danger">{organizationError(lookup.error)}</Banner>
       ) : null}
 
       {result && statusMeta ? (

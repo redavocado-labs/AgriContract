@@ -1,12 +1,12 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { Button } from "@/shared/ui/button"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import type { OrgReview } from "../api/organizations"
 import { useRecordManualTaxLookup } from "../hooks/use-organizations"
+import { organizationError } from "../lib/org-presentation"
 
 interface OperatorOrgManualTaxFormProps {
   review: OrgReview
@@ -58,7 +58,7 @@ export function OperatorOrgManualTaxForm({
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: organizationError(err), type: "error" })
     }
   }
 

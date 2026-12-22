@@ -184,6 +184,14 @@ export const evidencePackageSchema = z.object({
 })
 export type EvidencePackage = z.infer<typeof evidencePackageSchema>
 
+export const evidencePackagePageSchema = z.object({
+  content: z.array(evidencePackageSchema),
+  page: z.number().int().min(0),
+  size: z.number().int().min(1),
+  totalElements: z.number().int().min(0),
+})
+export type EvidencePackagePage = z.infer<typeof evidencePackagePageSchema>
+
 export const evidenceDocumentRequestSchema = z.object({
   requestId: z.string().min(1),
   packageId: z.string().min(1),
@@ -318,7 +326,7 @@ export async function decideEvidenceDocumentRequest(
 export async function listEvidencePackagesForOperator(
   params: { status?: "FROZEN" | "FINAL" | "GENERATION_FAILED"; page?: number; size?: number } = {},
   signal?: AbortSignal
-): Promise<EvidencePackage[]> {
+): Promise<EvidencePackagePage> {
   const { data } = await apiClient.get<unknown>(
     "/api/v1/admin/eudr/evidence-packages",
     {
@@ -330,7 +338,7 @@ export async function listEvidencePackagesForOperator(
       signal,
     }
   )
-  return z.array(evidencePackageSchema).parse(data)
+  return evidencePackagePageSchema.parse(data)
 }
 
 export async function regenerateEvidencePackageFiles(

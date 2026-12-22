@@ -63,6 +63,14 @@ export const consentRecordSchema = z.object({
 })
 export type ConsentRecord = z.infer<typeof consentRecordSchema>
 
+export const consentRecordPageSchema = z.object({
+  content: z.array(consentRecordSchema),
+  page: z.number().int().min(0),
+  size: z.number().int().min(1),
+  totalElements: z.number().int().min(0),
+})
+export type ConsentRecordPage = z.infer<typeof consentRecordPageSchema>
+
 export interface ConsentChangeRequest {
   code: ConsentCode
   scopeType: ConsentScopeType
@@ -124,12 +132,12 @@ export async function listMyConsentHistory(
     size?: number
   },
   signal?: AbortSignal
-): Promise<ConsentRecord[]> {
+): Promise<ConsentRecordPage> {
   const response = await apiClient.get("/api/v1/consents/history", {
     params,
     signal,
   })
-  return z.array(consentRecordSchema).parse(response.data)
+  return consentRecordPageSchema.parse(response.data)
 }
 
 export async function listActiveActionConsentStatements(

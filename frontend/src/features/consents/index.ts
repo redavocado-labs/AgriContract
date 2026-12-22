@@ -14,6 +14,7 @@ export type {
   ConsentChangeRequest,
   ConsentCode,
   ConsentRecord,
+  ConsentRecordPage,
   ConsentScopeType,
   ConsentState,
   ConsentStatement,

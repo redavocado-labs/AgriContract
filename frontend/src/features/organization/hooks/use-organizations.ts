@@ -19,8 +19,10 @@ import {
   removeOrganizationMember,
   revokeMemberAuthorization,
   setMemberTradePermission,
+  type ApproveOrganizationReviewInput,
   type ManualTaxLookupInput,
   type OrgReviewProposal,
+  type RevokeMemberAuthorizationInput,
 } from "../api/organizations"
 
 export const orgKeys = {
@@ -130,8 +132,8 @@ export function useDeclineInvitation() {
 export function useToggleMemberTrade() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ userId, enabled }: { userId: string; enabled: boolean }) =>
-      setMemberTradePermission(userId, enabled),
+    mutationFn: ({ userId, granted }: { userId: string; granted: boolean }) =>
+      setMemberTradePermission(userId, granted),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: orgKeys.members })
     },
@@ -151,7 +153,11 @@ export function useRemoveMember() {
 export function useRevokeMemberAuthorization() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (userId: string) => revokeMemberAuthorization(userId),
+    mutationFn: ({
+      userId,
+      ...input
+    }: { userId: string } & RevokeMemberAuthorizationInput) =>
+      revokeMemberAuthorization(userId, input),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: orgKeys.members })
       void qc.invalidateQueries({ queryKey: orgKeys.authorizations })
@@ -188,13 +194,9 @@ export function useApproveOrgReview() {
   return useMutation({
     mutationFn: ({
       reviewId,
-      decision,
-      note,
-    }: {
-      reviewId: string
-      decision: "APPROVE" | "REJECT_PROPOSAL"
-      note?: string
-    }) => approveOrganizationReview(reviewId, decision, note),
+      ...input
+    }: { reviewId: string } & ApproveOrganizationReviewInput) =>
+      approveOrganizationReview(reviewId, input),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: orgKeys.all })
     },

@@ -353,12 +353,19 @@ export const consentHandlers = [
     const url = new URL(request.url)
     const code = url.searchParams.get("code")
     const scopeId = url.searchParams.get("scopeId")
+    const page = Number(url.searchParams.get("page") ?? 0)
+    const size = Number(url.searchParams.get("size") ?? 20)
     const filtered = consentHistory.filter((item) => {
       if (code && item.code !== code) return false
       if (scopeId && item.scopeId !== scopeId) return false
       return true
     })
-    return HttpResponse.json(filtered)
+    return HttpResponse.json({
+      content: filtered.slice(page * size, (page + 1) * size),
+      page,
+      size,
+      totalElements: filtered.length,
+    })
   }),
 
   // TODO(api): action-consent-statements

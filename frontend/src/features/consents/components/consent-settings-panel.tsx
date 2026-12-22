@@ -225,13 +225,13 @@ export function ConsentSettingsPanel() {
                 description="Vui lòng thử lại."
                 onRetry={() => void historyQuery.refetch()}
               />
-            ) : (historyQuery.data ?? []).length === 0 ? (
+            ) : (historyQuery.data?.content ?? []).length === 0 ? (
               <p className="text-meta text-text-secondary">
                 Chưa có bản ghi thay đổi nào.
               </p>
             ) : (
               <ul className="divide-y divide-border-soft rounded-md border border-border-soft bg-surface-subtle px-4">
-                {(historyQuery.data ?? []).map((record) => {
+                {(historyQuery.data?.content ?? []).map((record) => {
                   const actionMeta = consentActionMeta(record.action)
                   const codeMeta = CONSENT_CODE_META[record.code]
                   return (

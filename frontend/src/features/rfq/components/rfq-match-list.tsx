@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "react-router-dom"
 
 import { useOpenRfqConversation } from "@/features/conversations"
-import { parseApiError } from "@/shared/api/errors"
 import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
@@ -13,6 +12,7 @@ import {
   formatKg,
   MATCH_CRITERION_LABEL,
   provinceLabel,
+  rfqError,
 } from "../lib/presentation"
 
 interface RfqMatchListProps {
@@ -30,7 +30,7 @@ export function RfqMatchList({ rfqId, matches }: RfqMatchListProps) {
       const conv = await openChat.mutateAsync({ rfqId, listingId })
       navigate(`/workspace/messages/${encodeURIComponent(conv.conversationId)}`)
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: rfqError(err), type: "error" })
     }
   }
 

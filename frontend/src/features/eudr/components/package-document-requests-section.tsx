@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Button } from "@/shared/ui/button"
 import { StatusBadge } from "@/shared/ui/status-badge"
@@ -13,7 +12,7 @@ import {
   useRequestEvidenceOriginalDocuments,
 } from "../hooks/use-eudr"
 import { getEvidencePackageActions } from "../lib/available-actions"
-import { docRequestStatusMeta } from "../lib/presentation"
+import { docRequestStatusMeta, eudrError } from "../lib/presentation"
 
 export function PackageDocumentRequestsSection({
   contractId,
@@ -63,7 +62,7 @@ export function PackageDocumentRequestsSection({
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: eudrError(err), type: "error" })
     }
   }
 
@@ -77,7 +76,7 @@ export function PackageDocumentRequestsSection({
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: eudrError(err), type: "error" })
     }
   }
 

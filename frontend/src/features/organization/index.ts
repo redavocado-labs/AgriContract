@@ -26,6 +26,7 @@ export {
   removeOrganizationMember,
   revokeMemberAuthorization,
   setMemberTradePermission,
+  type ApproveOrganizationReviewInput,
   type ManualTaxLookupInput,
   type MyOrganization,
   type OrgAuthorization,
@@ -37,6 +38,8 @@ export {
   type OrgReviewProposal,
   type OrgStatus,
   type OrgType,
+  type RevocableOrgPermission,
+  type RevokeMemberAuthorizationInput,
   type TaxLookupResult,
 } from "./api/organizations"
 export {
@@ -65,11 +68,13 @@ export {
   getMemberRowActions,
   getOrgAvailableActions,
   getOrgReviewActions,
+  hasOrganizationReviewSourceMismatch,
 } from "./lib/org-available-actions"
 export {
   ANOMALY_SIGNAL_LABEL,
   ORG_PERMISSION_LABEL,
   ORG_TYPE_LABEL,
+  organizationError,
   orgStatusMeta,
   reviewKindLabel,
   reviewStageMeta,

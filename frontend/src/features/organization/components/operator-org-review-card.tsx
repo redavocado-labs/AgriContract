@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -15,12 +14,17 @@ import {
   useApproveOrgReview,
   useProposeOrgReview,
 } from "../hooks/use-organizations"
-import { getOrgReviewActions } from "../lib/org-available-actions"
+import {
+  getOrgReviewActions,
+  hasOrganizationReviewSourceMismatch,
+} from "../lib/org-available-actions"
 import {
   ANOMALY_SIGNAL_LABEL,
+  organizationError,
   reviewKindLabel,
   reviewStageMeta,
 } from "../lib/org-presentation"
+import { OperatorOrgReviewFooter } from "./operator-org-review-footer"
 import { OperatorOrgTaxRow } from "./operator-org-tax-row"
 
 interface OperatorOrgReviewCardProps {
@@ -35,12 +39,14 @@ export function OperatorOrgReviewCard({
   const toast = useToast()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [note, setNote] = useState("")
+  const [overrideReason, setOverrideReason] = useState("")
 
   const proposeMutation = useProposeOrgReview()
   const approveMutation = useApproveOrgReview()
 
   const stage = reviewStageMeta(review.stage)
   const actions = getOrgReviewActions(review, currentUserId)
+  const hasSourceMismatch = hasOrganizationReviewSourceMismatch(review)
   const hasTitle = Boolean(review.taxVerification?.legalName)
   const showFooter =
     actions.canPropose || actions.canApprove || actions.blockedSameOperator
@@ -55,7 +61,7 @@ export function OperatorOrgReviewCard({
       const url = URL.createObjectURL(blob)
       window.open(url, "_blank", "noopener,noreferrer")
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: organizationError(err), type: "error" })
     } finally {
       setDownloadingId(null)
     }
@@ -90,22 +96,30 @@ export function OperatorOrgReviewCard({
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: organizationError(err), type: "error" })
     }
   }
 
-  async function handleApprove(decision: "APPROVE" | "REJECT_PROPOSAL") {
+  async function handleApprove(approve: boolean) {
+    if (approve && hasSourceMismatch && !overrideReason.trim()) return
     try {
-      await approveMutation.mutateAsync({ reviewId: review.reviewId, decision })
+      await approveMutation.mutateAsync({
+        reviewId: review.reviewId,
+        approve,
+        note: note.trim() || null,
+        overrideReason:
+          approve && hasSourceMismatch ? overrideReason.trim() : null,
+      })
+      setNote("")
+      setOverrideReason("")
       toast.add({
-        title:
-          decision === "APPROVE"
-            ? "Đã phê duyệt bước 2 hoàn tất hồ sơ"
-            : "Đã trả hồ sơ về bước 1",
+        title: approve
+          ? "Đã phê duyệt bước 2 hoàn tất hồ sơ"
+          : "Đã trả hồ sơ về bước 1",
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: organizationError(err), type: "error" })
     }
   }
 
@@ -187,16 +201,43 @@ export function OperatorOrgReviewCard({
                 onChange={(event) => setNote(event.target.value)}
               />
             ) : review.proposal ? (
-              <div className="space-y-1">
-                <div className="text-caption font-semibold text-text-primary">
-                  {review.proposal.outcome === "APPROVE"
-                    ? "Đề xuất bước 1: Chấp thuận"
-                    : "Đề xuất bước 1: Từ chối"}
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <div className="text-caption font-semibold text-text-primary">
+                    {review.proposal.outcome === "APPROVE"
+                      ? "Đề xuất bước 1: Chấp thuận"
+                      : "Đề xuất bước 1: Từ chối"}
+                  </div>
+                  {review.proposal.reason ? (
+                    <p className="text-caption text-text-secondary">
+                      {review.proposal.reason}
+                    </p>
+                  ) : null}
                 </div>
-                {review.proposal.reason ? (
-                  <p className="text-caption text-text-secondary">
-                    {review.proposal.reason}
-                  </p>
+                {actions.canApprove ? (
+                  <div className="space-y-3">
+                    <TextInput
+                      id={`review-approval-note-${review.reviewId}`}
+                      label="Ghi chú bước 2 (tuỳ chọn)"
+                      maxLength={1000}
+                      placeholder="Ghi chú kiểm tra độc lập bước 2"
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                    />
+                    {hasSourceMismatch ? (
+                      <TextInput
+                        id={`review-override-reason-${review.reviewId}`}
+                        label="Lý do duyệt dù dữ liệu nguồn không khớp"
+                        required
+                        maxLength={1000}
+                        placeholder="Ghi rõ căn cứ đối chiếu hồ sơ gốc khi chấp thuận dù dữ liệu nguồn lệch"
+                        value={overrideReason}
+                        onChange={(event) =>
+                          setOverrideReason(event.target.value)
+                        }
+                      />
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
             ) : (
@@ -214,55 +255,14 @@ export function OperatorOrgReviewCard({
       </div>
 
       {showFooter ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft bg-surface-subtle px-5 py-3.5">
-          <p className="text-caption text-text-secondary">
-            {actions.blockedSameOperator
-              ? "Bạn là người đề xuất bước 1 — cần vận hành viên khác phê duyệt bước 2."
-              : actions.canPropose
-                ? "Đề xuất sẽ chuyển sang vận hành viên thứ 2 kiểm tra độc lập."
-                : "Kiểm tra tài liệu và đề xuất bước 1 trước khi phê duyệt."}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {actions.canPropose ? (
-              <>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={proposeMutation.isPending}
-                  onClick={() => void handlePropose("REJECT")}
-                >
-                  <span>Đề xuất từ chối</span>
-                </Button>
-                <Button
-                  type="button"
-                  disabled={proposeMutation.isPending}
-                  onClick={() => void handlePropose("APPROVE")}
-                >
-                  <span>Đề xuất duyệt (Bước 1)</span>
-                </Button>
-              </>
-            ) : null}
-            {actions.canApprove ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={approveMutation.isPending}
-                  onClick={() => void handleApprove("REJECT_PROPOSAL")}
-                >
-                  <span>Trả về bước 1</span>
-                </Button>
-                <Button
-                  type="button"
-                  disabled={approveMutation.isPending}
-                  onClick={() => void handleApprove("APPROVE")}
-                >
-                  <span>Phê duyệt đề xuất (Bước 2)</span>
-                </Button>
-              </>
-            ) : null}
-          </div>
-        </div>
+        <OperatorOrgReviewFooter
+          actions={actions}
+          proposePending={proposeMutation.isPending}
+          approvePending={approveMutation.isPending}
+          approveDisabled={hasSourceMismatch && !overrideReason.trim()}
+          onPropose={(outcome) => void handlePropose(outcome)}
+          onApprove={(approve) => void handleApprove(approve)}
+        />
       ) : null}
     </article>
   )
