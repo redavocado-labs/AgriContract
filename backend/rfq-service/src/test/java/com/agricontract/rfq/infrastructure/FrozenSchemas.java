@@ -34,19 +34,6 @@ public final class FrozenSchemas {
         schema.put("$ref", "#/components/schemas/" + definition);
         assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).isEmpty();
     }
-    /**
-     * RfqResponse is allOf [RfqInput, {...}] while RfqInput says additionalProperties: false, so as frozen no response
-     * can validate (rfqId is "not allowed" by the RfqInput branch). Raised on #834; until the contract is fixed, the
-     * RfqInput branch is checked without that one keyword and unevaluatedProperties: false still applies.
-     */
-    public static void assertRfqResponse(JsonNode instance) throws IOException {
-        ObjectNode api = read("events/supplementary-services-api.yaml");
-        ((ObjectNode) api.path("components").path("schemas").path("RfqInput")).remove("additionalProperties");
-        ObjectNode schema = YAML.createObjectNode();
-        schema.set("components", api.get("components"));
-        schema.put("$ref", "#/components/schemas/RfqResponse");
-        assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).isEmpty();
-    }
     public static void assertEvent(String definition, JsonNode instance) throws IOException {
         ObjectNode schema = read("events/golden-flow-events.yaml");
         // Resolve the one external envelope locally without network access or a copied contract.

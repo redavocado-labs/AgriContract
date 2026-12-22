@@ -73,9 +73,9 @@ class ContractShapesTest {
     void rfqResponseAndSummaryMatchTheFrozenSchemas() throws Exception {
         Rfq draft = Rfq.draft(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Fixtures.terms(), null, null,
                 NOW);
-        FrozenSchemas.assertRfqResponse(JSON.valueToTree(view(draft, null)));
+        FrozenSchemas.assertSupplementary("RfqResponse", JSON.valueToTree(view(draft, null)));
         Rfq open = openRfq();
-        FrozenSchemas.assertRfqResponse(JSON.valueToTree(view(open, 3)));
+        FrozenSchemas.assertSupplementary("RfqResponse", JSON.valueToTree(view(open, 3)));
         FrozenSchemas.assertSupplementary("RfqSummary", JSON.valueToTree(RfqMapping.summary(open)));
     }
 
