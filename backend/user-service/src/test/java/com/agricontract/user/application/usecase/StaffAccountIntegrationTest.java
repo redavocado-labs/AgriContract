@@ -6,6 +6,7 @@ import com.agricontract.user.application.dto.SearchAccountsQuery;
 import com.agricontract.user.application.dto.StaffLockCommand;
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.port.IdentityAccounts;
+import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
@@ -32,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -57,6 +59,7 @@ class StaffAccountIntegrationTest {
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
 
     @MockBean private IdentityAccounts identityAccounts;
+    @MockBean private LockedStaffDenylist denylist;
 
     @Autowired private CreateStaffAccountUseCase createUseCase;
     @Autowired private LockStaffAccountUseCase lockUseCase;
@@ -68,7 +71,7 @@ class StaffAccountIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        reset(identityAccounts);
+        reset(identityAccounts, denylist);
         jdbc.update("DELETE FROM idempotency_record");
         jdbc.update("DELETE FROM event_outbox");
         jdbc.update("DELETE FROM user_profiles");
@@ -111,9 +114,11 @@ class StaffAccountIntegrationTest {
         assertThat(lockedAt(inspector)).isNull();
         assertThat(outboxTypes(inspector)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM idempotency_record", Integer.class)).isZero();
+        verify(denylist, never()).add(anyString());
 
         doNothing().when(identityAccounts).disableAndLogout(inspector);
         assertThat(lockUseCase.lock(lock).enabled()).isFalse();
+        verify(denylist).add(inspector);
         assertThat(lockedAt(inspector)).isNotNull();
         assertThat(outboxTypes(inspector))
                 .containsExactly("user.staff_account_changed", "notification.staff_account_changed_requested");

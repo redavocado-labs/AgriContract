@@ -6,6 +6,7 @@ import com.agricontract.user.application.exception.IdempotencyKeyReusedException
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.port.IdempotencyStore;
 import com.agricontract.user.application.port.IdentityAccounts;
+import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
@@ -56,12 +57,13 @@ class LockStaffAccountUseCaseImplTest {
     private final IdentityAccounts identity = mock(IdentityAccounts.class);
     private final IdempotencyStore idempotency = mock(IdempotencyStore.class);
     private final StaffAccountPublisher publisher = mock(StaffAccountPublisher.class);
+    private final LockedStaffDenylist denylist = mock(LockedStaffDenylist.class);
     private LockStaffAccountUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new LockStaffAccountUseCaseImpl(users, identity, idempotency, publisher,
-                new DirectTransactionRunner(), Clock.fixed(NOW, ZoneOffset.UTC));
+                new DirectTransactionRunner(), Clock.fixed(NOW, ZoneOffset.UTC), denylist);
         when(idempotency.claim(eq(ACTOR), anyString(), eq(KEY), anyString()))
                 .thenReturn(IdempotencyStore.Outcome.FIRST);
         when(users.update(any())).thenAnswer(call -> call.getArgument(0));
@@ -77,13 +79,15 @@ class LockStaffAccountUseCaseImplTest {
 
         assertThat(response.enabled()).isFalse();
         assertThat(response.lockedAt()).isEqualTo(NOW);
-        InOrder order = inOrder(users, publisher, identity);
+        InOrder order = inOrder(users, publisher, identity, denylist);
         order.verify(users).update(any());
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<UserProfile>> recipients = ArgumentCaptor.forClass(List.class);
         order.verify(publisher).staffAccountChanged(any(), eq(StaffAccountAction.LOCKED), eq(ACTOR), eq(REASON),
                 eq(NOW), recipients.capture());
         order.verify(identity).disableAndLogout(TARGET);
+        // D162: only after Keycloak, so a Keycloak failure leaves no denylist entry
+        order.verify(denylist).add(TARGET);
         assertThat(recipients.getValue()).extracting(p -> p.getUserId().value()).containsExactly(OTHER_ADMIN);
         // Only an ADMIN target needs the ADMIN rows locked.
         verify(users, never()).findAdminsForUpdate();
@@ -98,7 +102,7 @@ class LockStaffAccountUseCaseImplTest {
         assertThatThrownBy(() -> useCase.lock(command(ACTOR))).isInstanceOf(SelfStaffLockException.class);
 
         verify(users, never()).update(any());
-        verifyNoInteractions(publisher, identity);
+        verifyNoInteractions(publisher, identity, denylist);
     }
 
     @Test
@@ -113,7 +117,7 @@ class LockStaffAccountUseCaseImplTest {
                 .isInstanceOf(LastAdminProtectedException.class);
 
         verify(users, never()).update(any());
-        verifyNoInteractions(publisher, identity);
+        verifyNoInteractions(publisher, identity, denylist);
     }
 
     @Test
@@ -136,7 +140,7 @@ class LockStaffAccountUseCaseImplTest {
 
         assertThat(response.lockedAt()).isEqualTo(earlier);
         verify(users, never()).update(any());
-        verifyNoInteractions(publisher, identity);
+        verifyNoInteractions(publisher, identity, denylist);
     }
 
     @Test
@@ -145,7 +149,7 @@ class LockStaffAccountUseCaseImplTest {
 
         assertThatThrownBy(() -> useCase.lock(command(TARGET))).isInstanceOf(NoSuchElementException.class);
 
-        verifyNoInteractions(publisher, identity);
+        verifyNoInteractions(publisher, identity, denylist);
     }
 
     @Test
@@ -165,7 +169,7 @@ class LockStaffAccountUseCaseImplTest {
         assertThat(useCase.lock(command(TARGET)).enabled()).isFalse();
 
         verify(users, never()).update(any());
-        verifyNoInteractions(publisher, identity);
+        verifyNoInteractions(publisher, identity, denylist);
     }
 
     @Test
@@ -175,7 +179,7 @@ class LockStaffAccountUseCaseImplTest {
 
         assertThatThrownBy(() -> useCase.lock(command(TARGET))).isInstanceOf(IdempotencyKeyReusedException.class);
 
-        verifyNoInteractions(publisher, identity);
+        verifyNoInteractions(publisher, identity, denylist);
     }
 
     @Test
@@ -186,6 +190,7 @@ class LockStaffAccountUseCaseImplTest {
         // In the real transaction this rolls back the profile, the key and the outbox rows (integration test).
         assertThatThrownBy(() -> useCase.lock(command(TARGET)))
                 .isInstanceOf(IdentityProviderUnavailableException.class);
+        verifyNoInteractions(denylist);
     }
 
     @Test
@@ -196,11 +201,12 @@ class LockStaffAccountUseCaseImplTest {
 
         assertThat(response.enabled()).isTrue();
         assertThat(response.lockedAt()).isNull();
-        InOrder order = inOrder(users, publisher, identity);
+        InOrder order = inOrder(users, publisher, identity, denylist);
         order.verify(users).update(any());
         order.verify(publisher).staffAccountChanged(any(), eq(StaffAccountAction.UNLOCKED), eq(ACTOR), eq(REASON),
                 eq(NOW), any());
         order.verify(identity).enable(TARGET);
+        order.verify(denylist).remove(TARGET);
     }
 
     @Test
@@ -210,7 +216,7 @@ class LockStaffAccountUseCaseImplTest {
         assertThat(useCase.unlock(command(TARGET)).enabled()).isTrue();
 
         verify(users, never()).update(any());
-        verifyNoInteractions(publisher, identity);
+        verifyNoInteractions(publisher, identity, denylist);
     }
 
     private void stubTarget(UserProfile profile) {
