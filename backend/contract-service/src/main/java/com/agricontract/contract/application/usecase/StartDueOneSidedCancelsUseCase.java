@@ -40,20 +40,26 @@ public class StartDueOneSidedCancelsUseCase {
         List<String> due = requests.findContractsWithOneSidedCancelDue(now, BATCH);
         int started = 0;
         for (String contractId : due) {
-            Boolean result = transactions.inTransaction(() -> {
-                Contract contract = contracts.findByIdForUpdate(new ContractId(contractId)).orElse(null);
-                if (contract == null) {
-                    return false;
+            // One transaction per contract, and a failure stays with its contract: the query orders by contract id,
+            // so a contract that fails on every run must not hold back the ones after it (#983).
+            try {
+                if (Boolean.TRUE.equals(transactions.inTransaction(() -> startOne(contractId, now)))) {
+                    started++;
                 }
-                return recoveries.findByContractId(contractId)
-                        .map(recovery -> refundStarter.startIfDue(contract, recovery,
-                                requests.findStanding(contractId), now))
-                        .orElse(false);
-            });
-            if (Boolean.TRUE.equals(result)) {
-                started++;
+            } catch (RuntimeException e) {
+                log.error("event=one_sided_cancel_start_failed contractId={} reason={}", contractId, e.getMessage(), e);
             }
         }
         return started;
+    }
+
+    private boolean startOne(String contractId, Instant now) {
+        Contract contract = contracts.findByIdForUpdate(new ContractId(contractId)).orElse(null);
+        if (contract == null) {
+            return false;
+        }
+        return recoveries.findByContractId(contractId)
+                .map(recovery -> refundStarter.startIfDue(contract, recovery, requests.findStanding(contractId), now))
+                .orElse(false);
     }
 }
