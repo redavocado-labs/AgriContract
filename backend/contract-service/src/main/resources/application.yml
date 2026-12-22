@@ -28,8 +28,8 @@ spring:
     publisher-confirm-type: correlated
     publisher-returns: true
 
-# java-eventing outbox (D38): canonical events such as contract.signed. The Phase 1 contract_domain_events
-# poller keeps publishing the older events to the same exchange.
+# java-eventing outbox (D38): every event contract-service publishes. The Phase 1 contract_domain_events poller is
+# gone (#992); the table stays, unused, until a cleanup migration.
 agricontract:
   eventing:
     outbox:
@@ -126,10 +126,6 @@ contract:
     resend-cooldown-seconds: 60
     max-sends-per-hour: 5
     pepper: ${OTP_PEPPER:dev-only-otp-pepper-change-me}
-
-outbox:
-  poller:
-    fixed-delay-ms: 1000
 
 springdoc:
   api-docs:

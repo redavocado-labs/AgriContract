@@ -1,16 +1,12 @@
 package com.agricontract.contract.infrastructure.persistence.repository;
 
-import com.agricontract.contract.domain.event.DomainEvent;
 import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.contract.domain.repository.ContractRepository;
 import com.agricontract.contract.domain.repository.SignatureRepository;
-import com.agricontract.contract.infrastructure.persistence.entity.ContractDomainEventJpaEntity;
 import com.agricontract.contract.infrastructure.persistence.entity.ContractJpaEntity;
 import com.agricontract.contract.infrastructure.persistence.mapper.ContractMapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -29,10 +25,8 @@ import java.util.Optional;
 public class ContractRepositoryImpl implements ContractRepository {
 
     private final ContractJpaRepository jpaRepo;
-    private final ContractDomainEventJpaRepository eventRepo;
     private final ContractMapper mapper;
     private final SignatureRepository signatures;
-    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional
@@ -46,12 +40,6 @@ public class ContractRepositoryImpl implements ContractRepository {
                    entity.setVersion(contract.getVersion() != null ? contract.getVersion() : existing.getVersion());
                });
         jpaRepo.save(entity);
-
-        List<DomainEvent> events = contract.pullDomainEvents();
-        events.stream()
-              .map(this::toOutboxEntity)
-              .forEach(eventRepo::save);
-
         return contract;
     }
 
@@ -136,25 +124,20 @@ public class ContractRepositoryImpl implements ContractRepository {
         return mapper.toDomain(entity, signatures.signedHashes(entity.getContractId()));
     }
 
-    private ContractDomainEventJpaEntity toOutboxEntity(DomainEvent event) {
-        try {
-            String payload = objectMapper.writeValueAsString(event);
-            return ContractDomainEventJpaEntity.builder()
-                    .eventId(event.getEventId().toString())
-                    .eventType(event.getEventType())
-                    .aggregateId(event.getContractId())
-                    .payload(payload)
-                    .status(ContractDomainEventJpaEntity.Status.PENDING)
-                    .build();
-        } catch (JsonProcessingException ex) {
-            throw new RuntimeException("Failed to serialize domain event: " + event.getEventType(), ex);
-        }
-    }
+    /** Fields a caller may sort by; anything else is a 400, never a 500 from Spring Data (#992). */
+    static final java.util.Set<String> SORTABLE = java.util.Set.of("createdAt", "updatedAt");
 
+    /** Always a total order (contractId last), so pages neither repeat nor skip rows; newest first by default. */
     private static Pageable pageable(PageQuery query) {
-        return query.sortBy() == null
-                ? PageRequest.of(query.page(), query.size())
-                : PageRequest.of(query.page(), query.size(),
-                        Sort.by(query.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, query.sortBy()));
+        if (query.sortBy() == null) {
+            return PageRequest.of(query.page(), query.size(),
+                    Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("contractId")));
+        }
+        if (!SORTABLE.contains(query.sortBy())) {
+            throw new IllegalArgumentException("sortBy must be one of " + new java.util.TreeSet<>(SORTABLE));
+        }
+        return PageRequest.of(query.page(), query.size(),
+                Sort.by(query.descending() ? Sort.Direction.DESC : Sort.Direction.ASC, query.sortBy())
+                        .and(Sort.by(Sort.Order.asc("contractId"))));
     }
 }
