@@ -5,14 +5,17 @@ import com.agricontract.user.application.dto.MyOrganizationResponse;
 import com.agricontract.user.application.dto.OrganizationApplicationReceipt;
 import com.agricontract.user.application.dto.OrganizationApplicationStatusResponse;
 import com.agricontract.user.application.dto.PublicOrganizationResponse;
+import com.agricontract.user.application.dto.RepresentativeChangeCommand;
 import com.agricontract.user.application.dto.SubmitOrganizationApplicationCommand;
 import com.agricontract.user.application.usecase.AddOrganizationApplicationDocumentsUseCase;
 import com.agricontract.user.application.usecase.GetMyOrganizationUseCase;
 import com.agricontract.user.application.usecase.GetPublicOrganizationUseCase;
 import com.agricontract.user.application.usecase.ListMyOrganizationApplicationsUseCase;
 import com.agricontract.user.application.usecase.SubmitOrganizationApplicationUseCase;
+import com.agricontract.user.application.usecase.SubmitRepresentativeChangeUseCase;
 import com.agricontract.user.infrastructure.web.dto.AddApplicationDocumentsRequest;
 import com.agricontract.user.infrastructure.web.dto.OrganizationApplicationRequest;
+import com.agricontract.user.infrastructure.web.dto.RepresentativeChangeRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -41,6 +44,7 @@ public class OrganizationController {
     private final AddOrganizationApplicationDocumentsUseCase addDocumentsUseCase;
     private final GetMyOrganizationUseCase getMyOrganizationUseCase;
     private final GetPublicOrganizationUseCase getPublicOrganizationUseCase;
+    private final SubmitRepresentativeChangeUseCase representativeChangeUseCase;
 
     @PostMapping("/applications")
     public ResponseEntity<OrganizationApplicationReceipt> submitOrganizationApplication(
@@ -80,6 +84,18 @@ public class OrganizationController {
     @GetMapping("/me")
     public MyOrganizationResponse getMyOrganization(@AuthenticationPrincipal String userId) {
         return getMyOrganizationUseCase.execute(userId);
+    }
+
+    @PostMapping("/me/representative-changes")
+    public ResponseEntity<OrganizationApplicationReceipt> submitRepresentativeChange(
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey,
+            @RequestBody @Valid RepresentativeChangeRequest request,
+            @AuthenticationPrincipal String userId) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(representativeChangeUseCase.execute(
+                new RepresentativeChangeCommand(userId, idempotencyKey, request.newRepresentativeName(),
+                        request.newRepresentativeUserId() == null ? null : request.newRepresentativeUserId().toLowerCase(),
+                        request.newRepresentativeContact(),
+                        request.documentIds().stream().map(id -> id.toLowerCase()).toList())));
     }
 
     @GetMapping("/{organizationId}")

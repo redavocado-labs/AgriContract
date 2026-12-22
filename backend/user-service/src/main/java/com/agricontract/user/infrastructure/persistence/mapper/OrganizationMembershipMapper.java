@@ -15,18 +15,19 @@ public interface OrganizationMembershipMapper {
         OrganizationMembershipJpaEntity e = new OrganizationMembershipJpaEntity();
         e.setUserId(d.getUserId());
         e.setOrganizationId(d.getOrganizationId());
+        e.setJoinedAt(d.getJoinedAt());
+        copyState(d, e);
+        return e;
+    }
+
+    /** Every field an update may change: a change of representative moves the root position and its permissions. */
+    default void copyState(OrganizationMembership d, OrganizationMembershipJpaEntity e) {
         e.setLegalRepresentative(d.isLegalRepresentative());
         Set<OrganizationPermission> permissions = d.getPermissions();
         e.setCanTrade(permissions.contains(OrganizationPermission.TRADE));
         e.setCanSign(permissions.contains(OrganizationPermission.SIGN));
         e.setCanAdminister(permissions.contains(OrganizationPermission.ADMINISTER));
         e.setAuthorizationExpiresAt(d.getAuthorizationExpiresAt());
-        e.setJoinedAt(d.getJoinedAt());
-        copyState(d, e);
-        return e;
-    }
-
-    default void copyState(OrganizationMembership d, OrganizationMembershipJpaEntity e) {
         e.setStatus(d.getStatus());
         e.setSuspendedAt(d.getSuspendedAt());
         e.setSuspensionReason(d.getSuspensionReason());

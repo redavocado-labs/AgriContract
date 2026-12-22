@@ -62,6 +62,12 @@ public class OrganizationReviewRepositoryImpl implements OrganizationReviewRepos
     }
 
     @Override
+    public boolean existsOpen(OrganizationReviewKind kind, String organizationId) {
+        return jpaRepository.existsByKindAndExistingOrganizationIdAndStageNotIn(kind, organizationId,
+                java.util.EnumSet.of(OrganizationReviewStage.APPROVED, OrganizationReviewStage.REJECTED));
+    }
+
+    @Override
     public UserProfileRepository.PageSlice<OrganizationReview> page(OrganizationReviewKind kind,
                                                                     OrganizationReviewStage stage, int page,
                                                                     int size) {

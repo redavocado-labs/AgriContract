@@ -68,7 +68,11 @@ public class ApproveOrganizationReviewUseCaseImpl implements ApproveOrganization
             Instant now = OrganizationClock.now(clock);
             review.decide(c.actorId(), c.approve(), c.note(), c.overrideReason(), now);
             if (review.getStage() == OrganizationReviewStage.APPROVED) {
-                decisions.applicationApproved(review, c.actorId(), now);
+                switch (review.getKind()) {
+                    case APPLICATION -> decisions.applicationApproved(review, c.actorId(), now);
+                    case REPRESENTATIVE_CHANGE -> decisions.representativeChanged(review, c.actorId(), now);
+                    default -> throw new IllegalStateException("No checker step for " + review.getKind());
+                }
             }
             reviews.update(review);
             Map<String, Object> details = new HashMap<>();

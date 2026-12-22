@@ -18,6 +18,8 @@ import java.util.List;
 public record ListingResponse(
         String listingId,
         String sellerId,
+        String sellerOrganizationId,   // D132, copied at create; null on a legacy row
+        String sellerOrgName,          // copied at create; null on a legacy row
         String productId,
         String productName,    // snapshot field
         String unitOfMeasure,  // always KG
@@ -70,6 +72,9 @@ public record ListingResponse(
         return ListingResponse.builder()
                 .listingId(listing.getListingId().value())
                 .sellerId(listing.getSellerId())
+                .sellerOrganizationId(listing.getSellerOrganization() == null ? null
+                        : listing.getSellerOrganization().organizationId())
+                .sellerOrgName(listing.getSellerOrganization() == null ? null : listing.getSellerOrganization().name())
                 .productId(listing.getProductId().value())
                 .productName(listing.getProductName())
                 .unitOfMeasure(Listing.UNIT_OF_MEASURE)

@@ -12,6 +12,9 @@ import com.agricontract.user.application.usecase.ListMyOrganizationApplicationsU
 import com.agricontract.user.application.usecase.ListOrganizationReviewsUseCase;
 import com.agricontract.user.application.usecase.ProposeOrganizationReviewDecisionUseCase;
 import com.agricontract.user.application.usecase.SubmitOrganizationApplicationUseCase;
+import com.agricontract.user.application.usecase.SubmitRepresentativeChangeUseCase;
+import com.agricontract.user.application.usecase.DownloadOrganizationReviewDocumentUseCase;
+import com.agricontract.user.application.usecase.SuspendOrganizationMemberEmergencyUseCase;
 import com.agricontract.user.domain.exception.OrganizationNotFoundException;
 import com.agricontract.user.domain.exception.OrganizationReviewConflictException;
 import com.agricontract.user.domain.exception.TradingRoleMismatchException;
@@ -67,6 +70,9 @@ class OrganizationControllerTest {
     @MockBean private GetOrganizationReviewUseCase getReview;
     @MockBean private ProposeOrganizationReviewDecisionUseCase propose;
     @MockBean private ApproveOrganizationReviewUseCase approve;
+    @MockBean private SubmitRepresentativeChangeUseCase representativeChange;
+    @MockBean private DownloadOrganizationReviewDocumentUseCase download;
+    @MockBean private SuspendOrganizationMemberEmergencyUseCase suspend;
 
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, String userId, String roles) {
         return request.header("X-Gateway-Secret", "test-gateway-secret").header("X-User-Id", userId)
@@ -176,5 +182,29 @@ class OrganizationControllerTest {
         mockMvc.perform(as(get("/api/v1/organizations/" + REVIEW_ID), "insp-1", "INSPECTOR"))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(publicOrganization);
+    }
+
+    @Test
+    void emergencySuspension_isOperatorOnly_andAnswers204() throws Exception {
+        String path = "/api/v1/admin/organizations/" + REVIEW_ID + "/members/member-1/emergency-suspension";
+        String body = "{\"reviewId\":\"" + REVIEW_ID + "\",\"reason\":\"Công văn thu hồi ngày 22/12\"}";
+
+        mockMvc.perform(as(post(path), "op-1", "OPERATOR").header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(as(post(path), "seller-1", "SELLER").header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        verify(suspend).execute(any());
+    }
+
+    @Test
+    void representativeChange_isForTraders_andTheContactMustBeAnEmail() throws Exception {
+        mockMvc.perform(as(post("/api/v1/organizations/me/representative-changes"), "buyer-1", "BUYER")
+                        .header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newRepresentativeName\":\"Lan\",\"newRepresentativeContact\":\"0901234567\","
+                                + "\"documentIds\":[\"" + DOC + "\"]}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(representativeChange);
     }
 }

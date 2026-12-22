@@ -170,7 +170,7 @@ class ListingSearchIntegrationTest {
                                               boolean verifiedOnly, String sellerId, Sort sort) {
         return new ListingSearchFilter(q, province, type, minPrice == null ? null : new BigDecimal(minPrice),
                 maxPrice == null ? null : new BigDecimal(maxPrice),
-                minQuantity == null ? null : new BigDecimal(minQuantity), availableBy, verifiedOnly, sellerId, sort);
+                minQuantity == null ? null : new BigDecimal(minQuantity), availableBy, verifiedOnly, sellerId, null, sort);
     }
 
     private List<String> ids(ListingSearchFilter filter) {
@@ -226,6 +226,28 @@ class ListingSearchIntegrationTest {
         assertThat(ids(ListingSearchFilter.NONE)).containsExactly("r-3");
         ListingFacets facets = search.execute(new ListingSearchQuery(PAGE, null, null)).facets();
         assertThat(facets.provinces()).containsExactly(new ListingFacets.Count<>(Province.GIA_LAI, 1));
+    }
+
+    // D132 (#836): one more filter of the same search, so the other filters, the facets and D158 still apply
+    @Test
+    void sellerOrganization_combinesWithOtherFilters_andNeverShowsASuspendedListing() {
+        String organizationId = "6f1c2a5e-0000-4000-8000-000000000001";
+        jdbcTemplate.update("UPDATE listings SET seller_organization_id = ? WHERE listing_id IN ('r-1', 'a-2')",
+                organizationId);
+        ListingSearchFilter all = new ListingSearchFilter(null, null, null, null, null, null, null, false, null,
+                organizationId, null);
+        ListingSearchFilter arabica = new ListingSearchFilter(null, null, CoffeeType.ARABICA, null, null, null, null,
+                false, null, organizationId, null);
+
+        assertThat(ids(all)).containsExactly("a-2", "r-1");
+        assertThat(ids(arabica)).containsExactly("a-2");
+        assertThat(search.execute(new ListingSearchQuery(PAGE, null, null, arabica)).facets().coffeeTypes())
+                .containsExactly(new ListingFacets.Count<>(CoffeeType.ARABICA, 1));
+
+        moderate.execute("operator-1", "a-2", "k-1", ListingModerationAction.SUSPEND, "Sai anh");
+
+        assertThat(ids(all)).containsExactly("r-1");
+        assertThat(ids(arabica)).isEmpty();
     }
 
     @Test

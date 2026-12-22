@@ -142,6 +142,9 @@ class ListingSearchQueries {
         if (filter.sellerId() != null) {
             where.add(cb.equal(l.get("sellerId"), filter.sellerId()));
         }
+        if (filter.sellerOrganizationId() != null) {
+            where.add(cb.equal(l.get("sellerOrganizationId"), filter.sellerOrganizationId()));
+        }
         return where.toArray(Predicate[]::new);
     }
 

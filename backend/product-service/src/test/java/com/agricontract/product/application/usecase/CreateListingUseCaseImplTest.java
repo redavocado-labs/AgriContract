@@ -42,6 +42,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.agricontract.product.application.port.SellerOrganizationPort;
+import com.agricontract.product.common.exception.UserServiceUnavailableException;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
+
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -67,6 +71,7 @@ class CreateListingUseCaseImplTest {
     @Mock private PlotReviewRepository plotReviewRepository;
     @Mock private CategoryRepository categoryRepository;
     @Mock private UserEligibilityPort userEligibilityPort;
+    @Mock private SellerOrganizationPort organizationPort;
 
     private static final Instant NOW = Instant.parse("2026-11-02T03:00:00Z");
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
@@ -80,7 +85,7 @@ class CreateListingUseCaseImplTest {
     void setUp() {
         useCase = new CreateListingUseCaseImpl(listingRepository, productRepository, categoryRepository,
                 new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, clock),
-                new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)));
+                new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)), organizationPort);
         lenient().when(userEligibilityPort.load(SELLER)).thenReturn(Optional.of(
                 new UserEligibility(SELLER, "VERIFIED", null, null)));
     }
@@ -148,6 +153,33 @@ class CreateListingUseCaseImplTest {
         assertThat(saved.getValue().getPlots()).extracting(p -> p.householdLabel())
                 .containsExactly("Ho plot-1", "Ho plot-2");
         assertThat(saved.getValue().getPlots().get(0).geometry()).isEqualTo(PlotFixtures.point());
+    }
+
+    @Test
+    void execute_sellerInAnOrganization_theListingBelongsToIt() {
+        productExists();
+        when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
+                plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
+        when(organizationPort.organizationOf(SELLER)).thenReturn(Optional.of(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe Tay Nguyen")));
+        when(listingRepository.save(any(), any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ListingResponse response = create(request(List.of("plot-1")));
+
+        assertThat(response.sellerOrganizationId()).isEqualTo("6f1c2a5e-0000-4000-8000-000000000001");
+        assertThat(response.sellerOrgName()).isEqualTo("Cty Ca Phe Tay Nguyen");
+    }
+
+    @Test
+    void execute_organizationUnreadable_failsClosedAndSavesNothing() {
+        productExists();
+        when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
+                plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
+        when(organizationPort.organizationOf(SELLER)).thenThrow(new UserServiceUnavailableException("down", null));
+
+        assertThatThrownBy(() -> create(request(List.of("plot-1"))))
+                .isInstanceOf(UserServiceUnavailableException.class);
+        verify(listingRepository, never()).save(any(), any());
     }
 
     @Test

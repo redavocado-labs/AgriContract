@@ -12,7 +12,8 @@ import java.util.Objects;
 /**
  * One item of the OPERATOR queue (design §10.4, §10.6; proposeOrganizationReviewDecision, approveOrganizationReview).
  * Maker-checker: one OPERATOR proposes, a different one decides. REQUEST_DOCUMENTS, REJECT and
- * SEND_TO_ENHANCED_REVIEW take effect on the proposal; APPROVE waits for the checker. A checker who sends it back,
+ * SEND_TO_ENHANCED_REVIEW take effect on the proposal; APPROVE waits for the checker, except for a
+ * REPRESENTATIVE_REQUEST, which one OPERATOR verifies because it only reduces rights. A checker who sends it back,
  * new documents from the applicant, or the maker's account being locked (PROPOSER_LOCKED, §13.1) clears the
  * proposal: the next maker starts over.
  */
@@ -70,6 +71,21 @@ public class OrganizationReview {
                 OrganizationReviewStage.WAITING_MAKER, null, null, null, null, null, null, null, at, null, 0);
     }
 
+    /** A public representative request (design §10.5); organizationId is null when the tax code has none. */
+    public static OrganizationReview ofRepresentativeRequest(String reviewId, String taxCode, String organizationId,
+                                                             Instant at) {
+        return new OrganizationReview(reviewId, OrganizationReviewKind.REPRESENTATIVE_REQUEST, taxCode, null, null,
+                organizationId, OrganizationReviewStage.WAITING_MAKER, null, null, null, null, null, null, null, at,
+                null, 0);
+    }
+
+    public static OrganizationReview ofRepresentativeChange(String reviewId, String taxCode, String organizationId,
+                                                            String submittedByUserId, Instant at) {
+        return new OrganizationReview(reviewId, OrganizationReviewKind.REPRESENTATIVE_CHANGE, taxCode, null,
+                submittedByUserId, Objects.requireNonNull(organizationId, "organizationId"),
+                OrganizationReviewStage.WAITING_MAKER, null, null, null, null, null, null, null, at, null, 0);
+    }
+
     public static OrganizationReview reconstitute(String reviewId, OrganizationReviewKind kind, String taxCode,
                                                   String applicationId, String applicantUserId,
                                                   String existingOrganizationId, OrganizationReviewStage stage,
@@ -87,6 +103,11 @@ public class OrganizationReview {
         if (stage != OrganizationReviewStage.WAITING_MAKER && stage != OrganizationReviewStage.ENHANCED_REVIEW) {
             throw conflict("The review is " + stage + "; a proposal needs WAITING_MAKER or ENHANCED_REVIEW");
         }
+        if (proposal.outcome() == ReviewOutcome.REQUEST_DOCUMENTS && kind != OrganizationReviewKind.APPLICATION) {
+            // only an application has a way to answer (addOrganizationApplicationDocuments)
+            throw new IllegalArgumentException("REQUEST_DOCUMENTS applies to an APPLICATION only; reject with the"
+                    + " reason so the sender can submit again");
+        }
         this.makerOperatorId = Objects.requireNonNull(operatorId, "operatorId");
         this.proposal = Objects.requireNonNull(proposal, "proposal");
         this.proposedAt = Objects.requireNonNull(at, "at");
@@ -97,7 +118,11 @@ public class OrganizationReview {
             case SEND_TO_ENHANCED_REVIEW -> OrganizationReviewStage.ENHANCED_REVIEW;
             case REJECT -> OrganizationReviewStage.REJECTED;
         };
-        if (stage == OrganizationReviewStage.REJECTED) {
+        if (kind == OrganizationReviewKind.REPRESENTATIVE_REQUEST && stage == OrganizationReviewStage.WAITING_CHECKER) {
+            // verifying a representative request only reduces rights: one OPERATOR is enough (design §10.5)
+            stage = OrganizationReviewStage.APPROVED;
+        }
+        if (isDecided()) {
             decidedAt = at;
         }
     }
