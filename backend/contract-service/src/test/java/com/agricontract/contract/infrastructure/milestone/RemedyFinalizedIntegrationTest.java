@@ -456,7 +456,7 @@ class RemedyFinalizedIntegrationTest {
 
         Milestone settled = reload(first);
         assertThat(settled.status()).isEqualTo(MilestoneStatus.SETTLED);
-        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.DISPUTE_RESOLVED);
+        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.INSPECTION_RESOLVED);
         assertThat(settled.settlement().sellerAmount().wire()).isEqualTo("144060000.00");
         assertThat(settled.settlement().buyerRefundAmount().wire()).isEqualTo("5940000.00");
         assertThat(contracts.findById(contract.getContractId()).orElseThrow().getStatus().name()).isEqualTo("ACTIVE");
@@ -547,7 +547,7 @@ class RemedyFinalizedIntegrationTest {
         finalizeRemedy.execute(decisionId);
 
         assertThat(reload(first).status()).isEqualTo(MilestoneStatus.SETTLED);
-        assertThat(reload(first).settlement().path()).isEqualTo(SettlementPath.DISPUTE_RESOLVED);
+        assertThat(reload(first).settlement().path()).isEqualTo(SettlementPath.INSPECTION_RESOLVED);
         assertThat(reload(first).settlement().sellerAmount().wire()).isEqualTo("0.00");
         assertThat(reload(first).settlement().buyerRefundAmount().wire()).isEqualTo("150000000.00");
         assertThat(decisionOf(caseId)).containsEntry("status", "FINALIZED");

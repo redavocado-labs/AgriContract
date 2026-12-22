@@ -9,6 +9,7 @@ import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.milestone.FundingStatus;
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.milestone.MilestoneStatus;
+import com.agricontract.contract.domain.model.milestone.SettlementPath;
 import com.agricontract.contract.domain.model.terms.VndAmount;
 import org.junit.jupiter.api.Test;
 
@@ -139,6 +140,7 @@ class ForceMajeureClaimTest {
         Milestone lost = milestone(MilestoneStatus.FORCE_MAJEURE_PENDING_REVIEW, FundingStatus.LOCKED);
         var settlement = lost.settleByForceMajeure(NOW);
         assertThat(lost.status()).isEqualTo(MilestoneStatus.SETTLED);
+        assertThat(settlement.path()).isEqualTo(SettlementPath.FORCE_MAJEURE);
         assertThat(settlement.sellerAmount().wire()).isEqualTo("0.00");
         assertThat(settlement.buyerRefundAmount().wire()).isEqualTo("95000000.00");
         assertThat(lost.isFundingDue(LocalDate.parse("2030-01-01"))).isFalse();

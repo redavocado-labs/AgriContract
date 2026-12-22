@@ -275,7 +275,7 @@ class DeliveryBreachIntegrationTest {
                 .isEqualTo(RemedyStatus.FINALIZED);
         Milestone settled = reload(first);
         assertThat(settled.status()).isEqualTo(MilestoneStatus.SETTLED);
-        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.DISPUTE_RESOLVED);
+        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.BREACH_DECISION);
         assertThat(settled.settlement().sellerAmount().wire()).isEqualTo("0.00");
         assertThat(settled.settlement().buyerRefundAmount().wire()).isEqualTo("902500000.00");
         List<JsonNode> finalized = outbox("remedy.finalized");

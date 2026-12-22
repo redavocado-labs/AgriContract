@@ -399,7 +399,7 @@ class InspectionReportIntegrationTest {
 
         Milestone settled = reload(first);
         assertThat(settled.status()).isEqualTo(MilestoneStatus.SETTLED);
-        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.INSPECTED_CONFORMING);
+        assertThat(settled.settlement().path()).isEqualTo(SettlementPath.INSPECTION_RESOLVED);
         assertThat(settled.settlement().sellerAmount().wire()).isEqualTo("150000000.00");
         assertThat(settled.settlement().buyerRefundAmount().wire()).isEqualTo("0.00");
         List<JsonNode> settledEvents = events("milestone.settled");
