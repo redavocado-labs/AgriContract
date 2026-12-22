@@ -40,6 +40,9 @@ public class SecurityConfig {
                                 "/api/v1/listings",
                                 "/api/v1/listings/{listingId}",
                                 "/api/v1/products/{productId}").permitAll()
+                        // docker compose healthcheck probes this without gateway headers; HeaderAuthenticationFilter skips the
+                        // same two paths, so without this rule the probe got a 403 and the container stayed unhealthy
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/info").permitAll()
                         // only reachable with a valid X-Internal-Secret, enforced by HeaderAuthenticationFilter
                         .requestMatchers("/internal/**").permitAll()
                         .anyRequest().authenticated()
