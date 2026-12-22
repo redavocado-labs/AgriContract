@@ -9,6 +9,7 @@ import com.agricontract.escrow.domain.model.Money;
 import com.agricontract.escrow.domain.model.SettlementLeg;
 import com.agricontract.escrow.domain.repository.DepositLegRepository;
 import com.agricontract.escrow.domain.repository.EscrowMilestoneRepository;
+import com.agricontract.escrow.domain.repository.RemedyLegRepository;
 import com.agricontract.escrow.domain.repository.SettlementLegRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +28,9 @@ import java.util.List;
  * sends nothing: the same amounts and seller are a repeat (logged, acked); different ones are a contract-service bug,
  * refused to the DLQ so OPERATOR sees it (D40/D68). A settlement that breaks the lock (unknown or unlocked milestone,
  * wrong contract, buyer or lock amount, actualAmount above the lock, no seller to pay, a seller other than the one
- * whose deposit escrow holds) is refused: DLQ, no retry, nothing sent.
+ * whose deposit escrow holds) is refused: DLQ, no retry, nothing sent. So is a settlement of a milestone whose
+ * MILESTONE_PAYMENT pool a remedy already draws on: such a remedy settles the milestone itself, so a later
+ * milestone.settled is a contract-service bug and would pay the pool twice (#992).
  */
 @Slf4j
 @Service
@@ -37,6 +40,7 @@ public class SettleMilestoneUseCase {
     private final EscrowMilestoneRepository milestones;
     private final SettlementLegRepository settlementLegs;
     private final DepositLegRepository depositLegs;
+    private final RemedyLegRepository remedyLegs;
     private final SettlementCommandPublisher bankCommands;
     private final Clock clock;
 
@@ -69,6 +73,12 @@ public class SettleMilestoneUseCase {
                     + " settlement " + milestone.getSettlementEventId() + " of milestone " + command.milestoneId());
         }
         requireDepositSeller(command);
+        if (remedyLegs.hasLegForMilestone(command.contractId(), command.milestoneId())) {
+            log.error("event=milestone_settlement_after_remedy milestoneId={} eventId={}: a remedy already draws on"
+                    + " this milestone's payment pool", command.milestoneId(), command.eventId());
+            throw new InvalidDepositLegException("milestone.settled " + command.eventId() + " for milestone "
+                    + command.milestoneId() + ", whose payment pool a remedy already draws on");
+        }
 
         List<SettlementLeg> legs = milestone.settle(command.contractId(), lockedAmount, command.actualAmount(),
                 command.sellerId(), command.eventId(), clock.instant());

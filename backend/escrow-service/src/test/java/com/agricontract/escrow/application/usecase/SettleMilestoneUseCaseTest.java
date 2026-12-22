@@ -19,6 +19,7 @@ import com.agricontract.escrow.domain.model.Money;
 import com.agricontract.escrow.domain.model.SettlementLeg;
 import com.agricontract.escrow.domain.repository.DepositLegRepository;
 import com.agricontract.escrow.domain.repository.EscrowMilestoneRepository;
+import com.agricontract.escrow.domain.repository.RemedyLegRepository;
 import com.agricontract.escrow.domain.repository.SettlementLegRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -41,9 +42,10 @@ class SettleMilestoneUseCaseTest {
     private final EscrowMilestoneRepository milestones = mock(EscrowMilestoneRepository.class);
     private final SettlementLegRepository settlementLegs = mock(SettlementLegRepository.class);
     private final DepositLegRepository depositLegs = mock(DepositLegRepository.class);
+    private final RemedyLegRepository remedyLegs = mock(RemedyLegRepository.class);
     private final SettlementCommandPublisher bankCommands = mock(SettlementCommandPublisher.class);
     private final SettleMilestoneUseCase useCase = new SettleMilestoneUseCase(milestones, settlementLegs,
-            depositLegs, bankCommands, Clock.fixed(NOW, ZoneOffset.UTC));
+            depositLegs, remedyLegs, bankCommands, Clock.fixed(NOW, ZoneOffset.UTC));
     private EscrowMilestone milestone;
 
     @BeforeEach
@@ -97,6 +99,18 @@ class SettleMilestoneUseCaseTest {
         useCase.execute(command("292500000.00", SELLER));
 
         verify(bankCommands, times(2)).settlementLegRequested(any(), anyString(), anyString());
+    }
+
+    /** #992: a remedy with a MILESTONE_PAYMENT leg settled the milestone; a later milestone.settled would pay twice. */
+    @Test
+    void milestoneWhosePoolARemedyDrawsOn_isRefused() {
+        when(remedyLegs.hasLegForMilestone(CONTRACT, milestone.getMilestoneId())).thenReturn(true);
+
+        assertThatThrownBy(() -> useCase.execute(command("292500000.00", SELLER)))
+                .isInstanceOf(InvalidDepositLegException.class);
+        verify(milestones, never()).update(any());
+        verify(settlementLegs, never()).insert(any());
+        verify(bankCommands, never()).settlementLegRequested(any(), anyString(), anyString());
     }
 
     /** Runs the first settlement through the use case, then serves its legs back like the repository would. */

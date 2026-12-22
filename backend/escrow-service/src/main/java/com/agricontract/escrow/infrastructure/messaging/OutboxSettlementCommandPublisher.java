@@ -31,6 +31,7 @@ public class OutboxSettlementCommandPublisher implements SettlementCommandPublis
     private final JdbcTemplate jdbc;
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void settlementLegRequested(SettlementLeg leg, String correlationId, String causationId) {
         // Nullable fields stay on the wire as null: the schema lists them as required.
         Map<String, Object> payload = new LinkedHashMap<>();

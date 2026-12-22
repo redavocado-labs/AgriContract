@@ -31,6 +31,7 @@ public class OutboxRemedyCommandPublisher implements RemedyCommandPublisher {
     private final JdbcTemplate jdbc;
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void requested(RemedyLeg leg, String correlationId, String causationId) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", leg.getContractId());

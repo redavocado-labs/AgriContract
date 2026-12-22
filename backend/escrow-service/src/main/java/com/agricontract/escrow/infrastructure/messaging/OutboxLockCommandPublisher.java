@@ -36,6 +36,7 @@ public class OutboxLockCommandPublisher implements LockCommandPublisher, Milesto
     private final JdbcTemplate jdbc;
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void lockRequested(DepositLeg leg, String correlationId, String causationId) {
         // Nullable fields stay on the wire as null: the schema lists them as required.
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -76,6 +77,7 @@ public class OutboxLockCommandPublisher implements LockCommandPublisher, Milesto
      * user, its deposit fundType, the locked amount, no remedy (a technical-failure return, milestone-escrow §6.7).
      */
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void returnRequested(DepositLeg leg, String correlationId, String causationId) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", leg.getContractId());
@@ -111,6 +113,7 @@ public class OutboxLockCommandPublisher implements LockCommandPublisher, Milesto
      * contract-service fixed, with its milestoneId (bank records it on the ledger entry).
      */
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void milestoneLockRequested(EscrowMilestone milestone, String correlationId, String causationId) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", milestone.getContractId());
