@@ -21,3 +21,10 @@ script:post-response {
   const token = res.getBody().access_token;
   bru.setEnvVar("token", token);
 }
+
+tests {
+  test("Keycloak issues an access token", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().access_token).to.be.a("string").and.not.be.empty;
+  });
+}

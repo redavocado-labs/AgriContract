@@ -384,7 +384,7 @@ services:
       retries: 5
       start_period: 20s
 
-  # Gateway rate-limit buckets (api-gateway-phase2-design: public pricing/reputation/audit-hash and auth routes).
+  # pricing-service cache (REDIS_URL) and the gateway's locked-staff denylist (D162).
   redis:
     image: redis:7.4-alpine
     container_name: redis

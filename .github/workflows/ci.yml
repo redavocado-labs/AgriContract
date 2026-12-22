@@ -690,6 +690,13 @@ jobs:
       - name: Check module boundaries
         run: npm run check:architecture
 
+      # frontend/docs/fe/process.md lists both as CI static checks (#992).
+      - name: Check design tokens
+        run: npm run check:tokens
+
+      - name: Check Material Symbols subset
+        run: npm run check:icons
+
       - name: Check frozen contract compatibility
         run: npm run check:contracts
 
