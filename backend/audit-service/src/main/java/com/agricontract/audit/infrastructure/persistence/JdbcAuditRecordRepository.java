@@ -5,6 +5,7 @@ import com.agricontract.audit.domain.model.ChainedAuditRecord;
 import com.agricontract.audit.domain.model.StoredAuditRecord;
 import com.agricontract.audit.domain.model.SubjectType;
 import com.agricontract.audit.domain.repository.AuditRecordRepository;
+import com.agricontract.audit.domain.repository.GlobalRecordFilter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -175,22 +176,48 @@ public class JdbcAuditRecordRepository implements AuditRecordRepository {
     }
 
     @Override
-    public List<StoredAuditRecord> findNewestFirst(SubjectType subjectType, int offset, int limit) {
-        if (subjectType == null) {
-            return jdbc.query("SELECT " + COLUMNS + " FROM audit_record ORDER BY global_seq DESC LIMIT ? OFFSET ?",
-                    ROW, limit, offset);
-        }
-        return jdbc.query("SELECT " + COLUMNS + " FROM audit_record WHERE subject_type = ?"
-                + " ORDER BY global_seq DESC LIMIT ? OFFSET ?", ROW, subjectType.name(), limit, offset);
+    public List<StoredAuditRecord> findNewestFirst(GlobalRecordFilter filter, int offset, int limit) {
+        List<Object> args = new ArrayList<>();
+        String where = where(filter, args);
+        args.add(limit);
+        args.add(offset);
+        return jdbc.query("SELECT " + COLUMNS + " FROM audit_record" + where
+                + " ORDER BY global_seq DESC LIMIT ? OFFSET ?", ROW, args.toArray());
     }
 
     @Override
-    public long count(SubjectType subjectType) {
-        Long count = subjectType == null
-                ? jdbc.queryForObject("SELECT COUNT(*) FROM audit_record", Long.class)
-                : jdbc.queryForObject("SELECT COUNT(*) FROM audit_record WHERE subject_type = ?", Long.class,
-                        subjectType.name());
+    public long count(GlobalRecordFilter filter) {
+        List<Object> args = new ArrayList<>();
+        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM audit_record" + where(filter, args), Long.class,
+                args.toArray());
         return count == null ? 0 : count;
+    }
+
+    /** Only fixed SQL fragments; every value is a bind parameter. */
+    private static String where(GlobalRecordFilter filter, List<Object> args) {
+        List<String> terms = new ArrayList<>();
+        if (filter.subjectType() != null) {
+            terms.add("subject_type = ?");
+            args.add(filter.subjectType().name());
+        }
+        if (filter.contractId() != null) {
+            terms.add("subject_type = ? AND subject_id = ?");
+            args.add(SubjectType.CONTRACT.name());
+            args.add(filter.contractId());
+        }
+        if (filter.sourceEventType() != null) {
+            terms.add("source_event_type = ?");
+            args.add(filter.sourceEventType());
+        }
+        if (filter.from() != null) {
+            terms.add("created_at >= ?");
+            args.add(Timestamp.from(filter.from()));
+        }
+        if (filter.to() != null) {
+            terms.add("created_at < ?");
+            args.add(Timestamp.from(filter.to()));
+        }
+        return terms.isEmpty() ? "" : " WHERE " + String.join(" AND ", terms);
     }
 
     private static String writeContent(Map<String, Object> content) {

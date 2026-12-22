@@ -1,5 +1,6 @@
 package com.agricontract.audit.infrastructure.web;
 
+import com.agricontract.audit.application.exception.SigningCertificateUnavailableException;
 import com.agricontract.audit.application.exception.AuditTrailNotFoundException;
 import com.agricontract.web.error.ErrorEnvelope;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +27,13 @@ public class AuditExceptionHandler {
     @ExceptionHandler(AuditTrailNotFoundException.class)
     public ResponseEntity<ErrorEnvelope> notFound(AuditTrailNotFoundException ex, HttpServletRequest request) {
         return envelope(HttpStatus.NOT_FOUND, "AUDIT_TRAIL_NOT_FOUND", "No evidence log for this contract", request);
+    }
+
+    @ExceptionHandler(SigningCertificateUnavailableException.class)
+    public ResponseEntity<ErrorEnvelope> signingCertificateUnavailable(SigningCertificateUnavailableException ex,
+                                                                      HttpServletRequest request) {
+        log.warn("event=signing_certificate_unavailable reason=\"{}\"", ex.getMessage());
+        return envelope(HttpStatus.SERVICE_UNAVAILABLE, "SIGNING_CERTIFICATE_UNAVAILABLE", ex.getMessage(), request);
     }
 
     @ExceptionHandler(AuditApiException.class)

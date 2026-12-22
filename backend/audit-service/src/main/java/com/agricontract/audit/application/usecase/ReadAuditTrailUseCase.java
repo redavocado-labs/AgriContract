@@ -1,6 +1,7 @@
 package com.agricontract.audit.application.usecase;
 
 import com.agricontract.audit.application.dto.AuditIngestCommand;
+import com.agricontract.audit.application.dto.AdminRecordsQuery;
 import com.agricontract.audit.application.dto.AuditRecordPage;
 import com.agricontract.audit.application.dto.AuditTrailView;
 import com.agricontract.audit.application.dto.ChainVerificationResult;
@@ -9,6 +10,7 @@ import com.agricontract.audit.application.port.TransactionRunner;
 import com.agricontract.audit.domain.model.StoredAuditRecord;
 import com.agricontract.audit.domain.model.SubjectType;
 import com.agricontract.audit.domain.repository.AuditRecordRepository;
+import com.agricontract.audit.domain.repository.GlobalRecordFilter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
@@ -81,16 +83,22 @@ public class ReadAuditTrailUseCase {
     }
 
     /** One page of the global chain, newest first, for ADMIN; the read is recorded first, so it is on page 0. */
-    public AuditRecordPage globalForAdmin(SubjectType subjectType, int page, int size, String adminUserId) {
+    public AuditRecordPage globalForAdmin(AdminRecordsQuery query, int page, int size, String adminUserId) {
+        GlobalRecordFilter filter = new GlobalRecordFilter(query.subjectType(), query.contractId(), query.eventType(),
+                query.from(), query.to());
         return transactions.inTransaction(() -> {
             Map<String, Object> content = new LinkedHashMap<>();
             content.put("adminUserId", adminUserId);
             content.put("scope", "GLOBAL");
-            content.put("subjectTypeFilter", subjectType == null ? null : subjectType.name());
+            content.put("subjectTypeFilter", filter.subjectType() == null ? null : filter.subjectType().name());
+            content.put("contractIdFilter", filter.contractId());
+            content.put("eventTypeFilter", filter.sourceEventType());
+            content.put("fromFilter", filter.from() == null ? null : filter.from().toString());
+            content.put("toFilter", filter.to() == null ? null : filter.to().toString());
             content.put("page", Integer.toString(page));
             recordView(content);
-            return new AuditRecordPage(records.findNewestFirst(subjectType, page * size, size), page, size,
-                    records.count(subjectType));
+            return new AuditRecordPage(records.findNewestFirst(filter, page * size, size), page, size,
+                    records.count(filter));
         });
     }
 

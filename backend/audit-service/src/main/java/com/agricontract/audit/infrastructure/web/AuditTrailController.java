@@ -1,5 +1,6 @@
 package com.agricontract.audit.infrastructure.web;
 
+import com.agricontract.audit.application.dto.AdminRecordsQuery;
 import com.agricontract.audit.application.usecase.ReadAuditTrailUseCase;
 import com.agricontract.audit.domain.model.SubjectType;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +10,9 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.format.DateTimeParseException;
+import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.time.Clock;
 import java.util.regex.Pattern;
 
@@ -59,6 +63,8 @@ public class AuditTrailController {
 
     @GetMapping("/api/v1/admin/audit/records")
     public AuditResponses.AdminAuditRecordPage adminGlobal(@RequestParam(required = false) String subjectType,
+            @RequestParam(required = false) String contractId, @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
             @RequestParam(required = false) String page, @RequestParam(required = false) String size,
             @RequestAttribute(GatewayIdentityFilter.VIEWER) GatewayIdentityFilter.Viewer viewer) {
         requireAdmin(viewer);
@@ -72,7 +78,17 @@ public class AuditTrailController {
         }
         int p = integer("page", page, 0, 0, Integer.MAX_VALUE / 100);
         int s = integer("size", size, 20, 1, 100);
-        return AuditResponses.AdminAuditRecordPage.of(trails.globalForAdmin(filter, p, s, viewer.userId()));
+        if (eventType != null && (eventType.isBlank() || eventType.length() > 100)) {
+            throw AuditApiException.invalid("eventType must be 1 to 100 characters");
+        }
+        Instant start = instant("from", from);
+        Instant end = instant("to", to);
+        if (start != null && end != null && !start.isBefore(end)) {
+            throw AuditApiException.invalid("from must be before to");
+        }
+        AdminRecordsQuery query = new AdminRecordsQuery(filter, contractId == null ? null : uuid(contractId),
+                eventType, start, end);
+        return AuditResponses.AdminAuditRecordPage.of(trails.globalForAdmin(query, p, s, viewer.userId()));
     }
 
     @GetMapping("/api/v1/admin/audit/verification")
@@ -91,6 +107,17 @@ public class AuditTrailController {
     private static void requireAdmin(GatewayIdentityFilter.Viewer viewer) {
         if (!viewer.has("ADMIN")) {
             throw AuditApiException.forbidden("Only ADMIN reads the whole evidence log");
+        }
+    }
+
+    private static Instant instant(String name, String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(value).toInstant();
+        } catch (DateTimeParseException e) {
+            throw AuditApiException.invalid(name + " must be an ISO-8601 date-time with an offset");
         }
     }
 

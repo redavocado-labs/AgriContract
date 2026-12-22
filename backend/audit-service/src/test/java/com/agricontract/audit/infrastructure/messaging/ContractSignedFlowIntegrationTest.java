@@ -4,6 +4,8 @@ import com.agricontract.audit.infrastructure.config.RabbitConfiguration;
 import com.agricontract.audit.application.dto.AuditIngestCommand;
 import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
 import com.agricontract.audit.domain.model.SubjectType;
+import com.agricontract.audit.application.dto.AdminRecordsQuery;
+import com.agricontract.audit.domain.model.StoredAuditRecord;
 import com.agricontract.audit.infrastructure.contract.FrozenSchemas;
 import com.agricontract.audit.infrastructure.web.AuditExceptionHandler;
 import com.agricontract.audit.infrastructure.web.AuditHashController;
@@ -192,7 +194,8 @@ class ContractSignedFlowIntegrationTest {
         var check = new com.agricontract.audit.application.usecase.RunScheduledChainVerificationUseCase(
                 verifyAuditChain, auditRecords, transactionRunner, auditNotifications,
                 new com.agricontract.audit.application.dto.DocumentSigningCertificate(swapped.fingerprint(),
-                        swapped.fingerprintHex(), swapped.subjectDn(), swapped.notBefore(), swapped.notAfter()));
+                        swapped.fingerprintHex(), swapped.subjectDn(), swapped.notBefore(), swapped.notAfter(),
+                        "-----BEGIN CERTIFICATE-----\nswapped\n-----END CERTIFICATE-----\n"));
 
         check.execute();
 
@@ -341,7 +344,7 @@ class ContractSignedFlowIntegrationTest {
         int before = count("source_type", "AUDIT_VIEWED");
 
         var view = trails.forAdmin(contractId, admin);
-        var page = trails.globalForAdmin(null, 0, 5, admin);
+        var page = trails.globalForAdmin(AdminRecordsQuery.none(), 0, 5, admin);
 
         assertThat(view.records()).hasSize(3);
         assertThat(count("source_type", "AUDIT_VIEWED")).isEqualTo(before + 2);
@@ -353,9 +356,27 @@ class ContractSignedFlowIntegrationTest {
         assertThat(trails.forParty(contractId, (String) signed.get("buyerId")).records()).hasSize(3);
         assertThat(page.records().getFirst().record().sourceType()).as("newest first: this read itself")
                 .isEqualTo("AUDIT_VIEWED");
-        assertThat(trails.globalForAdmin(com.agricontract.audit.domain.model.SubjectType.CONTRACT, 0, 100, admin)
+        assertThat(trails.globalForAdmin(AdminRecordsQuery.of(SubjectType.CONTRACT), 0, 100, admin)
                 .records()).allMatch(r -> r.record().subjectType()
                         == com.agricontract.audit.domain.model.SubjectType.CONTRACT);
+
+        // #900: contractId, eventType and the half-open [from, to) window narrow the same page query.
+        var mine = trails.globalForAdmin(new AdminRecordsQuery(null, contractId, null, null, null), 0, 100, admin);
+        assertThat(mine.totalElements()).isEqualTo(3);
+        assertThat(mine.records()).allMatch(r -> contractId.equals(r.record().subjectId()));
+        String firstType = view.records().getFirst().record().sourceEventType();
+        var ofType = trails.globalForAdmin(new AdminRecordsQuery(null, contractId, firstType, null, null), 0, 100,
+                admin);
+        assertThat(ofType.records()).isNotEmpty().allMatch(r -> firstType.equals(r.record().sourceEventType()));
+        Instant created = view.records().getFirst().record().createdAt();
+        assertThat(trails.globalForAdmin(new AdminRecordsQuery(null, contractId, null, created, created.plusSeconds(1)),
+                0, 100, admin).records()).extracting(StoredAuditRecord::recordId)
+                .contains(view.records().getFirst().recordId());
+        assertThat(trails.globalForAdmin(new AdminRecordsQuery(null, contractId, null, null, created), 0, 100,
+                admin).records()).extracting(StoredAuditRecord::recordId)
+                .doesNotContain(view.records().getFirst().recordId());
+        assertThat(trails.globalForAdmin(new AdminRecordsQuery(SubjectType.SYSTEM, contractId, null, null, null), 0, 100, admin)
+                .totalElements()).as("a contract is never a SYSTEM subject").isZero();
 
         int views = count("source_type", "AUDIT_VIEWED");
         assertThatThrownBy(() -> trails.forAdmin(java.util.UUID.randomUUID().toString(), admin))

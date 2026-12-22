@@ -266,7 +266,8 @@ class AuditHashChainMySqlTest {
     private static DocumentSigningCertificate signingCertificate(String pair, String hexPair) {
         return new DocumentSigningCertificate(String.join(":", java.util.Collections.nCopies(32, pair)),
                 hexPair.repeat(32), "CN=AgriContract Document Signing,O=AgriContract,C=VN",
-                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2036-12-01T00:00:00Z"));
+                Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2036-12-01T00:00:00Z"),
+                "-----BEGIN CERTIFICATE-----\nMIIB" + pair + "\n-----END CERTIFICATE-----\n");
     }
 
     @Test
