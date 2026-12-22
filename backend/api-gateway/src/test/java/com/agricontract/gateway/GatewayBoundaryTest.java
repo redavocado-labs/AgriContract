@@ -20,6 +20,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -42,6 +47,11 @@ import reactor.core.publisher.Mono;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -114,6 +124,50 @@ class GatewayBoundaryTest {
     @MockBean
     private ReactiveJwtDecoder jwtDecoder;
 
+    /** The locked-staff denylist (D162); nobody is locked unless a test says so. */
+    @MockBean
+    private ReactiveStringRedisTemplate redis;
+
+    @Autowired
+    private MutableClock clock;
+
+    /** Lets a test move time past the 30 seconds of a websocket ticket (D160). */
+    @TestConfiguration
+    static class ClockOverride {
+        @Bean
+        @Primary
+        MutableClock mutableClock() {
+            return new MutableClock(Instant.parse("2026-12-22T08:00:00Z"));
+        }
+    }
+
+    static final class MutableClock extends Clock {
+        private volatile Instant now;
+
+        MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+    }
+
     @BeforeEach
     void setUp() throws InterruptedException {
         while (downstream.takeRequest(10, TimeUnit.MILLISECONDS) != null) {
@@ -124,6 +178,7 @@ class GatewayBoundaryTest {
         QueueDispatcher dispatcher = new QueueDispatcher();
         dispatcher.setFailFast(true);
         downstream.setDispatcher(dispatcher);
+        given(redis.hasKey(anyString())).willReturn(Mono.just(false));
         given(jwtDecoder.decode(anyString())).willReturn(Mono.error(new BadJwtException("invalid token")));
         given(jwtDecoder.decode(EXPIRED_TOKEN)).willReturn(Mono.error(new JwtValidationException(
                 "Jwt expired", List.of(new OAuth2Error("invalid_token", "Jwt expired", null)))));
@@ -452,11 +507,18 @@ class GatewayBoundaryTest {
             new StaffAction("GET", "/api/v1/admin/conversations/" + LISTING_ID + "/messages", "OPERATOR", "ARBITRATOR"),
             new StaffAction("GET", "/api/v1/admin/organizations", "OPERATOR"),
             new StaffAction("GET", "/api/v1/admin/organizations/reviews", "OPERATOR"),
+            // downloadOrganizationReviewDocument: its own route with the download timeout (gateway design 5.1)
+            new StaffAction("GET", "/api/v1/admin/organizations/reviews/" + LISTING_ID + "/documents/" + LISTING_ID,
+                    "OPERATOR"),
             new StaffAction("POST", "/api/v1/admin/organizations/reviews/" + LISTING_ID + "/approval", "OPERATOR"),
             new StaffAction("POST", "/api/v1/admin/organizations/" + LISTING_ID + "/members/" + LISTING_ID
                     + "/emergency-suspension", "OPERATOR"),
             new StaffAction("GET", "/api/v1/admin/eudr/evidence-packages", "OPERATOR"),
-            new StaffAction("POST", "/api/v1/admin/eudr/evidence-packages/" + LISTING_ID + "/regeneration", "OPERATOR")
+            new StaffAction("POST", "/api/v1/admin/eudr/evidence-packages/" + LISTING_ID + "/regeneration", "OPERATOR"),
+            // searchAccounts: read-only, the one deliberate multi-role staff path (gateway design 3.3, 22/12/2026)
+            new StaffAction("GET", "/api/v1/admin/accounts?q=Coop", "ADMIN", "OPERATOR", "ARBITRATOR"),
+            new StaffAction("GET", "/api/v1/admin/accounts?role=OPERATOR&page=0&size=20", "ADMIN", "OPERATOR",
+                    "ARBITRATOR")
     );
 
     private record StaffAction(String method, String path, String... allowedRoles) {
@@ -1239,8 +1301,150 @@ class GatewayBoundaryTest {
         assertNotForwarded();
     }
 
+    // D160 (gateway design 2.1): websocket tickets
+
     @Test
-    void conversationWebsocket_handshakeCarriesJwtIdentity_andTheSocketIsProxied() throws InterruptedException {
+    void wsTicket_withToken_isIssuedByTheGatewayItself() throws Exception {
+        JsonNode body = JSON.readTree(client.post().uri("/api/v1/ws-tickets")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectHeader().contentTypeCompatibleWith("application/json")
+                .expectBody().returnResult().getResponseBody());
+
+        assertThat(body.size()).isEqualTo(2);
+        assertThat(body.path("ticket").asText()).hasSizeBetween(32, 128);
+        assertThat(Instant.parse(body.path("expiresAt").asText())).isEqualTo(clock.instant().plusSeconds(30));
+        assertNotForwarded();
+    }
+
+    @Test
+    void wsTicket_withoutToken_is401AndNoTicketIsIssued() throws InterruptedException {
+        client.post().uri("/api/v1/ws-tickets")
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHORIZED");
+
+        assertNotForwarded();
+    }
+
+    @Test
+    void conversationWebsocket_ticketOpensOneSocketWithTheJwtIdentity_thenIsRefused() throws InterruptedException {
+        String ticket = issueTicket(VALID_TOKEN);
+
+        RecordedRequest handshake = openConversationSocket(ticket);
+        assertThat(handshake.getPath()).isEqualTo("/ws/v1/conversations");
+        assertThat(handshake.getHeaders().values("X-User-Id")).containsExactly("user-123");
+        assertThat(handshake.getHeaders().values("X-User-Role")).containsExactly("BUYER");
+        assertThat(handshake.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+        assertThat(handshake.getHeader(HttpHeaders.AUTHORIZATION)).isNull();
+
+        client.get().uri("/ws/v1/conversations?ticket=" + ticket)
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHORIZED");
+        assertNotForwarded();
+    }
+
+    @Test
+    void conversationWebsocket_expiredTicket_is401AndNeverForwarded() throws InterruptedException {
+        String ticket = issueTicket(VALID_TOKEN);
+        clock.advance(Duration.ofSeconds(30));
+
+        client.get().uri("/ws/v1/conversations?ticket=" + ticket)
+                .exchange()
+                .expectStatus().isUnauthorized();
+        assertNotForwarded();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/ws/v1/conversations", "/ws/v1/conversations?ticket=unknown-ticket-of-forty-characters-xx"})
+    void conversationWebsocket_withoutAValidTicket_is401EvenWithABearerToken(String uri) throws InterruptedException {
+        client.get().uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN)
+                .exchange()
+                .expectStatus().isUnauthorized();
+        assertNotForwarded();
+    }
+
+    @Test
+    void ticketOnAnHttpRoute_isIgnoredAndStaysUnused() throws InterruptedException {
+        String ticket = issueTicket(VALID_TOKEN);
+
+        client.get().uri("/api/v1/users/me?ticket=" + ticket)
+                .exchange()
+                .expectStatus().isUnauthorized();
+        assertNotForwarded();
+
+        // the HTTP route never redeemed it, so it still opens its one socket
+        assertThat(openConversationSocket(ticket).getHeaders().values("X-User-Id")).containsExactly("user-123");
+    }
+
+    // D162 (gateway design 2.2): locked staff denylist
+
+    @Test
+    void lockedUser_is401OnEveryRoute_andNothingIsForwarded() throws InterruptedException {
+        given(redis.hasKey("locked-user:user-123")).willReturn(Mono.just(true));
+
+        client.get().uri("/api/v1/admin/organizations/reviews")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + OPERATOR_TOKEN)
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"")
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHORIZED");
+        client.post().uri("/api/v1/ws-tickets")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + OPERATOR_TOKEN)
+                .exchange()
+                .expectStatus().isUnauthorized();
+        // a token is still checked on a public route, so a locked token is not let through there either
+        client.get().uri("/api/v1/listings")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + OPERATOR_TOKEN)
+                .exchange()
+                .expectStatus().isUnauthorized();
+        assertNotForwarded();
+    }
+
+    @Test
+    void userLockedAfterTheTicketWasIssued_cannotOpenTheSocket() throws InterruptedException {
+        String ticket = issueTicket(VALID_TOKEN);
+        given(redis.hasKey("locked-user:user-123")).willReturn(Mono.just(true));
+
+        client.get().uri("/ws/v1/conversations?ticket=" + ticket)
+                .exchange()
+                .expectStatus().isUnauthorized();
+        assertNotForwarded();
+    }
+
+    @Test
+    void redisError_letsTheRequestThrough() throws InterruptedException {
+        given(redis.hasKey(anyString())).willReturn(Mono.error(new RedisConnectionFailureException("redis down")));
+        downstream.enqueue(new MockResponse().setResponseCode(200));
+
+        client.get().uri("/api/v1/users/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN)
+                .exchange()
+                .expectStatus().isOk();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getHeaders().values("X-User-Id")).containsExactly("user-123");
+    }
+
+    private String issueTicket(String token) {
+        byte[] body = client.post().uri("/api/v1/ws-tickets")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody().returnResult().getResponseBody();
+        try {
+            return JSON.readTree(body).path("ticket").asText();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Opens /ws/v1/conversations with the ticket, receives one push and returns the handshake the service saw. */
+    private RecordedRequest openConversationSocket(String ticket) throws InterruptedException {
         downstream.enqueue(new MockResponse().withWebSocketUpgrade(new WebSocketListener() {
             @Override
             public void onOpen(WebSocket webSocket, okhttp3.Response response) {
@@ -1250,26 +1454,21 @@ class GatewayBoundaryTest {
             }
         }));
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(VALID_TOKEN);
         headers.set("X-User-Id", "attacker");
         headers.set("X-User-Role", "ADMIN");
         List<String> pushed = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         new ReactorNettyWebSocketClient()
-                .execute(URI.create("ws://localhost:" + port + "/ws/v1/conversations"), headers,
+                .execute(URI.create("ws://localhost:" + port + "/ws/v1/conversations?ticket=" + ticket), headers,
                         session -> session.receive().take(1)
                                 .doOnNext(message -> pushed.add(message.getPayloadAsText()))
                                 .then())
-                .block(java.time.Duration.ofSeconds(5));
+                .block(Duration.ofSeconds(5));
 
         assertThat(pushed).containsExactly("{\"conversationId\":\"c1\",\"messageId\":\"m1\",\"sequence\":1}");
         RecordedRequest handshake = downstream.takeRequest(2, TimeUnit.SECONDS);
         assertThat(handshake).isNotNull();
-        assertThat(handshake.getPath()).isEqualTo("/ws/v1/conversations");
-        assertThat(handshake.getHeaders().values("X-User-Id")).containsExactly("user-123");
-        assertThat(handshake.getHeaders().values("X-User-Role")).containsExactly("BUYER");
-        assertThat(handshake.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
-        assertThat(handshake.getHeader(HttpHeaders.AUTHORIZATION)).isNull();
+        return handshake;
     }
 
     private static final int REPRESENTATIVE_REQUEST_LIMIT = 5;

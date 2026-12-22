@@ -19,10 +19,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -33,6 +36,8 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
 
 /**
  * Issue #533: the gateway's real JWT decoder (keys from the realm JWKS) accepts only tokens whose iss is the
@@ -60,8 +65,13 @@ class GatewayJwtIssuerAudienceTest {
     @Autowired
     private WebTestClient client;
 
+    // No Redis in this test: nobody is on the locked-staff denylist (D162).
+    @MockBean
+    private ReactiveStringRedisTemplate redis;
+
     @BeforeEach
     void setUp() throws InterruptedException {
+        given(redis.hasKey(anyString())).willReturn(Mono.just(false));
         while (downstream.takeRequest(10, TimeUnit.MILLISECONDS) != null) {
             // drain requests left over from a previous test
         }

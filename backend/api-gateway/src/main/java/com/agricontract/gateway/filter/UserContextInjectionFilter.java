@@ -1,30 +1,27 @@
 package com.agricontract.gateway.filter;
 
-import com.agricontract.gateway.infrastructure.security.KeycloakRealmRoleConverter;
+import com.agricontract.gateway.infrastructure.security.GatewayIdentity;
+import com.agricontract.gateway.infrastructure.security.WebSocketTicketAuthentication;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Strips client-supplied identity headers from every routed request and re-injects identity from the
- * verified JWT. Which paths require a JWT is decided by SecurityConfig: a request reaching this filter
- * without a principal is on a public route and is forwarded without X-User-* headers.
+ * verified JWT, or from the websocket ticket that stands in for it (gateway design 2.1). Which paths require a
+ * JWT is decided by SecurityConfig: a request reaching this filter without a principal is on a public route and is
+ * forwarded without X-User-* headers.
  *
  * <p>It runs at {@link #ORDER}, ahead of every routing filter. Left at the default lowest precedence it would run
  * after WebsocketRoutingFilter (lowest - 1), so a websocket upgrade would reach the service with the client's own
@@ -34,7 +31,6 @@ import java.util.Locale;
 public class UserContextInjectionFilter implements GlobalFilter, Ordered {
     /** Before the route filters and every routing filter (NettyRoutingFilter, WebsocketRoutingFilter). */
     public static final int ORDER = 0;
-    static final String AUTH_TIME_CLAIM = "auth_time";
     static final String AUTH_TIME_HEADER = "X-User-Auth-Time";
 
     @Value("${gateway.internal-secret}")
@@ -50,50 +46,20 @@ public class UserContextInjectionFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
 
         return exchange.getPrincipal()
-                .filter(p -> p instanceof JwtAuthenticationToken)
-                .cast(JwtAuthenticationToken.class)
-                .map(jwtAuth -> {
-                    Jwt jwt = jwtAuth.getToken();
-
-                    String id = jwt.getSubject();
-                    if (id == null || id.isEmpty()) {
-                        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token: Missing subject");
+                .flatMap(principal -> {
+                    if (principal instanceof JwtAuthenticationToken jwtAuth) {
+                        return Mono.just(GatewayIdentity.of(jwtAuth));
                     }
-
-                    // No X-User-Email: services read contact email from user-service (contactInfo is the source of truth, #153).
-                    // Authorities hold only application roles (KeycloakRealmRoleConverter); realm housekeeping roles are dropped.
-                    List<String> roleList = jwtAuth.getAuthorities().stream()
-                            .map(GrantedAuthority::getAuthority)
-                            .filter(authority -> authority.startsWith(KeycloakRealmRoleConverter.ROLE_PREFIX))
-                            .map(authority -> authority.substring(KeycloakRealmRoleConverter.ROLE_PREFIX.length()))
-                            .toList();
-                    if (roleList.isEmpty()) {
-                        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid token: No application role");
+                    // A websocket handshake carries the identity of the JWT its ticket was issued for (D160).
+                    if (principal instanceof WebSocketTicketAuthentication ticketAuth) {
+                        return Mono.just(ticketAuth.identity());
                     }
-
-                    String roles = String.join(",", roleList);
-
-                    return (ServerHttpRequest) new UserContextRequestDecorator(request, id, roles,
-                            authTimeEpochSeconds(jwt), internalSecret);
+                    return Mono.<GatewayIdentity>empty();
                 })
+                .map(identity -> (ServerHttpRequest) new UserContextRequestDecorator(request, identity.userId(),
+                        identity.roles(), identity.authTime(), internalSecret))
                 .defaultIfEmpty(new UserContextRequestDecorator(request, null, null, null, internalSecret))
                 .flatMap(decorated -> chain.filter(exchange.mutate().request(decorated).build()));
-    }
-
-    /**
-     * JWT auth_time (when the user last entered the password) in epoch seconds, or null. Keycloak puts it in tokens
-     * from the browser login (authorization code flow) but not in password-grant tokens; without it the header is
-     * left out and a service that needs a fresh login (contract signing step-up) refuses.
-     */
-    private static String authTimeEpochSeconds(Jwt jwt) {
-        Object authTime = jwt.getClaims().get(AUTH_TIME_CLAIM);
-        if (authTime instanceof Instant instant) {
-            return Long.toString(instant.getEpochSecond());
-        }
-        if (authTime instanceof Number number) {
-            return Long.toString(number.longValue());
-        }
-        return null;
     }
 
     /**

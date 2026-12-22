@@ -474,9 +474,14 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8180/realms/agricontract}
       GATEWAY_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-http://localhost:5173}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
+      # locked-staff denylist (D162); the gateway fails open and its health turns red while Redis is down
+      REDIS_URL: redis://redis:6379
     depends_on:
       keycloak:
         condition: service_healthy
+      # started, not healthy: the gateway must keep answering without Redis (gateway design 2.2)
+      redis:
+        condition: service_started
     networks:
       - agricontract-net
     healthcheck:
