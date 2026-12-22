@@ -127,6 +127,7 @@ function makeInitialReviews(): OrgReview[] {
       taxCode: "6001248932",
       existingOrganizationId: null,
       applicantUserId: "00000000-0000-4000-8000-000000000099",
+      submission: null,
       documentIds: ["64000000-0000-4000-8000-000000000001"],
       taxVerification: {
         taxCode: "6001248932",
@@ -158,6 +159,7 @@ function makeInitialReviews(): OrgReview[] {
       taxCode: "0316892451",
       existingOrganizationId: ORG_ID,
       applicantUserId: "00000000-0000-4000-8000-000000000012",
+      submission: null,
       documentIds: ["64000000-0000-4000-8000-000000000002"],
       taxVerification: {
         taxCode: "0316892451",
@@ -322,10 +324,13 @@ export const organizationHandlers = [
   http.put(
     "*/api/v1/organizations/me/members/:userId/trade-permission",
     async ({ params, request }) => {
-      const body = (await request.json()) as { enabled: boolean }
+      const body = (await request.json()) as { granted?: boolean }
+      if (typeof body.granted !== "boolean") {
+        return HttpResponse.json({ code: "VALIDATION_ERROR" }, { status: 400 })
+      }
       membersState = membersState.map((m) => {
         if (m.userId !== params.userId) return m
-        const perms = body.enabled
+        const perms = body.granted
           ? Array.from(new Set([...m.permissions, "TRADE" as const]))
           : m.permissions.filter((p) => p !== "TRADE")
         return { ...m, permissions: perms }
@@ -343,14 +348,26 @@ export const organizationHandlers = [
   // TODO(api): user-service-organizations (revokeMemberAuthorization)
   http.post(
     "*/api/v1/organizations/me/members/:userId/authorization/revoke",
-    ({ params }) => {
+    async ({ params, request }) => {
+      const body = (await request.json().catch(() => null)) as {
+        permissions?: ("SIGN" | "ADMINISTER")[]
+        reason?: string | null
+      } | null
+      if (!body?.permissions || body.permissions.length === 0) {
+        return HttpResponse.json({ code: "VALIDATION_ERROR" }, { status: 400 })
+      }
+      const revoked = new Set(body.permissions)
       const now = new Date().toISOString()
       membersState = membersState.map((m) =>
         m.userId === params.userId
           ? {
               ...m,
-              permissions: m.permissions.filter((p) => p !== "SIGN"),
-              authorizationExpiresAt: null,
+              permissions: m.permissions.filter(
+                (p) => !revoked.has(p as "SIGN" | "ADMINISTER")
+              ),
+              authorizationExpiresAt: revoked.has("SIGN")
+                ? null
+                : m.authorizationExpiresAt,
             }
           : m
       )
@@ -490,19 +507,23 @@ export const organizationHandlers = [
     "*/api/v1/admin/organizations/reviews/:reviewId/approval",
     async ({ params, request }) => {
       const body = (await request.json()) as {
-        decision: "APPROVE" | "REJECT_PROPOSAL"
+        approve?: boolean
+        note?: string | null
+        overrideReason?: string | null
+      }
+      if (typeof body.approve !== "boolean") {
+        return HttpResponse.json({ code: "VALIDATION_ERROR" }, { status: 400 })
       }
       const idx = reviewsState.findIndex((r) => r.reviewId === params.reviewId)
       if (idx === -1) {
         return HttpResponse.json({ code: "REVIEW_NOT_FOUND" }, { status: 404 })
       }
       const current = reviewsState[idx]!
-      const nextStage =
-        body.decision === "REJECT_PROPOSAL"
-          ? "WAITING_MAKER"
-          : current.proposal?.outcome === "REJECT"
-            ? "REJECTED"
-            : "APPROVED"
+      const nextStage = !body.approve
+        ? "WAITING_MAKER"
+        : current.proposal?.outcome === "REJECT"
+          ? "REJECTED"
+          : "APPROVED"
       const updated: OrgReview = {
         ...current,
         stage: nextStage,

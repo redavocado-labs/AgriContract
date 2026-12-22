@@ -8,6 +8,7 @@ import {
   provinceLabel,
   rfqCloseReasonLabel,
   RfqDetailAside,
+  rfqError,
   RfqForm,
   RfqMatchList,
   rfqStatusMeta,
@@ -20,7 +21,6 @@ import {
   type RfqInput,
 } from "@/features/rfq"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
-import { parseApiError } from "@/shared/api/errors"
 import { TwoColumn } from "@/shared/layout"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
@@ -114,7 +114,7 @@ export function RfqDetailPage() {
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: rfqError(err), type: "error" })
     }
   }
 
@@ -123,7 +123,7 @@ export function RfqDetailPage() {
       await closeMutation.mutateAsync()
       toast.add({ title: "Đã đóng yêu cầu báo giá", type: "success" })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: rfqError(err), type: "error" })
     }
   }
 
@@ -136,7 +136,7 @@ export function RfqDetailPage() {
       })
       navigate(`/workspace/rfq/${encodeURIComponent(copied.rfqId)}`)
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: rfqError(err), type: "error" })
     }
   }
 
@@ -241,9 +241,7 @@ export function RfqDetailPage() {
             submitLabel="Lưu thay đổi"
             busy={updateMutation.isPending}
             errorMessage={
-              updateMutation.isError
-                ? parseApiError(updateMutation.error).message
-                : null
+              updateMutation.isError ? rfqError(updateMutation.error) : null
             }
             onSubmit={(input) => void handleUpdate(input)}
             onCancel={() => setEditing(false)}

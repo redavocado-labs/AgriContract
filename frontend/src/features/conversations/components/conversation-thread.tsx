@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
-import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
@@ -17,7 +16,11 @@ import {
   useSendMessage,
 } from "../hooks/use-conversations"
 import { getConversationAvailableActions } from "../lib/available-actions"
-import { conversationKindLabel, systemEventLabel } from "../lib/presentation"
+import {
+  conversationError,
+  conversationKindLabel,
+  systemEventLabel,
+} from "../lib/presentation"
 
 interface ConversationThreadProps {
   conversation: Conversation
@@ -280,7 +283,7 @@ export function ConversationThread({
             </div>
             {sendMutation.isError ? (
               <p role="alert" className="text-caption text-danger">
-                {parseApiError(sendMutation.error).message}
+                {conversationError(sendMutation.error)}
               </p>
             ) : null}
           </form>

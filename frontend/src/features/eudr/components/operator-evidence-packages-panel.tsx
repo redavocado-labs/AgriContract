@@ -1,4 +1,3 @@
-import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Button } from "@/shared/ui/button"
@@ -12,7 +11,7 @@ import {
   useRegenerateEvidencePackage,
 } from "../hooks/use-eudr"
 import { getEvidencePackageActions } from "../lib/available-actions"
-import { evidencePackageStatusMeta } from "../lib/presentation"
+import { eudrError, evidencePackageStatusMeta } from "../lib/presentation"
 
 export function OperatorEvidencePackagesPanel() {
   const { roles } = useAuthStore()
@@ -28,7 +27,7 @@ export function OperatorEvidencePackagesPanel() {
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: eudrError(err), type: "error" })
     }
   }
 
@@ -55,7 +54,7 @@ export function OperatorEvidencePackagesPanel() {
             onRetry={() => void query.refetch()}
           />
         </div>
-      ) : (query.data ?? []).length === 0 ? (
+      ) : (query.data?.content ?? []).length === 0 ? (
         <div className="p-5">
           <EmptyState
             icon="task_alt"
@@ -65,7 +64,7 @@ export function OperatorEvidencePackagesPanel() {
         </div>
       ) : (
         <div className="divide-y divide-border-soft">
-          {(query.data ?? []).map((pkg) => {
+          {(query.data?.content ?? []).map((pkg) => {
             const meta = evidencePackageStatusMeta(pkg.status)
             const actions = getEvidencePackageActions(pkg, roles)
             return (

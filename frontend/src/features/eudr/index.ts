@@ -14,6 +14,7 @@ export {
   type EvidenceDocumentRequest,
   type EvidencePackage,
   type EvidencePackageFileFormat,
+  type EvidencePackagePage,
   type Layer2Question,
   type LegalLandUse,
   type ListingEudrAssessment,
@@ -45,6 +46,7 @@ export {
 export {
   docRequestStatusMeta,
   EUDR_DISCLAIMER,
+  eudrError,
   eudrStatusMeta,
   evidencePackageStatusMeta,
   LAYER2_QUESTION_LABEL,

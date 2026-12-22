@@ -165,6 +165,14 @@ export const orgReviewSchema = z.object({
   taxCode: z.string(),
   existingOrganizationId: z.string().nullable().optional().default(null),
   applicantUserId: z.string().nullable().optional().default(null),
+  submission: z
+    .object({
+      accountHolderMatchesLegalName: z.boolean().nullable().optional(),
+    })
+    .passthrough()
+    .nullable()
+    .optional()
+    .default(null),
   documentIds: z.array(z.string()).optional().default([]),
   taxVerification: taxLookupResultSchema.nullable().optional().default(null),
   anomalySignals: z
@@ -229,12 +237,12 @@ export async function listMyOrganizationMembers(
 
 export async function setMemberTradePermission(
   userId: string,
-  enabled: boolean,
+  granted: boolean,
   idempotencyKey = newIdempotencyKey()
 ): Promise<void> {
   await apiClient.put(
     `/api/v1/organizations/me/members/${encodeURIComponent(userId)}/trade-permission`,
-    { enabled },
+    { granted },
     { headers: { "Idempotency-Key": idempotencyKey } }
   )
 }
@@ -249,13 +257,25 @@ export async function removeOrganizationMember(
   )
 }
 
+export type RevocableOrgPermission = "SIGN" | "ADMINISTER"
+
+export interface RevokeMemberAuthorizationInput {
+  permissions: RevocableOrgPermission[]
+  reason?: string | null
+}
+
 export async function revokeMemberAuthorization(
   userId: string,
+  input: RevokeMemberAuthorizationInput,
   idempotencyKey = newIdempotencyKey()
 ): Promise<void> {
+  const uniquePermissions = Array.from(new Set(input.permissions))
   await apiClient.post(
     `/api/v1/organizations/me/members/${encodeURIComponent(userId)}/authorization/revoke`,
-    undefined,
+    {
+      permissions: uniquePermissions,
+      reason: input.reason?.trim() || null,
+    },
     { headers: { "Idempotency-Key": idempotencyKey } }
   )
 }
@@ -367,15 +387,24 @@ export async function proposeOrganizationReviewDecision(
   return orgReviewSchema.parse(data)
 }
 
+export interface ApproveOrganizationReviewInput {
+  approve: boolean
+  note?: string | null
+  overrideReason?: string | null
+}
+
 export async function approveOrganizationReview(
   reviewId: string,
-  decision: "APPROVE" | "REJECT_PROPOSAL",
-  note?: string,
+  input: ApproveOrganizationReviewInput,
   idempotencyKey = newIdempotencyKey()
 ): Promise<OrgReview> {
   const { data } = await apiClient.post<unknown>(
     `/api/v1/admin/organizations/reviews/${encodeURIComponent(reviewId)}/approval`,
-    { decision, note: note?.trim() || null },
+    {
+      approve: input.approve,
+      note: input.note?.trim() || null,
+      overrideReason: input.overrideReason?.trim() || null,
+    },
     { headers: { "Idempotency-Key": idempotencyKey } }
   )
   return orgReviewSchema.parse(data)

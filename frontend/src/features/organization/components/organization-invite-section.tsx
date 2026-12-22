@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -11,7 +10,7 @@ import {
   useCancelInvitation,
   useInviteMember,
 } from "../hooks/use-organizations"
-import { ORG_PERMISSION_LABEL } from "../lib/org-presentation"
+import { ORG_PERMISSION_LABEL, organizationError } from "../lib/org-presentation"
 
 interface OrganizationInviteSectionProps {
   canGrantAdministerOnInvite: boolean
@@ -44,7 +43,7 @@ export function OrganizationInviteSection({
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: organizationError(err), type: "error" })
     }
   }
 

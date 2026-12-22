@@ -37,6 +37,7 @@ export {
   type ConversationAvailableActions,
 } from "./lib/available-actions"
 export {
+  conversationError,
   conversationKindLabel,
   systemEventLabel,
 } from "./lib/presentation"

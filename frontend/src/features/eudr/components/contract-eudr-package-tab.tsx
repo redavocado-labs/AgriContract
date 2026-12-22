@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
@@ -19,6 +18,7 @@ import { useContractEvidencePackages } from "../hooks/use-eudr"
 import { getEvidencePackageActions } from "../lib/available-actions"
 import {
   EUDR_DISCLAIMER,
+  eudrError,
   eudrStatusMeta,
   evidencePackageStatusMeta,
 } from "../lib/presentation"
@@ -62,7 +62,7 @@ export function ContractEudrPackageTab({
       URL.revokeObjectURL(url)
       toast.add({ title: `Đã tải tệp ${format}.`, type: "success" })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: eudrError(err), type: "error" })
     } finally {
       setDownloadingKey(null)
     }

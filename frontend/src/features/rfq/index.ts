@@ -41,6 +41,7 @@ export {
   MATCH_CRITERION_LABEL,
   provinceLabel,
   rfqCloseReasonLabel,
+  rfqError,
   rfqStatusMeta,
   VIETNAM_COFFEE_PROVINCES,
 } from "./lib/presentation"

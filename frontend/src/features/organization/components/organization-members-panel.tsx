@@ -1,9 +1,12 @@
+import { useState } from "react"
+
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { DropdownMenu, type DropdownMenuItem } from "@/shared/ui/dropdown-menu"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { StatusBadge } from "@/shared/ui/status-badge"
+import { useToast } from "@/shared/ui/toast"
 import type {
   MyOrganization,
   OrgInvitation,
@@ -18,8 +21,9 @@ import {
   getMemberRowActions,
   getOrgAvailableActions,
 } from "../lib/org-available-actions"
-import { ORG_PERMISSION_LABEL } from "../lib/org-presentation"
+import { ORG_PERMISSION_LABEL, organizationError } from "../lib/org-presentation"
 import { OrganizationInviteSection } from "./organization-invite-section"
+import { RevokeAuthorizationModal } from "./revoke-authorization-modal"
 
 interface OrganizationMembersPanelProps {
   organization: MyOrganization
@@ -33,10 +37,12 @@ export function OrganizationMembersPanel({
   invitations,
 }: OrganizationMembersPanelProps) {
   const { userId } = useAuthStore()
+  const toast = useToast()
   const orgActions = getOrgAvailableActions(organization)
   const toggleTradeMutation = useToggleMemberTrade()
   const revokeAuthMutation = useRevokeMemberAuthorization()
   const removeMutation = useRemoveMember()
+  const [revokeTarget, setRevokeTarget] = useState<OrgMember | null>(null)
 
   const pendingInvitations = invitations.filter((i) => i.status === "PENDING")
 
@@ -83,10 +89,14 @@ export function OrganizationMembersPanel({
                   icon: "swap_horiz",
                   label: hasTrade ? "Tắt quyền giao dịch" : "Bật quyền giao dịch",
                   onSelect: () => {
-                    void toggleTradeMutation.mutateAsync({
-                      userId: member.userId,
-                      enabled: !hasTrade,
-                    })
+                    void toggleTradeMutation
+                      .mutateAsync({
+                        userId: member.userId,
+                        granted: !hasTrade,
+                      })
+                      .catch((err) => {
+                        toast.add({ title: organizationError(err), type: "error" })
+                      })
                   },
                 })
               }
@@ -96,7 +106,7 @@ export function OrganizationMembersPanel({
                   icon: "key_off",
                   label: "Thu hồi quyền ký",
                   onSelect: () => {
-                    void revokeAuthMutation.mutateAsync(member.userId)
+                    setRevokeTarget(member)
                   },
                 })
               }
@@ -107,7 +117,11 @@ export function OrganizationMembersPanel({
                   label: "Gỡ khỏi tổ chức",
                   danger: true,
                   onSelect: () => {
-                    void removeMutation.mutateAsync(member.userId)
+                    void removeMutation
+                      .mutateAsync(member.userId)
+                      .catch((err) => {
+                        toast.add({ title: organizationError(err), type: "error" })
+                      })
                   },
                 })
               }
@@ -187,6 +201,23 @@ export function OrganizationMembersPanel({
           Bạn không có quyền Quản trị nên chỉ xem được danh sách thành viên. Liên hệ Đại diện pháp luật hoặc Quản trị viên tổ chức nếu cần thay đổi quyền.
         </Banner>
       )}
+      <RevokeAuthorizationModal
+        member={revokeTarget}
+        pending={revokeAuthMutation.isPending}
+        onClose={() => setRevokeTarget(null)}
+        onSubmit={async (payload) => {
+          try {
+            await revokeAuthMutation.mutateAsync(payload)
+            setRevokeTarget(null)
+            toast.add({
+              title: "Đã thu hồi uỷ quyền thành công.",
+              type: "success",
+            })
+          } catch (err) {
+            toast.add({ title: organizationError(err), type: "error" })
+          }
+        }}
+      />
     </div>
   )
 }

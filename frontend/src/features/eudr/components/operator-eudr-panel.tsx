@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
@@ -14,6 +13,7 @@ import type {
 } from "../api/eudr"
 import { useConcludePlotEudrReview } from "../hooks/use-eudr"
 import { validateEudrLayer3Conclusion } from "../lib/available-actions"
+import { eudrError } from "../lib/presentation"
 
 export { OperatorEvidencePackagesPanel } from "./operator-evidence-packages-panel"
 
@@ -67,7 +67,7 @@ export function OperatorEudrConclusionForm({
       })
       onConcluded?.()
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: eudrError(err), type: "error" })
     }
   }
 

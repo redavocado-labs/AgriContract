@@ -1,6 +1,5 @@
 import { useState } from "react"
 
-import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Button } from "@/shared/ui/button"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
@@ -8,7 +7,7 @@ import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import type { PlotLegalDocument } from "../api/eudr"
 import { useUploadPlotLegalDocument } from "../hooks/use-eudr"
-import { LEGAL_DOC_KIND_LABEL } from "../lib/presentation"
+import { eudrError, LEGAL_DOC_KIND_LABEL } from "../lib/presentation"
 
 interface PlotLegalDocumentsLayerProps {
   registryEntryId: string
@@ -43,7 +42,7 @@ export function PlotLegalDocumentsLayer({
         type: "success",
       })
     } catch (err) {
-      toast.add({ title: parseApiError(err).message, type: "error" })
+      toast.add({ title: eudrError(err), type: "error" })
     }
   }
 

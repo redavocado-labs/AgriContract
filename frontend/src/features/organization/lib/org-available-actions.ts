@@ -44,9 +44,34 @@ export function getMemberRowActions(
     canToggleTrade: !member.suspended,
     canRevokeAuthorization:
       member.permissions.includes("SIGN") ||
+      member.permissions.includes("ADMINISTER") ||
       Boolean(member.authorizationExpiresAt),
     canRemove: !isSelf,
   }
+}
+
+/**
+ * Checks whether an organization review carries any source mismatch signal
+ * requiring an explicit `overrideReason` when the checker approves (golden-flow-api.yaml).
+ */
+export function hasOrganizationReviewSourceMismatch(review: OrgReview): boolean {
+  const hasCheckMismatch = Boolean(
+    review.proposal?.checks.some((check) => check.result === "MISMATCH")
+  )
+  const hasRepresentativeMismatch = review.anomalySignals.includes(
+    "REPRESENTATIVE_MISMATCH"
+  )
+  const hasTaxMismatch =
+    review.taxVerification?.taxStatus === "INVALID" ||
+    review.taxVerification?.taxStatus === "INACTIVE"
+  const hasBankHolderMismatch =
+    review.submission?.accountHolderMatchesLegalName === false
+  return (
+    hasCheckMismatch ||
+    hasRepresentativeMismatch ||
+    hasTaxMismatch ||
+    hasBankHolderMismatch
+  )
 }
 
 /** Rule D132: 2-Operator maker-checker (checker must be different from maker). */
