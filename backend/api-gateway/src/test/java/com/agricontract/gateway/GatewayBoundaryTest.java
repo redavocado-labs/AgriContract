@@ -390,6 +390,9 @@ class GatewayBoundaryTest {
             new StaffAction("GET", "/api/v1/admin/users/user-456", "OPERATOR"),
             new StaffAction("POST", "/api/v1/admin/users/user-456/verify", "OPERATOR"),
             new StaffAction("POST", "/api/v1/admin/users/user-456/reject", "OPERATOR"),
+            // #978 (#748): KYC document list and download for the OPERATOR review
+            new StaffAction("GET", "/api/v1/admin/users/user-456/kyc-documents", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/users/user-456/kyc-documents/" + LISTING_ID, "OPERATOR"),
             new StaffAction("PUT", "/api/v1/admin/users/user-456/role", "ADMIN"),
             new StaffAction("POST", CONTRACT + "/breach-cases/" + LISTING_ID + "/review", "ARBITRATOR"),
             new StaffAction("POST", CONTRACT + "/breach-cases/" + LISTING_ID + "/resolve", "ARBITRATOR"),
