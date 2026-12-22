@@ -63,6 +63,14 @@ spring:
             - name: ClientIpRateLimit
               args:
                 requestsPerMinute: ${GATEWAY_AUDIT_HASH_RATE_LIMIT_PER_MINUTE:60}
+        # #1024 (D141, hash-chain 4.7): the PDF signing certificate for the public "verify document signature"
+        # page, security: [] in the contract. Only this exact path; /api/v1/public/** has no route of its own.
+        - id: audit-document-signing-certificate
+          uri: ${AUDIT_SERVICE_URL:http://localhost:8092}
+          order: 0
+          predicates:
+            - Path=/api/v1/public/document-signing-certificate
+            - Method=GET
         # Statement export is a file download: it gets its own, longer response timeout (gateway design 5.1).
         - id: escrow-statements
           uri: ${ESCROW_SERVICE_URL:http://localhost:8084}

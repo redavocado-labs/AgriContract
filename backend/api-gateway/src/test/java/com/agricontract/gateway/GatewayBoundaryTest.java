@@ -588,6 +588,50 @@ class GatewayBoundaryTest {
         assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
     }
 
+    // #1024: the public "verify document signature" page needs no token, and a stale one in the browser is ignored
+    @ParameterizedTest
+    @ValueSource(strings = {"", VALID_TOKEN, EXPIRED_TOKEN})
+    void documentSigningCertificate_isForwardedAnonymously(String token) throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(200));
+
+        WebTestClient.RequestHeadersSpec<?> request = client.get()
+                .uri("/api/v1/public/document-signing-certificate")
+                .header("X-User-Id", "attacker");
+        if (!token.isEmpty()) {
+            request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        }
+        request.exchange().expectStatus().isOk();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getPath()).isEqualTo("/api/v1/public/document-signing-certificate");
+        assertThat(received.getHeader("X-User-Id")).isNull();
+        assertThat(received.getHeader(HttpHeaders.AUTHORIZATION)).isNull();
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT", "DELETE"})
+    void documentSigningCertificate_otherMethods_are404AndNeverForwarded(String method) throws InterruptedException {
+        client.method(HttpMethod.valueOf(method)).uri("/api/v1/public/document-signing-certificate")
+                .exchange()
+                .expectStatus().isNotFound();
+
+        assertNotForwarded();
+    }
+
+    // #1024: the rule opens one exact path; siblings under /api/v1/public stay behind the authenticated default
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/public/other", "/api/v1/public/document-signing-certificate/extra",
+            "/api/v1/public"})
+    void otherPublicPaths_withoutToken_are401AndNeverForwarded(String path) throws InterruptedException {
+        client.get().uri(path)
+                .exchange()
+                .expectStatus().isUnauthorized();
+
+        assertNotForwarded();
+    }
+
     // #630: the party evidence log carries the usual identity, and audit-service decides whether the caller is a party
     @Test
     void partyAuditTrail_isForwardedWithTheGatewaySecretAndJwtIdentity() throws InterruptedException {
