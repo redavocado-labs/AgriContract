@@ -514,6 +514,8 @@ services:
       EMAIL_VERIFICATION_PEPPER: ${EMAIL_VERIFICATION_PEPPER:?EMAIL_VERIFICATION_PEPPER must be set in .env}
       # D59: unverified self-registered accounts are deleted this long after creation; demo: PT10M.
       UNVERIFIED_ACCOUNT_MAX_AGE: ${UNVERIFIED_ACCOUNT_MAX_AGE:-PT24H}
+      # staff lock writes locked-user:<userId> for the gateway (D162); best effort, user-service runs without Redis
+      REDIS_URL: redis://redis:6379
     depends_on:
       user-db:
         condition: service_healthy
@@ -521,6 +523,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      redis:
+        condition: service_started
     networks:
       - agricontract-net
     healthcheck:

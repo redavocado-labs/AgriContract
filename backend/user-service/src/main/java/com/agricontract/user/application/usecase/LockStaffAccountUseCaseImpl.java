@@ -5,6 +5,7 @@ import com.agricontract.user.application.dto.StaffLockCommand;
 import com.agricontract.user.application.exception.IdempotencyKeyReusedException;
 import com.agricontract.user.application.port.IdempotencyStore;
 import com.agricontract.user.application.port.IdentityAccounts;
+import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.service.RequestFingerprint;
@@ -29,7 +30,9 @@ import java.util.NoSuchElementException;
  * for an ADMIN, every ADMIN row) while the profile, the idempotency record and the outbox rows are written; Keycloak
  * is called last, still inside it, so a Keycloak failure rolls everything back. A commit failing after Keycloak
  * answered leaves the login disabled but the profile unlocked: the ADMIN repeats the request, and Keycloak disable
- * and enable are idempotent. Already locked (or already unlocked) is a no-op that publishes nothing.
+ * and enable are idempotent. Already locked (or already unlocked) is a no-op that publishes nothing. Right after
+ * Keycloak, the gateway's denylist entry is written on lock and deleted on unlock (D162), so it follows Keycloak's
+ * state in the same failure cases; a denylist failure never fails the request.
  */
 @Service
 @RequiredArgsConstructor
@@ -44,6 +47,7 @@ public class LockStaffAccountUseCaseImpl implements LockStaffAccountUseCase {
     private final StaffAccountPublisher publisher;
     private final TransactionRunner transactions;
     private final Clock clock;
+    private final LockedStaffDenylist denylist;
 
     @Override
     public StaffAccountResponse lock(StaffLockCommand command) {
@@ -68,6 +72,8 @@ public class LockStaffAccountUseCaseImpl implements LockStaffAccountUseCase {
             publisher.staffAccountChanged(saved, StaffAccountAction.LOCKED, command.actorId(),
                     command.reason().trim(), now, otherAdmins(command.actorId()));
             identityAccounts.disableAndLogout(command.targetUserId());
+            // D162: the gateway refuses the access token the account may still hold (best effort, never throws).
+            denylist.add(command.targetUserId());
             log.info("event=staff_account_locked userId={} role={} actor={}", command.targetUserId(),
                     account.getRole(), command.actorId());
             return StaffAccountResponse.from(saved);
@@ -86,6 +92,7 @@ public class LockStaffAccountUseCaseImpl implements LockStaffAccountUseCase {
             publisher.staffAccountChanged(saved, StaffAccountAction.UNLOCKED, command.actorId(),
                     command.reason().trim(), now(), otherAdmins(command.actorId()));
             identityAccounts.enable(command.targetUserId());
+            denylist.remove(command.targetUserId());
             log.info("event=staff_account_unlocked userId={} role={} actor={}", command.targetUserId(),
                     account.getRole(), command.actorId());
             return StaffAccountResponse.from(saved);
