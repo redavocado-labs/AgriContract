@@ -61,11 +61,12 @@ class CatalogEventConsumerTest {
                 case "bank-service" -> CatalogEvent.BANK;
                 case "reputation-service" -> CatalogEvent.REPUTATION;
                 case "user-service" -> CatalogEvent.USER;
+                case "conversation-service" -> CatalogEvent.CONVERSATION;
                 default -> throw new AssertionError(producer);
             });
         }
         assertThat(CatalogEvent.ALL).extracting(CatalogEvent::eventType).doesNotHaveDuplicates()
-                .doesNotContain("contract.signed").hasSize(21);
+                .doesNotContain("contract.signed").hasSize(22);
     }
 
     @Test
@@ -113,6 +114,13 @@ class CatalogEventConsumerTest {
         assertThat(lock.subjectId()).isEqualTo("SYSTEM");
         samples.get("bank.security_lock_changed").put("action", "UNLOCKED");
         assertThat(command("bank.security_lock_changed", samples).sourceType()).isEqualTo("SECURITY_UNLOCK_TRIGGERED");
+
+        AuditIngestCommand head = command("conversation.chain_head_recorded", samples);
+        assertThat(head.sourceType()).isEqualTo("CONVERSATION_CHAIN_HEAD");
+        assertThat(head.subjectType()).isEqualTo(SubjectType.CONTRACT);
+        assertThat(head.subjectId()).isEqualTo(samples.get("conversation.chain_head_recorded").get("contractId"));
+        assertThat(head.sourceHash()).isEqualTo(HASH_B);
+        assertThat(head.content()).containsEntry("lastSequence", "42");
 
         AuditIngestCommand large = command("bank.large_transaction_flagged", samples);
         assertThat(large.sourceType()).isEqualTo("LARGE_TRANSACTION_FLAGGED");
@@ -219,6 +227,9 @@ class CatalogEventConsumerTest {
         bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("operatorId", null)));
         bad.add(() -> mutate("user.staff_account_changed", p -> p.put("action", "DELETED")));
         bad.add(() -> mutate("bank.large_transaction_flagged", p -> p.put("transferId", "not-a-uuid")));
+        bad.add(() -> mutate("conversation.chain_head_recorded", p -> p.put("headHash", "not-a-hash")));
+        bad.add(() -> mutate("conversation.chain_head_recorded", p -> p.put("conversationId", "not-a-uuid")));
+        bad.add(() -> mutate("conversation.chain_head_recorded", p -> p.remove("lastSequence")));
         bad.add(() -> mutate("user.staff_account_changed", p -> p.put("userId", "not-a-uuid")));
         bad.add(() -> mutate("user.staff_account_changed", p -> p.remove("actorUserId")));
         for (Runnable r : bad) {
@@ -305,6 +316,8 @@ class CatalogEventConsumerTest {
         s.put("bank.verifier_key_registered", map("publicKeyFingerprint", "SHA256:abc", "rotationSignedByOldKey", null));
         s.put("bank.security_lock_changed", map("action", "LOCKED", "verifierOrgId", "VICOFA", "reason", "hash mismatch",
                 "signedPayload", map("nonce", "n-1", "signature", "sig")));
+        s.put("conversation.chain_head_recorded", map("conversationId", id(), "contractId", contract,
+                "lastSequence", 42, "headHash", HASH_B, "recordedAt", "2026-11-24T03:00:00Z"));
         s.put("bank.large_transaction_flagged", map("transferId", id(), "relatedEntryId", null, "contractId", contract,
                 "userId", id(), "amount", "620000000.00", "transferType", "LOCK_MILESTONE",
                 "occurredAt", "2026-11-24T03:00:00Z"));
