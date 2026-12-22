@@ -30,20 +30,18 @@ test('supersede: replacement signed, old contract refunded to zero and SUPERSEDE
     await f.sign(api, trace, old, 'SELLER');
     await f.contractReaches(api, trace, t, old.contractId, 'ACTIVE', activeAndFunded);
 
-    const proposed = await f.proposeReplacement(api, trace, t, old.contractId, listing, [800]);
-    assert.equal(proposed.status, 'OFFERED');
+    const draft = await f.proposeReplacement(api, trace, t, old.contractId, listing, [800]);
+    assert.equal(draft.status, 'OFFERED');
+    assert.equal(draft.replacesContractId, old.contractId);
     await f.confirmReplacement(api, trace, t, old.contractId);
 
-    // Until the second signature the old contract keeps running. The link is read from the draft as the
-    // contract screen reads it (the 201 of the proposal does not carry replacesContractId yet).
-    const draft = await f.getContract(api, t, proposed.contractId);
-    assert.equal(draft.replacesContractId, old.contractId);
+    // Until the second signature the old contract keeps running.
     await f.sign(api, trace, draft, 'BUYER');
     assert.equal((await f.getContract(api, t, old.contractId)).status, 'ACTIVE');
     await f.sign(api, trace, draft, 'SELLER');
 
     const superseded = await f.contractReaches(api, trace, t, old.contractId, 'SUPERSEDED');
-    assert.equal(superseded.supersededByContractId, proposed.contractId);
+    assert.equal(superseded.supersededByContractId, draft.contractId);
     const oldLedger = ledgerOf(old.contractId);
     trace.remember('oldLedger', oldLedger);
     assert.deepEqual(remainingLock(oldLedger), ZERO_LOCK);
@@ -51,9 +49,9 @@ test('supersede: replacement signed, old contract refunded to zero and SUPERSEDE
       assert.equal(entriesOf(oldLedger, sanction).length, 0, `${sanction} on a no-fault replacement`);
     }
 
-    const replacement = await f.contractReaches(api, trace, t, proposed.contractId, 'ACTIVE', activeAndFunded);
+    const replacement = await f.contractReaches(api, trace, t, draft.contractId, 'ACTIVE', activeAndFunded);
     assert.equal(replacement.replacesContractId, old.contractId);
-    const newLedger = ledgerOf(proposed.contractId);
+    const newLedger = ledgerOf(draft.contractId);
     trace.remember('newLedger', newLedger);
     // From zero: the new contract's ledger holds only its own locks, one per fund.
     assert.deepEqual(
@@ -61,9 +59,9 @@ test('supersede: replacement signed, old contract refunded to zero and SUPERSEDE
       ['LOCK_BUYER_DEPOSIT', 'LOCK_MILESTONE', 'LOCK_SELLER_DEPOSIT'],
     );
 
-    await f.terminateByAgreement(api, trace, t, proposed.contractId);
-    await f.contractReaches(api, trace, t, proposed.contractId, 'TERMINATED');
-    assert.deepEqual(remainingLock(ledgerOf(proposed.contractId)), ZERO_LOCK);
+    await f.terminateByAgreement(api, trace, t, draft.contractId);
+    await f.contractReaches(api, trace, t, draft.contractId, 'TERMINATED');
+    assert.deepEqual(remainingLock(ledgerOf(draft.contractId)), ZERO_LOCK);
     assert.deepEqual(ledgerOf(old.contractId), oldLedger, 'ending the replacement moved money of the old contract');
   });
 });
