@@ -18,6 +18,9 @@ spring:
     port: 5672
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+    # #987: OutboxPoller marks a row PUBLISHED only on a broker confirm and no return (mandatory)
+    publisher-confirm-type: correlated
+    publisher-returns: true
     # listener retry and no-requeue live in RabbitMQConfig: Boot's listener.simple.retry also retries rejected deliveries
 
 gateway:

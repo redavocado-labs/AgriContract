@@ -228,6 +228,31 @@ class PlotRegistryPersistenceTest {
                 .containsExactlyInAnyOrder("listing-a=plot-a", "listing-b=plot-b");
     }
 
+    // #987: listing pages use the contract's default sort NEWEST, listingId breaking ties, never a client field
+    @Test
+    void listingPages_newestFirst_tiesByListingId() {
+        PlotFixtures.insertRegistryEntry(jdbcTemplate, "plot-a", "seller-1");
+        for (String id : List.of("listing-b", "listing-old", "listing-a", "listing-new")) {
+            listingRepository.save(Listing.create(new ListingId(id), "seller-1", new ProductId("product-1"),
+                    "Ca phe Robusta", "https://cdn.test/cover.jpg", new BigDecimal("100"), new BigDecimal("10"),
+                    new BigDecimal("50000.00"), List.of(PlotFixtures.listingPlot("plot-a")), GoodsFixtures.coffeeGoods()));
+        }
+        jdbcTemplate.update("UPDATE listings SET created_at = '2026-12-01 08:00:00' WHERE listing_id IN ('listing-a', 'listing-b')");
+        jdbcTemplate.update("UPDATE listings SET created_at = '2026-11-01 08:00:00' WHERE listing_id = 'listing-old'");
+        jdbcTemplate.update("UPDATE listings SET created_at = '2026-12-02 08:00:00' WHERE listing_id = 'listing-new'");
+
+        List<String> expected = List.of("listing-new", "listing-a", "listing-b", "listing-old");
+        assertThat(listingRepository.findBySellerId("seller-1",
+                com.agricontract.product.domain.repository.PageQuery.of(0, 10)))
+                .extracting(l -> l.getListingId().value()).containsExactlyElementsOf(expected);
+        assertThat(listingRepository.findOpenForReservation(
+                com.agricontract.product.domain.repository.PageQuery.of(0, 10)))
+                .extracting(l -> l.getListingId().value()).containsExactlyElementsOf(expected);
+        assertThat(listingRepository.findBySellerId("seller-1",
+                com.agricontract.product.domain.repository.PageQuery.of(1, 2)))
+                .extracting(l -> l.getListingId().value()).containsExactly("listing-b", "listing-old");
+    }
+
     @Test
     void sellerPage_onlyTheSellersEntries_newestImportFirst_tiesById() {
         Instant hourAgo = NOW.minus(1, ChronoUnit.HOURS);
