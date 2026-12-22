@@ -17,7 +17,7 @@ import {
   useSendMessage,
 } from "../hooks/use-conversations"
 import { getConversationAvailableActions } from "../lib/available-actions"
-import { conversationOriginLabel, systemEventLabel } from "../lib/presentation"
+import { conversationKindLabel, systemEventLabel } from "../lib/presentation"
 
 interface ConversationThreadProps {
   conversation: Conversation
@@ -91,7 +91,7 @@ export function ConversationThread({
         <div className="space-y-0.5">
           <h2 className="text-h2 font-bold text-text-primary">{partnerName}</h2>
           <p className="text-caption text-text-secondary">
-            {conversationOriginLabel(conversation.origin)}
+            {conversationKindLabel(conversation.kind)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -103,9 +103,9 @@ export function ConversationThread({
               Xem yêu cầu báo giá
             </Link>
           ) : null}
-          {conversation.contractIds[0] ? (
+          {conversation.contractId ? (
             <Link
-              to={`/contracts/${encodeURIComponent(conversation.contractIds[0])}`}
+              to={`/contracts/${encodeURIComponent(conversation.contractId)}`}
               className="text-meta font-semibold text-primary hover:underline"
             >
               Mở hợp đồng

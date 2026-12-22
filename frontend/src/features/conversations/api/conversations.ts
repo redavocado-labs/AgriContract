@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { apiClient, newIdempotencyKey } from "@/shared/api/client"
 
-export const conversationOriginSchema = z.enum(["RFQ", "DIRECT_OFFER"])
-export type ConversationOrigin = z.infer<typeof conversationOriginSchema>
+export const conversationKindSchema = z.enum(["RFQ", "CONTRACT"])
+export type ConversationKind = z.infer<typeof conversationKindSchema>
 
 export const conversationStatusSchema = z.enum(["OPEN", "READ_ONLY"])
 export type ConversationStatus = z.infer<typeof conversationStatusSchema>
@@ -52,13 +52,14 @@ export const conversationSchema = z.object({
   buyerOrganizationName: z.string().optional(),
   sellerOrganizationId: z.string().min(1),
   sellerOrganizationName: z.string().optional(),
-  origin: conversationOriginSchema,
+  kind: conversationKindSchema,
   rfqId: z.string().nullable().optional().default(null),
   rfqSummary: conversationRfqSummarySchema.nullable().optional().default(null),
   rfqUpdatedSinceLastRead: z.boolean().optional().default(false),
-  contractIds: z.array(z.string()),
+  contractId: z.string().nullable(),
   status: conversationStatusSchema,
   sellerVisible: z.boolean(),
+  lastMessagePreview: z.string().nullable().optional().default(null),
   lastMessageAt: z.string().nullable().optional().default(null),
   unread: z.number().int().min(0),
   bindingNotice: z
@@ -77,6 +78,17 @@ export const conversationPageSchema = z.object({
 })
 export type ConversationPage = z.infer<typeof conversationPageSchema>
 
+export const conversationMessageListingSummarySchema = z.object({
+  listingId: z.string().min(1),
+  productName: z.string(),
+  unitPrice: z.number().nullable().optional().default(null),
+  coverImageFileId: z.string().nullable().optional().default(null),
+  status: z.string(),
+})
+export type ConversationMessageListingSummary = z.infer<
+  typeof conversationMessageListingSummarySchema
+>
+
 export const conversationMessageSchema = z.object({
   messageId: z.string().min(1),
   conversationId: z.string().min(1),
@@ -87,6 +99,10 @@ export const conversationMessageSchema = z.object({
   senderOrganizationId: z.string().nullable().optional().default(null),
   text: z.string().nullable().optional().default(null),
   listingId: z.string().nullable().optional().default(null),
+  listingSummary: conversationMessageListingSummarySchema
+    .nullable()
+    .optional()
+    .default(null),
   rfqVersion: z.number().int().nullable().optional().default(null),
   matchScore: z.number().nullable().optional().default(null),
   systemEvent: systemEventTypeSchema.optional().default(null),
