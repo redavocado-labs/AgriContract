@@ -45,6 +45,14 @@ class ConsumerQueuesDeclaredAheadTest {
         });
     }
 
+    /** D163: reputation-service does not consume bank.large_transaction_flagged in Phase 2; audit-service does. */
+    @Test
+    void largeTransactionFlagged_goesToAuditOnly() {
+        assertThat(queue("audit-svc.bank.large_transaction_flagged").getArguments())
+                .containsEntry("x-dead-letter-exchange", "agricontract.audit.dlx");
+        assertThat(declared(Queue.class).map(Queue::getName)).noneMatch(name -> name.startsWith("reputation-svc."));
+    }
+
     @Test
     void noQueueIsDeclaredTwice() {
         List<String> names = declared(Queue.class).map(Queue::getName).toList();

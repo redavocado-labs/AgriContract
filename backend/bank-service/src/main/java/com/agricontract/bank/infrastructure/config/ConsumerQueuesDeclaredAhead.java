@@ -61,8 +61,6 @@ public class ConsumerQueuesDeclaredAhead {
         List<Declarable> declarables = new ArrayList<>(List.of(bank));
         addQueues(declarables, bank, "escrow-svc.", ESCROW_DLX, RESULT_KEYS);
         addQueues(declarables, bank, "audit-svc.", "agricontract.audit.dlx", AUDIT_KEYS);
-        addQueues(declarables, bank, "reputation-svc.", "agricontract.reputation.dlx",
-                List.of("bank.large_transaction_flagged"));
         return new Declarables(declarables);
     }
 
