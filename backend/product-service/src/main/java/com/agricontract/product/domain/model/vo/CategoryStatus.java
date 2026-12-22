@@ -4,7 +4,6 @@ public enum CategoryStatus {
     PENDING,
     APPROVED,
     REJECTED,
-    // CategoryDetail.status / listCategoriesForReview (#901). Planned: archiveCategory is not built yet, so no category
-    // reaches it; the filter accepts it and answers an empty page.
+    // D157: archiveCategory / unarchiveCategory (APPROVED ⇄ ARCHIVED)
     ARCHIVED
 }

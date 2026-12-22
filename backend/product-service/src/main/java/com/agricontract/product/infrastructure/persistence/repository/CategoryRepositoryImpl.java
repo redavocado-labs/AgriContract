@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -114,13 +113,13 @@ public class CategoryRepositoryImpl implements CategoryRepository {
         Sort order = status == CategoryStatus.PENDING
                 ? Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("categoryId"))
                 : Sort.by(Sort.Order.asc("name"), Sort.Order.asc("categoryId"));
-        return listings(categoryJpaRepository.findForReview(status, namePattern(nameContains),
+        return listings(categoryJpaRepository.findForReview(status, LikePatterns.contains(nameContains),
                 PageRequest.of(page.page(), page.size(), order)));
     }
 
     @Override
     public long countForReview(CategoryStatus status, String nameContains) {
-        return categoryJpaRepository.countForReview(status, namePattern(nameContains));
+        return categoryJpaRepository.countForReview(status, LikePatterns.contains(nameContains));
     }
 
     private List<CategoryListing> listings(List<CategoryJpaEntity> entities) {
@@ -135,14 +134,5 @@ public class CategoryRepositoryImpl implements CategoryRepository {
         return entities.stream().map(e -> new CategoryListing(categoryMapper.toDomain(e),
                 e.getCreatedAt() == null ? null : e.getCreatedAt().toInstant(ZoneOffset.UTC),
                 counts.getOrDefault(e.getCategoryId(), 0L))).toList();
-    }
-
-    // "contains", case-insensitive; the caller's % and _ match themselves
-    static String namePattern(String nameContains) {
-        if (nameContains == null || nameContains.isBlank()) {
-            return null;
-        }
-        return "%" + nameContains.strip().toLowerCase(Locale.ROOT)
-                .replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 }

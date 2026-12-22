@@ -169,6 +169,17 @@ class SavedListingIntegrationTest {
     }
 
     @Test
+    void save_aSuspendedListing_is404_andWritesNoRow() {
+        jdbcTemplate.update("UPDATE listings SET suspended_at = UTC_TIMESTAMP(6), suspended_reason = 'Anh sai san pham', "
+                + "suspended_by = 'operator-1' WHERE listing_id = 'listing-1'");
+
+        assertThatThrownBy(() -> save.execute("buyer-1", "listing-1", key()))
+                .isInstanceOf(ListingNotFoundException.class);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM saved_listings WHERE listing_id = 'listing-1'",
+                Long.class)).isZero();
+    }
+
+    @Test
     void aClosedSavedListing_staysInTheList_withItsStatus() {
         save.execute("buyer-1", "listing-2", key());
         close.execute(SELLER, "listing-2", key());
