@@ -36,9 +36,8 @@ Only the owning service defines and persists a business enum. Consumers use the 
 | Consent action / statement | owning business service; contract-service for golden flow | Action-specific values and versioned server-owned statement codes; contract-document-consent §4 |
 | Contract document type/state | contract-service | `DRAFT_PREVIEW`, `PARTIALLY_SIGNED`, `FINAL_SIGNED_CONTRACT`, `ACTIVATION_CONFIRMATION`, `DELIVERY_RECEIPT`, `INSPECTION_RECORD`; state `PENDING|READY|FAILED`; contract-document-consent §5 |
 | Milestone delivery state | contract-service | `CREATED`, `IN_PROGRESS`, `SELLER_WEIGHED`, `BUYER_RECEIVED`, `AWAITING_SELLER_RESPONSE`, `CONTESTED`, `FORCE_MAJEURE_PENDING_REVIEW`, `SETTLED`; milestone design §3.2 |
-| Milestone funding state | escrow-service projection | `FUNDING_PENDING`, `LOCKED`, `FUNDING_FAILED`; milestone design §6b |
 | Deposit state | escrow-service projection | `DEPOSIT_LOCKED`, `DEPOSIT_RELEASED`, `DEPOSIT_SEIZED`; milestone design §2.3 |
-| Escrow milestone state | escrow-service projection | `LOCKED`, `PROVISIONALLY_RELEASED`, `RELEASED`, `REFUNDED`, `PENALIZED`; milestone design §2.3/§3.2 |
+| Escrow milestone state (funding + settlement) | escrow-service projection, internal (not on any wire) | `FUNDING_PENDING`, `FUNDING_FAILED`, `LOCKED`, `SETTLING`, `SETTLED`; milestone design §6b, §7.1. Level 2 provisional settlement (#250) adds `PROVISIONALLY_RELEASED` (milestone design §3.2) |
 | Ledger entry type | bank-service | `LOCK_BUYER_DEPOSIT`, `LOCK_SELLER_DEPOSIT`, `LOCK_MILESTONE`, `RELEASE_TO_SELLER`, `REFUND_TO_BUYER`, `DEPOSIT_FORFEITURE`, `CONTRACTUAL_PENALTY`, `DAMAGES_COMPENSATION`; bank design §2 |
 | Ledger fund type | bank-service | `BUYER_DEPOSIT`, `SELLER_DEPOSIT`, `MILESTONE_PAYMENT`; bank design §2 |
 | Remedy type | contract-service decision; serialized to escrow/bank | `NONE`, `PAYMENT_SETTLEMENT`, `PAYMENT_REFUND`, `DEPOSIT_FORFEITURE`, `CONTRACTUAL_PENALTY`, `DAMAGES_COMPENSATION`; milestone §6.7 and bank §2 |

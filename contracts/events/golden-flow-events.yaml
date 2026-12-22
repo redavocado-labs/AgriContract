@@ -1194,7 +1194,7 @@ $defs:
               forceMajeureClaimId: {$ref: "#/$defs/uuid"}
               decision: {enum: [APPROVED, REJECTED]}
         x-publisher: contract-service
-        x-consumers: [escrow-service, audit-service]
+        x-consumers: [audit-service]
         x-source: milestone-escrow-phase2-design.md sections 3.2 and 7.1
   milestoneCancelledWithPenalty:
     allOf:

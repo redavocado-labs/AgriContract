@@ -149,7 +149,9 @@ FUNDING_PENDING -> LOCKED
 ```text
 Deposit leg: required -> lock requested -> locked
                          \-> failed -> retry same leg
-Escrow milestone: FUNDING_PENDING -> LOCKED -> PROVISIONALLY_RELEASED -> RELEASED|REFUNDED|PENALIZED
+Escrow milestone: FUNDING_PENDING -> LOCKED -> SETTLING -> SETTLED
+                  \-> FUNDING_FAILED (after the last retry)
+                  (Level 2, #250, planned: LOCKED -> PROVISIONALLY_RELEASED -> SETTLED)
 ```
 
 Escrow stores state only. Bank ledger is the money source of truth. Every bank request carries `sourceEventId`, `fundType`, nullable/non-null remedy identifiers as applicable, `entryType`, and strictly positive `amount`. `remedyLegId` is unique; `remedyDecisionId` groups multiple legs.
