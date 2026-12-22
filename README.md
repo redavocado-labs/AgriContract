@@ -143,7 +143,7 @@ All passwords are `pass123` (local only).
 | `inspector1` | INSPECTOR |
 | `operator1` | OPERATOR |
 | `arbitrator1` | ARBITRATOR |
-| `admin1` | ADMIN |
+| `admin1`, `admin2` | ADMIN |
 
 ## Testing
 

@@ -50,6 +50,11 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
     }
 
     @Override
+    public List<UserProfile> findInspectorLicencesExpiring(Instant after, Instant until) {
+        return jpaRepository.findInspectorLicencesExpiring(after, until).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
     public boolean existsByEmail(String email) {
         return jpaRepository.existsByEmailOrVerifiedEmail(email, email);
     }

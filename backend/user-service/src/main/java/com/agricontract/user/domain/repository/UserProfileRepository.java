@@ -20,6 +20,9 @@ public interface UserProfileRepository {
     // Accounts of this role that no ADMIN has locked, ordered by userId.
     List<UserProfile> findUnlockedByRole(Role role);
 
+    // Unlocked INSPECTORs whose recorded licence expires after `after` and no later than `until` (design §13 reminders).
+    List<UserProfile> findInspectorLicencesExpiring(Instant after, Instant until);
+
     // True when any profile has this address as contact or proven email (case-insensitive).
     boolean existsByEmail(String email);
 

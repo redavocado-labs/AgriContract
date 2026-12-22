@@ -39,6 +39,8 @@ public class SecurityConfig {
                         // Staff accounts (design §13, D141): ADMIN creates, locks and unlocks.
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/staff", "/api/v1/admin/staff/*/lock",
                                 "/api/v1/admin/staff/*/unlock").hasRole("ADMIN")
+                        // D141: OPERATOR enters the INSPECTOR licence expiry after checking the licence.
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/staff/*/inspector-licence").hasRole("OPERATOR")
                         // searchAccounts (contract x-roles)
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/accounts")
                         .hasAnyRole("ADMIN", "OPERATOR", "ARBITRATOR")

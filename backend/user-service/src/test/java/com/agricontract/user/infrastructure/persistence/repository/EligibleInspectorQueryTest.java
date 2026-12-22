@@ -54,6 +54,9 @@ class EligibleInspectorQueryTest {
         String locked = insert("INSPECTOR", "VERIFIED", null);
         jdbc.update("UPDATE user_profiles SET staff_locked_at = ? WHERE user_id = ?",
                 LocalDateTime.ofInstant(NOW.minusSeconds(60), ZoneOffset.UTC), locked);
+        // D141: OPERATOR has not entered the licence yet, so a null expiry is not "no expiry" here.
+        String notRecorded = insert("INSPECTOR", "VERIFIED", null);
+        jdbc.update("UPDATE user_profiles SET inspector_licence_recorded_at = NULL WHERE user_id = ?", notRecorded);
         assertThat(query.findEligibleInspectors(NOW)).extracting(UserProfileJpaEntity::getUserId)
                 .containsExactlyInAnyOrder(unlimited, future);
         var service = new ListEligibleInspectorsUseCaseImpl(users, Clock.fixed(NOW, ZoneOffset.UTC));
@@ -76,9 +79,11 @@ class EligibleInspectorQueryTest {
     private String insert(String role, String status, Instant expiry) {
         String id = UUID.randomUUID().toString();
         jdbc.update("""
-            INSERT INTO user_profiles(user_id,organization_name,role,email,verification_status,authorization_expires_at,version)
-            VALUES (?,'private organization',?,'private@example.test',?,?,0)
-            """, id, role, status, expiry == null ? null : LocalDateTime.ofInstant(expiry, ZoneOffset.UTC));
+            INSERT INTO user_profiles(user_id,organization_name,role,email,verification_status,authorization_expires_at,
+                                      inspector_licence_recorded_at,version)
+            VALUES (?,'private organization',?,'private@example.test',?,?,?,0)
+            """, id, role, status, expiry == null ? null : LocalDateTime.ofInstant(expiry, ZoneOffset.UTC),
+                LocalDateTime.ofInstant(NOW.minusSeconds(86400), ZoneOffset.UTC));
         return id;
     }
 }

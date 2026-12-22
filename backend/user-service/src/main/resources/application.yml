@@ -50,6 +50,10 @@ user:
   # D162: how long locked-user:<userId> lives; the realm's accessTokenLifespan, the longest an old token stays valid.
   locked-staff-denylist:
     ttl: ${LOCKED_STAFF_DENYLIST_TTL:PT5M}
+  # D141 (design §13): reminders 7 and 2 days before an INSPECTOR licence expires.
+  inspector-licence-reminder:
+    enabled: ${INSPECTOR_LICENCE_REMINDER_ENABLED:true}
+    interval-ms: ${INSPECTOR_LICENCE_REMINDER_INTERVAL_MS:3600000}
   dlq-monitor:
     enabled: ${USER_DLQ_MONITOR_ENABLED:true}
     interval-ms: ${USER_DLQ_MONITOR_INTERVAL_MS:300000}

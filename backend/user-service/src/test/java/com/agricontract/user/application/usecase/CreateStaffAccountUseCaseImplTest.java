@@ -10,6 +10,8 @@ import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
+import com.agricontract.user.domain.exception.StaffAccountLockedException;
+import com.agricontract.user.domain.exception.StaffRoleNotAvailableException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.StaffAccountAction;
@@ -100,6 +102,41 @@ class CreateStaffAccountUseCaseImplTest {
         assertThatThrownBy(() -> useCase.execute(command(Role.SELLER))).isInstanceOf(IllegalArgumentException.class);
 
         verifyNoInteractions(identity, publisher);
+    }
+
+    // D141 (answer on #875, 22/12): ADMIN accounts come only from the seed or the Keycloak console.
+    @Test
+    void create_admin_isABadRequestBeforeAnything() {
+        assertThatThrownBy(() -> useCase.execute(command(Role.ADMIN)))
+                .isInstanceOf(StaffRoleNotAvailableException.class);
+
+        verifyNoInteractions(identity, idempotency, publisher);
+    }
+
+    // A new INSPECTOR is created, but is not assignable until OPERATOR enters the licence (eligibility query, V14).
+    @Test
+    void create_inspector_hasNoRecordedLicence() {
+        when(identity.createStaffAccount("op@example.test", "Ban Van hanh", "INSPECTOR")).thenReturn(NEW_ID);
+
+        useCase.execute(command(Role.INSPECTOR));
+
+        ArgumentCaptor<UserProfile> saved = ArgumentCaptor.forClass(UserProfile.class);
+        verify(users).save(saved.capture());
+        assertThat(saved.getValue().isInspectorLicenceRecorded()).isFalse();
+        assertThat(saved.getValue().getAuthorizationExpiresAt()).isNull();
+    }
+
+    @Test
+    void create_byALockedAdmin_isForbidden_andCreatesNoLogin() {
+        UserProfile locked = admin(ACTOR);
+        locked.lockStaff(OTHER_ADMIN, NOW.minusSeconds(60));
+        when(users.findById(new UserId(ACTOR))).thenReturn(Optional.of(locked));
+
+        assertThatThrownBy(() -> useCase.execute(command(Role.OPERATOR)))
+                .isInstanceOf(StaffAccountLockedException.class);
+
+        verifyNoInteractions(identity, publisher);
+        verify(users, never()).save(any());
     }
 
     @Test

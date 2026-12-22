@@ -73,6 +73,10 @@ public class UserProfileJpaEntity {
     @Column(name = "staff_locked_at")
     private Instant staffLockedAt;
 
+    // INSPECTOR only (V14, design §13): when an OPERATOR last entered the licence; NULL = not entered, not assignable.
+    @Column(name = "inspector_licence_recorded_at")
+    private Instant inspectorLicenceRecordedAt;
+
     @Version
     @Column(nullable = false)
     private Long version;

@@ -7,8 +7,10 @@ import com.agricontract.user.application.port.IdempotencyStore;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.application.port.TransactionRunner;
+import com.agricontract.user.application.service.ActingStaff;
 import com.agricontract.user.application.service.RequestFingerprint;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
+import com.agricontract.user.domain.exception.StaffRoleNotAvailableException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.StaffAccountAction;
@@ -27,7 +29,8 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 
 /**
- * ADMIN creates an OPERATOR, ARBITRATOR, INSPECTOR or ADMIN account (user-service design §13, D141). Keycloak is not
+ * ADMIN creates an OPERATOR, ARBITRATOR or INSPECTOR account (user-service design §13, D141); ADMIN accounts come only
+ * from the seed or the Keycloak console. A new INSPECTOR is not assignable until OPERATOR enters the licence. Keycloak is not
  * in the database transaction, so the login is created first, then the set-password mail is sent, then the profile,
  * the idempotency record and the outbox rows commit together; when any step after the login fails the login is
  * deleted again, so a failed request leaves no account behind. A replay with the same key and request returns the
@@ -51,6 +54,12 @@ public class CreateStaffAccountUseCaseImpl implements CreateStaffAccountUseCase 
         if (command.role() == null || !command.role().isStaff()) {
             throw new IllegalArgumentException("role must be a staff role, not " + command.role());
         }
+        if (command.role() == Role.ADMIN) {
+            throw new StaffRoleNotAvailableException(
+                    "ADMIN accounts come only from the seed or the Keycloak console");
+        }
+        // Checked before Keycloak is called, so a locked ADMIN creates no login; store() checks again in its transaction.
+        ActingStaff.requireUnlocked(users, command.actorId());
         String email = command.email().trim();
         String hash = RequestFingerprint.of(email.toLowerCase(Locale.ROOT), command.displayName().trim(),
                 command.role().name());
@@ -92,6 +101,7 @@ public class CreateStaffAccountUseCaseImpl implements CreateStaffAccountUseCase 
     }
 
     private StaffAccountResponse store(CreateStaffAccountCommand command, String hash, String userId, String email) {
+        ActingStaff.requireUnlocked(users, command.actorId());
         if (idempotency.claim(command.actorId(), OPERATION, command.idempotencyKey(), hash)
                 != IdempotencyStore.Outcome.FIRST) {
             // Another request with this key committed meanwhile; this run's login is deleted by the caller.

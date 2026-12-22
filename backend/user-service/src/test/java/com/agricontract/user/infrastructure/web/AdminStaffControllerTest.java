@@ -4,6 +4,7 @@ import com.agricontract.user.application.dto.AccountRowResponse;
 import com.agricontract.user.application.dto.CreateStaffAccountCommand;
 import com.agricontract.user.application.dto.PageResult;
 import com.agricontract.user.application.dto.SearchAccountsQuery;
+import com.agricontract.user.application.dto.SetInspectorLicenceCommand;
 import com.agricontract.user.application.dto.StaffAccountResponse;
 import com.agricontract.user.application.dto.StaffLockCommand;
 import com.agricontract.user.application.exception.IdempotencyKeyReusedException;
@@ -12,8 +13,12 @@ import com.agricontract.user.application.exception.IdentityProviderUnavailableEx
 import com.agricontract.user.application.usecase.CreateStaffAccountUseCase;
 import com.agricontract.user.application.usecase.LockStaffAccountUseCase;
 import com.agricontract.user.application.usecase.SearchAccountsUseCase;
+import com.agricontract.user.application.usecase.SetInspectorLicenceUseCase;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
+import com.agricontract.user.domain.exception.NotAnInspectorException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
+import com.agricontract.user.domain.exception.StaffAccountLockedException;
+import com.agricontract.user.domain.exception.StaffRoleNotAvailableException;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import com.agricontract.user.infrastructure.config.SecurityConfig;
@@ -65,6 +70,7 @@ class AdminStaffControllerTest {
     @MockBean private CreateStaffAccountUseCase createUseCase;
     @MockBean private LockStaffAccountUseCase lockUseCase;
     @MockBean private SearchAccountsUseCase searchUseCase;
+    @MockBean private SetInspectorLicenceUseCase licenceUseCase;
 
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, String roles) {
         return request.header("X-Gateway-Secret", "test-gateway-secret")
@@ -141,6 +147,26 @@ class AdminStaffControllerTest {
     }
 
     @Test
+    void create_admin_isABadRequestFromTheUseCase() throws Exception {
+        when(createUseCase.execute(any())).thenThrow(new StaffRoleNotAvailableException("ADMIN accounts come only "
+                + "from the seed or the Keycloak console"));
+
+        mockMvc.perform(json(as(post("/api/v1/admin/staff"), "ADMIN"),
+                        "{\"email\":\"a@example.test\",\"displayName\":\"Quan tri\",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("STAFF_ROLE_NOT_AVAILABLE"));
+    }
+
+    @Test
+    void create_byALockedAdmin_isForbidden() throws Exception {
+        when(createUseCase.execute(any())).thenThrow(new StaffAccountLockedException(ACTOR));
+
+        mockMvc.perform(json(as(post("/api/v1/admin/staff"), "ADMIN"), CREATE_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("STAFF_ACCOUNT_LOCKED"));
+    }
+
+    @Test
     void create_emailInUse_isAConflict() throws Exception {
         when(createUseCase.execute(any())).thenThrow(new IdentityAccountExistsException());
 
@@ -191,12 +217,23 @@ class AdminStaffControllerTest {
     }
 
     @Test
-    void lock_asOperator_isForbidden() throws Exception {
-        mockMvc.perform(json(as(post("/api/v1/admin/staff/" + TARGET + "/lock"), "OPERATOR"), LOCK_BODY))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(json(as(post("/api/v1/admin/staff/" + TARGET + "/unlock"), "ARBITRATOR"), LOCK_BODY))
-                .andExpect(status().isForbidden());
+    void lockAndUnlock_everyOtherRole_isForbidden() throws Exception {
+        for (String role : List.of("OPERATOR", "ARBITRATOR", "INSPECTOR", "BUYER", "SELLER")) {
+            mockMvc.perform(json(as(post("/api/v1/admin/staff/" + TARGET + "/lock"), role), LOCK_BODY))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(json(as(post("/api/v1/admin/staff/" + TARGET + "/unlock"), role), LOCK_BODY))
+                    .andExpect(status().isForbidden());
+        }
         verifyNoInteractions(lockUseCase);
+    }
+
+    @Test
+    void lock_byALockedAdmin_isForbidden() throws Exception {
+        when(lockUseCase.lock(any())).thenThrow(new StaffAccountLockedException(ACTOR));
+
+        mockMvc.perform(json(as(post("/api/v1/admin/staff/" + TARGET + "/lock"), "ADMIN"), LOCK_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("STAFF_ACCOUNT_LOCKED"));
     }
 
     @Test
@@ -234,11 +271,59 @@ class AdminStaffControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    // --- setInspectorLicence ---
+
+    private static final String LICENCE = "/api/v1/admin/staff/" + TARGET + "/inspector-licence";
+
     @Test
-    void inspectorLicence_isNotOpenYet() throws Exception {
-        mockMvc.perform(json(as(put("/api/v1/admin/staff/" + TARGET + "/inspector-licence"), "OPERATOR"),
-                        "{\"authorizationExpiresAt\":null}"))
-                .andExpect(status().isForbidden());
+    void inspectorLicence_asOperator_passesExpiryReasonActorAndKey() throws Exception {
+        when(licenceUseCase.execute(any())).thenReturn(ACCOUNT);
+
+        mockMvc.perform(json(as(put(LICENCE), "OPERATOR"),
+                        "{\"authorizationExpiresAt\":\"2027-06-30T16:59:59.999Z\",\"reason\":\"Renewed 22/12\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(TARGET));
+
+        verify(licenceUseCase).execute(new SetInspectorLicenceCommand(ACTOR, KEY, TARGET,
+                Instant.parse("2027-06-30T16:59:59.999Z"), "Renewed 22/12"));
+    }
+
+    @Test
+    void inspectorLicence_explicitNull_isALicenceWithNoExpiry() throws Exception {
+        when(licenceUseCase.execute(any())).thenReturn(ACCOUNT);
+
+        mockMvc.perform(json(as(put(LICENCE), "OPERATOR"), "{\"authorizationExpiresAt\":null}"))
+                .andExpect(status().isOk());
+
+        verify(licenceUseCase).execute(new SetInspectorLicenceCommand(ACTOR, KEY, TARGET, null, null));
+    }
+
+    @Test
+    void inspectorLicence_missingKeyOrBadBody_isABadRequest() throws Exception {
+        for (String body : List.of("{}", "{\"reason\":\"no expiry key\"}",
+                "{\"authorizationExpiresAt\":\"next year\"}",
+                "{\"authorizationExpiresAt\":null,\"x\":1}")) {
+            mockMvc.perform(json(as(put(LICENCE), "OPERATOR"), body)).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(licenceUseCase);
+    }
+
+    @Test
+    void inspectorLicence_everyOtherRole_isForbidden() throws Exception {
+        for (String role : List.of("ADMIN", "ARBITRATOR", "INSPECTOR", "BUYER", "SELLER")) {
+            mockMvc.perform(json(as(put(LICENCE), role), "{\"authorizationExpiresAt\":null}"))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(licenceUseCase);
+    }
+
+    @Test
+    void inspectorLicence_notAnInspector_isAConflict() throws Exception {
+        when(licenceUseCase.execute(any())).thenThrow(new NotAnInspectorException(TARGET));
+
+        mockMvc.perform(json(as(put(LICENCE), "OPERATOR"), "{\"authorizationExpiresAt\":null}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("NOT_AN_INSPECTOR"));
     }
 
     // --- searchAccounts ---
