@@ -81,7 +81,7 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
         return jdbc.query("SELECT * FROM level2_email_notice WHERE event_id=? FOR UPDATE", this::notice, id).stream().findFirst();
     }
     @Override public boolean hasConfirmedReport(Commission c) {
-        return !jdbc.queryForList("SELECT report_id FROM inspection_report WHERE contract_id=? AND milestone_id=? AND status='CONFIRMED' FOR UPDATE",
+        return !jdbc.queryForList("SELECT report_id FROM inspection_report WHERE contract_id=? AND milestone_id=? AND tier='LEVEL_2' AND status='CONFIRMED' FOR UPDATE",
                 c.contractId(), c.milestoneId()).isEmpty();
     }
     @Override public boolean caseIdInUse(Commission c, String caseId) {

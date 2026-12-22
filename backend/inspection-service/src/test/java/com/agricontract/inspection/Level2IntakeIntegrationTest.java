@@ -69,7 +69,7 @@ class Level2IntakeIntegrationTest {
     private static final String BASE="/api/v1/admin/inspections/level2",ACTOR=Level2Fixtures.uuid();
     @BeforeEach void reset() {
         for(String table:List.of("level2_email_notice","level2_manual_report_file","level2_file_receipt","inspection_report",
-                "level2_inspection_commission","level2_intake_idempotency","event_outbox","processed_event",
+                "level1_5_inspection_assignment","level2_inspection_commission","level2_intake_idempotency","event_outbox","processed_event",
                 "level2_allowlist_idempotency","level2_inspector_allowlist")) jdbc.update("DELETE FROM "+table);
         when(files.getReady(anyString())).thenReturn(new byte[]{1,2,3});
     }
@@ -312,6 +312,27 @@ class Level2IntakeIntegrationTest {
         mvc.perform(command("/reports/"+b+"/review",review("APPROVE",next),"next")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REPORT_STATE_CONFLICT"));
         assertThat(jdbc.queryForObject("SELECT status FROM inspection_report WHERE report_id=?",String.class,b)).isEqualTo("PENDING_REVIEW");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isEqualTo(1);
+    }
+    @ParameterizedTest @ValueSource(strings={"AUTO_EMAIL","OPERATOR_MANUAL"})
+    void level15ConfirmationDoesNotBlockLevel2ButAnotherLevel2Does(String source) throws Exception {
+        String c=commission("REQUESTED",null);
+        var ids=jdbc.queryForMap("SELECT contract_id,milestone_id FROM level2_inspection_commission WHERE commission_id=?",c);
+        String assignment=Level2Fixtures.uuid(),inspector=Level2Fixtures.uuid();
+        jdbc.update("INSERT INTO level1_5_inspection_assignment (commission_id,contract_id,milestone_id,inspector_id,assigned_at,assigned_by_service,report_due_business_days,report_due_at,free_cancel_until) VALUES (?,?,?,?,CURRENT_TIMESTAMP(6),'test',1,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))",
+                assignment,ids.get("contract_id"),ids.get("milestone_id"),inspector);
+        jdbc.update("INSERT INTO inspection_report (report_id,l15_commission_id,contract_id,milestone_id,inspector_id,tier,status,content,normalized_result,report_file_hash,result_hash,report_hash,confirmed_at) VALUES (?,?,?,?,?,'LEVEL_1_5','CONFIRMED','{}','{}',?,?,?,CURRENT_TIMESTAMP(6))",
+                Level2Fixtures.uuid(),assignment,ids.get("contract_id"),ids.get("milestone_id"),inspector,"a".repeat(64),"b".repeat(64),"c".repeat(64));
+        if(source.equals("AUTO_EMAIL")) {
+            String report=ingest("email");
+            mvc.perform(command("/reports/"+report+"/review",review("APPROVE",c),"approve")).andExpect(status().isNoContent());
+        } else {
+            String file=Level2Fixtures.uuid();prepareManual(c,file);
+            mvc.perform(command("/commissions/"+c+"/manual-reports",manualBody(file),"submit")).andExpect(status().isCreated());
+        }
+        String next=commission("REQUESTED",null),report=ingest("another email");
+        jdbc.update("UPDATE level2_inspection_commission SET contract_id=?,milestone_id=? WHERE commission_id=?",ids.get("contract_id"),ids.get("milestone_id"),next);
+        mvc.perform(command("/reports/"+report+"/review",review("APPROVE",next),"duplicate")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REPORT_STATE_CONFLICT"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report WHERE tier='LEVEL_2' AND status='CONFIRMED'",Integer.class)).isEqualTo(1);
     }
     @Test void twoOperatorsCannotConfirmCompetingReports() throws Exception {
         String c=commission("REQUESTED",null);String[] reports={ingest("one"),ingest("two")};
