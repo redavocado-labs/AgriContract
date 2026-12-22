@@ -1,6 +1,7 @@
 package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.common.exception.ListingNotFoundException;
+import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.SavedListingRepository;
@@ -25,7 +26,11 @@ public class SaveListingUseCaseImpl implements SaveListingUseCase {
     public void execute(String buyerId, String listingId, String idempotencyKey) {
         ListingRequests.requireIdempotencyKey(idempotencyKey);
         ListingId id = new ListingId(listingId);
-        listingRepository.findById(id).orElseThrow(() -> new ListingNotFoundException(listingId));
+        Listing listing = listingRepository.findById(id).orElseThrow(() -> new ListingNotFoundException(listingId));
+        // D158: a suspended listing is hidden from everyone but its seller and OPERATOR, so a buyer cannot save it
+        if (listing.isSuspended()) {
+            throw new ListingNotFoundException(listingId);
+        }
         savedListingRepository.save(buyerId, id, clock.instant());
     }
 }
