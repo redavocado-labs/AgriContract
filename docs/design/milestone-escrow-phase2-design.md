@@ -1088,7 +1088,7 @@ Lệnh phạt của một đợt trước chưa chạy xong không làm escrow t
 | RabbitMQ | `milestone.seller_weighed` | contract-service | file-service (evidence), audit-service. Publish lại mỗi lần seller sửa trong 1 tiếng, `declarationNumber` tăng dần (D75) |
 | RabbitMQ | `milestone.buyer_confirmed` | contract-service | audit (**sửa 08/07/2026 — bỏ escrow-service**, xem ghi chú dưới) |
 | RabbitMQ | `milestone.force_majeure_claimed` | contract-service | audit-service |
-| RabbitMQ | `milestone.force_majeure_resolved` | contract-service | escrow-service, audit-service |
+| RabbitMQ | `milestone.force_majeure_resolved` | contract-service | audit-service (**sửa 22/12/2026 — bỏ escrow-service**, #1009: tiền bất khả kháng đi bằng `remedy.finalized` riêng, leg MILESTONE_PAYMENT refund, D127; escrow không có việc gì với event này) |
 | RabbitMQ | `milestone.settled` | contract-service — clean-path settlement only; không phát cho cùng quality resolution đã đi `remedy.finalized` | escrow-service, analytics-service, audit-service |
 | RabbitMQ | `milestone.cancelled_with_penalty` | contract-service — chỉ là outcome sau attribution, không phải money trigger | analytics-service (`fact_milestone_performance`), audit-service |
 | RabbitMQ | `milestone.dispute_resolved` (mới, 08/07/2026) | contract-service — bắn khi `DisputeRoutingService` ra phán quyết. Payload: `{contractId, milestoneId, flaggedBy: BUYER, flaggedByUserId, resolutionFavors: BUYER\|SELLER}` | reputation-service (đếm tỷ lệ buyer flag-rồi-thua) |
