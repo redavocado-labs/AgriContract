@@ -17,16 +17,30 @@ import java.util.List;
 import java.util.Optional;
 
 public interface UserProfileJpaRepository extends JpaRepository<UserProfileJpaEntity, Long> {
-    // A locked staff account leaves the pool at once (design §13).
+    // A locked staff account leaves the pool at once, and an INSPECTOR joins it only once OPERATOR has entered the
+    // licence expiry (design §13, D141); a recorded null expiry is a licence with no expiry.
     @Query("""
             select u from UserProfileJpaEntity u
             where u.role = com.agricontract.user.domain.model.vo.Role.INSPECTOR
               and u.verificationStatus = com.agricontract.user.domain.model.vo.VerificationStatus.VERIFIED
               and (u.authorizationExpiresAt is null or u.authorizationExpiresAt > :now)
               and u.staffLockedAt is null
+              and u.inspectorLicenceRecordedAt is not null
             order by u.userId
             """)
     List<UserProfileJpaEntity> findEligibleInspectors(@Param("now") Instant now);
+
+    @Query("""
+            select u from UserProfileJpaEntity u
+            where u.role = com.agricontract.user.domain.model.vo.Role.INSPECTOR
+              and u.staffLockedAt is null
+              and u.inspectorLicenceRecordedAt is not null
+              and u.authorizationExpiresAt > :after
+              and u.authorizationExpiresAt <= :until
+            order by u.userId
+            """)
+    List<UserProfileJpaEntity> findInspectorLicencesExpiring(@Param("after") Instant after,
+                                                            @Param("until") Instant until);
 
     // Every ADMIN row, locked in id order so two ADMINs locking each other wait instead of deadlocking.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

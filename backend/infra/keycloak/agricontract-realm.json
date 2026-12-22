@@ -614,6 +614,25 @@
     "notBefore" : 0,
     "groups" : [ ]
   }, {
+    "id" : "e5b3a7d2-8c1f-4e6a-b94d-3a7c2e5f8d10",
+    "username" : "admin2",
+    "firstName" : "Thanh Tâm",
+    "lastName" : "Phạm",
+    "email" : "admin2@test.com",
+    "emailVerified" : true,
+    "enabled" : true,
+    "totp" : false,
+    "credentials" : [ {
+      "type" : "password",
+      "secretData" : "{\"value\":\"JHxOJq0L0HHPXdoBLWO3E+Dgq9P14brbcobdzRYaBdBWnjIgfCiBbopEVsMIzAHv4+ft8p9M6tz19UO727tp2Q==\",\"salt\":\"q5SjJ779jOS7kC42w0YW7Q==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-agricontract", "ADMIN" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
     "id" : "d9a4c6e3-2b8f-4a1d-9e73-5c2f8b4d1a96",
     "username" : "arbitrator2",
     "firstName" : "Thanh Hà",

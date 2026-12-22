@@ -37,8 +37,18 @@ VALUES
    'VERIFIED', 'arbitrator2@test.com', NOW(6), NOW(), NOW()),
   ('0e66c774-e2dd-42fb-9d4c-d8e4a2d20250', 'Quản trị hệ thống AgriContract', 'ADMIN',
    'admin1@test.com', '0283 911 0003', 'Tầng 5, 25 Nguyễn Văn Linh, Quận 7, TP. Hồ Chí Minh',
-   'VERIFIED', 'admin1@test.com', NOW(6), NOW(), NOW())
+   'VERIFIED', 'admin1@test.com', NOW(6), NOW(), NOW()),
+  -- D141 (design §13): a second ADMIN, so every staff account change mails another ADMIN in the demo.
+  ('e5b3a7d2-8c1f-4e6a-b94d-3a7c2e5f8d10', 'Quản trị hệ thống AgriContract', 'ADMIN',
+   'admin2@test.com', '0283 911 0006', 'Tầng 5, 25 Nguyễn Văn Linh, Quận 7, TP. Hồ Chí Minh',
+   'VERIFIED', 'admin2@test.com', NOW(6), NOW(), NOW())
 ON DUPLICATE KEY UPDATE
   organization_name = VALUES(organization_name), phone = VALUES(phone), address = VALUES(address),
   verification_status = 'VERIFIED', verified_email = VALUES(verified_email),
   email_verified_at = COALESCE(email_verified_at, VALUES(email_verified_at)), updated_at = NOW();
+
+-- D141 (design §13): an INSPECTOR is assignable only once OPERATOR has recorded the licence. The seeded inspectors count
+-- as recorded with their current expiry (V14 backfills databases seeded before it).
+UPDATE user_profiles
+SET inspector_licence_recorded_at = COALESCE(inspector_licence_recorded_at, NOW(6))
+WHERE user_id IN ('64a24041-1596-4474-b972-3b016f1a194d', 'b7d2e4a1-3c5f-4e8a-9b61-2f4d8c7a1e52');

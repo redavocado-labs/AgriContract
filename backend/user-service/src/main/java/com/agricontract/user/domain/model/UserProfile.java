@@ -3,6 +3,7 @@ package com.agricontract.user.domain.model;
 import com.agricontract.user.domain.event.UserRegisteredEvent;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
+import com.agricontract.user.domain.exception.NotAnInspectorException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
 import com.agricontract.user.domain.model.vo.ContactInfo;
@@ -42,6 +43,9 @@ public class UserProfile {
     // Staff accounts only (design §13, D141): set while an ADMIN has the account locked. Independent of lockedUntil,
     // which is the reputation lock of a trading account.
     private Instant staffLockedAt;
+    // INSPECTOR only (design §13, D141): when an OPERATOR last entered the licence expiry. Null = never entered, so the
+    // inspector is not assignable yet; authorizationExpiresAt alone cannot say it, since null there means no expiry.
+    private Instant inspectorLicenceRecordedAt;
     // Null for a profile not yet stored.
     private Instant createdAt;
 
@@ -118,6 +122,24 @@ public class UserProfile {
                                            Instant emailVerifiedAt,
                                            Instant staffLockedAt,
                                            Instant createdAt) {
+        return reconstitute(userId, organizationName, role, contactInfo, verificationStatus, authorizationExpiresAt,
+                verifiedByActorId, verifiedAt, rejectionReason, lockedUntil, verifiedEmail, emailVerifiedAt,
+                staffLockedAt, null, createdAt);
+    }
+
+    public static UserProfile reconstitute(UserId userId, String organizationName,
+                                           Role role, ContactInfo contactInfo,
+                                           VerificationStatus verificationStatus,
+                                           Instant authorizationExpiresAt,
+                                           String verifiedByActorId,
+                                           Instant verifiedAt,
+                                           String rejectionReason,
+                                           Instant lockedUntil,
+                                           String verifiedEmail,
+                                           Instant emailVerifiedAt,
+                                           Instant staffLockedAt,
+                                           Instant inspectorLicenceRecordedAt,
+                                           Instant createdAt) {
         UserProfile userProfile = new UserProfile();
         userProfile.userId = userId;
         userProfile.organizationName = organizationName;
@@ -132,6 +154,7 @@ public class UserProfile {
         userProfile.verifiedEmail = verifiedEmail;
         userProfile.emailVerifiedAt = emailVerifiedAt;
         userProfile.staffLockedAt = staffLockedAt;
+        userProfile.inspectorLicenceRecordedAt = inspectorLicenceRecordedAt;
         userProfile.createdAt = createdAt;
         return userProfile;
     }
@@ -225,6 +248,36 @@ public class UserProfile {
 
     public boolean isStaffLocked() {
         return staffLockedAt != null;
+    }
+
+    /**
+     * OPERATOR enters the INSPECTOR licence expiry from the licence (design §13, D141): a value, or null for a licence
+     * with no expiry. A value must be after now. Returns true when it shortens a licence already entered (earlier than
+     * the stored expiry, or the stored one had none); a shortening needs a reason, which the event carries
+     * (LICENCE_SHORTENED). The first entry is never a shortening: the inspector was not assignable before it.
+     */
+    public boolean setInspectorLicence(Instant expiresAt, String reason, Instant now) {
+        if (this.role != Role.INSPECTOR) {
+            throw new NotAnInspectorException(this.userId.value());
+        }
+        if (now == null) {
+            throw new IllegalArgumentException("Licence entry time is required");
+        }
+        if (expiresAt != null && !expiresAt.isAfter(now)) {
+            throw new IllegalArgumentException("authorizationExpiresAt must be after now");
+        }
+        boolean shortened = this.inspectorLicenceRecordedAt != null && expiresAt != null
+                && (this.authorizationExpiresAt == null || expiresAt.isBefore(this.authorizationExpiresAt));
+        if (shortened && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException("A reason is required to shorten the licence");
+        }
+        this.authorizationExpiresAt = expiresAt;
+        this.inspectorLicenceRecordedAt = now;
+        return shortened;
+    }
+
+    public boolean isInspectorLicenceRecorded() {
+        return inspectorLicenceRecordedAt != null;
     }
 
     private void requireStaff() {

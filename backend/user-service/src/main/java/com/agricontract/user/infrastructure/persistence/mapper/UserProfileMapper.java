@@ -51,6 +51,7 @@ public interface UserProfileMapper {
                 entity.getVerifiedEmail(),
                 entity.getEmailVerifiedAt(),
                 entity.getStaffLockedAt(),
+                entity.getInspectorLicenceRecordedAt(),
                 // @CreationTimestamp writes the JVM's local time.
                 entity.getCreatedAt() == null ? null : entity.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant()
         );

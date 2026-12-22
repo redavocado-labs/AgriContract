@@ -10,6 +10,7 @@ import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
+import com.agricontract.user.domain.exception.StaffAccountLockedException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
 import com.agricontract.user.domain.model.vo.Role;
@@ -207,6 +208,19 @@ class LockStaffAccountUseCaseImplTest {
                 eq(NOW), any());
         order.verify(identity).enable(TARGET);
         order.verify(denylist).remove(TARGET);
+    }
+
+    // Review of #965: a locked ADMIN whose token is still valid changes nothing.
+    @Test
+    void lockAndUnlock_byALockedAdmin_areForbidden_andChangeNothing() {
+        when(users.findById(new UserId(ACTOR))).thenReturn(Optional.of(staff(ACTOR, Role.ADMIN, NOW.minusSeconds(60))));
+        stubTarget(staff(TARGET, Role.OPERATOR, null));
+
+        assertThatThrownBy(() -> useCase.lock(command(TARGET))).isInstanceOf(StaffAccountLockedException.class);
+        assertThatThrownBy(() -> useCase.unlock(command(TARGET))).isInstanceOf(StaffAccountLockedException.class);
+
+        verify(users, never()).update(any());
+        verifyNoInteractions(idempotency, publisher, identity, denylist);
     }
 
     @Test

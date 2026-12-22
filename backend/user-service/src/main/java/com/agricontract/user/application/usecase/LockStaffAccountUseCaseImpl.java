@@ -8,6 +8,7 @@ import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.application.port.TransactionRunner;
+import com.agricontract.user.application.service.ActingStaff;
 import com.agricontract.user.application.service.RequestFingerprint;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
 import com.agricontract.user.domain.model.UserProfile;
@@ -52,6 +53,7 @@ public class LockStaffAccountUseCaseImpl implements LockStaffAccountUseCase {
     @Override
     public StaffAccountResponse lock(StaffLockCommand command) {
         return transactions.inTransaction(() -> {
+            ActingStaff.requireUnlocked(users, command.actorId());
             boolean replay = claim(command, LOCK);
             // The role never changes (design §13), so reading it without a lock is safe. Locking every ADMIN row
             // before the target keeps two ADMINs locking each other from both passing the last-ADMIN check.
@@ -83,6 +85,7 @@ public class LockStaffAccountUseCaseImpl implements LockStaffAccountUseCase {
     @Override
     public StaffAccountResponse unlock(StaffLockCommand command) {
         return transactions.inTransaction(() -> {
+            ActingStaff.requireUnlocked(users, command.actorId());
             boolean replay = claim(command, UNLOCK);
             UserProfile account = loadStaffForUpdate(command.targetUserId());
             if (replay || !account.unlockStaff()) {

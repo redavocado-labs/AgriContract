@@ -3,11 +3,12 @@ package com.agricontract.user.application.usecase;
 import com.agricontract.user.application.dto.AccountRowResponse;
 import com.agricontract.user.application.dto.CreateStaffAccountCommand;
 import com.agricontract.user.application.dto.SearchAccountsQuery;
+import com.agricontract.user.application.dto.SetInspectorLicenceCommand;
 import com.agricontract.user.application.dto.StaffLockCommand;
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.LockedStaffDenylist;
-import com.agricontract.user.domain.exception.LastAdminProtectedException;
+import com.agricontract.user.domain.exception.StaffAccountLockedException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
 import com.agricontract.user.domain.model.vo.Role;
@@ -24,7 +25,9 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
@@ -37,6 +40,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -63,6 +67,8 @@ class StaffAccountIntegrationTest {
 
     @Autowired private CreateStaffAccountUseCase createUseCase;
     @Autowired private LockStaffAccountUseCase lockUseCase;
+    @Autowired private SetInspectorLicenceUseCase licenceUseCase;
+    @Autowired private SendInspectorLicenceRemindersUseCase remindersUseCase;
     @Autowired private SearchAccountsUseCase searchUseCase;
     @Autowired private ListEligibleInspectorsUseCase eligibleUseCase;
     @Autowired private GetInternalUserInfoUseCase internalInfoUseCase;
@@ -73,6 +79,7 @@ class StaffAccountIntegrationTest {
     void setUp() {
         reset(identityAccounts, denylist);
         jdbc.update("DELETE FROM idempotency_record");
+        jdbc.update("DELETE FROM inspector_licence_reminder");
         jdbc.update("DELETE FROM event_outbox");
         jdbc.update("DELETE FROM user_profiles");
         profiles.save(UserProfile.createStaff(new UserId(ADMIN_A), "Quan tri A", Role.ADMIN, "admin-a@example.test",
@@ -125,8 +132,59 @@ class StaffAccountIntegrationTest {
     }
 
     @Test
+    void newInspector_joinsThePoolOnlyOnceOperatorEntersTheLicence() {
+        String operator = staff(Role.OPERATOR);
+        String inspector = staff(Role.INSPECTOR);
+        assertThat(eligibleUseCase.execute()).extracting(r -> r.userId()).doesNotContain(inspector);
+
+        licenceUseCase.execute(new SetInspectorLicenceCommand(operator, UUID.randomUUID(), inspector, null, null));
+
+        assertThat(eligibleUseCase.execute()).extracting(r -> r.userId()).contains(inspector);
+        assertThat(jdbc.queryForObject("SELECT inspector_licence_recorded_at FROM user_profiles WHERE user_id = ?",
+                Object.class, inspector)).isNotNull();
+        // the first entry is not a shortening: no event
+        assertThat(outboxTypes(inspector)).isEmpty();
+    }
+
+    @Test
+    void shorteningTheLicence_writesOnlyLicenceShortened() {
+        String operator = staff(Role.OPERATOR);
+        String inspector = staff(Role.INSPECTOR);
+        Instant june = Instant.now().plus(Duration.ofDays(180)).truncatedTo(ChronoUnit.MILLIS);
+        licenceUseCase.execute(new SetInspectorLicenceCommand(operator, UUID.randomUUID(), inspector, june, null));
+
+        licenceUseCase.execute(new SetInspectorLicenceCommand(operator, UUID.randomUUID(), inspector,
+                june.minus(Duration.ofDays(90)), "Licence suspended by the issuer"));
+
+        assertThat(outboxTypes(inspector)).containsExactly("user.staff_account_changed");
+        assertThat(payloadField(inspector, "action")).isEqualTo("LICENCE_SHORTENED");
+        assertThat(payloadField(inspector, "reason")).isEqualTo("Licence suspended by the issuer");
+    }
+
+    @Test
+    void licenceReminder_goesOutOnce_toTheInspectorAndTheOperators() {
+        String operator = staff(Role.OPERATOR);
+        String inspector = staff(Role.INSPECTOR);
+        licenceUseCase.execute(new SetInspectorLicenceCommand(operator, UUID.randomUUID(), inspector,
+                Instant.now().plus(Duration.ofDays(5)), null));
+
+        assertThat(remindersUseCase.execute()).isEqualTo(1);
+        assertThat(remindersUseCase.execute()).isZero();
+
+        assertThat(outboxTypes(inspector)).containsExactly("notification.inspector_licence_reminder_requested");
+        assertThat(payloadField(inspector, "stage")).isEqualTo("DAYS_7");
+        assertThat(jdbc.queryForList("SELECT JSON_UNQUOTE(r.email) FROM event_outbox o, JSON_TABLE(o.envelope,"
+                        + " '$.payload.recipients[*]' COLUMNS (email JSON PATH '$.email')) r WHERE o.aggregate_id = ?",
+                String.class, inspector)).contains(inspector + "@example.test", operator + "@example.test");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspector_licence_reminder WHERE inspector_user_id = ?",
+                Integer.class, inspector)).isEqualTo(1);
+    }
+
+    @Test
     void locked_leavesTheInspectorPool_andFailsInternalUserInfo_unlockBringsItBack() {
         String inspector = staff(Role.INSPECTOR);
+        licenceUseCase.execute(new SetInspectorLicenceCommand(staff(Role.OPERATOR), UUID.randomUUID(), inspector,
+                null, null));
         assertThat(eligibleUseCase.execute()).extracting(r -> r.userId()).contains(inspector);
 
         lockUseCase.lock(new StaffLockCommand(ADMIN_A, UUID.randomUUID(), inspector, "Licence revoked 18/12"));
@@ -140,17 +198,27 @@ class StaffAccountIntegrationTest {
         assertThat(internalInfoUseCase.execute(inspector).userId()).isEqualTo(inspector);
     }
 
+    // Review of #965: ADMIN B locks ADMIN A; A's token still lives a few minutes, but A changes nothing with it. This
+    // also keeps the last active ADMIN: a locked ADMIN cannot lock the others.
     @Test
-    void theLastActiveAdmin_cannotBeLocked() {
-        String adminC = staff(Role.ADMIN);
-        lockUseCase.lock(new StaffLockCommand(ADMIN_A, UUID.randomUUID(), ADMIN_B, "Left the company on 19/12"));
-        lockUseCase.lock(new StaffLockCommand(ADMIN_A, UUID.randomUUID(), adminC, "Left the company on 19/12"));
+    void aLockedAdmin_cannotCreateStaffOrLockAnyone() {
+        lockUseCase.lock(new StaffLockCommand(ADMIN_B, UUID.randomUUID(), ADMIN_A, "Left the company on 19/12"));
+        jdbc.update("DELETE FROM event_outbox");
+        reset(identityAccounts, denylist);
 
-        // ADMIN_B's token still lives a few minutes after the lock; ADMIN_A is now the last active ADMIN.
-        assertThatThrownBy(() -> lockUseCase.lock(new StaffLockCommand(ADMIN_B, UUID.randomUUID(), ADMIN_A,
-                "Trying to lock the last one"))).isInstanceOf(LastAdminProtectedException.class);
+        assertThatThrownBy(() -> createUseCase.execute(new CreateStaffAccountCommand(ADMIN_A, UUID.randomUUID(),
+                "x@example.test", "Nhan vien moi", Role.OPERATOR))).isInstanceOf(StaffAccountLockedException.class);
+        assertThatThrownBy(() -> lockUseCase.lock(new StaffLockCommand(ADMIN_A, UUID.randomUUID(), ADMIN_B,
+                "Locking the one who locked me"))).isInstanceOf(StaffAccountLockedException.class);
+        assertThatThrownBy(() -> lockUseCase.unlock(new StaffLockCommand(ADMIN_A, UUID.randomUUID(), ADMIN_A,
+                "Unlocking my own account"))).isInstanceOf(StaffAccountLockedException.class);
 
-        assertThat(lockedAt(ADMIN_A)).isNull();
+        assertThat(lockedAt(ADMIN_B)).isNull();
+        assertThat(lockedAt(ADMIN_A)).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_profiles WHERE email = 'x@example.test'",
+                Integer.class)).isZero();
+        verifyNoInteractions(identityAccounts, denylist);
     }
 
     @Test
@@ -184,6 +252,11 @@ class StaffAccountIntegrationTest {
     private Object lockedAt(String userId) {
         return jdbc.queryForObject("SELECT staff_locked_at FROM user_profiles WHERE user_id = ?", Object.class,
                 userId);
+    }
+
+    private String payloadField(String aggregateId, String field) {
+        return jdbc.queryForObject("SELECT JSON_UNQUOTE(JSON_EXTRACT(envelope, ?)) FROM event_outbox"
+                + " WHERE aggregate_id = ?", String.class, "$.payload." + field, aggregateId);
     }
 
     private java.util.List<String> outboxTypes(String userId) {

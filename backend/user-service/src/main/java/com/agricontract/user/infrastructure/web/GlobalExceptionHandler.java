@@ -15,9 +15,12 @@ import com.agricontract.user.domain.exception.InvalidVerificationTransitionExcep
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.KycDocumentNotFoundException;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
+import com.agricontract.user.domain.exception.NotAnInspectorException;
 import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
+import com.agricontract.user.domain.exception.StaffAccountLockedException;
+import com.agricontract.user.domain.exception.StaffRoleNotAvailableException;
 import com.agricontract.web.error.ErrorEnvelope;
 import com.agricontract.web.error.ErrorEnvelopeExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
@@ -152,6 +155,23 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
     @ExceptionHandler(SelfStaffLockException.class)
     public ResponseEntity<ErrorEnvelope> handleSelfStaffLock(SelfStaffLockException ex, HttpServletRequest request) {
         return envelope(HttpStatus.FORBIDDEN, "SELF_STAFF_LOCK", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(StaffAccountLockedException.class)
+    public ResponseEntity<ErrorEnvelope> handleStaffAccountLocked(StaffAccountLockedException ex,
+                                                                  HttpServletRequest request) {
+        return envelope(HttpStatus.FORBIDDEN, StaffAccountLockedException.CODE, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(StaffRoleNotAvailableException.class)
+    public ResponseEntity<ErrorEnvelope> handleStaffRoleNotAvailable(StaffRoleNotAvailableException ex,
+                                                                     HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, StaffRoleNotAvailableException.CODE, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(NotAnInspectorException.class)
+    public ResponseEntity<ErrorEnvelope> handleNotAnInspector(NotAnInspectorException ex, HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, NotAnInspectorException.CODE, ex.getMessage(), request);
     }
 
     // Nothing was committed: safe to retry with the same Idempotency-Key.
