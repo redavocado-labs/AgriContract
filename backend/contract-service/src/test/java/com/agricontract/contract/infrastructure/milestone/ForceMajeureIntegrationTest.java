@@ -449,13 +449,13 @@ class ForceMajeureIntegrationTest {
     void aClaimShownWithOtherFigures_isRefused() throws Exception {
         String photo = uploadReady(SELLER, first);
         var command = new ForceMajeureCommands.Claim(id(), first.milestoneId(), SELLER, UUID.randomUUID(),
-                LocalDate.now(ICT), BigDecimal.ZERO, null, List.of(photo), "1.0",
+                LocalDate.now(ICT), BigDecimal.ZERO, null, List.of(photo), "1.1",
                 ForceMajeureConsent.claimHash(first.milestoneId(), LocalDate.now(ICT), BigDecimal.ONE, null,
                         List.of(photo)));
         assertCode(() -> claimFm.execute(command), "CONSENT_CONTENT_MISMATCH");
         assertThat(reload(first).status()).isEqualTo(MilestoneStatus.IN_PROGRESS);
         assertThatThrownBy(() -> claimFm.execute(new ForceMajeureCommands.Claim(id(), first.milestoneId(), BUYER,
-                UUID.randomUUID(), LocalDate.now(ICT), BigDecimal.ZERO, null, List.of(photo), "1.0",
+                UUID.randomUUID(), LocalDate.now(ICT), BigDecimal.ZERO, null, List.of(photo), "1.1",
                 command.presentedContentHash()))).isInstanceOf(UnauthorizedContractAccessException.class);
     }
 
@@ -472,13 +472,13 @@ class ForceMajeureIntegrationTest {
             throws Exception {
         String photo = uploadReady(SELLER, milestone);
         return claimFm.execute(new ForceMajeureCommands.Claim(id(), milestone.milestoneId(), SELLER,
-                UUID.randomUUID(), known, remaining, lateReason, List.of(photo), "1.0",
+                UUID.randomUUID(), known, remaining, lateReason, List.of(photo), "1.1",
                 ForceMajeureConsent.claimHash(milestone.milestoneId(), known, remaining, lateReason, List.of(photo))));
     }
 
     private void decide(Milestone milestone, String claimId, String arbitrator, ForceMajeureDecision decision) {
         resolveFm.execute(new ForceMajeureCommands.Resolve(id(), milestone.milestoneId(), arbitrator,
-                UUID.randomUUID(), decision, "1.0",
+                UUID.randomUUID(), decision, "1.1",
                 ForceMajeureConsent.resolveHash(milestone.milestoneId(), claimId, decision)));
     }
 

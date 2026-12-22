@@ -89,8 +89,8 @@ contract:
       FLAG_MILESTONE_ISSUE: "1.1"
       CONTEST_MILESTONE_FLAG: "1.0"
       # D127 (#244): force majeure claim (seller) and decision (ARBITRATOR).
-      CLAIM_FORCE_MAJEURE: "1.0"
-      RESOLVE_FORCE_MAJEURE: "1.0"
+      CLAIM_FORCE_MAJEURE: "1.1"
+      RESOLVE_FORCE_MAJEURE: "1.1"
     # D57, D92: ending a milestone dispute, high-risk tier (checkbox + fresh login + OTP).
     dispute-exit-versions:
       CONCEDE_DISPUTE: "1.0"

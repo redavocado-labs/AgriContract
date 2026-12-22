@@ -55,8 +55,9 @@ export function BreachCaseSummary({
         breach.breachReasonCode === "SIDE_SELLING" ||
         breach.breachReasonCode === "WRONGFUL_REJECTION") && (
         <Banner variant="info">
-          Trọng tài chỉ kết luận bên có lỗi và ảnh hưởng uy tín. Yêu cầu bồi
-          thường tiền cho các lỗi này thực hiện qua trọng tài VIAC hoặc toà án;
+          Trọng tài của nền tảng chỉ kết luận bên có lỗi và ảnh hưởng uy tín. Yêu
+          cầu bồi thường tiền cho các lỗi này thực hiện qua trọng tài thương mại
+          (VIAC) hoặc toà án;
           hồ sơ trên nền tảng được giữ làm bằng chứng.
         </Banner>
       )}
