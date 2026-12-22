@@ -25,7 +25,8 @@ import java.util.List;
  * has passed, as CLEAN_AUTO_CONFIRMED with confirmedBy SYSTEM_TIMEOUT. Each milestone is re-checked under the contract
  * and milestone row locks in its own transaction (the buyer may have confirmed meanwhile), so it settles once, and one
  * failing milestone does not stop the next. A contract that requires an inspection report before settlement is
- * skipped. No consent: nobody consented.
+ * skipped. No consent: nobody consented. Each run walks every candidate page by page, so skipped milestones (not due,
+ * inspection pending) cannot hold due ones behind them (#992).
  */
 @Slf4j
 @Service
@@ -43,18 +44,23 @@ public class AutoConfirmMilestonesUseCase {
     /** Returns how many milestones were settled. */
     public int execute() {
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
-        List<String> candidates = milestones.findIdsBuyerReceivedOfActiveContracts(BATCH);
         int settled = 0;
-        for (String milestoneId : candidates) {
-            try {
-                if (Boolean.TRUE.equals(transactions.inTransaction(() -> confirmOne(milestoneId, now)))) {
-                    settled++;
+        String after = "";
+        List<String> page;
+        do {
+            page = milestones.findIdsBuyerReceivedOfActiveContracts(after, BATCH);
+            for (String milestoneId : page) {
+                try {
+                    if (Boolean.TRUE.equals(transactions.inTransaction(() -> confirmOne(milestoneId, now)))) {
+                        settled++;
+                    }
+                } catch (RuntimeException e) {
+                    log.error("event=milestone_auto_confirm_failed milestoneId={} reason={}", milestoneId,
+                            e.getMessage(), e);
                 }
-            } catch (RuntimeException e) {
-                log.error("event=milestone_auto_confirm_failed milestoneId={} reason={}", milestoneId, e.getMessage(),
-                        e);
+                after = milestoneId;
             }
-        }
+        } while (page.size() == BATCH);
         return settled;
     }
 
