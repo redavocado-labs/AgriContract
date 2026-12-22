@@ -85,6 +85,13 @@ public class ListingJpaEntity {
     @Column(name = "traceability_evidence_package_id", length = 36)
     private String traceabilityEvidencePackageId;
 
+    // D132, copied at create; never updated
+    @Column(name = "seller_organization_id", length = 36, updatable = false)
+    private String sellerOrganizationId;
+
+    @Column(name = "seller_org_name", updatable = false)
+    private String sellerOrgName;
+
     @Column(name = "cover_image_url", nullable = false, length = 1000)
     private String coverImageUrl;
 

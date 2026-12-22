@@ -14,13 +14,15 @@ import java.time.LocalDate;
  * @param province          at least one plot of the listing declares it
  * @param availableBy       the estimated availability date is on or before it, or the listing has none
  * @param verifiedPlotsOnly the listing has plots and every one is LOW_RISK or verified by field photo
+ * @param sellerOrganizationId the organization stored on the listing (D132)
  */
 public record ListingSearchFilter(String contains, Province province, CoffeeType coffeeType, BigDecimal minPrice,
                                   BigDecimal maxPrice, BigDecimal minQuantityKg, LocalDate availableBy,
-                                  boolean verifiedPlotsOnly, String sellerId, Sort sort) {
+                                  boolean verifiedPlotsOnly, String sellerId, String sellerOrganizationId, Sort sort) {
 
     public static final ListingSearchFilter NONE =
-            new ListingSearchFilter(null, null, null, null, null, null, null, false, null, Sort.NEWEST);
+            new ListingSearchFilter(null, null, null, null, null, null, null, false, null, null,
+                    Sort.NEWEST);
 
     public enum Sort {
         NEWEST,

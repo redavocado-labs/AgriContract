@@ -2,6 +2,8 @@ package com.agricontract.user.application.dto;
 
 import com.agricontract.user.domain.model.OrganizationApplication;
 import com.agricontract.user.domain.model.OrganizationReview;
+import com.agricontract.user.domain.model.RepresentativeChange;
+import com.agricontract.user.domain.model.RepresentativeRequest;
 import com.agricontract.user.domain.model.ReviewProposal;
 
 import java.time.Instant;
@@ -26,7 +28,17 @@ public record OrganizationReviewResponse(String reviewId, String kind, String st
                              String memberUserId, String letterNumber, String newRepresentativeName,
                              String maskedBankAccount, String bankCode, String accountHolderName,
                              Boolean accountHolderMatchesLegalName) {
-        static Submission of(OrganizationApplication a) {
+        public static Submission of(RepresentativeRequest r) {
+            return new Submission(null, null, null, r.representativeName(), r.contact(), List.of(), null,
+                    r.memberUserId(), null, null, null, null, null, null);
+        }
+
+        public static Submission of(RepresentativeChange c) {
+            return new Submission(null, null, null, null, c.newRepresentativeContact(), List.of(), null,
+                    c.newRepresentativeUserId(), null, c.newRepresentativeName(), null, null, null, null);
+        }
+
+        public static Submission of(OrganizationApplication a) {
             return new Submission(a.getOrganizationType().name(), a.getTradingRole().name(),
                     a.getApplicantCapacity().name(), a.getLegalRepresentativeName(),
                     a.getLegalRepresentativeContact(),
@@ -36,14 +48,12 @@ public record OrganizationReviewResponse(String reviewId, String kind, String st
         }
     }
 
-    public static OrganizationReviewResponse of(OrganizationReview r, OrganizationApplication application,
+    public static OrganizationReviewResponse of(OrganizationReview r, Submission submission, List<String> documentIds,
                                                 String organizationName, String applicantDisplayName,
                                                 List<String> anomalySignals) {
         return new OrganizationReviewResponse(r.getReviewId(), r.getKind().name(), r.getStage().name(),
-                r.getTaxCode(), organizationName, applicantDisplayName,
-                application == null ? null : Submission.of(application), r.getExistingOrganizationId(),
-                r.getApplicantUserId(), application == null ? List.of() : application.getDocumentIds(), null,
-                anomalySignals, r.getMakerOperatorId(), r.getProposal(), r.getCheckerOperatorId(), r.getCreatedAt(),
-                r.getDecidedAt());
+                r.getTaxCode(), organizationName, applicantDisplayName, submission, r.getExistingOrganizationId(),
+                r.getApplicantUserId(), documentIds, null, anomalySignals, r.getMakerOperatorId(), r.getProposal(),
+                r.getCheckerOperatorId(), r.getCreatedAt(), r.getDecidedAt());
     }
 }

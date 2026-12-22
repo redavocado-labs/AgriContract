@@ -3,6 +3,7 @@ package com.agricontract.product.application.usecase;
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
 import com.agricontract.product.application.dto.ListingResponse;
+import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ProductNotFoundException;
 import com.agricontract.product.common.exception.WriteConflictException;
@@ -34,6 +35,7 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
     private final ListingPlotPicker plotPicker;
     private final SellerTradingGate tradingGate;
     private final ListingViews listingViews;
+    private final SellerOrganizationPort organizationPort;
 
     @Override
     public CreatedListing execute(String sellerId, String idempotencyKey, CreateListingRequest request) {
@@ -69,6 +71,9 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
                         product.getCertifications(),
                         null, null, null, null, null, null), request)
         );
+        // D132: the listing belongs to the seller's organization. Fail-closed like the eligibility gate (503), since
+        // conversation-service checks ownership by it; a seller in no organization yet keeps a null owner.
+        organizationPort.organizationOf(sellerId).ifPresent(listing::belongsTo);
 
         Listing saved;
         try {

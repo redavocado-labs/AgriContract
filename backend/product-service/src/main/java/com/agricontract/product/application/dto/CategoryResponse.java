@@ -11,5 +11,6 @@ public record CategoryResponse(
         CategoryStatus status,
         String rejectionReason,
         String proposedBy,
+        String proposedByOrgName, // the proposer's organization when proposed; null when unknown (#836)
         Commodity commodity
 ) {}

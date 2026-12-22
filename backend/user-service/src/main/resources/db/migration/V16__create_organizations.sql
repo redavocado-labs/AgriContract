@@ -151,3 +151,60 @@ CREATE TABLE organization_audit_event
     INDEX idx_organization_audit_review (review_id, occurred_at),
     INDEX idx_organization_audit_actor (actor_id, occurred_at)
 );
+
+-- submitRepresentativeRequest (design §10.5): a legal representative without an account withdraws or denies an
+-- authorization through the public form. Every valid request gets the same 202; the OPERATOR checks name and ID
+-- against the business registration. organization_id is NULL when the tax code has no organization. member_user_id is
+-- known when the request starts from a notice link (notice_token). document_ids: the stored letter and ID document.
+CREATE TABLE organization_representative_request
+(
+    request_id          CHAR(36)     NOT NULL,
+    review_id           CHAR(36)     NOT NULL,
+    tax_code            VARCHAR(14)  NOT NULL,
+    organization_id     CHAR(36)     NULL,
+    representative_name VARCHAR(200) NOT NULL,
+    contact             VARCHAR(200) NOT NULL,
+    request_type        VARCHAR(30)  NOT NULL,
+    member_name         VARCHAR(200) NULL,
+    member_user_id      VARCHAR(255) NULL,
+    document_ids        JSON         NOT NULL,
+    received_at         DATETIME(6)  NOT NULL,
+
+    PRIMARY KEY (request_id),
+    UNIQUE KEY uk_organization_representative_request_review (review_id),
+    CONSTRAINT chk_organization_representative_request_type
+        CHECK (request_type IN ('REVOKE_AUTHORIZATION', 'DENY_AUTHORIZATION', 'SUSPEND_MEMBER'))
+);
+
+-- submitRepresentativeChange (design §10.5): the new business registration, reviewed by two OPERATORs. One open
+-- change per organization.
+CREATE TABLE organization_representative_change
+(
+    change_id                   CHAR(36)     NOT NULL,
+    review_id                   CHAR(36)     NOT NULL,
+    organization_id             CHAR(36)     NOT NULL,
+    submitted_by_user_id        VARCHAR(255) NOT NULL,
+    new_representative_name     VARCHAR(200) NOT NULL,
+    new_representative_user_id  VARCHAR(255) NULL,
+    new_representative_contact  VARCHAR(200) NULL,
+    document_ids                JSON         NOT NULL,
+    submitted_at                DATETIME(6)  NOT NULL,
+
+    PRIMARY KEY (change_id),
+    UNIQUE KEY uk_organization_representative_change_review (review_id),
+    INDEX idx_organization_representative_change_organization (organization_id)
+);
+
+-- The single-use token of a notice's "Không phải tôi ủy quyền / Thu hồi ngay" link (organization_authority_notice
+-- _requested.revokeLinkToken). Only its SHA-256 is kept; used_at is set by the first representative request that
+-- carries it.
+CREATE TABLE organization_notice_token
+(
+    token_hash      CHAR(64)     CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    organization_id CHAR(36)     NOT NULL,
+    member_user_id  VARCHAR(255) NOT NULL,
+    created_at      DATETIME(6)  NOT NULL,
+    used_at         DATETIME(6)  NULL,
+
+    PRIMARY KEY (token_hash)
+);

@@ -26,4 +26,14 @@ public class OrganizationNotFoundException extends RuntimeException {
         return new OrganizationNotFoundException("ORGANIZATION_REVIEW_NOT_FOUND",
                 "Organization review not found: " + id);
     }
+
+    public static OrganizationNotFoundException member(String organizationId, String userId) {
+        return new OrganizationNotFoundException("ORGANIZATION_MEMBER_NOT_FOUND",
+                "No member " + userId + " in organization " + organizationId);
+    }
+
+    public static OrganizationNotFoundException document(String documentId) {
+        return new OrganizationNotFoundException("ORGANIZATION_REVIEW_DOCUMENT_NOT_FOUND",
+                "Document not on this review: " + documentId);
+    }
 }

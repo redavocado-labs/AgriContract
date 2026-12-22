@@ -41,6 +41,9 @@ public class Listing {
     private ListingSuspension suspension;
     // set by the store on insert; null on a listing not yet saved
     private Instant createdAt;
+    // D132: the seller's organization when the listing was created; null on a legacy row or for a seller in no
+    // organization yet. Never changes once set.
+    private SellerOrganization sellerOrganization;
 
     private Listing() {
     }
@@ -218,6 +221,14 @@ public class Listing {
         if (isSuspended()) {
             throw new IllegalStateException("Listing " + listingId.value() + " is suspended");
         }
+    }
+
+    /** Sets the organization once: at creation, or when persistence rebuilds the listing. */
+    public void belongsTo(SellerOrganization organization) {
+        if (sellerOrganization != null) {
+            throw new IllegalStateException("The seller organization of a listing never changes");
+        }
+        this.sellerOrganization = organization;
     }
 
     /** Only a coffee listing with a quality spec can be edited into a Phase 2 listing (design §8b). */

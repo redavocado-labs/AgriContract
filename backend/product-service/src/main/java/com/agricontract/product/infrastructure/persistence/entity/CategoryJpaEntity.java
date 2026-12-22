@@ -42,6 +42,9 @@ public class CategoryJpaEntity {
     @Column(name = "proposed_by_email", nullable = false, length = 255)
     private String proposedByEmail;
 
+    @Column(name = "proposed_by_org_name", updatable = false)
+    private String proposedByOrgName;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private Commodity commodity;

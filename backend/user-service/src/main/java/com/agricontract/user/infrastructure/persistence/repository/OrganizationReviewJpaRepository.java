@@ -28,6 +28,9 @@ public interface OrganizationReviewJpaRepository extends JpaRepository<Organizat
     List<OrganizationReviewJpaEntity> findByMakerAndStageForUpdate(@Param("maker") String makerOperatorId,
                                                                     @Param("stage") OrganizationReviewStage stage);
 
+    boolean existsByKindAndExistingOrganizationIdAndStageNotIn(OrganizationReviewKind kind, String organizationId,
+                                                                java.util.Collection<OrganizationReviewStage> stages);
+
     @Query("select r from OrganizationReviewJpaEntity r where (:kind is null or r.kind = :kind)"
             + " and (:stage is null or r.stage = :stage) order by r.createdAt asc, r.reviewId asc")
     Page<OrganizationReviewJpaEntity> queue(@Param("kind") OrganizationReviewKind kind,

@@ -24,6 +24,7 @@ import com.agricontract.user.domain.exception.StaffRoleNotAvailableException;
 import com.agricontract.user.domain.exception.DuplicateOrganizationException;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
 import com.agricontract.user.domain.exception.OrganizationNotFoundException;
+import com.agricontract.user.domain.exception.OrganizationPermissionDeniedException;
 import com.agricontract.user.domain.exception.OrganizationReviewConflictException;
 import com.agricontract.user.domain.exception.TradingRoleMismatchException;
 import com.agricontract.web.error.ErrorEnvelope;
@@ -33,6 +34,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.util.NoSuchElementException;
 
@@ -215,10 +218,30 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
         return envelope(HttpStatus.NOT_FOUND, ex.getCode(), ex.getMessage(), request);
     }
 
+    @ExceptionHandler(OrganizationPermissionDeniedException.class)
+    public ResponseEntity<ErrorEnvelope> handleOrganizationPermissionDenied(OrganizationPermissionDeniedException ex,
+                                                                            HttpServletRequest request) {
+        return envelope(HttpStatus.FORBIDDEN, OrganizationPermissionDeniedException.CODE, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(TradingRoleMismatchException.class)
     public ResponseEntity<ErrorEnvelope> handleTradingRoleMismatch(TradingRoleMismatchException ex,
                                                                    HttpServletRequest request) {
         return envelope(HttpStatus.FORBIDDEN, TradingRoleMismatchException.CODE, ex.getMessage(), request);
+    }
+
+    // submitRepresentativeRequest without its letter, or a part over the multipart limits (10 MiB a file).
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorEnvelope> handleMissingPart(MissingServletRequestPartException ex,
+                                                           HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", ex.getRequestPartName() + " is required",
+                request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorEnvelope> handleUploadTooLarge(MaxUploadSizeExceededException ex,
+                                                              HttpServletRequest request) {
+        return envelope(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE", "A file is over 10 MiB", request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

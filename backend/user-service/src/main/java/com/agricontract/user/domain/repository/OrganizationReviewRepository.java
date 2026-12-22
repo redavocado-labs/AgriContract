@@ -25,6 +25,9 @@ public interface OrganizationReviewRepository {
     // Proposals of this maker waiting for a checker, locked. Caller's transaction.
     List<OrganizationReview> lockWaitingCheckerByMaker(String makerOperatorId);
 
+    // A review of this kind and organization not APPROVED or REJECTED yet.
+    boolean existsOpen(OrganizationReviewKind kind, String organizationId);
+
     // kind and stage: null for any. Oldest first, so the queue is worked in submission order. page is zero-based.
     UserProfileRepository.PageSlice<OrganizationReview> page(OrganizationReviewKind kind,
                                                              OrganizationReviewStage stage, int page, int size);
