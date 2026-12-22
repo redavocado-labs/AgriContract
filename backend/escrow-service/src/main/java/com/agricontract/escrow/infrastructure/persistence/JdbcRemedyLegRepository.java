@@ -144,6 +144,12 @@ public class JdbcRemedyLegRepository implements RemedyLegRepository {
                 + " AND status IN ('SENT', 'FAILED'))", Boolean.class, contractId));
     }
 
+    @Override
+    public boolean hasLegForMilestone(String contractId, String milestoneId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM remedy_leg WHERE contract_id = ?"
+                + " AND milestone_id = ?)", Boolean.class, contractId, milestoneId));
+    }
+
     private static Instant instant(Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toInstant();
     }

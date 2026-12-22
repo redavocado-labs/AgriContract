@@ -36,4 +36,10 @@ public interface RemedyLegRepository {
 
     /** True when a leg of the contract is SENT or FAILED (its money not moved yet); plain read. */
     boolean hasLegInFlight(String contractId);
+
+    /**
+     * True when a remedy leg of the contract draws on the milestone's MILESTONE_PAYMENT pool; plain read. Call it under
+     * the milestone row lock: a remedy dispatch inserts its legs while holding that lock, so the caller sees them.
+     */
+    boolean hasLegForMilestone(String contractId, String milestoneId);
 }

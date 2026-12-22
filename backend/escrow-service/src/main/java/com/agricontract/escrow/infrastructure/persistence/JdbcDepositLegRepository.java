@@ -61,6 +61,7 @@ public class JdbcDepositLegRepository implements DepositLegRepository {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void insert(DepositLeg leg) {
         jdbc.update(INSERT,
                 leg.getLegId(),

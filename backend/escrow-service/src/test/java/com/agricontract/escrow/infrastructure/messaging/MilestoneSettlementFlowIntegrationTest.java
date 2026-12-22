@@ -34,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.MySQLContainer;
@@ -78,6 +79,7 @@ class MilestoneSettlementFlowIntegrationTest {
     @Autowired RabbitTemplate rabbit;
     @Autowired AmqpAdmin admin;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TransactionTemplate transactions;
     @SpyBean OutboxSettlementCommandPublisher settlementCommands;
 
     @AfterEach
@@ -199,9 +201,11 @@ class MilestoneSettlementFlowIntegrationTest {
         Funded funded = fund("150000000.00");
         Map<String, Object> settled = milestoneSettled(funded, "150000000.00", "100000000.00");
         // The refund command is written after the release leg and command: the whole transaction must roll back.
-        doThrow(new IllegalStateException("outbox down")).when(settlementCommands)
+        // Stubbed inside a transaction: the spy is the transactional proxy, whose MANDATORY guard runs on stubbing.
+        transactions.executeWithoutResult(status -> doThrow(new IllegalStateException("outbox down"))
+                .when(settlementCommands)
                 .settlementLegRequested(argThat(leg -> leg.getType() == SettlementLegType.REFUND_TO_BUYER),
-                        anyString(), anyString());
+                        anyString(), anyString()));
         send(settled, "agricontract.contracts");
 
         assertThat(receiveOne(SETTLED_DLQ).get("eventId").asText()).isEqualTo(settled.get("eventId"));
