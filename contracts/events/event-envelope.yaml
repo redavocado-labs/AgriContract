@@ -70,8 +70,9 @@ $defs:
     properties:
       type:
         type: string
-        enum: [CONTRACT, USER_PAIR, SYSTEM]
-        x-planned-values: {values: [USER, ORGANIZATION, ORGANIZATION_PAIR], decision: 'D116, D132, D141', note: 'USER for reputation.governance_action_recorded and user.staff_account_changed; ORGANIZATION / ORGANIZATION_PAIR when subjects move to the organization (D132). Added to the enum together with shared SubjectType in code.'}
+        enum: [CONTRACT, USER_PAIR, SYSTEM, USER]
+        description: 'USER (D116, D141): reputation.governance_action_recorded UNLOCK_EARLY and user.staff_account_changed.'
+        x-planned-values: {values: [ORGANIZATION, ORGANIZATION_PAIR], decision: D132, note: 'When subjects move to the organization. Added to the enum together with shared SubjectType in code.'}
       id:
         type: string
         minLength: 1

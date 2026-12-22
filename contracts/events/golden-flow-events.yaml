@@ -1583,7 +1583,7 @@ $defs:
             properties:
               actionId: {$ref: "#/$defs/uuid"}
               actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}
-              stage: {enum: [PROPOSED, APPROVED, REJECTED], x-planned-values: {values: [CANCELLED], decision: D141, note: "Proposal cancelled because its proposer was locked (#878)."}}
+              stage: {enum: [PROPOSED, APPROVED, REJECTED, CANCELLED], description: "CANCELLED (D141): the proposer was locked; written by the system, not an ARBITRATOR."}
               lockEntryId: {$ref: "#/$defs/nullableUuid"}
               targetUserId: {$ref: "#/$defs/nullableUuid"}
               buyerId: {$ref: "#/$defs/nullableUuid"}
@@ -1591,7 +1591,7 @@ $defs:
               operatorId: {$ref: "#/$defs/uuid"}
               arbitratorId: {$ref: "#/$defs/nullableUuid"}
               reason: {type: string, minLength: 1}
-              note: {type: [string, "null"], description: The ARBITRATOR's decision note; null at PROPOSED.}
+              note: {type: [string, "null"], description: "The ARBITRATOR's decision note at APPROVED/REJECTED; PROPOSER_LOCKED at CANCELLED; null at PROPOSED."}
               occurredAt: {type: string, format: date-time}
         x-publisher: reputation-service
         x-consumers: [audit-service]
@@ -1600,7 +1600,8 @@ $defs:
           D116 (30/11/2026). One event per maker-checker step, written to the outbox in the
           transaction of that step. UNLOCK_EARLY sets lockEntryId and targetUserId (buyerId,
           sellerId null); CLEAR_ELEVATED_RISK sets buyerId and sellerId (lockEntryId, targetUserId
-          null). arbitratorId and note are null at PROPOSED. audit-service stores it as source_type
+          null). arbitratorId and note are null at PROPOSED. At CANCELLED arbitratorId is null,
+          reason keeps the proposal's reason and note is PROPOSER_LOCKED. audit-service stores it as source_type
           REPUTATION_GOVERNANCE_ACTION (subject USER for UNLOCK_EARLY, USER_PAIR for
           CLEAR_ELEVATED_RISK). reputation.unlocked keeps its payload: user-service reads it with
           an exact key set.
