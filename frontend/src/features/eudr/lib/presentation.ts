@@ -122,10 +122,6 @@ export const EUDR_DISCLAIMER =
   "Kết quả sàng lọc hỗ trợ due diligence, không phải xác nhận tuân thủ EUDR."
 
 const EUDR_ERROR_MESSAGES: Record<string, string> = {
-  PACKAGE_NOT_FOUND: "Không tìm thấy gói bằng chứng EUDR này.",
-  REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu chia sẻ giấy tờ gốc này.",
-  INVALID_STATE:
-    "Trạng thái gói bằng chứng không cho phép thực hiện thao tác này.",
   IMAGERY_EVIDENCE_REQUIRED:
     "Kết luận không phải phá rừng bắt buộc đính kèm ảnh vệ tinh lịch sử hoặc ảnh thực địa.",
   PLOT_NOT_FOUND: "Không tìm thấy lô đất được yêu cầu.",
