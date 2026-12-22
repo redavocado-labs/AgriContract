@@ -453,6 +453,12 @@ services:
         condition: service_healthy
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8888/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   user-service:
     build:
@@ -486,6 +492,12 @@ services:
         condition: service_healthy
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   product-service:
     build:
@@ -517,6 +529,12 @@ services:
         condition: service_healthy
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   contract-service:
     build:
@@ -551,6 +569,12 @@ services:
         condition: service_healthy
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8083/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   escrow-service:
     build:
@@ -577,6 +601,12 @@ services:
         condition: service_healthy
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8084/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   inspection-service:
     build:
@@ -707,6 +737,12 @@ services:
         condition: service_healthy
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8086/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   audit-service:
     build:
@@ -749,6 +785,12 @@ services:
         condition: service_healthy
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8092/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   notification-migrate:
     image: flyway/flyway:10.10.0
@@ -810,6 +852,12 @@ services:
         condition: service_completed_successfully
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8085/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   conversation-migrate:
     image: flyway/flyway:10.10.0
@@ -864,6 +912,12 @@ services:
         condition: service_completed_successfully
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8094/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   file-migrate:
     image: flyway/flyway:10.10.0
@@ -935,6 +989,12 @@ services:
 
   # pricing-service and analytics-service apply their migrations with their own runner (migrations/V<n>__*.sql,
   # recorded in schema_migrations), not Flyway: the one-shot containers below run it from the service image.
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8089/actuator/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
   pricing-migrate:
     build:
       context: .
@@ -980,6 +1040,12 @@ services:
         condition: service_completed_successfully
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8091/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 
   analytics-migrate:
     build:
@@ -1030,3 +1096,9 @@ services:
         condition: service_completed_successfully
     networks:
       - agricontract-net
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8093/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
