@@ -52,7 +52,7 @@ const settlement = z.object({
     "INSPECTION_RESOLVED",
     "CONCEDED",
     "MUTUAL_SETTLEMENT",
-    // x-planned-values (D164, #872)
+    // x-planned-values (D164, issue 872)
     "FORCE_MAJEURE",
     "BREACH_DECISION",
   ]),
