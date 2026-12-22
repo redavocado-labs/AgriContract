@@ -9,6 +9,7 @@ import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
 import com.agricontract.product.domain.model.vo.ListingSuspension;
 import com.agricontract.product.domain.model.vo.ProductId;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.infrastructure.persistence.entity.ListingJpaEntity;
 import org.mapstruct.Mapper;
 
@@ -27,6 +28,9 @@ public interface ListingMapper {
         return ListingJpaEntity.builder()
                 .listingId(domain.getListingId().value())
                 .sellerId(domain.getSellerId())
+                .sellerOrganizationId(domain.getSellerOrganization() == null ? null
+                        : domain.getSellerOrganization().organizationId())
+                .sellerOrgName(domain.getSellerOrganization() == null ? null : domain.getSellerOrganization().name())
                 .productId(domain.getProductId().value())
                 .productName(domain.getProductName())
                 .coverImageUrl(domain.getCoverImageUrl())
@@ -63,7 +67,7 @@ public interface ListingMapper {
     }
 
     default Listing toDomain(ListingJpaEntity entity, List<ListingPlot> plots) {
-        return Listing.reconstruct(
+        Listing listing = Listing.reconstruct(
                 new ListingId(entity.getListingId()),
                 entity.getSellerId(),
                 new ProductId(entity.getProductId()),
@@ -96,6 +100,10 @@ public interface ListingMapper {
                         entity.getSuspendedBy()),
                 entity.getCreatedAt() == null ? null : entity.getCreatedAt().toInstant(ZoneOffset.UTC)
         );
+        if (entity.getSellerOrganizationId() != null) {
+            listing.belongsTo(new SellerOrganization(entity.getSellerOrganizationId(), entity.getSellerOrgName()));
+        }
+        return listing;
     }
 
     /**

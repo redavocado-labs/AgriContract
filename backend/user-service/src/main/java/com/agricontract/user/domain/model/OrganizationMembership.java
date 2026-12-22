@@ -20,9 +20,9 @@ public class OrganizationMembership {
 
     private final String organizationId;
     private final String userId;
-    private final boolean legalRepresentative;
-    private final Set<OrganizationPermission> permissions;
-    private final Instant authorizationExpiresAt;
+    private boolean legalRepresentative;
+    private Set<OrganizationPermission> permissions;
+    private Instant authorizationExpiresAt;
     private final Instant joinedAt;
     private MembershipStatus status;
     private Instant suspendedAt;
@@ -79,6 +79,23 @@ public class OrganizationMembership {
 
     public Set<OrganizationPermission> getPermissions() {
         return permissions.isEmpty() ? EnumSet.noneOf(OrganizationPermission.class) : EnumSet.copyOf(permissions);
+    }
+
+    /** Approved change of representative: this member is the new root member (design §10.5). */
+    public void becomeLegalRepresentative() {
+        legalRepresentative = true;
+        permissions = EnumSet.allOf(OrganizationPermission.class);
+        authorizationExpiresAt = null;
+    }
+
+    /**
+     * Approved change of representative: the previous representative loses the root position and every permission it
+     * carried; an ADMINISTER member grants TRADE again if wanted (#837), SIGN and ADMINISTER need a letter.
+     */
+    public void loseLegalRepresentative() {
+        legalRepresentative = false;
+        permissions = EnumSet.noneOf(OrganizationPermission.class);
+        authorizationExpiresAt = null;
     }
 
     /** @return false when already suspended */

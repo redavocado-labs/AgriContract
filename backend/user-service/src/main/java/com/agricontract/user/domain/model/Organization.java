@@ -22,13 +22,13 @@ public class Organization {
     private final TradingRole tradingRole;
     private final String legalName;
     private final String address;
-    private final String legalRepresentativeName;
-    private final String legalRepresentativeContact;
     private final String bankCode;
     private final String bankAccountNumber;
     private final Instant createdAt;
     private final Instant verifiedAt;
     private OrganizationStatus status;
+    private String legalRepresentativeName;
+    private String legalRepresentativeContact;
     private String legalRepresentativeUserId;
 
     private Organization(String organizationId, String taxCode, OrganizationType type, TradingRole tradingRole,
@@ -82,6 +82,16 @@ public class Organization {
     /** The representative of a verified organization joined with an account (design §10.5): the root member. */
     public void representativeJoined(String userId) {
         this.legalRepresentativeUserId = Objects.requireNonNull(userId, "userId");
+    }
+
+    /**
+     * Two OPERATORs approved a change of representative (design §10.5): the new representative, with or without an
+     * account, replaces the previous one.
+     */
+    public void representativeChanged(String name, String contact, String userId) {
+        this.legalRepresentativeName = Objects.requireNonNull(name, "name");
+        this.legalRepresentativeContact = contact;
+        this.legalRepresentativeUserId = userId;
     }
 
     public boolean isVerified() {

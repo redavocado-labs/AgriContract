@@ -31,7 +31,6 @@ public interface ListingJpaRepository extends JpaRepository<ListingJpaEntity, Lo
     Page<ListingJpaEntity> findBySellerId(String sellerId, Pageable pageable);
     long countBySellerId(String sellerId);
 
-
     // MySQL applies single-table SET assignments left to right on already-updated values,
     // so status/closeReason are computed before quantityAvailable changes.
     // updatedAt is not touched: inventory movement must not invalidate other buyers' version tokens.

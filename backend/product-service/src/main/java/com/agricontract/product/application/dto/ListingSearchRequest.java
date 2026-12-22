@@ -15,6 +15,7 @@ import lombok.EqualsAndHashCode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.Locale;
 
 /** searchListings query (#901). An unknown province or coffeeType is 400. */
 @Data
@@ -52,13 +53,17 @@ public class ListingSearchRequest extends PaginatedRequest {
     @Size(min = 1, max = 255)
     private String sellerId;
 
+    /** D132: only the listings of this seller organization. */
+    @Pattern(regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+    private String sellerOrganizationId;
+
     private ListingSearchFilter.Sort sort;
 
     public ListingSearchFilter toFilter() {
         return new ListingSearchFilter(q, province, coffeeType,
                 minPrice == null ? null : new BigDecimal(minPrice), maxPrice == null ? null : new BigDecimal(maxPrice),
                 minQuantityKg, availableBy == null ? null : date(availableBy), Boolean.TRUE.equals(verifiedPlotsOnly),
-                sellerId, sort);
+                sellerId, sellerOrganizationId == null ? null : sellerOrganizationId.toLowerCase(Locale.ROOT), sort);
     }
 
     private static LocalDate date(String iso) {

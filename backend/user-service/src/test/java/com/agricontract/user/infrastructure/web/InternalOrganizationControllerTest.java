@@ -1,0 +1,57 @@
+package com.agricontract.user.infrastructure.web;
+
+import com.agricontract.user.application.dto.OrganizationMembershipInternalResponse;
+import com.agricontract.user.application.usecase.GetOrganizationMembershipInternalUseCase;
+import com.agricontract.user.infrastructure.config.SecurityConfig;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// getOrganizationMembershipInternal (#836): service secret only, bare body.
+@WebMvcTest(InternalOrganizationController.class)
+@Import(SecurityConfig.class)
+@TestPropertySource(properties = {
+        "gateway.internal-secret=test-gateway-secret",
+        "service.internal-secret=test-internal-secret"
+})
+class InternalOrganizationControllerTest {
+
+    private static final String USER = "9b0c8f0e-2f43-4a51-9d8c-1d6f3f1e7a10";
+    private static final String URL = "/internal/v1/organizations/members/" + USER;
+
+    @Autowired private MockMvc mockMvc;
+    @MockBean private GetOrganizationMembershipInternalUseCase useCase;
+
+    @Test
+    void withTheServiceSecret_isTheBareMembership() throws Exception {
+        when(useCase.execute(USER)).thenReturn(new OrganizationMembershipInternalResponse(USER,
+                "6f1c2a5e-0000-4000-8000-000000000001", "HTX Ea Tu", "SELLER", "VERIFIED", null,
+                List.of("TRADE"), false));
+
+        mockMvc.perform(get(URL).header("X-Internal-Secret", "test-internal-secret"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizationId").value("6f1c2a5e-0000-4000-8000-000000000001"))
+                .andExpect(jsonPath("$.permissions[0]").value("TRADE"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    void aGatewayUser_neverReachesIt() throws Exception {
+        mockMvc.perform(get(URL).header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", USER).header("X-User-Role", "SELLER"))
+                .andExpect(status().is4xxClientError());
+        verifyNoInteractions(useCase);
+    }
+}

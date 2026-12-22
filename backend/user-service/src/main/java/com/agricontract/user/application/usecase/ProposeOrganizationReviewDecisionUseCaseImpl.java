@@ -64,7 +64,8 @@ public class ProposeOrganizationReviewDecisionUseCaseImpl implements ProposeOrga
             if (claimed == IdempotencyStore.Outcome.REPLAY) {
                 return review;
             }
-            if (review.getKind() != OrganizationReviewKind.APPLICATION) {
+            if (review.getKind() == OrganizationReviewKind.AUTHORIZATION) {
+                // authorization letters of existing members arrive with #837
                 throw new OrganizationReviewConflictException(OrganizationReviewConflictException.STATE_CONFLICT,
                         review.getKind() + " reviews are not handled yet");
             }

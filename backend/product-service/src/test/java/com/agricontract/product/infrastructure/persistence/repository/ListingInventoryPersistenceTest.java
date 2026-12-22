@@ -5,6 +5,8 @@ import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.Reservation;
 import com.agricontract.product.domain.model.vo.*;
 import com.agricontract.product.domain.repository.ListingRepository;
+import com.agricontract.product.domain.repository.ListingSearchFilter;
+import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.ReservationRepository;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapperImpl;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
@@ -65,6 +67,29 @@ class ListingInventoryPersistenceTest {
         listingRepository.save(Listing.create(LISTING_ID, "seller-1", new ProductId("product-1"),
                 "Ca phe Robusta", "https://cdn.test/cover.jpg", new BigDecimal("100"), new BigDecimal("10"),
                 new BigDecimal("50000.00"), PlotFixtures.onePlot(), GoodsFixtures.coffeeGoods()));
+    }
+
+    // D132 (#836): the organization is stored with the listing, kept by an edit, and filters the open listings
+    @Test
+    void sellerOrganization_isStoredOnce_andFiltersOpenListings() {
+        String organizationId = "6f1c2a5e-0000-4000-8000-000000000001";
+        Listing owned = Listing.create(new ListingId("listing-2"), "seller-1", new ProductId("product-1"),
+                "Ca phe Robusta", "https://cdn.test/cover.jpg", new BigDecimal("100"), new BigDecimal("10"),
+                new BigDecimal("50000.00"), PlotFixtures.onePlot(), GoodsFixtures.coffeeGoods());
+        owned.belongsTo(new SellerOrganization(organizationId, "HTX Ea Tu"));
+        listingRepository.save(owned);
+
+        Listing read = listingRepository.findById(new ListingId("listing-2")).orElseThrow();
+        assertThat(read.getSellerOrganization()).isEqualTo(new SellerOrganization(organizationId, "HTX Ea Tu"));
+        assertThat(listingRepository.findById(LISTING_ID).orElseThrow().getSellerOrganization()).isNull();
+        assertThat(listingRepository.searchOpen(ofOrganization(organizationId), PageQuery.of(0, 20)))
+                .extracting(l -> l.getListingId().value()).containsExactly("listing-2");
+        assertThat(listingRepository.countOpen(ofOrganization(organizationId))).isEqualTo(1);
+        assertThat(listingRepository.countOpen(ofOrganization("6f1c2a5e-0000-4000-8000-000000000002"))).isZero();
+    }
+
+    private static ListingSearchFilter ofOrganization(String organizationId) {
+        return new ListingSearchFilter(null, null, null, null, null, null, null, false, null, organizationId, null);
     }
 
     // getMyPlot (#901): the listings that copied the plot, found by the source registry entry

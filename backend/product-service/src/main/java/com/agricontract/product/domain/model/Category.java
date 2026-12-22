@@ -23,6 +23,8 @@ public class Category {
     private String rejectionReason;
     private String proposedBy;
     private String proposedByEmail;
+    // the proposer's organization name when the category was proposed (#836); null when unknown
+    private String proposedByOrgName;
     // set by the Operator on approval; null for categories approved before V7 until assignCommodity() maps them
     private Commodity commodity;
     // #993: optimistic lock of the stored row, null until first saved. Two OPERATORs deciding the same PENDING
@@ -161,5 +163,10 @@ public class Category {
         List<DomainEvent> events = new ArrayList<>(this.domainEvents);
         this.domainEvents.clear();
         return events;
+    }
+
+    /** Copied once at propose, or when persistence rebuilds the category. */
+    public void proposedByOrganization(String organizationName) {
+        this.proposedByOrgName = organizationName;
     }
 }
