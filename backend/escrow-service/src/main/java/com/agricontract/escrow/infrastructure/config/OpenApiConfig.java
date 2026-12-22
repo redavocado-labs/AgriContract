@@ -14,6 +14,6 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("AgriContract Escrow Service API")
                         .version("v1")
-                        .description("EscrowAccount + EscrowTransaction ledger. Auth qua header X-User-Id/X-User-Role injected bởi API Gateway, không qua Bearer token trực tiếp."));
+                        .description("Deposit legs, milestone funding and remedy dispatch over bank-service's ledger. Auth qua header X-User-Id/X-User-Role injected bởi API Gateway, không qua Bearer token trực tiếp."));
     }
 }

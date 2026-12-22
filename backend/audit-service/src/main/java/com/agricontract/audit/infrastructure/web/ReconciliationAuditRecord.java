@@ -46,11 +46,6 @@ record ReconciliationAuditRecord(String recordId, String subjectType, String sub
                         List.of(new MoneyLeg("CONTRACTUAL_PENALTY", decisionId, record.sourceEventId(), penalty)),
                         List.of());
             }
-            case "milestone.level2_provisional_settled" -> settlement(record, amount(record, "sellerReleaseAmount"),
-                    ZERO);
-            case "milestone.level2_buffer_reconciled", "milestone.level2_terminal_settled" ->
-                    settlement(record, amount(record, "sellerAdditionalReleaseAmount"),
-                            amount(record, "buyerRefundAmount"));
             default -> content(record, ZERO, ZERO, List.of(), List.of());
         };
     }
