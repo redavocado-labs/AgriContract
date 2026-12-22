@@ -5784,7 +5784,8 @@ components:
       properties:
         path:
           enum: [CLEAN_CONFIRMED, CLEAN_AUTO_CONFIRMED, SELLER_SILENT_QUANTITY, INSPECTION_RESOLVED, CONCEDED, MUTUAL_SETTLEMENT]
-          description: "CLEAN_*: D77 formula; SELLER_SILENT_QUANTITY: buyer weight, no tolerance (D82); INSPECTION_RESOLVED: computedResolution approved (D81/D83); CONCEDED / MUTUAL_SETTLEMENT: D57."
+          x-planned-values: {values: [FORCE_MAJEURE, BREACH_DECISION], decision: D164, note: 'Two settlements the enum predates, shipped with #872. FORCE_MAJEURE: a final force majeure approval left nothing to deliver, the locked batch goes back to the buyer (D127). BREACH_DECISION: the RemedyDecision of a NON_DELIVERY or FAILURE_TO_RECEIVE case settled a milestone that was never received (D125).'}
+          description: "CLEAN_*: D77 formula; SELLER_SILENT_QUANTITY: buyer weight, no tolerance (D82); INSPECTION_RESOLVED: the confirmed inspection report decided it, a mandatory inspection found the goods conforming or the RemedyDecision of a contested milestone applied computedResolution (D77, D81/D83); CONCEDED / MUTUAL_SETTLEMENT: D57."
         billableQuantityKg: {type: [number, 'null'], minimum: 0, description: Quantity the seller is paid for; null when the path pays by amount only.}
         sellerAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19}
         buyerRefundAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19}
