@@ -8,6 +8,7 @@ import com.agricontract.user.application.port.IdempotencyStore;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.application.port.StaffAccountPublisher;
+import com.agricontract.user.application.service.OrganizationReviewsOfLockedStaff;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
 import com.agricontract.user.domain.exception.StaffAccountLockedException;
@@ -59,12 +60,14 @@ class LockStaffAccountUseCaseImplTest {
     private final IdempotencyStore idempotency = mock(IdempotencyStore.class);
     private final StaffAccountPublisher publisher = mock(StaffAccountPublisher.class);
     private final LockedStaffDenylist denylist = mock(LockedStaffDenylist.class);
+    private final OrganizationReviewsOfLockedStaff organizationReviews = mock(OrganizationReviewsOfLockedStaff.class);
     private LockStaffAccountUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new LockStaffAccountUseCaseImpl(users, identity, idempotency, publisher,
-                new DirectTransactionRunner(), Clock.fixed(NOW, ZoneOffset.UTC), denylist);
+                new DirectTransactionRunner(), Clock.fixed(NOW, ZoneOffset.UTC), denylist,
+                organizationReviews);
         when(idempotency.claim(eq(ACTOR), anyString(), eq(KEY), anyString()))
                 .thenReturn(IdempotencyStore.Outcome.FIRST);
         when(users.update(any())).thenAnswer(call -> call.getArgument(0));
@@ -80,8 +83,10 @@ class LockStaffAccountUseCaseImplTest {
 
         assertThat(response.enabled()).isFalse();
         assertThat(response.lockedAt()).isEqualTo(NOW);
-        InOrder order = inOrder(users, publisher, identity, denylist);
+        InOrder order = inOrder(users, organizationReviews, publisher, identity, denylist);
         order.verify(users).update(any());
+        // design §13.1 (#836): the account's review proposals are cancelled in the lock's transaction
+        order.verify(organizationReviews).cancelProposals(TARGET, ACTOR, NOW);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<UserProfile>> recipients = ArgumentCaptor.forClass(List.class);
         order.verify(publisher).staffAccountChanged(any(), eq(StaffAccountAction.LOCKED), eq(ACTOR), eq(REASON),
@@ -141,7 +146,7 @@ class LockStaffAccountUseCaseImplTest {
 
         assertThat(response.lockedAt()).isEqualTo(earlier);
         verify(users, never()).update(any());
-        verifyNoInteractions(publisher, identity, denylist);
+        verifyNoInteractions(publisher, identity, denylist, organizationReviews);
     }
 
     @Test
@@ -208,6 +213,8 @@ class LockStaffAccountUseCaseImplTest {
                 eq(NOW), any());
         order.verify(identity).enable(TARGET);
         order.verify(denylist).remove(TARGET);
+        // design §13.1: unlocking restores no cancelled organization review proposal (#836)
+        verifyNoInteractions(organizationReviews);
     }
 
     // Review of #965: a locked ADMIN whose token is still valid changes nothing.

@@ -1,0 +1,54 @@
+package com.agricontract.user.infrastructure.persistence.repository;
+
+import com.agricontract.user.domain.exception.DuplicateOrganizationException;
+import com.agricontract.user.domain.model.Organization;
+import com.agricontract.user.domain.repository.OrganizationRepository;
+import com.agricontract.user.infrastructure.persistence.entity.OrganizationJpaEntity;
+import com.agricontract.user.infrastructure.persistence.mapper.OrganizationMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+
+@Repository
+@RequiredArgsConstructor
+public class OrganizationRepositoryImpl implements OrganizationRepository {
+
+    private final OrganizationJpaRepository jpaRepository;
+    private final OrganizationMapper mapper;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void insert(Organization organization) {
+        if (jpaRepository.existsById(organization.getOrganizationId())) {
+            throw new DuplicateOrganizationException(organization.getTaxCode());
+        }
+        try {
+            jpaRepository.saveAndFlush(mapper.toJpaEntity(organization));
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateOrganizationException(organization.getTaxCode());
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void update(Organization organization) {
+        OrganizationJpaEntity entity = jpaRepository.findById(organization.getOrganizationId()).orElseThrow();
+        entity.setStatus(organization.getStatus());
+        entity.setLegalRepresentativeUserId(organization.getLegalRepresentativeUserId());
+        jpaRepository.saveAndFlush(entity);
+    }
+
+    @Override
+    public Optional<Organization> findById(String organizationId) {
+        return jpaRepository.findById(organizationId).map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<Organization> findByTaxCode(String taxCode) {
+        return jpaRepository.findByTaxCode(taxCode).map(mapper::toDomain);
+    }
+}

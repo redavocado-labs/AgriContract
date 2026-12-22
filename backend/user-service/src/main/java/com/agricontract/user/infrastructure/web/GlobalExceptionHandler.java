@@ -21,6 +21,11 @@ import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
 import com.agricontract.user.domain.exception.StaffAccountLockedException;
 import com.agricontract.user.domain.exception.StaffRoleNotAvailableException;
+import com.agricontract.user.domain.exception.DuplicateOrganizationException;
+import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
+import com.agricontract.user.domain.exception.OrganizationNotFoundException;
+import com.agricontract.user.domain.exception.OrganizationReviewConflictException;
+import com.agricontract.user.domain.exception.TradingRoleMismatchException;
 import com.agricontract.web.error.ErrorEnvelope;
 import com.agricontract.web.error.ErrorEnvelopeExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
@@ -180,6 +185,40 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
                                                                            HttpServletRequest request) {
         return envelope(HttpStatus.SERVICE_UNAVAILABLE, "IDENTITY_PROVIDER_UNAVAILABLE",
                 "The identity provider is unavailable; try again", request);
+    }
+
+    // Organizations (#836). SAME_OPERATOR and ORGANIZATION_REVIEW_STATE_CONFLICT on the review; the applicant's
+    // ORGANIZATION_APPLICATION_STATE_CONFLICT.
+    @ExceptionHandler(OrganizationReviewConflictException.class)
+    public ResponseEntity<ErrorEnvelope> handleOrganizationReviewConflict(OrganizationReviewConflictException ex,
+                                                                          HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(OrganizationApplicationConflictException.class)
+    public ResponseEntity<ErrorEnvelope> handleOrganizationApplicationConflict(
+            OrganizationApplicationConflictException ex, HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    // Two approvals of the same new tax code at once: the second checker reloads; the review is then a join.
+    @ExceptionHandler(DuplicateOrganizationException.class)
+    public ResponseEntity<ErrorEnvelope> handleDuplicateOrganization(DuplicateOrganizationException ex,
+                                                                     HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, "ORGANIZATION_REVIEW_VERSION_MISMATCH",
+                "Another approval created this organization meanwhile; reload the review and decide again", request);
+    }
+
+    @ExceptionHandler(OrganizationNotFoundException.class)
+    public ResponseEntity<ErrorEnvelope> handleOrganizationNotFound(OrganizationNotFoundException ex,
+                                                                    HttpServletRequest request) {
+        return envelope(HttpStatus.NOT_FOUND, ex.getCode(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(TradingRoleMismatchException.class)
+    public ResponseEntity<ErrorEnvelope> handleTradingRoleMismatch(TradingRoleMismatchException ex,
+                                                                   HttpServletRequest request) {
+        return envelope(HttpStatus.FORBIDDEN, TradingRoleMismatchException.CODE, ex.getMessage(), request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

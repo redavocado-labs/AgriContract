@@ -1,0 +1,103 @@
+package com.agricontract.user.domain.model;
+
+import com.agricontract.user.domain.model.vo.ApplicantCapacity;
+import com.agricontract.user.domain.model.vo.OrganizationStatus;
+import com.agricontract.user.domain.model.vo.OrganizationType;
+import com.agricontract.user.domain.model.vo.TradingRole;
+import lombok.Getter;
+
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * The trading party (design §10.1, D132). Written when two OPERATORs approve the first application for its tax code;
+ * taxCode is UNIQUE. legalRepresentativeUserId is null while the representative has no account (§10.5).
+ */
+@Getter
+public class Organization {
+
+    private final String organizationId;
+    private final String taxCode;
+    private final OrganizationType type;
+    private final TradingRole tradingRole;
+    private final String legalName;
+    private final String address;
+    private final String legalRepresentativeName;
+    private final String legalRepresentativeContact;
+    private final String bankCode;
+    private final String bankAccountNumber;
+    private final Instant createdAt;
+    private final Instant verifiedAt;
+    private OrganizationStatus status;
+    private String legalRepresentativeUserId;
+
+    private Organization(String organizationId, String taxCode, OrganizationType type, TradingRole tradingRole,
+                         String legalName, String address, OrganizationStatus status,
+                         String legalRepresentativeName, String legalRepresentativeContact,
+                         String legalRepresentativeUserId, String bankCode, String bankAccountNumber,
+                         Instant createdAt, Instant verifiedAt) {
+        this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
+        this.taxCode = Objects.requireNonNull(taxCode, "taxCode");
+        this.type = Objects.requireNonNull(type, "type");
+        this.tradingRole = Objects.requireNonNull(tradingRole, "tradingRole");
+        this.legalName = Objects.requireNonNull(legalName, "legalName");
+        this.address = address;
+        this.status = Objects.requireNonNull(status, "status");
+        this.legalRepresentativeName = legalRepresentativeName;
+        this.legalRepresentativeContact = legalRepresentativeContact;
+        this.legalRepresentativeUserId = legalRepresentativeUserId;
+        this.bankCode = bankCode;
+        this.bankAccountNumber = bankAccountNumber;
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+        this.verifiedAt = verifiedAt;
+    }
+
+    /**
+     * The organization of an approved first application. An applicant who is the legal representative becomes the
+     * root member; an authorized applicant names a representative who may have no account.
+     */
+    public static Organization verified(String organizationId, OrganizationApplication application,
+                                        String legalName, String representativeName, Instant at) {
+        boolean applicantIsRepresentative = application.getApplicantCapacity()
+                == ApplicantCapacity.LEGAL_REPRESENTATIVE;
+        return new Organization(organizationId, application.getTaxCode(), application.getOrganizationType(),
+                application.getTradingRole(), legalName, null, OrganizationStatus.VERIFIED,
+                applicantIsRepresentative ? representativeName : application.getLegalRepresentativeName(),
+                applicantIsRepresentative ? null : application.getLegalRepresentativeContact(),
+                applicantIsRepresentative ? application.getApplicantUserId() : null,
+                application.getBankCode(), application.getBankAccountNumber(), at, at);
+    }
+
+    public static Organization reconstitute(String organizationId, String taxCode, OrganizationType type,
+                                            TradingRole tradingRole, String legalName, String address,
+                                            OrganizationStatus status, String legalRepresentativeName,
+                                            String legalRepresentativeContact, String legalRepresentativeUserId,
+                                            String bankCode, String bankAccountNumber, Instant createdAt,
+                                            Instant verifiedAt) {
+        return new Organization(organizationId, taxCode, type, tradingRole, legalName, address, status,
+                legalRepresentativeName, legalRepresentativeContact, legalRepresentativeUserId, bankCode,
+                bankAccountNumber, createdAt, verifiedAt);
+    }
+
+    /** The representative of a verified organization joined with an account (design §10.5): the root member. */
+    public void representativeJoined(String userId) {
+        this.legalRepresentativeUserId = Objects.requireNonNull(userId, "userId");
+    }
+
+    public boolean isVerified() {
+        return status == OrganizationStatus.VERIFIED;
+    }
+
+    public String maskedBankAccount() {
+        return mask(bankAccountNumber);
+    }
+
+    /** "****1234": last 4 digits only (D142); null stays null. */
+    static String mask(String accountNumber) {
+        if (accountNumber == null) {
+            return null;
+        }
+        int keep = Math.min(4, accountNumber.length());
+        return "*".repeat(accountNumber.length() - keep) + accountNumber.substring(accountNumber.length() - keep);
+    }
+}
