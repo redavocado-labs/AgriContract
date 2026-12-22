@@ -44,7 +44,21 @@ public class SecurityConfig {
                         // searchAccounts (contract x-roles)
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/accounts")
                         .hasAnyRole("ADMIN", "OPERATOR", "ARBITRATOR")
+                        // Organization review queue, maker and checker steps (#836, design §10.4/§10.6)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/organizations/reviews",
+                                "/api/v1/admin/organizations/reviews/*").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/organizations/reviews/*/proposal",
+                                "/api/v1/admin/organizations/reviews/*/approval").hasRole("OPERATOR")
                         .requestMatchers("/api/v1/admin/**").denyAll()
+                        // Organization applications and the caller's own organization (#836)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/organizations/applications",
+                                "/api/v1/organizations/applications/*/documents").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/organizations/applications/mine",
+                                "/api/v1/organizations/me").hasAnyRole("BUYER", "SELLER")
+                        // Counterparty page (getPublicOrganization)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/organizations/*")
+                                .hasAnyRole("BUYER", "SELLER", "OPERATOR", "ARBITRATOR")
+                        .requestMatchers("/api/v1/organizations/**").denyAll()
                         // The caller's own KYC documents and resubmission, every method (#748)
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",
                                 "/api/v1/users/me/kyc/resubmit").hasAnyRole("BUYER", "SELLER")

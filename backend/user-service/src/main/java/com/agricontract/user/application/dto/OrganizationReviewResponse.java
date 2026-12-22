@@ -1,0 +1,49 @@
+package com.agricontract.user.application.dto;
+
+import com.agricontract.user.domain.model.OrganizationApplication;
+import com.agricontract.user.domain.model.OrganizationReview;
+import com.agricontract.user.domain.model.ReviewProposal;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * OrganizationReview. taxVerification stays null until the Casso lookup (#842); the bank holder name and its match
+ * until the bank lookup (#884).
+ */
+public record OrganizationReviewResponse(String reviewId, String kind, String stage, String taxCode,
+                                         String organizationName, String applicantDisplayName,
+                                         Submission submission, String existingOrganizationId,
+                                         String applicantUserId, List<String> documentIds, Object taxVerification,
+                                         List<String> anomalySignals, String makerOperatorId,
+                                         ReviewProposal proposal, String checkerOperatorId, Instant createdAt,
+                                         Instant decidedAt) {
+
+    public record Submission(String organizationType, String tradingRole, String applicantCapacity,
+                             String legalRepresentativeName, String legalRepresentativeContact,
+                             List<String> requestedPermissions, LocalDate authorizationExpiresOn,
+                             String memberUserId, String letterNumber, String newRepresentativeName,
+                             String maskedBankAccount, String bankCode, String accountHolderName,
+                             Boolean accountHolderMatchesLegalName) {
+        static Submission of(OrganizationApplication a) {
+            return new Submission(a.getOrganizationType().name(), a.getTradingRole().name(),
+                    a.getApplicantCapacity().name(), a.getLegalRepresentativeName(),
+                    a.getLegalRepresentativeContact(),
+                    a.getRequestedPermissions().stream().sorted().map(Enum::name).toList(),
+                    a.getAuthorizationExpiresOn(), null, null, null, a.maskedBankAccount(), a.getBankCode(), null,
+                    null);
+        }
+    }
+
+    public static OrganizationReviewResponse of(OrganizationReview r, OrganizationApplication application,
+                                                String organizationName, String applicantDisplayName,
+                                                List<String> anomalySignals) {
+        return new OrganizationReviewResponse(r.getReviewId(), r.getKind().name(), r.getStage().name(),
+                r.getTaxCode(), organizationName, applicantDisplayName,
+                application == null ? null : Submission.of(application), r.getExistingOrganizationId(),
+                r.getApplicantUserId(), application == null ? List.of() : application.getDocumentIds(), null,
+                anomalySignals, r.getMakerOperatorId(), r.getProposal(), r.getCheckerOperatorId(), r.getCreatedAt(),
+                r.getDecidedAt());
+    }
+}

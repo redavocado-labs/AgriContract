@@ -9,6 +9,7 @@ import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.service.ActingStaff;
+import com.agricontract.user.application.service.OrganizationReviewsOfLockedStaff;
 import com.agricontract.user.application.service.RequestFingerprint;
 import com.agricontract.user.domain.exception.LastAdminProtectedException;
 import com.agricontract.user.domain.model.UserProfile;
@@ -33,7 +34,9 @@ import java.util.NoSuchElementException;
  * answered leaves the login disabled but the profile unlocked: the ADMIN repeats the request, and Keycloak disable
  * and enable are idempotent. Already locked (or already unlocked) is a no-op that publishes nothing. Right after
  * Keycloak, the gateway's denylist entry is written on lock and deleted on unlock (D162), so it follows Keycloak's
- * state in the same failure cases; a denylist failure never fails the request.
+ * state in the same failure cases; a denylist failure never fails the request. The organization review proposals of
+ * the locked account that wait for a second OPERATOR are cancelled with PROPOSER_LOCKED in the same transaction
+ * (design §13.1, #836).
  */
 @Service
 @RequiredArgsConstructor
@@ -49,6 +52,7 @@ public class LockStaffAccountUseCaseImpl implements LockStaffAccountUseCase {
     private final TransactionRunner transactions;
     private final Clock clock;
     private final LockedStaffDenylist denylist;
+    private final OrganizationReviewsOfLockedStaff organizationReviews;
 
     @Override
     public StaffAccountResponse lock(StaffLockCommand command) {
@@ -71,6 +75,8 @@ public class LockStaffAccountUseCaseImpl implements LockStaffAccountUseCase {
                 throw new LastAdminProtectedException();
             }
             UserProfile saved = users.update(account);
+            // design §13.1: the organization review steps this account proposed stop waiting for a checker (#836).
+            organizationReviews.cancelProposals(command.targetUserId(), command.actorId(), now);
             publisher.staffAccountChanged(saved, StaffAccountAction.LOCKED, command.actorId(),
                     command.reason().trim(), now, otherAdmins(command.actorId()));
             identityAccounts.disableAndLogout(command.targetUserId());
