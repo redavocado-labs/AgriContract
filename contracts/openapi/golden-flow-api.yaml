@@ -1817,11 +1817,11 @@ paths:
       operationId: listAuditRecordsForAdmin
       x-roles: [ADMIN]
       description: >-
-        D97. The global chain for ADMIN, newest first (globalSeq descending), every subject (CONTRACT, USER_PAIR, SYSTEM),
+        D97. The global chain for ADMIN, newest first (globalSeq descending), every subject (CONTRACT, USER_PAIR, SYSTEM, USER),
         optionally one subject type. Every successful call appends one AUDIT_VIEWED record (subject SYSTEM, scope
         GLOBAL, the filter and page) in the same transaction.
       parameters:
-        - {name: subjectType, in: query, required: false, schema: {enum: [CONTRACT, USER_PAIR, SYSTEM]}}
+        - {name: subjectType, in: query, required: false, schema: {enum: [CONTRACT, USER_PAIR, SYSTEM, USER]}}
         - {name: contractId, in: query, required: false, x-implementation: planned, schema: {type: string, format: uuid}}
         - {name: eventType, in: query, required: false, x-implementation: planned, schema: {type: string, maxLength: 100}}
         - {name: from, in: query, required: false, x-implementation: planned, schema: {type: string, format: date-time}}
@@ -5871,7 +5871,7 @@ components:
         additionalProperties: false
         properties:
           recordId: {type: string}
-          subjectType: {enum: [CONTRACT, USER_PAIR, SYSTEM]}
+          subjectType: {enum: [CONTRACT, USER_PAIR, SYSTEM, USER]}
           subjectId: {type: string}
           sourceType: {type: string}
           sourceEventType: {type: string}
@@ -5936,7 +5936,9 @@ components:
           x-implementation: planned
         recordId: {type: string, format: uuid}
         globalSeq: {type: integer, minimum: 1}
-        subjectType: {enum: [CONTRACT, USER_PAIR, SYSTEM]}
+        subjectType:
+          enum: [CONTRACT, USER_PAIR, SYSTEM, USER]
+          description: 'USER (D116, D141): staff account changes and reputation UNLOCK_EARLY governance steps.'
         subjectId: {type: string}
         sourceType: {type: string}
         sourceEventType: {type: string}
