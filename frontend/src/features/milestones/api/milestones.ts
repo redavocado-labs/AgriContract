@@ -52,6 +52,9 @@ const settlement = z.object({
     "INSPECTION_RESOLVED",
     "CONCEDED",
     "MUTUAL_SETTLEMENT",
+    // x-planned-values (D164, #872)
+    "FORCE_MAJEURE",
+    "BREACH_DECISION",
   ]),
   billableQuantityKg: z.number().min(0).nullable(),
   sellerAmount: money,
