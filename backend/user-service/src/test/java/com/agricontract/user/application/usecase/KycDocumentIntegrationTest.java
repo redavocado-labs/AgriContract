@@ -88,8 +88,10 @@ class KycDocumentIntegrationTest {
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID().toString();
-        userProfileRepository.save(UserProfile.create(new UserId(userId), "HTX Ca Phe", Role.SELLER,
-                new ContactInfo(userId + "@agricontract.test", null, null)));
+        UserProfile profile = UserProfile.create(new UserId(userId), "HTX Ca Phe", Role.SELLER,
+                new ContactInfo(userId + "@agricontract.test", null, null));
+        profile.markEmailVerified(userId + "@agricontract.test", Instant.parse("2026-10-01T00:00:00Z")); // D45
+        userProfileRepository.save(profile);
         // file-service answers every new key with a new file, a repeat of a key with the same file
         when(fileStore.store(anyString(), anyString(), anyString(), anyLong(), any())).thenAnswer(inv ->
                 new KycFileStore.StoredFile(UUID.nameUUIDFromBytes((inv.getArgument(0) + ":" + inv.getArgument(1))

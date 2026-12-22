@@ -16,6 +16,7 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +48,26 @@ class UserProfileRepositoryImplListTest {
                 "seller-rejected");
     }
 
+    // D45: the queue and its count skip a profile whose email was never proven or whose proof is of an older address
+    @Test
+    void findByVerificationStatus_skipsProfilesWithoutAVerifiedEmail() {
+        userProfileRepository.save(UserProfile.create(new UserId("seller-unproven"), "HTX Ca Phe", Role.SELLER,
+                new ContactInfo("seller-unproven@agricontract.test", null, null)));
+        jdbcTemplate.update("UPDATE user_profiles SET created_at = '2026-09-01 08:00:00' WHERE user_id = ?",
+                "seller-unproven");
+        register("seller-moved", "2026-09-02 08:00:00");
+        jdbcTemplate.update("UPDATE user_profiles SET email = 'seller-moved-new@agricontract.test' WHERE user_id = ?",
+                "seller-moved");
+        // the proof matches the contact address case-insensitively, like UserProfile.isEmailVerified()
+        register("seller-case", "2026-10-04 08:00:00");
+        jdbcTemplate.update("UPDATE user_profiles SET verified_email = UPPER(verified_email) WHERE user_id = ?",
+                "seller-case");
+
+        assertThat(userIds(userProfileRepository.findByVerificationStatus(VerificationStatus.PENDING, 0, 20)))
+                .containsExactly("seller-a", "seller-b", "seller-c", "seller-case");
+        assertThat(userProfileRepository.countByVerificationStatus(VerificationStatus.PENDING)).isEqualTo(4);
+    }
+
     @Test
     void findByVerificationStatus_returnsOnlyThatStatus_oldestFirst() {
         assertThat(userIds(userProfileRepository.findByVerificationStatus(VerificationStatus.PENDING, 0, 20)))
@@ -71,9 +92,12 @@ class UserProfileRepositoryImplListTest {
         assertThat(userProfileRepository.countByVerificationStatus(VerificationStatus.VERIFIED)).isZero();
     }
 
+    // A profile whose email is verified, the only kind the KYC queue lists (D45).
     private void register(String userId, String createdAt) {
-        userProfileRepository.save(UserProfile.create(new UserId(userId), "HTX Ca Phe", Role.SELLER,
-                new ContactInfo(userId + "@agricontract.test", null, null)));
+        UserProfile profile = UserProfile.create(new UserId(userId), "HTX Ca Phe", Role.SELLER,
+                new ContactInfo(userId + "@agricontract.test", null, null));
+        profile.markEmailVerified(userId + "@agricontract.test", Instant.parse("2026-10-01T00:00:00Z"));
+        userProfileRepository.save(profile);
         jdbcTemplate.update("UPDATE user_profiles SET created_at = ? WHERE user_id = ?", createdAt, userId);
     }
 

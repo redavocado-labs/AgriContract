@@ -131,6 +131,30 @@ class UserProfileTest {
     }
 
     // #748: no READY BUSINESS_LICENSE, no verification; the state and actor checks still come first
+    // D45: verify and reject a profile whose email is not verified → 409, the profile stays PENDING
+    @Test
+    void verifyAndReject_emailNotVerified_refusedAndStaysPending() {
+        UserProfile profile = UserProfile.create(userId, "Cong ty A", Role.SELLER, contactInfo);
+
+        assertThrows(InvalidVerificationTransitionException.class,
+                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true));
+        assertThrows(InvalidVerificationTransitionException.class,
+                () -> profile.reject(ACTOR_ID, DECIDED_AT, "Thieu giay uy quyen"));
+        assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
+        assertNull(profile.getVerifiedByActorId());
+    }
+
+    // D45: a proof of the old address does not count once the contact email changed
+    @Test
+    void verify_emailChangedAfterProof_refused() {
+        UserProfile profile = pending();
+        profile.updateContactInfo(new ContactInfo("new@example.com", "0901234567", "Ha Noi"));
+
+        assertThrows(InvalidVerificationTransitionException.class,
+                () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true));
+        assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
+    }
+
     @Test
     void verify_withoutReadyBusinessLicense_refusedAndStaysPending() {
         UserProfile profile = pending();
@@ -352,8 +376,11 @@ class UserProfileTest {
         return UserProfile.create(userId, "Cong ty A", role, contactInfo);
     }
 
+    // A PENDING profile whose email is verified (D45: only those can be decided).
     private UserProfile pending() {
-        return UserProfile.create(userId, "Cong ty A", Role.SELLER, contactInfo);
+        UserProfile profile = UserProfile.create(userId, "Cong ty A", Role.SELLER, contactInfo);
+        profile.markEmailVerified(contactInfo.email(), DECIDED_AT.minusSeconds(3600));
+        return profile;
     }
 
     private UserProfile rejected() {

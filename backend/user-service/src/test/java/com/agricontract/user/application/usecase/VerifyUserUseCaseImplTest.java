@@ -55,8 +55,10 @@ class VerifyUserUseCaseImplTest {
     }
 
     private UserProfile pendingProfile() {
-        return UserProfile.create(new UserId(TARGET_ID), "HTX Ca Phe",
+        UserProfile profile = UserProfile.create(new UserId(TARGET_ID), "HTX Ca Phe",
                 Role.SELLER, new ContactInfo("seller@agricontract.test", "0901234567", "Dak Lak"));
+        profile.markEmailVerified("seller@agricontract.test", Instant.parse("2026-10-01T00:00:00Z"));
+        return profile;
     }
 
     @Test
@@ -125,6 +127,20 @@ class VerifyUserUseCaseImplTest {
         KycDecisionResponse response = useCase.execute(new VerifyUserCommand(TARGET_ID, ACTOR_ID, EXPIRES_AT));
 
         assertThat(response.verifiedAt()).isEqualTo(Instant.parse("2026-10-07T03:00:00.123456Z"));
+    }
+
+    // D45: an OPERATOR cannot verify a profile whose email was never confirmed
+    @Test
+    void execute_emailNotVerified_throwsConflictAndDoesNotUpdate() {
+        UserProfile profile = UserProfile.create(new UserId(TARGET_ID), "HTX Ca Phe",
+                Role.SELLER, new ContactInfo("seller@agricontract.test", "0901234567", "Dak Lak"));
+        when(userProfileRepository.findById(new UserId(TARGET_ID))).thenReturn(Optional.of(profile));
+
+        assertThatThrownBy(() -> useCase.execute(new VerifyUserCommand(TARGET_ID, ACTOR_ID, EXPIRES_AT)))
+                .isInstanceOf(InvalidVerificationTransitionException.class)
+                .hasMessageContaining("email is not verified");
+        verify(userProfileRepository, never()).update(any());
+        verifyNoInteractions(kycResultPublisher);
     }
 
     @Test

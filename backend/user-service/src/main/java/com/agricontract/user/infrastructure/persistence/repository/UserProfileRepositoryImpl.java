@@ -103,14 +103,14 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
     public List<UserProfile> findByVerificationStatus(VerificationStatus status, int page, int size) {
         // Queue order is fixed here, never taken from the client, so it cannot reference arbitrary columns.
         PageRequest oldestFirst = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt", "id"));
-        return jpaRepository.findByVerificationStatus(status, oldestFirst).stream()
+        return jpaRepository.findEmailVerifiedByVerificationStatus(status, oldestFirst).stream()
                 .map(mapper::toDomain)
                 .toList();
     }
 
     @Override
     public long countByVerificationStatus(VerificationStatus status) {
-        return jpaRepository.countByVerificationStatus(status);
+        return jpaRepository.countEmailVerifiedByVerificationStatus(status);
     }
 
     @Override

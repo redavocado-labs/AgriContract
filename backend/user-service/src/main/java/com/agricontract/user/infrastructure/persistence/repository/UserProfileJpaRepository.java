@@ -43,9 +43,22 @@ public interface UserProfileJpaRepository extends JpaRepository<UserProfileJpaEn
 
     boolean existsByVerifiedEmailAndUserIdNot(String verifiedEmail, String userId);
 
-    List<UserProfileJpaEntity> findByVerificationStatus(VerificationStatus verificationStatus, Pageable pageable);
+    // D45: the KYC queue lists only profiles whose proven address is still the contact address, the same rule as
+    // UserProfile.isEmailVerified() (case-insensitive, like the unique key on verified_email).
+    @Query("""
+            select u from UserProfileJpaEntity u
+            where u.verificationStatus = :status
+              and u.verifiedEmail is not null and lower(u.verifiedEmail) = lower(u.email)
+            """)
+    List<UserProfileJpaEntity> findEmailVerifiedByVerificationStatus(@Param("status") VerificationStatus status,
+                                                                     Pageable pageable);
 
-    long countByVerificationStatus(VerificationStatus verificationStatus);
+    @Query("""
+            select count(u) from UserProfileJpaEntity u
+            where u.verificationStatus = :status
+              and u.verifiedEmail is not null and lower(u.verifiedEmail) = lower(u.email)
+            """)
+    long countEmailVerifiedByVerificationStatus(@Param("status") VerificationStatus status);
 
     // Native because locked_until is not updatable through the entity and last_lock_revision is not mapped at all:
     // only these two statements write them.
