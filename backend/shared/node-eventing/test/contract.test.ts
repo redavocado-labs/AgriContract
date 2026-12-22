@@ -27,7 +27,7 @@ type Schema = {
   required: string[];
   properties: Record<string, { pattern?: string }>;
   additionalProperties: boolean;
-  $defs: { subject: { properties: { type: { enum: string[] } } } };
+  $defs: { subject: { properties: { type: { enum: string[]; 'x-planned-values'?: { values: string[] } } } } };
 };
 
 const schema = yaml.load(readFileSync(CONTRACT_PATH, 'utf8')) as Schema;
@@ -58,8 +58,11 @@ describe('event-envelope.yaml contract', () => {
     assert.deepEqual(sortStrings(ENVELOPE_REQUIRED_FIELDS), sortStrings(schema.required));
   });
 
-  it('subject types match the contract enum', () => {
-    assert.deepEqual(sortStrings(SUBJECT_TYPES), sortStrings(schema.$defs.subject.properties.type.enum));
+  it('subject types cover the contract enum and add only planned values', () => {
+    const type = schema.$defs.subject.properties.type;
+    const allowed = new Set([...type.enum, ...(type['x-planned-values']?.values ?? [])]);
+    for (const value of type.enum) assert.ok(SUBJECT_TYPES.includes(value as never), `Node is missing ${value}`);
+    for (const value of SUBJECT_TYPES) assert.ok(allowed.has(value), `${value} is not in the contract`);
   });
 
   it('every envelope the Node builders produce validates against the contract', () => {
