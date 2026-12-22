@@ -177,6 +177,12 @@ jobs:
           fi
           echo "No design doc changed."
 
+      - uses: actions/checkout@v4
+
+      # #428, #989: a compose service with a RabbitMQ host also gets depends_on and the broker credentials.
+      - name: Compose services reach RabbitMQ with the configured credentials
+        run: bash backend/infra/check-compose-rabbit.sh
+
   # Frozen contracts (#88): every file parses and is a valid OpenAPI / JSON Schema document with resolvable
   # $refs; on a PR, contracts/** may only be changed by the repo owner and never in the same PR as code.
   contracts:
