@@ -8,7 +8,7 @@ import { InvalidEnvelopeError } from './errors.js';
  * `test/contract.test.ts` fails the build if they drift.
  */
 
-export const SUBJECT_TYPES = ['CONTRACT', 'USER_PAIR', 'SYSTEM'] as const;
+export const SUBJECT_TYPES = ['CONTRACT', 'USER_PAIR', 'SYSTEM', 'USER'] as const;
 export type SubjectType = (typeof SUBJECT_TYPES)[number];
 
 export interface EventSubject {
