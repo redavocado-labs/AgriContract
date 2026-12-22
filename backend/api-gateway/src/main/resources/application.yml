@@ -12,6 +12,11 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/agricontract}
           # A token signed by the realm for another client (e.g. a service account) has no frontend aud and gets 401.
           audiences: ${KEYCLOAK_AUDIENCE:agricontract-frontend}
+  data:
+    redis:
+      # D162: user-service writes locked-user:<userId> here; LockedUserDenylist fails open when Redis is down.
+      url: ${REDIS_URL:redis://localhost:6379}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1s}
   cloud:
     gateway:
       # Gateway design 5.1: explicit timeouts, downstream timeout answers 504. No route has a Retry filter
@@ -165,7 +170,7 @@ spring:
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
 
         # #838: a product image is a raw JPEG/PNG body of up to 5 MiB (uploadProductImage), streamed through
-        # product-service to file-service; GET /api/v1/product-images/{imageId} stays on the product wildcard.
+        # product-service to file-service; GET /api/v1/product-images/{imageId} is the download route below.
         - id: product-image-upload
           uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
           order: 0
@@ -202,9 +207,28 @@ spring:
           metadata:
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
 
-        # #838 (D131): push-only websocket. SecurityConfig checks the JWT on the upgrade request and
-        # UserContextInjectionFilter sets X-User-* and X-Gateway-Secret on it, as for HTTP; the gateway then
-        # proxies the socket to conversation-service.
+        # #838 (D132): a document of an organization review is a binary download, so it gets the longer timeout.
+        - id: organization-review-document
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          order: 0
+          predicates:
+            - Path=/api/v1/admin/organizations/reviews/*/documents/*
+            - Method=GET
+          metadata:
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+        # #838: a product image (getProductImage) is a binary download too; the upload has its own route above.
+        - id: product-image-download
+          uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+          order: 0
+          predicates:
+            - Path=/api/v1/product-images/*
+            - Method=GET
+          metadata:
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+
+        # #838 (D131): push-only websocket. SecurityConfig redeems the one-time ticket of the upgrade request
+        # (?ticket=, D160) and drops it; UserContextInjectionFilter sets X-User-* and X-Gateway-Secret on it, as
+        # for HTTP; the gateway then proxies the socket to conversation-service.
         - id: conversation-websocket
           uri: ${CONVERSATION_SERVICE_WS_URL:ws://localhost:8094}
           order: 0
@@ -217,7 +241,8 @@ spring:
           predicates:
             # KYC admin API is owned by user-service; other /api/v1/admin/** prefixes belong to their own services.
             # #838 (D132, D136): organizations, members, authorizations and the caller's own consent ledger.
-            - Path=/api/v1/users/**, /api/v1/admin/users/**, /api/v1/organizations/**, /api/v1/admin/organizations/**, /api/v1/consents/**
+            # searchAccounts (/api/v1/admin/accounts) is the staff lookup by organization name.
+            - Path=/api/v1/users/**, /api/v1/admin/users/**, /api/v1/admin/accounts, /api/v1/organizations/**, /api/v1/admin/organizations/**, /api/v1/consents/**
         - id: product-service
           uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
           order: 1
@@ -294,6 +319,9 @@ gateway:
   cors:
     # Comma-separated exact origins; a wildcard is refused at startup (gateway design 5.4).
     allowed-origins: ${GATEWAY_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  denylist:
+    # Longest wait for the locked-staff check before the request is let through (fail-open, gateway design 2.2).
+    timeout: ${GATEWAY_DENYLIST_TIMEOUT:500ms}
   rate-limit:
     # Number of reverse proxies (Nginx) in front of the gateway whose X-Forwarded-For entry is trusted.
     # 0 = rate-limit by socket peer; never trust a client-supplied X-Forwarded-For.

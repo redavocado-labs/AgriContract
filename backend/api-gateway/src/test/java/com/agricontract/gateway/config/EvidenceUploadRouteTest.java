@@ -168,7 +168,8 @@ class EvidenceUploadRouteTest {
         assertThat(limit(form)).isEqualTo(20_971_520L);
 
         Route imageRead = match(HttpMethod.GET, "/api/v1/product-images/i1");
-        assertThat(imageRead.getId()).isEqualTo("product-service");
+        assertThat(imageRead.getId()).isEqualTo("product-image-download");
+        assertThat(imageRead.getUri().getPort()).isEqualTo(8082);
         assertThat(imageRead.getMetadata()).doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
         // no public wildcard: other /api/v1/public/organizations paths have no route at all
         assertThat(match(HttpMethod.GET, "/api/v1/public/organizations/representative-requests")).isNull();
@@ -189,6 +190,10 @@ class EvidenceUploadRouteTest {
                 new Expected(HttpMethod.GET, "/api/v1/organizations/me", "user-service", 8081),
                 new Expected(HttpMethod.POST, "/api/v1/organizations/applications", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/admin/organizations/reviews", "user-service", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/admin/organizations/reviews/r1/documents/d1",
+                        "organization-review-document", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/product-images/i1", "product-image-download", 8082),
+                new Expected(HttpMethod.GET, "/api/v1/admin/accounts", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/consents", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/consents/statements/TERMS_OF_USE", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/eudr/evidence-packages", "audit-service", 8092),
@@ -204,7 +209,7 @@ class EvidenceUploadRouteTest {
         assertThat(match(HttpMethod.GET, "/ws/v1/conversations").getUri().getScheme()).isEqualTo("ws");
         // downloads and the upload get the longer timeout of gateway design 5.1
         for (String id : new String[] {"eudr-evidence-package-file", "product-image-upload",
-                "organization-representative-request"}) {
+                "organization-representative-request", "organization-review-document", "product-image-download"}) {
             assertThat(routes.getRoutes().filter(r -> r.getId().equals(id)).blockFirst().getMetadata())
                     .containsKey("response-timeout");
         }
