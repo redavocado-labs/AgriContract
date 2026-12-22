@@ -101,14 +101,15 @@ public class CatalogEventConsumer {
             }
         }
 
-        String subjectId = event.subjectId(content);
-        if (envelope.subject() != null && event.subjectType() == SubjectType.CONTRACT
+        SubjectType subjectType = event.subjectType().apply(payload);
+        String subjectId = CatalogEvent.subjectId(subjectType, content);
+        if (envelope.subject() != null && subjectType == SubjectType.CONTRACT
                 && (envelope.subject().type() != com.agricontract.eventing.SubjectType.CONTRACT
                 || !subjectId.equals(envelope.subject().id()))) {
             throw new InvalidEventPayloadException("Envelope subject does not match payload.contractId");
         }
         String sourceHash = event.sourceHashKey() == null ? null : (String) content.get(event.sourceHashKey());
-        return new AuditIngestCommand(event.subjectType(), subjectId, event.sourceType().apply(payload),
+        return new AuditIngestCommand(subjectType, subjectId, event.sourceType().apply(payload),
                 envelope.eventType(), envelope.eventId().toString(), envelope.causationId(),
                 envelope.correlationId(), sourceHash, envelope.occurredAt(), content);
     }

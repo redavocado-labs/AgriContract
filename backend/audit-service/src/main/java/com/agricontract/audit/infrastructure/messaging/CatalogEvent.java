@@ -21,25 +21,38 @@ import java.util.function.Function;
  * @param hashKeys      keys whose value must be 64 lowercase hex characters
  * @param sourceHashKey the key copied to source_hash (hash of the source object), or null
  * @param sourceType    the source_type, from the payload when it depends on it (tier, action)
- * @param subjectType   who the record belongs to
+ * @param subjectType   who the record belongs to, from the payload when it depends on it (governance action type)
  */
 public record CatalogEvent(String eventType, String exchange, List<String> required, List<String> optional,
                     Set<String> nullable, Set<String> excluded, Set<String> uuidKeys, Set<String> hashKeys,
-                    String sourceHashKey, Function<JsonNode, String> sourceType, SubjectType subjectType) {
+                    String sourceHashKey, Function<JsonNode, String> sourceType,
+                    Function<JsonNode, SubjectType> subjectType) {
+
+    CatalogEvent(String eventType, String exchange, List<String> required, List<String> optional,
+                 Set<String> nullable, Set<String> excluded, Set<String> uuidKeys, Set<String> hashKeys,
+                 String sourceHashKey, Function<JsonNode, String> sourceType, SubjectType subjectType) {
+        this(eventType, exchange, required, optional, nullable, excluded, uuidKeys, hashKeys, sourceHashKey,
+                sourceType, p -> subjectType);
+    }
 
     static final String CONTRACTS = "agricontract.contracts";
     static final String INSPECTION = "agricontract.inspection";
     static final String BANK = "agricontract.bank";
     static final String REPUTATION = "agricontract.reputation";
+    static final String USER = "agricontract.user";
     private static final Set<String> RISK_CLEAR_ACTOR_KEYS = Set.of(
             "clearedByArbitratorId", "proposedByOperatorId", "approvedByArbitratorId");
 
-    /** The subject id: the contract, "buyerId:sellerId" for a pair, "SYSTEM" for the system. */
-    String subjectId(Map<String, Object> content) {
-        return switch (subjectType) {
+    /**
+     * The subject id: the contract, "buyerId:sellerId" for a pair, "SYSTEM" for the system, the user for a user
+     * (userId of a staff account change, targetUserId of an UNLOCK_EARLY governance step).
+     */
+    static String subjectId(SubjectType type, Map<String, Object> content) {
+        return switch (type) {
             case CONTRACT -> (String) content.get("contractId");
             case USER_PAIR -> content.get("buyerId") + ":" + content.get("sellerId");
             case SYSTEM -> "SYSTEM";
+            case USER -> (String) (content.containsKey("userId") ? content.get("userId") : content.get("targetUserId"));
         };
     }
 
@@ -138,7 +151,54 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                     Set.of(),
                     Set.of("buyerId", "sellerId", "clearedByArbitratorId", "proposedByOperatorId",
                             "approvedByArbitratorId"), Set.of(), null, CatalogEvent::riskClearedSourceType,
-                    SubjectType.USER_PAIR));
+                    SubjectType.USER_PAIR),
+            // D116: one record per maker-checker step. CANCELLED (D141) is written by the system, no arbitrator.
+            new CatalogEvent("reputation.governance_action_recorded", REPUTATION,
+                    List.of("actionId", "actionType", "stage", "lockEntryId", "targetUserId", "buyerId", "sellerId",
+                            "operatorId", "arbitratorId", "reason", "note", "occurredAt"), List.of(),
+                    Set.of("lockEntryId", "targetUserId", "buyerId", "sellerId", "arbitratorId", "note"), Set.of(),
+                    Set.of("actionId", "lockEntryId", "targetUserId", "buyerId", "sellerId", "operatorId",
+                            "arbitratorId"), Set.of(), null, CatalogEvent::governanceSourceType,
+                    CatalogEvent::governanceSubject),
+            // D141: ADMIN creates and locks staff alone, so every change leaves a record that cannot be removed.
+            new CatalogEvent("user.staff_account_changed", USER,
+                    List.of("userId", "role", "action", "actorUserId", "reason", "occurredAt"),
+                    List.of("authorizationExpiresAt"), Set.of("reason", "authorizationExpiresAt"), Set.of(),
+                    Set.of("userId", "actorUserId"), Set.of(), null, p -> switch (p.path("action").asText()) {
+                        case "CREATED", "LOCKED", "UNLOCKED", "LICENCE_SHORTENED" -> "STAFF_ACCOUNT_CHANGED";
+                        default -> throw new InvalidEventPayloadException("Unknown staff account action");
+                    }, SubjectType.USER));
+
+    private static final Set<String> GOVERNANCE_STAGES = Set.of("PROPOSED", "APPROVED", "REJECTED", "CANCELLED");
+
+    private static String governanceSourceType(JsonNode payload) {
+        if (!GOVERNANCE_STAGES.contains(payload.path("stage").asText())) {
+            throw new InvalidEventPayloadException("Unknown governance stage");
+        }
+        return "REPUTATION_GOVERNANCE_ACTION";
+    }
+
+    /** golden-flow-events contract note: UNLOCK_EARLY names the user, CLEAR_ELEVATED_RISK the pair; never both. */
+    private static SubjectType governanceSubject(JsonNode payload) {
+        boolean user = switch (payload.path("actionType").asText()) {
+            case "UNLOCK_EARLY" -> true;
+            case "CLEAR_ELEVATED_RISK" -> false;
+            default -> throw new InvalidEventPayloadException("Unknown governance actionType");
+        };
+        for (String key : List.of("lockEntryId", "targetUserId")) {
+            if (payload.path(key).isNull() == user) {
+                throw new InvalidEventPayloadException(key + (user ? " is required" : " must be null")
+                        + " for " + payload.path("actionType").asText());
+            }
+        }
+        for (String key : List.of("buyerId", "sellerId")) {
+            if (payload.path(key).isNull() != user) {
+                throw new InvalidEventPayloadException(key + (user ? " must be null" : " is required")
+                        + " for " + payload.path("actionType").asText());
+            }
+        }
+        return user ? SubjectType.USER : SubjectType.USER_PAIR;
+    }
 
     private static String riskClearedSourceType(JsonNode payload) {
         boolean expired = switch (payload.path("clearReason").asText()) {

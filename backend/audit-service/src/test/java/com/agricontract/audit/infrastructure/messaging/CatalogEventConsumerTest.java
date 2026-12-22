@@ -60,11 +60,12 @@ class CatalogEventConsumerTest {
                 case "inspection-service" -> CatalogEvent.INSPECTION;
                 case "bank-service" -> CatalogEvent.BANK;
                 case "reputation-service" -> CatalogEvent.REPUTATION;
+                case "user-service" -> CatalogEvent.USER;
                 default -> throw new AssertionError(producer);
             });
         }
         assertThat(CatalogEvent.ALL).extracting(CatalogEvent::eventType).doesNotHaveDuplicates()
-                .doesNotContain("contract.signed").hasSize(18);
+                .doesNotContain("contract.signed").hasSize(20);
     }
 
     @Test
@@ -130,6 +131,48 @@ class CatalogEventConsumerTest {
         assertThat(command("contract.terminated", samples).sourceType()).isEqualTo("CONTRACT_TERMINATED");
     }
 
+    /** #972 (D116): UNLOCK_EARLY belongs to the user, CLEAR_ELEVATED_RISK to the pair; every stage is recorded. */
+    @Test
+    void governanceSteps_areRecordedUnderTheUserOrThePair() throws Exception {
+        String type = "reputation.governance_action_recorded";
+        Map<String, Map<String, Object>> samples = samples();
+        Map<String, Object> unlock = samples.get(type);
+        AuditIngestCommand proposed = consumer.toCommand(body(type, unlock));
+        assertThat(proposed.sourceType()).isEqualTo("REPUTATION_GOVERNANCE_ACTION");
+        assertThat(proposed.subjectType()).isEqualTo(SubjectType.USER);
+        assertThat(proposed.subjectId()).isEqualTo(unlock.get("targetUserId"));
+        assertThat(proposed.content()).containsEntry("stage", "PROPOSED").containsEntry("arbitratorId", null);
+
+        for (String stage : List.of("APPROVED", "REJECTED", "CANCELLED")) {
+            unlock.put("stage", stage);
+            assertThat(consumer.toCommand(body(type, unlock)).content()).containsEntry("stage", stage);
+        }
+
+        String buyer = id();
+        String seller = id();
+        Map<String, Object> clear = samples().get(type);
+        clear.putAll(map("actionType", "CLEAR_ELEVATED_RISK", "lockEntryId", null, "targetUserId", null,
+                "buyerId", buyer, "sellerId", seller));
+        AuditIngestCommand pair = consumer.toCommand(body(type, clear));
+        assertThat(pair.subjectType()).isEqualTo(SubjectType.USER_PAIR);
+        assertThat(pair.subjectId()).isEqualTo(buyer + ":" + seller);
+    }
+
+    /** #972 (D141): every create / lock / unlock / licence change of a staff account, subject the staff user. */
+    @Test
+    void staffAccountChanges_areRecordedUnderTheStaffUser() throws Exception {
+        String type = "user.staff_account_changed";
+        Map<String, Object> payload = samples().get(type);
+        for (String action : List.of("CREATED", "LOCKED", "UNLOCKED", "LICENCE_SHORTENED")) {
+            payload.put("action", action);
+            AuditIngestCommand command = consumer.toCommand(body(type, payload));
+            assertThat(command.sourceType()).isEqualTo("STAFF_ACCOUNT_CHANGED");
+            assertThat(command.subjectType()).isEqualTo(SubjectType.USER);
+            assertThat(command.subjectId()).isEqualTo(payload.get("userId"));
+            assertThat(command.content()).containsEntry("action", action);
+        }
+    }
+
     @Test
     void amlExpiry_keepsNullActors_andRejectsAnActorOnExpiry() throws Exception {
         String eventType = "reputation.elevated_risk_cleared";
@@ -163,6 +206,14 @@ class CatalogEventConsumerTest {
         bad.add(() -> mutate("reputation.elevated_risk_cleared", p -> p.put("clearReason", "OTHER")));
         bad.add(() -> mutate("reputation.elevated_risk_cleared", p -> p.put("approvedByArbitratorId", null)));
         bad.add(() -> mutate("milestone.seller_weighed", p -> p.put("deliveryCertificateFileId", null)));
+        bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("actionType", "OTHER")));
+        bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("stage", "DONE")));
+        bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("targetUserId", null)));
+        bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("buyerId", id())));
+        bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("operatorId", null)));
+        bad.add(() -> mutate("user.staff_account_changed", p -> p.put("action", "DELETED")));
+        bad.add(() -> mutate("user.staff_account_changed", p -> p.put("userId", "not-a-uuid")));
+        bad.add(() -> mutate("user.staff_account_changed", p -> p.remove("actorUserId")));
         for (Runnable r : bad) {
             assertThatThrownBy(r::run).isInstanceOf(InvalidEventPayloadException.class);
         }
@@ -252,6 +303,13 @@ class CatalogEventConsumerTest {
         s.put("reputation.elevated_risk_cleared", map("buyerId", id(), "sellerId", id(),
                 "clearReason", "GOVERNANCE_APPROVED", "clearedByArbitratorId", id(),
                 "reason", "verified trade pattern", "proposedByOperatorId", id(), "approvedByArbitratorId", id()));
+        s.put("reputation.governance_action_recorded", map("actionId", id(), "actionType", "UNLOCK_EARLY",
+                "stage", "PROPOSED", "lockEntryId", id(), "targetUserId", id(), "buyerId", null, "sellerId", null,
+                "operatorId", id(), "arbitratorId", null, "reason", "paid in full", "note", null,
+                "occurredAt", "2026-11-24T03:00:00Z"));
+        s.put("user.staff_account_changed", map("userId", id(), "role", "OPERATOR", "action", "CREATED",
+                "actorUserId", id(), "reason", null, "authorizationExpiresAt", null,
+                "occurredAt", "2026-11-24T03:00:00Z"));
         return s;
     }
 

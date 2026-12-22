@@ -38,6 +38,7 @@ import java.util.UUID;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -405,12 +406,17 @@ class ContractSignedFlowIntegrationTest {
         Map<String, Map<String, Object>> samples = CatalogEventConsumerTest.samples();
         String contractId = (String) samples.get("milestone.seller_weighed").get("contractId");
         List<String> ids = new java.util.ArrayList<>();
+        Map<String, String> idByType = new java.util.HashMap<>();
+        // Delivered twice: a redelivery must not write a second record (#255, #972).
+        Set<String> twice = Set.of("milestone.seller_weighed", "user.staff_account_changed",
+                "reputation.governance_action_recorded");
         for (CatalogEvent event : CatalogEvent.ALL) {
             Map<String, Object> envelope = CatalogEventConsumerTest.envelope(event.eventType(),
                     samples.get(event.eventType()));
             ids.add((String) envelope.get("eventId"));
+            idByType.put(event.eventType(), (String) envelope.get("eventId"));
             sendTo(event.exchange(), envelope);
-            if (event.eventType().equals("milestone.seller_weighed")) {
+            if (twice.contains(event.eventType())) {
                 sendTo(event.exchange(), envelope);
             }
         }
@@ -428,8 +434,19 @@ class ContractSignedFlowIntegrationTest {
         }
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_record WHERE subject_type = 'SYSTEM'"
                 + " AND source_type IN ('SECURITY_LOCK_TRIGGERED', 'EXTERNAL_VERIFIER_KEY_REGISTERED')"
-                + " AND source_event_id IN (?, ?)", Integer.class, ids.get(ids.size() - 4), ids.get(ids.size() - 3)))
-                .isEqualTo(2);
+                + " AND source_event_id IN (?, ?)", Integer.class, idByType.get("bank.security_lock_changed"),
+                idByType.get("bank.verifier_key_registered"))).isEqualTo(2);
+        // #972: the staff account change and the UNLOCK_EARLY step belong to their user, and the chains verify.
+        String staffUser = (String) samples.get("user.staff_account_changed").get("userId");
+        String unlockedUser = (String) samples.get("reputation.governance_action_recorded").get("targetUserId");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(subject_type, ' ', subject_id, ' ', source_type) FROM audit_record"
+                + " WHERE source_event_id = ?", String.class, idByType.get("user.staff_account_changed")))
+                .isEqualTo("USER " + staffUser + " STAFF_ACCOUNT_CHANGED");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(subject_type, ' ', subject_id, ' ', source_type) FROM audit_record"
+                + " WHERE source_event_id = ?", String.class, idByType.get("reputation.governance_action_recorded")))
+                .isEqualTo("USER " + unlockedUser + " REPUTATION_GOVERNANCE_ACTION");
+        assertThat(verifyAuditChain.verifySubject(SubjectType.USER, staffUser).valid()).isTrue();
+        assertThat(verifyAuditChain.verifyGlobal().valid()).isTrue();
         assertThat(jdbc.queryForObject("SELECT content FROM audit_record WHERE source_type = 'MILESTONE_EVENT'"
                 + " AND source_event_type = 'milestone.settled' AND subject_id = ?", String.class, contractId))
                 .doesNotContain("recipients").doesNotContain("@");
