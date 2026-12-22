@@ -29,11 +29,16 @@ public class DlqMonitor {
     @Scheduled(fixedDelay = 300000)
     public void checkDlqDepth() {
         for (String dlq : dlqNames()) {
-            Properties props = amqpAdmin.getQueueProperties(dlq);
-            if (props == null) continue;
-            Integer count = (Integer) props.get(RabbitAdmin.QUEUE_MESSAGE_COUNT);
-            if (count != null && count > 0) {
-                log.warn("DLQ {} has {} message(s) — need manual fix", dlq, count);
+            // One broker error must not skip the other DLQs of this run (#992).
+            try {
+                Properties props = amqpAdmin.getQueueProperties(dlq);
+                if (props == null) continue;
+                Integer count = (Integer) props.get(RabbitAdmin.QUEUE_MESSAGE_COUNT);
+                if (count != null && count > 0) {
+                    log.warn("DLQ {} has {} message(s) — need manual fix", dlq, count);
+                }
+            } catch (RuntimeException e) {
+                log.warn("event=dlq_check_failed dlq={} reason={}", dlq, e.getMessage());
             }
         }
     }
