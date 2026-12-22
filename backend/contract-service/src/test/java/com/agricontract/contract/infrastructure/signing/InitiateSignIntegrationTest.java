@@ -117,11 +117,6 @@ class InitiateSignIntegrationTest {
         UserPort userPort() {
             return new UserPort() {
                 @Override
-                public UserInfo getUser(String userId) {
-                    return profile.get();
-                }
-
-                @Override
                 public Optional<UserInfo> findUser(String userId) {
                     return Optional.ofNullable(profile.get());
                 }

@@ -151,11 +151,6 @@ class VerifySignIntegrationTest {
         UserPort userPort() {
             return new UserPort() {
                 @Override
-                public UserInfo getUser(String userId) {
-                    return profiles.get(userId);
-                }
-
-                @Override
                 public Optional<UserInfo> findUser(String userId) {
                     if (userServiceDown) {
                         throw new UserServiceUnavailableException("stub down", null);

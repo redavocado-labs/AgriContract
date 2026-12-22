@@ -16,11 +16,6 @@ public class UserPortAdapter implements UserPort {
     private final UserServiceClient userServiceClient;
 
     @Override
-    public UserInfo getUser(String userId) {
-        return userServiceClient.getUser(userId);
-    }
-
-    @Override
     public Optional<UserInfo> findUser(String userId) {
         try {
             return Optional.ofNullable(userServiceClient.getUser(userId));
