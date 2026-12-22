@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
-import { newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
+import { useIdempotentKey } from "@/shared/api/use-idempotent-key"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { TextInput } from "@/shared/ui/text-input"
@@ -30,6 +30,16 @@ export function ManualPriceForm() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [saved, setSaved] = useState(false)
+  const submitKey = useIdempotentKey(
+    JSON.stringify([
+      itemName.trim(),
+      province.trim(),
+      priceInput.trim(),
+      capturedAt,
+      referenceSource.trim(),
+      reason.trim(),
+    ])
+  )
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -60,8 +70,9 @@ export function ManualPriceForm() {
           referenceSource: referenceSource.trim(),
           reason: reason.trim(),
         },
-        newIdempotencyKey()
+        submitKey.getKey()
       )
+      submitKey.reset()
       setSaved(true)
       setPriceInput("")
       setReason("")

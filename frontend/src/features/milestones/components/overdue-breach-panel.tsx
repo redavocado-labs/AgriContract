@@ -112,7 +112,7 @@ export function OverdueBreachPanel({
         })
       } else if (created.status === "REPORTED") {
         toast.add({
-          title: "Chưa có chứng từ giao hàng, hồ sơ chuyển Arbitrator xem xét.",
+          title: "Chưa có chứng từ giao hàng, hồ sơ chuyển Trọng tài xem xét.",
           type: "info",
         })
       } else {

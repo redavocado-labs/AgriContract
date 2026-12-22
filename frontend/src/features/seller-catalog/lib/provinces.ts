@@ -40,3 +40,8 @@ export type ProvinceCode = (typeof PROVINCES)[number]["value"]
 export const PROVINCE_LABELS: Record<string, string> = Object.fromEntries(
   PROVINCES.map((p) => [p.value, p.label])
 )
+
+export function declaredProvinceLabel(code: string | null | undefined): string {
+  if (!code) return "Chưa khai báo"
+  return PROVINCE_LABELS[code] ?? code
+}

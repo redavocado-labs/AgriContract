@@ -7,20 +7,28 @@ import {
   UserGrowthPanel,
 } from "@/features/analytics"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
+import { isPlannedMockActive } from "@/shared/api/planned-mock"
 import { Banner } from "@/shared/ui/banner"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
 
 type AnalyticsTab = "terminations" | "escrow" | "force-majeure" | "users"
-const TABS: AnalyticsTab[] = ["terminations", "escrow", "force-majeure", "users"]
 
 /** UC53 View Analytics Reports (SRS 9.1): ADMIN only. */
 export function AdminAnalyticsPage() {
+  const showUserGrowthTab = isPlannedMockActive()
+  const allowedTabs: AnalyticsTab[] = showUserGrowthTab
+    ? ["terminations", "escrow", "force-majeure", "users"]
+    : ["terminations", "escrow", "force-majeure"]
   const [searchParams, setSearchParams] = useSearchParams()
   const requested = searchParams.get("tab") as AnalyticsTab | null
-  const [tab, setTab] = useState<AnalyticsTab>(requested && TABS.includes(requested) ? requested : "terminations")
+  const [tab, setTab] = useState<AnalyticsTab>(
+    requested && allowedTabs.includes(requested) ? requested : "terminations"
+  )
 
   function switchTab(next: string) {
-    const resolved = TABS.includes(next as AnalyticsTab) ? (next as AnalyticsTab) : "terminations"
+    const resolved = allowedTabs.includes(next as AnalyticsTab)
+      ? (next as AnalyticsTab)
+      : "terminations"
     setTab(resolved)
     setSearchParams({ tab: resolved }, { replace: true })
   }
@@ -35,7 +43,9 @@ export function AdminAnalyticsPage() {
           { key: "terminations", label: "Chấm dứt theo ngành hàng" },
           { key: "escrow", label: "Hiệu quả ký quỹ" },
           { key: "force-majeure", label: "Bất khả kháng" },
-          { key: "users", label: "Người dùng mới" },
+          ...(showUserGrowthTab
+            ? [{ key: "users", label: "Người dùng mới" }]
+            : []),
         ]}
         value={tab}
         onChange={switchTab}
@@ -44,7 +54,7 @@ export function AdminAnalyticsPage() {
       {tab === "terminations" ? <TerminationReportPanel /> : null}
       {tab === "escrow" ? <EscrowEffectivenessPanel /> : null}
       {tab === "force-majeure" ? <ForceMajeureTrendsPanel /> : null}
-      {tab === "users" ? <UserGrowthPanel /> : null}
+      {showUserGrowthTab && tab === "users" ? <UserGrowthPanel /> : null}
     </AppPageShell>
   )
 }

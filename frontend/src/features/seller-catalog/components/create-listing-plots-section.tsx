@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { Banner } from "@/shared/ui/banner"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { PlotRegistryItem } from "../api/catalog"
-import { PROVINCE_LABELS } from "../lib/provinces"
+import { declaredProvinceLabel } from "../lib/provinces"
 
 export interface CreateListingPlotsSectionProps {
   eligiblePlots: PlotRegistryItem[]
@@ -57,7 +57,7 @@ export function CreateListingPlotsSection({
                         {plot.householdLabel}
                       </span>
                       <span className="block text-caption text-text-secondary">
-                        {`${PROVINCE_LABELS[plot.declaredProvince] ?? plot.declaredProvince} · ${plot.areaHectares ?? "—"} ha`}
+                        {`${declaredProvinceLabel(plot.declaredProvince)} · ${plot.areaHectares ?? "—"} ha`}
                       </span>
                     </span>
                   </span>

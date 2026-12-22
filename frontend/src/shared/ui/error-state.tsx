@@ -1,7 +1,14 @@
 import { parseApiError } from "@/shared/api/errors"
+import { login } from "@/shared/auth/keycloak"
 import { EmptyState } from "@/shared/ui/empty-state"
 
-type ErrorStateKind = "not_found" | "forbidden" | "network" | "server" | "client"
+type ErrorStateKind =
+  | "session"
+  | "not_found"
+  | "forbidden"
+  | "network"
+  | "server"
+  | "client"
 
 interface ErrorStateProps {
   error?: unknown
@@ -30,6 +37,7 @@ function classifyError(
 ): ErrorStateKind {
   if (explicitKind) return explicitKind
   const parsed = parseApiError(error)
+  if (parsed.status === 401) return "session"
   if (parsed.status === 404) return "not_found"
   if (
     parsed.status === 400 &&
@@ -65,6 +73,23 @@ function ErrorState({
     kind,
     Boolean(entityName || backHref)
   )
+
+  if (resolvedKind === "session") {
+    return (
+      <EmptyState
+        role="alert"
+        variant="error"
+        icon="lock"
+        title={title ?? "Phiên đăng nhập đã hết hạn"}
+        description={
+          description ?? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+        }
+        actionLabel="Đăng nhập lại"
+        onAction={() => void login()}
+        className={className}
+      />
+    )
+  }
 
   if (resolvedKind === "not_found") {
     return (

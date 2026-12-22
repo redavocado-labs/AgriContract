@@ -53,6 +53,13 @@ export function PackageDocumentRequestsSection({
       })
       return
     }
+    if (clean.length > 1000) {
+      toast.add({
+        title: "Lý do yêu cầu giấy tờ gốc tối đa 1.000 ký tự.",
+        type: "error",
+      })
+      return
+    }
     try {
       await requestMutation.mutateAsync({ reason: clean })
       setReason("")
@@ -113,6 +120,7 @@ export function PackageDocumentRequestsSection({
             id={`orig-doc-reason-${pkg.packageId}`}
             label="Lý do yêu cầu giấy tờ gốc"
             required
+            maxLength={1000}
             placeholder="VD: Cơ quan thẩm quyền EU yêu cầu đối chiếu bản gốc sổ đỏ của lô đất"
             value={reason}
             onChange={(event) => setReason(event.target.value)}

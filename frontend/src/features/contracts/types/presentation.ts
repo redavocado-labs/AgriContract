@@ -205,9 +205,9 @@ const errorMessages: Record<string, string> = {
   INSPECTION_REPORT_PENDING:
     "Chưa có báo cáo giám định được xác nhận cho đợt này.",
   FORCE_MAJEURE_CLAIM_LIMIT: "Đợt này đã hết lượt khai bất khả kháng.",
-  SAME_ARBITRATOR: "Hồ sơ bị phản đối phải do Arbitrator khác xét lại.",
+  SAME_ARBITRATOR: "Hồ sơ bị phản đối phải do Trọng tài khác xét lại.",
   SAME_ARBITRATOR_NOT_ALLOWED:
-    "Hồ sơ bị phản đối phải do Arbitrator khác xét lại.",
+    "Hồ sơ bị phản đối phải do Trọng tài khác xét lại.",
   FORCE_MAJEURE_PENDING: "Đợt đang có yêu cầu bất khả kháng chờ xét.",
   RESOLUTION_MISMATCH:
     "Kết quả gửi lên khác kết quả hệ thống đã tính. Tải lại hồ sơ rồi duyệt lại.",

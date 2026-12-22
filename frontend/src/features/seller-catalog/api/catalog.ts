@@ -13,7 +13,7 @@ export const plotRegistryItemSchema = z.object({
   geometryType: z.enum(["POINT", "POLYGON", "MULTIPOLYGON"]),
   areaHectares: numOrDecimal.nullable(),
   source: z.enum(["KML_IMPORT", "MANUAL_PIN"]),
-  declaredProvince: z.string().min(1),
+  declaredProvince: z.string().min(1).nullable(),
   geoVerificationStatus: z.enum(["PENDING", "CHECKED", "UNVERIFIED"]),
   geoRiskLevel: z.enum(["LOW_RISK", "HIGH_RISK", "INCONCLUSIVE"]).nullable(),
   importedAt: z.string(),
@@ -39,7 +39,7 @@ export const plotResponseSchema = z.object({
   source: z.enum(["KML_IMPORT", "MANUAL_PIN"]),
   accuracyMeters: numOrDecimal.nullish(),
   verificationLevel: z.string().nullish(),
-  declaredProvince: z.string().min(1),
+  declaredProvince: z.string().min(1).nullable(),
   geoVerificationStatus: z.enum(["PENDING", "CHECKED", "UNVERIFIED"]),
   geoRiskLevel: z.enum(["LOW_RISK", "HIGH_RISK", "INCONCLUSIVE"]).nullable(),
   importedAt: z.string(),
@@ -239,10 +239,25 @@ export const categorySummarySchema = z.object({
 })
 export type CategorySummary = z.infer<typeof categorySummarySchema>
 
+export const categoryStatusSchema = z.enum([
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+  "ARCHIVED",
+])
+export type CategoryStatus = z.infer<typeof categoryStatusSchema>
+
+export const CATEGORY_STATUS_LABEL: Record<CategoryStatus, string> = {
+  PENDING: "Chờ duyệt",
+  APPROVED: "Đã duyệt",
+  REJECTED: "Bị từ chối",
+  ARCHIVED: "Đã lưu trữ",
+}
+
 export const categoryResponseSchema = z.object({
   categoryId: z.string().min(1),
   name: z.string().min(1),
-  status: z.enum(["PENDING", "APPROVED", "REJECTED"]),
+  status: categoryStatusSchema,
   rejectionReason: z.string().nullish(),
   proposedBy: z.string().nullish(),
   commodity: z.string().nullish(),
@@ -259,11 +274,16 @@ export async function listApprovedCategories(
 }
 
 export async function proposeCategory(
-  name: string
+  name: string,
+  idempotencyKey: string = newIdempotencyKey()
 ): Promise<CategoryResponse> {
-  const { data } = await apiClient.post<unknown>("/api/v1/categories", {
-    name: name.trim(),
-  })
+  const { data } = await apiClient.post<unknown>(
+    "/api/v1/categories",
+    {
+      name: name.trim(),
+    },
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  )
   return categoryResponseSchema.parse(data)
 }
 
@@ -290,21 +310,26 @@ export interface CreateProductInput {
 }
 
 export async function createProduct(
-  input: CreateProductInput
+  input: CreateProductInput,
+  idempotencyKey: string = newIdempotencyKey()
 ): Promise<ProductResponse> {
-  const { data } = await apiClient.post<unknown>("/api/v1/products", {
-    name: input.name.trim(),
-    unit: input.unit.trim(),
-    categoryId: input.categoryId,
-    imageUrls: input.imageUrls,
-    ...(input.cropYear ? { cropYear: input.cropYear } : {}),
-    ...(input.harvestSeason?.trim()
-      ? { harvestSeason: input.harvestSeason.trim() }
-      : {}),
-    ...(input.certifications?.length
-      ? { certifications: input.certifications }
-      : {}),
-  })
+  const { data } = await apiClient.post<unknown>(
+    "/api/v1/products",
+    {
+      name: input.name.trim(),
+      unit: input.unit.trim(),
+      categoryId: input.categoryId,
+      imageUrls: input.imageUrls,
+      ...(input.cropYear ? { cropYear: input.cropYear } : {}),
+      ...(input.harvestSeason?.trim()
+        ? { harvestSeason: input.harvestSeason.trim() }
+        : {}),
+      ...(input.certifications?.length
+        ? { certifications: input.certifications }
+        : {}),
+    },
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  )
   return productResponseSchema.parse(data)
 }
 
@@ -465,7 +490,7 @@ const catalogErrors: Record<string, string> = {
     "Có lô đất vẫn đang chờ kiểm tra nền rừng (PENDING), chưa thể đưa vào nguồn hàng.",
   PLOT_NOT_OWNED: "Có lô đất không thuộc tài khoản người bán hiện tại.",
   CATEGORY_NOT_APPROVED:
-    "Ngành hàng chưa được Operator phê duyệt, chưa thể tạo sản phẩm.",
+    "Ngành hàng chưa được Bộ phận vận hành phê duyệt, chưa thể tạo sản phẩm.",
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm đã chọn.",
   LISTING_NOT_FOUND: "Không tìm thấy nguồn hàng cần sửa.",
   LISTING_FORBIDDEN: "Bạn không có quyền sửa nguồn hàng này.",

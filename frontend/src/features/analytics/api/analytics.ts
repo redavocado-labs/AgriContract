@@ -65,7 +65,7 @@ export async function getForceMajeureTrends(year: number, signal?: AbortSignal):
 export function analyticsError(error: unknown): string {
   const parsed = parseApiError(error)
   if (parsed.status === 400) return "Năm hoặc tháng không hợp lệ."
-  if (parsed.status === 403) return "Chỉ Admin được xem báo cáo phân tích."
+  if (parsed.status === 403) return "Chỉ Quản trị viên được xem báo cáo phân tích."
   if (parsed.status === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
   if (parsed.status === 503) return "Dịch vụ báo cáo đang khởi động. Vui lòng thử lại sau ít phút."
   return parsed.message || "Không tải được báo cáo từ máy chủ."

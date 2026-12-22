@@ -49,7 +49,7 @@ export function OperatorMilestoneFundingPage() {
           title="Chưa tải được danh sách đợt khoá tiền thất bại"
           description={contractError(query.error)}
           forbiddenTitle="Bạn không có quyền xem hàng đợi khoá tiền"
-          forbiddenDescription="Chỉ tài khoản Operator mới truy cập được hàng đợi này."
+          forbiddenDescription="Chỉ tài khoản Bộ phận vận hành mới truy cập được hàng đợi này."
           onRetry={() => void query.refetch()}
         />
       ) : items.length === 0 ? (

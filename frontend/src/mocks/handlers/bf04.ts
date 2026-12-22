@@ -199,7 +199,7 @@ function settleInspection(
 ) {
   detail.milestone.status = "SETTLED"
   detail.settlement = {
-    path: "DISPUTE_RESOLVED",
+    path: "INSPECTION_RESOLVED",
     billableQuantityKg: resolution.acceptedQuantityKg,
     sellerAmount: resolution.sellerEntitlementAmount,
     buyerRefundAmount: resolution.buyerRefundAmount,
@@ -856,7 +856,7 @@ function disputeCommand(
   detail.disputeExit = null
   detail.milestone.status = "SETTLED"
   detail.settlement = {
-    path: "DISPUTE_RESOLVED",
+    path: "INSPECTION_RESOLVED",
     billableQuantityKg:
       Math.round(
         (Number(seller) / Number(detail.milestone.effectiveUnitPrice)) * 1000

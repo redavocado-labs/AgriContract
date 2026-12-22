@@ -47,7 +47,7 @@ export function OrganizationProfile({ profile }: { profile: Profile }) {
         {!profile.organizationName && (
           <EmptyState
             title="Hồ sơ chưa đủ thông tin"
-            description="Hệ thống đã có hồ sơ nhưng chưa cung cấp tên tổ chức. Vui lòng liên hệ Operator; không cần đăng ký lại."
+            description="Hệ thống đã có hồ sơ nhưng chưa cung cấp tên tổ chức. Vui lòng liên hệ Bộ phận vận hành; không cần đăng ký lại."
           />
         )}
         <dl className="grid gap-4 sm:grid-cols-2">

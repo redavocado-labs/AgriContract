@@ -83,7 +83,7 @@ export function PlotReviewsPage() {
       title="Chưa tải được hồ sơ"
       description={plotReviewError(detail.error)}
       forbiddenTitle="Bạn không có quyền xem hàng chờ review lô"
-      forbiddenDescription="Chỉ tài khoản Operator mới xử lý được hồ sơ lô đất."
+      forbiddenDescription="Chỉ tài khoản Bộ phận vận hành mới xử lý được hồ sơ lô đất."
       onRetry={() => void detail.refetch()}
     />
   ) : (
@@ -128,7 +128,7 @@ export function PlotReviewsPage() {
           title="Chưa tải được hồ sơ"
           description={plotReviewError(queue.error)}
           forbiddenTitle="Bạn không có quyền xem hàng chờ review lô"
-          forbiddenDescription="Chỉ tài khoản Operator mới xử lý được hồ sơ lô đất."
+          forbiddenDescription="Chỉ tài khoản Bộ phận vận hành mới xử lý được hồ sơ lô đất."
           onRetry={() => void queue.refetch()}
         />
       ) : !items.length && !reviewId ? (

@@ -172,7 +172,7 @@ export function initialDetails(): Detail[] {
         evidence(4, "BUYER", -60 * 24 * 8),
       ],
       settlement: {
-        path: "DISPUTE_RESOLVED",
+        path: "INSPECTION_RESOLVED",
         billableQuantityKg: 9650,
         sellerAmount: "916750000.00",
         buyerRefundAmount: "33250000.00",
