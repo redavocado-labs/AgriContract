@@ -258,7 +258,7 @@ Phần này là nguồn để code. Chỗ nào khác các mục cũ (§2.2.1, §
 
 **UC10 — trích lục địa chính** (`POST /api/v1/plots/{registryEntryId}/cadastral-extract`, chỉ chủ lô):
 - Nhận JPG/PNG/PDF. Lô có `cadastralExtractStatus = PENDING_SCAN` trong lúc chờ quét.
-- `file.ready` → `verificationLevel = CADASTRAL_BACKED`, `cadastralExtractFileId` = file mới, `cadastralExtractStatus = ACCEPTED`. `file.failed` (vd virus) → giữ `verificationLevel` trước đó, `cadastralExtractStatus = REJECTED`, seller thấy MSG23 trên trang lô.
+- `file.ready` → `verificationLevel = CADASTRAL_BACKED`, `cadastralExtractFileId` = file mới, `cadastralExtractStatus = ACCEPTED`. `file.failed` (vd virus) → giữ `verificationLevel` trước đó, `cadastralExtractStatus = REJECTED`, seller thấy MSG24 trên trang lô (`PENDING_SCAN` thấy MSG23 — theo danh sách message của SRS, sửa 22/12/2026).
 - Nộp lại: file mới thay file hiện tại khi file mới `READY`; file cũ vẫn trong lịch sử. File mới bị từ chối thì file cũ vẫn là file hiện tại.
 - Giới hạn giữ nguyên §2.2.1/§4: không đối chiếu nội dung trích lục với toạ độ.
 

@@ -72,7 +72,7 @@ Chỉ áp cho cuộc `RFQ`. Cuộc mở bằng `rfq.listing_introduced` có `sel
 ## 3. Gửi và nhận tin
 
 - **Gửi luôn qua REST** `POST /api/v1/conversations/{id}/messages` với `Idempotency-Key`: kiểm quyền, chống trùng, ghi tin, ghi outbox trong một chỗ.
-- **Websocket chỉ đẩy xuống**: `GET /ws/v1/conversations` (upgrade). Xác thực JWT lúc bắt tay qua gateway; server đẩy `{conversationId, messageId, sequence}` cho thành viên hai tổ chức đang kết nối. Không nhận lệnh gửi tin qua websocket.
+- **Websocket chỉ đẩy xuống**: `GET /ws/v1/conversations` (upgrade). Xác thực bằng vé dùng 1 lần lúc bắt tay qua gateway (`POST /api/v1/ws-tickets` rồi `?ticket=`, api-gateway design §2.1, D160 — sửa 22/12/2026); server đẩy `{conversationId, messageId, sequence}` cho thành viên hai tổ chức đang kết nối. Không nhận lệnh gửi tin qua websocket.
 - Mất kết nối → FE gọi `GET …/messages?afterSequence=` lấy bù. REST + DB là nguồn sự thật.
 - 1 instance: broker trong bộ nhớ là đủ; nhiều instance sau này cần broker chung (RabbitMQ) — Known Limitation.
 - Đếm tin chưa đọc theo người: `conversation_read_marker (conversationId, userId, lastReadSequence)`.
