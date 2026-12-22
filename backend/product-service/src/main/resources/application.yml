@@ -15,7 +15,7 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
-    port: 5672
+    port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     # #987: OutboxPoller marks a row PUBLISHED only on a broker confirm and no return (mandatory)
@@ -95,4 +95,4 @@ management:
 
 logging:
   level:
-    com.agricontract: DEBUG
+    com.agricontract: ${LOG_LEVEL_AGRICONTRACT:INFO}

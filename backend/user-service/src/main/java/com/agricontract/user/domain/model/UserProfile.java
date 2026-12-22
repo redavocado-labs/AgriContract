@@ -1,6 +1,5 @@
 package com.agricontract.user.domain.model;
 
-import com.agricontract.user.domain.event.UserRegisteredEvent;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.NotAnInspectorException;
@@ -13,8 +12,6 @@ import com.agricontract.user.domain.model.vo.VerificationStatus;
 import lombok.Getter;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 
 // Aggregate Root
 // State machine (KYC):
@@ -25,7 +22,6 @@ import java.util.List;
 @Getter
 public class UserProfile {
 
-    private final List<UserRegisteredEvent> domainEvents = new ArrayList<>();
     private UserId userId;
     private String organizationName;
     private Role role;
@@ -60,11 +56,6 @@ public class UserProfile {
         userProfile.role = role;
         userProfile.contactInfo = contactInfo;
         userProfile.verificationStatus = VerificationStatus.PENDING;
-        userProfile.domainEvents.add(UserRegisteredEvent.of(
-                userId.value(),
-                contactInfo.email(),
-                role
-        ));
         return userProfile;
     }
 
@@ -157,12 +148,6 @@ public class UserProfile {
         userProfile.inspectorLicenceRecordedAt = inspectorLicenceRecordedAt;
         userProfile.createdAt = createdAt;
         return userProfile;
-    }
-
-    public List<UserRegisteredEvent> pullDomainEvents() {
-        List<UserRegisteredEvent> events = new ArrayList<>(this.domainEvents);
-        this.domainEvents.clear();
-        return events;
     }
 
     // authorizationExpiresAt == null means the source document has no expiry. readyBusinessLicense: the profile has

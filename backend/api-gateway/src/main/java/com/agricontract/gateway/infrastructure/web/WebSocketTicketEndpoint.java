@@ -1,6 +1,7 @@
 package com.agricontract.gateway.infrastructure.web;
 
 import com.agricontract.gateway.infrastructure.security.GatewayIdentity;
+import com.agricontract.gateway.infrastructure.security.RejectedTokenException;
 import com.agricontract.gateway.infrastructure.security.WebSocketTicketStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,6 +36,11 @@ public class WebSocketTicketEndpoint {
                         .contentType(MediaType.APPLICATION_JSON)
                         .bodyValue(Map.of(
                                 "ticket", issued.ticket(),
-                                "expiresAt", issued.expiresAt().toString()))));
+                                "expiresAt", issued.expiresAt().toString())))
+                // #993: the same ErrorEnvelope as on every routed path
+                .onErrorResume(RejectedTokenException.class, rejected -> ServerResponse.status(rejected.status())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .bodyValue(GatewayErrorResponses.envelope(request.exchange(), rejected.status(),
+                                rejected.code(), rejected.getMessage()))));
     }
 }

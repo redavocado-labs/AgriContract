@@ -33,7 +33,7 @@ public record PlotRegistryItem(
         Instant importedAt,
         // UC10: CADASTRAL_BACKED once an extract passed the scan
         VerificationLevel verificationLevel,
-        // UC10: scan status of the latest extract upload; null when none (REJECTED shows MSG23)
+        // UC10: scan status of the latest extract upload; null when none (REJECTED shows MSG24)
         CadastralExtractStatus cadastralExtractStatus,
         // UC11: when an in-plot field photo passed the scan; null when none
         Instant fieldPhotoVerifiedAt,

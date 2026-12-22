@@ -1,5 +1,6 @@
 package com.agricontract.gateway.filter;
 
+import com.agricontract.gateway.infrastructure.web.GatewayErrorResponses;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
@@ -92,9 +93,10 @@ public class ClientIpRateLimitGatewayFilterFactory
 
     private static Mono<Void> tooManyRequests(ServerWebExchange exchange, Window window, long now) {
         long retryAfterSeconds = Math.max(1, (window.startMillis() + WINDOW_MILLIS - now + 999) / 1000);
-        exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
         exchange.getResponse().getHeaders().set("Retry-After", Long.toString(retryAfterSeconds));
-        return exchange.getResponse().setComplete();
+        // #993: an ErrorEnvelope like every other gateway rejection; the catalog has no 429 code, so the status name
+        return GatewayErrorResponses.write(exchange, HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS",
+                "Too many requests; retry after " + retryAfterSeconds + " seconds");
     }
 
     private record Window(long startMillis, int count) {

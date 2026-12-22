@@ -85,6 +85,24 @@ spring:
             - Method=GET
           metadata:
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+        # #993: the other file downloads get the same download timeout (gateway design 5.1): a signed contract document
+        # and a milestone evidence file on contract-service, a Level 2 lab report file on inspection-service.
+        - id: contract-file-download
+          uri: ${CONTRACT_SERVICE_URL:http://localhost:8083}
+          order: 0
+          predicates:
+            - Path=/api/v1/contracts/*/documents/*, /api/v1/contracts/*/milestones/*/evidence/*
+            - Method=GET
+          metadata:
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+        - id: inspection-level2-report-download
+          uri: ${INSPECTION_SERVICE_URL:http://localhost:8087}
+          order: 0
+          predicates:
+            - Path=/api/v1/admin/inspections/level2/reports/*/file
+            - Method=GET
+          metadata:
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
 
         # D71: a party uploads a weighing photo or certificate as a raw body of up to 10 MiB, the file-service
         # storeOnBehalfOf cap. Only this path lifts the 1 MiB default (RequestBodyLimit reads this metadata); the

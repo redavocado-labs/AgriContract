@@ -1,6 +1,9 @@
 package com.agricontract.gateway.filter;
 
+import com.agricontract.gateway.contract.FrozenErrorEnvelope;
 import com.agricontract.gateway.infrastructure.security.KeycloakRealmRoleConverter;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -11,10 +14,8 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-import reactor.test.StepVerifier;
 
 import java.time.Instant;
 import java.util.List;
@@ -122,11 +123,8 @@ class UserContextInjectionFilterTest {
     void jwtWithoutRoles_isRejectedWithForbidden() {
         MockServerHttpRequest request = MockServerHttpRequest.get("/api/v1/users/me").build();
 
-        StepVerifier.create(filter.filter(withPrincipal(request, jwt("user-123", "user@agri.test", List.of())), chain))
-                .expectErrorSatisfies(error ->
-                        assertThat(((ResponseStatusException) error).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN))
-                .verify();
-        assertThat(forwarded.get()).isNull();
+        assertRejectedWithEnvelope(request, jwt("user-123", "user@agri.test", List.of()), HttpStatus.FORBIDDEN,
+                "FORBIDDEN");
     }
 
     @Test
@@ -154,12 +152,8 @@ class UserContextInjectionFilterTest {
     void jwtWithOnlyHousekeepingRoles_isRejectedWithForbidden() {
         MockServerHttpRequest request = MockServerHttpRequest.get("/api/v1/users/me").build();
 
-        StepVerifier.create(filter.filter(withPrincipal(request,
-                        jwt("user-123", "user@agri.test", List.of("offline_access"))), chain))
-                .expectErrorSatisfies(error ->
-                        assertThat(((ResponseStatusException) error).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN))
-                .verify();
-        assertThat(forwarded.get()).isNull();
+        assertRejectedWithEnvelope(request, jwt("user-123", "user@agri.test", List.of("offline_access")),
+                HttpStatus.FORBIDDEN, "FORBIDDEN");
     }
 
     @Test
@@ -211,6 +205,34 @@ class UserContextInjectionFilterTest {
     private HttpHeaders forwardedHeaders() {
         assertThat(forwarded.get()).as("request was forwarded").isNotNull();
         return forwarded.get().getRequest().getHeaders();
+    }
+
+    // #993: a token without a subject (401) or without an application role (403) gets the gateway's ErrorEnvelope,
+    // like the security chain's own rejections, and is never forwarded
+    @Test
+    void jwtWithoutSubject_isRejectedWithUnauthorizedEnvelope() {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/v1/users/me").build();
+        Jwt noSubject = Jwt.withTokenValue("token").header("alg", "none")
+                .claim("realm_access", Map.of("roles", List.of("BUYER"))).build();
+
+        assertRejectedWithEnvelope(request, noSubject, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED");
+    }
+
+    private void assertRejectedWithEnvelope(MockServerHttpRequest request, Jwt jwt, HttpStatus status, String code) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+        filter.filter(exchange.mutate()
+                .principal(Mono.just(new JwtAuthenticationToken(jwt, new KeycloakRealmRoleConverter().convert(jwt))))
+                .build(), chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(status);
+        try {
+            JsonNode body = new ObjectMapper().readTree(exchange.getResponse().getBodyAsString().block());
+            FrozenErrorEnvelope.assertValid(body);
+            assertThat(body.get("code").asText()).isEqualTo(code);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        assertThat(forwarded.get()).isNull();
     }
 
     private static ServerWebExchange withPrincipal(MockServerHttpRequest request, Jwt jwt) {

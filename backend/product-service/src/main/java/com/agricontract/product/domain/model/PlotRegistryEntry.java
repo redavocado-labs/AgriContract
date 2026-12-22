@@ -184,7 +184,7 @@ public class PlotRegistryEntry {
             this.verificationLevel = VerificationLevel.CADASTRAL_BACKED;
         }
         if (latest) {
-            // a rejected file leaves the verification level and the extract in force as they were (MSG23)
+            // a rejected file leaves the verification level and the extract in force as they were (MSG24)
             this.cadastralExtractStatus = ready ? CadastralExtractStatus.ACCEPTED : CadastralExtractStatus.REJECTED;
         }
     }

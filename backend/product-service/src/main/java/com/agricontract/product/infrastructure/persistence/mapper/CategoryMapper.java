@@ -18,6 +18,7 @@ public interface CategoryMapper {
                 .proposedBy(domain.getProposedBy())
                 .proposedByEmail(domain.getProposedByEmail())
                 .commodity(domain.getCommodity())
+                .version(domain.getVersion())
                 .build();
     }
 
@@ -30,7 +31,8 @@ public interface CategoryMapper {
                 entity.getRejectionReason(),
                 entity.getProposedBy(),
                 entity.getProposedByEmail(),
-                entity.getCommodity()
+                entity.getCommodity(),
+                entity.getVersion()
         );
     }
 }

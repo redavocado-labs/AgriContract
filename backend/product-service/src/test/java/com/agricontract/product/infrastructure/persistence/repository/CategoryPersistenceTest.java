@@ -3,6 +3,7 @@ package com.agricontract.product.infrastructure.persistence.repository;
 import com.agricontract.product.domain.model.Category;
 import com.agricontract.product.domain.model.vo.CategoryId;
 import com.agricontract.product.domain.model.vo.CategoryStatus;
+import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.repository.CategoryListing;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.testsupport.PlotFixtures;
@@ -28,6 +29,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** listApprovedCategories on real MySQL: APPROVED only, ordered by name, legacy commodity read back as null. */
 @DataJpaTest
@@ -85,6 +87,30 @@ class CategoryPersistenceTest {
         assertThat(categoryRepository.findAllApprovedOrderByName())
                 .extracting(c -> c.getCategoryId().value() + ":" + c.getName() + ":" + c.getCommodity())
                 .containsExactly("cat-2:Ca cao:null", "cat-1:Cà phê:COFFEE", "cat-3:Tiêu:null");
+    }
+
+    // #993: two OPERATORs load the same PENDING category; the second decision to save is refused (409 STATE_CONFLICT)
+    // and writes nothing: the row keeps the first decision and only its event reaches the outbox.
+    @Test
+    void concurrentDecisions_onlyTheFirstSaveCommits() {
+        jdbcTemplate.update("DELETE FROM product_domain_events");
+        Category proposed = Category.propose(new CategoryId("cat-9"), "Hồ tiêu", "ho tieu", "seller-1", "seller1@test.vn");
+        categoryRepository.save(proposed);
+        Category first = categoryRepository.findById(new CategoryId("cat-9")).orElseThrow();
+        Category second = categoryRepository.findById(new CategoryId("cat-9")).orElseThrow();
+
+        first.approve(Commodity.COFFEE);
+        categoryRepository.save(first);
+        second.reject("Trùng danh mục");
+
+        assertThatThrownBy(() -> categoryRepository.save(second))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("changed by another request");
+        Category stored = categoryRepository.findById(new CategoryId("cat-9")).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(CategoryStatus.APPROVED);
+        assertThat(stored.getRejectionReason()).isNull();
+        assertThat(jdbcTemplate.queryForList("SELECT event_type FROM product_domain_events", String.class))
+                .containsExactly("category.approved");
     }
 
     @Test

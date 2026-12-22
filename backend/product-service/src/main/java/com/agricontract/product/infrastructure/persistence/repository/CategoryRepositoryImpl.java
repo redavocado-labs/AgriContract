@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
@@ -49,10 +50,15 @@ public class CategoryRepositoryImpl implements CategoryRepository {
                 });
 
         try {
-            // flush so uq_categories_normalized_name trips here, not at commit
+            // flush so uq_categories_normalized_name and the version check trip here, not at commit
             categoryJpaRepository.saveAndFlush(entity);
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateCategoryException(category.getName());
+        } catch (OptimisticLockingFailureException e) {
+            // #993: another request decided it first; the same 409 STATE_CONFLICT as deciding it after the fact.
+            // Nothing is written: no row change and no category.* event.
+            throw new IllegalStateException("Category " + category.getCategoryId().value()
+                    + " was changed by another request; reload it");
         }
 
         String categoryId = category.getCategoryId().value();

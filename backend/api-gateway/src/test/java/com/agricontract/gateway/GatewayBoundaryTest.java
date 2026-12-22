@@ -500,6 +500,10 @@ class GatewayBoundaryTest {
                     "INSPECTOR"),
             new StaffAction("GET", "/api/v1/inspector/assignments", "INSPECTOR"),
             new StaffAction("POST", "/api/v1/admin/inspections/cases", "OPERATOR"),
+            // #993 (D115): the Level 2 organisation allowlist is written by ADMIN only
+            new StaffAction("POST", "/api/v1/inspections/level2-organisations", "ADMIN"),
+            new StaffAction("PATCH", "/api/v1/inspections/level2-organisations/" + LISTING_ID, "ADMIN"),
+            new StaffAction("DELETE", "/api/v1/inspections/level2-organisations/" + LISTING_ID, "ADMIN"),
             new StaffAction("POST", "/api/v1/prices/manual", "OPERATOR"),
             new StaffAction("GET", "/api/v1/admin/prices/sources", "OPERATOR"),
             // #943 (#905): file-service failure rows, OPERATOR only
@@ -925,7 +929,10 @@ class GatewayBoundaryTest {
                 .bodyValue("{}")
                 .exchange()
                 .expectStatus().isEqualTo(429)
-                .expectHeader().exists("Retry-After");
+                .expectHeader().exists("Retry-After")
+                // #993: an ErrorEnvelope, not an empty body
+                .expectBody().jsonPath("$.code").isEqualTo("TOO_MANY_REQUESTS")
+                .jsonPath("$.status").isEqualTo(429);
         assertNotForwarded();
 
         // The bucket is per client IP: another verifier is unaffected.
@@ -942,11 +949,21 @@ class GatewayBoundaryTest {
 
     @Test
     void jsonRoute_bodyOverDefaultCap_isRejectedWith413() throws InterruptedException {
-        client.post().uri("/api/v1/contracts")
+        byte[] body = client.post().uri("/api/v1/contracts")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + VALID_TOKEN)
                 .bodyValue(new byte[1024 * 1024 + 1])
                 .exchange()
-                .expectStatus().isEqualTo(413);
+                .expectStatus().isEqualTo(413)
+                .expectBody().returnResult().getResponseBodyContent();
+
+        // #993: the FE reads why from an ErrorEnvelope instead of an empty body
+        try {
+            JsonNode envelope = new ObjectMapper().readTree(body);
+            FrozenErrorEnvelope.assertValid(envelope);
+            assertThat(envelope.get("code").asText()).isEqualTo("PAYLOAD_TOO_LARGE");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
 
         assertNotForwarded();
     }
@@ -1415,6 +1432,37 @@ class GatewayBoundaryTest {
 
         // the HTTP route never redeemed it, so it still opens its one socket
         assertThat(openConversationSocket(ticket).getHeaders().values("X-User-Id")).containsExactly("user-123");
+    }
+
+    // #993: a token that passed the signature check but names nobody, or holds no application role, gets the
+    // ErrorEnvelope on a routed path and on the gateway's own ticket endpoint
+    @ParameterizedTest
+    @CsvSource({
+            "GET, /api/v1/users/me, no-subject, 401, UNAUTHORIZED",
+            "GET, /api/v1/users/me, no-role, 403, FORBIDDEN",
+            "POST, /api/v1/ws-tickets, no-subject, 401, UNAUTHORIZED",
+            "POST, /api/v1/ws-tickets, no-role, 403, FORBIDDEN"
+    })
+    void tokenWithoutSubjectOrRole_isRefusedWithTheErrorEnvelope(String method, String path, String token, int status,
+                                                                  String code) throws Exception {
+        givenToken("no-role");
+        given(jwtDecoder.decode("no-subject")).willReturn(Mono.just(Jwt.withTokenValue("no-subject")
+                .header("alg", "RS256")
+                .claim("realm_access", Map.of("roles", List.of("BUYER")))
+                .build()));
+
+        byte[] body = client.method(HttpMethod.valueOf(method)).uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header("X-Correlation-Id", "8f14e45f-ceea-467f-a8d2-0d6b8f9e1c11")
+                .exchange()
+                .expectStatus().isEqualTo(status)
+                .expectBody().returnResult().getResponseBody();
+
+        JsonNode envelope = JSON.readTree(body);
+        FrozenErrorEnvelope.assertValid(envelope);
+        assertThat(envelope.get("code").asText()).isEqualTo(code);
+        assertThat(envelope.get("traceId").asText()).isEqualTo("8f14e45f-ceea-467f-a8d2-0d6b8f9e1c11");
+        assertNotForwarded();
     }
 
     // D162 (gateway design 2.2): locked staff denylist

@@ -52,7 +52,6 @@ public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
             UserProfile existing = userProfileRepository.findById(userId).orElseThrow(() -> e);
             return RegisterUserResult.existing(UserProfileResponse.of(existing));
         }
-        // TODO (Sprint 2): call saved.pullDomainEvents() and publish via outbox
         return RegisterUserResult.created(UserProfileResponse.of(saved), sendFirstCode(userId.value()));
     }
 

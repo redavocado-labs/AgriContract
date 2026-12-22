@@ -1,10 +1,8 @@
 package com.agricontract.gateway.infrastructure.security;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
@@ -25,7 +23,7 @@ public record GatewayIdentity(String userId, String roles, String authTime) {
         Jwt jwt = jwtAuth.getToken();
         String id = jwt.getSubject();
         if (id == null || id.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token: Missing subject");
+            throw RejectedTokenException.missingSubject();
         }
         List<String> roleList = jwtAuth.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
@@ -33,7 +31,7 @@ public record GatewayIdentity(String userId, String roles, String authTime) {
                 .map(authority -> authority.substring(KeycloakRealmRoleConverter.ROLE_PREFIX.length()))
                 .toList();
         if (roleList.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid token: No application role");
+            throw RejectedTokenException.noApplicationRole();
         }
         return new GatewayIdentity(id, String.join(",", roleList), authTimeEpochSeconds(jwt));
     }

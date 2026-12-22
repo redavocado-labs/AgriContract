@@ -215,6 +215,35 @@ class EvidenceUploadRouteTest {
         }
     }
 
+    // #993 (gateway design 5.1): file downloads get the download timeout and keep the default body cap
+    @Test
+    void fileDownloads_getTheDownloadTimeout() {
+        for (String path : new String[] {"/api/v1/contracts/c1/documents/d1",
+                "/api/v1/contracts/c1/milestones/m1/evidence/f1"}) {
+            Route download = match(HttpMethod.GET, path);
+            assertThat(download.getId()).as(path).isEqualTo("contract-file-download");
+            assertThat(download.getUri().getPort()).isEqualTo(8083);
+            assertThat(download.getMetadata().get("response-timeout")).isNotNull();
+            assertThat(download.getMetadata())
+                    .doesNotContainKey(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA);
+        }
+        Route report = match(HttpMethod.GET, "/api/v1/admin/inspections/level2/reports/r1/file");
+        assertThat(report.getId()).isEqualTo("inspection-level2-report-download");
+        assertThat(report.getUri().getPort()).isEqualTo(8087);
+        assertThat(report.getMetadata().get("response-timeout")).isNotNull();
+
+        // the lists and every other method stay on the service route with the JSON timeout
+        for (Route other : new Route[] {
+                match(HttpMethod.GET, "/api/v1/contracts/c1/documents"),
+                match(HttpMethod.GET, "/api/v1/contracts/c1/milestones/m1/evidence"),
+                match(HttpMethod.DELETE, "/api/v1/contracts/c1/documents/d1")}) {
+            assertThat(other.getId()).isEqualTo("contract-service");
+            assertThat(other.getMetadata()).doesNotContainKey("response-timeout");
+        }
+        assertThat(match(HttpMethod.GET, "/api/v1/admin/inspections/level2/reports/r1").getId())
+                .isEqualTo("inspection-service");
+    }
+
     private static long limit(Route route) {
         return Long.parseLong(route.getMetadata().get(RequestBodyLimitGatewayFilterFactory.ROUTE_LIMIT_METADATA)
                 .toString());

@@ -19,13 +19,18 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class HeaderAuthenticationFilter extends OncePerRequestFilter {
 
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final List<String> IDENTITY_HEADERS = List.of("X-User-Id", "X-User-Role");
+    private static final SimpleGrantedAuthority OPERATOR = new SimpleGrantedAuthority("ROLE_OPERATOR");
+    private static final SimpleGrantedAuthority ARBITRATOR = new SimpleGrantedAuthority("ROLE_ARBITRATOR");
 
     private final String gatewaySecret;
     private final String serviceInternalSecret;
@@ -46,8 +51,11 @@ public class HeaderAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
+        // #993: the same three checks as user-service's filter. A blank configured secret never matches, and a
+        // repeated secret header is not a service call.
         String internalSecret = request.getHeader("X-Internal-Secret");
-        if (internalSecret != null && MessageDigest.isEqual(
+        if (serviceInternalSecret != null && !serviceInternalSecret.isBlank()
+                && internalSecret != null && !hasMultipleValues(request, "X-Internal-Secret") && MessageDigest.isEqual(
                 serviceInternalSecret.getBytes(StandardCharsets.UTF_8), internalSecret.getBytes(StandardCharsets.UTF_8))) {
             filterChain.doFilter(request, response);
             return;
@@ -67,13 +75,26 @@ public class HeaderAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        // A repeated identity header is ambiguous: getHeader() sees the first value while @RequestHeader joins all of them.
+        if (IDENTITY_HEADERS.stream().anyMatch(name -> hasMultipleValues(request, name))) {
+            writeError(request, response, HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden");
+            return;
+        }
+
         String userId = request.getHeader("X-User-Id");
         String userRole = request.getHeader("X-User-Role");
 
         if (userId != null && userRole != null) {
             List<SimpleGrantedAuthority> authorities = Arrays.stream(userRole.split(","))
-                    .map(role -> new SimpleGrantedAuthority("ROLE_" + role.trim().toUpperCase()))
+                    .map(String::trim)
+                    .filter(role -> !role.isEmpty())
+                    .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase(Locale.ROOT)))
                     .collect(Collectors.toList());
+            // A token carrying both OPERATOR and ARBITRATOR could propose and approve the same action (governance §5.2).
+            if (authorities.contains(OPERATOR) && authorities.contains(ARBITRATOR)) {
+                writeError(request, response, HttpStatus.FORBIDDEN, "FORBIDDEN", "Forbidden");
+                return;
+            }
             var auth = new UsernamePasswordAuthenticationToken(userId, null, authorities);
             SecurityContextHolder.getContext().setAuthentication(auth);
         }
@@ -92,6 +113,15 @@ public class HeaderAuthenticationFilter extends OncePerRequestFilter {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         JSON.writeValue(response.getWriter(), new ErrorEnvelope(Instant.now(), status.value(),
                 status.getReasonPhrase(), code, message, request.getRequestURI(), traceId));
+    }
+
+    private static boolean hasMultipleValues(HttpServletRequest request, String name) {
+        Enumeration<String> values = request.getHeaders(name);
+        if (values == null || !values.hasMoreElements()) {
+            return false;
+        }
+        values.nextElement();
+        return values.hasMoreElements();
     }
 
     // The Spring Security firewall has already rejected encoded slashes and dot segments, so the raw URI is safe to match.
