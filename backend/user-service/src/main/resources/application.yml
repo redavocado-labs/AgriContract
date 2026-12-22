@@ -40,7 +40,8 @@ user:
     expiry-seconds: 600
     max-attempts: 5
     resend-cooldown-seconds: 60
-    pepper: ${EMAIL_VERIFICATION_PEPPER:dev-only-email-verification-pepper}
+    # #993: no fallback, like the internal secrets: the service refuses to start without a pepper.
+    pepper: ${EMAIL_VERIFICATION_PEPPER}
   # D59: self-registered accounts not verified within max-age of creation are deleted (Keycloak + profile).
   unverified-account:
     max-age: ${UNVERIFIED_ACCOUNT_MAX_AGE:PT24H}
@@ -87,7 +88,7 @@ management:
 
 logging:
   level:
-    com.agricontract: DEBUG
+    com.agricontract: ${LOG_LEVEL_AGRICONTRACT:INFO}
 
 # Verification email goes through notification-service (POST /internal/v1/notifications/otp-email, VERIFY_EMAIL).
 notification-service:

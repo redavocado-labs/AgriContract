@@ -58,15 +58,7 @@ public final class GatewayErrorResponses {
         if (response.isCommitted()) {
             return Mono.empty();
         }
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", status.value());
-        body.put("error", status.getReasonPhrase());
-        body.put("code", code);
-        body.put("message", message);
-        body.put("path", exchange.getRequest().getPath().value());
-        String traceId = exchange.getRequest().getHeaders().getFirst(CorrelationIdFilter.HEADER);
-        body.put("traceId", traceId != null ? traceId : "");
+        Map<String, Object> body = envelope(exchange, status, code, message);
         byte[] bytes;
         try {
             bytes = JSON.writeValueAsBytes(body);
@@ -78,6 +70,21 @@ public final class GatewayErrorResponses {
         response.getHeaders().setContentLength(bytes.length);
         DataBuffer buffer = response.bufferFactory().wrap(bytes);
         return response.writeWith(Mono.just(buffer));
+    }
+
+    /** The ErrorEnvelope body, for a caller that writes its own response. */
+    public static Map<String, Object> envelope(ServerWebExchange exchange, HttpStatus status, String code,
+                                               String message) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", status.value());
+        body.put("error", status.getReasonPhrase());
+        body.put("code", code);
+        body.put("message", message);
+        body.put("path", exchange.getRequest().getPath().value());
+        String traceId = exchange.getRequest().getHeaders().getFirst(CorrelationIdFilter.HEADER);
+        body.put("traceId", traceId != null ? traceId : "");
+        return body;
     }
 
     private static boolean rejectedToken(AuthenticationException ex) {

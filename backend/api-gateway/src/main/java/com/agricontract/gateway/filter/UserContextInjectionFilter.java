@@ -1,7 +1,9 @@
 package com.agricontract.gateway.filter;
 
 import com.agricontract.gateway.infrastructure.security.GatewayIdentity;
+import com.agricontract.gateway.infrastructure.security.RejectedTokenException;
 import com.agricontract.gateway.infrastructure.security.WebSocketTicketAuthentication;
+import com.agricontract.gateway.infrastructure.web.GatewayErrorResponses;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -59,7 +61,11 @@ public class UserContextInjectionFilter implements GlobalFilter, Ordered {
                 .map(identity -> (ServerHttpRequest) new UserContextRequestDecorator(request, identity.userId(),
                         identity.roles(), identity.authTime(), internalSecret))
                 .defaultIfEmpty(new UserContextRequestDecorator(request, null, null, null, internalSecret))
-                .flatMap(decorated -> chain.filter(exchange.mutate().request(decorated).build()));
+                .flatMap(decorated -> chain.filter(exchange.mutate().request(decorated).build()))
+                // #993: the same ErrorEnvelope as the security chain's own 401/403, not Spring's default error JSON
+                .onErrorResume(RejectedTokenException.class, rejected ->
+                        GatewayErrorResponses.write(exchange, rejected.status(), rejected.code(),
+                                rejected.getMessage()));
     }
 
     /**

@@ -25,6 +25,9 @@ public class Category {
     private String proposedByEmail;
     // set by the Operator on approval; null for categories approved before V7 until assignCommodity() maps them
     private Commodity commodity;
+    // #993: optimistic lock of the stored row, null until first saved. Two OPERATORs deciding the same PENDING
+    // category at once: the second save fails instead of overwriting the first (and emailing a contradiction).
+    private Long version;
 
     private final List<DomainEvent> domainEvents = new ArrayList<>();
 
@@ -34,7 +37,16 @@ public class Category {
     public static Category reconstruct(CategoryId categoryId, String name, String normalizedName,
                                         CategoryStatus status, String rejectionReason,
                                         String proposedBy, String proposedByEmail, Commodity commodity) {
+        return reconstruct(categoryId, name, normalizedName, status, rejectionReason, proposedBy, proposedByEmail,
+                commodity, null);
+    }
+
+    public static Category reconstruct(CategoryId categoryId, String name, String normalizedName,
+                                        CategoryStatus status, String rejectionReason,
+                                        String proposedBy, String proposedByEmail, Commodity commodity,
+                                        Long version) {
         Category category = new Category();
+        category.version = version;
         category.categoryId = categoryId;
         category.name = name;
         category.normalizedName = normalizedName;

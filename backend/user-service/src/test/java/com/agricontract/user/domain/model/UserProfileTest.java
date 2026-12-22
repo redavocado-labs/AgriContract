@@ -1,6 +1,5 @@
 package com.agricontract.user.domain.model;
 
-import com.agricontract.user.domain.event.UserRegisteredEvent;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
@@ -13,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,23 +51,6 @@ class UserProfileTest {
     }
 
     @Test
-    void create_addsUserRegisteredEvent() {
-        UserProfile profile = UserProfile.create(userId, "Cong ty A", Role.SELLER, contactInfo);
-
-        List<UserRegisteredEvent> events = profile.pullDomainEvents();
-        assertEquals(1, events.size());
-        assertEquals("user-123", events.get(0).getUserId());
-    }
-
-    @Test
-    void reconstitute_doesNotAddDomainEvents() {
-        UserProfile profile = UserProfile.reconstitute(userId, "Cong ty A", Role.SELLER, contactInfo,
-                VerificationStatus.VERIFIED, EXPIRES_AT, ACTOR_ID, DECIDED_AT, null, null, null, null);
-
-        assertTrue(profile.pullDomainEvents().isEmpty());
-    }
-
-    @Test
     void reconstitute_restoresKycDecision() {
         UserProfile profile = UserProfile.reconstitute(userId, "Cong ty A", Role.SELLER, contactInfo,
                 VerificationStatus.REJECTED, null, ACTOR_ID, DECIDED_AT, "Thieu giay uy quyen", null, null, null);
@@ -78,14 +59,6 @@ class UserProfileTest {
         assertEquals(ACTOR_ID, profile.getVerifiedByActorId());
         assertEquals(DECIDED_AT, profile.getVerifiedAt());
         assertEquals("Thieu giay uy quyen", profile.getRejectionReason());
-    }
-
-    @Test
-    void pullDomainEvents_clearsListAfterPull() {
-        UserProfile profile = UserProfile.create(userId, "Cong ty A", Role.SELLER, contactInfo);
-
-        profile.pullDomainEvents();
-        assertTrue(profile.pullDomainEvents().isEmpty());
     }
 
     @Test

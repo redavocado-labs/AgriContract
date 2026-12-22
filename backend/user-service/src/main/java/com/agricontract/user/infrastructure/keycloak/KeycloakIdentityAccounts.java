@@ -5,6 +5,7 @@ import com.agricontract.user.application.exception.IdentityProviderUnavailableEx
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Keycloak Admin REST API as the service account of client "user-service", which holds only realm-management
@@ -47,13 +49,22 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     private String token;
     private Instant tokenExpiresAt = Instant.EPOCH;
 
+    @Autowired
     public KeycloakIdentityAccounts(RestClient.Builder builder, KeycloakProperties properties, Clock clock) {
+        this(builder.clone().baseUrl(properties.url()).requestFactory(timeouts()).build(), properties, clock);
+    }
+
+    KeycloakIdentityAccounts(RestClient restClient, KeycloakProperties properties, Clock clock) {
+        this.restClient = restClient;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    private static SimpleClientHttpRequestFactory timeouts() {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(CONNECT_TIMEOUT_MS);
         requestFactory.setReadTimeout(READ_TIMEOUT_MS);
-        this.restClient = builder.clone().baseUrl(properties.url()).requestFactory(requestFactory).build();
-        this.properties = properties;
-        this.clock = clock;
+        return requestFactory;
     }
 
     @Override
@@ -61,12 +72,13 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
         List<String> due = new ArrayList<>();
         try {
             for (int first = 0; ; first += PAGE_SIZE) {
-                KeycloakUser[] page = restClient.get()
+                int from = first;
+                KeycloakUser[] page = authorized(bearer -> restClient.get()
                         .uri("/admin/realms/{realm}/users?emailVerified=false&briefRepresentation=false"
-                                + "&first={first}&max={max}", properties.realm(), first, PAGE_SIZE)
-                        .header("Authorization", bearer())
+                                + "&first={first}&max={max}", properties.realm(), from, PAGE_SIZE)
+                        .header("Authorization", bearer)
                         .retrieve()
-                        .body(KeycloakUser[].class);
+                        .body(KeycloakUser[].class));
                 if (page == null) {
                     break;
                 }
@@ -88,13 +100,13 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     @Override
     public void markEmailVerified(String userId) {
         try {
-            restClient.put()
+            authorized(bearer -> restClient.put()
                     .uri("/admin/realms/{realm}/users/{id}", properties.realm(), userId)
-                    .header("Authorization", bearer())
+                    .header("Authorization", bearer)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("emailVerified", true))
                     .retrieve()
-                    .toBodilessEntity();
+                    .toBodilessEntity());
         } catch (RestClientException e) {
             throw unavailable("mark email verified", e);
         }
@@ -103,11 +115,11 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     @Override
     public void delete(String userId) {
         try {
-            restClient.delete()
+            authorized(bearer -> restClient.delete()
                     .uri("/admin/realms/{realm}/users/{id}", properties.realm(), userId)
-                    .header("Authorization", bearer())
+                    .header("Authorization", bearer)
                     .retrieve()
-                    .toBodilessEntity();
+                    .toBodilessEntity());
         } catch (HttpClientErrorException.NotFound alreadyGone) {
             // Deleted by an earlier run whose profile delete did not commit, or by an admin.
         } catch (RestClientException e) {
@@ -228,11 +240,11 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
 
     // Direct realm roles: the registration provider (D47) maps BUYER or SELLER directly; staff never have them.
     private boolean hasSelfRegisteredRole(String userId) {
-        KeycloakRole[] roles = restClient.get()
+        KeycloakRole[] roles = authorized(bearer -> restClient.get()
                 .uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", properties.realm(), userId)
-                .header("Authorization", bearer())
+                .header("Authorization", bearer)
                 .retrieve()
-                .body(KeycloakRole[].class);
+                .body(KeycloakRole[].class));
         if (roles == null) {
             return false;
         }
@@ -242,6 +254,26 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
             }
         }
         return false;
+    }
+
+    // #993: Keycloak can reject a token before its local expiry (keys rotated, secret or session revoked). A 401 drops
+    // the cached token and the call is made once more with a new one; every call here is idempotent (GET, PUT of a
+    // flag, DELETE that treats 404 as done), so the repeat cannot do anything twice. A second 401 is a real failure.
+    private <T> T authorized(Function<String, T> call) {
+        String bearer = bearer();
+        try {
+            return call.apply(bearer);
+        } catch (HttpClientErrorException.Unauthorized rejected) {
+            forget(bearer);
+            return call.apply(bearer());
+        }
+    }
+
+    // Only the rejected token: another thread may already have fetched a fresh one.
+    private synchronized void forget(String rejectedBearer) {
+        if (token != null && rejectedBearer.equals("Bearer " + token)) {
+            token = null;
+        }
     }
 
     private synchronized String bearer() {

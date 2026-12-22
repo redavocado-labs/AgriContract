@@ -1,5 +1,6 @@
 package com.agricontract.gateway.filter;
 
+import com.agricontract.gateway.infrastructure.web.GatewayErrorResponses;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.cloud.gateway.route.Route;
@@ -83,9 +84,10 @@ public class RequestBodyLimitGatewayFilterFactory
         return limit;
     }
 
+    // #993: an ErrorEnvelope, so the FE shows why the upload failed instead of a generic error on an empty body
     private static Mono<Void> tooLarge(ServerWebExchange exchange) {
-        exchange.getResponse().setStatusCode(HttpStatus.PAYLOAD_TOO_LARGE);
-        return exchange.getResponse().setComplete();
+        return GatewayErrorResponses.write(exchange, HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE",
+                "The request body is larger than this route allows");
     }
 
     private static class BufferedBodyRequest extends ServerHttpRequestDecorator {

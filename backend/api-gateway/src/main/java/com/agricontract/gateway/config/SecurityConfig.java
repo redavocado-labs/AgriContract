@@ -249,6 +249,14 @@ public class SecurityConfig {
                                 "/api/v1/admin/reputation/actions/*/approve",
                                 "/api/v1/admin/reputation/actions/*/reject").hasRole("ARBITRATOR")
                         .pathMatchers("/api/v1/admin/reputation/**").hasAnyRole("OPERATOR", "ARBITRATOR")
+                        // #993 (D115): the Level 2 organisation allowlist is written by ADMIN only (createLevel2Organisation,
+                        // updateLevel2Organisation; the design table also names DELETE); reading it stays authenticated.
+                        .pathMatchers(HttpMethod.POST, "/api/v1/inspections/level2-organisations",
+                                "/api/v1/inspections/level2-organisations/**").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PATCH, "/api/v1/inspections/level2-organisations",
+                                "/api/v1/inspections/level2-organisations/**").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.DELETE, "/api/v1/inspections/level2-organisations",
+                                "/api/v1/inspections/level2-organisations/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.POST, "/api/v1/inspections/*/milestones/*/reports",
                                 "/api/v1/inspections/*/milestones/*/report-files").hasRole("INSPECTOR")
                         .pathMatchers("/api/v1/inspector/**").hasRole("INSPECTOR")

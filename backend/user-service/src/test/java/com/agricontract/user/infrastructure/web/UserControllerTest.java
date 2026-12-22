@@ -211,6 +211,35 @@ class UserControllerTest {
         verifyNoInteractions(registerUserUseCase);
     }
 
+    // #993: wider than the user_profiles column is a 400, never the database error that surfaced as 409
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"organizationName\":\"%256\",\"email\":\"a@test.com\"}",
+            "{\"organizationName\":\"Cong ty Mua\",\"email\":\"%250@test.com\"}",
+            "{\"organizationName\":\"Cong ty Mua\",\"email\":\"a@test.com\",\"phone\":\"%51\"}",
+            "{\"organizationName\":\"Cong ty Mua\",\"email\":\"a@test.com\",\"address\":\"%1001\"}"})
+    void register_valueWiderThanItsColumn_is400(String template) throws Exception {
+        java.util.regex.Matcher width = java.util.regex.Pattern.compile("%(\\d+)").matcher(template);
+        assertThat(width.find()).isTrue();
+        String body = template.replace(width.group(), "1".repeat(Integer.parseInt(width.group(1))));
+
+        mockMvc.perform(viaGateway(post(REGISTER_URL)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        verifyNoInteractions(registerUserUseCase);
+    }
+
+    @Test
+    void register_valuesAtTheirColumnWidth_areAccepted() throws Exception {
+        when(registerUserUseCase.execute(any())).thenReturn(RegisterUserResult.created(profile("body@test.com"), null));
+
+        mockMvc.perform(viaGateway(post(REGISTER_URL)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"organizationName\":\"" + "o".repeat(255) + "\",\"email\":\"body@test.com\","
+                                + "\"phone\":\"" + "1".repeat(50) + "\"}"))
+                .andExpect(status().isCreated());
+    }
+
     @Test
     void register_existingUser_is200_withStoredEmail() throws Exception {
         when(registerUserUseCase.execute(any())).thenReturn(RegisterUserResult.existing(profile("stored@test.com")));

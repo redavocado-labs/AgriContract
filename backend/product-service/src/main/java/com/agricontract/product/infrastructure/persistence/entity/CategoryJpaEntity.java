@@ -46,6 +46,11 @@ public class CategoryJpaEntity {
     @Column(length = 20)
     private Commodity commodity;
 
+    // #993: optimistic lock (V20); the mapper carries the value read with the category back into the save.
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
