@@ -182,7 +182,7 @@ Truy vấn (completion count, clean rate, tỷ lệ flag-rồi-thua) tính từ 
 | ~~`contract.terminated`~~ (**GỠ khỏi input chế tài — 19/07 lần 2**) | — | — | **Reputation KHÔNG consume `contract.terminated` nữa.** Trước đó cả `remedy.finalized` lẫn `contract.terminated` cùng là input negative → cùng một breach có thể sinh **2 `lock_entry`** (sourceEventId khác nhau, UNIQUE không chặn được). `remedy.finalized` là nguồn DUY NHẤT (dòng trên); `contract.terminated` chỉ đi audit/analytics/notification (milestone-escrow §7.2). |
 | `contract.settled` | Positive | `contract-service` (`ContractSettledEvent`) | Guard `Contract.settle()` chạy từ `ACTIVE`; reputation ghi immutable completion fact. Escrow không consume event này for money; normal settlement legs arrive through `remedy.finalized`. |
 | `milestone.dispute_resolved` | Tín hiệu hành vi (flag-abuse) | `contract-service` — payload gồm `contractId`, `milestoneId`, `flaggedByUserId`, `resolutionFavors` | Consumer inserts `dispute_outcome_fact` directly from canonical IDs; no participant lookup. |
-| `bank.large_transaction_flagged` (mới, 08/07/2026) | Tín hiệu AML (1 phần input composite score) | `bank-service` (`bank-service-phase2-design.md` §3.4) | Không tự trigger hold — chỉ hold khi đi kèm ≥1 tín hiệu hành vi khác, xem §8 mục 2. |
+| `bank.large_transaction_flagged` (mới, 08/07/2026; **Future Work từ 22/12/2026, D163** — Phase 2 không consume, chỉ audit-service ghi chain) | Tín hiệu AML (1 phần input composite score) | `bank-service` (`bank-service-phase2-design.md` §3.4) | Không tự trigger hold — chỉ hold khi đi kèm ≥1 tín hiệu hành vi khác, xem §8 mục 2. |
 
 ---
 
