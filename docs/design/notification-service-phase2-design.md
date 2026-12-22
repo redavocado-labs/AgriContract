@@ -167,6 +167,7 @@ Template được version trong code/resources để review cùng source; DB ch�
 | `notification.contract_signature_recorded_requested` / contract-service (**mới 04/12/2026, D147**) | Bên **chưa** ký | Chỉ gửi khi chữ ký vừa ghi là chữ ký **thứ nhất** (chữ ký thứ hai đã có `contract_anchor_requested`): `contractId`, `signedBy` (`BUYER`/`SELLER`), `signedAt`, `signedContentHash`. `notificationType` = `CONTRACT_SIGNATURE_RECORDED`. Nội dung: đối tác đã ký, đang chờ bạn ký đúng bản có mã vân tay này |
 | `notification.contract_activated_requested` / contract-service (**mới 04/12/2026, D147**) | Buyer + Seller | Khi hợp đồng sang `ACTIVE` (sau `escrow.deposit_locked`): `contractId`, `activatedAt`, `firstMilestoneId` (nullable). `notificationType` = `CONTRACT_ACTIVATED`. Nội dung: cọc đã khoá, hợp đồng có hiệu lực, đợt đầu giao trước ngày nào |
 | `notification.reconciliation_mismatch_requested` / bank-service (**mới 18/07/2026**) | Admin only | Ledger lệch số với audit record đã anchor (bank §5b.1) — vị trí lệch (contractId/milestoneId, chênh lệch); không fan-out buyer/seller, không auto-fix |
+| `notification.listing_moderation_requested` / product-service (**mới 20/12/2026, D158; lên chuông 22/12/2026, D161**) | Seller chủ listing (`payload.recipients`) | OPERATOR tạm ngưng (`SUSPENDED`) hoặc bỏ tạm ngưng (`UNSUSPENDED`) listing: `listingId`, `productName`, `action`, `reason`. `notificationType = LISTING_MODERATION` cho cả hai action (dedup `eventId + recipientEmail + LISTING_MODERATION`), mỗi action 1 câu chữ. **Lên chuông** (§11.2). Không cho tắt mail: thông báo hành động xử lý của sàn |
 
 Các domain event (`contract.signed`, `milestone.settled`...) vẫn giữ payload nghiệp vụ canonical ở owner design. Owner/audit consumer publish notification command tương ứng; notification-service không subscribe trực tiếp domain event nếu payload đó không đủ template/recipient. `contract.delivered` là dead event Phase 1 và phải xoá listener/template.
 
@@ -296,7 +297,7 @@ Lý do: trước 04/12 FE đã gọi `listMyNotifications` theo `supplementary-s
 | Hợp đồng | `CONTRACT_OFFER_RECEIVED`, `CONTRACT_TERMS_REVISED`, `CONTRACT_SIGNATURE_RECORDED`, `CONTRACT_ANCHOR` (đủ 2 chữ ký), `CONTRACT_ACTIVATED`, `CONTRACT_ACTIVATION_FAILED`, `ACTIVATION_CANCEL_REQUESTED`, `CONTRACT_FINAL_PDF`, `OFFER_WITHDRAWN`, `MUTUAL_TERMINATION_PROPOSED`, `MUTUAL_REPLACEMENT_PROPOSED`, `CONTRACT_MUTUAL_TERMINATION`, `CONTRACT_TERMINATED_FOR_BREACH`, `CONTRACT_COMPLETED` |
 | Giao hàng | `MILESTONE_FUNDING_REMINDER`, `MILESTONE_FUNDING_FAILED`, `MILESTONE_FUNDING_CURE_DEADLINE`, `MILESTONE_WEIGHED`, `MILESTONE_BUYER_RECEIVE_REMINDER`, `MILESTONE_CONFIRMED`, `MILESTONE_ANCHOR`, `MILESTONE_LEVEL2_OPTOUT_REQUESTED`, `MILESTONE_PROVISIONAL_LEVEL2` |
 | Tranh chấp | `MILESTONE_FLAGGED`, `MILESTONE_FORCE_MAJEURE`, `BREACH_NOTICE`, `REMEDY_FINALIZED`, `MILESTONE_PENALTY`, `LEVEL1_5_INSPECTOR_ASSIGNED`, `LEVEL1_5_INSPECTOR_CANCELLED` |
-| Tài khoản / lô / danh mục | `USER_KYC_RESULT`, `PLOT_EVIDENCE_REQUESTED`, `CATEGORY_APPROVED`, `CATEGORY_REJECTED`, các loại tổ chức/lời mời của D132 khi implement |
+| Tài khoản / lô / danh mục | `USER_KYC_RESULT`, `PLOT_EVIDENCE_REQUESTED`, `CATEGORY_APPROVED`, `CATEGORY_REJECTED`, `LISTING_MODERATION` (D161), các loại tổ chức/lời mời của D132 khi implement |
 
 **Không** lên chuông (chỉ email): mọi `*_OTP`, `VERIFY_EMAIL_OTP`, khôi phục tài khoản, `USER_LOCK_CHANGED`, staff/licence (D141), cảnh báo vận hành (`AUDIT_*`, `RECONCILIATION_MISMATCH`, `SECURITY_LOCK_CHANGED`, `VERIFIER_KEY_ANCHOR`, `ESCROW_LEG_*`, `ESCROW_REMEDY_*`, `LEVEL1_5_WAITING_*`/`LEVEL1_5_STILL_WAITING`/`LEVEL1_5_ASSIGNED_AFTER_WAIT`), mail gửi tổ chức Level 2 ngoài sàn (`LEVEL2_COMMISSION_*`). Command mới sau này phải ghi rõ ở §4 có lên chuông hay không.
 
@@ -326,7 +327,7 @@ Bảng `notification_preference`: `user_id` PK, `email_contract`, `email_deliver
 
 ### 11.5 Realtime: `GET /ws/v1/notifications` (`subscribeNotificationPushes`)
 
-- WebSocket **chỉ đẩy xuống**, cùng kiểu `/ws/v1/conversations` (conversation design): JWT kiểm ở gateway lúc bắt tay, gateway chuyển `X-User-*` như HTTP; client không gửi gì lên.
+- WebSocket **chỉ đẩy xuống**, cùng kiểu `/ws/v1/conversations` (conversation design): gateway kiểm vé dùng 1 lần lúc bắt tay (`POST /api/v1/ws-tickets` rồi `?ticket=`, api-gateway design §2.1, D160 — sửa 22/12/2026, thay "JWT lúc bắt tay" vì browser không gắn được header), gateway chuyển `X-User-*` như HTTP; client không gửi gì lên.
 - Sau khi transaction ghi dòng trong app commit, đẩy tới **mọi socket đang mở của `recipient_user_id`**: `{kind: "NOTIFICATION", notificationId, type, contractId, milestoneId, createdAt, unreadCount}`. Sau `markMyNotificationsRead`: `{kind: "UNREAD_COUNT", unreadCount}`.
 - Không đảm bảo giao: mất kết nối hay không có socket thì thôi; client mở lại socket thì gọi `listMyNotifications` để đồng bộ. Không queue, không replay.
 - Broker trong bộ nhớ, 1 instance (§9).

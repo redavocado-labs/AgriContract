@@ -1701,7 +1701,7 @@ paths:
       operationId: getInternalUserInfo
       security: [{serviceAuth: []}]
       parameters: [{name: userId, in: path, required: true, schema: {type: string}}]
-      responses: {'2XX': {description: Internal user info as defined by user-service design section 4.3.}, '401': {$ref: '#/components/responses/Unauthorized'}}
+      responses: {'2XX': {description: Internal user info as defined by user-service design section 4.3.}, '401': {$ref: '#/components/responses/Unauthorized'}, '404': {description: 'Unknown user, or a locked staff account (same body, user-service design 13), so every caller fails closed.'}}
   /internal/v1/notifications/otp-email:
     x-service-owner: notification-service
     post:
@@ -5338,7 +5338,7 @@ components:
       properties:
         email: {type: string, format: email}
         displayName: {type: string, minLength: 2, maxLength: 120}
-        role: {enum: [OPERATOR, ARBITRATOR, INSPECTOR, ADMIN]}
+        role: {enum: [OPERATOR, ARBITRATOR, INSPECTOR], description: 'D141. ADMIN accounts come only from the seed or the Keycloak console.'}
     StaffLockRequest:
       type: object
       additionalProperties: false

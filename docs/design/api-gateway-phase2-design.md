@@ -40,6 +40,22 @@ Với authenticated request, Gateway xoá các header client có thể giả m�
 
 Gateway xoá `Authorization` trước khi chuyển xuống service theo pattern Phase 1; downstream tin headers chỉ khi gateway secret hợp lệ. **Sửa 17/07/2026 — bỏ inject `X-User-Email`:** giảm PII rải qua header/log của mọi hop, và email trong JWT claim có thể lệch với `contactInfo` ở `user_profiles`; service cần email người dùng luôn lấy qua `GET /internal/v1/users/{userId}` (user-service §4.3), không tin bất kỳ header nào. Gateway chỉ strip `Authorization` + `X-User-*` + internal secret — header `X-Api-Key` của route audit-hash public đi qua nguyên vẹn. Service-to-service dùng network nội bộ + `SERVICE_INTERNAL_SECRET`, tiến hoá mTLS.
 
+### 2.1 Websocket: vé dùng 1 lần (22/12/2026, D160)
+
+Browser không gắn được header `Authorization` khi mở websocket, và token Keycloak không bao giờ được nằm trên URL (lộ qua log thì dùng được mọi API tới khi hết hạn). Luồng:
+
+1. FE gọi `POST /api/v1/ws-tickets` bằng Bearer như mọi request. Gateway tự trả `{ticket, expiresAt}` — không xuống service nào. Vé ngẫu nhiên, lưu trong bộ nhớ gateway (1 instance) kèm `X-User-Id`, `X-User-Role`.
+2. FE mở `/ws/v1/notifications?ticket=…` hoặc `/ws/v1/conversations?ticket=…` trong 30 giây.
+3. Gateway đổi vé lấy danh tính, **xoá vé** (dùng 1 lần), bỏ query `ticket`, gắn `X-User-*` + `X-Gateway-Secret` như HTTP rồi chuyển xuống. Vé thiếu / lạ / đã dùng / hết hạn → `401`.
+
+Vé chỉ mở websocket: route HTTP không bao giờ nhận vé. Socket mở rồi sống tới khi đóng; rớt thì FE xin vé mới. conversation-service và notification-service không đổi gì. Cùng kiểu Slack `rtm.connect` (URL có vé, 30 giây). Gateway restart → vé chưa dùng mất, FE xin lại.
+
+### 2.2 Staff bị khoá: denylist (22/12/2026, D162)
+
+Khoá staff (user-service §13) cắt phiên Keycloak, nhưng access token đã cấp còn hợp lệ tới khi hết hạn (≤ 5 phút, `accessTokenLifespan`). Để không hở 5 phút đó: khi khoá, user-service ghi `locked-user:<userId>` vào Redis, TTL 5 phút; mở khoá thì xoá key. Gateway kiểm key ở **mọi** request có token (kể cả `POST /api/v1/ws-tickets`); có → `401`, không chuyển xuống service. Lý do làm ở gateway: một chỗ bịt cho mọi service, không mỗi service tự nhớ danh sách khoá.
+
+Redis lỗi → gateway **cho qua** (fail-open), log `DENYLIST_UNAVAILABLE` + health check đỏ. Không chặn hết route staff khi Redis chết: hệ thống không được sống chết theo Redis, và phải trùng 2 sự cố (staff bị khoá + Redis chết trong đúng 5 phút đó) mới lọt — xem §8.
+
 Public request không được inject identity giả. Nếu JWT optional nhưng hợp lệ, Gateway có thể inject context; JWT sai/expired luôn trả `401`, không hạ xuống anonymous.
 
 ## 3. Route & Access Matrix
@@ -74,11 +90,12 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `/api/v1/reputation/**` | reputation-service | Gồm `public-summary` (**đổi 17/07/2026:** authenticated, không còn public no-auth — mọi bên cần xem uy tín đối tác đều đã login; hạ exposure scraping lock-history); credit export cần consent/authorization ở service |
 | `/api/v1/rfqs/**` | rfq-service | **Mới 02/12/2026 (D130):** RFQ của tổ chức buyer; role + quyền giao dịch kiểm ở service |
 | `/api/v1/conversations/**` | conversation-service | **Mới 02/12/2026 (D131):** chat theo RFQ/hợp đồng; thành viên tổ chức kiểm ở service |
-| `GET /ws/v1/conversations` (WebSocket upgrade) | conversation-service | **Mới 02/12/2026:** chỉ đẩy tin xuống; xác thực JWT lúc bắt tay, gateway gắn `X-User-*` như HTTP; không gửi lệnh qua websocket |
+| `POST /api/v1/ws-tickets` | gateway tự trả, không xuống service | **Mới 22/12/2026 (D160):** vé dùng 1 lần để mở websocket — xem §2.1 |
+| `GET /ws/v1/conversations?ticket=` (WebSocket upgrade) | conversation-service | **Mới 02/12/2026:** chỉ đẩy tin xuống; **sửa 22/12/2026 (D160):** xác thực bằng vé lúc bắt tay (§2.1), gateway gắn `X-User-*` như HTTP; không gửi lệnh qua websocket |
 | `/api/v1/organizations/**`, `/api/v1/consents/**` | user-service | **Mới 02/12/2026 (D132, D136):** tổ chức, thành viên, lời mời, ủy quyền; sổ consent của chính người gọi |
 | `/api/v1/eudr/**` | audit-service | **Mới 02/12/2026 (D135):** gói bằng chứng EUDR của hợp đồng mình; service kiểm người gọi thuộc tổ chức bên hợp đồng |
 | `/api/v1/notifications/**` | notification-service | **Mới 04/12/2026 (D147):** thông báo trong app của chính người gọi + preferences email (notification design §11.4) |
-| `GET /ws/v1/notifications` (WebSocket upgrade) | notification-service | **Mới 04/12/2026 (D147):** chỉ đẩy xuống, như `/ws/v1/conversations`: JWT kiểm lúc bắt tay, gateway gắn `X-User-*`; client không gửi gì lên (notification design §11.5) |
+| `GET /ws/v1/notifications?ticket=` (WebSocket upgrade) | notification-service | **Mới 04/12/2026 (D147):** chỉ đẩy xuống, như `/ws/v1/conversations`: vé kiểm lúc bắt tay (§2.1, D160), gateway gắn `X-User-*`; client không gửi gì lên (notification design §11.5) |
 
 ~~`/api/v1/notifications/**` bị loại khỏi matrix (17/07/2026) — notification-service không có end-user API trong Phase 2.~~ **Đưa lại vào matrix 04/12/2026 (D147)**, xem 2 dòng ở bảng trên. `/internal/v1/notifications/**` (OTP email/SMS) vẫn không route.
 
@@ -90,7 +107,8 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `PUT /api/v1/admin/staff/{id}/inspector-licence` (exact path, đứng trước wildcard dưới) | OPERATOR | user-service — **mới 03/12/2026 (D141):** nhập / rút ngắn hạn giấy phép INSPECTOR |
 | `/api/v1/admin/staff/**` | ADMIN | user-service — **mới 03/12/2026 (D141):** tạo / khoá / mở khoá nhân viên, role cố định (user-service §13) |
 | `/api/v1/admin/account-recovery/**` | OPERATOR | user-service — **mới 03/12/2026 (D141):** duyệt yêu cầu khôi phục mất cả email lẫn số điện thoại |
-| `/api/v1/admin/users/**` còn lại (account search) | ADMIN | user-service — **03/12/2026 (D141):** bỏ API đổi role |
+| `/api/v1/admin/users/**` còn lại | ADMIN | user-service — **03/12/2026 (D141):** bỏ API đổi role |
+| `GET /api/v1/admin/accounts` | ADMIN, OPERATOR, ARBITRATOR | user-service — **mới 22/12/2026:** `searchAccounts` (contract `x-roles`), tra tài khoản theo tên tổ chức, không trả liên hệ; ngoại lệ có chủ đích của luật một role mỗi path vì chỉ đọc |
 | `/api/v1/admin/categories/**`, `/api/v1/admin/products/**` | OPERATOR | product-service |
 | ~~Route `InitiateLevel2Inspection`~~ | — | **Bỏ (D114):** Level 2 chỉ mở khi bên bị quy lỗi chọn lúc phản đối kết quả 1.5, không còn thao tác của ARBITRATOR |
 | `POST\|DELETE /api/v1/inspections/level2-organisations/**` | ADMIN | inspection-service — **D115:** allowlist tổ chức Level 2 (đọc danh sách: authenticated) |
@@ -200,6 +218,8 @@ Route definitions phải có order rõ: exact public/role routes trước wildca
 ## 7. Failure & Security Cases
 
 - JWT thiếu/sai/expired trên protected route → `401`.
+- Token của staff vừa bị khoá (key denylist còn) → `401` (§2.2).
+- Vé websocket thiếu/lạ/đã dùng/hết hạn → `401`; vé gửi lên route HTTP → bị bỏ qua như không có token (§2.1).
 - JWT hợp lệ nhưng thiếu role yêu cầu → `403`.
 - Client tự gửi `X-User-Id`, `X-User-Role`, internal secret → bị strip/overwrite.
 - Unknown/unrouted path → `404`, không fallback tới service gần nhất.
@@ -212,6 +232,8 @@ Route definitions phải có order rõ: exact public/role routes trước wildca
 - Gateway không phải WAF; Nginx/Cloudflare là lớp DDoS/bot nâng cấp.
 - Route matrix cần cập nhật khi endpoint implementation cuối cùng đổi tên; test route contract bắt buộc ngăn drift.
 - Centralized fine-grained authorization bị loại có chủ đích; domain service giữ ownership/state logic.
+- **Denylist staff (D162):** Redis chết trong 5 phút sau khi khoá một staff thì token cũ của người đó còn dùng được tới khi hết hạn. Chấp nhận: gateway fail-open có báo động; production có thể thêm cache cục bộ của danh sách khoá.
+- **Kho vé websocket trong bộ nhớ (D160):** chạy nhiều replica gateway phải chuyển sang kho dùng chung.
 
 ## 9. Status — API Gateway Design
 
