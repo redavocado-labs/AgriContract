@@ -179,22 +179,28 @@ describe("D99 and contest eligibility", () => {
     ).toBe(false)
   })
 
-  it("accepts D84/D92 responses during D99 rollout and real settlement wire paths", () => {
+  it("accepts D84/D92 responses during D99 rollout and real settlement wire paths (#997 item 6)", () => {
     const candidate = initial.find(
-      (item) => item.settlement?.path === "DISPUTE_RESOLVED"
+      (item) => item.settlement?.path === "INSPECTION_RESOLVED"
     )!
     expect(
       milestoneDetailSchema.parse({
         ...candidate,
         remedyDecision: undefined,
       }).settlement?.path
-    ).toBe("DISPUTE_RESOLVED")
+    ).toBe("INSPECTION_RESOLVED")
     expect(
-      milestoneDetailSchema.parse({
+      milestoneDetailSchema.safeParse({
         ...candidate,
         settlement: { ...candidate.settlement, path: "INSPECTED_CONFORMING" },
-      }).settlement?.path
-    ).toBe("INSPECTED_CONFORMING")
+      }).success
+    ).toBe(false)
+    expect(
+      milestoneDetailSchema.safeParse({
+        ...candidate,
+        settlement: { ...candidate.settlement, path: "DISPUTE_RESOLVED" },
+      }).success
+    ).toBe(false)
   })
 
   it("uses the server's money clearance and validates the remedy legs", () => {

@@ -143,7 +143,7 @@ describe("AdminAnalyticsPage (UC53)", () => {
       })
     )
     show()
-    expect(await screen.findByText("Chỉ Admin được xem báo cáo phân tích.")).toBeTruthy()
+    expect(await screen.findByText("Chỉ Quản trị viên được xem báo cáo phân tích.")).toBeTruthy()
   })
 
   it("a non-ADMIN never reaches the page or calls the API", async () => {
