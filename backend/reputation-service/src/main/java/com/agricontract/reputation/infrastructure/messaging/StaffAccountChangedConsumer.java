@@ -45,6 +45,7 @@ public class StaffAccountChangedConsumer {
             var p = event.payload();
             if (!p.keySet().containsAll(REQUIRED) || !ALLOWED.containsAll(p.keySet())) throw new IllegalArgumentException();
             userId = id(p.get("userId"));
+            if (event.subject() != null && !userId.toString().equalsIgnoreCase(event.subject().id())) throw new IllegalArgumentException();
             id(p.get("actorUserId"));
             if (!(p.get("role") instanceof String role) || !Set.of("OPERATOR", "ARBITRATOR", "INSPECTOR", "ADMIN").contains(role)) throw new IllegalArgumentException();
             if (!(p.get("action") instanceof String action) || !Set.of("CREATED", "LOCKED", "UNLOCKED", "LICENCE_SHORTENED").contains(action)) throw new IllegalArgumentException();

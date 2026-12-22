@@ -833,8 +833,8 @@ class ReputationRabbitMySqlTest {
         assertThat(exchange.path("type").asText()).isEqualTo("direct");
         assertThat(exchange.path("durable").asBoolean()).isTrue();
         var bindings = managementGet("/api/exchanges/%2F/agricontract.reputation.dlx/bindings/source");
-        assertThat(bindings.size()).isEqualTo(4);
-        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY, STRUCTURING)) {
+        assertThat(bindings.size()).isEqualTo(5);
+        for (String queue : List.of(COMPLETED, DISPUTE, REMEDY, STRUCTURING, STAFF)) {
             var arguments = queueStats(queue).path("arguments");
             assertThat(arguments.path("x-dead-letter-exchange").asText()).isEqualTo("agricontract.reputation.dlx");
             assertThat(arguments.has("x-dead-letter-routing-key")).isFalse();
