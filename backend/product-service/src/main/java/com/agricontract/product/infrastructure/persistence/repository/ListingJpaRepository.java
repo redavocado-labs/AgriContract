@@ -174,7 +174,7 @@ public interface ListingJpaRepository extends JpaRepository<ListingJpaEntity, Lo
               AND (:pattern IS NULL OR LOWER(l.productName) LIKE :pattern ESCAPE '!'
                                     OR LOWER(l.listingId) LIKE :pattern ESCAPE '!'
                                     OR LOWER(l.sellerId) LIKE :pattern ESCAPE '!')
-            ORDER BY l.createdAt DESC, l.listingId DESC
+            ORDER BY l.createdAt DESC, l.listingId ASC
             """)
     List<ListingJpaEntity> findForStaff(@Param("status") ListingStatus status, @Param("suspended") Boolean suspended,
                                         @Param("pattern") String pattern, Pageable pageable);
