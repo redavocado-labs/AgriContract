@@ -63,6 +63,24 @@ class ConsumerQueuesDeclaredAheadTest {
     }
 
     @Test
+    void otherPartyNoticeQueuesAreDeclaredLikeTheirOwnersDo() {
+        assertDurableWithDlx(config.offerReceivedQueue(),
+                "notification-svc.notification.contract_offer_received_requested", "notification-svc.contracts.dlx");
+        assertDurableWithDlx(config.signatureRecordedQueue(),
+                "notification-svc.notification.contract_signature_recorded_requested",
+                "notification-svc.contracts.dlx");
+        assertDurableWithDlx(config.activatedRequestedQueue(),
+                "notification-svc.notification.contract_activated_requested", "notification-svc.contracts.dlx");
+        assertDurableWithDlx(config.termsRevisedQueue(), "conversation-svc.contract.terms_revised",
+                "agricontract.conversation.dlx");
+        assertThat(config.conversationDlx().getType()).isEqualTo("direct");
+        assertBinding(config.termsRevisedBinding(), "agricontract.contracts",
+                "conversation-svc.contract.terms_revised", "contract.terms_revised");
+        assertBinding(config.termsRevisedDlqBinding(), "agricontract.conversation.dlx",
+                "conversation-svc.contract.terms_revised.dlq", "contract.terms_revised");
+    }
+
+    @Test
     void withdrawQueuesAreDeclaredLikeTheirOwnersDo() {
         assertDurableWithDlx(config.withdrawnQueue(), "product-svc.contract.withdrawn", "agricontract.product.dlx");
         assertBinding(config.withdrawnBinding(), "agricontract.contracts", "product-svc.contract.withdrawn",

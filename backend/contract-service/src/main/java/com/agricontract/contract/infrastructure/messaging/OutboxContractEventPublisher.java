@@ -73,6 +73,10 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     static final String CONTRACT_TERMINATED_REQUESTED = "notification.contract_terminated_requested";
     static final String MUTUAL_TERMINATION_PROPOSED_REQUESTED =
             "notification.mutual_termination_proposed_requested";
+    static final String OFFER_RECEIVED_REQUESTED = "notification.contract_offer_received_requested";
+    static final String SIGNATURE_RECORDED_REQUESTED = "notification.contract_signature_recorded_requested";
+    static final String CONTRACT_ACTIVATED_REQUESTED = "notification.contract_activated_requested";
+    static final String TERMS_REVISED = "contract.terms_revised";
     static final String WITHDRAW_OFFER = "WITHDRAW_OFFER";
     static final String MILESTONE_FUNDING_REQUESTED = "milestone.funding_requested";
     static final String MILESTONE_SELLER_WEIGHED = "milestone.seller_weighed";
@@ -301,6 +305,88 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         payload.put("remedyLegs", legs(decision));
         outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED_REQUESTED, 1, terminatedAt, PRODUCER,
                 contractId, correlationId, causationId, null, payload));
+    }
+
+    /** notification-commands.yaml contractOfferReceivedRequested (D147), NEW_OFFER: always the buyer's. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void offerReceivedRequested(Contract contract, Instant offeredAt) {
+        offerReceived(contract, "NEW_OFFER", SignerRole.BUYER, offeredAt);
+    }
+
+    /** golden-flow-events.yaml contractTermsRevised, then contractOfferReceivedRequested TERMS_REVISED (D147). */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void termsRevised(Contract contract, SignerRole revisedBy, Instant revisedAt) {
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("termsVersion", contract.getTermsVersion());
+        payload.put("revisedBy", revisedBy == SignerRole.BUYER ? uuid(contract.getBuyerId(), "buyerId")
+                : uuid(contract.getSellerId(), "sellerId"));
+        payload.put("revisedAt", revisedAt.toString());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), TERMS_REVISED, 1, revisedAt, PRODUCER, contractId,
+                contractId, null, null, payload));
+        offerReceived(contract, "TERMS_REVISED", revisedBy, revisedAt);
+    }
+
+    private void offerReceived(Contract contract, String reason, SignerRole changedBy, Instant changedAt) {
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("recipients", List.of(otherParty(contract, changedBy)));
+        payload.put("reason", reason);
+        payload.put("changedBy", changedBy.name());
+        payload.put("changedAt", changedAt.toString());
+        payload.put("signedContentHash", contract.getCoffeeTerms().signedContentHash());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), OFFER_RECEIVED_REQUESTED, 1, changedAt, PRODUCER,
+                contractId, contractId, null, null, payload));
+    }
+
+    /** notification-commands.yaml contractSignatureRecordedRequested (D147). */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void firstSignatureRecordedRequested(Contract contract, SignerRole signedBy, Instant signedAt) {
+        if (!contract.getSignedRoles().equals(java.util.Set.of(signedBy))) {
+            throw new IllegalStateException(SIGNATURE_RECORDED_REQUESTED + " for contract "
+                    + contract.getContractId().value() + " signed by " + contract.getSignedRoles());
+        }
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("recipients", List.of(otherParty(contract, signedBy)));
+        payload.put("signedBy", signedBy.name());
+        payload.put("signedAt", signedAt.toString());
+        payload.put("signedContentHash", contract.getCoffeeTerms().signedContentHash());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), SIGNATURE_RECORDED_REQUESTED, 1, signedAt, PRODUCER,
+                contractId, contractId, null, null, payload));
+    }
+
+    /** notification-commands.yaml contractActivatedRequested (D147): both parties. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void contractActivatedRequested(Contract contract, String firstMilestoneId, Instant activatedAt,
+                                           String correlationId, String causationId) {
+        if (contract.getStatus() != ContractStatus.ACTIVE) {
+            throw new IllegalStateException(CONTRACT_ACTIVATED_REQUESTED + " for contract "
+                    + contract.getContractId().value() + " in status " + contract.getStatus());
+        }
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("recipients", List.of(
+                recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER"),
+                recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER")));
+        payload.put("activatedAt", activatedAt.toString());
+        payload.put("firstMilestoneId", firstMilestoneId == null ? null : uuid(firstMilestoneId, "firstMilestoneId"));
+        outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_ACTIVATED_REQUESTED, 1, activatedAt, PRODUCER,
+                contractId, correlationId, causationId, null, payload));
+    }
+
+    private static Map<String, Object> otherParty(Contract contract, SignerRole actor) {
+        return actor == SignerRole.BUYER
+                ? recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER")
+                : recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER");
     }
 
     /** notification-commands.yaml mutualTerminationProposedRequested (D105): to the other party only. */

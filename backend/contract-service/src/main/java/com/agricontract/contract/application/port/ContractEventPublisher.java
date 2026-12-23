@@ -191,6 +191,25 @@ public interface ContractEventPublisher {
     void remedyFinalizedRequested(Contract contract, RemedyDecision decision, ContractTermination termination,
                                   Instant at);
 
+    /** notification.contract_offer_received_requested, NEW_OFFER (D147): the buyer's offer, to the seller. */
+    void offerReceivedRequested(Contract contract, Instant offeredAt);
+
+    /**
+     * New terms saved by a party (#909): contract.terms_revised for the contract's conversation, and
+     * notification.contract_offer_received_requested TERMS_REVISED (D147) to the other party.
+     */
+    void termsRevised(Contract contract, SignerRole revisedBy, Instant revisedAt);
+
+    /**
+     * notification.contract_signature_recorded_requested (D147): the first signature only, to the party that has not
+     * signed; the second one is covered by contract_anchor_requested.
+     */
+    void firstSignatureRecordedRequested(Contract contract, SignerRole signedBy, Instant signedAt);
+
+    /** notification.contract_activated_requested (D147): to both parties, with contract.activated. */
+    void contractActivatedRequested(Contract contract, String firstMilestoneId, Instant activatedAt,
+                                    String correlationId, String causationId);
+
     /** notification.mutual_termination_proposed_requested (D105): to the other party only. */
     void mutualTerminationProposedRequested(Contract contract, MutualTerminationProposal proposal);
 
