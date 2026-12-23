@@ -210,6 +210,7 @@ export function InspectorLicencesWorkbench() {
                 columns={columns}
                 rows={rows}
                 rowKey={(row) => row.userId}
+                className="w-max min-w-full"
               />
             </div>
 

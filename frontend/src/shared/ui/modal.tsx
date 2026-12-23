@@ -6,9 +6,9 @@ import { cn } from "@/shared/lib/utils"
 type ModalSize = "sm" | "md" | "lg"
 
 const sizeClassName: Record<ModalSize, string> = {
-  sm: "w-[400px] w-[calc(100vw-2rem)]",
-  md: "w-[560px] w-[calc(100vw-2rem)]",
-  lg: "w-[720px] w-[calc(100vw-2rem)]",
+  sm: "w-[calc(100vw-2rem)] max-w-md",
+  md: "w-[calc(100vw-2rem)] max-w-xl",
+  lg: "w-[calc(100vw-2rem)] max-w-2xl",
 }
 
 interface ModalProps {
@@ -33,10 +33,10 @@ function Modal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/40" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Popup
           className={cn(
-            "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md border-[0.5px] border-border bg-surface",
+            "fixed top-1/2 left-1/2 z-50 max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border-[0.5px] border-border bg-surface",
             sizeClassName[size]
           )}
         >
