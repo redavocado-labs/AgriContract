@@ -179,7 +179,10 @@ DEFECTS = [
                "business days) to be exactly today: D67 refuses the second signature once that date has passed, D63 funds "
                "at activation only once it has come. No funding date satisfies both on a Saturday; the golden flow checks "
                "this and skips, the Bruno suite does not",
-         fix=("#713", None, "N/A"), status="Open", retest=None),
+         fix=("#713", "50a4e80d", CUONG), status="Closed",
+         retest=("23/12/2026", "50a4e80d", "Passed",
+                 "scripts/unit-test-report/results/e2e-20261223/TESTING-ROUNDS.md (business day: every case listed here "
+                 "passed); tests/scripts/test_closed_day.py (closed day: the cases are recorded Pending with the reason)")),
     dict(id="DEF-20", test="5.4 Performance TC-PERF-003, TC-PERF-007 (/api/v1/prices/COFFEE/dak-lak)",
          level="ST", module="docker-compose (pricing-service)",
          title="The Docker Compose stack has no pricing-service: the reference price screen returns 500",
@@ -225,4 +228,24 @@ DEFECTS = [
          fix=("#717, PR #918", "d00fdc8c", CUONG), status="Closed",
          retest=("04/12/2026", "d00fdc8c", "Passed",
                  "https://github.com/redavocado-labs/AgriContract/actions/runs/47214147424")),
+    dict(id="DEF-24", test="5.2 BF01_OnboardingApi BF01-040, BF01-060..090; 5.3 BF01_Onboarding ST-BF01-040, ST-BF01-050",
+         level="IT/ST", module="e2e (Bruno and Playwright fixture)",
+         title="The onboarding tests approve a buyer who has uploaded no business licence, which the server now refuses",
+         expected="The test uploads a business licence before the operator approves the profile, so BF-01 runs to its end",
+         actual="409 KYC_DOCUMENTS_MISSING when the operator approves the buyer; the later cases of the flow do not run",
+         severity="Medium", found=("23/12/2026", "ef661633", CUONG,
+                                   "scripts/unit-test-report/results/e2e-20261223/FINDINGS.md"),
+         cause="Since #748 an approval needs an uploaded BUSINESS_LICENSE. The server is right; the fixtures were written "
+               "before that rule and have no upload step",
+         fix=("N/A", None, "N/A"), status="Open", retest=None),
+    dict(id="DEF-25", test="5.2 dead-letter checks BF03-DLQ, BF04-DLQ, BF05-DLQ, BF06-DLQ, BF07-DLQ, Security-DLQ",
+         level="IT", module="conversation-service",
+         title="Every contract.created event ends in the dead-letter queue of conversation-service",
+         expected="An event without organization ids is acknowledged and logged; the dead-letter queue stays empty",
+         actual="conversation-svc.contract.created.dlq holds one message per contract created",
+         severity="Medium", found=("23/12/2026", "ef661633", CUONG,
+                                   "scripts/unit-test-report/results/e2e-20261223/FINDINGS.md"),
+         cause="The consumer throws when buyerOrganizationId/sellerOrganizationId are missing, and contract-service does "
+               "not send them yet (D132, planned)",
+         fix=("#980", None, "N/A"), status="Open", retest=None),
 ]

@@ -1,0 +1,220 @@
+[
+  {
+    "iterationIndex": 0,
+    "results": [
+      {
+        "test": {
+          "filename": "e2e/bf01-onboarding-kyc/010-register-buyer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/users/register",
+          "headers": {}
+        },
+        "response": {
+          "status": 201,
+          "statusText": "Created",
+          "headers": {},
+          "data": {
+            "userId": "05e6b51f-da42-4824-93be-5c1db32142f9",
+            "organizationName": "Bruno Test Farm",
+            "role": "BUYER",
+            "email": "bruno-buyer-mxzy75bv-u5gh5dp@example.test",
+            "emailVerified": false,
+            "phone": "0901234567",
+            "address": "Ha Noi",
+            "verificationStatus": "PENDING",
+            "authorizationExpiresAt": null,
+            "verificationEmailSent": true,
+            "verificationCodeExpiresAt": "2026-12-23T09:56:24.861916323Z"
+          },
+          "url": "http://localhost/api/v1/users/register",
+          "responseTime": 480,
+          "duration": 480,
+          "size": 366
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "TCKX4y9jvpf9jmxZZQifS"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 1.12844233,
+        "name": "BF01-010 Register buyer profile",
+        "path": "e2e/bf01-onboarding-kyc/010-register-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf01-onboarding-kyc/020-verify-email-buyer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/users/me/email-verification/confirm",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "userId": "05e6b51f-da42-4824-93be-5c1db32142f9",
+            "organizationName": "Bruno Test Farm",
+            "role": "BUYER",
+            "email": "bruno-buyer-mxzy75bv-u5gh5dp@example.test",
+            "emailVerified": true,
+            "phone": "0901234567",
+            "address": "Ha Noi",
+            "verificationStatus": "PENDING",
+            "authorizationExpiresAt": null
+          },
+          "url": "http://localhost/api/v1/users/me/email-verification/confirm",
+          "responseTime": 115,
+          "duration": 115,
+          "size": 275
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "iDwOtwSR2_YINqLq1jrC0"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.128952591,
+        "name": "BF01-020 Confirm buyer email",
+        "path": "e2e/bf01-onboarding-kyc/020-verify-email-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf01-onboarding-kyc/030-review-buyer.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/users/05e6b51f-da42-4824-93be-5c1db32142f9",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "userId": "05e6b51f-da42-4824-93be-5c1db32142f9",
+            "organizationName": "Bruno Test Farm",
+            "role": "BUYER",
+            "email": "bruno-buyer-mxzy75bv-u5gh5dp@example.test",
+            "phone": "0901234567",
+            "verificationStatus": "PENDING",
+            "authorizationExpiresAt": null,
+            "verifiedByActorId": null,
+            "verifiedAt": null,
+            "rejectionReason": null
+          },
+          "url": "http://localhost/api/v1/admin/users/05e6b51f-da42-4824-93be-5c1db32142f9",
+          "responseTime": 32,
+          "duration": 32,
+          "size": 301
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "GmM8l7NRz98FlGJIPvdXo"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.216605779,
+        "name": "BF01-030 Operator opens buyer KYC profile",
+        "path": "e2e/bf01-onboarding-kyc/030-review-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf01-onboarding-kyc/040-verify-buyer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/admin/users/05e6b51f-da42-4824-93be-5c1db32142f9/verify",
+          "headers": {}
+        },
+        "response": {
+          "status": 409,
+          "statusText": "Conflict",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T09:46:25.306796768Z",
+            "status": 409,
+            "error": "Conflict",
+            "code": "KYC_DOCUMENTS_MISSING",
+            "message": "At least one READY BUSINESS_LICENSE is required before the profile can be verified",
+            "path": "/api/v1/admin/users/05e6b51f-da42-4824-93be-5c1db32142f9/verify",
+            "traceId": "7c7df51b-d4b0-4761-b5e1-40c94a76aee5"
+          },
+          "url": "http://localhost/api/v1/admin/users/05e6b51f-da42-4824-93be-5c1db32142f9/verify",
+          "responseTime": 42,
+          "duration": 42,
+          "size": 326
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "fail",
+            "error": "expected 409 to equal 200",
+            "actual": 409,
+            "expected": 200,
+            "stack": "AssertionError: expected 409 to equal 200\n    at <home>/projects/AgriContract-st/tests/api/e2e/bf01-onboarding-kyc/040-verify-buyer.bru:5:30\n    at <home>/.nvm/versions/node/v24.16.0/lib/node_modules/@usebruno/cli/node_modules/@usebruno/js/src/test.js:3:11\n    at <home>/projects/AgriContract-st/tests/api/e2e/bf01-onboarding-kyc/040-verify-buyer.bru:4:1\n    at <home>/projects/AgriContract-st/tests/api/e2e/bf01-onboarding-kyc/040-verify-buyer.bru:9:3\n    at <home>/projects/AgriContract-st/tests/api/e2e/bf01-onboarding-kyc/040-verify-buyer.bru:10:11\n    at Script.runInContext (node:vm:149:12)\n    at runScriptInNodeVm (<home>/.nvm/versions/node/v24.16.0/lib/node_modules/@usebruno/cli/node_modules/@usebruno/js/src/sandbox/node-vm/index.js:112:28)\n    at TestRuntime.runTests (<home>/.nvm/versions/node/v24.16.0/lib/node_modules/@usebruno/cli/node_modules/@usebruno/js/src/runtime/test-runtime.js:113:15)\n    at runSingleRequest (<home>/.nvm/versions/node/v24.16.0/lib/node_modules/@usebruno/cli/src/runner/run-single-request.js:849:42)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+            "errorName": "AssertionError",
+            "uid": "eUf32xwUfqeIWFHB0DtbZ"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.048010082,
+        "name": "BF01-040 Operator marks buyer KYC VERIFIED",
+        "path": "e2e/bf01-onboarding-kyc/040-verify-buyer",
+        "iterationIndex": 0
+      }
+    ],
+    "summary": {
+      "totalRequests": 4,
+      "passedRequests": 3,
+      "failedRequests": 1,
+      "errorRequests": 0,
+      "skippedRequests": 0,
+      "totalAssertions": 0,
+      "passedAssertions": 0,
+      "failedAssertions": 0,
+      "totalTests": 4,
+      "passedTests": 3,
+      "failedTests": 1,
+      "totalPreRequestTests": 0,
+      "passedPreRequestTests": 0,
+      "failedPreRequestTests": 0,
+      "totalPostResponseTests": 0,
+      "passedPostResponseTests": 0,
+      "failedPostResponseTests": 0
+    }
+  }
+]
