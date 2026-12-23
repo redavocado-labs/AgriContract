@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useActionStatement } from "@/features/consents"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { useToast } from "@/shared/ui/toast"
@@ -11,8 +12,7 @@ import { useConsentHash, useMilestoneCommand } from "../hooks/use-milestone"
 import {
   displayKg,
   milestoneConsent,
-  milestoneStatement,
-  milestoneStatementVersion,
+  milestoneStatementOf,
 } from "../lib/milestone-consent"
 import { issueTypeLabel } from "../lib/presentation"
 import { MilestoneDeltas } from "./delta-rows"
@@ -41,8 +41,11 @@ export function SellerRespondPanel({ detail }: { detail: MilestoneDetail }) {
     issueType: flag.issueType,
   }
   const hash = useConsentHash(parts)
+  const wanted = milestoneStatementOf(parts.action)
+  const statement = useActionStatement(wanted.code, wanted.values)
   async function submit() {
-    const consent = await milestoneConsent(parts)
+    if (!statement.version) return
+    const consent = await milestoneConsent(parts, statement.version)
     const ok = await command.run(JSON.stringify(consent), (key) =>
       respondToMilestoneFlag(
         detail.contractId,
@@ -100,13 +103,12 @@ export function SellerRespondPanel({ detail }: { detail: MilestoneDetail }) {
             </p>
             <p className="text-sm text-text-secondary">
               Đơn vị giám định độc lập kiểm tra lô hàng. Kết quả giám định là
-              căn cứ tất toán; bên không được kết quả ủng hộ chịu phí giám định.
-              Tiền đợt vẫn được giữ trong thời gian này.
+              căn cứ tất toán; bên không được kết quả ủng hộ được ghi nhận là
+              bên chịu phí giám định (AgriContract không thu phí này). Tiền đợt vẫn được giữ trong thời gian này.
             </p>
           </div>
           <ConsentCheckbox
-            version={milestoneStatementVersion(parts.action)}
-            statement={milestoneStatement("CONTEST_MILESTONE_FLAG")}
+            statement={statement}
             hash={hash}
             checked={accepted}
             onChange={setAccepted}
@@ -119,7 +121,9 @@ export function SellerRespondPanel({ detail }: { detail: MilestoneDetail }) {
           )}
           <Button
             className="w-full sm:w-auto"
-            disabled={!accepted || !hash || command.busy}
+            disabled={
+              !accepted || !hash || !statement.version || command.busy
+            }
             onClick={() => void submit()}
           >
             {command.busy ? "Đang gửi…" : "Phản đối và yêu cầu giám định"}

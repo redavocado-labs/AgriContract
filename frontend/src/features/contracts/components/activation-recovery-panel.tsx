@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useFreshLogin } from "@/features/auth"
+import { StatementUnavailable, useActionStatement } from "@/features/consents"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Banner } from "@/shared/ui/banner"
@@ -16,7 +17,7 @@ import {
   verifyActivationCancel,
   withdrawActivationCancel,
 } from "../api/activation"
-import { getActivationCancelConsent } from "../api/capabilities"
+import { getActionConsent } from "../api/capabilities"
 import type { Contract } from "../types/contract"
 import {
   contractError,
@@ -28,7 +29,8 @@ export function ActivationRecoveryPanel({ contract }: { contract: Contract }) {
   const { userId, roles } = useAuthStore()
   const role = participantRole(contract, userId ?? "", roles)
   const recovery = contract.activationRecovery
-  const consent = getActivationCancelConsent(contract, role)
+  const statement = useActionStatement(role && `CANCEL_ACTIVATION_AS_${role}`)
+  const consent = getActionConsent("CANCEL_ACTIVATION", contract, role, statement)
   const fresh = useFreshLogin(300)
   const cache = useQueryClient()
   const toast = useToast()
@@ -57,7 +59,7 @@ export function ActivationRecoveryPanel({ contract }: { contract: Contract }) {
   const canRequest =
     contract.status === "SIGNED" &&
     role != null &&
-    consent != null &&
+    Boolean(contract.hash) &&
     !alreadyRequested
   const canWithdraw = contract.status === "SIGNED" && alreadyRequested
 
@@ -225,6 +227,7 @@ export function ActivationRecoveryPanel({ contract }: { contract: Contract }) {
         </div>
       )}
 
+      {canRequest && !consent && <StatementUnavailable statement={statement} />}
       {canRequest && consent && (
         <div className="space-y-3 border-t-[0.5px] border-border pt-3">
           <ContentHashDisplay hash={consent.contentHash} />

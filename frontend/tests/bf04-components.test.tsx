@@ -16,6 +16,7 @@ import { milestoneDetailSchema } from "@/features/milestones/api/milestones"
 import { BreachCasePanel } from "@/features/milestones/components/breach-case-panel"
 import { DisputeExitPanel } from "@/features/milestones/components/dispute-exit-panel"
 import { RemedyRetryPage } from "@/routes/remedy-retry-page"
+import { SERVER_ACTION_STATEMENTS } from "../src/mocks/fixtures/action-statements"
 import { initialBreachCases, initialDetails } from "../src/mocks/fixtures/bf04"
 
 const stub = vi.hoisted(() => ({
@@ -80,7 +81,7 @@ beforeEach(() => {
     })
   }
   stub.post.mockReset()
-  stub.get.mockReset()
+  stub.get.mockReset().mockResolvedValue({ data: SERVER_ACTION_STATEMENTS })
   stub.fresh.mockReset().mockResolvedValue(true)
   stub.forceLogin.mockResolvedValue(false)
   useAuthStore.setState({
@@ -109,8 +110,8 @@ describe("BF-04 dispute exits", () => {
       .mockResolvedValueOnce({ status: 204 })
     show(<DisputeExitPanel detail={detail} hash={hash} role="SELLER" />)
     await user.click(screen.getByRole("button", { name: "Nhận lỗi" }))
-    expect(screen.getByText(/37\.050\.000,00 đồng/)).toBeDefined()
-    await user.click(screen.getByText(/Tôi (chấp nhận|đồng ý)/))
+    expect(await screen.findByText(/37\.050\.000,00 đồng/)).toBeDefined()
+    await user.click(await screen.findByText(/Tôi (chấp nhận|đồng ý)/))
     await user.click(screen.getByRole("button", { name: "Gửi mã OTP" }))
     expect(stub.fresh).toHaveBeenCalledWith(
       expect.objectContaining({ step: "initiate" })
@@ -123,7 +124,7 @@ describe("BF-04 dispute exits", () => {
     expect(stub.post).toHaveBeenNthCalledWith(
       1,
       expect.stringMatching(/\/dispute\/concede\/initiate$/),
-      { consentStatementVersion: "1.0", presentedContentHash: hash },
+      { consentStatementVersion: "1.1", presentedContentHash: hash },
       { headers: { "Idempotency-Key": expect.any(String) } }
     )
     expect(stub.post).toHaveBeenNthCalledWith(
@@ -152,7 +153,7 @@ describe("BF-04 dispute exits", () => {
     show(<DisputeExitPanel detail={detail} hash={hash} role="BUYER" />)
     expect(screen.getByText("25.000.000,00 ₫")).toBeDefined()
     await user.click(screen.getByRole("button", { name: "Chấp nhận đề xuất" }))
-    await user.click(screen.getByText(/Tôi (chấp nhận|đồng ý)/))
+    await user.click(await screen.findByText(/Tôi (chấp nhận|đồng ý)/))
     await user.click(screen.getByRole("button", { name: "Gửi mã OTP" }))
     await waitFor(() => expect(stub.post).toHaveBeenCalledTimes(1))
     await enterOtp(user)
@@ -161,7 +162,7 @@ describe("BF-04 dispute exits", () => {
       expect.stringMatching(/\/dispute\/settlement\/initiate$/),
       {
         agreedSellerEntitlementAmount: "925000000.00",
-        consentStatementVersion: "1.0",
+        consentStatementVersion: "1.1",
         presentedContentHash: hash,
       },
     ])

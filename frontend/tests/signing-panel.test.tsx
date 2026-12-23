@@ -18,6 +18,7 @@ import {
 import { ContractDetailSignTab } from "@/features/contracts/components/contract-detail-sign-tab"
 import type { Contract } from "@/features/contracts/types/contract"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { SERVER_ACTION_STATEMENTS } from "@/mocks/fixtures/action-statements"
 import { ToastProvider } from "@/shared/ui/toast"
 
 const BUYER_ID = "11111111-1111-4111-8111-111111111111"
@@ -73,6 +74,9 @@ vi.mock("@/features/organization", () => ({
 }))
 
 const server = setupServer(
+  http.get("*/api/v1/contracts/consent-statements", () =>
+    HttpResponse.json(SERVER_ACTION_STATEMENTS)
+  ),
   http.post("*/api/v1/contracts/:id/sign/initiate", () => {
     initiateCalls.count += 1
     return HttpResponse.json({
@@ -189,7 +193,7 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
 
     const { rerenderContract } = renderTab(sampleOfferedContract(HASH_1))
 
-    await user.click(screen.getByRole("checkbox"))
+    await user.click(await screen.findByRole("checkbox"))
     await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }))
 
     const otpGroup = await screen.findByRole("group", { name: "Nhập mã OTP" })
@@ -213,7 +217,7 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
     ).toBeTruthy()
 
     // Re-checking the consent checkbox dismisses the warning banner
-    await user.click(screen.getByRole("checkbox"))
+    await user.click(await screen.findByRole("checkbox"))
     expect(
       screen.queryByText(/Điều khoản vừa được thay đổi nên mã OTP trước không còn dùng được/i)
     ).toBeNull()
@@ -251,7 +255,7 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
     const user = userEvent.setup()
     renderTab(sampleOfferedContract(HASH_1), 1, 120)
 
-    await user.click(screen.getByRole("checkbox"))
+    await user.click(await screen.findByRole("checkbox"))
     await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }))
 
     expect(ensureFreshLogin).toHaveBeenCalledWith(
@@ -280,7 +284,7 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
       await screen.findByText(/Điều khoản đã thay đổi trong lúc bạn đăng nhập lại/i)
     ).toBeTruthy()
     expect(initiateCalls.count).toBe(0)
-    expect(screen.getByRole("checkbox")).toBeTruthy()
+    expect(await screen.findByRole("checkbox")).toBeTruthy()
   })
 
   it("keeps the user on the page when the server refuses the code for an old login", async () => {
@@ -295,7 +299,7 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
     )
     renderTab(sampleOfferedContract(HASH_1))
 
-    await user.click(screen.getByRole("checkbox"))
+    await user.click(await screen.findByRole("checkbox"))
     await user.click(screen.getByRole("button", { name: "Ký hợp đồng" }))
     const otpGroup = await screen.findByRole("group", { name: "Nhập mã OTP" })
     const otpInputs = within(otpGroup).getAllByRole("textbox")
@@ -308,14 +312,14 @@ describe("ContractDetailSignTab & SigningPanel fixes", () => {
     expect(ensureFreshLogin).not.toHaveBeenCalled()
   })
 
-  it("reads signedBy: the other party signed, then both signed", () => {
+  it("reads signedBy: the other party signed, then both signed", async () => {
     const sellerSigned = {
       ...sampleOfferedContract(HASH_1),
       signedBy: [{ role: "SELLER", signedAt: "2026-12-04T02:00:00Z" }],
     } as Contract
     const { rerenderContract } = renderTab(sellerSigned)
     expect(screen.getByText(/Bên bán đã ký lúc/)).toBeTruthy()
-    expect(screen.getByRole("checkbox")).toBeTruthy()
+    expect(await screen.findByRole("checkbox")).toBeTruthy()
 
     rerenderContract({
       ...sellerSigned,

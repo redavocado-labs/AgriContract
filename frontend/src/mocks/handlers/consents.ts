@@ -7,6 +7,7 @@ import type {
   ConsentState,
   ConsentStatement,
 } from "@/features/consents"
+import { SERVER_ACTION_STATEMENTS } from "../fixtures/action-statements"
 
 const MOCK_ACTOR_ID = "11111111-1111-4111-8111-111111111111"
 const MOCK_ORG_ID = "22222222-2222-4222-8222-222222222222"
@@ -60,6 +61,7 @@ const STATEMENTS: Record<ConsentCode, ConsentStatement> = {
 }
 
 const ACTION_STATEMENTS: ActionConsentStatement[] = [
+  ...SERVER_ACTION_STATEMENTS,
   {
     code: "PROPOSE_MUTUAL_TERMINATION_AS_BUYER",
     actionType: "PROPOSE_MUTUAL_TERMINATION",
@@ -368,7 +370,6 @@ export const consentHandlers = [
     })
   }),
 
-  // TODO(api): action-consent-statements
   http.get("*/api/v1/contracts/consent-statements", ({ request }) => {
     const url = new URL(request.url)
     const action = url.searchParams.get("action")

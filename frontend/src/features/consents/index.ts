@@ -22,11 +22,14 @@ export type {
 export {
   consentKeys,
   useActionConsentStatements,
+  useActionStatement,
   useConsentStatement,
   useMyConsentHistory,
   useMyConsents,
   useSetConsent,
 } from "./hooks/use-consents"
+export type { ActionStatement } from "./hooks/use-consents"
+export { fillStatement } from "./lib/fill-statement"
 export { getConsentAvailableActions } from "./lib/available-actions"
 export {
   CONSENT_CODE_META,
@@ -34,4 +37,5 @@ export {
   consentActionMeta,
   consentErrorMessage,
 } from "./lib/presentation"
+export { StatementUnavailable } from "./components/statement-unavailable"
 export { ConsentSettingsPanel } from "./components/consent-settings-panel"

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { useFreshLogin } from "@/features/auth"
+import { useActionStatement } from "@/features/consents"
 import { useOrganizationPermissions } from "@/features/organization"
 import { Stepper } from "@/shared/ui/stepper"
 import { parseApiError } from "@/shared/api/errors"
 import { useRecoverableWrite } from "@/shared/api/operation-recovery"
-import { getSigningConsent } from "../api/capabilities"
+import { getActionConsent } from "../api/capabilities"
 import { getContract } from "../api/contracts"
 import { signingResetNotice, validConsent } from "../api/signing"
 import { SigningSession } from "../hooks/signing-session"
@@ -38,7 +39,8 @@ export function SigningPanel({
   const { userId, roles } = useAuthStore()
   const role = participantRole(contract, userId ?? "", roles)
   const { canCreateOrSign, profile } = useOrganizationPermissions()
-  const consent = getSigningConsent(contract, role)
+  const statement = useActionStatement(role && `SIGN_CONTRACT_AS_${role}`)
+  const consent = getActionConsent("SIGN_CONTRACT", contract, role, statement)
   const emailVerified = profile.data?.emailVerified === true
   const email = maskEmail(profile.data?.email)
   const fresh = useFreshLogin(SIGN_WINDOW_SECONDS)
@@ -222,6 +224,7 @@ export function SigningPanel({
         canCreateOrSign={canCreateOrSign}
         emailVerified={emailVerified}
         otherSignedAt={otherSignature?.signedAt}
+        statement={statement}
         consent={consent}
         accepted={accepted}
         allowed={allowed}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { StatementUnavailable, type ActionStatement } from "@/features/consents"
 import { BlobImage } from "@/shared/ui/blob-image"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
@@ -73,19 +74,19 @@ export function ServerDeadline({
 /** Checkbox + statement word for word + version + the hash it binds to. */
 export function ConsentCheckbox({
   statement,
-  version,
   hash,
   checked,
   onChange,
   disabled,
 }: {
-  statement: string
-  version: string
+  statement: ActionStatement
   hash: string | null
   checked: boolean
   onChange: (value: boolean) => void
   disabled?: boolean
 }) {
+  if (statement.text === null)
+    return <StatementUnavailable statement={statement} />
   return (
     <div className="space-y-2 rounded-sm border border-border bg-page-bg p-3">
       <Checkbox
@@ -93,10 +94,10 @@ export function ConsentCheckbox({
         disabled={disabled || !hash}
         onCheckedChange={onChange}
         className="mt-0.5 self-start"
-        label={<span className="leading-6">{statement}</span>}
+        label={<span className="leading-6">{statement.text}</span>}
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-xs text-text-secondary">
-        <span>Phiên bản cam kết {version}</span>
+        <span>Phiên bản cam kết {statement.version}</span>
         {hash ? (
           <span className="flex items-center gap-1">
             Mã nội dung <ContentHashDisplay hash={hash} className="text-xs" />

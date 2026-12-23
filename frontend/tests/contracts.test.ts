@@ -27,7 +27,7 @@ import {
 } from "../src/features/contracts/api/signing"
 import {
   capabilities,
-  getSigningConsent,
+  getActionConsent,
 } from "../src/features/contracts/api/capabilities"
 import { SigningSession } from "../src/features/contracts/hooks/signing-session"
 import {
@@ -302,18 +302,31 @@ describe("negotiation and capability boundaries", () => {
         false
       )
   })
-  it("binds the word-for-word 1.0 statement to the contract hash and role", () => {
-    const bound = getSigningConsent({ id, hash }, "SELLER")
+  it("binds the server's statement to the contract hash and role", () => {
+    const statement = { text: "Câu của máy chủ", version: "1.0" }
+    const bound = getActionConsent(
+      "SIGN_CONTRACT",
+      { id, hash },
+      "SELLER",
+      statement
+    )
     expect(bound).toMatchObject({
       action: "SIGN_CONTRACT_AS_SELLER",
       version: "1.0",
       contractId: id,
       contentHash: hash,
     })
-    expect(bound?.text).toContain("với tư cách bên bán")
+    expect(bound?.text).toBe("Câu của máy chủ")
     expect(validConsent(bound, id, hash, "SELLER")).toBe(true)
-    expect(getSigningConsent({ id, hash: null }, "BUYER")).toBeNull()
-    expect(getSigningConsent({ id, hash }, null)).toBeNull()
+    const sign = (
+      contract: { id: string; hash: string | null },
+      role: "BUYER" | null,
+      text: string | null = statement.text
+    ) =>
+      getActionConsent("SIGN_CONTRACT", contract, role, { ...statement, text })
+    expect(sign({ id, hash: null }, "BUYER")).toBeNull()
+    expect(sign({ id, hash }, null)).toBeNull()
+    expect(sign({ id, hash }, "BUYER", null)).toBeNull()
     expect(capabilities.documents.enabled).toBe(false)
   })
 })

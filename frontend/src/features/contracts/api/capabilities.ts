@@ -28,62 +28,19 @@ export const capabilities = {
 } as const
 
 /**
- * Active SIGN_CONTRACT statements (contract-service consent-statement/*-1.0.txt,
- * consentStatementVersion "1.0"). Shown word for word; the server rejects any
- * other version with CONSENT_STATEMENT_OUTDATED, and the page then reloads.
+ * The consent bound to this contract's current hash, or null when it cannot be given: no role, no hash, or the
+ * server's statement is not here yet. `statement` is the sentence in force, word for word (consent audit §2).
  */
-const SIGN_STATEMENTS: Record<
-  ParticipantRole,
-  { version: string; text: string }
-> = {
-  BUYER: {
-    version: "1.0",
-    text: "Tôi xác nhận đã đọc toàn bộ hợp đồng có mã vân tay hiển thị bên dưới, hiểu rằng việc ký có hiệu lực ràng buộc tôi với tư cách bên mua, và đồng ý ký bằng mã OTP gửi tới email của tôi.",
-  },
-  SELLER: {
-    version: "1.0",
-    text: "Tôi xác nhận đã đọc toàn bộ hợp đồng có mã vân tay hiển thị bên dưới, hiểu rằng việc ký có hiệu lực ràng buộc tôi với tư cách bên bán, và đồng ý ký bằng mã OTP gửi tới email của tôi.",
-  },
-}
-
-const CANCEL_ACTIVATION_STATEMENTS: Record<
-  ParticipantRole,
-  { version: string; text: string }
-> = {
-  BUYER: {
-    version: "1.0",
-    text: "Tôi xác nhận yêu cầu huỷ hợp đồng có mã vân tay hiển thị bên dưới vì tiền cọc chưa khoá được, hiểu rằng khi đủ điều kiện hợp đồng sẽ chấm dứt, tiền cọc đã khoá được hoàn về đúng chủ và không bên nào bị phạt, với tư cách bên mua, và đồng ý xác nhận bằng mã OTP gửi tới email của tôi.",
-  },
-  SELLER: {
-    version: "1.0",
-    text: "Tôi xác nhận yêu cầu huỷ hợp đồng có mã vân tay hiển thị bên dưới vì tiền cọc chưa khoá được, hiểu rằng khi đủ điều kiện hợp đồng sẽ chấm dứt, tiền cọc đã khoá được hoàn về đúng chủ và không bên nào bị phạt, với tư cách bên bán, và đồng ý xác nhận bằng mã OTP gửi tới email của tôi.",
-  },
-}
-
-/** The consent bound to this contract's current hash, or null when it cannot be signed. */
-export function getSigningConsent(
+export function getActionConsent(
+  action: "SIGN_CONTRACT" | "CANCEL_ACTIVATION",
   contract: Pick<Contract, "id" | "hash">,
-  role: ParticipantRole | null
+  role: ParticipantRole | null,
+  statement: { text: string | null; version: string | null }
 ): Consent | null {
-  if (!role || !contract.hash) return null
-  const statement = SIGN_STATEMENTS[role]
+  if (!role || !contract.hash || !statement.text || !statement.version)
+    return null
   return {
-    action: `SIGN_CONTRACT_AS_${role}`,
-    version: statement.version,
-    text: statement.text,
-    contractId: contract.id,
-    contentHash: contract.hash,
-  }
-}
-
-export function getActivationCancelConsent(
-  contract: Pick<Contract, "id" | "hash">,
-  role: ParticipantRole | null
-): Consent | null {
-  if (!role || !contract.hash) return null
-  const statement = CANCEL_ACTIVATION_STATEMENTS[role]
-  return {
-    action: `CANCEL_ACTIVATION_AS_${role}`,
+    action: `${action}_AS_${role}`,
     version: statement.version,
     text: statement.text,
     contractId: contract.id,

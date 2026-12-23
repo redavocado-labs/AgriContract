@@ -4,7 +4,6 @@ import {
   consentContent,
   kg3,
   milestoneConsent,
-  milestoneStatement,
   sha256Hex,
 } from "../src/features/milestones/lib/milestone-consent"
 import {
@@ -66,7 +65,7 @@ describe("milestone consent recipe (design §3.2.3, D84)", () => {
       sellerDeclaredWeight: "9700",
       sellerEvidenceFileId: "8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
       deliveryCertificateFileId: null,
-    })
+    }, "1.0")
     expect(declare).toEqual({
       statementVersion: "1.0",
       presentedContentHash:
@@ -79,7 +78,7 @@ describe("milestone consent recipe (design §3.2.3, D84)", () => {
       sellerDeclaredWeight: 9700.5,
       buyerReceivedWeight: 9650.25,
       issueType: "QUALITY",
-    })
+    }, "1.1")
     expect(flag.statementVersion).toBe("1.1")
     expect(flag.presentedContentHash).toBe(
       "f5ee4f84874e6cc2427c80285d34b9c780f2d0cd3efc8b55f10a968e69b2a16e"
@@ -87,22 +86,6 @@ describe("milestone consent recipe (design §3.2.3, D84)", () => {
     expect(await sha256Hex("")).toBe(
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     )
-  })
-  it("fills statement placeholders and keeps the rest word for word", () => {
-    expect(milestoneStatement("DECLARE_SELLER_WEIGHT", { x: "9700.5" })).toBe(
-      "Tôi xác nhận lô hàng của đợt giao này đã được cân với khối lượng 9.700,5 kg như tôi nhập, ảnh đính kèm là ảnh chụp thật của lần cân đó, và tôi chịu trách nhiệm về số liệu đã khai."
-    )
-    expect(
-      milestoneStatement("FLAG_MILESTONE_ISSUE", { issueType: "QUALITY" })
-    ).toContain(
-      "Tôi cam kết giữ riêng lô hàng này, không sử dụng hay trộn với hàng khác, cho tới khi giám định xong."
-    )
-    expect(
-      milestoneStatement("FLAG_MILESTONE_ISSUE", { issueType: "QUANTITY" })
-    ).toContain("có vấn đề về khối lượng.")
-    expect(
-      milestoneStatement("CONFIRM_CLEAN_RECEIPT", { s: 9680, b: 9550 })
-    ).toContain("bên bán khai 9.680 kg và bên mua cân 9.550 kg")
   })
 })
 
