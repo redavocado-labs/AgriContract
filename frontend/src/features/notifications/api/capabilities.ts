@@ -1,18 +1,14 @@
-import { isPlannedMockActive } from "@/shared/api/planned-mock"
-
 /**
  * What the running backend serves today for notifications.
- * Flip `inbox.enabled` to `true` when issue 897 (D147 in-app notifications) ships.
+ * In-app notifications and WebSocket push shipped in issues 897 and 906 (D147, D160).
  */
 export const notificationCapabilities = {
-  /** GET /api/v1/notifications/mine + POST /api/v1/notifications/mine/read (issue 897). */
+  /** GET /api/v1/notifications/mine + POST /api/v1/notifications/mine/read. */
   inbox: {
-    enabled: false,
-    reason:
-      "Hộp thông báo trong ứng dụng chưa được máy chủ hỗ trợ. Các thông báo quan trọng vẫn được gửi qua email.",
+    enabled: true,
   },
 } as const
 
 export function isNotificationInboxEnabled(): boolean {
-  return notificationCapabilities.inbox.enabled || isPlannedMockActive()
+  return notificationCapabilities.inbox.enabled
 }
