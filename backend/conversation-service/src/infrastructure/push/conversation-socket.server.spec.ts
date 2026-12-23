@@ -1,7 +1,14 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import WebSocket from 'ws';
-import { FakeMemberships, FixedClock } from '../../../test/support/fakes';
+import {
+  FakeListingOwners,
+  FakeMemberships,
+  FakeRfqSummaries,
+  FixedClock,
+  InMemoryConversationStore,
+  SequentialIds,
+} from '../../../test/support/fakes';
 import {
   BUYER_ORG,
   BUYER_USER,
@@ -11,6 +18,7 @@ import {
   SELLER_USER,
   membership,
 } from '../../../test/support/fixtures';
+import { ConversationUseCases } from '../../application/conversation.use-cases';
 import {
   ConversationSocketServer,
   SOCKET_PATH,
@@ -35,8 +43,15 @@ describe('ConversationSocketServer (push only, design §3)', () => {
     members.add(membership(OTHER_USER, OTHER_ORG));
     sockets = new ConversationSocketServer(
       broker,
-      members,
-      new FixedClock(),
+      new ConversationUseCases(
+        new InMemoryConversationStore(),
+        members,
+        new FakeRfqSummaries(),
+        new FakeListingOwners(),
+        broker,
+        new FixedClock(),
+        new SequentialIds(),
+      ),
       SECRET,
     );
     http = createServer((_req, res) => res.end());

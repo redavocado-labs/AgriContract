@@ -123,6 +123,15 @@ export class ConversationUseCases {
     private readonly ids: IdGenerator,
   ) {}
 
+  /** subscribeConversationPushes: the organization whose messages the caller's socket receives. */
+  async subscriberOrganization(actor: Actor): Promise<string> {
+    requireRole(actor, PARTY_ROLES);
+    const member = await memberOf(this.memberships, this.clock, actor, {
+      trade: false,
+    });
+    return member.organizationId;
+  }
+
   async list(
     actor: Actor,
     filter: ConversationFilter,

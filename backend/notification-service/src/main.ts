@@ -5,7 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { APP_OPTIONS } from './app.options';
 import type { AppConfig } from './config/env.validation';
-import { NotificationSocketServer } from './infrastructure/push/in-app-push';
+import { NotificationSocketServer } from './infrastructure/push/notification-socket.server';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, APP_OPTIONS);

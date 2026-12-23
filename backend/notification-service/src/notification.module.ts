@@ -16,8 +16,8 @@ import {
 import {
   IN_APP_PUSH_BROKER,
   InMemoryInAppPushBroker,
-  NotificationSocketServer,
 } from './infrastructure/push/in-app-push';
+import { NotificationSocketServer } from './infrastructure/push/notification-socket.server';
 import type { AppConfig } from './config/env.validation';
 import { EMAIL_PORT, type EmailPort } from './application/ports/email.port';
 import {

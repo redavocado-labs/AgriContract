@@ -22,14 +22,9 @@ import {
   ConversationEventHandlers,
   InconsistentEventError,
 } from '../../application/event-handlers';
-import {
-  PUSH_PORT,
-  type ConversationTx,
-  type MessagePush,
-  type PushPort,
-} from '../../application/ports';
 import { MYSQL_POOL } from '../persistence/mysql.provider';
 import { MysqlConversationStore } from '../persistence/mysql-conversation.store';
+import { InMemoryPushBroker } from '../push/push-broker';
 import { AmqpService } from './amqp.provider';
 import {
   parseContractCreated,
@@ -46,9 +41,11 @@ import {
   type RoutingKey,
 } from './topology';
 
+type MessagePush = Parameters<InMemoryPushBroker['publish']>[0];
+
 type Route = (
   handlers: ConversationEventHandlers,
-  tx: ConversationTx,
+  tx: ReturnType<MysqlConversationStore['bind']>,
   envelope: EventEnvelope,
 ) => Promise<MessagePush[]>;
 
@@ -97,7 +94,8 @@ export class ConversationEventConsumer
     @Inject(MYSQL_POOL) pool: MysqlPoolLike,
     store: MysqlConversationStore,
     handlers: ConversationEventHandlers,
-    @Inject(PUSH_PORT) private readonly push: PushPort,
+    @Inject(InMemoryPushBroker)
+    private readonly push: Pick<InMemoryPushBroker, 'publish'>,
   ) {
     const transactions = new MysqlTransactionRunner(pool);
     const processedEvents = new MysqlProcessedEventStore();
