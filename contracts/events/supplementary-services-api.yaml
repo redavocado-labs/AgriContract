@@ -77,7 +77,6 @@ paths:
           required: false
           description: "Filters on the latest review of the plot's current shape (D113, the review PlotRegistryItem.review shows); plots without one are left out. Unknown value: 400."
           schema: { $ref: '#/components/schemas/PlotReviewStatus' }
-          x-implementation: planned
         - { name: q, in: query, required: false, description: Household label (contains)., schema: { type: string, minLength: 1, maxLength: 100 } }
         - { name: geoRiskLevel, in: query, required: false, schema: { enum: [LOW_RISK, HIGH_RISK, INCONCLUSIVE] } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
@@ -677,7 +676,6 @@ paths:
           required: false
           description: Contains, case-insensitive, on household label and seller id; % and _ match themselves.
           schema: {type: string, minLength: 1, maxLength: 100}
-          x-implementation: planned
         - name: reason
           in: query
           required: false
@@ -777,7 +775,6 @@ paths:
   /api/v1/notifications/mine:
     get:
       operationId: listMyNotifications
-      x-implementation: planned
       summary: In-app notifications of the caller, newest first
       description: >-
         Only business notification types on the allow list of notification-service design 11.2 (D147); type is the
@@ -800,7 +797,6 @@ paths:
   /api/v1/notifications/mine/read:
     post:
       operationId: markMyNotificationsRead
-      x-implementation: planned
       summary: Mark some or all of the caller's notifications read
       x-owner: notification-service
       x-auth: JWT
@@ -816,7 +812,6 @@ paths:
   /api/v1/ws-tickets:
     post:
       operationId: issueWebSocketTicket
-      x-implementation: planned
       x-owner: api-gateway
       x-auth: JWT
       summary: One-time ticket to open a WebSocket (D160)
@@ -844,7 +839,6 @@ paths:
   /ws/v1/notifications:
     get:
       operationId: subscribeNotificationPushes
-      x-implementation: planned
       x-owner: notification-service
       x-auth: JWT
       summary: WebSocket upgrade; the server pushes the caller's new in-app notifications and unread count
@@ -989,7 +983,6 @@ paths:
   /api/v1/categories/mine:
     get:
       operationId: listMyCategoryProposals
-      x-implementation: planned
       summary: The seller's own category proposals with status and rejection reason (#747)
       x-owner: product-service
       x-auth: SELLER
@@ -1004,7 +997,6 @@ paths:
   /api/v1/admin/categories:
     get:
       operationId: listCategoriesForReview
-      x-implementation: planned
       summary: OPERATOR queue and catalog of categories
       description: Oldest first while status is PENDING, otherwise by name.
       x-owner: product-service
@@ -1025,7 +1017,6 @@ paths:
   /api/v1/admin/categories/{categoryId}:
     put:
       operationId: renameCategory
-      x-implementation: planned
       summary: OPERATOR renames a category
       description: >-
         PENDING or APPROVED only; REJECTED and ARCHIVED are 409. A name that normalizes to another category's
@@ -1126,7 +1117,6 @@ paths:
   /api/v1/admin/categories/{categoryId}/archive:
     post:
       operationId: archiveCategory
-      x-implementation: planned
       summary: OPERATOR hides a category from sellers; products and listings that use it stay readable
       description: >-
         APPROVED to ARCHIVED only; any other status is 409. An archived category leaves
@@ -1150,7 +1140,6 @@ paths:
   /api/v1/admin/categories/{categoryId}/unarchive:
     post:
       operationId: unarchiveCategory
-      x-implementation: planned
       summary: OPERATOR brings an archived category back
       description: >-
         D157. ARCHIVED to APPROVED with the same categoryId, so products and listings that use it point at it
@@ -1349,35 +1338,30 @@ paths:
           in: query
           required: false
           schema: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
-          x-implementation: planned
         - name: maxPrice
           in: query
           required: false
           schema: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
-          x-implementation: planned
         - name: minQuantityKg
           in: query
           required: false
           schema: {type: number, minimum: 0}
-          x-implementation: planned
         - name: availableBy
           in: query
           required: false
           schema: {type: string, format: date}
-          x-implementation: planned
         - name: verifiedPlotsOnly
           in: query
           required: false
           description: Every plot is LOW_RISK or verified by field photo.
           schema: {type: boolean}
-          x-implementation: planned
-        - { name: q, in: query, required: false, x-implementation: planned, description: "Product name, region text or seller organisation name (contains, accent- and case-insensitive).", schema: { type: string, minLength: 1, maxLength: 100 } }
-        - { name: province, in: query, required: false, x-implementation: planned, description: At least one plot of the listing declares this province code., schema: { type: string, pattern: '^[A-Z_]+$' } }
-        - { name: coffeeType, in: query, required: false, x-implementation: planned, schema: { enum: [ARABICA, ROBUSTA] } }
-        - { name: sellerId, in: query, required: false, x-implementation: planned, description: Other listings of one seller., schema: { type: string, format: uuid } }
+        - { name: q, in: query, required: false, description: "Product name or region text (contains, accent- and case-insensitive); the seller organisation name is planned (#836).", schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: province, in: query, required: false, description: At least one plot of the listing declares this province code., schema: { type: string, pattern: '^[A-Z_]+$' } }
+        - { name: coffeeType, in: query, required: false, schema: { enum: [ARABICA, ROBUSTA] } }
+        - { name: sellerId, in: query, required: false, description: Other listings of one seller., schema: { type: string, format: uuid } }
         - { name: eudrStatus, in: query, required: false, x-implementation: planned, description: 'D134. Only listings whose worst plot status is this value; PASS is the "Đạt sàng lọc EUDR" filter. Filters in the database.', schema: { enum: [PASS, NOT_PASS, INCONCLUSIVE, PENDING] } }
         - { name: sellerOrganizationId, in: query, required: false, x-implementation: planned, description: 'D132. Other listings of one seller organization.', schema: { type: string, format: uuid } }
-        - { name: sort, in: query, required: false, x-implementation: planned, description: "Applied in the database with listingId as tie-break, so paging is stable. q, province, coffeeType and sellerId also filter in the database; only minSellerScore filters the page.", schema: { enum: [NEWEST, PRICE_ASC, PRICE_DESC], default: NEWEST } }
+        - { name: sort, in: query, required: false, description: "Applied in the database with listingId as tie-break, so paging is stable. q, province, coffeeType and sellerId also filter in the database; only minSellerScore filters the page.", schema: { enum: [NEWEST, PRICE_ASC, PRICE_DESC], default: NEWEST } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
         - name: minSellerScore
@@ -1402,9 +1386,9 @@ paths:
       x-owner: product-service
       x-auth: SELLER
       parameters:
-        - { name: q, in: query, required: false, x-implementation: planned, schema: { type: string, minLength: 1, maxLength: 100 } }
-        - { name: status, in: query, required: false, x-implementation: planned, schema: { enum: [DRAFT, AVAILABLE, PARTIALLY_COMMITTED, PAUSED, CLOSED] } }
-        - { name: sort, in: query, required: false, x-implementation: planned, schema: { enum: [NEWEST, OLDEST], default: NEWEST } }
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: status, in: query, required: false, schema: { enum: [DRAFT, AVAILABLE, PARTIALLY_COMMITTED, PAUSED, CLOSED] } }
+        - { name: sort, in: query, required: false, schema: { enum: [NEWEST, OLDEST], default: NEWEST } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -1418,11 +1402,10 @@ paths:
   /api/v1/listings/{listingId}/close:
     post:
       operationId: closeListing
-      x-implementation: planned
       summary: Seller stops taking new offers on a listing
       description: >-
         Sets CLOSED with closeReason SELLER_CLOSED. New reservations are refused; offers and contracts that already
-        hold a reservation are untouched, and their release never reopens the listing. Reopen by updateListing.
+        hold a reservation are untouched, and their release never reopens the listing. Reopen with reopenListing.
         Idempotent on an already seller-closed listing. Replaces the Phase 1 close endpoint dropped in #424.
       x-owner: product-service
       x-auth: SELLER
@@ -1969,7 +1952,6 @@ paths:
   /api/v1/reference/provinces:
     get:
       operationId: listProvinces
-      x-implementation: planned
       x-owner: product-service
       x-auth: public
       summary: Province codes and names, one source for every form and filter
@@ -1984,7 +1966,6 @@ paths:
   /api/v1/reference/business-days:
     get:
       operationId: listBusinessDays
-      x-implementation: planned
       x-owner: product-service
       x-auth: public
       summary: Vietnam business days, so date pickers offer only dates that work
@@ -2011,7 +1992,6 @@ paths:
   /api/v1/public/stats:
     get:
       operationId: getPlatformStats
-      x-implementation: planned
       x-owner: product-service
       x-auth: public
       summary: Real marketplace counts for the public home page
@@ -2024,7 +2004,6 @@ paths:
   /api/v1/listings/suggestions:
     get:
       operationId: suggestListings
-      x-implementation: planned
       x-owner: product-service
       x-auth: public
       summary: 'Search box suggestions: product names and regions'
@@ -2053,7 +2032,6 @@ paths:
   /api/v1/listings/saved:
     get:
       operationId: listSavedListings
-      x-implementation: planned
       x-owner: product-service
       x-auth: BUYER
       summary: The buyer's saved listings, newest first; a closed one stays with its status
@@ -2078,7 +2056,6 @@ paths:
   /api/v1/listings/{listingId}/saved:
     put:
       operationId: saveListing
-      x-implementation: planned
       x-owner: product-service
       x-auth: BUYER
       summary: Save a listing
@@ -2100,7 +2077,6 @@ paths:
         '409': {description: State does not allow this}
     delete:
       operationId: unsaveListing
-      x-implementation: planned
       x-owner: product-service
       x-auth: BUYER
       summary: Remove a saved listing
@@ -2122,7 +2098,6 @@ paths:
   /api/v1/listings/{listingId}/reopen:
     post:
       operationId: reopenListing
-      x-implementation: planned
       x-owner: product-service
       x-auth: SELLER
       summary: Take offers again on a seller-closed listing that still has quantity
@@ -2149,7 +2124,6 @@ paths:
   /api/v1/admin/listings:
     get:
       operationId: searchListingsForStaff
-      x-implementation: planned
       x-owner: product-service
       x-auth: OPERATOR
       summary: Every listing, any status, for support and takedown
@@ -2199,7 +2173,6 @@ paths:
   /api/v1/admin/listings/{listingId}/suspend:
     post:
       operationId: suspendListing
-      x-implementation: planned
       x-owner: product-service
       x-auth: OPERATOR
       summary: Hide a listing that breaks the rules or is broken; contracts that hold a reservation are untouched
@@ -2241,7 +2214,6 @@ paths:
   /api/v1/admin/listings/{listingId}/unsuspend:
     post:
       operationId: unsuspendListing
-      x-implementation: planned
       x-owner: product-service
       x-auth: OPERATOR
       summary: Show it again
@@ -2428,7 +2400,6 @@ paths:
   /api/v1/notifications/preferences:
     get:
       operationId: getMyNotificationPreferences
-      x-implementation: planned
       x-owner: notification-service
       x-auth: JWT
       summary: Email preferences; OTP and legal notices are always sent
@@ -2442,7 +2413,6 @@ paths:
         '403': {description: Role or ownership refused}
     put:
       operationId: updateMyNotificationPreferences
-      x-implementation: planned
       x-owner: notification-service
       x-auth: JWT
       summary: Change email preferences
@@ -2470,7 +2440,6 @@ paths:
   /api/v1/rfqs:
     get:
       operationId: listMyRfqs
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: RFQs of the caller's organization, newest first
@@ -2488,7 +2457,6 @@ paths:
         '403': {description: Role or ownership refused}
     post:
       operationId: createRfq
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: Create a DRAFT RFQ for the caller's organization
@@ -2515,7 +2483,6 @@ paths:
   /api/v1/rfqs/{rfqId}:
     get:
       operationId: getRfq
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: One RFQ of the caller's organization, latest version
@@ -2532,7 +2499,6 @@ paths:
         '404': {description: Not found}
     delete:
       operationId: deleteRfqDraft
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: Delete a DRAFT RFQ of the caller's organization; OPEN and CLOSED use closeRfq instead
@@ -2545,7 +2511,6 @@ paths:
         "409": { description: Not DRAFT }
     put:
       operationId: updateRfq
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: Edit a DRAFT or OPEN RFQ; an OPEN edit creates a new version and re-matches
@@ -2576,7 +2541,6 @@ paths:
   /api/v1/rfqs/{rfqId}/publish:
     post:
       operationId: publishRfq
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: DRAFT to OPEN; matching starts
@@ -2597,7 +2561,6 @@ paths:
   /api/v1/rfqs/{rfqId}/close:
     post:
       operationId: closeRfq
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: OPEN to CLOSED (BUYER_CLOSED); stops matching and new introductions only
@@ -2614,7 +2577,6 @@ paths:
   /api/v1/rfqs/{rfqId}/copy:
     post:
       operationId: copyRfq
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: New DRAFT RFQ with the content of an existing one; consent and matches are not copied
@@ -2633,7 +2595,6 @@ paths:
   /api/v1/rfqs/{rfqId}/matches:
     get:
       operationId: listRfqMatches
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: BUYER
       summary: Listings scoring at least 75 for the current RFQ version, highest first, with the per-criterion breakdown
@@ -2657,7 +2618,6 @@ paths:
   /internal/v1/rfqs/{rfqId}/summary:
     get:
       operationId: getRfqSummaryInternal
-      x-implementation: planned
       x-owner: rfq-service
       x-auth: service-to-service
       summary: Latest RFQ version for conversation-service to show a seller once the buyer has replied
@@ -2905,7 +2865,6 @@ paths:
   /api/v1/admin/files/email-intake-failures:
     get:
       operationId: listEmailIntakeFailures
-      x-implementation: planned
       x-owner: file-service
       x-auth: OPERATOR
       summary: Rows of email_intake_failure (file-service design 4.1), newest first, so the OPERATOR can follow up a Level 2 report mail that was not stored
@@ -3827,14 +3786,12 @@ components:
             checkedAt: {type: string, format: date-time}
             explanation: {type: string, description: 'One Vietnamese sentence per level, written by product-service; UNVERIFIED (level null) says the check failed for a temporary reason and will be retried.'}
           description: Why the plot got its label, in words. null while geoVerificationStatus is PENDING; level is geoRiskLevel and checkedAt is when the geo check finished.
-          x-implementation: planned
         nextAction:
           enum: [NONE, WAIT, UPLOAD_EXTRACT, TAKE_FIELD_PHOTO, FIX_PROVINCE]
           description: >-
             First match wins: geoVerificationStatus PENDING gives WAIT; provinceMismatch gives FIX_PROVINCE;
             HIGH_RISK without a READY cadastral extract gives UPLOAD_EXTRACT; INCONCLUSIVE without a READY
             field photo gives TAKE_FIELD_PHOTO; otherwise NONE.
-          x-implementation: planned
         item: { $ref: '#/components/schemas/PlotRegistryItem' }
         geoJson: { type: object, description: 'GeoJSON geometry, WGS84 longitude and latitude.' }
         listings: { type: array, items: { type: object, additionalProperties: false, required: [listingId, productName, status], properties: { listingId: { type: string, format: uuid }, productName: { type: string }, status: { enum: [DRAFT, AVAILABLE, PARTIALLY_COMMITTED, PAUSED, CLOSED] } } } }
@@ -3871,12 +3828,12 @@ components:
           x-implementation: planned
         categoryId: { type: string }
         name: { type: string, minLength: 1 }
-        status: { enum: [PENDING, APPROVED, REJECTED, ARCHIVED], description: ARCHIVED is planned. }
+        status: { enum: [PENDING, APPROVED, REJECTED, ARCHIVED] }
         rejectionReason: { type: [string, 'null'] }
         proposedBy: { type: [string, 'null'], description: User id; the client resolves the name with getPublicUser. }
         commodity: { type: [string, 'null'], enum: [COFFEE, null] }
-        createdAt: { type: string, format: date-time, x-implementation: planned }
-        productCount: { type: integer, minimum: 0, x-implementation: planned }
+        createdAt: { type: string, format: date-time }
+        productCount: { type: integer, minimum: 0 }
     CategoryPage:
       type: object
       additionalProperties: false
@@ -3917,7 +3874,6 @@ components:
         statusCounts:
           type: object
           additionalProperties: {type: integer, minimum: 0}
-          x-implementation: planned
         content: { type: array, items: { $ref: '#/components/schemas/ListingResponse' } }
         page: { type: integer, minimum: 0 }
         size: { type: integer, minimum: 1 }
@@ -3995,17 +3951,16 @@ components:
         - type: object
           required: [listingId, sellerId, categoryId, commodity, status, quantityAvailable, legacyQualitySpecMissing, listingVersionToken, cropYear, harvestSeason, certifications]
           properties:
-            saved: {type: boolean, x-implementation: planned, description: Saved by the signed-in buyer.}
-            suspended: {type: boolean, x-implementation: planned, description: Owner and OPERATOR only.}
+            saved: {type: boolean, description: Saved by the signed-in buyer.}
+            suspended: {type: boolean, description: Owner and OPERATOR only.}
             suspendedReason:
               type: [string, 'null']
-              x-implementation: planned
             sellerOrgName: { type: [string, 'null'], x-implementation: planned, description: Seller organisation name; null on a legacy row. }
             sellerOrganizationId: { type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D132. The FE shows "Của tổ chức bạn" and hides the offer action when it equals the viewer''s organization.' }
             eudrStatus: { oneOf: [{ $ref: '#/components/schemas/EudrStatus' }, { type: 'null' }], x-implementation: planned, description: 'D134. Worst status across the listing''s plots; never blocks buying.' }
-            imageUrls: { type: array, maxItems: 5, x-implementation: planned, items: { type: string, format: uri }, description: Images of the product; the first is the cover. }
-            createdAt: { type: string, format: date-time, x-implementation: planned }
-            reservedOffers: { type: integer, minimum: 0, x-implementation: planned, description: Open reservations; present only for the owner in listSellerListings. }
+            imageUrls: { type: array, maxItems: 5, items: { type: string, format: uri }, description: Images of the product; the first is the cover. }
+            createdAt: { type: string, format: date-time }
+            reservedOffers: { type: integer, minimum: 0, description: Open reservations; present only for the owner in listSellerListings. }
             listingId: { type: string, format: uuid }
             categoryId: { type: string, format: uuid, readOnly: true, description: Read-only field derived from Product at creation. }
             commodity: { const: COFFEE, readOnly: true, description: Read-only field derived from Category at creation. }
@@ -4074,8 +4029,7 @@ components:
       additionalProperties: false
       properties:
         facets:
-          description: Planned. Counts for the filter controls over the current search, before paging.
-          x-implementation: planned
+          description: Counts for the filter controls over the current search, before paging.
           type: object
           additionalProperties: false
           required: [provinces, coffeeTypes, minPrice, maxPrice]
@@ -4230,7 +4184,7 @@ components:
         - type: object
           required: [rfqId, buyerOrganizationId, status, version, offeredQuantityKg, signedQuantityKg, createdAt]
           properties:
-            matchCount: {type: [integer, 'null'], minimum: 0, x-implementation: planned, description: 'Listings scoring 75 or more on the current version; null for DRAFT.'}
+            matchCount: {type: [integer, 'null'], minimum: 0, description: 'Listings scoring 75 or more on the current version; null for DRAFT.'}
             rfqId: {type: string, format: uuid}
             buyerOrganizationId: {type: string, format: uuid}
             createdByUserId: {type: string, format: uuid}
@@ -4264,7 +4218,7 @@ components:
       description: What a seller sees once the buyer has replied; buyer organization identity comes from the conversation.
       properties:
         rfqId: {type: string, format: uuid}
-        buyerOrganizationId: {type: string, format: uuid, x-implementation: planned, description: 'D150. Sent by getRfqSummaryInternal so conversation-service can check the RFQ owner; the public conversation view leaves it out.'}
+        buyerOrganizationId: {type: string, format: uuid, description: 'D150. Sent by getRfqSummaryInternal so conversation-service can check the RFQ owner; the public conversation view leaves it out.'}
         version: {type: integer, minimum: 1}
         coffeeType: {enum: [ARABICA, ROBUSTA]}
         maxMoisturePercent: {type: number}
