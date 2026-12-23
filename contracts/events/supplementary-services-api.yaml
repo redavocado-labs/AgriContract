@@ -2027,6 +2027,7 @@ paths:
                     text: {type: string}
                     kind:
                       enum: [PRODUCT, REGION, SELLER]
+                      description: SELLER is not returned until organizations exist (#836).
                 maxItems: 10
         '400': {description: Validation failure}
   /api/v1/listings/saved:
