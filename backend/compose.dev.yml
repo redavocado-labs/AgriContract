@@ -1,0 +1,97 @@
+# Host ports for local development only (#526): databases, broker, storage and the services behind the gateway. Never
+# load it on a demo or deployed stack: a caller that reaches a service port bypasses the gateway.
+# backend/.env.example turns it on through COMPOSE_FILE, so "docker compose up -d" in backend/ includes it;
+# "docker compose -f docker-compose.yml ..." leaves it out.
+services:
+  rabbitmq:
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+  greenmail:
+    ports:
+      - "3143:3143"
+      - "3025:3025"
+  mailhog:
+    ports:
+      - "1025:1025"
+  user-db:
+    ports:
+      - "3307:3306"
+  product-db:
+    ports:
+      - "3308:3306"
+  contract-db:
+    ports:
+      - "3309:3306"
+  escrow-db:
+    ports:
+      - "3310:3306"
+  notification-db:
+    ports:
+      - "3311:3306"
+  conversation-db:
+    ports:
+      - "3319:3306"
+  inspection-db:
+    ports:
+      - "3312:3306"
+  reputation-db:
+    ports:
+      - "3313:3306"
+  rfq-db:
+    ports:
+      - "3320:3306"
+  bank-db:
+    ports:
+      - "3314:3306"
+  audit-db:
+    ports:
+      - "3315:3306"
+  analytics-db:
+    ports:
+      - "3316:3306"
+  file-db:
+    ports:
+      - "3317:3306"
+  pricing-db:
+    ports:
+      - "3318:3306"
+  object-storage:
+    ports:
+      - "8333:8333"
+  redis:
+    ports:
+      - "6379:6379"
+  clamav:
+    ports:
+      - "3410:3310"   # host 3310 is escrow-db; inside the network use clamav:3310
+  rfq-service:
+    ports:
+      - "8095:8095"
+  notification-service:
+    ports:
+      - "8085:8085"
+  conversation-service:
+    ports:
+      - "8094:8094"
+  file-service:
+    ports:
+      - "8089:8089"
+  pricing-service:
+    ports:
+      - "8091:8091"
+  analytics-service:
+    ports:
+      - "8093:8093"
+  user-service:
+    ports:
+      - "8081:8081"
+  product-service:
+    ports:
+      - "8082:8082"
+  contract-service:
+    ports:
+      - "8083:8083"
+  escrow-service:
+    ports:
+      - "8084:8084"

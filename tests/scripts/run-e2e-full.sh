@@ -53,6 +53,9 @@ export AUDIT_SERVICE_URL=${AUDIT_SERVICE_URL:-http://audit-service:8092}
 export BANK_RECONCILIATION_ADMIN_EMAILS=${BANK_RECONCILIATION_ADMIN_EMAILS:-admin@example.com}
 export BANK_RECONCILIATION_CRON=${BANK_RECONCILIATION_CRON:--}
 export KEYCLOAK_USER_SERVICE_SECRET=${KEYCLOAK_USER_SERVICE_SECRET:-bruno-local-user-service}
+export REDIS_PASSWORD=${REDIS_PASSWORD:-bruno-local-redis}
+export S3_ACCESS_KEY=${S3_ACCESS_KEY:-agricontract}
+export S3_SECRET_KEY=${S3_SECRET_KEY:-bruno-local-s3-secret}
 export OTP_PEPPER=${OTP_PEPPER:-bruno-local-otp-pepper}
 export EMAIL_VERIFICATION_PEPPER=${EMAIL_VERIFICATION_PEPPER:-bruno-local-email-verification-pepper}
 export INTAKE_IMAP_USERNAME=${INTAKE_IMAP_USERNAME:-intake}
@@ -136,7 +139,8 @@ mapfile -t services <<< "$config"
 printf '%s\n' "${services[@]}" | jq -Rn --arg project "$project" '
   {services: [inputs | select(length > 0) as $name |
     {key: $name, value: ({container_name: ($project + "-" + $name)} +
-      (if $name == "bank-service" then {ports: ["127.0.0.1:8086:8086"]}
+      (if $name == "rabbitmq" then {ports: ["127.0.0.1:15672:15672"]}
+       elif $name == "bank-service" then {ports: ["127.0.0.1:8086:8086"]}
        elif $name == "audit-service" then {ports: ["127.0.0.1:8092:8092"]}
        elif $name == "product-service" then {environment: {PLOT_GEO_VERIFICATION_TIMEOUT_HOURS: "0", PLOT_GEO_VERIFICATION_TIMEOUT_CHECK_MS: "1000"}}
        elif ($name | endswith("-db")) then {healthcheck: {

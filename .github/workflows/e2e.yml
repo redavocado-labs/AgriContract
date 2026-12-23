@@ -73,6 +73,9 @@ jobs:
           KEYCLOAK_USER_SERVICE_SECRET=$(secret)
           RABBITMQ_DEFAULT_USER=guest
           RABBITMQ_DEFAULT_PASS=guest
+          REDIS_PASSWORD=$(secret)
+          S3_ACCESS_KEY=agricontract
+          S3_SECRET_KEY=$(secret)
           GATEWAY_INTERNAL_SECRET=$(secret)
           SERVICE_INTERNAL_SECRET=$(secret)
           AUDIT_EXTERNAL_VERIFIER_API_KEY=$(secret)

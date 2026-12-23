@@ -67,9 +67,6 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-guest}
-    ports:
-      - "5672:5672"
-      - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
@@ -92,9 +89,6 @@ services:
     container_name: greenmail
     environment:
       GREENMAIL_OPTS: "-Dgreenmail.setup.test.imap -Dgreenmail.setup.test.smtp -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=${INTAKE_IMAP_USERNAME:?INTAKE_IMAP_USERNAME must be set in .env}:${INTAKE_IMAP_PASSWORD:?INTAKE_IMAP_PASSWORD must be set in .env}@agricontract.local -Dgreenmail.users.login=local_part"
-    ports:
-      - "3143:3143"
-      - "3025:3025"
     networks:
       - agricontract-net
     healthcheck:
@@ -109,7 +103,6 @@ services:
     image: mailhog/mailhog:latest
     container_name: mailhog
     ports:
-      - "1025:1025"
       - "8025:8025"
     volumes:
       - mailhog_data:/data
@@ -123,8 +116,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: user_db
-    ports:
-      - "3307:3306"
     volumes:
       - user_db_data:/var/lib/mysql
     networks:
@@ -142,8 +133,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: product_db
-    ports:
-      - "3308:3306"
     volumes:
       - product_db_data:/var/lib/mysql
     networks:
@@ -161,8 +150,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: contract_db
-    ports:
-      - "3309:3306"
     volumes:
       - contract_db_data:/var/lib/mysql
     networks:
@@ -180,8 +167,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: escrow_db
-    ports:
-      - "3310:3306"
     volumes:
       - escrow_db_data:/var/lib/mysql
     networks:
@@ -199,8 +184,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: notification_db
-    ports:
-      - "3311:3306"
     volumes:
       - notification_db_data:/var/lib/mysql
     networks:
@@ -218,8 +201,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: conversation_db
-    ports:
-      - "3319:3306"
     volumes:
       - conversation_db_data:/var/lib/mysql
     networks:
@@ -237,8 +218,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: inspection_db
-    ports:
-      - "3312:3306"
     volumes:
       - inspection_db_data:/var/lib/mysql
     networks:
@@ -256,8 +235,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: reputation_db
-    ports:
-      - "3313:3306"
     volumes:
       - reputation_db_data:/var/lib/mysql
     networks:
@@ -275,8 +252,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: rfq_db
-    ports:
-      - "3320:3306"
     volumes:
       - rfq_db_data:/var/lib/mysql
     networks:
@@ -294,8 +269,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: bank_db
-    ports:
-      - "3314:3306"
     volumes:
       - bank_db_data:/var/lib/mysql
       # MySQL skips subdirectories during init. The grants job reads this same file after Flyway.
@@ -315,8 +288,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: audit_db
-    ports:
-      - "3315:3306"
     volumes:
       - audit_db_data:/var/lib/mysql
     networks:
@@ -334,8 +305,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: analytics_db
-    ports:
-      - "3316:3306"
     volumes:
       - analytics_db_data:/var/lib/mysql
     networks:
@@ -353,8 +322,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: file_db
-    ports:
-      - "3317:3306"
     volumes:
       - file_db_data:/var/lib/mysql
     networks:
@@ -372,8 +339,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
       MYSQL_ROOT_HOST: '%'
       MYSQL_DATABASE: pricing_db
-    ports:
-      - "3318:3306"
     volumes:
       - pricing_db_data:/var/lib/mysql
     networks:
@@ -386,16 +351,24 @@ services:
 
   # S3-compatible object storage for file-service (file-service-phase2-design §2.3: one flat bucket, key = fileId).
   # SeaweedFS instead of MinIO: MinIO stopped publishing community images (Oct 2025) and archived the repo.
-  # S3 API on :8333; dev credentials in infra/seaweedfs/s3.json (access key agricontract).
+  # S3 API on :8333. The identity comes from S3_ACCESS_KEY / S3_SECRET_KEY of .env: SeaweedFS reads no variables in its
+  # S3 config, so the container fills in infra/seaweedfs/s3.template.json on every start.
   object-storage:
     image: chrislusf/seaweedfs:4.48
     container_name: object-storage
-    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
-    ports:
-      - "8333:8333"
+    entrypoint: [ "/bin/sh", "-ec" ]
+    command:
+      - >-
+        sed -e "s|@S3_ACCESS_KEY@|$$S3_ACCESS_KEY|" -e "s|@S3_SECRET_KEY@|$$S3_SECRET_KEY|"
+        /etc/seaweedfs/s3.template.json > /tmp/s3.json &&
+        exec /entrypoint.sh server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+        -master.volumeSizeLimitMB=1024
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY must be set in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY must be set in .env}
     volumes:
       - object_storage_data:/data
-      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - ./infra/seaweedfs/s3.template.json:/etc/seaweedfs/s3.template.json:ro
     networks:
       - agricontract-net
     healthcheck:
@@ -410,9 +383,9 @@ services:
   redis:
     image: redis:7.4-alpine
     container_name: redis
-    command: redis-server --appendonly yes
-    ports:
-      - "6379:6379"
+    command: [ "redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}" ]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}   # redis-cli of the healthcheck
     volumes:
       - redis_data:/data
     networks:
@@ -429,8 +402,6 @@ services:
   clamav:
     image: clamav/clamav:1.4
     container_name: clamav
-    ports:
-      - "3410:3310"   # host 3310 is escrow-db; inside the network use clamav:3310
     volumes:
       - clamav_data:/var/lib/clamav
     networks:
@@ -477,7 +448,7 @@ services:
       GATEWAY_CORS_ALLOWED_ORIGINS: ${GATEWAY_CORS_ALLOWED_ORIGINS:-http://localhost:5173}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
       # locked-staff denylist (D162); the gateway fails open and its health turns red while Redis is down
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
     depends_on:
       keycloak:
         condition: service_healthy
@@ -729,8 +700,6 @@ services:
       context: .
       dockerfile: rfq-service/Dockerfile
     container_name: rfq-service
-    ports:
-      - "8095:8095"
     environment:
       RFQ_DB_URL: jdbc:mysql://rfq-db:3306/rfq_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
       # Development uses one account for migrations and runtime; production uses separate least-privilege accounts.
@@ -927,9 +896,6 @@ services:
       SMS_ADAPTER: ${SMS_ADAPTER:-mailhog}
       SMS_REAL_NUMBERS: ${SMS_REAL_NUMBERS:-}
       MOCEAN_API_TOKEN: ${MOCEAN_API_TOKEN:-}
-    # Local only, for Bruno and manual tests of the OTP endpoint; the gateway never routes /internal/**.
-    ports:
-      - "8085:8085"
     depends_on:
       notification-db:
         condition: service_healthy
@@ -987,9 +953,6 @@ services:
       PRODUCT_SERVICE_URL: http://product-service:8082
       # getRfqSummaryInternal: rfq-service is not in compose yet, so rfqSummary stays null until it is.
       # RFQ_SERVICE_URL: http://rfq-service:8095
-    # Local only, for manual tests; the gateway routes /api/v1/conversations/** here (#838).
-    ports:
-      - "8094:8094"
     depends_on:
       conversation-db:
         condition: service_healthy
@@ -1032,9 +995,9 @@ services:
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-password}
       S3_ENDPOINT: http://object-storage:8333
-      # Dev identity of infra/seaweedfs/s3.json. The bucket is created on first start.
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-agricontract}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-agricontract-dev-secret}
+      # The identity object-storage is started with. The bucket is created on first start.
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY must be set in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY must be set in .env}
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
       S3_BUCKET: ${S3_BUCKET:-agricontract-files}
       SERVICE_INTERNAL_SECRET: ${SERVICE_INTERNAL_SECRET:?SERVICE_INTERNAL_SECRET must be set in .env}
@@ -1053,9 +1016,6 @@ services:
       INTAKE_IMAP_PASSWORD: ${INTAKE_IMAP_PASSWORD:?INTAKE_IMAP_PASSWORD must be set in .env}
       # GreenMail writes no Authentication-Results, so INTAKE_AUTHSERV_ID stays unset here and every
       # spfDkimResult is NONE. Set it to the authserv-id of the real receiving server.
-    # Local only, for manual tests; the gateway never routes file-service.
-    ports:
-      - "8089:8089"
     depends_on:
       file-db:
         condition: service_healthy
@@ -1113,11 +1073,8 @@ services:
       DB_NAME: pricing_db
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: ${DB_PASSWORD:-password}
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
-    # Local only, for manual tests; the browser goes through the gateway (/api/v1/prices/**).
-    ports:
-      - "8091:8091"
     depends_on:
       pricing-db:
         condition: service_healthy
@@ -1172,8 +1129,6 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-guest}
       # The UC53 reports trust X-User-Role only from the gateway (D103).
       GATEWAY_INTERNAL_SECRET: ${GATEWAY_INTERNAL_SECRET:?GATEWAY_INTERNAL_SECRET must be set in .env}
-    ports:
-      - "8093:8093"
     depends_on:
       analytics-db:
         condition: service_healthy

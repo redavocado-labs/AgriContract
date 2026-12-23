@@ -637,8 +637,11 @@ jobs:
       # command and S3 identity as the compose object-storage.
       - name: Start object storage (SeaweedFS S3 API)
         run: |
+          # The keys file-service's tests use by default.
+          sed -e 's|@S3_ACCESS_KEY@|agricontract|' -e 's|@S3_SECRET_KEY@|agricontract-dev-secret|' \
+            "$GITHUB_WORKSPACE/backend/infra/seaweedfs/s3.template.json" > "$RUNNER_TEMP/s3.json"
           docker run -d --name object-storage -p 8333:8333 -p 9333:9333 \
-            -v "$GITHUB_WORKSPACE/backend/infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
+            -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro" \
             chrislusf/seaweedfs:4.48 \
             server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
           for i in $(seq 1 60); do
