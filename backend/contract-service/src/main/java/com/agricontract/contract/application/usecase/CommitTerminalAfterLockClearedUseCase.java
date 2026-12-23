@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /**
  * escrow.contract_lock_cleared (D93): the contract takes its pending terminal status only when the decision it waits
@@ -61,6 +62,15 @@ public class CommitTerminalAfterLockClearedUseCase {
         log.info("event=replacement_released contractId={} replacementId={}", old.getContractId().value(), draftId);
     }
 
+    /**
+     * The batches a termination returned to the buyer: decisions of their own, one per milestone it ended that was
+     * funded and not weighed (TerminationCalculator). Other ended milestones have no decision, or one without money.
+     */
+    private List<RemedyDecision> milestoneRefunds(ContractTermination termination) {
+        return termination.affectedMilestoneIds().stream()
+                .flatMap(milestoneId -> remedyDecisions.findCurrentByMilestoneId(milestoneId).stream()).toList();
+    }
+
     public void execute(ContractLockClearedCommand command) {
         Contract contract = contracts.findByIdForUpdate(new ContractId(command.contractId()))
                 .orElseThrow(() -> new TerminalCommitRefusedException("escrow.contract_lock_cleared "
@@ -83,8 +93,8 @@ public class CommitTerminalAfterLockClearedUseCase {
                     new IllegalStateException("Decision " + decisionId + " has no termination record"));
             events.contractTerminated(contract, termination, decision, now, command.correlationId(),
                     command.eventId());
-            events.contractTerminatedNoticeRequested(contract, termination, decision, now, command.correlationId(),
-                    command.eventId());
+            events.contractTerminatedNoticeRequested(contract, termination, decision, milestoneRefunds(termination),
+                    now, command.correlationId(), command.eventId());
             log.info("event=contract_terminated contractId={} decisionId={} terminationType={} eventId={}",
                     command.contractId(), decisionId, termination.terminationType(), command.eventId());
             if (contract.getStatus() == ContractStatus.SUPERSEDED) {

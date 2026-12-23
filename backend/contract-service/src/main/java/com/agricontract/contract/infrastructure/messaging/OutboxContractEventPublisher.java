@@ -291,8 +291,8 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void contractTerminatedNoticeRequested(Contract contract, ContractTermination termination,
-                                                  RemedyDecision decision, Instant terminatedAt, String correlationId,
-                                                  String causationId) {
+                                                  RemedyDecision decision, List<RemedyDecision> milestoneRefunds,
+                                                  Instant terminatedAt, String correlationId, String causationId) {
         requireTerminated(contract, termination, decision, CONTRACT_TERMINATED_REQUESTED);
         String contractId = uuid(contract.getContractId().value(), "contractId");
         Map<String, Object> fields = decidedTermination(contract, contractId, termination, decision);
@@ -302,7 +302,9 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         payload.put("recipients", List.of(recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER"),
                 recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER")));
         payload.putAll(fields);
-        payload.put("remedyLegs", legs(decision));
+        List<Map<String, Object>> legs = legs(decision);
+        milestoneRefunds.forEach(refund -> legs.addAll(legs(refund)));
+        payload.put("remedyLegs", legs);
         outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED_REQUESTED, 1, terminatedAt, PRODUCER,
                 contractId, correlationId, causationId, null, payload));
     }

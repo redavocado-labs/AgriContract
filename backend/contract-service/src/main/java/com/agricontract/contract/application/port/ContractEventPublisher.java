@@ -68,10 +68,13 @@ public interface ContractEventPublisher {
     void contractTerminated(Contract contract, ContractTermination termination, RemedyDecision decision,
                             Instant terminatedAt, String correlationId, String causationId);
 
-    /** notification.contract_terminated_requested for a decided termination (D105): both parties, with the legs. */
+    /**
+     * notification.contract_terminated_requested for a decided termination (D105): both parties, with all the money it
+     * moved, the legs of {@code decision} (the deposits) then of {@code milestoneRefunds}.
+     */
     void contractTerminatedNoticeRequested(Contract contract, ContractTermination termination,
-                                           RemedyDecision decision, Instant terminatedAt, String correlationId,
-                                           String causationId);
+                                           RemedyDecision decision, List<RemedyDecision> milestoneRefunds,
+                                           Instant terminatedAt, String correlationId, String causationId);
 
     /**
      * contract.activation_refund_requested (D42), with SIGNED → ACTIVATION_REFUND_PENDING: escrow returns the locked

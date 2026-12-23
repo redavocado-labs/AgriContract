@@ -219,7 +219,13 @@ class ContractTerminalGuardIntegrationTest {
     void terminationForBreachCleared_carriesTheFaultAndItsBasis() throws Exception {
         String basis = UUID.randomUUID().toString();
         String breachCase = UUID.randomUUID().toString();
-        String decisionId = awaitBreachTermination(basis, breachCase);
+        List<String> ended = insertMilestones(true).stream().map(Milestone::milestoneId).toList();
+        String decisionId = awaitBreachTermination(basis, breachCase, ended);
+        tx.inTransaction(() -> remedyDecisions.insert(new RemedyDecision(UUID.randomUUID().toString(), id(), null,
+                ended.get(0), RemedyStatus.FINALIZED, null, null, null, DecisionSource.SYSTEM, VndAmount.parse("0.00"),
+                VndAmount.parse("0.00"), 0, List.of(new RemedyLeg(UUID.randomUUID().toString(),
+                        RemedyType.PAYMENT_REFUND, RemedyFundType.MILESTONE_PAYMENT, SignerRole.BUYER,
+                        VndAmount.parse("95000000.00"))), NOW, NOW)));
 
         consumer.onLockCleared(message(lockCleared(List.of(decisionId))));
 
@@ -231,8 +237,11 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(event.at("/payload/requestedBy").asText()).as("the injured party, never read as breaching")
                 .isEqualTo("BUYER");
         assertThat(event.at("/payload/breachCaseId").asText()).isEqualTo(breachCase);
-        FrozenSchemas.assertCommand("contractTerminatedRequested",
-                outbox("notification.contract_terminated_requested").get(0));
+        JsonNode mail = outbox("notification.contract_terminated_requested").get(0);
+        FrozenSchemas.assertCommand("contractTerminatedRequested", mail);
+        assertThat(mail.at("/payload/remedyLegs")).as("an unfunded milestone adds no leg (#1076)")
+                .extracting(leg -> leg.get("fundType").asText(), leg -> leg.get("amount").asText())
+                .containsExactly(tuple("BUYER_DEPOSIT", "5000000.00"), tuple("MILESTONE_PAYMENT", "95000000.00"));
     }
 
     @Test
@@ -439,7 +448,12 @@ class ContractTerminalGuardIntegrationTest {
         JsonNode mail = mails.getFirst();
         FrozenSchemas.assertCommand("contractTerminatedRequested", mail);
         assertThat(mail.at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER", "SELLER");
-        assertThat(mail.at("/payload/remedyLegs")).isEqualTo(notices.getFirst().at("/payload/remedyLegs"));
+        assertThat(mail.at("/payload/remedyLegs")).as("the deposits, then the batch of the funded milestone (#1076)")
+                .extracting(leg -> leg.get("fundType").asText(), leg -> leg.get("role").asText(),
+                        leg -> leg.get("amount").asText())
+                .containsExactly(tuple("BUYER_DEPOSIT", "BUYER", "11877375.00"),
+                        tuple("SELLER_DEPOSIT", "SELLER", "7126425.00"),
+                        tuple("MILESTONE_PAYMENT", "BUYER", "95000000.00"));
     }
 
     @Test
@@ -627,7 +641,7 @@ class ContractTerminalGuardIntegrationTest {
     }
 
     /** A contract-level decision returning the buyer deposit, its termination record, and the contract waiting. */
-    private String awaitBreachTermination(String basis, String breachCase) {
+    private String awaitBreachTermination(String basis, String breachCase, List<String> ended) {
         String decisionId = UUID.randomUUID().toString();
         RemedyDecision decision = new RemedyDecision(decisionId, id(), null, null, RemedyStatus.FINALIZED,
                 SignerRole.SELLER, BreachReasonCode.QUALITY_BELOW_COMMITTED, null, DecisionSource.INSPECTOR_L1_5,
@@ -636,7 +650,7 @@ class ContractTerminalGuardIntegrationTest {
                         RemedyFundType.BUYER_DEPOSIT, SignerRole.BUYER, VndAmount.parse("5000000.00"))),
                 NOW, NOW);
         ContractTermination termination = new ContractTermination(decisionId, id(), TerminationType.TERMINATION_FOR_BREACH,
-                SignerRole.BUYER, basis, breachCase, List.of(UUID.randomUUID().toString()), NOW);
+                SignerRole.BUYER, basis, breachCase, ended, NOW);
         tx.inTransaction(() -> {
             remedyDecisions.insert(decision);
             terminations.insert(termination);
