@@ -46,7 +46,7 @@ function MoneyDisplay({
     <span
       data-slot="money-display"
       className={cn(
-        "font-mono tabular-nums",
+        "whitespace-nowrap font-mono tabular-nums",
         emphasisStyles[emphasis],
         signClassName,
         className
