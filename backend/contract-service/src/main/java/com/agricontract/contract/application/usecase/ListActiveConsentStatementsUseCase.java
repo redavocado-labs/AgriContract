@@ -23,7 +23,7 @@ public class ListActiveConsentStatementsUseCase {
 
     private final ConsentStatements signing;
     private final OperationalConsentStatements operational;
-    private final SignedContractConsentStatements disputeExits;
+    private final SignedContractConsentStatements signedContract;
 
     public record ActiveStatement(String actionType, String role, ConsentStatement statement) {
         /** A statement code is always {action}_AS_{role}. */
@@ -39,7 +39,7 @@ public class ListActiveConsentStatementsUseCase {
         if (Collections.disjoint(roles, READERS)) {
             throw new UnauthorizedContractAccessException("This role gives no contract consent.");
         }
-        return Stream.of(signing.active(), operational.active(), disputeExits.active()).flatMap(List::stream)
+        return Stream.of(signing.active(), operational.active(), signedContract.active()).flatMap(List::stream)
                 .map(ActiveStatement::of)
                 .filter(s -> action == null || action.equals(s.actionType()))
                 .sorted(Comparator.comparing(s -> s.statement().statementCode()))

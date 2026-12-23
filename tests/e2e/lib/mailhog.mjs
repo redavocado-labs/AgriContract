@@ -65,3 +65,5 @@ export const CONCEDE_DISPUTE_SUBJECT = [
   '[AgriContract] Your code to concede a milestone dispute',
   '[AgriContract] Mã OTP chấp nhận yêu cầu của bên kia trong tranh chấp',
 ];
+export const CONFIRM_MUTUAL_TERMINATION_SUBJECT = ['[AgriContract] Mã OTP xác nhận chấm dứt hợp đồng theo thoả thuận'];
+export const TERMINATE_FOR_BREACH_SUBJECT = ['[AgriContract] Mã OTP chấm dứt hợp đồng do bên kia vi phạm'];
