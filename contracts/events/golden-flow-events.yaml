@@ -1827,7 +1827,6 @@ $defs:
               listingId: {$ref: "#/$defs/uuid"}
               score: {type: string, pattern: "^[0-9]{1,3}\\.[0-9]+$"}
               occurredAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: rfq-service
         x-consumers: [conversation-service]
         x-source: rfq-service-phase2-design.md section 4; conversation-service-phase2-design.md section 2.2
@@ -1878,7 +1877,6 @@ $defs:
               reason: {type: [string, "null"], maxLength: 1000, description: "Mandatory for LOCKED, UNLOCKED and LICENCE_SHORTENED; null for CREATED."}
               authorizationExpiresAt: {type: [string, "null"], format: date-time, description: "INSPECTOR licence expiry after the change; null otherwise."}
               occurredAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: user-service
         x-consumers: [audit-service, inspection-service, reputation-service]
         x-source: user-service-phase2-design.md section 13 (D141); hash-chain-phase2-design.md section 2.4 STAFF_ACCOUNT_CHANGED
@@ -1899,7 +1897,6 @@ $defs:
               rfqVersion: {type: integer, minimum: 1}
               buyerOrganizationId: {$ref: "#/$defs/uuid"}
               updatedAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: rfq-service
         x-consumers: [conversation-service]
         x-source: rfq-service-phase2-design.md; conversation-service-phase2-design.md (RFQ_UPDATED system message)
@@ -1918,7 +1915,6 @@ $defs:
               rfqId: {$ref: "#/$defs/uuid"}
               buyerOrganizationId: {$ref: "#/$defs/uuid"}
               closedAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: rfq-service
         x-consumers: [conversation-service]
         x-source: rfq-service-phase2-design.md; conversation-service-phase2-design.md (the RFQ's conversations become READ_ONLY, D151)
@@ -1939,7 +1935,6 @@ $defs:
               lastSequence: {type: integer, minimum: 1}
               headHash: {type: string, pattern: "^[a-f0-9]{64}$", description: contentHash of message lastSequence; it chains every message before it.}
               recordedAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: conversation-service
         x-consumers: [audit-service]
         x-source: conversation-service-phase2-design.md section 2.4 (hourly, D151); hash-chain-phase2-design.md section 2.4 (CONVERSATION_CHAIN_HEAD)

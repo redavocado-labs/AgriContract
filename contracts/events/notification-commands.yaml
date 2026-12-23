@@ -676,7 +676,6 @@ $defs:
   listingModerationRequested:
     x-publisher: product-service
     x-consumers: [notification-service]
-    x-implementation: planned
     x-source: D158; suspendListing and unsuspendListing
     x-deduplication-key: eventId + recipientEmail + LISTING_MODERATION
     x-semantics: >-
@@ -778,7 +777,6 @@ $defs:
   staffAccountChangedRequested:
     x-publisher: user-service
     x-consumers: [notification-service]
-    x-implementation: planned
     x-source: user-service-phase2-design.md section 13 (D141)
     x-deduplication-key: eventId + recipient.email + STAFF_ACCOUNT_CHANGED
     x-semantics: >-
@@ -804,7 +802,6 @@ $defs:
   inspectorLicenceReminderRequested:
     x-publisher: user-service
     x-consumers: [notification-service]
-    x-implementation: planned
     x-source: user-service-phase2-design.md section 13 (D141)
     x-deduplication-key: inspectorUserId + expiresAt + stage + recipient.email
     x-semantics: >-
