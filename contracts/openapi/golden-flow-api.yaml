@@ -1724,7 +1724,6 @@ paths:
     x-service-owner: audit-service
     get:
       x-internal: true
-      x-implementation: planned
       operationId: listAuditedContractIds
       security: [{serviceAuth: []}]
       description: >-
