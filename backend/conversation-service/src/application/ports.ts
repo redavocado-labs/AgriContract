@@ -3,7 +3,7 @@ import type {
   Conversation,
   RfqState,
 } from '../domain/conversation';
-import type { Message } from '../domain/message';
+import type { Message, SystemEvent } from '../domain/message';
 
 /** What the store keeps about an RFQ, learnt from rfq.* events; never used as its owner (D150). */
 export interface RfqReference {
@@ -17,6 +17,13 @@ export interface LinkedContract {
   contractId: string;
   conversationId: string;
   status: ContractStatus;
+}
+
+/** What one contract.* lifecycle event means here. */
+export interface ContractLifecycle {
+  contractId: string;
+  status: ContractStatus;
+  systemEvent: SystemEvent | null;
 }
 
 export interface StoredMessage extends Message {
@@ -67,7 +74,7 @@ export interface StaffReadAudit {
 /**
  * Everything the use cases read or write, on one connection. Inside
  * `ConversationStore.inTransaction` the writes commit together; `forUpdate`
- * locks the conversation row until then.
+ * locks the row until then.
  */
 export interface ConversationTx {
   findConversation(
@@ -98,7 +105,11 @@ export interface ConversationTx {
     now: Date,
   ): Promise<void>;
 
-  findContract(contractId: string): Promise<LinkedContract | null>;
+  /** `forUpdate` also keeps a contract not linked yet from being linked until this transaction ends. */
+  findContract(
+    contractId: string,
+    forUpdate?: boolean,
+  ): Promise<LinkedContract | null>;
   contractsOf(conversationId: string): Promise<LinkedContract[]>;
   linkContract(contract: LinkedContract, now: Date): Promise<void>;
   setContractStatus(
@@ -106,6 +117,13 @@ export interface ConversationTx {
     status: ContractStatus,
     now: Date,
   ): Promise<void>;
+
+  /** Keeps an event of a contract not linked yet, for its contract.created (#985). */
+  parkContractEvent(event: ContractLifecycle, now: Date): Promise<void>;
+  /** Removes and returns the parked events of a contract this transaction has linked, oldest first. */
+  takeParkedContractEvents(contractId: string): Promise<ContractLifecycle[]>;
+  /** Drops the events parked before `before`; answers how many. */
+  purgeParkedContractEvents(before: Date): Promise<number>;
 
   findMessage(
     conversationId: string,

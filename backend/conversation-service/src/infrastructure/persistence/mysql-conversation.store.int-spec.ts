@@ -1,5 +1,5 @@
 /**
- * Integration test against a real MySQL 8 with the V1/V2 migrations applied
+ * Integration test against a real MySQL 8 with the migrations applied
  * (the compose conversation-db after conversation-migrate). Not part of
  * `npm test`; run it with
  *   npm run test:int
@@ -26,6 +26,7 @@ import { validate } from '../../config/env.validation';
 import { firstBrokenSequence } from '../../domain/message';
 import type { AmqpService } from '../messaging/amqp.provider';
 import { ConversationEventConsumer } from '../messaging/conversation-event.consumer';
+import { ParkedEventPurgeJob } from '../messaging/parked-event-purge.job';
 import { MysqlConversationStore } from './mysql-conversation.store';
 
 const db = validate({
@@ -394,6 +395,145 @@ describe('MysqlConversationStore on real MySQL', () => {
       [contractId, envelope.eventId],
     )) as unknown as [Array<{ contracts: number; processed: number }>];
     expect(rows).toEqual({ contracts: 0, processed: 1 });
+  });
+
+  describe('lifecycle events before contract.created (#985)', () => {
+    const contractCreated = (contractId: string) =>
+      store.inTransaction((tx) =>
+        handlers.contractCreated(tx, {
+          contractId,
+          rfqId: null,
+          buyerOrganizationId: buyerOrg,
+          sellerOrganizationId: sellerOrg,
+        }),
+      );
+    const expectEndedChat = async (contractId: string) => {
+      const [chat] = (
+        await useCases.list(buyer(), { rfqId: null, contractId }, 0, 20)
+      ).content;
+      expect(chat).toMatchObject({ kind: 'CONTRACT', status: 'READ_ONLY' });
+      const messages = await store.read((tx) =>
+        tx.messages(chat.conversationId, ALL),
+      );
+      expect(messages.map((m) => m.systemEvent)).toEqual([
+        'OFFER_SENT',
+        'OFFER_WITHDRAWN',
+      ]);
+      expect(firstBrokenSequence(messages)).toBeNull();
+      const [parked] = (await pool.query(
+        'SELECT COUNT(*) AS n FROM parked_contract_event WHERE contract_id = ?',
+        [contractId],
+      )) as unknown as [Array<{ n: number }>];
+      expect(Number(parked[0].n)).toBe(0);
+    };
+
+    it('consumed first, contract.withdrawn and contract.terminated close the chat as it opens', async () => {
+      const contractId = randomUUID();
+      const consumer = new ConversationEventConsumer(
+        {} as AmqpService,
+        pool,
+        store,
+        handlers,
+        push,
+      );
+      const channel = { consume: jest.fn(), ack: jest.fn(), nack: jest.fn() };
+      const deliver = (
+        eventType:
+          'contract.created' | 'contract.withdrawn' | 'contract.terminated',
+        payload: Record<string, unknown>,
+      ) =>
+        handleDelivery(
+          {
+            content: Buffer.from(
+              JSON.stringify(
+                createEnvelope({
+                  eventType,
+                  producer: 'contract-service',
+                  aggregateId: contractId,
+                  payload: { contractId, ...payload },
+                }),
+              ),
+            ),
+          },
+          {
+            channel,
+            queue: `conversation-svc.${eventType}`,
+            consumer: consumer.consumerOf(eventType),
+          },
+        );
+
+      expect([
+        await deliver('contract.withdrawn', {}),
+        await deliver('contract.terminated', {
+          terminationType: 'WITHDRAW_OFFER',
+        }),
+        await deliver('contract.created', {
+          buyerOrganizationId: buyerOrg,
+          sellerOrganizationId: sellerOrg,
+        }),
+      ]).toEqual(['ACK_PROCESSED', 'ACK_PROCESSED', 'ACK_PROCESSED']);
+
+      await expectEndedChat(contractId);
+      expect(push.pushed.map((p) => p.sequence)).toEqual([1, 2]);
+    });
+
+    it('are purged after 30 days when the contract never gets a chat', async () => {
+      const contractId = randomUUID();
+      const day = 24 * 60 * 60 * 1_000;
+      const now = clock.now().getTime();
+      const signed = {
+        contractId,
+        status: 'SIGNED',
+        systemEvent: 'CONTRACT_SIGNED',
+      } as const;
+      await store.inTransaction(async (tx) => {
+        await tx.parkContractEvent(signed, new Date(now - 31 * day));
+        await tx.parkContractEvent(
+          { ...signed, status: 'WITHDRAWN', systemEvent: 'OFFER_WITHDRAWN' },
+          new Date(now - 29 * day),
+        );
+      });
+
+      await new ParkedEventPurgeJob(store, clock).run();
+
+      expect(
+        await store.inTransaction((tx) =>
+          tx.takeParkedContractEvents(contractId),
+        ),
+      ).toEqual([
+        { contractId, status: 'WITHDRAWN', systemEvent: 'OFFER_WITHDRAWN' },
+      ]);
+    });
+
+    it('is not lost when contract.created runs between its lookup and its parking', async () => {
+      const contractId = randomUUID();
+      let lookedUp!: () => void;
+      let resume!: () => void;
+      const afterLookup = new Promise<void>((resolve) => (lookedUp = resolve));
+      const paused = new Promise<void>((resolve) => (resume = resolve));
+
+      const withdrawn = store.inTransaction((tx) => {
+        const park = tx.parkContractEvent.bind(tx);
+        tx.parkContractEvent = async (event, now) => {
+          lookedUp();
+          await paused;
+          await park(event, now);
+        };
+        return handlers.contractLifecycle(tx, {
+          contractId,
+          status: 'WITHDRAWN',
+          systemEvent: 'OFFER_WITHDRAWN',
+        });
+      });
+      await afterLookup;
+      const created = contractCreated(contractId);
+      // Long enough for contract.created to commit if nothing made it wait.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      resume();
+      await Promise.all([withdrawn, created]);
+
+      await expectEndedChat(contractId);
+    });
   });
 
   it('anchors the head of a CONTRACT conversation into event_outbox once, never an RFQ conversation (D151)', async () => {

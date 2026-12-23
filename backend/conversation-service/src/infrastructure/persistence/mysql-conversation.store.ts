@@ -4,11 +4,17 @@ import {
   Outbox,
   type MysqlConnectionLike,
 } from '@agricontract/eventing';
-import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type {
+  Pool,
+  PoolConnection,
+  ResultSetHeader,
+  RowDataPacket,
+} from 'mysql2/promise';
 import type { ContractStatus, Conversation } from '../../domain/conversation';
 import type { Message } from '../../domain/message';
 import type {
   ChainHead,
+  ContractLifecycle,
   ConversationFilter,
   ConversationStore,
   ConversationTx,
@@ -186,9 +192,14 @@ export class MysqlConversationTx implements ConversationTx {
     );
   }
 
-  async findContract(contractId: string): Promise<LinkedContract | null> {
+  async findContract(
+    contractId: string,
+    forUpdate = false,
+  ): Promise<LinkedContract | null> {
+    // On a missing row, FOR UPDATE locks its gap (REPEATABLE READ, MySQL's default): linkContract waits.
     const [row] = await this.rows(
-      'SELECT contract_id, conversation_id, status FROM conversation_contract WHERE contract_id = ?',
+      `SELECT contract_id, conversation_id, status FROM conversation_contract
+       WHERE contract_id = ?${forUpdate ? ' FOR UPDATE' : ''}`,
       [contractId],
     );
     return row ? toContract(row) : null;
@@ -221,6 +232,45 @@ export class MysqlConversationTx implements ConversationTx {
       'UPDATE conversation_contract SET status = ?, updated_at = ? WHERE contract_id = ?',
       [status, now, contractId],
     );
+  }
+
+  parkContractEvent(event: ContractLifecycle, now: Date): Promise<void> {
+    return this.run(
+      `INSERT INTO parked_contract_event (contract_id, status, system_event, parked_at)
+       VALUES (?, ?, ?, ?)`,
+      [event.contractId, event.status, event.systemEvent, now],
+    );
+  }
+
+  async takeParkedContractEvents(
+    contractId: string,
+  ): Promise<ContractLifecycle[]> {
+    // FOR UPDATE reads what is committed now, not this transaction's snapshot: an event that was being
+    // parked when linkContract waited for it is seen.
+    const rows = await this.rows(
+      `SELECT contract_id, status, system_event FROM parked_contract_event
+       WHERE contract_id = ? ORDER BY id FOR UPDATE`,
+      [contractId],
+    );
+    if (rows.length > 0) {
+      await this.run(
+        'DELETE FROM parked_contract_event WHERE contract_id = ?',
+        [contractId],
+      );
+    }
+    return rows.map((row) => ({
+      contractId: row.contract_id as string,
+      status: row.status as ContractStatus,
+      systemEvent: row.system_event as ContractLifecycle['systemEvent'],
+    }));
+  }
+
+  async purgeParkedContractEvents(before: Date): Promise<number> {
+    const [result] = await this.db.query(
+      'DELETE FROM parked_contract_event WHERE parked_at < ?',
+      [before],
+    );
+    return (result as ResultSetHeader).affectedRows;
   }
 
   async findMessage(
