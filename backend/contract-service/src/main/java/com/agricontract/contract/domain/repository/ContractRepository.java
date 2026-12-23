@@ -4,6 +4,7 @@ import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +16,8 @@ public interface ContractRepository {
     List<Contract> findByBuyerId(String buyerId);
     List<Contract> findBySellerId(String sellerId);
     List<Contract> findByStatus(ContractStatus status);
+    /** D139: ids of OFFERED/NEGOTIATING contracts past offerExpiresAt, earliest first; replacement drafts excluded. */
+    List<String> findExpiredOfferIds(Instant now, int limit);
     List<Contract> findByBuyerId(String buyerId, ContractStatus status, PageQuery page);
     List<Contract> findBySellerId(String sellerId, ContractStatus status, PageQuery page);
     long countByBuyerId(String buyerId, ContractStatus status);

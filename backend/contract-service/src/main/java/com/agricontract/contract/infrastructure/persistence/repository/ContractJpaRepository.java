@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +23,11 @@ public interface ContractJpaRepository extends JpaRepository<ContractJpaEntity, 
     List<ContractJpaEntity> findByBuyerId(String buyerId);
     List<ContractJpaEntity> findBySellerId(String sellerId);
     List<ContractJpaEntity> findByStatus(ContractStatus status);
+
+    @Query("SELECT c.contractId FROM ContractJpaEntity c WHERE c.status IN :statuses AND c.offerExpiresAt < :now"
+            + " AND c.replacesContractId IS NULL ORDER BY c.offerExpiresAt")
+    List<String> findExpiredOfferIds(@Param("statuses") List<ContractStatus> statuses, @Param("now") Instant now,
+                                     Pageable limit);
     Page<ContractJpaEntity> findByBuyerId(String buyerId, Pageable pageable);
     Page<ContractJpaEntity> findByBuyerIdAndStatus(String buyerId, ContractStatus status, Pageable pageable);
     Page<ContractJpaEntity> findBySellerId(String sellerId, Pageable pageable);

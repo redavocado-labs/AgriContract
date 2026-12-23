@@ -41,6 +41,7 @@ import java.util.UUID;
 // Phase 1 delivery/cancel/dispute paths are removed; Phase 2 termination and milestones replace them.
 @Getter
 public class Contract {
+    public static final int MAX_OFFER_VALIDITY_DAYS = 5;
 
     private ContractId contractId;
     private String listingId;
@@ -73,6 +74,10 @@ public class Contract {
     private String replacesContractId;
     /** D128: on the old contract, its replacement; set from REPLACEMENT_PENDING on. */
     private String supersededByContractId;
+    /** D139: Vietnam business days the offer stays open after its creation or last terms change (1 to 5). */
+    private int offerValidityBusinessDays = MAX_OFFER_VALIDITY_DAYS;
+    /** D139: when the unsigned offer is withdrawn by the system; null on a replacement draft (D128 has its own). */
+    private Instant offerExpiresAt;
     /** Optimistic-lock version as loaded; null for a contract not stored yet. */
     private Long version;
     /** signedContentHash per party that has signed, loaded from the signature table (the only source). */
@@ -150,6 +155,49 @@ public class Contract {
         this.replacesContractId = replacesContractId;
         this.supersededByContractId = supersededByContractId;
         return this;
+    }
+
+    /** D139 columns, as stored; called by the persistence mapper right after reconstitute. */
+    public Contract withOfferValidity(int businessDays, Instant expiresAt) {
+        this.offerValidityBusinessDays = businessDays;
+        this.offerExpiresAt = expiresAt;
+        return this;
+    }
+
+    /** D139: how long this offer stays open; set once at create, reused by every reset of the deadline. */
+    public void chooseOfferValidity(int businessDays) {
+        if (businessDays < 1 || businessDays > MAX_OFFER_VALIDITY_DAYS) {
+            throw new InvalidContractTermsException("offerValidityBusinessDays must be 1 to "
+                    + MAX_OFFER_VALIDITY_DAYS);
+        }
+        this.offerValidityBusinessDays = businessDays;
+    }
+
+    /** D139: the deadline counted from the creation or the last terms change; signing never moves it. */
+    public void openOfferUntil(Instant expiresAt) {
+        requireOpenOffer();
+        this.offerExpiresAt = Objects.requireNonNull(expiresAt, "expiresAt");
+    }
+
+    /** D139: whether the offer still waits for a signature and its deadline has passed. */
+    public boolean isOfferExpired(Instant now) {
+        return (status == ContractStatus.OFFERED || status == ContractStatus.NEGOTIATING)
+                && !isReplacementDraft() && offerExpiresAt != null && now.isAfter(offerExpiresAt);
+    }
+
+    /** D139: OFFERED/NEGOTIATING → WITHDRAWN by the system, the WITHDRAW_OFFER path; nothing was locked. */
+    public void expireOffer(Instant now) {
+        if (!isOfferExpired(now)) {
+            throw new IllegalStateException("Offer " + this.contractId.value() + " is " + this.status
+                    + " and expires at " + this.offerExpiresAt);
+        }
+        this.status = ContractStatus.WITHDRAWN;
+    }
+
+    private void requireOpenOffer() {
+        if (isReplacementDraft() || (status != ContractStatus.OFFERED && status != ContractStatus.NEGOTIATING)) {
+            throw new IllegalStateException("Contract " + this.contractId.value() + " is not an open offer");
+        }
     }
 
     /**
