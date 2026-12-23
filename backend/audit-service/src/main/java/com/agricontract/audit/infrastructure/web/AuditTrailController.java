@@ -19,6 +19,7 @@ import java.time.format.DateTimeParseException;
 import java.time.OffsetDateTime;
 import java.time.Instant;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.regex.Pattern;
 
 /**
@@ -29,6 +30,9 @@ import java.util.regex.Pattern;
 @RestController
 @RequiredArgsConstructor
 public class AuditTrailController {
+
+    /** D166: the export holds the chain lock while it reads, so its range is limited. */
+    private static final Duration MAX_EXPORT_RANGE = Duration.ofDays(31);
 
     private static final Pattern UUID =
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
@@ -90,6 +94,9 @@ public class AuditTrailController {
             throw AuditApiException.invalid("from and to are required");
         }
         AdminRecordsQuery query = query(subjectType, contractId, eventType, from, to);
+        if (instant("from", from).plus(MAX_EXPORT_RANGE).isBefore(instant("to", to))) {
+            throw AuditApiException.invalid("from and to must span at most 31 days");
+        }
         byte[] csv = AuditCsv.of(trails.exportForAdmin(query, viewer.userId()));
         String filename = "nhat-ky-bang-chung-" + from.substring(0, 10) + "_" + to.substring(0, 10) + ".csv";
         return ResponseEntity.ok()
