@@ -62,7 +62,7 @@ services:
       start_period: 120s
 
   rabbitmq:
-    image: rabbitmq:3.13-management-alpine
+    image: rabbitmq:3.13-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
     container_name: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
@@ -85,7 +85,7 @@ services:
   # GreenMail: IMAP on 3143, SMTP on 3025 to drop a test mail in. Its one user is the login file-service polls
   # with, INTAKE_IMAP_USERNAME / INTAKE_IMAP_PASSWORD of .env (no default for a secret).
   greenmail:
-    image: greenmail/standalone:2.1.5
+    image: greenmail/standalone:2.1.5@sha256:8a2024725c7b1ce8f720644bccb6f237781992a8cbf283023446eb7d29326ad0
     container_name: greenmail
     environment:
       GREENMAIL_OPTS: "-Dgreenmail.setup.test.imap -Dgreenmail.setup.test.smtp -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users=${INTAKE_IMAP_USERNAME:?INTAKE_IMAP_USERNAME must be set in .env}:${INTAKE_IMAP_PASSWORD:?INTAKE_IMAP_PASSWORD must be set in .env}@agricontract.local -Dgreenmail.users.login=local_part"
@@ -100,7 +100,7 @@ services:
       retries: 10
 
   mailhog:
-    image: mailhog/mailhog:latest
+    image: mailhog/mailhog:latest@sha256:8d76a3d4ffa32a3661311944007a415332c4bb855657f4f6c57996405c009bea
     container_name: mailhog
     ports:
       - "8025:8025"
@@ -110,7 +110,7 @@ services:
       - agricontract-net
 
   user-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: user-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -127,7 +127,7 @@ services:
       retries: 5
 
   product-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: product-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -144,7 +144,7 @@ services:
       retries: 5
 
   contract-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: contract-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -161,7 +161,7 @@ services:
       retries: 5
 
   escrow-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: escrow-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -178,7 +178,7 @@ services:
       retries: 5
 
   notification-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: notification-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -195,7 +195,7 @@ services:
       retries: 5
 
   conversation-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: conversation-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -212,7 +212,7 @@ services:
       retries: 5
 
   inspection-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: inspection-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -229,7 +229,7 @@ services:
       retries: 5
 
   reputation-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: reputation-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -246,7 +246,7 @@ services:
       retries: 5
 
   rfq-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: rfq-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -263,7 +263,7 @@ services:
       retries: 5
 
   bank-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: bank-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -282,7 +282,7 @@ services:
       retries: 5
 
   audit-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: audit-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -299,7 +299,7 @@ services:
       retries: 5
 
   analytics-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: analytics-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -316,7 +316,7 @@ services:
       retries: 5
 
   file-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: file-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -333,7 +333,7 @@ services:
       retries: 5
 
   pricing-db:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     container_name: pricing-db
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-password}
@@ -354,7 +354,7 @@ services:
   # S3 API on :8333. The identity comes from S3_ACCESS_KEY / S3_SECRET_KEY of .env: SeaweedFS reads no variables in its
   # S3 config, so the container fills in infra/seaweedfs/s3.template.json on every start.
   object-storage:
-    image: chrislusf/seaweedfs:4.48
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
     container_name: object-storage
     entrypoint: [ "/bin/sh", "-ec" ]
     command:
@@ -381,7 +381,7 @@ services:
 
   # pricing-service cache (REDIS_URL) and the gateway's locked-staff denylist (D162).
   redis:
-    image: redis:7.4-alpine
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: redis
     command: [ "redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}" ]
     environment:
@@ -400,7 +400,7 @@ services:
   # evidence (BF-04) and Level 1.5 reports would be stuck. clamd keeps every signature in memory (~1GB+ RAM) and
   # freshclam updates them on start. Signatures persist in clamav_data. Measured 24/10: healthy in ~40s on first start.
   clamav:
-    image: clamav/clamav:1.4
+    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
     container_name: clamav
     volumes:
       - clamav_data:/var/lib/clamav
@@ -731,7 +731,7 @@ services:
 
   bank-db-migrate:
     # Match the Flyway version managed by Spring Boot for bank-service.
-    image: flyway/flyway:10.10.0
+    image: flyway/flyway:10.10.0@sha256:fc300581f2747a9edb3329ae667fe8ca56ce0ddb475e2bd04220cc8d75bf44a6
     command: ["migrate"]
     environment:
       FLYWAY_URL: jdbc:mysql://bank-db:3306/bank_db?allowPublicKeyRetrieval=true
@@ -747,7 +747,7 @@ services:
       - agricontract-net
 
   bank-db-grants:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
     entrypoint: ["bash", "/opt/bank/provision-runtime.sh"]
     environment:
       MYSQL_HOST: bank-db
@@ -849,7 +849,7 @@ services:
       start_period: 120s
 
   notification-migrate:
-    image: flyway/flyway:10.10.0
+    image: flyway/flyway:10.10.0@sha256:fc300581f2747a9edb3329ae667fe8ca56ce0ddb475e2bd04220cc8d75bf44a6
     container_name: notification-migrate
     command: -url=jdbc:mysql://notification-db:3306/notification_db?allowPublicKeyRetrieval=true -user=${DB_USERNAME:-root} -password=${DB_PASSWORD:-password} -connectRetries=20 migrate
     volumes:
@@ -913,7 +913,7 @@ services:
       start_period: 120s
 
   conversation-migrate:
-    image: flyway/flyway:10.10.0
+    image: flyway/flyway:10.10.0@sha256:fc300581f2747a9edb3329ae667fe8ca56ce0ddb475e2bd04220cc8d75bf44a6
     container_name: conversation-migrate
     command: -url=jdbc:mysql://conversation-db:3306/conversation_db?allowPublicKeyRetrieval=true -user=${DB_USERNAME:-root} -password=${DB_PASSWORD:-password} -connectRetries=20 migrate
     volumes:
@@ -970,7 +970,7 @@ services:
       start_period: 120s
 
   file-migrate:
-    image: flyway/flyway:10.10.0
+    image: flyway/flyway:10.10.0@sha256:fc300581f2747a9edb3329ae667fe8ca56ce0ddb475e2bd04220cc8d75bf44a6
     container_name: file-migrate
     command: -url=jdbc:mysql://file-db:3306/file_db?allowPublicKeyRetrieval=true -user=${DB_USERNAME:-root} -password=${DB_PASSWORD:-password} -connectRetries=20 migrate
     volumes:
