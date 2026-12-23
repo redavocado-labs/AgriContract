@@ -90,6 +90,11 @@ CHANGES = [
      "#714, PR #715, Report 5.4"),
     ("04/12/2026", "Defect List", "M", "DEF-23 closed: every amount shows two decimals (96.000,00 ₫/kg); "
      "ST-USA-020 re-run on the demo stack passes", "#717, PR #918, Report 5.4"),
+    ("23/12/2026", "Defect List", "M", "DEF-19 closed: BF-03, BF-04 and SEC-130..170 passed on a business day; on "
+     "other days the suite now records them Pending", "#713, Report 5.2 Round 4"),
+    ("23/12/2026", "Defect List", "A", "Added DEF-24 (the onboarding tests upload no business licence) and DEF-25 "
+     "(contract.created is dead-lettered by conversation-service) from the round after five pull requests",
+     "#980, Report 5.2 Round 4, Report 5.3 Round 2"),
 ]
 for row, (date, item, kind, text, ref) in enumerate(CHANGES, start=12):
     for col, value in zip("ABCDEF", (date, "v1.0", item, kind, text, ref)):
@@ -148,7 +153,7 @@ st.title = "Defect Statistics"
 st["A2"] = "DEFECT STATISTICS"
 st["F4"], st["F6"] = CREATOR, ISSUE_DATE
 st["B6"] = '=Cover!B6'
-st["B7"] = ("Defects found by running the tests from 15/11 to 28/11/2026: CI GitHub Actions (UT, IT, Playwright, golden "
+st["B7"] = ("Defects found by running the tests from 15/11 to 23/12/2026: CI GitHub Actions (UT, IT, Playwright, golden "
             "flow), Report 5.2 (Bruno, including the e2e rounds moved from Report 5.3), the system tests through the web "
             "client (Report 5.3) and Report 5.4. Only failures caused by code, configuration, contracts or seed data count; "
             "CI runs that never started (billing lock), Maven download errors and red builds while coding do not. "

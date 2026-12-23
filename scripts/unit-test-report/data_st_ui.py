@@ -44,7 +44,7 @@ CASES = [
      "Landed on /onboarding, profile form shown with Buyer selected"),
     ("ST-BF01-020", "BF01_Onboarding", None, "Runs after ST-BF01-010",
      "Organization name, phone 0901000111, address → 'Gửi hồ sơ doanh nghiệp' (Submit the organization profile)",
-     "Lands on /account with the banner 'Hồ sơ đang chờ Operator xác minh' (Profile waiting for Operator "
+     "Lands on /account with the banner 'Hồ sơ đang chờ Bộ phận vận hành xác minh' (Profile waiting for Operator "
      "verification), status 'Chờ xác minh' (Pending verification)", "Normal",
      "/account shows the pending banner, status Pending verification"),
     ("ST-BF01-030", "BF01_Onboarding", None, "Runs after ST-BF01-020",
