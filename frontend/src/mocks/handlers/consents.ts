@@ -1,6 +1,5 @@
 import { http, HttpResponse } from "msw"
 import type {
-  ActionConsentStatement,
   ConsentChangeRequest,
   ConsentCode,
   ConsentRecord,
@@ -59,64 +58,6 @@ const STATEMENTS: Record<ConsentCode, ConsentStatement> = {
     documentUrl: null,
   },
 }
-
-const ACTION_STATEMENTS: ActionConsentStatement[] = [
-  ...SERVER_ACTION_STATEMENTS,
-  {
-    code: "PROPOSE_MUTUAL_TERMINATION_AS_BUYER",
-    actionType: "PROPOSE_MUTUAL_TERMINATION",
-    role: "BUYER",
-    statementVersion: "1.0",
-    text: "Tôi xác nhận gửi đề nghị chấm dứt hợp đồng theo thoả thuận. Đề nghị có hiệu lực 3 ngày làm việc; nếu hai bên đồng thuận, tiền cọc và tiền các đợt chưa cân hàng sẽ hoàn về đúng chủ sở hữu và không áp dụng phạt vi phạm.",
-    templateHash:
-      "1029384756abcdef1029384756abcdef1029384756abcdef1029384756abcdef",
-  },
-  {
-    code: "PROPOSE_MUTUAL_TERMINATION_AS_SELLER",
-    actionType: "PROPOSE_MUTUAL_TERMINATION",
-    role: "SELLER",
-    statementVersion: "1.0",
-    text: "Tôi xác nhận gửi đề nghị chấm dứt hợp đồng theo thoả thuận. Đề nghị có hiệu lực 3 ngày làm việc; nếu hai bên đồng thuận, tiền cọc và tiền các đợt chưa cân hàng sẽ hoàn về đúng chủ sở hữu và không áp dụng phạt vi phạm.",
-    templateHash:
-      "2029384756abcdef1029384756abcdef1029384756abcdef1029384756abcdef",
-  },
-  {
-    code: "CONFIRM_MUTUAL_TERMINATION_AS_BUYER",
-    actionType: "CONFIRM_MUTUAL_TERMINATION",
-    role: "BUYER",
-    statementVersion: "1.0",
-    text: "Tôi xác nhận đồng ý chấm dứt hợp đồng theo thoả thuận trên đúng phiên bản điều khoản đang hiệu lực. Hợp đồng sẽ dừng toàn bộ nghĩa vụ còn lại, hoàn cọc về đúng chủ sở hữu và hoàn tiền các đợt chưa giao về bên mua.",
-    templateHash:
-      "3029384756abcdef1029384756abcdef1029384756abcdef1029384756abcdef",
-  },
-  {
-    code: "CONFIRM_MUTUAL_TERMINATION_AS_SELLER",
-    actionType: "CONFIRM_MUTUAL_TERMINATION",
-    role: "SELLER",
-    statementVersion: "1.0",
-    text: "Tôi xác nhận đồng ý chấm dứt hợp đồng theo thoả thuận trên đúng phiên bản điều khoản đang hiệu lực. Hợp đồng sẽ dừng toàn bộ nghĩa vụ còn lại, hoàn cọc về đúng chủ sở hữu và hoàn tiền các đợt chưa giao về bên mua.",
-    templateHash:
-      "4029384756abcdef1029384756abcdef1029384756abcdef1029384756abcdef",
-  },
-  {
-    code: "TERMINATE_FOR_BREACH_AS_BUYER",
-    actionType: "TERMINATE_FOR_BREACH",
-    role: "BUYER",
-    statementVersion: "1.0",
-    text: "Tôi xác nhận thực hiện quyền chấm dứt hợp đồng do vi phạm căn cứ quyết định quy lỗi đã chốt cuối. Bên vi phạm mất toàn bộ tiền cọc, chịu chế tài theo hợp đồng và bị khoá uy tín theo quy định.",
-    templateHash:
-      "5029384756abcdef1029384756abcdef1029384756abcdef1029384756abcdef",
-  },
-  {
-    code: "TERMINATE_FOR_BREACH_AS_SELLER",
-    actionType: "TERMINATE_FOR_BREACH",
-    role: "SELLER",
-    statementVersion: "1.0",
-    text: "Tôi xác nhận thực hiện quyền chấm dứt hợp đồng do vi phạm căn cứ quyết định quy lỗi đã chốt cuối. Bên vi phạm mất toàn bộ tiền cọc, chịu chế tài theo hợp đồng và bị khoá uy tín theo quy định.",
-    templateHash:
-      "6029384756abcdef1029384756abcdef1029384756abcdef1029384756abcdef",
-  },
-]
 
 function initialConsentStates(): ConsentState[] {
   return [
@@ -374,8 +315,8 @@ export const consentHandlers = [
     const url = new URL(request.url)
     const action = url.searchParams.get("action")
     const filtered = action
-      ? ACTION_STATEMENTS.filter((item) => item.actionType === action)
-      : ACTION_STATEMENTS
+      ? SERVER_ACTION_STATEMENTS.filter((item) => item.actionType === action)
+      : SERVER_ACTION_STATEMENTS
     return HttpResponse.json(filtered)
   }),
 

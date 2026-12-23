@@ -137,4 +137,58 @@ export const SERVER_ACTION_STATEMENTS: ActionConsentStatement[] = [
     templateHash:
       "edc44d9485eaeb56722edf8a85624d1c7a40f29e64f4b448d27712c930bfd403",
   },
+  {
+    code: "PROPOSE_MUTUAL_TERMINATION_AS_BUYER",
+    actionType: "PROPOSE_MUTUAL_TERMINATION",
+    role: "BUYER",
+    statementVersion: "1.0",
+    text: "Tôi đề nghị chấm dứt hợp đồng có mã vân tay hiển thị bên dưới theo thoả thuận. Tôi hiểu đề nghị chỉ có hiệu lực khi bên kia xác nhận trong 3 ngày làm việc; khi đó các đợt chưa tất toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã khoá chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín.",
+    templateHash:
+      "5704fe2057b211eed24c6562735874f9c5405a15907724feef1d23f3f339a101",
+  },
+  {
+    code: "PROPOSE_MUTUAL_TERMINATION_AS_SELLER",
+    actionType: "PROPOSE_MUTUAL_TERMINATION",
+    role: "SELLER",
+    statementVersion: "1.0",
+    text: "Tôi đề nghị chấm dứt hợp đồng có mã vân tay hiển thị bên dưới theo thoả thuận. Tôi hiểu đề nghị chỉ có hiệu lực khi bên kia xác nhận trong 3 ngày làm việc; khi đó các đợt chưa tất toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã khoá chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín.",
+    templateHash:
+      "5704fe2057b211eed24c6562735874f9c5405a15907724feef1d23f3f339a101",
+  },
+  {
+    code: "CONFIRM_MUTUAL_TERMINATION_AS_BUYER",
+    actionType: "CONFIRM_MUTUAL_TERMINATION",
+    role: "BUYER",
+    statementVersion: "1.0",
+    text: "Tôi đồng ý chấm dứt hợp đồng có mã vân tay hiển thị bên dưới theo đề nghị của bên kia: các đợt chưa tất toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã khoá chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Tôi hiểu việc này không làm lại được và đồng ý xác nhận bằng mã OTP gửi tới email của tôi.",
+    templateHash:
+      "839a2a6eadbca2f3ed654394c032e8e40799dad578527c622a334e15a04e72fb",
+  },
+  {
+    code: "CONFIRM_MUTUAL_TERMINATION_AS_SELLER",
+    actionType: "CONFIRM_MUTUAL_TERMINATION",
+    role: "SELLER",
+    statementVersion: "1.0",
+    text: "Tôi đồng ý chấm dứt hợp đồng có mã vân tay hiển thị bên dưới theo đề nghị của bên kia: các đợt chưa tất toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã khoá chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Tôi hiểu việc này không làm lại được và đồng ý xác nhận bằng mã OTP gửi tới email của tôi.",
+    templateHash:
+      "839a2a6eadbca2f3ed654394c032e8e40799dad578527c622a334e15a04e72fb",
+  },
+  {
+    code: "TERMINATE_FOR_BREACH_AS_BUYER",
+    actionType: "TERMINATE_FOR_BREACH",
+    role: "BUYER",
+    statementVersion: "1.0",
+    text: "Tôi yêu cầu chấm dứt hợp đồng có mã vân tay hiển thị bên dưới do bên kia vi phạm theo quyết định đã có hiệu lực. Tôi hiểu bên vi phạm mất toàn bộ tiền cọc và chịu phạt theo hợp đồng, tiền cọc của tôi được hoàn, tiền các đợt đã khoá chưa cân hoàn bên mua, việc này không làm lại được, và đồng ý xác nhận bằng mã OTP gửi tới email của tôi.",
+    templateHash:
+      "1a085af86747acd3105792fa1b28ba5db5ac799108d13b492993ea3a8eee977c",
+  },
+  {
+    code: "TERMINATE_FOR_BREACH_AS_SELLER",
+    actionType: "TERMINATE_FOR_BREACH",
+    role: "SELLER",
+    statementVersion: "1.0",
+    text: "Tôi yêu cầu chấm dứt hợp đồng có mã vân tay hiển thị bên dưới do bên kia vi phạm theo quyết định đã có hiệu lực. Tôi hiểu bên vi phạm mất toàn bộ tiền cọc và chịu phạt theo hợp đồng, tiền cọc của tôi được hoàn, tiền các đợt đã khoá chưa cân hoàn bên mua, việc này không làm lại được, và đồng ý xác nhận bằng mã OTP gửi tới email của tôi.",
+    templateHash:
+      "1a085af86747acd3105792fa1b28ba5db5ac799108d13b492993ea3a8eee977c",
+  },
 ]
