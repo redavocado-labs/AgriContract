@@ -14,6 +14,8 @@ export type Rule =
   | { kind: 'uuid' }
   | { kind: 'money'; maxLength?: number }
   | { kind: 'positiveNumber' }
+  | { kind: 'nonNegativeNumber' }
+  | { kind: 'nonNegativeInteger' }
   | { kind: 'dateTime' }
   | { kind: 'const'; value: string }
   | { kind: 'enum'; values: readonly string[] }
@@ -26,8 +28,10 @@ export interface EventContract {
   producer: string;
   /** Envelope eventVersion values this build understands; others go to the DLQ for a developer. */
   eventVersions: readonly number[];
-  /** Every payload field is required and no other field is allowed (additionalProperties: false). */
+  /** Every field here is required; besides `planned`, no other field is allowed (additionalProperties: false). */
   payload: Readonly<Record<string, Rule>>;
+  /** x-planned-properties of the YAML: checked when the producer sends them, fine when it does not yet. */
+  planned?: Readonly<Record<string, Rule>>;
 }
 
 const uuid: Rule = { kind: 'uuid' };
@@ -43,6 +47,8 @@ const BREACH_REASON_CODES = [
 ] as const;
 
 const CONTRACT_SERVICE = 'contract-service';
+
+const PLANNED_ORGANIZATIONS = { buyerOrganizationId: nullable(uuid), sellerOrganizationId: nullable(uuid) };
 
 export const EVENT_CONTRACTS: Readonly<Record<IngestedEventType, EventContract>> = {
   'contract.signed': {
@@ -61,6 +67,7 @@ export const EVENT_CONTRACTS: Readonly<Record<IngestedEventType, EventContract>>
       signedContentHash: { kind: 'sha256' },
       signedAt: dateTime,
     },
+    planned: PLANNED_ORGANIZATIONS,
   },
   'milestone.settled': {
     producer: CONTRACT_SERVICE,
@@ -117,6 +124,14 @@ export const EVENT_CONTRACTS: Readonly<Record<IngestedEventType, EventContract>>
       buyerId: uuid,
       sellerId: uuid,
     },
+    planned: {
+      ...PLANNED_ORGANIZATIONS,
+      settledMilestones: { kind: 'nonNegativeInteger' },
+      onTimeMilestones: { kind: 'nonNegativeInteger' },
+      settledQuantityKg: { kind: 'nonNegativeNumber' },
+      // The YAML gives this amount no maxLength.
+      settledAmount: { kind: 'money', maxLength: Infinity },
+    },
   },
   'contract.terminated': {
     producer: CONTRACT_SERVICE,
@@ -136,6 +151,7 @@ export const EVENT_CONTRACTS: Readonly<Record<IngestedEventType, EventContract>>
       supersededByContractId: nullable(uuid),
       replacesContractId: nullable(uuid),
     },
+    planned: { undeliveredQuantity: nullable({ kind: 'positiveNumber' }) },
   },
 };
 
@@ -198,9 +214,13 @@ export function checkRule(rule: Rule, value: unknown): string | null {
     case 'money':
       return typeof value === 'string' && MONEY.test(value) && value.length <= (rule.maxLength ?? 19)
         ? null
-        : `must be a VND amount with exactly 2 decimals (at most ${rule.maxLength ?? 19} characters)`;
+        : `must be a VND amount with exactly 2 decimals${rule.maxLength === Infinity ? '' : ` (at most ${rule.maxLength ?? 19} characters)`}`;
     case 'positiveNumber':
       return typeof value === 'number' && Number.isFinite(value) && value > 0 ? null : 'must be a number greater than 0';
+    case 'nonNegativeNumber':
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? null : 'must be a number of at least 0';
+    case 'nonNegativeInteger':
+      return Number.isInteger(value) && (value as number) >= 0 ? null : 'must be a whole number of at least 0';
     case 'dateTime':
       return typeof value === 'string' && isDateTime(value)
         ? null
@@ -253,15 +273,17 @@ export function validateCanonicalEvent(envelope: EventEnvelope, expectedType: st
 
   const payload: unknown = envelope.payload;
   if (!isObject(payload)) return [...errors, 'payload: must be an object'];
-  for (const [field, rule] of Object.entries(contract.payload)) {
-    if (!hasOwn(payload, field)) errors.push(`payload.${field}: is required`);
-    else {
+  const rules = { ...contract.payload, ...contract.planned };
+  for (const [field, rule] of Object.entries(rules)) {
+    if (!hasOwn(payload, field)) {
+      if (hasOwn(contract.payload, field)) errors.push(`payload.${field}: is required`);
+    } else {
       const problem = checkRule(rule, payload[field]);
       if (problem) errors.push(`payload.${field}: ${problem}`);
     }
   }
   for (const field of Object.keys(payload)) {
-    if (!hasOwn(contract.payload, field)) errors.push(`payload.${field}: is not allowed`);
+    if (!hasOwn(rules, field)) errors.push(`payload.${field}: is not allowed`);
   }
   return errors;
 }

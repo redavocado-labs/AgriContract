@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { startAnalytics, type AnalyticsRuntime } from '../src/infrastructure/runtime';
 import { CONTRACTS_EXCHANGE, deadLetterQueueName, queueName } from '../src/infrastructure/messaging/topology';
-import { validEvent, validPayload } from './fixtures';
+import { plannedPayload, validEvent, validPayload } from './fixtures';
 import { FakeBroker, InMemoryDb, InMemoryIngestedEventStore, publishEvent, recordingLogger, type FakeTx } from './fakes';
 import { deepEqual } from './deepEqual';
 
@@ -41,6 +41,8 @@ describe('invalid events are dead-lettered without side effects', () => {
     ['contract.signed', 'hour 24', { signedAt: '2026-10-12T24:00:00Z' }],
     ['contract.settled', 'extra field named constructor', { constructor: 'x' }],
     ['contract.settled', 'extra field named toString', { toString: 'x' }],
+    ['contract.settled', 'an unrelated field next to the planned ones', { ...plannedPayload('contract.settled'), surprise: 1 }],
+    ['contract.settled', 'a planned field that breaks its rule', { ...plannedPayload('contract.settled'), settledMilestones: -1 }],
   ];
 
   for (const [eventType, label, override] of cases) {

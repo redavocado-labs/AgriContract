@@ -13,7 +13,7 @@ import addFormatsModule from 'ajv-formats';
 import yaml from 'js-yaml';
 import { INGESTED_EVENT_TYPES } from '../src/domain/ingestedEvents';
 import { EVENT_CONTRACTS, validateCanonicalEvent, type Rule } from '../src/infrastructure/messaging/eventContracts';
-import { validEvent, validPayload } from './fixtures';
+import { plannedPayload, validEvent, validPayload } from './fixtures';
 import { deepEqual } from './deepEqual';
 
 const here = __dirname;
@@ -27,6 +27,12 @@ function defFor(eventType: string): any {
   const found = Object.values(defs).find((d) => d?.allOf?.[1]?.properties?.eventType?.const === eventType);
   assert.ok(found, `${eventType} not found in golden-flow-events.yaml`);
   return found.allOf[1];
+}
+
+/** The payload schema with its x-planned-properties allowed, still not required: what analytics must accept. */
+function payloadSchemaFor(eventType: string): any {
+  const { 'x-planned-properties': planned, ...schema } = defFor(eventType).properties.payload;
+  return { ...schema, properties: { ...schema.properties, ...planned } };
 }
 
 function resolveRef(ref: string): any {
@@ -82,6 +88,12 @@ describe('production rules match golden-flow-events.yaml', () => {
         assert.equal(payloadSchema.additionalProperties, false);
       });
 
+      it('same planned fields (x-planned-properties)', () => {
+        const planned = Object.keys(payloadSchema['x-planned-properties'] ?? {}).sort();
+        deepEqual(Object.keys(contract.planned ?? {}).sort(), planned);
+        deepEqual(Object.keys(plannedPayload(eventType)).sort(), planned, 'the fixture covers every planned field');
+      });
+
       it('same enum values for every enum field', () => {
         for (const [field, rule] of Object.entries(contract.payload)) {
           const expected = yamlEnum(payloadSchema.properties[field]);
@@ -108,16 +120,18 @@ describe('validator and YAML schema agree', () => {
   ];
 
   for (const eventType of INGESTED_EVENT_TYPES) {
-    const payloadSchema = defFor(eventType).properties.payload;
+    const payloadSchema = payloadSchemaFor(eventType);
 
-    it(`${eventType}: the valid fixture passes both`, () => {
-      const payload = validPayload(eventType);
-      assert.equal(valid(payloadSchema, payload), true);
-      deepEqual(validateCanonicalEvent(validEvent(eventType, 'agg-1', { payload }), eventType), []);
+    it(`${eventType}: the valid fixture passes both, with and without the planned fields`, () => {
+      const today = validPayload(eventType);
+      for (const payload of [today, { ...today, ...plannedPayload(eventType) }]) {
+        assert.equal(valid(payloadSchema, payload), true);
+        deepEqual(validateCanonicalEvent(validEvent(eventType, 'agg-1', { payload }), eventType), []);
+      }
     });
 
     it(`${eventType}: dropping any field, adding a field or replacing a value gives the same verdict in both`, () => {
-      const base = validPayload(eventType);
+      const base = { ...validPayload(eventType), ...plannedPayload(eventType) };
       const mutants: Array<[string, Record<string, unknown>]> = [['empty payload', {}], ['unknown field', { ...base, extra: 'x' }]];
       // names that exist on every object (review finding: the `in` operator accepted them as known fields)
       for (const name of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', '__proto__']) {
