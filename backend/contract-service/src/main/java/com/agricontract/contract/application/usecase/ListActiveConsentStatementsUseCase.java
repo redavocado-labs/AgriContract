@@ -2,7 +2,7 @@ package com.agricontract.contract.application.usecase;
 
 import com.agricontract.contract.domain.model.consent.ConsentStatement;
 import com.agricontract.contract.domain.model.consent.ConsentStatements;
-import com.agricontract.contract.domain.model.consent.DisputeExitConsentStatements;
+import com.agricontract.contract.domain.model.consent.SignedContractConsentStatements;
 import com.agricontract.contract.domain.model.consent.OperationalConsentStatements;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +23,7 @@ public class ListActiveConsentStatementsUseCase {
 
     private final ConsentStatements signing;
     private final OperationalConsentStatements operational;
-    private final DisputeExitConsentStatements disputeExits;
+    private final SignedContractConsentStatements disputeExits;
 
     public record ActiveStatement(String actionType, String role, ConsentStatement statement) {
         /** A statement code is always {action}_AS_{role}. */

@@ -22,7 +22,7 @@ import com.agricontract.contract.domain.exception.UnauthorizedContractAccessExce
 import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.termination.TerminationGuard;
 import com.agricontract.contract.domain.model.consent.ConsentEvidence;
-import com.agricontract.contract.domain.model.consent.DisputeExitConsentStatements;
+import com.agricontract.contract.domain.model.consent.SignedContractConsentStatements;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.dispute.DisputeExitType;
 import com.agricontract.contract.domain.model.dispute.DisputeExitWindow;
@@ -71,7 +71,7 @@ public class DisputeExitUseCases {
     private final IdempotencyStore idempotencyStore;
     private final ContractRepository contracts;
     private final DisputeExitStep step;
-    private final DisputeExitConsentStatements statements;
+    private final SignedContractConsentStatements statements;
     private final ConsentEvidenceRepository consents;
     private final OtpChallengeIssuer issuer;
     private final OtpChallengeRepository challenges;

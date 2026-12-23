@@ -1,5 +1,21 @@
 package com.agricontract.contract.infrastructure.messaging;
 
+import com.agricontract.contract.application.dto.OtpEmail;
+import com.agricontract.contract.application.dto.SignChallengeView;
+import com.agricontract.contract.application.dto.TerminationCommands;
+import com.agricontract.contract.application.dto.UserInfo;
+import com.agricontract.contract.application.exception.SignerNotEligibleException;
+import com.agricontract.contract.application.port.OtpEmailPort;
+import com.agricontract.contract.application.port.UserPort;
+import com.agricontract.contract.application.service.OtpChallengeIssuer;
+import com.agricontract.contract.application.service.SignerEligibility;
+import com.agricontract.contract.application.service.TerminationConsent;
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcTerminationChallengeRepository;
+import com.agricontract.contract.infrastructure.otp.OtpConfiguration;
+import com.agricontract.contract.infrastructure.persistence.signature.JdbcOtpChallengeRepository;
+import com.agricontract.contract.infrastructure.persistence.consent.JdbcConsentEvidenceRepository;
+import java.util.Collections;
+import java.util.Optional;
 import com.agricontract.contract.infrastructure.persistence.breach.JdbcBreachCaseRepository;
 
 import com.agricontract.contract.application.service.ReplacementGuard;
@@ -14,8 +30,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
-import com.agricontract.contract.application.dto.MutualTerminationCommand;
-import com.agricontract.contract.application.dto.ExecuteTerminationCommand;
 import com.agricontract.contract.application.usecase.ExecuteTerminationUseCase;
 import com.agricontract.contract.application.dto.RetryRemedyLegsCommand;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
@@ -111,6 +125,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         ContractTermsConfiguration.class, ConsentConfiguration.class, JdbcRemedyDecisionRepository.class,
         JdbcContractTerminationRepository.class, JdbcMutualTerminationProposalRepository.class,
         MutualTerminationUseCases.class, ExecuteTerminationUseCase.class, TerminationRecorder.class, JdbcMilestoneRepository.class,
+        TerminationConsent.class, SignerEligibility.class, OtpChallengeIssuer.class, OtpConfiguration.class,
+        JdbcOtpChallengeRepository.class, JdbcConsentEvidenceRepository.class, JdbcTerminationChallengeRepository.class,
         ContractTerminalGuardIntegrationTest.FixedClockConfiguration.class})
 @Testcontainers
 class ContractTerminalGuardIntegrationTest {
@@ -129,6 +145,19 @@ class ContractTerminalGuardIntegrationTest {
         @Primary
         Clock terminationTestClock() {
             return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+
+        static final List<OtpEmail> sent = Collections.synchronizedList(new ArrayList<>());
+
+        @Bean
+        UserPort userPort() {
+            return userId -> Optional.of(new UserInfo(userId, "HTX", userId + "@x.test",
+                    userId.equals(BUYER) ? "BUYER" : "SELLER", "VERIFIED", null, null));
+        }
+
+        @Bean
+        OtpEmailPort otpEmailPort() {
+            return sent::add;
         }
     }
 
@@ -162,6 +191,7 @@ class ContractTerminalGuardIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        FixedClockConfiguration.sent.clear();
         contract = offered();
         setStatus(ContractStatus.ACTIVE);
     }
@@ -296,11 +326,11 @@ class ContractTerminalGuardIntegrationTest {
 
     @Test
     void proposalUsesVietnamBusinessDays_andNotifiesTheCounterpartyOnce() throws Exception {
-        MutualTerminationCommand propose = mutualCommand(BUYER);
+        TerminationCommands.ProposeMutual propose = proposal(BUYER);
 
         mutual.propose(propose);
         mutual.propose(propose);
-        mutual.propose(mutualCommand(BUYER));
+        mutual.propose(proposal(BUYER));
 
         // Friday 1 January is a holiday, followed by the weekend. The deadline is Wednesday night in Vietnam.
         Instant deadline = Instant.parse("2027-01-06T16:59:59.999Z");
@@ -317,6 +347,8 @@ class ContractTerminalGuardIntegrationTest {
         JsonNode payload = mails.get(0).get("payload");
         assertThat(payload.get("recipients").findValuesAsText("userId")).containsExactly(SELLER);
         assertThat(payload.get("expiresAt").asText()).isEqualTo(deadline.toString());
+        assertThat(consents("PROPOSE_MUTUAL_TERMINATION")).as("one consent for the one proposal")
+                .containsExactly(BUYER);
 
         assertThat(load().getPendingTerminalDecisionId()).isNull();
     }
@@ -327,10 +359,17 @@ class ContractTerminalGuardIntegrationTest {
         String fundedId = planned.get(0).milestoneId();
         List<String> abandonedIds = planned.stream().map(Milestone::milestoneId).toList();
 
-        mutual.propose(mutualCommand(BUYER));
-        MutualTerminationCommand confirm = mutualCommand(SELLER);
+        mutual.propose(proposal(BUYER));
+        SignChallengeView challenge = initiateConfirm(SELLER);
+        assertThat(FixedClockConfiguration.sent).singleElement().satisfies(mail -> {
+            assertThat(mail.purpose()).isEqualTo("CONFIRM_MUTUAL_TERMINATION");
+            assertThat(mail.recipientUserId()).isEqualTo(SELLER);
+        });
+        assertThat(load().getPendingTerminalDecisionId()).as("the code alone ends nothing").isNull();
+        TerminationCommands.ConfirmMutual confirm = confirmation(SELLER, challenge, codeOf(challenge));
         mutual.confirm(confirm);
         mutual.confirm(confirm);
+        assertThat(consents("CONFIRM_MUTUAL_TERMINATION")).containsExactly(SELLER);
 
         Contract waiting = load();
         String decisionId = waiting.getPendingTerminalDecisionId();
@@ -405,9 +444,10 @@ class ContractTerminalGuardIntegrationTest {
 
     @Test
     void confirmationRechecksFunding_andTheSameKeyCanBeRetriedAfterTheLockArrives() {
-        mutual.propose(mutualCommand(BUYER));
+        mutual.propose(proposal(BUYER));
+        SignChallengeView challenge = initiateConfirm(SELLER);
         Milestone funding = insertMilestones(false).get(0);
-        MutualTerminationCommand confirm = mutualCommand(SELLER);
+        TerminationCommands.ConfirmMutual confirm = confirmation(SELLER, challenge, codeOf(challenge));
 
         assertThatThrownBy(() -> mutual.confirm(confirm))
                 .isInstanceOf(ContractConflictException.class)
@@ -436,11 +476,18 @@ class ContractTerminalGuardIntegrationTest {
                 SignerRole.SELLER, BreachReasonCode.LATE_DELIVERY, null, DecisionSource.SYSTEM,
                 VndAmount.parse("0.00"), VndAmount.parse("0.00"), 0, List.of(), NOW, NOW);
         tx.inTransaction(() -> remedyDecisions.insert(basis));
-        assertThatThrownBy(() -> breach.execute(new ExecuteTerminationCommand(id(), SELLER, UUID.randomUUID(),
-                basisId, null))).isInstanceOf(com.agricontract.contract.domain.exception.UnauthorizedContractAccessException.class);
-        var command = new ExecuteTerminationCommand(id(), BUYER, UUID.randomUUID(), basisId, null);
+        assertThatThrownBy(() -> breach.initiate(initiateExecute(SELLER, basisId, UUID.randomUUID())))
+                .isInstanceOf(com.agricontract.contract.domain.exception.UnauthorizedContractAccessException.class);
+        assertThat(FixedClockConfiguration.sent).isEmpty();
+        TerminationCommands.InitiateExecute initiate = initiateExecute(BUYER, basisId, UUID.randomUUID());
+        SignChallengeView challenge = breach.initiate(initiate);
+        assertThat(breach.initiate(initiate)).as("a replay is the same code").isEqualTo(challenge);
+        assertThat(FixedClockConfiguration.sent).extracting(OtpEmail::purpose).containsExactly("TERMINATE_FOR_BREACH");
+        var command = new TerminationCommands.Execute(id(), BUYER, UUID.randomUUID(), basisId, null,
+                new TerminationCommands.Code(challenge.otpId(), codeOf(challenge), NOW));
         breach.execute(command);
         breach.execute(command);
+        assertThat(consents("TERMINATE_FOR_BREACH")).containsExactly(BUYER);
         Contract pending = load();
         String decisionId = pending.getPendingTerminalDecisionId();
         assertThat(pending.getStatus()).isEqualTo(ContractStatus.ACTIVE);
@@ -456,8 +503,107 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(load().getStatus()).isEqualTo(ContractStatus.TERMINATED);
     }
 
-    private MutualTerminationCommand mutualCommand(String userId) {
-        return new MutualTerminationCommand(id(), userId, UUID.randomUUID());
+    /** D137: every refusal below leaves the contract running and the same Idempotency-Key usable. */
+    @Test
+    void confirmingNeedsTheRightCode_aFreshLogin_andTheStatementInForce() {
+        mutual.propose(proposal(BUYER));
+        assertConflict(ContractConflictException.CONSENT_STATEMENT_OUTDATED, () -> mutual.initiateConfirm(
+                new TerminationCommands.InitiateConfirmMutual(id(), SELLER, UUID.randomUUID(),
+                        new TerminationCommands.Consent("0.9", signedHash()), NOW)));
+        assertConflict(ContractConflictException.PRESENTED_CONTENT_STALE, () -> mutual.initiateConfirm(
+                new TerminationCommands.InitiateConfirmMutual(id(), SELLER, UUID.randomUUID(),
+                        new TerminationCommands.Consent("1.0", "a".repeat(64)), NOW)));
+        assertThatThrownBy(() -> mutual.initiateConfirm(new TerminationCommands.InitiateConfirmMutual(id(), SELLER,
+                UUID.randomUUID(), consent(), NOW.minusSeconds(301))))
+                .isInstanceOfSatisfying(SignerNotEligibleException.class, e ->
+                        assertThat(e.getCode()).isEqualTo(SignerNotEligibleException.STEP_UP_REQUIRED));
+        assertConflict(ContractConflictException.MUTUAL_PROPOSAL_CONFLICT, () -> initiateConfirm(BUYER));
+        assertThat(FixedClockConfiguration.sent).as("nothing was mailed").isEmpty();
+        assertThat(consents("CONFIRM_MUTUAL_TERMINATION")).isEmpty();
+
+        SignChallengeView challenge = initiateConfirm(SELLER);
+        String code = codeOf(challenge);
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        TerminationCommands.ConfirmMutual right = confirmation(SELLER, challenge, code);
+        assertConflict("OTP_INVALID", () -> mutual.confirm(new TerminationCommands.ConfirmMutual(id(), SELLER,
+                right.idempotencyKey(), new TerminationCommands.Code(challenge.otpId(), wrong, NOW))));
+        assertThat(jdbc.queryForObject("SELECT attempt_count FROM signature_otp WHERE otp_id = ?", Integer.class,
+                challenge.otpId().toString())).as("counted and committed").isEqualTo(1);
+        assertThatThrownBy(() -> mutual.confirm(confirmation(BUYER, challenge, code)))
+                .isInstanceOf(com.agricontract.contract.domain.exception.UnauthorizedContractAccessException.class);
+        assertThat(load().getPendingTerminalDecisionId()).isNull();
+
+        mutual.confirm(right);
+        assertThat(load().getPendingTerminalStatus()).isEqualTo(ContractStatus.TERMINATED);
+    }
+
+    @Test
+    void aCodeOnlyEndsTheContractOnTheDecisionItWasSentFor() {
+        insertMilestones(true);
+        String first = fault();
+        String second = fault();
+        SignChallengeView challenge = breach.initiate(initiateExecute(BUYER, first, UUID.randomUUID()));
+        TerminationCommands.Code code = new TerminationCommands.Code(challenge.otpId(), codeOf(challenge), NOW);
+
+        assertConflict("OTP_CHALLENGE_NOT_FOUND", () -> breach.execute(new TerminationCommands.Execute(id(), BUYER,
+                UUID.randomUUID(), second, null, code)));
+        assertConflict("OTP_CHALLENGE_NOT_FOUND", () -> mutual.confirm(new TerminationCommands.ConfirmMutual(id(),
+                BUYER, UUID.randomUUID(), code)));
+        assertThat(load().getPendingTerminalDecisionId()).isNull();
+
+        breach.execute(new TerminationCommands.Execute(id(), BUYER, UUID.randomUUID(), first, null, code));
+        assertThat(load().getPendingTerminalStatus()).isEqualTo(ContractStatus.TERMINATED);
+    }
+
+    private static void assertConflict(String code, org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(ContractConflictException.class, e ->
+                assertThat(e.getCode()).isEqualTo(code));
+    }
+
+    /** A final contract-level fault of the seller. */
+    private String fault() {
+        String decisionId = UUID.randomUUID().toString();
+        tx.inTransaction(() -> remedyDecisions.insert(new RemedyDecision(decisionId, id(), null, null,
+                RemedyStatus.FINALIZED, SignerRole.SELLER, BreachReasonCode.LATE_DELIVERY, null, DecisionSource.SYSTEM,
+                VndAmount.parse("0.00"), VndAmount.parse("0.00"), 0, List.of(), NOW, NOW)));
+        return decisionId;
+    }
+
+    private TerminationCommands.ProposeMutual proposal(String userId) {
+        return new TerminationCommands.ProposeMutual(id(), userId, UUID.randomUUID(), consent());
+    }
+
+    private SignChallengeView initiateConfirm(String userId) {
+        return mutual.initiateConfirm(new TerminationCommands.InitiateConfirmMutual(id(), userId, UUID.randomUUID(),
+                consent(), NOW));
+    }
+
+    private TerminationCommands.ConfirmMutual confirmation(String userId, SignChallengeView challenge, String code) {
+        return new TerminationCommands.ConfirmMutual(id(), userId, UUID.randomUUID(),
+                new TerminationCommands.Code(challenge.otpId(), code, NOW));
+    }
+
+    private TerminationCommands.InitiateExecute initiateExecute(String userId, String decisionId, UUID key) {
+        return new TerminationCommands.InitiateExecute(id(), userId, key, decisionId, null, consent(), NOW);
+    }
+
+    private TerminationCommands.Consent consent() {
+        return new TerminationCommands.Consent("1.0", signedHash());
+    }
+
+    private String signedHash() {
+        return load().getCoffeeTerms().signedContentHash();
+    }
+
+    private static String codeOf(SignChallengeView challenge) {
+        return FixedClockConfiguration.sent.stream().filter(m -> m.requestId().equals(challenge.otpId().toString()))
+                .findFirst().orElseThrow().otpCode();
+    }
+
+    /** Who gave this consent on the contract, in order. */
+    private List<String> consents(String action) {
+        return jdbc.queryForList("SELECT actor_user_id FROM consent_evidence WHERE action_type = ? AND subject_id = ?",
+                String.class, action, id());
     }
 
     private List<Milestone> insertMilestones(boolean lockFirst) {

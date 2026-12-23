@@ -1,5 +1,11 @@
 package com.agricontract.contract.infrastructure.replacement;
 
+import com.agricontract.contract.application.service.TerminationConsent;
+import com.agricontract.contract.application.service.OtpChallengeIssuer;
+import com.agricontract.contract.infrastructure.otp.OtpConfiguration;
+import com.agricontract.contract.infrastructure.persistence.consent.JdbcConsentEvidenceRepository;
+import com.agricontract.contract.infrastructure.persistence.termination.JdbcTerminationChallengeRepository;
+import com.agricontract.contract.application.port.OtpEmailPort;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,7 +22,7 @@ import static org.mockito.Mockito.when;
 
 import com.agricontract.contract.application.dto.ListingReservation;
 import com.agricontract.contract.application.dto.ListingResponse;
-import com.agricontract.contract.application.dto.MutualTerminationCommand;
+import com.agricontract.contract.application.dto.TerminationCommands;
 import com.agricontract.contract.application.dto.ReplacementCommand;
 import com.agricontract.contract.application.dto.UserInfo;
 import com.agricontract.contract.application.port.ListingPort;
@@ -118,6 +124,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class, ConsentConfiguration.class,
         JdbcRemedyDecisionRepository.class, JdbcContractTerminationRepository.class,
         JdbcMutualTerminationProposalRepository.class, MutualTerminationUseCases.class, TerminationRecorder.class,
+        TerminationConsent.class, OtpChallengeIssuer.class, OtpConfiguration.class, JdbcConsentEvidenceRepository.class,
+        JdbcTerminationChallengeRepository.class,
         JdbcMilestoneRepository.class, JdbcBreachCaseRepository.class, JdbcReplacementProposalRepository.class,
         ReplacementGuard.class, ReplacementSigning.class, ReplacementUseCases.class, SignerEligibility.class,
         ReservationCompensation.class, ExpireReplacementDraftsUseCase.class,
@@ -145,6 +153,11 @@ class ReplacementIntegrationTest {
         @Bean
         UserPort userPort() {
             return mock(UserPort.class);
+        }
+
+        @Bean
+        OtpEmailPort otpEmailPort() {
+            return mock(OtpEmailPort.class);
         }
     }
 
@@ -229,7 +242,8 @@ class ReplacementIntegrationTest {
         assertThatThrownBy(() -> replacements.propose(proposeBy(BUYER)))
                 .isInstanceOfSatisfying(ContractConflictException.class, e ->
                         assertThat(e.getCode()).isEqualTo(ContractConflictException.MUTUAL_PROPOSAL_CONFLICT));
-        assertThatThrownBy(() -> mutual.propose(new MutualTerminationCommand(id(), BUYER, UUID.randomUUID())))
+        assertThatThrownBy(() -> mutual.propose(new TerminationCommands.ProposeMutual(id(), BUYER,
+                UUID.randomUUID(), new TerminationCommands.Consent("1.0", "a".repeat(64)))))
                 .as("no mutual termination beside an open replacement")
                 .isInstanceOfSatisfying(ContractConflictException.class, e ->
                         assertThat(e.getCode()).isEqualTo(ContractConflictException.MUTUAL_PROPOSAL_CONFLICT));

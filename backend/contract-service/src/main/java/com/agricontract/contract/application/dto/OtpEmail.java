@@ -15,6 +15,7 @@ public record OtpEmail(String requestId, String recipientUserId, String recipien
     public static final String CONCEDE_DISPUTE = "CONCEDE_DISPUTE";
     /** D57: the code confirms a settlement proposal or acceptance for a milestone dispute. */
     public static final String SETTLE_DISPUTE = "SETTLE_DISPUTE";
+    // D137: CONFIRM_MUTUAL_TERMINATION and TERMINATE_FOR_BREACH are sent as the name of their ConsentActionType.
 
     /** A signing code: no purpose on the wire, exactly as before D42. */
     public OtpEmail(String requestId, String recipientUserId, String recipientEmail, String contractId,

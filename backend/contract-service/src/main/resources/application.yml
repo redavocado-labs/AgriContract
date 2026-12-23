@@ -91,10 +91,14 @@ contract:
       # D127 (#244): force majeure claim (seller) and decision (ARBITRATOR).
       CLAIM_FORCE_MAJEURE: "1.1"
       RESOLVE_FORCE_MAJEURE: "1.1"
-    # D57, D92: ending a milestone dispute, high-risk tier (checkbox + fresh login + OTP).
-    dispute-exit-versions:
+    # Statements about a signed contract. D57, D92: ending a milestone dispute. D137: ending the contract.
+    # All high-risk (checkbox + fresh login + OTP) but PROPOSE_MUTUAL_TERMINATION, which the other party confirms.
+    signed-contract-versions:
       CONCEDE_DISPUTE: "1.1"
       SETTLE_DISPUTE: "1.1"
+      PROPOSE_MUTUAL_TERMINATION: "1.0"
+      CONFIRM_MUTUAL_TERMINATION: "1.0"
+      TERMINATE_FOR_BREACH: "1.0"
   milestone:
     # D75: the seller may correct the declared weight for this long after the first declaration (never extended),
     # while the buyer has not recorded receipt. Lower it on the demo (e.g. PT5M).

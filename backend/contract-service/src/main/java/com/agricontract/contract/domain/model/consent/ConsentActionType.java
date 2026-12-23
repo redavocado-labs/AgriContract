@@ -22,5 +22,11 @@ public enum ConsentActionType {
     /** D57, D92: a party accepts the other party's position in a milestone dispute. High-risk tier: fresh login + OTP. */
     CONCEDE_DISPUTE,
     /** D57, D92: a party proposes or accepts an agreed seller entitlement for a disputed milestone. Fresh login + OTP. */
-    SETTLE_DISPUTE
+    SETTLE_DISPUTE,
+    /** D137: a party proposes to end the contract by agreement. Operational tier, no OTP: the other party confirms. */
+    PROPOSE_MUTUAL_TERMINATION,
+    /** D137: the other party accepts that proposal and ends the contract. High-risk tier: fresh login + OTP. */
+    CONFIRM_MUTUAL_TERMINATION,
+    /** D137: the injured party ends the contract on a final fault decision. High-risk tier: fresh login + OTP. */
+    TERMINATE_FOR_BREACH
 }
