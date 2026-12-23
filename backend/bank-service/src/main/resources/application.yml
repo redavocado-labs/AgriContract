@@ -49,6 +49,9 @@ bank:
 service:
   # No default: startup fails without it, and InternalSecretFilter rejects a blank value.
   internal-secret: ${SERVICE_INTERNAL_SECRET}
+gateway:
+  # No default: AdminGatewayFilter rejects a blank value.
+  internal-secret: ${GATEWAY_INTERNAL_SECRET}
 server:
   port: ${SERVER_PORT:8086}
 management:

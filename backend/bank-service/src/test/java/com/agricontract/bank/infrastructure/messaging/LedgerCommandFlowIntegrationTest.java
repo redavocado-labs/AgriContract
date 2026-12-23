@@ -102,6 +102,7 @@ class LedgerCommandFlowIntegrationTest {
     private static final String ORG_ID = "test-verifier";
     private static final String VERIFIER_EMAIL = "verifier@example.com";
     private static final String ADMIN_EMAIL = "admin@example.com";
+    private static final String GATEWAY_SECRET = "test-only-gateway-secret";
     private static final KeyPair VERIFIER_KEY;
     private static final String FINGERPRINT;
     private static final String PUBLIC_KEY_PEM;
@@ -152,6 +153,7 @@ class LedgerCommandFlowIntegrationTest {
                 Map.entry("agricontract.eventing.outbox.poll-interval", "PT0.2S"),
                 Map.entry("bank.dlq-monitor.enabled", "false"),
                 Map.entry("service.internal-secret", "test-only-internal-secret"),
+                Map.entry("gateway.internal-secret", GATEWAY_SECRET),
                 Map.entry("bank.external-verifier.genesis-public-key", PUBLIC_KEY_PEM),
                 Map.entry("bank.external-verifier.org-id", ORG_ID),
                 Map.entry("bank.external-verifier.contact-email", VERIFIER_EMAIL),
@@ -733,6 +735,61 @@ class LedgerCommandFlowIntegrationTest {
         send(after);
         FrozenSchemas.assertEvent("bankLockCompleted", receive(1).getFirst());
         assertThat(ledgerEntryCount(after)).isEqualTo(1);
+    }
+
+    /** #912: ADMIN reads the lock state and who changed it, through the restricted runtime account. */
+    @Test
+    void adminReadsTheLockStateAndItsHistory() throws Exception {
+        emergency("lock", signedRequest("LOCK")).andExpect(status().isNoContent());
+        JsonNode locked;
+        try {
+            locked = lockStatus();
+        } finally {
+            emergency("unlock", signedRequest("UNLOCK")).andExpect(status().isNoContent());
+        }
+        assertThat(locked.get("locked").asBoolean()).isTrue();
+        assertThat(locked.at("/history/0/action").asText()).isEqualTo("LOCKED");
+        assertThat(locked.at("/history/0/reason").asText()).isEqualTo("test reason");
+        assertThat(locked.at("/history/0/verifierOrgId").asText()).isEqualTo(ORG_ID);
+        assertThat(locked.get("since")).isEqualTo(locked.at("/history/0/occurredAt"));
+
+        JsonNode unlocked = lockStatus();
+        assertThat(unlocked.get("locked").asBoolean()).isFalse();
+        assertThat(unlocked.get("since").isNull()).isTrue();
+        assertThat(unlocked.at("/history/0/action").asText()).isEqualTo("UNLOCKED");
+        assertThat(unlocked.at("/history/0/reason").asText()).isEqualTo("test reason");
+        assertThat(unlocked.at("/history/0/verifierOrgId").asText()).isEqualTo(ORG_ID);
+        assertThat(unlocked.at("/history/1")).isEqualTo(locked.at("/history/0"));
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "BUYER,403", "SELLER,403", "INSPECTOR,403", "OPERATOR,403", "ARBITRATOR,403", "'BUYER,ADMIN',200"})
+    void onlyAdminReadsTheLockState(String roles, int expected) throws Exception {
+        mvc.perform(lockStatusRequest(GATEWAY_SECRET, roles)).andExpect(status().is(expected));
+    }
+
+    @Test
+    void lockStateNeedsTheGatewaySecret() throws Exception {
+        for (var request : List.of(lockStatusRequest("wrong", "ADMIN"),
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/admin/security/locks"))) {
+            var result = mvc.perform(request).andExpect(status().isUnauthorized()).andReturn();
+            FrozenSchemas.assertApiSchema("ErrorEnvelope", JSON.readTree(result.getResponse().getContentAsByteArray()));
+        }
+    }
+
+    private JsonNode lockStatus() throws Exception {
+        var result = mvc.perform(lockStatusRequest(GATEWAY_SECRET, "ADMIN")).andExpect(status().isOk()).andReturn();
+        JsonNode body = JSON.readTree(result.getResponse().getContentAsByteArray());
+        FrozenSchemas.assertApiSchema("SystemLockStatus", body);
+        return body;
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder lockStatusRequest(
+            String secret, String roles) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/admin/security/locks")
+                .header("X-Gateway-Secret", secret).header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-User-Role", roles);
     }
 
     @Test
