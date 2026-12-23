@@ -72,6 +72,8 @@ class LedgerAuditReconciliationMySqlTest {
     private static final Duration WINDOW = Duration.ofDays(2);
     private static final Instant FROM = TO.minus(WINDOW);
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final AuditRequest LIST_REQUEST = new AuditRequest("GET",
+            "sourceType=MILESTONE_EVENT&from=" + FROM + "&to=" + TO, INTERNAL_SECRET);
 
     private static JdbcTemplate admin;
     private static JdbcTemplate runtime;
@@ -80,6 +82,8 @@ class LedgerAuditReconciliationMySqlTest {
     private HttpServer server;
     private LedgerAuditReconciliationJob job;
     private final List<AuditRequest> requests = new CopyOnWriteArrayList<>();
+    private List<String> auditedContracts = List.of(CONTRACT);
+    private int listStatus = 200;
 
     @BeforeAll
     static void initializeDatabase() {
@@ -123,7 +127,7 @@ class LedgerAuditReconciliationMySqlTest {
 
         job.run();
 
-        assertThat(requests).containsExactly(expectedRequest(CONTRACT));
+        assertThat(requests).containsExactly(LIST_REQUEST, expectedRequest(CONTRACT));
         assertThat(commands()).isEmpty();
         assertThat(ledgerRows()).containsExactlyElementsOf(before);
     }
@@ -164,7 +168,7 @@ class LedgerAuditReconciliationMySqlTest {
     @Test
     void audit503AlertsAndAbortsRunWithoutChangingLedgerOrOutbox(CapturedOutput output) throws IOException {
         // The first contract has a mismatch, but the second audit request aborts the whole run.
-        addLeg(OTHER_CONTRACT, MILESTONE, "REFUND_TO_BUYER", "MILESTONE_PAYMENT", "60.00", FROM);
+        auditedContracts = List.of(CONTRACT, OTHER_CONTRACT);
         admin.update("UPDATE ledger_entry SET amount = 65.00 WHERE contract_id = ? AND entry_type = 'REFUND_TO_BUYER'",
                 CONTRACT);
         var before = ledgerRows();
@@ -172,15 +176,47 @@ class LedgerAuditReconciliationMySqlTest {
 
         assertThatCode(job::run).doesNotThrowAnyException();
 
-        assertThat(requests).containsExactly(expectedRequest(CONTRACT), expectedRequest(OTHER_CONTRACT));
+        assertThat(requests).containsExactly(LIST_REQUEST, expectedRequest(CONTRACT),
+                expectedRequest(OTHER_CONTRACT));
         assertThat(output).contains("ERROR", "event=ledger_audit_reconciliation_unavailable reason=audit returned HTTP 503");
         assertThat(commands()).isEmpty();
         assertThat(ledgerRows()).containsExactlyElementsOf(before);
     }
 
+    /** #1068: bank_db restored from a backup older than the settlement; the ledger has nothing of the contract left. */
+    @Test
+    void settledMilestoneMissingFromTheLedgerIsReported() throws IOException {
+        admin.update("DELETE FROM ledger_entry WHERE contract_id = ?", CONTRACT);
+        startAuditServer(settlement(false), false);
+
+        job.run();
+
+        List<String> alerts = commands();
+        assertThat(alerts).hasSize(1);
+        JsonNode envelope = JSON.readTree(alerts.getFirst());
+        FrozenSchemas.assertNotification("reconciliationMismatchRequested", envelope);
+        JsonNode legs = envelope.at("/payload/mismatchSummary/legs");
+        assertThat(legs.at("/RELEASE_TO_SELLER/expected").asText()).isEqualTo("70.00");
+        assertThat(legs.at("/RELEASE_TO_SELLER/ledger").asText()).isEqualTo("0.00");
+        assertThat(legs.at("/REFUND_TO_BUYER/ledger").asText()).isEqualTo("0.00");
+    }
+
+    @Test
+    void auditFailingOnTheContractListStopsTheRunWithoutAlerts(CapturedOutput output) throws IOException {
+        listStatus = 503;
+        startAuditServer(settlement(false), false);
+
+        assertThatCode(job::run).doesNotThrowAnyException();
+
+        assertThat(requests).containsExactly(LIST_REQUEST);
+        assertThat(output).contains("ERROR", "event=ledger_audit_reconciliation_unavailable reason=audit returned HTTP 503");
+        assertThat(commands()).isEmpty();
+    }
+
     private void startAuditServer(JsonNode response, boolean failSecondContract) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/internal/v1/audit/records", exchange -> respond(exchange, response, failSecondContract));
+        server.createContext("/internal/v1/audit/contract-ids", this::respondContractIds);
         server.start();
         Clock clock = Clock.fixed(TO, ZoneOffset.UTC);
         var client = new InternalAuditClient(RestClient.builder(), "http://127.0.0.1:" + server.getAddress().getPort(),
@@ -191,6 +227,19 @@ class LedgerAuditReconciliationMySqlTest {
                 new SpringTransactionRunner(new DataSourceTransactionManager(dataSource)),
                 clock, new SimpleMeterRegistry(), List.of(ADMIN_EMAIL));
         job = new LedgerAuditReconciliationJob(new ReconcileLedgerWithAudit(ledger, client, notifications), clock, WINDOW);
+    }
+
+    private void respondContractIds(HttpExchange exchange) throws IOException {
+        try (exchange) {
+            requests.add(new AuditRequest(exchange.getRequestMethod(), exchange.getRequestURI().getQuery(),
+                    exchange.getRequestHeaders().getFirst("X-Internal-Secret")));
+            JsonNode ids = JSON.valueToTree(auditedContracts);
+            FrozenSchemas.assertApiSchema("AuditedContractIds", ids);
+            byte[] body = JSON.writeValueAsBytes(ids);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(listStatus, body.length);
+            exchange.getResponseBody().write(body);
+        }
     }
 
     private void respond(HttpExchange exchange, JsonNode response, boolean failSecondContract) throws IOException {

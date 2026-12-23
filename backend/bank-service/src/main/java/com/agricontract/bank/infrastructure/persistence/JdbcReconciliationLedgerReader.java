@@ -6,10 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 
 @Repository
@@ -18,15 +15,6 @@ public class JdbcReconciliationLedgerReader implements ReconciliationLedgerReade
 
     public JdbcReconciliationLedgerReader(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-    }
-
-    @Override
-    public List<String> findActiveContracts(Instant from, Instant to) {
-        return jdbc.queryForList("""
-                SELECT DISTINCT contract_id FROM ledger_entry
-                WHERE created_at >= ? AND created_at < ?
-                ORDER BY contract_id
-                """, String.class, Timestamp.from(from), Timestamp.from(to));
     }
 
     @Override
