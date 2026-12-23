@@ -13,6 +13,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { AnchorChainHeads } from './application/anchor-chain-heads';
 import { ConversationUseCases } from './application/conversation.use-cases';
 import { ConversationEventHandlers } from './application/event-handlers';
+import { PurgeParkedEvents } from './application/purge-parked-events';
 import {
   CLOCK,
   CONVERSATION_STORE,
@@ -181,6 +182,12 @@ export class SocketLifecycle
         new AnchorChainHeads(store, clock),
     },
     ChainHeadAnchorJob,
+    {
+      provide: PurgeParkedEvents,
+      inject: [CONVERSATION_STORE, CLOCK],
+      useFactory: (store: ConversationStore, clock: Clock) =>
+        new PurgeParkedEvents(store, clock),
+    },
     ParkedEventPurgeJob,
     OutboxRelay,
     ConversationEventConsumer,
