@@ -65,9 +65,22 @@ public class HttpBankLedgerReader implements BankLedgerReader {
 
     @Override
     public List<StatementLedgerEntry> entriesOfParticipant(UUID participantId, Instant from, Instant to) {
-        String query = "participantId=" + participantId + "&from=" + encode(from.toString())
-                + "&to=" + encode(to.toString());
+        return statementEntries("participantId=" + participantId, from, to).stream()
+                .filter(entry -> participantId.equals(entry.userId()))
+                .toList();
+    }
+
+    @Override
+    public List<StatementLedgerEntry> entriesOfContract(UUID contractId, Instant from, Instant to) {
+        return statementEntries("contractId=" + contractId, from, to).stream()
+                .filter(entry -> contractId.equals(entry.contractId()))
+                .toList();
+    }
+
+    private List<StatementLedgerEntry> statementEntries(String filter, Instant from, Instant to) {
+        String query = filter + "&from=" + encode(from.toString()) + "&to=" + encode(to.toString());
         return read(query, entry -> new StatementLedgerEntry(
+                UUID.fromString(required(entry, "entryId")),
                 Instant.parse(required(entry, "createdAt")),
                 UUID.fromString(required(entry, "contractId")),
                 nullableUuid(entry, "milestoneId"),
@@ -75,10 +88,7 @@ public class HttpBankLedgerReader implements BankLedgerReader {
                 ledgerCode(entry, "entryType"),
                 ledgerCode(entry, "fundType"),
                 new BigDecimal(required(entry, "amount")),
-                nullableUuid(entry, "remedyDecisionId")))
-                .stream()
-                .filter(entry -> participantId.equals(entry.userId()))
-                .toList();
+                nullableUuid(entry, "remedyDecisionId")));
     }
 
     private <T> List<T> read(String query, Function<JsonNode, T> parseEntry) {

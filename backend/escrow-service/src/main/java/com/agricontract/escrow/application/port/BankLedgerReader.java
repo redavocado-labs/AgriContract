@@ -17,4 +17,7 @@ public interface BankLedgerReader {
 
     /** Reads ledger entries owned by the participant within the given date-time bounds. */
     List<StatementLedgerEntry> entriesOfParticipant(UUID participantId, Instant from, Instant to);
+
+    /** Reads every ledger entry of the contract within the given date-time bounds, whoever it is booked under. */
+    List<StatementLedgerEntry> entriesOfContract(UUID contractId, Instant from, Instant to);
 }

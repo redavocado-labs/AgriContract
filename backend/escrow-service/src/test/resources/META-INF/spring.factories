@@ -1,0 +1,1 @@
+org.springframework.context.ApplicationContextInitializer=com.agricontract.escrow.infrastructure.TestSigningKeyInitializer
