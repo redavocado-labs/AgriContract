@@ -223,6 +223,7 @@ describe('event parsers', () => {
     const handlers = new ConversationEventHandlers(
       new FixedClock(),
       new SequentialIds(),
+      { log: jest.fn() },
     );
 
     expect(Object.keys(ROUTES).sort()).toEqual([...routingKeys()].sort());

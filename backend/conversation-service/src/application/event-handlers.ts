@@ -102,6 +102,7 @@ export class ConversationEventHandlers {
   constructor(
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    private readonly logger: { log(message: string): void },
   ) {}
 
   /**
@@ -179,6 +180,8 @@ export class ConversationEventHandlers {
    * contract.created (D151): every contract gets its own CONTRACT
    * conversation, whether or not the offer came from an RFQ conversation
    * (conversationId is a reference only, nothing is copied); says OFFER_SENT.
+   * The parties of the chat are organizations, so a contract sent without
+   * them gets none, now or later (#980).
    */
   async contractCreated(
     tx: ConversationTx,
@@ -189,9 +192,11 @@ export class ConversationEventHandlers {
       event.buyerOrganizationId === null ||
       event.sellerOrganizationId === null
     ) {
-      throw new InconsistentEventError(
-        `contract ${event.contractId}: a contract conversation needs buyerOrganizationId and sellerOrganizationId (D132)`,
+      // Once D132 makes both ids required in contract.created, this is an InconsistentEventError again.
+      this.logger.log(
+        `CONTRACT_CHAT_SKIPPED_NO_ORGANIZATION contractId=${event.contractId}`,
       );
+      return [];
     }
     const now = this.clock.now();
     const conversation: Conversation = {
@@ -235,7 +240,7 @@ export class ConversationEventHandlers {
    * contract.signed / activated / withdrawn / terminated / settled /
    * activation_failed: the system message, if the event has one, and the
    * READ_ONLY rule again. A contract this service never linked (created
-   * before it ran) is ignored.
+   * before it ran, or without organization ids) is ignored.
    */
   async contractLifecycle(
     tx: ConversationTx,

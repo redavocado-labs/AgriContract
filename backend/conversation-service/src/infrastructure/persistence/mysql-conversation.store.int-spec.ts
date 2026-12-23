@@ -6,6 +6,7 @@
  * DB_* environment variables apply, with the usual defaults (localhost:3319).
  */
 import { randomUUID } from 'node:crypto';
+import { createEnvelope, handleDelivery } from '@agricontract/eventing';
 import { createPool, type Pool } from 'mysql2/promise';
 import {
   FakeDisputes,
@@ -23,6 +24,8 @@ import type { MessageRange } from '../../application/ports';
 import { StaffUseCases } from '../../application/staff.use-cases';
 import { validate } from '../../config/env.validation';
 import { firstBrokenSequence } from '../../domain/message';
+import type { AmqpService } from '../messaging/amqp.provider';
+import { ConversationEventConsumer } from '../messaging/conversation-event.consumer';
 import { MysqlConversationStore } from './mysql-conversation.store';
 
 const db = validate({
@@ -47,6 +50,7 @@ describe('MysqlConversationStore on real MySQL', () => {
   let useCases: ConversationUseCases;
   let staff: StaffUseCases;
   let handlers: ConversationEventHandlers;
+  const log = jest.fn<void, [string]>();
   const ids = { newId: () => randomUUID() };
   const clock = new FixedClock();
 
@@ -95,7 +99,7 @@ describe('MysqlConversationStore on real MySQL', () => {
       ids,
     );
     staff = new StaffUseCases(store, disputes, clock);
-    handlers = new ConversationEventHandlers(clock, ids);
+    handlers = new ConversationEventHandlers(clock, ids, { log });
     clock.current = new Date(clock.current.getTime() + 1_000);
   });
 
@@ -342,6 +346,54 @@ describe('MysqlConversationStore on real MySQL', () => {
         open_dispute_contract_ids: [contractId],
       },
     ]);
+  });
+
+  it('acks contract.created without the D132 organization ids: no conversation, nothing dead-lettered (#980)', async () => {
+    const contractId = randomUUID();
+    const envelope = createEnvelope({
+      eventType: 'contract.created',
+      producer: 'contract-service',
+      aggregateId: contractId,
+      // As contract-service sends it today.
+      payload: {
+        contractId,
+        listingId,
+        reservedQuantity: '1000.000',
+        createdAt: clock.now().toISOString(),
+      },
+    });
+    const consumer = new ConversationEventConsumer(
+      {} as AmqpService,
+      pool,
+      store,
+      handlers,
+      push,
+    );
+    const channel = { consume: jest.fn(), ack: jest.fn(), nack: jest.fn() };
+    log.mockClear();
+
+    expect(
+      await handleDelivery(
+        { content: Buffer.from(JSON.stringify(envelope)) },
+        {
+          channel,
+          queue: 'conversation-svc.contract.created',
+          consumer: consumer.consumerOf('contract.created'),
+        },
+      ),
+    ).toBe('ACK_PROCESSED');
+
+    expect(channel.ack).toHaveBeenCalledTimes(1);
+    expect(channel.nack).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      `CONTRACT_CHAT_SKIPPED_NO_ORGANIZATION contractId=${contractId}`,
+    );
+    const [[rows]] = (await pool.query(
+      `SELECT (SELECT COUNT(*) FROM conversation_contract WHERE contract_id = ?) AS contracts,
+              (SELECT COUNT(*) FROM processed_event WHERE event_id = ?) AS processed`,
+      [contractId, envelope.eventId],
+    )) as unknown as [Array<{ contracts: number; processed: number }>];
+    expect(rows).toEqual({ contracts: 0, processed: 1 });
   });
 
   it('anchors the head of a CONTRACT conversation into event_outbox once, never an RFQ conversation (D151)', async () => {

@@ -45,6 +45,7 @@ const created = (
 describe('ConversationEventHandlers (design §5)', () => {
   let store: InMemoryConversationStore;
   let handlers: ConversationEventHandlers;
+  let log: jest.Mock<void, [string]>;
   const run = <T>(
     work: (
       h: ConversationEventHandlers,
@@ -54,9 +55,11 @@ describe('ConversationEventHandlers (design §5)', () => {
 
   beforeEach(() => {
     store = new InMemoryConversationStore();
+    log = jest.fn<void, [string]>();
     handlers = new ConversationEventHandlers(
       new FixedClock(),
       new SequentialIds(),
+      { log },
     );
   });
 
@@ -196,15 +199,28 @@ describe('ConversationEventHandlers (design §5)', () => {
       );
     });
 
-    it('dead-letters a contract without the organizations (D132 fields not sent yet)', async () => {
-      await expect(
-        run((h, tx) =>
-          h.contractCreated(tx, created({ buyerOrganizationId: null })),
-        ),
-      ).rejects.toBeInstanceOf(InconsistentEventError);
-      expect(store.state.contracts.size).toBe(0);
-      expect(store.state.conversations.size).toBe(0);
-    });
+    it.each([
+      [
+        'either organization',
+        { buyerOrganizationId: null, sellerOrganizationId: null },
+      ],
+      ['the buyer organization', { buyerOrganizationId: null }],
+      ['the seller organization', { sellerOrganizationId: null }],
+    ])(
+      'opens no chat for a contract without %s (D132 fields not sent yet), logs it, and ignores its later events',
+      async (_case, missing) => {
+        expect(
+          await run((h, tx) => h.contractCreated(tx, created(missing))),
+        ).toEqual([]);
+        expect(log.mock.calls).toEqual([
+          [`CONTRACT_CHAT_SKIPPED_NO_ORGANIZATION contractId=${CONTRACT_ID}`],
+        ]);
+
+        expect(await lifecycle('SIGNED', 'CONTRACT_SIGNED')).toEqual([]);
+        expect(store.state.contracts.size).toBe(0);
+        expect(store.state.conversations.size).toBe(0);
+      },
+    );
   });
 
   describe('lifecycle and READ_ONLY', () => {
