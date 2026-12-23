@@ -1,0 +1,1467 @@
+[
+  {
+    "iterationIndex": 0,
+    "results": [
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/010-funded.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "milestone": {
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "milestoneIndex": 1,
+              "status": "IN_PROGRESS",
+              "fundingStatus": "LOCKED",
+              "fundingScheduledDate": "2026-12-23",
+              "committedQuantity": 1000,
+              "batchAmount": "96000000.00",
+              "effectiveUnitPrice": "96000.00",
+              "acceptedPriceAdjustment": null,
+              "expectedDeliveryDate": "2026-12-28",
+              "graceDays": 2,
+              "fundingDelayBusinessDays": 0,
+              "effectiveDeliveryDeadline": "2026-12-30",
+              "fundingFailureReason": null,
+              "fundingCure": null
+            },
+            "sellerDeclaration": null,
+            "buyerReceipt": null,
+            "flag": null,
+            "evidence": [],
+            "settlement": null,
+            "breachCaseId": null,
+            "disputeExit": null,
+            "remedyDecision": null,
+            "forceMajeure": null,
+            "forceMajeureClaimsLeft": 2
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2",
+          "responseTime": 22,
+          "duration": 22,
+          "size": 703
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "Pum0k2W50V2LoM1yWSjXa"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.245856428,
+        "name": "BF04-010 Wait for a locked milestone",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/010-funded",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/015-funding-ledger.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8086/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": [
+            {
+              "entryId": "4fff38a1-5936-4d48-ad7a-3b90722ef09b",
+              "sourceEventId": "8ddbae84-2944-4ff8-883a-e66bb489b3c4",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "LOCK_BUYER_DEPOSIT",
+              "fundType": "BUYER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "4800000.00",
+              "createdAt": "2026-12-23T10:43:43.596153Z"
+            },
+            {
+              "entryId": "49a00e20-6663-4a3f-9c14-7080d49394cd",
+              "sourceEventId": "fddae600-f518-4e55-967f-704dfc6174c0",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "LOCK_SELLER_DEPOSIT",
+              "fundType": "SELLER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "2880000.00",
+              "createdAt": "2026-12-23T10:43:43.605675Z"
+            },
+            {
+              "entryId": "dfc67064-4860-4699-96d8-f1dbc55e6e87",
+              "sourceEventId": "dd37ca4c-5114-49b0-99a2-811a675fcd19",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "LOCK_MILESTONE",
+              "fundType": "MILESTONE_PAYMENT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "96000000.00",
+              "createdAt": "2026-12-23T10:43:46.576909Z"
+            }
+          ],
+          "url": "http://localhost/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "responseTime": 12,
+          "duration": 12,
+          "size": 1214
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "5EjefjwErZO6AN08xmW7J"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.016894244,
+        "name": "BF04-015 Confirm the batch lock",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/015-funding-ledger",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/017-audit-signature.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8092/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "currentRecordHash": "552122a6bc463b0db94eb2b5eed20c070e044866c95aff06f0f473206d9a5d2a",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "recordId": "a60d299f-42fd-4a4f-b932-fa80415bdadd",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:43:42.335076Z",
+                  "commodity": "COFFEE",
+                  "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "b9baa53e03f0a8fef2ed15fde7e906943bde629105000bc86f57dafaa7cb8b0a",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "552122a6bc463b0db94eb2b5eed20c070e044866c95aff06f0f473206d9a5d2a",
+                "createdAt": "2026-12-23T10:43:42.546Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "responseTime": 5,
+          "duration": 5,
+          "size": 908
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "ybDHT-zscIXRZSwGfNWq-"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.022530408,
+        "name": "BF04-017 Assert audit record contract.signed",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/017-audit-signature",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/020-upload-seller.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/evidence",
+          "headers": {}
+        },
+        "response": {
+          "status": 202,
+          "statusText": "Accepted",
+          "headers": {},
+          "data": {
+            "fileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a",
+            "status": "PROCESSING"
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/evidence",
+          "responseTime": 301,
+          "duration": 301,
+          "size": 71
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "dMhzu---HnoKUicj6Ph9e"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.306898446,
+        "name": "BF04-020 Upload evidence as seller",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/020-upload-seller",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/030-weigh.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/weigh",
+          "headers": {}
+        },
+        "response": {
+          "status": 204,
+          "statusText": "No Content",
+          "headers": {},
+          "data": "",
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/weigh",
+          "responseTime": 37,
+          "duration": 37,
+          "size": 0
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "6UH3EmuXiyRzmWUTKZhID"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 2.0723606,
+        "name": "BF04-030 Record seller weight",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/030-weigh",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/035-audit-seller-weight.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8092/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "currentRecordHash": "131c666d4956ca7f893f02bb9f732cd6813877f85c3e1ef879190838615a40da",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "recordId": "a60d299f-42fd-4a4f-b932-fa80415bdadd",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:43:42.335076Z",
+                  "commodity": "COFFEE",
+                  "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "b9baa53e03f0a8fef2ed15fde7e906943bde629105000bc86f57dafaa7cb8b0a",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "552122a6bc463b0db94eb2b5eed20c070e044866c95aff06f0f473206d9a5d2a",
+                "createdAt": "2026-12-23T10:43:42.546Z"
+              },
+              {
+                "recordId": "9d6911de-826b-4a41-aada-f3daab06c3c2",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.seller_weighed",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "declarationNumber": "1",
+                  "sellerDeclaredWeight": "1000",
+                  "sellerEvidenceFileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a"
+                },
+                "recordHash": "131c666d4956ca7f893f02bb9f732cd6813877f85c3e1ef879190838615a40da",
+                "createdAt": "2026-12-23T10:43:54.599Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 1388
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "JNRh1jH2OTFHk1egD5gT2"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 2.023252241,
+        "name": "BF04-035 Assert audit record milestone.seller_weighed",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/035-audit-seller-weight",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/040-upload-buyer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/evidence",
+          "headers": {}
+        },
+        "response": {
+          "status": 202,
+          "statusText": "Accepted",
+          "headers": {},
+          "data": {
+            "fileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+            "status": "PROCESSING"
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/evidence",
+          "responseTime": 40,
+          "duration": 40,
+          "size": 71
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "UQheTt6cxjRJQcyeMlXAJ"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.04397324,
+        "name": "BF04-040 Upload evidence as buyer",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/040-upload-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/050-receive.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/receive",
+          "headers": {}
+        },
+        "response": {
+          "status": 204,
+          "statusText": "No Content",
+          "headers": {},
+          "data": "",
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/receive",
+          "responseTime": 28,
+          "duration": 28,
+          "size": 0
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "bWcLULst5nph26l9vGHEu"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 2.063784654,
+        "name": "BF04-050 Record buyer weight",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/050-receive",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/055-audit-buyer-receipt.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8092/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "currentRecordHash": "602f051c86d8f85477fb2b7f8240b80ed3f185dccd289b93b5fa281a8bea60fd",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "recordId": "a60d299f-42fd-4a4f-b932-fa80415bdadd",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:43:42.335076Z",
+                  "commodity": "COFFEE",
+                  "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "b9baa53e03f0a8fef2ed15fde7e906943bde629105000bc86f57dafaa7cb8b0a",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "552122a6bc463b0db94eb2b5eed20c070e044866c95aff06f0f473206d9a5d2a",
+                "createdAt": "2026-12-23T10:43:42.546Z"
+              },
+              {
+                "recordId": "9d6911de-826b-4a41-aada-f3daab06c3c2",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.seller_weighed",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "declarationNumber": "1",
+                  "sellerDeclaredWeight": "1000",
+                  "sellerEvidenceFileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a"
+                },
+                "recordHash": "131c666d4956ca7f893f02bb9f732cd6813877f85c3e1ef879190838615a40da",
+                "createdAt": "2026-12-23T10:43:54.599Z"
+              },
+              {
+                "recordId": "6d17473f-c84f-4d73-8fca-fc545bcce0d0",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_received",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "receivedAt": "2026-12-23T10:43:58.614772Z",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "buyerEvidenceFileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+                  "buyerReceivedWeight": "1000"
+                },
+                "recordHash": "602f051c86d8f85477fb2b7f8240b80ed3f185dccd289b93b5fa281a8bea60fd",
+                "createdAt": "2026-12-23T10:43:59.612Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "responseTime": 5,
+          "duration": 5,
+          "size": 1885
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "fLKY6ZTrftVipZe_TfMqe"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 2.024720945,
+        "name": "BF04-055 Assert audit record milestone.buyer_received",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/055-audit-buyer-receipt",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/060-confirm.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/confirm",
+          "headers": {}
+        },
+        "response": {
+          "status": 204,
+          "statusText": "No Content",
+          "headers": {},
+          "data": "",
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/confirm",
+          "responseTime": 28,
+          "duration": 28,
+          "size": 0
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "QpyhXPYhDnTpw4cPRUW9s"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.04796854,
+        "name": "BF04-060 Buyer confirms clean receipt",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/060-confirm",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/065-audit-confirmation.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8092/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "currentRecordHash": "0501ad6a869e243087ab5b9c32636c5e25a2309238bda892bd54dc4bb153efdc",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "recordId": "a60d299f-42fd-4a4f-b932-fa80415bdadd",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:43:42.335076Z",
+                  "commodity": "COFFEE",
+                  "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "b9baa53e03f0a8fef2ed15fde7e906943bde629105000bc86f57dafaa7cb8b0a",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "552122a6bc463b0db94eb2b5eed20c070e044866c95aff06f0f473206d9a5d2a",
+                "createdAt": "2026-12-23T10:43:42.546Z"
+              },
+              {
+                "recordId": "9d6911de-826b-4a41-aada-f3daab06c3c2",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.seller_weighed",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "declarationNumber": "1",
+                  "sellerDeclaredWeight": "1000",
+                  "sellerEvidenceFileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a"
+                },
+                "recordHash": "131c666d4956ca7f893f02bb9f732cd6813877f85c3e1ef879190838615a40da",
+                "createdAt": "2026-12-23T10:43:54.599Z"
+              },
+              {
+                "recordId": "6d17473f-c84f-4d73-8fca-fc545bcce0d0",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_received",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "receivedAt": "2026-12-23T10:43:58.614772Z",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "buyerEvidenceFileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+                  "buyerReceivedWeight": "1000"
+                },
+                "recordHash": "602f051c86d8f85477fb2b7f8240b80ed3f185dccd289b93b5fa281a8bea60fd",
+                "createdAt": "2026-12-23T10:43:59.612Z"
+              },
+              {
+                "recordId": "0d68f080-27c9-4e5b-b780-daeebd5b74d9",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.settled",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "actualAmount": "96000000.00",
+                  "lockedAmount": "96000000.00"
+                },
+                "recordHash": "c1f1119c620c0aaa704e6c1892149945d1fcc4f451649b28fb7795a42f8b5a06",
+                "createdAt": "2026-12-23T10:44:01.620Z"
+              },
+              {
+                "recordId": "77610636-927b-4052-b457-071216aee77b",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_confirmed",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "confirmedBy": "BUYER",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2"
+                },
+                "recordHash": "d5e0003b6f22aea2385361a2cd3f8b9788676e74e446a8120b7b7a1abcf059a9",
+                "createdAt": "2026-12-23T10:44:01.632Z"
+              },
+              {
+                "recordId": "5b37ac22-0988-41a3-a000-e71116c8776c",
+                "sourceType": "REMEDY_FINALIZED",
+                "sourceEventType": "remedy.finalized",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "remedyLegs": [
+                    {
+                      "role": "BUYER",
+                      "amount": "4800000.00",
+                      "fundType": "BUYER_DEPOSIT",
+                      "remedyType": "PAYMENT_REFUND",
+                      "remedyLegId": "f24526dd-cd81-4aa1-a4c2-355d470ae4f6"
+                    },
+                    {
+                      "role": "SELLER",
+                      "amount": "2880000.00",
+                      "fundType": "SELLER_DEPOSIT",
+                      "remedyType": "PAYMENT_SETTLEMENT",
+                      "remedyLegId": "a4240ae2-ba93-4d90-a66c-febf82a7f612"
+                    }
+                  ],
+                  "breachCaseId": null,
+                  "decisionSource": "SYSTEM",
+                  "penaltyEligible": "false",
+                  "breachReasonCode": null,
+                  "remedyDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+                  "finalBreachingRole": null,
+                  "qualityDisposition": null,
+                  "reputationEligible": "false",
+                  "affectedMilestoneIds": [],
+                  "attributionDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+                  "settledMilestoneCount": "1"
+                },
+                "recordHash": "0501ad6a869e243087ab5b9c32636c5e25a2309238bda892bd54dc4bb153efdc",
+                "createdAt": "2026-12-23T10:44:01.641Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "responseTime": 5,
+          "duration": 5,
+          "size": 3761
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "NgcXeTnrI3wxSJUP0_IiM"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 2.023731916,
+        "name": "BF04-065 Assert audit record milestone.buyer_confirmed",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/065-audit-confirmation",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/070-settled.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "milestone": {
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "milestoneIndex": 1,
+              "status": "SETTLED",
+              "fundingStatus": "LOCKED",
+              "fundingScheduledDate": "2026-12-23",
+              "committedQuantity": 1000,
+              "batchAmount": "96000000.00",
+              "effectiveUnitPrice": "96000.00",
+              "acceptedPriceAdjustment": null,
+              "expectedDeliveryDate": "2026-12-28",
+              "graceDays": 2,
+              "fundingDelayBusinessDays": 0,
+              "effectiveDeliveryDeadline": "2026-12-30",
+              "fundingFailureReason": null,
+              "fundingCure": null
+            },
+            "sellerDeclaration": {
+              "declarationNumber": 1,
+              "sellerDeclaredWeight": 1000,
+              "sellerEvidenceFileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a",
+              "deliveryCertificateFileId": null,
+              "declaredAt": "2026-12-23T10:43:54.477558Z",
+              "correctionWindowClosesAt": "2026-12-23T11:43:54.477558Z",
+              "buyerReceiveWindowClosesAt": "2026-12-25T16:59:59.999Z"
+            },
+            "buyerReceipt": {
+              "buyerReceivedWeight": 1000,
+              "buyerEvidenceFileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+              "deliveryCertificateFileId": null,
+              "receivedAt": "2026-12-23T10:43:58.614772Z",
+              "confirmWindowClosesAt": "2026-12-28T16:59:59.999Z"
+            },
+            "flag": null,
+            "evidence": [
+              {
+                "fileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a",
+                "uploadedByRole": "SELLER",
+                "status": "READY",
+                "uploadedAt": "2026-12-23T10:43:52.399776Z"
+              },
+              {
+                "fileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+                "uploadedByRole": "BUYER",
+                "status": "READY",
+                "uploadedAt": "2026-12-23T10:43:56.559881Z"
+              }
+            ],
+            "settlement": {
+              "path": "CLEAN_CONFIRMED",
+              "billableQuantityKg": 1000,
+              "sellerAmount": "96000000.00",
+              "buyerRefundAmount": "0.00",
+              "settledAt": "2026-12-23T10:44:00.685674Z"
+            },
+            "breachCaseId": null,
+            "disputeExit": null,
+            "remedyDecision": null,
+            "forceMajeure": null,
+            "forceMajeureClaimsLeft": 2
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2",
+          "responseTime": 14,
+          "duration": 14,
+          "size": 1625
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "uvvcY9RLIse2gJxvVebUi"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.035894778,
+        "name": "BF04-070 Wait for clean settlement",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/070-settled",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/085-audit-settled.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8092/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "currentRecordHash": "0501ad6a869e243087ab5b9c32636c5e25a2309238bda892bd54dc4bb153efdc",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "recordId": "a60d299f-42fd-4a4f-b932-fa80415bdadd",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:43:42.335076Z",
+                  "commodity": "COFFEE",
+                  "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "b9baa53e03f0a8fef2ed15fde7e906943bde629105000bc86f57dafaa7cb8b0a",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "552122a6bc463b0db94eb2b5eed20c070e044866c95aff06f0f473206d9a5d2a",
+                "createdAt": "2026-12-23T10:43:42.546Z"
+              },
+              {
+                "recordId": "9d6911de-826b-4a41-aada-f3daab06c3c2",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.seller_weighed",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "declarationNumber": "1",
+                  "sellerDeclaredWeight": "1000",
+                  "sellerEvidenceFileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a"
+                },
+                "recordHash": "131c666d4956ca7f893f02bb9f732cd6813877f85c3e1ef879190838615a40da",
+                "createdAt": "2026-12-23T10:43:54.599Z"
+              },
+              {
+                "recordId": "6d17473f-c84f-4d73-8fca-fc545bcce0d0",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_received",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "receivedAt": "2026-12-23T10:43:58.614772Z",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "buyerEvidenceFileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+                  "buyerReceivedWeight": "1000"
+                },
+                "recordHash": "602f051c86d8f85477fb2b7f8240b80ed3f185dccd289b93b5fa281a8bea60fd",
+                "createdAt": "2026-12-23T10:43:59.612Z"
+              },
+              {
+                "recordId": "0d68f080-27c9-4e5b-b780-daeebd5b74d9",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.settled",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                  "actualAmount": "96000000.00",
+                  "lockedAmount": "96000000.00"
+                },
+                "recordHash": "c1f1119c620c0aaa704e6c1892149945d1fcc4f451649b28fb7795a42f8b5a06",
+                "createdAt": "2026-12-23T10:44:01.620Z"
+              },
+              {
+                "recordId": "77610636-927b-4052-b457-071216aee77b",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_confirmed",
+                "content": {
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "confirmedBy": "BUYER",
+                  "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2"
+                },
+                "recordHash": "d5e0003b6f22aea2385361a2cd3f8b9788676e74e446a8120b7b7a1abcf059a9",
+                "createdAt": "2026-12-23T10:44:01.632Z"
+              },
+              {
+                "recordId": "5b37ac22-0988-41a3-a000-e71116c8776c",
+                "sourceType": "REMEDY_FINALIZED",
+                "sourceEventType": "remedy.finalized",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+                  "remedyLegs": [
+                    {
+                      "role": "BUYER",
+                      "amount": "4800000.00",
+                      "fundType": "BUYER_DEPOSIT",
+                      "remedyType": "PAYMENT_REFUND",
+                      "remedyLegId": "f24526dd-cd81-4aa1-a4c2-355d470ae4f6"
+                    },
+                    {
+                      "role": "SELLER",
+                      "amount": "2880000.00",
+                      "fundType": "SELLER_DEPOSIT",
+                      "remedyType": "PAYMENT_SETTLEMENT",
+                      "remedyLegId": "a4240ae2-ba93-4d90-a66c-febf82a7f612"
+                    }
+                  ],
+                  "breachCaseId": null,
+                  "decisionSource": "SYSTEM",
+                  "penaltyEligible": "false",
+                  "breachReasonCode": null,
+                  "remedyDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+                  "finalBreachingRole": null,
+                  "qualityDisposition": null,
+                  "reputationEligible": "false",
+                  "affectedMilestoneIds": [],
+                  "attributionDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+                  "settledMilestoneCount": "1"
+                },
+                "recordHash": "0501ad6a869e243087ab5b9c32636c5e25a2309238bda892bd54dc4bb153efdc",
+                "createdAt": "2026-12-23T10:44:01.641Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/audit/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/records",
+          "responseTime": 6,
+          "duration": 6,
+          "size": 3761
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "J6SGNpmQnqGTI0xE_O5nD"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.015968142,
+        "name": "BF04-085 Assert audit record milestone.settled",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/085-audit-settled",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/090-confirmation-mail.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "milestone": {
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "milestoneIndex": 1,
+              "status": "SETTLED",
+              "fundingStatus": "LOCKED",
+              "fundingScheduledDate": "2026-12-23",
+              "committedQuantity": 1000,
+              "batchAmount": "96000000.00",
+              "effectiveUnitPrice": "96000.00",
+              "acceptedPriceAdjustment": null,
+              "expectedDeliveryDate": "2026-12-28",
+              "graceDays": 2,
+              "fundingDelayBusinessDays": 0,
+              "effectiveDeliveryDeadline": "2026-12-30",
+              "fundingFailureReason": null,
+              "fundingCure": null
+            },
+            "sellerDeclaration": {
+              "declarationNumber": 1,
+              "sellerDeclaredWeight": 1000,
+              "sellerEvidenceFileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a",
+              "deliveryCertificateFileId": null,
+              "declaredAt": "2026-12-23T10:43:54.477558Z",
+              "correctionWindowClosesAt": "2026-12-23T11:43:54.477558Z",
+              "buyerReceiveWindowClosesAt": "2026-12-25T16:59:59.999Z"
+            },
+            "buyerReceipt": {
+              "buyerReceivedWeight": 1000,
+              "buyerEvidenceFileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+              "deliveryCertificateFileId": null,
+              "receivedAt": "2026-12-23T10:43:58.614772Z",
+              "confirmWindowClosesAt": "2026-12-28T16:59:59.999Z"
+            },
+            "flag": null,
+            "evidence": [
+              {
+                "fileId": "e2d63933-7777-4f19-9219-00b3ed0a5d9a",
+                "uploadedByRole": "SELLER",
+                "status": "READY",
+                "uploadedAt": "2026-12-23T10:43:52.399776Z"
+              },
+              {
+                "fileId": "f4193645-4e16-4a17-8baf-914d6a67b074",
+                "uploadedByRole": "BUYER",
+                "status": "READY",
+                "uploadedAt": "2026-12-23T10:43:56.559881Z"
+              }
+            ],
+            "settlement": {
+              "path": "CLEAN_CONFIRMED",
+              "billableQuantityKg": 1000,
+              "sellerAmount": "96000000.00",
+              "buyerRefundAmount": "0.00",
+              "settledAt": "2026-12-23T10:44:00.685674Z"
+            },
+            "breachCaseId": null,
+            "disputeExit": null,
+            "remedyDecision": null,
+            "forceMajeure": null,
+            "forceMajeureClaimsLeft": 2
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2",
+          "responseTime": 14,
+          "duration": 14,
+          "size": 1625
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "LK9Nc4BVxexd6Pkkt0ypE"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.024415858,
+        "name": "BF04-090 Verify WEIGHED and CONFIRMED mail recipients",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/090-confirmation-mail",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/091-ledger-before-replay.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8086/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": [
+            {
+              "entryId": "4fff38a1-5936-4d48-ad7a-3b90722ef09b",
+              "sourceEventId": "8ddbae84-2944-4ff8-883a-e66bb489b3c4",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "LOCK_BUYER_DEPOSIT",
+              "fundType": "BUYER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "4800000.00",
+              "createdAt": "2026-12-23T10:43:43.596153Z"
+            },
+            {
+              "entryId": "49a00e20-6663-4a3f-9c14-7080d49394cd",
+              "sourceEventId": "fddae600-f518-4e55-967f-704dfc6174c0",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "LOCK_SELLER_DEPOSIT",
+              "fundType": "SELLER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "2880000.00",
+              "createdAt": "2026-12-23T10:43:43.605675Z"
+            },
+            {
+              "entryId": "dfc67064-4860-4699-96d8-f1dbc55e6e87",
+              "sourceEventId": "dd37ca4c-5114-49b0-99a2-811a675fcd19",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "LOCK_MILESTONE",
+              "fundType": "MILESTONE_PAYMENT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "96000000.00",
+              "createdAt": "2026-12-23T10:43:46.576909Z"
+            },
+            {
+              "entryId": "6cce292a-5bc1-4de7-b009-fdece40e5f00",
+              "sourceEventId": "9c235d20-d64b-41dd-921e-c3380ce2618b",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "RELEASE_TO_SELLER",
+              "fundType": "MILESTONE_PAYMENT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "96000000.00",
+              "createdAt": "2026-12-23T10:44:02.605580Z"
+            },
+            {
+              "entryId": "1ff19ce6-2a6a-45a5-80ac-6e64160bad39",
+              "sourceEventId": "66f8e6c4-a492-4bc0-827a-dd10257b89bc",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "REFUND_TO_BUYER",
+              "fundType": "BUYER_DEPOSIT",
+              "remedyDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+              "remedyLegId": "f24526dd-cd81-4aa1-a4c2-355d470ae4f6",
+              "amount": "4800000.00",
+              "createdAt": "2026-12-23T10:44:02.608682Z"
+            },
+            {
+              "entryId": "094cfb5d-ddb3-4589-bb42-85382fe848d4",
+              "sourceEventId": "d5bd4293-4681-43fe-aec6-a038e735dd31",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "RELEASE_TO_SELLER",
+              "fundType": "SELLER_DEPOSIT",
+              "remedyDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+              "remedyLegId": "a4240ae2-ba93-4d90-a66c-febf82a7f612",
+              "amount": "2880000.00",
+              "createdAt": "2026-12-23T10:44:02.612849Z"
+            }
+          ],
+          "url": "http://localhost/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "responseTime": 5,
+          "duration": 5,
+          "size": 2561
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "YeSl3Mr5U5R8QBZy017K7"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 18.179637276,
+        "name": "BF04-091 Record the final ledger before retrying confirmation",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/091-ledger-before-replay",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/092-replay-confirmation.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/confirm",
+          "headers": {}
+        },
+        "response": {
+          "status": 204,
+          "statusText": "No Content",
+          "headers": {},
+          "data": "",
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/milestones/2ce47229-8c9d-481c-871e-5373acacd0f2/confirm",
+          "responseTime": 30,
+          "duration": 30,
+          "size": 0
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "I-_0Sa3OzoxA6eR8vUYzL"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.034526995,
+        "name": "BF04-092 Retry clean confirmation with its original idempotency key",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/092-replay-confirmation",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/093-ledger-after-replay.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8086/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": [
+            {
+              "entryId": "4fff38a1-5936-4d48-ad7a-3b90722ef09b",
+              "sourceEventId": "8ddbae84-2944-4ff8-883a-e66bb489b3c4",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "LOCK_BUYER_DEPOSIT",
+              "fundType": "BUYER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "4800000.00",
+              "createdAt": "2026-12-23T10:43:43.596153Z"
+            },
+            {
+              "entryId": "49a00e20-6663-4a3f-9c14-7080d49394cd",
+              "sourceEventId": "fddae600-f518-4e55-967f-704dfc6174c0",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "LOCK_SELLER_DEPOSIT",
+              "fundType": "SELLER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "2880000.00",
+              "createdAt": "2026-12-23T10:43:43.605675Z"
+            },
+            {
+              "entryId": "dfc67064-4860-4699-96d8-f1dbc55e6e87",
+              "sourceEventId": "dd37ca4c-5114-49b0-99a2-811a675fcd19",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "LOCK_MILESTONE",
+              "fundType": "MILESTONE_PAYMENT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "96000000.00",
+              "createdAt": "2026-12-23T10:43:46.576909Z"
+            },
+            {
+              "entryId": "6cce292a-5bc1-4de7-b009-fdece40e5f00",
+              "sourceEventId": "9c235d20-d64b-41dd-921e-c3380ce2618b",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "RELEASE_TO_SELLER",
+              "fundType": "MILESTONE_PAYMENT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "96000000.00",
+              "createdAt": "2026-12-23T10:44:02.605580Z"
+            },
+            {
+              "entryId": "1ff19ce6-2a6a-45a5-80ac-6e64160bad39",
+              "sourceEventId": "66f8e6c4-a492-4bc0-827a-dd10257b89bc",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "REFUND_TO_BUYER",
+              "fundType": "BUYER_DEPOSIT",
+              "remedyDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+              "remedyLegId": "f24526dd-cd81-4aa1-a4c2-355d470ae4f6",
+              "amount": "4800000.00",
+              "createdAt": "2026-12-23T10:44:02.608682Z"
+            },
+            {
+              "entryId": "094cfb5d-ddb3-4589-bb42-85382fe848d4",
+              "sourceEventId": "d5bd4293-4681-43fe-aec6-a038e735dd31",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "RELEASE_TO_SELLER",
+              "fundType": "SELLER_DEPOSIT",
+              "remedyDecisionId": "1cc13d87-e457-4071-aeb0-e0aa35c766d8",
+              "remedyLegId": "a4240ae2-ba93-4d90-a66c-febf82a7f612",
+              "amount": "2880000.00",
+              "createdAt": "2026-12-23T10:44:02.612849Z"
+            }
+          ],
+          "url": "http://localhost/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "responseTime": 3,
+          "duration": 3,
+          "size": 2561
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "sG1z4Uq-_7t5lJktvsYNG"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 4.025665994,
+        "name": "BF04-093 Confirm the exact retry leaves the bank ledger intact",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/093-ledger-after-replay",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf04-milestone-delivery-settlement/clean/095-auto-confirm.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/contracts/95cf4be0-543a-47ca-856d-7a577bebee36/milestones/a01fb164-5a3c-49bd-9640-3b7a0a31b811",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "contractId": "95cf4be0-543a-47ca-856d-7a577bebee36",
+            "milestone": {
+              "milestoneId": "a01fb164-5a3c-49bd-9640-3b7a0a31b811",
+              "milestoneIndex": 1,
+              "status": "SETTLED",
+              "fundingStatus": "LOCKED",
+              "fundingScheduledDate": "2026-12-23",
+              "committedQuantity": 1000,
+              "batchAmount": "96000000.00",
+              "effectiveUnitPrice": "96000.00",
+              "acceptedPriceAdjustment": null,
+              "expectedDeliveryDate": "2026-12-28",
+              "graceDays": 2,
+              "fundingDelayBusinessDays": 0,
+              "effectiveDeliveryDeadline": "2026-12-30",
+              "fundingFailureReason": null,
+              "fundingCure": null
+            },
+            "sellerDeclaration": {
+              "declarationNumber": 1,
+              "sellerDeclaredWeight": 1000,
+              "sellerEvidenceFileId": "1c0e534e-5fd6-41b3-95a2-df7763e5165d",
+              "deliveryCertificateFileId": null,
+              "declaredAt": "2026-12-23T10:44:34.118863Z",
+              "correctionWindowClosesAt": "2026-12-23T11:44:34.118863Z",
+              "buyerReceiveWindowClosesAt": "2026-12-25T16:59:59.999Z"
+            },
+            "buyerReceipt": {
+              "buyerReceivedWeight": 1000,
+              "buyerEvidenceFileId": "cf0aa446-7d1f-4e78-a113-d7951ecb0448",
+              "deliveryCertificateFileId": null,
+              "receivedAt": "2026-12-09T10:44:36.349134Z",
+              "confirmWindowClosesAt": "2026-12-14T16:59:59.999Z"
+            },
+            "flag": null,
+            "evidence": [
+              {
+                "fileId": "1c0e534e-5fd6-41b3-95a2-df7763e5165d",
+                "uploadedByRole": "SELLER",
+                "status": "READY",
+                "uploadedAt": "2026-12-23T10:44:32.061443Z"
+              },
+              {
+                "fileId": "cf0aa446-7d1f-4e78-a113-d7951ecb0448",
+                "uploadedByRole": "BUYER",
+                "status": "READY",
+                "uploadedAt": "2026-12-23T10:44:34.192006Z"
+              }
+            ],
+            "settlement": {
+              "path": "CLEAN_AUTO_CONFIRMED",
+              "billableQuantityKg": 1000,
+              "sellerAmount": "96000000.00",
+              "buyerRefundAmount": "0.00",
+              "settledAt": "2026-12-23T10:45:27.495363Z"
+            },
+            "breachCaseId": null,
+            "disputeExit": null,
+            "remedyDecision": null,
+            "forceMajeure": null,
+            "forceMajeureClaimsLeft": 2
+          },
+          "url": "http://localhost/api/v1/contracts/95cf4be0-543a-47ca-856d-7a577bebee36/milestones/a01fb164-5a3c-49bd-9640-3b7a0a31b811",
+          "responseTime": 12,
+          "duration": 12,
+          "size": 1630
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "66JMR8WiyrlaoYPo8HyuI"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 63.732000969,
+        "name": "BF04-250 Advance a separate fixture receipt and wait for system confirmation",
+        "path": "e2e/bf04-milestone-delivery-settlement/clean/095-auto-confirm",
+        "iterationIndex": 0
+      }
+    ],
+    "summary": {
+      "totalRequests": 18,
+      "passedRequests": 18,
+      "failedRequests": 0,
+      "errorRequests": 0,
+      "skippedRequests": 0,
+      "totalAssertions": 0,
+      "passedAssertions": 0,
+      "failedAssertions": 0,
+      "totalTests": 18,
+      "passedTests": 18,
+      "failedTests": 0,
+      "totalPreRequestTests": 0,
+      "passedPreRequestTests": 0,
+      "failedPreRequestTests": 0,
+      "totalPostResponseTests": 0,
+      "passedPostResponseTests": 0,
+      "failedPostResponseTests": 0
+    }
+  }
+]

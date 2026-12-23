@@ -1,0 +1,1838 @@
+[
+  {
+    "iterationIndex": 0,
+    "results": [
+      {
+        "test": {
+          "filename": "security/audit-evidence-log/100-verify-global-as-admin.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/audit/verification",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "scope": "GLOBAL",
+            "contractId": null,
+            "status": "INTACT",
+            "checkedRecords": 21,
+            "brokenRecordId": null,
+            "brokenReason": null,
+            "checkedAt": "2026-12-23T10:46:55.972578637Z",
+            "anchorStatus": "NOT_ANCHORED"
+          },
+          "url": "http://localhost/api/v1/admin/audit/verification",
+          "responseTime": 15,
+          "duration": 15,
+          "size": 191
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "N56lkuGWbvHh3T4B5MYKY"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.245909856,
+        "name": "SEC-100 Admin verifies the global audit chain",
+        "path": "security/audit-evidence-log/100-verify-global-as-admin",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/audit-evidence-log/110-verify-global-as-operator.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/audit/verification",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:46:56.179137455Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/admin/audit/verification",
+            "traceId": "0bc87192-2e8d-438f-877f-399fafe78fdd"
+          },
+          "url": "http://localhost/api/v1/admin/audit/verification",
+          "responseTime": 7,
+          "duration": 7,
+          "size": 249
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "y8_OP7GACte4_9vHTyR4i"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.200032171,
+        "name": "SEC-110 Operator role is denied global verification",
+        "path": "security/audit-evidence-log/110-verify-global-as-operator",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/audit-evidence-log/120-party-view.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8092/api/v1/audit/contracts/58160bd2-5268-48e8-9da1-48c3fc90a670/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": {
+            "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+            "currentRecordHash": "35fc56970105bcf2d8daf1b674e62f0bc26e100909d6db1712321bae0960e28a",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "recordId": "5e3dbffd-80ba-4e56-af04-fdb9181757c2",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:46:59.374239Z",
+                  "commodity": "COFFEE",
+                  "listingId": "2ff086ab-8b48-45ad-bd17-7de577c82ee2",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "c923be2a2ca8f4cf3af77c15239ffa8b7f8db027e4d95c32c311be7bb7366163",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "3a8c8721dc05c750bdbfb9b82ec7314edf4353e5c8245561bc2980de9c001242",
+                "createdAt": "2026-12-23T10:47:00.243Z"
+              },
+              {
+                "recordId": "60fd5c78-ac7d-453e-807f-b54909b17544",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.seller_weighed",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "declarationNumber": "1",
+                  "sellerDeclaredWeight": "1000",
+                  "sellerEvidenceFileId": "87564e31-1beb-4f09-bfe0-33c61f06d3a9"
+                },
+                "recordHash": "ef88fe21404540cb2590a5225c34cf296f94b6b4834ccbe55a988362b44e4578",
+                "createdAt": "2026-12-23T10:47:08.271Z"
+              },
+              {
+                "recordId": "48256bda-17fe-455b-b4ae-ad7e638a4c17",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_received",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "receivedAt": "2026-12-23T10:47:09.747384Z",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "buyerEvidenceFileId": "4fddc211-2eb0-4180-91f4-5ef91237854a",
+                  "buyerReceivedWeight": "1000"
+                },
+                "recordHash": "1be7c57d19cfd5d5d45a34089112ba0ebd9a9d1612cce828cbbad2af0e0c8f2f",
+                "createdAt": "2026-12-23T10:47:10.282Z"
+              },
+              {
+                "recordId": "f8dc0767-85db-4022-8c4f-161b91d86f1a",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.settled",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "actualAmount": "96000000.00",
+                  "lockedAmount": "96000000.00"
+                },
+                "recordHash": "c6eddbbeaa88ffc7f9a80464d57fb33aa508d1b6c1a75f077317c3177ab2b52d",
+                "createdAt": "2026-12-23T10:47:10.288Z"
+              },
+              {
+                "recordId": "4b06e4f6-e378-44a0-9155-32fe98664a50",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_confirmed",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "confirmedBy": "BUYER",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069"
+                },
+                "recordHash": "75006b7eae01308707bd3623c5cb4b827ed219a94b9c68b4ec54b231b8fbe8ac",
+                "createdAt": "2026-12-23T10:47:10.295Z"
+              },
+              {
+                "recordId": "0be3c30d-1fd0-46bb-a287-013b4f6acff8",
+                "sourceType": "REMEDY_FINALIZED",
+                "sourceEventType": "remedy.finalized",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "remedyLegs": [
+                    {
+                      "role": "BUYER",
+                      "amount": "4800000.00",
+                      "fundType": "BUYER_DEPOSIT",
+                      "remedyType": "PAYMENT_REFUND",
+                      "remedyLegId": "25bec66a-b8bd-4a70-be8a-2d654437ab11"
+                    },
+                    {
+                      "role": "SELLER",
+                      "amount": "2880000.00",
+                      "fundType": "SELLER_DEPOSIT",
+                      "remedyType": "PAYMENT_SETTLEMENT",
+                      "remedyLegId": "34a4d573-400e-4779-bd8a-5a6ca0e44498"
+                    }
+                  ],
+                  "breachCaseId": null,
+                  "decisionSource": "SYSTEM",
+                  "penaltyEligible": "false",
+                  "breachReasonCode": null,
+                  "remedyDecisionId": "74aab683-e6cc-4a7a-aa62-f1e47c07c776",
+                  "finalBreachingRole": null,
+                  "qualityDisposition": null,
+                  "reputationEligible": "false",
+                  "affectedMilestoneIds": [],
+                  "attributionDecisionId": "74aab683-e6cc-4a7a-aa62-f1e47c07c776",
+                  "settledMilestoneCount": "1"
+                },
+                "recordHash": "770bfd42cfbe53a2eb23d913ae358a7ec4de0bf63b6dead02d655c98be2bb071",
+                "createdAt": "2026-12-23T10:47:10.302Z"
+              },
+              {
+                "recordId": "95cc5e7e-b6d8-4613-8ff3-4c2328c78628",
+                "sourceType": "CONTRACT_SETTLED",
+                "sourceEventType": "contract.settled",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670"
+                },
+                "recordHash": "35fc56970105bcf2d8daf1b674e62f0bc26e100909d6db1712321bae0960e28a",
+                "createdAt": "2026-12-23T10:47:21.309Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/audit/contracts/58160bd2-5268-48e8-9da1-48c3fc90a670/records",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 4164
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "8n4kZgOmLUrZUmr1FhQo1"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 25.934064411,
+        "name": "SEC-130 Party reads the minimized trail",
+        "path": "security/audit-evidence-log/120-party-view",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/audit-evidence-log/130-admin-view.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/audit/contracts/58160bd2-5268-48e8-9da1-48c3fc90a670/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+            "currentRecordHash": "35fc56970105bcf2d8daf1b674e62f0bc26e100909d6db1712321bae0960e28a",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "subjectLabel": null,
+                "recordId": "5e3dbffd-80ba-4e56-af04-fdb9181757c2",
+                "globalSeq": 22,
+                "subjectType": "CONTRACT",
+                "subjectId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "sourceEventId": "951456e4-4f30-4f07-acd9-e410722e61ca",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:46:59.374239Z",
+                  "commodity": "COFFEE",
+                  "listingId": "2ff086ab-8b48-45ad-bd17-7de577c82ee2",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "c923be2a2ca8f4cf3af77c15239ffa8b7f8db027e4d95c32c311be7bb7366163",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "3a8c8721dc05c750bdbfb9b82ec7314edf4353e5c8245561bc2980de9c001242",
+                "prevHashSubject": null,
+                "prevHashGlobal": "b5469bdfb4ed0f12e3619f5b9226d1326e8f4cf1e0eb06dd2155ce8583083601",
+                "createdAt": "2026-12-23T10:47:00.243Z"
+              },
+              {
+                "subjectLabel": null,
+                "recordId": "60fd5c78-ac7d-453e-807f-b54909b17544",
+                "globalSeq": 23,
+                "subjectType": "CONTRACT",
+                "subjectId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.seller_weighed",
+                "sourceEventId": "e85ff732-1356-4fe7-8fa7-6424360a17ce",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "declarationNumber": "1",
+                  "sellerDeclaredWeight": "1000",
+                  "sellerEvidenceFileId": "87564e31-1beb-4f09-bfe0-33c61f06d3a9"
+                },
+                "recordHash": "ef88fe21404540cb2590a5225c34cf296f94b6b4834ccbe55a988362b44e4578",
+                "prevHashSubject": "3a8c8721dc05c750bdbfb9b82ec7314edf4353e5c8245561bc2980de9c001242",
+                "prevHashGlobal": "3a8c8721dc05c750bdbfb9b82ec7314edf4353e5c8245561bc2980de9c001242",
+                "createdAt": "2026-12-23T10:47:08.271Z"
+              },
+              {
+                "subjectLabel": null,
+                "recordId": "48256bda-17fe-455b-b4ae-ad7e638a4c17",
+                "globalSeq": 24,
+                "subjectType": "CONTRACT",
+                "subjectId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_received",
+                "sourceEventId": "c79ab7c6-9411-4c95-8634-b2a80fc44c6d",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "receivedAt": "2026-12-23T10:47:09.747384Z",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "buyerEvidenceFileId": "4fddc211-2eb0-4180-91f4-5ef91237854a",
+                  "buyerReceivedWeight": "1000"
+                },
+                "recordHash": "1be7c57d19cfd5d5d45a34089112ba0ebd9a9d1612cce828cbbad2af0e0c8f2f",
+                "prevHashSubject": "ef88fe21404540cb2590a5225c34cf296f94b6b4834ccbe55a988362b44e4578",
+                "prevHashGlobal": "ef88fe21404540cb2590a5225c34cf296f94b6b4834ccbe55a988362b44e4578",
+                "createdAt": "2026-12-23T10:47:10.282Z"
+              },
+              {
+                "subjectLabel": null,
+                "recordId": "f8dc0767-85db-4022-8c4f-161b91d86f1a",
+                "globalSeq": 25,
+                "subjectType": "CONTRACT",
+                "subjectId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.settled",
+                "sourceEventId": "83143cbc-e4af-46b5-bde5-9cfcfbe18d70",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "actualAmount": "96000000.00",
+                  "lockedAmount": "96000000.00"
+                },
+                "recordHash": "c6eddbbeaa88ffc7f9a80464d57fb33aa508d1b6c1a75f077317c3177ab2b52d",
+                "prevHashSubject": "1be7c57d19cfd5d5d45a34089112ba0ebd9a9d1612cce828cbbad2af0e0c8f2f",
+                "prevHashGlobal": "1be7c57d19cfd5d5d45a34089112ba0ebd9a9d1612cce828cbbad2af0e0c8f2f",
+                "createdAt": "2026-12-23T10:47:10.288Z"
+              },
+              {
+                "subjectLabel": null,
+                "recordId": "4b06e4f6-e378-44a0-9155-32fe98664a50",
+                "globalSeq": 26,
+                "subjectType": "CONTRACT",
+                "subjectId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_confirmed",
+                "sourceEventId": "1ec9f029-41b4-4413-a8a2-629f431535f9",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "confirmedBy": "BUYER",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069"
+                },
+                "recordHash": "75006b7eae01308707bd3623c5cb4b827ed219a94b9c68b4ec54b231b8fbe8ac",
+                "prevHashSubject": "c6eddbbeaa88ffc7f9a80464d57fb33aa508d1b6c1a75f077317c3177ab2b52d",
+                "prevHashGlobal": "c6eddbbeaa88ffc7f9a80464d57fb33aa508d1b6c1a75f077317c3177ab2b52d",
+                "createdAt": "2026-12-23T10:47:10.295Z"
+              },
+              {
+                "subjectLabel": null,
+                "recordId": "0be3c30d-1fd0-46bb-a287-013b4f6acff8",
+                "globalSeq": 27,
+                "subjectType": "CONTRACT",
+                "subjectId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                "sourceType": "REMEDY_FINALIZED",
+                "sourceEventType": "remedy.finalized",
+                "sourceEventId": "a0546448-a8bf-4ed9-a816-abce5e361458",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "remedyLegs": [
+                    {
+                      "role": "BUYER",
+                      "amount": "4800000.00",
+                      "fundType": "BUYER_DEPOSIT",
+                      "remedyType": "PAYMENT_REFUND",
+                      "remedyLegId": "25bec66a-b8bd-4a70-be8a-2d654437ab11"
+                    },
+                    {
+                      "role": "SELLER",
+                      "amount": "2880000.00",
+                      "fundType": "SELLER_DEPOSIT",
+                      "remedyType": "PAYMENT_SETTLEMENT",
+                      "remedyLegId": "34a4d573-400e-4779-bd8a-5a6ca0e44498"
+                    }
+                  ],
+                  "breachCaseId": null,
+                  "decisionSource": "SYSTEM",
+                  "penaltyEligible": "false",
+                  "breachReasonCode": null,
+                  "remedyDecisionId": "74aab683-e6cc-4a7a-aa62-f1e47c07c776",
+                  "finalBreachingRole": null,
+                  "qualityDisposition": null,
+                  "reputationEligible": "false",
+                  "affectedMilestoneIds": [],
+                  "attributionDecisionId": "74aab683-e6cc-4a7a-aa62-f1e47c07c776",
+                  "settledMilestoneCount": "1"
+                },
+                "recordHash": "770bfd42cfbe53a2eb23d913ae358a7ec4de0bf63b6dead02d655c98be2bb071",
+                "prevHashSubject": "75006b7eae01308707bd3623c5cb4b827ed219a94b9c68b4ec54b231b8fbe8ac",
+                "prevHashGlobal": "75006b7eae01308707bd3623c5cb4b827ed219a94b9c68b4ec54b231b8fbe8ac",
+                "createdAt": "2026-12-23T10:47:10.302Z"
+              },
+              {
+                "subjectLabel": null,
+                "recordId": "95cc5e7e-b6d8-4613-8ff3-4c2328c78628",
+                "globalSeq": 28,
+                "subjectType": "CONTRACT",
+                "subjectId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                "sourceType": "CONTRACT_SETTLED",
+                "sourceEventType": "contract.settled",
+                "sourceEventId": "f046eac7-95a0-4f61-8810-8a17e664a993",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670"
+                },
+                "recordHash": "35fc56970105bcf2d8daf1b674e62f0bc26e100909d6db1712321bae0960e28a",
+                "prevHashSubject": "770bfd42cfbe53a2eb23d913ae358a7ec4de0bf63b6dead02d655c98be2bb071",
+                "prevHashGlobal": "770bfd42cfbe53a2eb23d913ae358a7ec4de0bf63b6dead02d655c98be2bb071",
+                "createdAt": "2026-12-23T10:47:21.309Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/admin/audit/contracts/58160bd2-5268-48e8-9da1-48c3fc90a670/records",
+          "responseTime": 16,
+          "duration": 16,
+          "size": 6447
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "K3JqgyYqMixKJaBap2Aeq"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.020190219,
+        "name": "SEC-140 Admin reads the same contract trail",
+        "path": "security/audit-evidence-log/130-admin-view",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/audit-evidence-log/140-global-view.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/audit/records?subjectType=SYSTEM&size=2",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "content": [
+              {
+                "subjectLabel": null,
+                "recordId": "16cf015a-ee33-4a7e-812a-4080ebde326f",
+                "globalSeq": 30,
+                "subjectType": "SYSTEM",
+                "subjectId": "SYSTEM",
+                "sourceType": "AUDIT_VIEWED",
+                "sourceEventType": "audit.viewed",
+                "sourceEventId": "096340aa-938f-48c9-a487-6ca67884abe5",
+                "content": {
+                  "page": "0",
+                  "scope": "GLOBAL",
+                  "toFilter": null,
+                  "fromFilter": null,
+                  "adminUserId": "0e66c774-e2dd-42fb-9d4c-d8e4a2d20250",
+                  "eventTypeFilter": null,
+                  "contractIdFilter": null,
+                  "subjectTypeFilter": "SYSTEM"
+                },
+                "recordHash": "83ecb85415f8a676b9f419dd850561f824d2e30dc3cb5137ba4758c30d74876d",
+                "prevHashSubject": "8c601fa319e96f84e79316dfdfac6ed0517977e879372eeab63f19b094721f60",
+                "prevHashGlobal": "8c601fa319e96f84e79316dfdfac6ed0517977e879372eeab63f19b094721f60",
+                "createdAt": "2026-12-23T10:47:22.148Z"
+              },
+              {
+                "subjectLabel": null,
+                "recordId": "4e631a91-00d1-4b05-921f-2870edeaf78c",
+                "globalSeq": 29,
+                "subjectType": "SYSTEM",
+                "subjectId": "SYSTEM",
+                "sourceType": "AUDIT_VIEWED",
+                "sourceEventType": "audit.viewed",
+                "sourceEventId": "2ad315df-bf32-4194-851e-c5f4dcb61e5e",
+                "content": {
+                  "scope": "CONTRACT",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "adminUserId": "0e66c774-e2dd-42fb-9d4c-d8e4a2d20250"
+                },
+                "recordHash": "8c601fa319e96f84e79316dfdfac6ed0517977e879372eeab63f19b094721f60",
+                "prevHashSubject": "f0a3720179398a8e57a345b51fcfb3b4bf2c6b459768335c9909bc15ebad5087",
+                "prevHashGlobal": "35fc56970105bcf2d8daf1b674e62f0bc26e100909d6db1712321bae0960e28a",
+                "createdAt": "2026-12-23T10:47:22.125Z"
+              }
+            ],
+            "page": 0,
+            "size": 2,
+            "totalElements": 4,
+            "totalPages": 2
+          },
+          "url": "http://localhost/api/v1/admin/audit/records?subjectType=SYSTEM&size=2",
+          "responseTime": 24,
+          "duration": 24,
+          "size": 1473
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "GcwQM7cUmEHzw81v4-Ucu"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.02835298,
+        "name": "SEC-150 Admin read logging records one system event per read",
+        "path": "security/audit-evidence-log/140-global-view",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/audit-evidence-log/150-party-view-unchanged.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8092/api/v1/audit/contracts/58160bd2-5268-48e8-9da1-48c3fc90a670/records",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": {
+            "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+            "currentRecordHash": "35fc56970105bcf2d8daf1b674e62f0bc26e100909d6db1712321bae0960e28a",
+            "anchorStatus": "NOT_ANCHORED",
+            "records": [
+              {
+                "recordId": "5e3dbffd-80ba-4e56-af04-fdb9181757c2",
+                "sourceType": "CONTRACT_SIGNED",
+                "sourceEventType": "contract.signed",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "signedAt": "2026-12-23T10:46:59.374239Z",
+                  "commodity": "COFFEE",
+                  "listingId": "2ff086ab-8b48-45ad-bd17-7de577c82ee2",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "totalAmount": "96000000.00",
+                  "reservedQuantity": "1000.0",
+                  "signedContentHash": "c923be2a2ca8f4cf3af77c15239ffa8b7f8db027e4d95c32c311be7bb7366163",
+                  "buyerDepositAmount": "4800000.00",
+                  "sellerDepositAmount": "2880000.00"
+                },
+                "recordHash": "3a8c8721dc05c750bdbfb9b82ec7314edf4353e5c8245561bc2980de9c001242",
+                "createdAt": "2026-12-23T10:47:00.243Z"
+              },
+              {
+                "recordId": "60fd5c78-ac7d-453e-807f-b54909b17544",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.seller_weighed",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "declarationNumber": "1",
+                  "sellerDeclaredWeight": "1000",
+                  "sellerEvidenceFileId": "87564e31-1beb-4f09-bfe0-33c61f06d3a9"
+                },
+                "recordHash": "ef88fe21404540cb2590a5225c34cf296f94b6b4834ccbe55a988362b44e4578",
+                "createdAt": "2026-12-23T10:47:08.271Z"
+              },
+              {
+                "recordId": "48256bda-17fe-455b-b4ae-ad7e638a4c17",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_received",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "receivedAt": "2026-12-23T10:47:09.747384Z",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "buyerEvidenceFileId": "4fddc211-2eb0-4180-91f4-5ef91237854a",
+                  "buyerReceivedWeight": "1000"
+                },
+                "recordHash": "1be7c57d19cfd5d5d45a34089112ba0ebd9a9d1612cce828cbbad2af0e0c8f2f",
+                "createdAt": "2026-12-23T10:47:10.282Z"
+              },
+              {
+                "recordId": "f8dc0767-85db-4022-8c4f-161b91d86f1a",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.settled",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069",
+                  "actualAmount": "96000000.00",
+                  "lockedAmount": "96000000.00"
+                },
+                "recordHash": "c6eddbbeaa88ffc7f9a80464d57fb33aa508d1b6c1a75f077317c3177ab2b52d",
+                "createdAt": "2026-12-23T10:47:10.288Z"
+              },
+              {
+                "recordId": "4b06e4f6-e378-44a0-9155-32fe98664a50",
+                "sourceType": "MILESTONE_EVENT",
+                "sourceEventType": "milestone.buyer_confirmed",
+                "content": {
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "confirmedBy": "BUYER",
+                  "milestoneId": "f1427821-0415-4cd4-a5cf-cf3851b8f069"
+                },
+                "recordHash": "75006b7eae01308707bd3623c5cb4b827ed219a94b9c68b4ec54b231b8fbe8ac",
+                "createdAt": "2026-12-23T10:47:10.295Z"
+              },
+              {
+                "recordId": "0be3c30d-1fd0-46bb-a287-013b4f6acff8",
+                "sourceType": "REMEDY_FINALIZED",
+                "sourceEventType": "remedy.finalized",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670",
+                  "remedyLegs": [
+                    {
+                      "role": "BUYER",
+                      "amount": "4800000.00",
+                      "fundType": "BUYER_DEPOSIT",
+                      "remedyType": "PAYMENT_REFUND",
+                      "remedyLegId": "25bec66a-b8bd-4a70-be8a-2d654437ab11"
+                    },
+                    {
+                      "role": "SELLER",
+                      "amount": "2880000.00",
+                      "fundType": "SELLER_DEPOSIT",
+                      "remedyType": "PAYMENT_SETTLEMENT",
+                      "remedyLegId": "34a4d573-400e-4779-bd8a-5a6ca0e44498"
+                    }
+                  ],
+                  "breachCaseId": null,
+                  "decisionSource": "SYSTEM",
+                  "penaltyEligible": "false",
+                  "breachReasonCode": null,
+                  "remedyDecisionId": "74aab683-e6cc-4a7a-aa62-f1e47c07c776",
+                  "finalBreachingRole": null,
+                  "qualityDisposition": null,
+                  "reputationEligible": "false",
+                  "affectedMilestoneIds": [],
+                  "attributionDecisionId": "74aab683-e6cc-4a7a-aa62-f1e47c07c776",
+                  "settledMilestoneCount": "1"
+                },
+                "recordHash": "770bfd42cfbe53a2eb23d913ae358a7ec4de0bf63b6dead02d655c98be2bb071",
+                "createdAt": "2026-12-23T10:47:10.302Z"
+              },
+              {
+                "recordId": "95cc5e7e-b6d8-4613-8ff3-4c2328c78628",
+                "sourceType": "CONTRACT_SETTLED",
+                "sourceEventType": "contract.settled",
+                "content": {
+                  "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+                  "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+                  "contractId": "58160bd2-5268-48e8-9da1-48c3fc90a670"
+                },
+                "recordHash": "35fc56970105bcf2d8daf1b674e62f0bc26e100909d6db1712321bae0960e28a",
+                "createdAt": "2026-12-23T10:47:21.309Z"
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/audit/contracts/58160bd2-5268-48e8-9da1-48c3fc90a670/records",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 4164
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "419dkw47TN12jEjLv3mk8"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.00773058,
+        "name": "SEC-160 Admin reads preserve the party trail",
+        "path": "security/audit-evidence-log/150-party-view-unchanged",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/audit-evidence-log/160-global-view-count.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/audit/verification",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "scope": "GLOBAL",
+            "contractId": null,
+            "status": "INTACT",
+            "checkedRecords": 30,
+            "brokenRecordId": null,
+            "brokenReason": null,
+            "checkedAt": "2026-12-23T10:47:22.181930533Z",
+            "anchorStatus": "NOT_ANCHORED"
+          },
+          "url": "http://localhost/api/v1/admin/audit/verification",
+          "responseTime": 9,
+          "duration": 9,
+          "size": 191
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "K7IcuH86wz1LM1C_ej5zx"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.011957406,
+        "name": "SEC-170 Verify exactly two audit records were appended",
+        "path": "security/audit-evidence-log/160-global-view-count",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authn/010-authenticated-profile.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/users/me",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+            "organizationName": "Công ty TNHH Xuất khẩu Cà phê Tây Nguyên",
+            "role": "BUYER",
+            "email": "buyer1@test.com",
+            "emailVerified": true,
+            "phone": "0283 775 2468",
+            "address": "58 Nguyễn Thị Thập, P. Tân Phú, Quận 7, TP. Hồ Chí Minh",
+            "verificationStatus": "VERIFIED",
+            "authorizationExpiresAt": null
+          },
+          "url": "http://localhost/api/v1/users/me",
+          "responseTime": 10,
+          "duration": 10,
+          "size": 349
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "kPoPEZH0NxeptOWlkSrmi"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.179082073,
+        "name": "SEC-010 A legitimate Buyer session gets its own profile",
+        "path": "security/authn/010-authenticated-profile",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authn/020-anonymous-profile.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/users/me",
+          "headers": {}
+        },
+        "response": {
+          "status": 401,
+          "statusText": "Unauthorized",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:22.368397679Z",
+            "status": 401,
+            "error": "Unauthorized",
+            "code": "UNAUTHORIZED",
+            "message": "Authentication is required",
+            "path": "/api/v1/users/me",
+            "traceId": "fb7f6963-e02d-4dea-912b-3097cc56fbed"
+          },
+          "url": "http://localhost/api/v1/users/me",
+          "responseTime": 3,
+          "duration": 3,
+          "size": 218
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "vHQMy8PHBhdycbU7Wtaec"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.00701107,
+        "name": "SEC-020 A protected profile requires an authenticated session",
+        "path": "security/authn/020-anonymous-profile",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authn/120-keycloak-temporary-lockout.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8180/realms/agricontract/protocol/openid-connect/token",
+          "headers": {}
+        },
+        "response": {
+          "status": 401,
+          "statusText": "Unauthorized",
+          "headers": {},
+          "data": {
+            "error": "invalid_grant",
+            "error_description": "Invalid user credentials"
+          },
+          "url": "http://localhost/realms/agricontract/protocol/openid-connect/token",
+          "responseTime": 3,
+          "duration": 3,
+          "size": 72
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "the correct password is denied after five incorrect passwords",
+            "status": "pass",
+            "uid": "hmOM_fXSlY4InRaIN7MYF"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 7.238594063,
+        "name": "SEC-120 Repeated incorrect passwords temporarily lock a new Keycloak account",
+        "path": "security/authn/120-keycloak-temporary-lockout",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/040-kyc-queue-buyer.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/users?verificationStatus=PENDING",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:29.783405929Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/admin/users",
+            "traceId": "42940fba-fbf4-4403-b09d-734c5f3aebdc"
+          },
+          "url": "http://localhost/api/v1/admin/users?verificationStatus=PENDING",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 236
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "zgqkNvJhDDICYGVNQcu0L"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.176213531,
+        "name": "SEC-040 BUYER reads kyc queue",
+        "path": "security/authz-role-matrix/040-kyc-queue-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/041-kyc-queue-seller.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/users?verificationStatus=PENDING",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:29.958904699Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/admin/users",
+            "traceId": "8fe27a48-863c-48ae-a69c-8cc9a56668c9"
+          },
+          "url": "http://localhost/api/v1/admin/users?verificationStatus=PENDING",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 236
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "Or9qEWoe0taSnGVQQnB3X"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.175010785,
+        "name": "SEC-041 SELLER reads kyc queue",
+        "path": "security/authz-role-matrix/041-kyc-queue-seller",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/042-kyc-queue-inspector.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/users?verificationStatus=PENDING",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:30.133812188Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/admin/users",
+            "traceId": "fba395b8-0ef7-463a-b601-990981493004"
+          },
+          "url": "http://localhost/api/v1/admin/users?verificationStatus=PENDING",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 236
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "EA7uX7LPtF7j68QpCRt7d"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.1749158,
+        "name": "SEC-042 INSPECTOR reads kyc queue",
+        "path": "security/authz-role-matrix/042-kyc-queue-inspector",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/043-kyc-queue-operator.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/users?verificationStatus=PENDING",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "content": [
+              {
+                "userId": "57308ca2-5dda-40e8-abb4-267d7fc34104",
+                "organizationName": "Bruno Test Farm",
+                "role": "BUYER",
+                "verificationStatus": "PENDING"
+              }
+            ],
+            "page": 0,
+            "size": 20,
+            "totalElements": 1,
+            "totalPages": 1,
+            "first": true,
+            "last": true,
+            "empty": false
+          },
+          "url": "http://localhost/api/v1/admin/users?verificationStatus=PENDING",
+          "responseTime": 23,
+          "duration": 23,
+          "size": 237
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "4Fgd31wpT33ccRALFgnGD"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.192009512,
+        "name": "SEC-043 OPERATOR reads kyc queue",
+        "path": "security/authz-role-matrix/043-kyc-queue-operator",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/044-kyc-queue-arbitrator.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/users?verificationStatus=PENDING",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:30.501692099Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/admin/users",
+            "traceId": "d5bf6548-58f2-40e0-9885-c4920f207b6d"
+          },
+          "url": "http://localhost/api/v1/admin/users?verificationStatus=PENDING",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 236
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "L1K_YoPEm7a0TpVczi6_9"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.175960634,
+        "name": "SEC-044 ARBITRATOR reads kyc queue",
+        "path": "security/authz-role-matrix/044-kyc-queue-arbitrator",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/045-kyc-queue-admin.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/admin/users?verificationStatus=PENDING",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:30.676506978Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/admin/users",
+            "traceId": "1bf4a185-00ad-4d82-b4b5-4aeec85f1eed"
+          },
+          "url": "http://localhost/api/v1/admin/users?verificationStatus=PENDING",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 236
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "AMPKLSK1yGTCtEb3vVXzD"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.174537049,
+        "name": "SEC-045 ADMIN reads kyc queue",
+        "path": "security/authz-role-matrix/045-kyc-queue-admin",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/060-arbitration-queue-buyer.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/arbitration/breach-cases?size=10",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:30.850072806Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/arbitration/breach-cases",
+            "traceId": "2cc255ed-f48b-487a-9510-5d718303fe55"
+          },
+          "url": "http://localhost/api/v1/arbitration/breach-cases?size=10",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 249
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "2ndTg6pHhmbHKYRag6DiQ"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.174166607,
+        "name": "SEC-060 BUYER reads arbitration queue",
+        "path": "security/authz-role-matrix/060-arbitration-queue-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/061-arbitration-queue-seller.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/arbitration/breach-cases?size=10",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:31.027410720Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/arbitration/breach-cases",
+            "traceId": "6a7a0f31-b277-4103-b5c9-2e7a4c8e59d8"
+          },
+          "url": "http://localhost/api/v1/arbitration/breach-cases?size=10",
+          "responseTime": 5,
+          "duration": 5,
+          "size": 249
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "x4ZgrybASNMIX4imEbtnM"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.177187125,
+        "name": "SEC-061 SELLER reads arbitration queue",
+        "path": "security/authz-role-matrix/061-arbitration-queue-seller",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/062-arbitration-queue-inspector.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/arbitration/breach-cases?size=10",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:31.200937367Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/arbitration/breach-cases",
+            "traceId": "659cbbba-f0b0-4952-95f2-de5063ee3857"
+          },
+          "url": "http://localhost/api/v1/arbitration/breach-cases?size=10",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 249
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "wY5IMrBjNIO6CoP8sz6HW"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.172972172,
+        "name": "SEC-062 INSPECTOR reads arbitration queue",
+        "path": "security/authz-role-matrix/062-arbitration-queue-inspector",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/063-arbitration-queue-operator.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/arbitration/breach-cases?size=10",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:31.374021147Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/arbitration/breach-cases",
+            "traceId": "39060c10-201c-4d92-b2d2-367b2126638a"
+          },
+          "url": "http://localhost/api/v1/arbitration/breach-cases?size=10",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 249
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "j_JyAYhLq1z3fFk2qvLc5"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.172986421,
+        "name": "SEC-063 OPERATOR reads arbitration queue",
+        "path": "security/authz-role-matrix/063-arbitration-queue-operator",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/064-arbitration-queue-arbitrator.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/arbitration/breach-cases?size=10",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "content": [
+              {
+                "breachCaseId": "67611beb-40fe-4eeb-922b-e01a13b29046",
+                "contractId": "641fd9ac-453c-47c6-b72c-491be9021a53",
+                "milestoneId": "f3cb974a-6308-4d2f-91c6-bf32cd7feba5",
+                "requestedBy": "BUYER",
+                "allegedBreachingRole": "SELLER",
+                "breachReasonCode": "QUALITY_BELOW_COMMITTED",
+                "severity": "MINOR",
+                "evidenceFileIds": [
+                  "40bbf78a-a558-4c50-8300-b93560c2380b",
+                  "da6d763b-e2fa-41a6-a79d-630e0dfbf04e"
+                ],
+                "finalBreachingRole": null,
+                "decisionSource": null,
+                "status": "REPORTED",
+                "contestStatus": "NOT_APPLICABLE",
+                "contestDeadline": null,
+                "computedResolution": null,
+                "reportedAt": "2026-12-23T10:45:49.631964Z",
+                "resolvedAt": null,
+                "resolvedBy": null
+              }
+            ],
+            "page": 0,
+            "size": 10,
+            "totalElements": 1,
+            "totalPages": 1
+          },
+          "url": "http://localhost/api/v1/arbitration/breach-cases?size=10",
+          "responseTime": 8,
+          "duration": 8,
+          "size": 671
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "Cm6giSgWLHgqq7cwcGpzz"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.177812839,
+        "name": "SEC-064 ARBITRATOR reads arbitration queue",
+        "path": "security/authz-role-matrix/064-arbitration-queue-arbitrator",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/authz-role-matrix/065-arbitration-queue-admin.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/arbitration/breach-cases?size=10",
+          "headers": {}
+        },
+        "response": {
+          "status": 403,
+          "statusText": "Forbidden",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:31.725759569Z",
+            "status": 403,
+            "error": "Forbidden",
+            "code": "FORBIDDEN",
+            "message": "Your role is not allowed to perform this action",
+            "path": "/api/v1/arbitration/breach-cases",
+            "traceId": "0d71edf9-834c-40aa-bc31-687b81ed6e11"
+          },
+          "url": "http://localhost/api/v1/arbitration/breach-cases?size=10",
+          "responseTime": 4,
+          "duration": 4,
+          "size": 249
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "dUW8IWAVu2fYbO30KzE3w"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.173778357,
+        "name": "SEC-065 ADMIN reads arbitration queue",
+        "path": "security/authz-role-matrix/065-arbitration-queue-admin",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/idempotency-replay/080-repeat-valid-offer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts",
+          "headers": {}
+        },
+        "response": {
+          "status": 201,
+          "statusText": "Created",
+          "headers": {},
+          "data": {
+            "contractId": "0f9704bf-d4f8-4f28-af15-2f02a4df1a81",
+            "listingId": "b71f22e9-53a5-425d-8fd0-3fb527fc2a10",
+            "reservedQuantity": 1000,
+            "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+            "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+            "status": "OFFERED",
+            "terms": {
+              "agreedPrice": "95000.00",
+              "buyerConfirmWindowDays": 3,
+              "buyerDepositRate": 0.05,
+              "buyerPenaltyRate": 0.08,
+              "coffeeQualityProfileVersion": "1.0",
+              "contractTemplateCode": "VN_COFFEE_B2B",
+              "contractTemplateHash": "96876467dbe1535e2a7e9c646459924b7a4ac63ff17d82e79e8db39b7ceeaa18",
+              "contractTemplateVersion": "1.0",
+              "currency": "VND",
+              "deliveryTerms": {
+                "deliveryResponsibility": "SELLER_DELIVERS",
+                "riskTransferPoint": "BUYER_RECEIPT",
+                "titleTransferPoint": "FULL_PAYMENT",
+                "transportCostBearer": "SELLER",
+                "unloadingCostBearer": "BUYER"
+              },
+              "disputeFloorReleaseRate": 0.5,
+              "forceMajeureReportWindowDays": 7,
+              "fundingLeadBusinessDays": 3,
+              "goodsTerms": {
+                "categoryId": "5b0c1a4e-7d2f-4c61-9a3b-0e8f2d6c1a02",
+                "categoryName": "Cà phê",
+                "commodity": "COFFEE",
+                "cropYear": 2026,
+                "harvestSeason": "2026/27",
+                "listingId": "b71f22e9-53a5-425d-8fd0-3fb527fc2a10",
+                "originSnapshot": {
+                  "plotRefs": [
+                    {
+                      "geometryHash": "e1d88aa200411f98308f1939382175e1ff086651af12d330a7bb865186454075",
+                      "geometryType": "POINT",
+                      "householdLabel": "Bruno my00drnl-ywm8cbd",
+                      "registryEntryId": "00e17fed-dabe-46fa-ad77-5004502ef5e8",
+                      "verificationLevel": "SELF_DECLARED"
+                    }
+                  ],
+                  "regionText": "Buon Ma Thuot, Dak Lak"
+                },
+                "productId": "45a68735-8663-4c35-a4b7-d16ca8a13cae",
+                "productName": "Robusta Bruno my00drnl-ywm8cbd",
+                "traceabilitySnapshot": null,
+                "unitOfMeasure": "KG"
+              },
+              "inspectionTerms": {
+                "inspectionCostResponsibility": "LOSER_PAYS",
+                "reportDueBusinessDays": 5,
+                "requiredTier": "LEVEL_1_5",
+                "requirement": "NONE_UNLESS_DISPUTED"
+              },
+              "legalProfile": {
+                "contractType": "COFFEE_SALE",
+                "damagesPolicy": "COMMERCIAL_CUMULATIVE_IF_PROVEN",
+                "governingLaw": "VN_COMMERCIAL_LAW",
+                "maxContractualPenaltyRate": 0.08
+              },
+              "level2InspectorOrg": null,
+              "milestoneSchedule": [
+                {
+                  "committedQuantity": 1000,
+                  "expectedDeliveryDate": "2026-12-28",
+                  "graceDays": 2,
+                  "milestoneIndex": 1
+                }
+              ],
+              "priceAdjustmentRule": {
+                "acceptanceMode": "BOTH_ACCEPT",
+                "cutoff": "BEFORE_FUNDING_REQUEST",
+                "maximumAcceptedAdjustmentsPerMilestone": 1
+              },
+              "priceBand": {
+                "maximumUnitPrice": "100000.00",
+                "minimumUnitPrice": "90000.00"
+              },
+              "qualityTerms": {
+                "committedSpec": {
+                  "blackBrokenBeansPercent": 5,
+                  "commodity": "COFFEE",
+                  "foreignMatterPercent": 0.5,
+                  "moisturePercent": 12.5,
+                  "type": "ROBUSTA"
+                },
+                "commodity": "COFFEE",
+                "deviationPolicy": {
+                  "blackBrokenBeansPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "foreignMatterPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "moisturePercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "type": {
+                    "rejectOnMismatch": true
+                  }
+                }
+              },
+              "sellerDepositRate": 0.03,
+              "sellerPenaltyRate": 0.06,
+              "shortfallPenaltyThreshold": 0.05,
+              "toleranceRate": 0.05,
+              "totalContractValue": "95000000.00"
+            },
+            "signedContentHash": "e6a9a37bc9d03f1834138e1f232098e73c5857c985114bfb2a4675cd49dbcddb",
+            "milestones": [],
+            "replacesContractId": null,
+            "supersededByContractId": null,
+            "offerExpiresAt": "2026-12-30T16:59:59.999Z"
+          },
+          "url": "http://localhost/api/v1/contracts",
+          "responseTime": 15,
+          "duration": 15,
+          "size": 3077
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "03Ddi1_7_KSuIRwxbYoD0"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 2.6182825,
+        "name": "SEC-080 Retry the same valid offer with the original key",
+        "path": "security/idempotency-replay/080-repeat-valid-offer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/idempotency-replay/090-replayed-reservation.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/listings/b71f22e9-53a5-425d-8fd0-3fb527fc2a10",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "listingId": "b71f22e9-53a5-425d-8fd0-3fb527fc2a10",
+            "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+            "productId": "45a68735-8663-4c35-a4b7-d16ca8a13cae",
+            "productName": "Robusta Bruno my00drnl-ywm8cbd",
+            "unitOfMeasure": "KG",
+            "offeredQuantity": 5500,
+            "quantityAvailable": 4500,
+            "minOrderQuantity": 100,
+            "askingUnitPrice": "95000.00",
+            "status": "PARTIALLY_COMMITTED",
+            "listingVersionToken": "2026-12-23T10:47:34.045787Z",
+            "registryEntryIds": [
+              "00e17fed-dabe-46fa-ad77-5004502ef5e8"
+            ],
+            "categoryId": "5b0c1a4e-7d2f-4c61-9a3b-0e8f2d6c1a02",
+            "commodity": "COFFEE",
+            "regionText": "Buon Ma Thuot, Dak Lak",
+            "declaredQualitySpec": {
+              "commodity": "COFFEE",
+              "type": "ROBUSTA",
+              "moisturePercent": 12.5,
+              "foreignMatterPercent": 0.5,
+              "blackBrokenBeansPercent": 5
+            },
+            "legacyQualitySpecMissing": false,
+            "cropYear": 2026,
+            "harvestSeason": "2026/27",
+            "certifications": [],
+            "packagingDeclaration": "Bao day 60 kg",
+            "warehouseLocation": null,
+            "estimatedAvailabilityDate": null,
+            "traceabilityEvidencePackageId": null,
+            "plots": [
+              {
+                "registryEntryId": "00e17fed-dabe-46fa-ad77-5004502ef5e8",
+                "householdLabel": "Bruno my00drnl-ywm8cbd",
+                "geometryType": "POINT",
+                "areaHectares": 1.5,
+                "verificationLevel": "SELF_DECLARED",
+                "geoRiskLevel": null,
+                "fieldPhotoVerified": false,
+                "reviewOutcome": null
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/listings/b71f22e9-53a5-425d-8fd0-3fb527fc2a10",
+          "responseTime": 11,
+          "duration": 11,
+          "size": 1221
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "yHKEKgu4IhXWFWcW4XB_R"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.015239133,
+        "name": "SEC-090 Read inventory after the retried offer",
+        "path": "security/idempotency-replay/090-replayed-reservation",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/info-leak/010-validation-envelope.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/contracts?page=-1",
+          "headers": {}
+        },
+        "response": {
+          "status": 400,
+          "statusText": "Bad Request",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:34.576231363Z",
+            "status": 400,
+            "error": "Bad Request",
+            "code": "VALIDATION_FAILED",
+            "message": "page: must be greater than or equal to 0",
+            "path": "/api/v1/contracts",
+            "traceId": "e3407aa4-7b5a-444d-97c1-e628ef2a279b"
+          },
+          "url": "http://localhost/api/v1/contracts?page=-1",
+          "responseTime": 52,
+          "duration": 52,
+          "size": 237
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "5848-wZvMC1DhWd9Ut4iN"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.219768837,
+        "name": "SEC-190 Validation errors omit system internals",
+        "path": "security/info-leak/010-validation-envelope",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "security/input-validation/010-negative-page.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/contracts?page=-1",
+          "headers": {}
+        },
+        "response": {
+          "status": 400,
+          "statusText": "Bad Request",
+          "headers": {},
+          "data": {
+            "timestamp": "2026-12-23T10:47:34.753045673Z",
+            "status": 400,
+            "error": "Bad Request",
+            "code": "VALIDATION_FAILED",
+            "message": "page: must be greater than or equal to 0",
+            "path": "/api/v1/contracts",
+            "traceId": "293aa85e-cbe8-41dc-8cd1-4eec98033f82"
+          },
+          "url": "http://localhost/api/v1/contracts?page=-1",
+          "responseTime": 7,
+          "duration": 7,
+          "size": 237
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "2kBE2TSuEqKXK1DMaIh1n"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.174303148,
+        "name": "SEC-180 Reject a negative contract page index",
+        "path": "security/input-validation/010-negative-page",
+        "iterationIndex": 0
+      }
+    ],
+    "summary": {
+      "totalRequests": 26,
+      "passedRequests": 26,
+      "failedRequests": 0,
+      "errorRequests": 0,
+      "skippedRequests": 0,
+      "totalAssertions": 0,
+      "passedAssertions": 0,
+      "failedAssertions": 0,
+      "totalTests": 26,
+      "passedTests": 26,
+      "failedTests": 0,
+      "totalPreRequestTests": 0,
+      "passedPreRequestTests": 0,
+      "failedPreRequestTests": 0,
+      "totalPostResponseTests": 0,
+      "passedPostResponseTests": 0,
+      "failedPostResponseTests": 0
+    }
+  }
+]

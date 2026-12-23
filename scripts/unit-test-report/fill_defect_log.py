@@ -95,6 +95,8 @@ CHANGES = [
     ("23/12/2026", "Defect List", "A", "Added DEF-24 (the onboarding tests upload no business licence) and DEF-25 "
      "(contract.created is dead-lettered by conversation-service) from the round after five pull requests",
      "#980, Report 5.2 Round 4, Report 5.3 Round 2"),
+    ("23/12/2026", "Defect List", "A", "Added DEF-26, already closed: the dispute flow of the API tests signed in as the "
+     "wrong inspector about half of the time; the flow passed when run again", "#713, Report 5.2 Round 5"),
 ]
 for row, (date, item, kind, text, ref) in enumerate(CHANGES, start=12):
     for col, value in zip("ABCDEF", (date, "v1.0", item, kind, text, ref)):

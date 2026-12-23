@@ -248,4 +248,15 @@ DEFECTS = [
          cause="The consumer throws when buyerOrganizationId/sellerOrganizationId are missing, and contract-service does "
                "not send them yet (D132, planned)",
          fix=("#980", None, "N/A"), status="Open", retest=None),
+    dict(id="DEF-26", test="5.2 BF04_MilestoneApi BF04-180 (BF04-190..240 did not run)", level="IT", module="e2e (Bruno)",
+         title="The dispute flow of the API tests stops about half of the time at the inspector's upload",
+         expected="The test uploads the report evidence as the inspector the system assigned",
+         actual="Timed out waiting for Level 1.5 assignment after 30 attempts: every upload is answered 403",
+         severity="Low", found=("23/12/2026", "6b29ab54", CUONG,
+                                "scripts/unit-test-report/results/e2e-20261223-2/FINDINGS.md"),
+         cause="The system picks one of the seeded inspectors at random, and the test always signed in as "
+               "inspector1. The server is right",
+         fix=("commit 648fc8bc", "648fc8bc", CUONG), status="Closed",
+         retest=("23/12/2026", "648fc8bc", "Passed",
+                 "scripts/unit-test-report/results/e2e-20261223-2-bf04-retest/TESTING-ROUNDS.md")),
 ]

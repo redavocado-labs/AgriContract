@@ -1,0 +1,19 @@
+{
+  "round": "e2e-20261223-2",
+  "date": "23/12/2026",
+  "tester": "Nguyen Minh Cuong",
+  "commit": "local merge of main 6b29ab54 and PRs #1038-#1048",
+  "run": "run-20261223-1742",
+  "source": "tests/scripts/run-e2e-full.sh (Bruno CLI 3.4.2, Docker Compose, Fedora Linux 44); service logs: ~/agricontract-e2e/run-20261223-1742/logs/",
+  "note": "Second round of 23/12, after ten pull requests, before they were merged, on newly built images. BF04-180 fails because the test signs in as one seeded inspector while the system picks one of two (DEF-26, fixed in the test); BF04 alone was run again the same day and BF04-180 to BF04-240 passed. BF01-040 fails for DEF-24 and the dead-letter checks for DEF-25, as in Round 4.",
+  "defects": {
+    "BF01-040": "DEF-24",
+    "BF04-180": "DEF-26",
+    "BF03-DLQ": "DEF-25",
+    "BF04-DLQ": "DEF-25",
+    "BF05-DLQ": "DEF-25",
+    "BF06-DLQ": "DEF-25",
+    "BF07-DLQ": "DEF-25",
+    "Security-DLQ": "DEF-25"
+  }
+}
