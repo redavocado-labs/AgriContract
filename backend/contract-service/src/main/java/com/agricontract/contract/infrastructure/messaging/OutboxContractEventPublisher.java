@@ -452,7 +452,7 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
                 contractId, null, null, withdrawOfferTermination(contractId, requestedBy)));
     }
 
-    /** notification-commands.yaml contractTerminatedRequested, WITHDRAW_OFFER: to the other party only, no legs. */
+    /** notification-commands.yaml contractTerminatedRequested, WITHDRAW_OFFER: no legs; to the other party, or to both when it expired. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void offerWithdrawnNoticeRequested(Contract contract, SignerRole requestedBy, Instant withdrawnAt) {
@@ -461,9 +461,10 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         Map<String, Object> termination = withdrawOfferTermination(contractId, requestedBy);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", contractId);
-        payload.put("recipients", List.of(requestedBy == SignerRole.BUYER
-                ? recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER")
-                : recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER")));
+        Map<String, Object> buyer = recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER");
+        Map<String, Object> seller = recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER");
+        payload.put("recipients", requestedBy == null ? List.of(buyer, seller)
+                : List.of(requestedBy == SignerRole.BUYER ? seller : buyer));
         termination.remove("contractId");
         payload.putAll(termination);
         payload.put("remedyLegs", List.of());
@@ -476,7 +477,7 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("contractId", contractId);
         payload.put("terminationType", WITHDRAW_OFFER);
-        // null: a replacement draft that lapsed (D128), withdrawn by the system.
+        // null: withdrawn by the system, an expired offer (D139) or a lapsed replacement draft (D128).
         payload.put("requestedBy", requestedBy == null ? "SYSTEM" : requestedBy.name());
         payload.put("finalBreachingRole", null);
         payload.put("breachReasonCode", null);
