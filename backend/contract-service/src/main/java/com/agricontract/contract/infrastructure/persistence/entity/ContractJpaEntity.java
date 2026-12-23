@@ -112,6 +112,9 @@ public class ContractJpaEntity {
 
     @Column(name = "offer_expires_at")
     private Instant offerExpiresAt;
+    /** #909. */
+    @Column(name = "terms_version", nullable = false)
+    private int termsVersion;
 
     @Column(name = "replaces_contract_id")
     private String replacesContractId;

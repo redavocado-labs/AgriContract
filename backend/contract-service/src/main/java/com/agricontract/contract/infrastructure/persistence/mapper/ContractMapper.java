@@ -47,6 +47,7 @@ public class ContractMapper {
                 .settledAt(contract.getSettledAt())
                 .offerValidityBusinessDays(contract.getOfferValidityBusinessDays())
                 .offerExpiresAt(contract.getOfferExpiresAt())
+                .termsVersion(contract.getTermsVersion())
                 .replacesContractId(contract.getReplacesContractId())
                 .supersededByContractId(contract.getSupersededByContractId())
                 .build();
@@ -83,6 +84,7 @@ public class ContractMapper {
                 e.getPendingTerminalStatus(),
                 e.getSettledAt()
         ).withReplacementLinks(e.getReplacesContractId(), e.getSupersededByContractId())
-                .withOfferValidity(e.getOfferValidityBusinessDays(), e.getOfferExpiresAt());
+                .withOfferValidity(e.getOfferValidityBusinessDays(), e.getOfferExpiresAt())
+                .withTermsVersion(e.getTermsVersion());
     }
 }

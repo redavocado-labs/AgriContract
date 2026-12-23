@@ -78,6 +78,8 @@ public class Contract {
     private int offerValidityBusinessDays = MAX_OFFER_VALIDITY_DAYS;
     /** D139: when the unsigned offer is withdrawn by the system; null on a replacement draft (D128 has its own). */
     private Instant offerExpiresAt;
+    /** #909: 1 at creation, plus one for every terms change. */
+    private int termsVersion = 1;
     /** Optimistic-lock version as loaded; null for a contract not stored yet. */
     private Long version;
     /** signedContentHash per party that has signed, loaded from the signature table (the only source). */
@@ -200,6 +202,12 @@ public class Contract {
         }
     }
 
+    /** #909 terms version, as stored; called by the persistence mapper right after reconstitute. */
+    public Contract withTermsVersion(int termsVersion) {
+        this.termsVersion = termsVersion;
+        return this;
+    }
+
     /**
      * D128: a replacement draft of {@code replaced}, same parties and listing, the proposer's new terms. It is an
      * ordinary offer except that its terms are not negotiated: the other party confirms or lets it lapse.
@@ -312,6 +320,7 @@ public class Contract {
         }
         //Mutate
         this.coffeeTerms = revised;
+        this.termsVersion++;
         this.terms = legacyProjection(revised.snapshot());
         this.status = ContractStatus.NEGOTIATING;
     }
