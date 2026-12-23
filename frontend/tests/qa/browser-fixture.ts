@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { test as base, type Page, type Request, type Route } from "@playwright/test"
 import { createServer } from "vite"
+import { SERVER_ACTION_STATEMENTS } from "../../src/mocks/fixtures/action-statements"
 
 export const contractId = "00000000-0000-4000-8000-000000000001"
 export const otherContractId = "00000000-0000-4000-8000-000000000002"
@@ -207,6 +208,13 @@ async function configureScenario(
             totalPages: 0,
           })
         )
+      }
+      if (
+        request.method() === "GET" &&
+        url.pathname === "/api/v1/contracts/consent-statements" &&
+        request.headers()["authorization"]
+      ) {
+        return route.fulfill(json(200, SERVER_ACTION_STATEMENTS))
       }
       unexpected.push(`${request.method()} ${url.pathname}`)
     } catch (error) {
