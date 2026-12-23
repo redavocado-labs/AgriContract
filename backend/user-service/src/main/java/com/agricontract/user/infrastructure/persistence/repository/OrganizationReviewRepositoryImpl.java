@@ -50,6 +50,11 @@ public class OrganizationReviewRepositoryImpl implements OrganizationReviewRepos
     }
 
     @Override
+    public boolean documentInUse(String documentId) {
+        return jpaRepository.countDocumentInUse(documentId) > 0;
+    }
+
+    @Override
     public Optional<OrganizationReview> findByApplication(String applicationId) {
         return jpaRepository.findByApplicationId(applicationId).map(mapper::toDomain);
     }

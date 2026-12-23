@@ -30,9 +30,10 @@ import java.util.Map;
 
 /**
  * proposeOrganizationReviewDecision, the maker step. APPROVE waits for a second OPERATOR; REQUEST_DOCUMENTS, REJECT
- * and SEND_TO_ENHANCED_REVIEW take effect at once. A locked OPERATOR is refused (403 STAFF_ACCOUNT_LOCKED). The review
- * row is locked for the whole step, so a concurrent lock of this OPERATOR (PROPOSER_LOCKED) waits for it and then
- * cancels the proposal it made.
+ * and SEND_TO_ENHANCED_REVIEW take effect at once. A locked OPERATOR is refused (403 STAFF_ACCOUNT_LOCKED). The
+ * OPERATOR's own profile row is locked first and held for the whole step, so a concurrent lock of this OPERATOR
+ * (PROPOSER_LOCKED) either commits first and this step gets 403, or waits for it and then cancels the proposal it
+ * made.
  */
 @Slf4j
 @Service
@@ -53,7 +54,7 @@ public class ProposeOrganizationReviewDecisionUseCaseImpl implements ProposeOrga
     @Override
     public OrganizationReviewResponse execute(ProposeOrganizationReviewCommand c) {
         OrganizationReview decided = transactions.inTransaction(() -> {
-            ActingStaff.requireUnlocked(users, c.actorId());
+            ActingStaff.requireUnlockedForUpdate(users, c.actorId());
             OrganizationReview review = reviews.lockById(c.reviewId())
                     .orElseThrow(() -> OrganizationNotFoundException.review(c.reviewId()));
             IdempotencyStore.Outcome claimed = idempotency.claim(c.actorId(), OPERATION, c.idempotencyKey(),
@@ -74,7 +75,18 @@ public class ProposeOrganizationReviewDecisionUseCaseImpl implements ProposeOrga
             review.propose(c.actorId(), proposal, now);
             switch (proposal.outcome()) {
                 case REQUEST_DOCUMENTS -> decisions.documentsRequested(review);
-                case REJECT -> decisions.applicationRejected(review, now);
+                case REJECT -> {
+                    if (review.getKind() == OrganizationReviewKind.REPRESENTATIVE_CHANGE) {
+                        decisions.representativeChangeRejected(review, c.actorId(), now);
+                    } else {
+                        decisions.applicationRejected(review, now);
+                    }
+                }
+                case APPROVE -> {
+                    if (review.getKind() == OrganizationReviewKind.REPRESENTATIVE_REQUEST) {
+                        decisions.representativeRequestVerified(review, c.actorId(), now);
+                    }
+                }
                 default -> { }
             }
             reviews.update(review);

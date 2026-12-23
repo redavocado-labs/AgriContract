@@ -204,6 +204,25 @@ class InternalUserClientTest {
     }
 
     @Test
+    void membershipOf_carriesSuspendedAndTheOrganizationStatus_andAMissingSuspendedIsAFailure() {
+        body = """
+                {"userId":"%s","organizationId":"6f1c2a5e-0000-4000-8000-000000000001","organizationName":"HTX Ea Tu",
+                 "tradingRole":"SELLER","organizationStatus":"VERIFIED","lockedUntil":null,"permissions":[],
+                 "suspended":true}
+                """.formatted(ID);
+        assertThat(client.membershipOf(ID)).hasValueSatisfying(m -> {
+            assertThat(m.suspended()).isTrue();
+            assertThat(m.organizationStatus()).isEqualTo("VERIFIED");
+            assertThat(m.inGoodStanding()).isFalse();
+        });
+
+        body = """
+                {"userId":"%s","organizationId":"6f1c2a5e-0000-4000-8000-000000000001","organizationStatus":"VERIFIED"}
+                """.formatted(ID);
+        assertThatThrownBy(() -> client.membershipOf(ID)).isInstanceOf(UserServiceUnavailableException.class);
+    }
+
+    @Test
     void organizationOf_noMembership_isEmpty_andAnotherUsersAnswerIsAFailure() {
         status = 404;
         body = "{}";

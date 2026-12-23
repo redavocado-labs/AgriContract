@@ -24,6 +24,9 @@ import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
 import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.domain.repository.OrganizationReviewRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
+import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
+import com.agricontract.user.domain.model.vo.ApplicantCapacity;
+import com.agricontract.user.domain.model.vo.KycDocumentType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -75,6 +78,10 @@ public class SubmitOrganizationApplicationUseCaseImpl implements SubmitOrganizat
                 return OrganizationApplicationReceipt.of(idempotency.resultOf(c.actorId(), OPERATION,
                         c.idempotencyKey()).orElseThrow());
             }
+            // design §10.6 starts with a verified email (D45's code)
+            if (!applicant.isEmailVerified()) {
+                throw InvalidVerificationTransitionException.emailNotVerified("submit an organization application for");
+            }
             if (TradingRole.of(applicant.getRole()).filter(role -> role == c.tradingRole()).isEmpty()) {
                 throw new TradingRoleMismatchException("tradingRole must equal the caller's role "
                         + applicant.getRole());
@@ -92,6 +99,12 @@ public class SubmitOrganizationApplicationUseCaseImpl implements SubmitOrganizat
                     c.authorizationExpiresOn(), c.bankCode(), c.bankAccountNumber(), c.confirmedTaxLookup(),
                     c.confirmedBankAccount(), c.documentIds(), now, OrganizationClock.today(clock));
             OrganizationDocuments.requireReady(documents, c.actorId(), application.getDocumentIds());
+            if (application.getApplicantCapacity() == ApplicantCapacity.AUTHORIZED_PERSON
+                    && !OrganizationDocuments.anyOfType(documents, c.actorId(), application.getDocumentIds(),
+                    KycDocumentType.AUTHORIZATION_LETTER)) {
+                throw new IllegalArgumentException("An AUTHORIZED_PERSON attaches the authorization letter: at least"
+                        + " one AUTHORIZATION_LETTER document");
+            }
             applications.insert(application);
 
             String existing = organizations.findByTaxCode(application.getTaxCode())

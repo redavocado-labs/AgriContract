@@ -112,7 +112,8 @@ CREATE TABLE organization_review
 );
 
 -- v1: one organization per account (design §10.1), so user_id is the key. The legal representative holds every
--- permission with no expiry; an authorized member's end with authorization_expires_at.
+-- permission with no expiry; an authorized member's SIGN and ADMINISTER end after authorization_expires_at (23:59:59.999
+-- of the letter's last day, Vietnam time).
 CREATE TABLE organization_membership
 (
     user_id                  VARCHAR(255) NOT NULL,
@@ -125,10 +126,13 @@ CREATE TABLE organization_membership
     status                   VARCHAR(20)  NOT NULL,
     suspended_at             DATETIME(6)  NULL,
     suspension_reason        VARCHAR(1000) NULL,
+    -- the review of the emergency suspension; a REPRESENTATIVE_CHANGE ends its suspensions when it is decided
+    suspension_review_id     CHAR(36)     NULL,
     joined_at                DATETIME(6)  NOT NULL,
 
     PRIMARY KEY (user_id),
     INDEX idx_organization_membership_organization (organization_id, status),
+    INDEX idx_organization_membership_suspension_review (suspension_review_id),
     CONSTRAINT chk_organization_membership_status CHECK (status IN ('ACTIVE', 'SUSPENDED'))
 );
 

@@ -4,6 +4,7 @@ import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
 import com.agricontract.product.application.dto.ListingResponse;
 import com.agricontract.product.application.port.SellerOrganizationPort;
+import com.agricontract.product.common.exception.ActorNotEligibleException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ProductNotFoundException;
 import com.agricontract.product.common.exception.WriteConflictException;
@@ -72,8 +73,15 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
                         null, null, null, null, null, null), request)
         );
         // D132: the listing belongs to the seller's organization. Fail-closed like the eligibility gate (503), since
-        // conversation-service checks ownership by it; a seller in no organization yet keeps a null owner.
-        organizationPort.organizationOf(sellerId).ifPresent(listing::belongsTo);
+        // conversation-service checks ownership by it; a seller in no organization yet keeps a null owner. A
+        // suspended member, or one of an organization that is not VERIFIED, lists nothing (403 ACTOR_NOT_ELIGIBLE).
+        Optional<SellerOrganizationPort.SellerMembership> membership = organizationPort.membershipOf(sellerId);
+        if (membership.isPresent()) {
+            if (!membership.get().inGoodStanding()) {
+                throw new ActorNotEligibleException();
+            }
+            listing.belongsTo(membership.get().organization());
+        }
 
         Listing saved;
         try {

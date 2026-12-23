@@ -6,6 +6,8 @@ import com.agricontract.user.application.exception.KycFileTooLargeException;
 import com.agricontract.user.application.port.KycFileStore;
 import com.agricontract.user.domain.model.vo.KycDocumentType;
 import com.agricontract.user.domain.repository.KycDocumentRepository;
+import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
+import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.domain.repository.ProcessedFileEventRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import com.agricontract.user.testsupport.DirectTransactionRunner;
@@ -33,6 +35,8 @@ class UploadKycDocumentUseCaseImplTest {
 
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private KycDocumentRepository documents;
+    @Mock private OrganizationMembershipRepository memberships;
+    @Mock private OrganizationRepository organizations;
     @Mock private ProcessedFileEventRepository processedFileEvents;
     @Mock private KycFileStore fileStore;
 
@@ -40,7 +44,8 @@ class UploadKycDocumentUseCaseImplTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new UploadKycDocumentUseCaseImpl(userProfileRepository, documents, processedFileEvents, fileStore,
+        useCase = new UploadKycDocumentUseCaseImpl(userProfileRepository, documents, memberships, organizations,
+                processedFileEvents, fileStore,
                 new DirectTransactionRunner(), Clock.fixed(Instant.parse("2026-12-19T03:00:00Z"), ZoneOffset.UTC));
     }
 

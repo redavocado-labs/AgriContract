@@ -54,15 +54,16 @@ public class Organization {
 
     /**
      * The organization of an approved first application. An applicant who is the legal representative becomes the
-     * root member; an authorized applicant names a representative who may have no account.
+     * root member; an authorized applicant names a representative who may have no account. The representative's
+     * name is the one the application declared, null when none was given (never the company's name).
      */
     public static Organization verified(String organizationId, OrganizationApplication application,
-                                        String legalName, String representativeName, Instant at) {
+                                        String legalName, Instant at) {
         boolean applicantIsRepresentative = application.getApplicantCapacity()
                 == ApplicantCapacity.LEGAL_REPRESENTATIVE;
         return new Organization(organizationId, application.getTaxCode(), application.getOrganizationType(),
                 application.getTradingRole(), legalName, null, OrganizationStatus.VERIFIED,
-                applicantIsRepresentative ? representativeName : application.getLegalRepresentativeName(),
+                application.getLegalRepresentativeName(),
                 applicantIsRepresentative ? null : application.getLegalRepresentativeContact(),
                 applicantIsRepresentative ? application.getApplicantUserId() : null,
                 application.getBankCode(), application.getBankAccountNumber(), at, at);
@@ -79,9 +80,16 @@ public class Organization {
                 bankAccountNumber, createdAt, verifiedAt);
     }
 
-    /** The representative of a verified organization joined with an account (design §10.5): the root member. */
-    public void representativeJoined(String userId) {
+    /**
+     * The representative of a verified organization joined with an account (design §10.5): the root member. The
+     * name they declared replaces the stored one when given.
+     */
+    public void representativeJoined(String userId, String name) {
         this.legalRepresentativeUserId = Objects.requireNonNull(userId, "userId");
+        if (name != null && !name.isBlank()) {
+            this.legalRepresentativeName = name.trim();
+            this.legalRepresentativeContact = null;
+        }
     }
 
     /**

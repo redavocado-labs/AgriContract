@@ -203,7 +203,7 @@ class ListingSearchControllerTest {
 
         assertThat(captured().filter()).isEqualTo(new ListingSearchFilter("robusta", Province.DAK_LAK,
                 CoffeeType.ROBUSTA, new BigDecimal("50000.00"), new BigDecimal("70000.00"), new BigDecimal("1000"),
-                LocalDate.of(2026, 12, 31), true, "seller-1", ListingSearchFilter.Sort.PRICE_ASC));
+                LocalDate.of(2026, 12, 31), true, "seller-1", null, ListingSearchFilter.Sort.PRICE_ASC));
     }
 
     @Test

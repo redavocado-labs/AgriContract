@@ -49,10 +49,10 @@ public record OrganizationReviewResponse(String reviewId, String kind, String st
     }
 
     public static OrganizationReviewResponse of(OrganizationReview r, Submission submission, List<String> documentIds,
-                                                String organizationName, String applicantDisplayName,
-                                                List<String> anomalySignals) {
+                                                String existingOrganizationId, String organizationName,
+                                                String applicantDisplayName, List<String> anomalySignals) {
         return new OrganizationReviewResponse(r.getReviewId(), r.getKind().name(), r.getStage().name(),
-                r.getTaxCode(), organizationName, applicantDisplayName, submission, r.getExistingOrganizationId(),
+                r.getTaxCode(), organizationName, applicantDisplayName, submission, existingOrganizationId,
                 r.getApplicantUserId(), documentIds, null, anomalySignals, r.getMakerOperatorId(), r.getProposal(),
                 r.getCheckerOperatorId(), r.getCreatedAt(), r.getDecidedAt());
     }
