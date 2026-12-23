@@ -85,6 +85,8 @@ Current explicit `409` codes occupy these slots:
 | `ORGANIZATION_APPLICATION_STATE_CONFLICT` | `*_STATE_CONFLICT` (the account is already in an organization or has an open application) |
 | `DOCUMENT_IN_USE` | `*_STATE_CONFLICT` (deleteMyKycDocument: the file belongs to an application or a change of representative that is not REJECTED) |
 
+escrow-service also returns `404 CONTRACT_ESCROW_NOT_FOUND` (getContractEscrow on a contract that has no escrow) and `503 BANK_LEDGER_UNAVAILABLE` (the statement needs the bank ledger and it does not answer; retry later).
+
 conversation-service also returns `403 NOT_RFQ_OWNER`, `403 LISTING_NOT_OWNED` and `404 CONVERSATION_NOT_FOUND` (a conversation the caller's organization may not see is a 404, so its existence is not revealed).
 
 user-service also returns `403 TRADING_ROLE_MISMATCH` (the realm role differs from the application's `tradingRole`), `403 ORGANIZATION_PERMISSION_REQUIRED`, and `404 ORGANIZATION_NOT_FOUND`, `ORGANIZATION_APPLICATION_NOT_FOUND`, `ORGANIZATION_REVIEW_NOT_FOUND`, `ORGANIZATION_MEMBER_NOT_FOUND`, `ORGANIZATION_REVIEW_DOCUMENT_NOT_FOUND`. audit-service returns `503 SIGNING_CERTIFICATE_UNAVAILABLE` (D165).
