@@ -7,15 +7,19 @@ import com.agricontract.contract.application.exception.UnauthorizedContractActio
 import com.agricontract.contract.infrastructure.terms.JcsTermsCanonicalizer;
 import com.agricontract.contract.infrastructure.web.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @RestController
@@ -26,6 +30,7 @@ public class ContractController {
     private final CreateContractUseCase createContractUseCase;
     private final GetContractUseCase getContractUseCase;
     private final ListContractsUseCase listContractsUseCase;
+    private final ExportContractsUseCase exportContractsUseCase;
     private final UpdateContractTermsUseCase updateContractTermsUseCase;
     private final WithdrawOfferUseCase withdrawOfferUseCase;
     private final JcsTermsCanonicalizer termsReader;
@@ -116,14 +121,32 @@ public class ContractController {
     @GetMapping
     @Operation(summary = "List contracts for the authenticated user with optional status filter and pagination")
     public ResponseEntity<PaginatedResponse<ContractResponse>> listContracts(
-            @Parameter(description = "BUYER (default) or SELLER")
             @ModelAttribute @Valid ListContractsRequest request,
             Authentication auth) {
-        String userId = auth.getName();
-        PagedResult<ContractResponse> result = "SELLER".equalsIgnoreCase(request.getRole())
-                ? listContractsUseCase.executeBySeller(userId, request.getStatus(), request.toPageQuery())
-                : listContractsUseCase.executeByBuyer(userId, request.getStatus(), request.toPageQuery());
+        PagedResult<ContractResponse> result =
+                listContractsUseCase.execute(request.toFilter(auth.getName()), request.toPageQuery());
         return ResponseEntity.ok(PaginatedResponse.from(result));
+    }
+
+    /** exportMyContracts (#856): the contracts of listContracts for the same filters, as a CSV download. */
+    @GetMapping(path = "/export", produces = "text/csv")
+    @Operation(summary = "Party: download my contracts as CSV with the filters of the list")
+    public ResponseEntity<byte[]> exportMyContracts(
+            @ModelAttribute @Valid ExportContractsRequest request,
+            Authentication auth) {
+        boolean buyerOrSeller = auth.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
+        if (!buyerOrSeller) {
+            throw new UnauthorizedContractActionException("Only BUYER or SELLER can export contracts.");
+        }
+        byte[] csv = ContractCsv.of(auth.getName(), exportContractsUseCase.execute(request.toFilter(auth.getName())));
+        String filename = "hop-dong-" + LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) + ".csv";
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(filename).build().toString())
+                .body(csv);
     }
 
 }

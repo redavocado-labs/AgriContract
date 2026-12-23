@@ -2,8 +2,7 @@ package com.agricontract.contract.application.usecase;
 
 import com.agricontract.contract.application.dto.ContractResponse;
 import com.agricontract.contract.application.dto.PagedResult;
-import com.agricontract.contract.domain.model.Contract;
-import com.agricontract.contract.domain.model.vo.ContractStatus;
+import com.agricontract.contract.domain.repository.ContractFilter;
 import com.agricontract.contract.domain.repository.ContractRepository;
 import com.agricontract.contract.domain.repository.PageQuery;
 import lombok.RequiredArgsConstructor;
@@ -17,30 +16,19 @@ public class ListContractsUseCase {
 
     private final ContractRepository contractRepository;
 
-    public PagedResult<ContractResponse> executeByBuyer(String buyerId, ContractStatus status, PageQuery page) {
-        List<Contract> contracts = contractRepository.findByBuyerId(buyerId, status, page);
-        long total = contractRepository.countByBuyerId(buyerId, status);
-        return toPagedResult(contracts, page, total);
-    }
-
-    public PagedResult<ContractResponse> executeBySeller(String sellerId, ContractStatus status, PageQuery page) {
-        List<Contract> contracts = contractRepository.findBySellerId(sellerId, status, page);
-        long total = contractRepository.countBySellerId(sellerId, status);
-        return toPagedResult(contracts, page, total);
-    }
-
-    private PagedResult<ContractResponse> toPagedResult(List<Contract> contracts, PageQuery page, long total) {
-        List<ContractResponse> content = contracts.stream().map(ContractResponse::from).toList();
+    public PagedResult<ContractResponse> execute(ContractFilter filter, PageQuery page) {
+        List<ContractResponse> content = contractRepository.find(filter, page).stream()
+                .map(ContractResponse::from).toList();
+        long total = contractRepository.count(filter);
         int totalPages = (int) Math.ceil((double) total / page.size());
-        int pageNum = page.page();
         return new PagedResult<>(
                 content,
-                pageNum,
+                page.page(),
                 page.size(),
                 total,
                 totalPages,
-                pageNum == 0,
-                totalPages == 0 || pageNum >= totalPages - 1,
+                page.page() == 0,
+                totalPages == 0 || page.page() >= totalPages - 1,
                 content.isEmpty()
         );
     }
