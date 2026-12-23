@@ -55,6 +55,13 @@ public class ConsumerQueuesDeclaredAhead {
     /** D105: notification-service consumes it in #734. */
     static final String MUTUAL_PROPOSED_KEY = "notification.mutual_termination_proposed_requested";
 
+    /** #909, D147. */
+    static final String OFFER_RECEIVED_KEY = "notification.contract_offer_received_requested";
+    static final String SIGNATURE_RECORDED_KEY = "notification.contract_signature_recorded_requested";
+    static final String ACTIVATED_REQUESTED_KEY = "notification.contract_activated_requested";
+    static final String TERMS_REVISED_KEY = "contract.terms_revised";
+    static final String CONVERSATION_DLX = "agricontract.conversation.dlx";
+
     static final String ACTIVATED_KEY = "contract.activated";
     static final String ACTIVATED_QUEUE = "product-svc." + ACTIVATED_KEY;
     static final String PRODUCT_DLX = "agricontract.product.dlx";
@@ -516,5 +523,92 @@ public class ConsumerQueuesDeclaredAhead {
     @Bean
     Binding level15CancelledBinding() {
         return BindingBuilder.bind(inspectionRequestsQueue()).to(CONTRACTS).with(LEVEL1_5_CANCELLED_KEY);
+    }
+
+    // #909 (D147): notification-service consumes the three commands in #897, conversation-service the event in #840.
+
+    @Bean
+    Queue offerReceivedQueue() {
+        return QueueBuilder.durable("notification-svc." + OFFER_RECEIVED_KEY).deadLetterExchange(NOTIFICATION_DLX).build();
+    }
+
+    @Bean
+    Queue offerReceivedDlq() {
+        return QueueBuilder.durable("notification-svc." + OFFER_RECEIVED_KEY + ".dlq").build();
+    }
+
+    @Bean
+    Binding offerReceivedBinding() {
+        return BindingBuilder.bind(offerReceivedQueue()).to(CONTRACTS).with(OFFER_RECEIVED_KEY);
+    }
+
+    @Bean
+    Binding offerReceivedDlqBinding() {
+        return BindingBuilder.bind(offerReceivedDlq()).to(notificationContractsDlx()).with(OFFER_RECEIVED_KEY);
+    }
+
+    @Bean
+    Queue signatureRecordedQueue() {
+        return QueueBuilder.durable("notification-svc." + SIGNATURE_RECORDED_KEY).deadLetterExchange(NOTIFICATION_DLX).build();
+    }
+
+    @Bean
+    Queue signatureRecordedDlq() {
+        return QueueBuilder.durable("notification-svc." + SIGNATURE_RECORDED_KEY + ".dlq").build();
+    }
+
+    @Bean
+    Binding signatureRecordedBinding() {
+        return BindingBuilder.bind(signatureRecordedQueue()).to(CONTRACTS).with(SIGNATURE_RECORDED_KEY);
+    }
+
+    @Bean
+    Binding signatureRecordedDlqBinding() {
+        return BindingBuilder.bind(signatureRecordedDlq()).to(notificationContractsDlx()).with(SIGNATURE_RECORDED_KEY);
+    }
+
+    @Bean
+    Queue activatedRequestedQueue() {
+        return QueueBuilder.durable("notification-svc." + ACTIVATED_REQUESTED_KEY).deadLetterExchange(NOTIFICATION_DLX).build();
+    }
+
+    @Bean
+    Queue activatedRequestedDlq() {
+        return QueueBuilder.durable("notification-svc." + ACTIVATED_REQUESTED_KEY + ".dlq").build();
+    }
+
+    @Bean
+    Binding activatedRequestedBinding() {
+        return BindingBuilder.bind(activatedRequestedQueue()).to(CONTRACTS).with(ACTIVATED_REQUESTED_KEY);
+    }
+
+    @Bean
+    Binding activatedRequestedDlqBinding() {
+        return BindingBuilder.bind(activatedRequestedDlq()).to(notificationContractsDlx()).with(ACTIVATED_REQUESTED_KEY);
+    }
+
+    @Bean
+    DirectExchange conversationDlx() {
+        return new DirectExchange(CONVERSATION_DLX, true, false);
+    }
+
+    @Bean
+    Queue termsRevisedQueue() {
+        return QueueBuilder.durable("conversation-svc." + TERMS_REVISED_KEY).deadLetterExchange(CONVERSATION_DLX).build();
+    }
+
+    @Bean
+    Queue termsRevisedDlq() {
+        return QueueBuilder.durable("conversation-svc." + TERMS_REVISED_KEY + ".dlq").build();
+    }
+
+    @Bean
+    Binding termsRevisedBinding() {
+        return BindingBuilder.bind(termsRevisedQueue()).to(CONTRACTS).with(TERMS_REVISED_KEY);
+    }
+
+    @Bean
+    Binding termsRevisedDlqBinding() {
+        return BindingBuilder.bind(termsRevisedDlq()).to(conversationDlx()).with(TERMS_REVISED_KEY);
     }
 }
