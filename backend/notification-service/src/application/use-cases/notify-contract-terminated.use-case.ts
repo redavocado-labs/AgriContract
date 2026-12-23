@@ -100,8 +100,9 @@ const MUTUAL_REPLACEMENT: TerminationTemplate = {
 };
 
 /*
- * TERMINATION_FOR_FORCE_MAJEURE (milestone-escrow §5, §6.1): settled on what
- * was really delivered; neither party owes the other compensation.
+ * TERMINATION_FOR_FORCE_MAJEURE (milestone-escrow §5, §6.1): the milestone
+ * money is settled on what was really delivered and the deposits go back to
+ * whoever paid them; neither party owes the other compensation.
  */
 const TERMINATION_FOR_FORCE_MAJEURE: TerminationTemplate = {
   kind: COMMAND_KINDS.terminationForForceMajeure,
@@ -347,7 +348,10 @@ export function terminationForForceMajeureBody(
     '',
     ...moneyLines(
       command,
-      ['Tiền, theo khối lượng thực giao (mỗi dòng ghi bên nhận):'],
+      [
+        'Tiền của đợt (nếu có) được chia theo khối lượng thực giao; tiền cọc được',
+        'trả lại cho bên đã nộp (mỗi dòng ghi bên nhận):',
+      ],
       ['Việc chấm dứt này không làm chuyển khoản tiền nào.'],
     ),
     '',
