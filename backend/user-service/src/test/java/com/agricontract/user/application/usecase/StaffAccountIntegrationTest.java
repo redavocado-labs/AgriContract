@@ -8,6 +8,7 @@ import com.agricontract.user.application.dto.StaffLockCommand;
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.LockedStaffDenylist;
+import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.StaffAccountLockedException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
@@ -25,15 +26,26 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.NoSuchElementException;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -219,6 +231,60 @@ class StaffAccountIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_profiles WHERE email = 'x@example.test'",
                 Integer.class)).isZero();
         verifyNoInteractions(identityAccounts, denylist);
+    }
+
+    // A holds every ADMIN row while Keycloak answers; B read both profiles before that commit, so its locking read finds
+    // them changed: 409, not 500, and one ADMIN stays active.
+    @Test
+    void twoAdminsLockingEachOther_oneSucceeds_theOtherGetsAConflict() throws Exception {
+        CountDownLatch keycloakCalled = new CountDownLatch(1);
+        CountDownLatch keycloakAnswers = new CountDownLatch(1);
+        doAnswer(call -> {
+            keycloakCalled.countDown();
+            assertThat(keycloakAnswers.await(30, TimeUnit.SECONDS)).isTrue();
+            return null;
+        }).when(identityAccounts).disableAndLogout(ADMIN_B);
+
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> aLocksB = threads.submit(() -> lockUseCase.lock(
+                    new StaffLockCommand(ADMIN_A, UUID.randomUUID(), ADMIN_B, "Left the company on 19/12")));
+            assertThat(keycloakCalled.await(20, TimeUnit.SECONDS)).isTrue();
+            Future<?> bLocksA = threads.submit(() -> lockUseCase.lock(
+                    new StaffLockCommand(ADMIN_B, UUID.randomUUID(), ADMIN_A, "Left the company on 19/12")));
+            awaitARowLockWait();
+            keycloakAnswers.countDown();
+
+            aLocksB.get(20, TimeUnit.SECONDS);
+            assertThatThrownBy(() -> bLocksA.get(20, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(ConcurrentProfileUpdateException.class);
+        } finally {
+            keycloakAnswers.countDown();
+            threads.shutdownNow();
+        }
+
+        assertThat(jdbc.queryForList("SELECT user_id FROM user_profiles WHERE role = 'ADMIN'"
+                + " AND staff_locked_at IS NULL", String.class)).containsExactly(ADMIN_A);
+        verify(identityAccounts, never()).disableAndLogout(ADMIN_A);
+        verify(denylist, never()).add(ADMIN_A);
+    }
+
+    // The transaction list needs the PROCESS privilege, which the container gives root only.
+    private static void awaitARowLockWait() throws SQLException, InterruptedException {
+        try (Connection root = DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
+             Statement query = root.createStatement()) {
+            for (int i = 0; i < 200; i++) {
+                try (ResultSet waiting = query.executeQuery(
+                        "SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'")) {
+                    waiting.next();
+                    if (waiting.getInt(1) > 0) {
+                        return;
+                    }
+                }
+                Thread.sleep(100);
+            }
+        }
+        throw new AssertionError("no transaction waited for a row lock");
     }
 
     @Test
