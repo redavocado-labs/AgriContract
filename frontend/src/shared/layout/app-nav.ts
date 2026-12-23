@@ -27,6 +27,12 @@ export function buildAppNavItems(
             active: pathname.startsWith("/contracts"),
           },
           {
+            label: "Tiền & ký quỹ",
+            icon: "account_balance_wallet",
+            href: "/workspace/money",
+            active: pathname.startsWith("/workspace/money"),
+          },
+          {
             label: "Sàn nguồn hàng",
             icon: "storefront",
             href: "/listings",

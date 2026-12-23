@@ -40,19 +40,19 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | `/workspace` (currently points at `AccountPage`) | To-do · S-03 | `listMyContractTasks`, `getMyEligibility`, `getMyEscrowSummary` planned |
 | `/contracts?status=&q=&page=` | Contract list | `listContracts` live · `exportMyContracts` planned |
 | `/contracts/new?listingId=` | Send offer (uses `QuotePanel`) | `quoteContractTerms` planned · `createContract` live |
-| `/contracts/:id` | Contract overview · S-04 | `getContract` live · `getContractEscrow` planned |
+| `/contracts/:id` | Contract overview · S-04 | `getContract`, `getContractEscrow` live |
 | `/contracts/:id/sign` ★ | Review and sign | `previewContractDocument`, `initiateSign`, `verifyOtpAndSign`, `updateContractTerms`, `withdrawOffer` live |
 | `/contracts/:id/milestones/:milestoneId` | One milestone · S-05 | `getMilestoneDetail`, `recordSellerWeighed`, `recordBuyerReceipt`, `confirmMilestoneClean`, `flagMilestoneIssue`, `respondToMilestoneFlag`, `uploadMilestoneEvidence`, `readMilestoneEvidence`, `propose/acceptMilestonePriceAdjustment` live |
 | `/contracts/:id/milestones/:milestoneId/force-majeure` ★ | Claim force majeure | `claimForceMajeure` live |
 | `/contracts/:id/milestones/:milestoneId/dispute` ★ | Concede or settle | `initiate/verifyDisputeConcession`, `initiate/verify/withdrawDisputeSettlement` live |
-| `/contracts/:id/money` ★ | Money tab | `getContractEscrow` planned |
+| `/contracts/:id/money` ★ | Money tab (tab `money` on `/contracts/:id`) | `getContractEscrow` live |
 | `/contracts/:id/files` ★ | Files tab | `listContractFiles` planned · `listContractDocuments`, `getContractDocument` live |
 | `/contracts/:id/history` ★ | History tab | `listContractTimeline`, `listContractTermsRevisions` planned · `getContractAuditTrail`, `verifyContractAuditTrail` live |
 | `/contracts/:id/breaches` ★ | Breaches tab | `reportBreachCase`, `getBreachCase`, `contestBreachDecision*` live |
 | `/contracts/:id/termination` ★ | Terminate or replace | `propose/confirmMutualTermination`, `propose/confirmMutualReplacement`, `executeTermination`, `initiate/verify/withdrawActivationCancel` live |
 | `/workspace/calendar` ★ | Delivery calendar | `listMyMilestones` planned |
 | `/workspace/disputes` ★ | My disputes | `listMyDisputes` planned |
-| `/workspace/money` ★ | Money and escrow | `getMyEscrowSummary`, `listMyEscrowEntries`, `getMyBankAccount` planned · `exportEscrowStatement` live |
+| `/workspace/money` ★ | Money and escrow | `getMyEscrowSummary`, `listMyEscrowEntries`, `exportEscrowStatement` live · `getMyBankAccount` planned |
 | `/workspace/files` ★ | Documents | `listMyFiles` planned |
 | `/workspace/saved` ★ (buyer) | Saved listings | `listSavedListings`, `saveListing`, `unsaveListing` planned |
 | `/account` (4 tabs: profile, KYC, reputation, notifications) | Account | `getMyProfile` live · the rest planned |

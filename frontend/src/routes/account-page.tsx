@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { ROLE_LABELS, useAuthStore, type AppRole } from "@/shared/auth/auth-store"
 import { useFreshLogin } from "@/features/auth/hooks/use-fresh-login"
 import { ConsentSettingsPanel } from "@/features/consents"
-import { EscrowStatementCard } from "@/features/escrow/components/escrow-statement-card"
 import { KycDocumentsPanel } from "@/features/kyc"
 import { organizationProfileKey } from "@/features/organization"
 import { SellerCreditExportCard } from "@/features/reputation"
@@ -136,7 +135,6 @@ export function AccountPage() {
         {isParty ? (
           <>
             {profile.data && <OrganizationProfile profile={profile.data} />}
-            <EscrowStatementCard />
             {roles.includes("SELLER") ? <SellerCreditExportCard /> : null}
             <ConsentSettingsPanel />
           </>
