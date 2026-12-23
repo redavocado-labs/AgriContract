@@ -29,7 +29,7 @@ script:pre-request {
   const [milestone, , sellerWeight, buyerWeight] = receiptFields(bru, result.data);
   bru.setVar('action_key', require('crypto').randomUUID());
   bru.setVar('contest_payload', JSON.stringify(consent(
-    'CONTEST_MILESTONE_FLAG', [milestone, sellerWeight, buyerWeight, 'QUALITY'])));
+    'CONTEST_MILESTONE_FLAG', [milestone, sellerWeight, buyerWeight, 'QUALITY'], '1.1')));
 }
 
 tests {
