@@ -1,5 +1,6 @@
 package com.agricontract.escrow.application.usecase;
 
+import com.agricontract.escrow.application.dto.ResultPage;
 import com.agricontract.escrow.application.dto.StatementLedgerEntry;
 import com.agricontract.escrow.application.dto.StatementLine;
 import com.agricontract.escrow.application.dto.StatementLine.Direction;
@@ -8,6 +9,7 @@ import com.agricontract.escrow.domain.repository.EscrowContractRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,12 +28,28 @@ public class ListParticipantStatementUseCase {
 
     private static final Set<String> SEIZURES =
             Set.of("DEPOSIT_FORFEITURE", "CONTRACTUAL_PENALTY", "DAMAGES_COMPENSATION");
+    /** Before the first ledger entry there can be. */
+    private static final Instant BEGINNING = Instant.parse("2026-01-01T00:00:00Z");
     private static final Comparator<StatementLine> OLDEST_FIRST =
             Comparator.comparing((StatementLine line) -> line.entry().createdAt())
                     .thenComparing(line -> line.entry().entryId());
 
     private final BankLedgerReader ledger;
     private final EscrowContractRepository contracts;
+    private final Clock clock;
+
+    /** listMyEscrowEntries (#899): one page of the same lines, newest first; every filter may be null. */
+    public ResultPage<StatementLine> page(UUID participantId, UUID contractId, Direction direction, Instant from,
+                                          Instant to, int page, int size) {
+        List<StatementLine> lines = execute(participantId, from == null ? BEGINNING : from,
+                to == null ? clock.instant() : to).stream()
+                .filter(line -> contractId == null || contractId.equals(line.entry().contractId()))
+                .filter(line -> direction == null || direction == line.direction())
+                .toList().reversed();
+        long start = Math.min((long) page * size, lines.size());
+        return new ResultPage<>(lines.subList((int) start, (int) Math.min(start + size, lines.size())), page, size,
+                lines.size());
+    }
 
     /** Entries with {@code from <= createdAt < to}, oldest first. */
     public List<StatementLine> execute(UUID participantId, Instant from, Instant to) {

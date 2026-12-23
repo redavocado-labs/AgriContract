@@ -39,7 +39,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, EscrowStatementErrors statementErrors)
             throws Exception {
-        var statement = new AntPathRequestMatcher(EscrowStatementController.PATH);
+        var escrows = new AntPathRequestMatcher("/api/v1/escrows/**");
 
         http
                 .csrf(CsrfConfigurer::disable)
@@ -53,11 +53,14 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(statement).hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(EscrowStatementController.PATH, "/api/v1/escrows/summary",
+                                "/api/v1/escrows/entries").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers("/api/v1/escrows/contracts/*").hasAnyRole("BUYER", "SELLER", "OPERATOR")
+                        .requestMatchers("/api/v1/escrows/failed-legs").hasRole("OPERATOR")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions
-                        .defaultAccessDeniedHandlerFor(statementErrors, statement)
+                        .defaultAccessDeniedHandlerFor(statementErrors, escrows)
                         .defaultAccessDeniedHandlerFor(new AccessDeniedHandlerImpl(), AnyRequestMatcher.INSTANCE))
                 .addFilterBefore(new HeaderAuthenticationFilter(gatewaySecret), UsernamePasswordAuthenticationFilter.class);
 
