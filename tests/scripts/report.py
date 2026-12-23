@@ -5,6 +5,8 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from closed_day import needs_active_contract
+
 OUTCOMES = ("Passed", "Failed", "Pending", "N/A")
 
 
@@ -79,6 +81,8 @@ def main():
     parser.add_argument("round", type=Path)
     parser.add_argument("bruno", type=Path)
     parser.add_argument("--setup-failed", action="store_true")
+    parser.add_argument("--closed-day", default="", metavar="REASON",
+                        help="today is not a business day: cases that need an ACTIVE contract were not run")
     parser.add_argument("suites", nargs="+")
     args = parser.parse_args()
     rows, findings = [], []
@@ -102,6 +106,8 @@ def main():
             status = outcome(result)
             evidence = reporter.name if result else "No result. See runner log."
             issue = ""
+            if not result and args.closed_day and needs_active_contract(args.bruno, location):
+                evidence = args.closed_day
             if case_id == "BF04-390" and status == "Passed" and result["response"]["status"] == 404:
                 status, issue = "Pending", "#630"
             if status == "Failed" and empty_auth_denial(result):
@@ -109,7 +115,8 @@ def main():
             add(flow, case_id, title, kind, status, evidence, issue)
             if status == "Failed":
                 findings.append(failure_text(case_id, title, reference, location.resolve(), result, reporter))
-        if not args.setup_failed and folder != "e2e/bf06-mutual-termination-replacement" and not results:
+        if not args.setup_failed and folder != "e2e/bf06-mutual-termination-replacement" and not results \
+                and not (args.closed_day and folder == "e2e/bf04-milestone-delivery-settlement"):
             add(flow, f"{flow}-RUN", "Bruno produced no result", "IT-DIRECT", "Failed", f"bruno-{flow.lower()}.log")
         snapshot = args.round / f"queues-{flow.lower()}.json"
         if snapshot.exists():
