@@ -159,6 +159,17 @@ class AuditTrailControllerTest {
         verify(trails, never()).exportForAdmin(any(), any());
     }
 
+    /** D166. */
+    @Test
+    void theExportSpansAtMost31Days() throws Exception {
+        when(trails.exportForAdmin(any(), any())).thenReturn(List.of());
+        mvc.perform(as("ADMIN", "/api/v1/admin/audit/export?from=2026-11-01T00:00:00Z&to=2026-12-02T00:00:00Z"))
+                .andExpect(status().isOk());
+        mvc.perform(as("ADMIN", "/api/v1/admin/audit/export?from=2026-11-01T00:00:00Z&to=2026-12-02T00:00:01Z"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        verify(trails).exportForAdmin(any(), any());
+    }
+
     @Test
     void notFound_badParams_andTheVerificationShape() throws Exception {
         when(trails.forParty(eq(CONTRACT), any())).thenThrow(new AuditTrailNotFoundException(CONTRACT));
