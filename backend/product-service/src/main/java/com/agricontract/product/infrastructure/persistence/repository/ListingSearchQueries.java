@@ -163,7 +163,7 @@ class ListingSearchQueries {
 
     private static List<Order> order(CriteriaBuilder cb, Root<ListingJpaEntity> l, ListingSearchFilter.Sort sort) {
         return switch (sort) {
-            case NEWEST -> List.of(cb.desc(l.get("createdAt")), cb.desc(l.get("listingId")));
+            case NEWEST -> List.of(cb.desc(l.get("createdAt")), cb.asc(l.get("listingId")));
             case PRICE_ASC -> List.of(cb.asc(l.get("askingUnitPrice")), cb.asc(l.get("listingId")));
             case PRICE_DESC -> List.of(cb.desc(l.get("askingUnitPrice")), cb.asc(l.get("listingId")));
         };

@@ -250,7 +250,7 @@ class PlotRegistryPersistenceTest {
         assertThat(listingRepository.findBySellerId("seller-1",
                 com.agricontract.product.domain.repository.PageQuery.of(0, 10)))
                 .extracting(l -> l.getListingId().value()).containsExactlyElementsOf(expected);
-        assertThat(listingRepository.findOpenForReservation(
+        assertThat(listingRepository.searchOpen(com.agricontract.product.domain.repository.ListingSearchFilter.NONE,
                 com.agricontract.product.domain.repository.PageQuery.of(0, 10)))
                 .extracting(l -> l.getListingId().value()).containsExactlyElementsOf(expected);
         assertThat(listingRepository.findBySellerId("seller-1",
