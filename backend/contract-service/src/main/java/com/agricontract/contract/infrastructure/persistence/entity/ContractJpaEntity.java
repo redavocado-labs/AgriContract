@@ -1,5 +1,7 @@
 package com.agricontract.contract.infrastructure.persistence.entity;
 
+import org.hibernate.type.SqlTypes;
+import org.hibernate.annotations.JdbcTypeCode;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -102,6 +104,14 @@ public class ContractJpaEntity {
 
     @Column(name = "settled_at")
     private Instant settledAt;
+
+    /** D139. */
+    @JdbcTypeCode(SqlTypes.TINYINT)
+    @Column(name = "offer_validity_business_days", nullable = false)
+    private int offerValidityBusinessDays;
+
+    @Column(name = "offer_expires_at")
+    private Instant offerExpiresAt;
 
     @Column(name = "replaces_contract_id")
     private String replacesContractId;

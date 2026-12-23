@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -74,6 +75,13 @@ public class ContractRepositoryImpl implements ContractRepository {
         return jpaRepo.findBySellerId(sellerId).stream()
                       .map(this::toDomain)
                       .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> findExpiredOfferIds(Instant now, int limit) {
+        return jpaRepo.findExpiredOfferIds(List.of(ContractStatus.OFFERED, ContractStatus.NEGOTIATING), now,
+                PageRequest.of(0, limit));
     }
 
     @Override
