@@ -115,6 +115,7 @@ export async function submitProfile(page: Page, name: string) {
   await page.getByLabel("Tên doanh nghiệp *").fill(name)
   await page.getByLabel("Số điện thoại").fill("0901000111")
   await page.getByLabel("Địa chỉ").fill("1 Le Loi, Buon Ma Thuot")
+  await page.getByRole("checkbox", { name: /đồng ý tuân thủ Điều khoản sử dụng/ }).check()
   await page.getByRole("button", { name: "Gửi hồ sơ doanh nghiệp" }).click()
   await page.waitForURL(/\/account/)
 }

@@ -13,8 +13,8 @@ const PUBLIC_PAGES = [
   { id: "010", path: "/", title: /.+/, heading: true },
   { id: "020", path: "/listing", title: "Sàn nguồn hàng", heading: true },
   { id: "030", path: "/prices", title: "Bảng giá tham khảo", heading: true },
-  { id: "040", path: "/how-it-works", title: "Sáu bước từ lúc bắt tay đến khi tiền về tài khoản", heading: false },
-  { id: "050", path: "/escrow", title: "Ký quỹ tự thực thi là gì?", heading: false },
+  { id: "040", path: "/how-it-works", title: "Từ lúc bắt tay đến khi tiền về tài khoản", heading: true },
+  { id: "050", path: "/escrow", title: "Tiền khoá trước khi giao, giải ngân đúng từng đồng", heading: true },
   { id: "060", path: "/login", title: "Đăng nhập", heading: true },
 ]
 
