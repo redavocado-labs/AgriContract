@@ -4,8 +4,8 @@ import type { CommandEnvelope } from './command-envelope';
 /*
  * `notification.contract_terminated_requested` (notification-commands.yaml
  * `contractTerminatedRequested`), published by contract-service when a contract
- * ends. Every termination type parses; which ones have an email template is the
- * use case's business (only WITHDRAW_OFFER today, D43; the others are #278).
+ * ends. Every termination type parses and has an email template; what a
+ * template refuses is the use case's business.
  */
 
 /** The contract's `terminationType` enum. */

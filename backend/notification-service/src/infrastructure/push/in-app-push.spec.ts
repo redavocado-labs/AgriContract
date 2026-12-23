@@ -56,7 +56,11 @@ describe('NotificationSocketServer (D147, §11.5)', () => {
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          validate: () => validate({ GATEWAY_INTERNAL_SECRET: GATEWAY }),
+          validate: () =>
+            validate({
+              GATEWAY_INTERNAL_SECRET: GATEWAY,
+              SERVICE_INTERNAL_SECRET: 'service-test',
+            }),
         }),
       ],
       providers: [

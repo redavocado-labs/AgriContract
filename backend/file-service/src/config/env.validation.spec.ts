@@ -1,4 +1,12 @@
-import { validate } from './env.validation';
+import { validate as validateEnv } from './env.validation';
+
+const SECRETS = {
+  SERVICE_INTERNAL_SECRET: 'service-test',
+  GATEWAY_INTERNAL_SECRET: 'gateway-test',
+};
+/** The two secrets have no default: every case below sets them. */
+const validate = (env: Record<string, unknown>) =>
+  validateEnv({ ...SECRETS, ...env });
 
 describe('validate (environment)', () => {
   it('defaults to the compose file-db and object-storage', () => {
@@ -18,8 +26,8 @@ describe('validate (environment)', () => {
         secretAccessKey: 'agricontract-dev-secret',
       },
       serverPort: 8089,
-      serviceInternalSecret: 'changeme-internal',
-      gatewayInternalSecret: 'changeme-gateway',
+      serviceInternalSecret: 'service-test',
+      gatewayInternalSecret: 'gateway-test',
       rabbitmq: {
         host: 'localhost',
         port: 5672,
@@ -32,6 +40,17 @@ describe('validate (environment)', () => {
       intake: null,
     });
   });
+
+  it.each(['SERVICE_INTERNAL_SECRET', 'GATEWAY_INTERNAL_SECRET'])(
+    'requires %s: no default, not blank',
+    (name) => {
+      for (const value of [undefined, '', '  ']) {
+        expect(() => validate({ [name]: value })).toThrow(
+          `${name} must be set`,
+        );
+      }
+    },
+  );
 
   it('reads every variable', () => {
     const config = validate({
@@ -204,7 +223,7 @@ describe('validate (environment)', () => {
     ).toThrow(
       expect.objectContaining({
         message: expect.stringMatching(
-          /^(?=[\s\S]*DB_PORT must be an integer)(?=[\s\S]*S3_ENDPOINT must be an http\(s\) URL)(?=[\s\S]*S3_BUCKET must be)(?=[\s\S]*S3_SECRET_KEY must not be empty)(?=[\s\S]*SERVICE_INTERNAL_SECRET must not be empty)/,
+          /^(?=[\s\S]*DB_PORT must be an integer)(?=[\s\S]*S3_ENDPOINT must be an http\(s\) URL)(?=[\s\S]*S3_BUCKET must be)(?=[\s\S]*S3_SECRET_KEY must not be empty)(?=[\s\S]*SERVICE_INTERNAL_SECRET must be set)/,
         ) as unknown,
       }) as Error,
     );

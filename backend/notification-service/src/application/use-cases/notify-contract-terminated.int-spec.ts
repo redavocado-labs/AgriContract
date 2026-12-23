@@ -24,7 +24,11 @@ import { NotificationSender } from '../notification-sender';
 import { NotifyContractTerminatedUseCase } from './notify-contract-terminated.use-case';
 import { mailSubject, mailText } from '../../../test/support/mailhog';
 
-const config = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env });
+const config = validate({
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+  ...process.env,
+});
 const db = config.db;
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
 
@@ -53,7 +57,7 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
   const mailIds: string[] = [];
 
   /** A command whose eventId and recipient are unique to one test; `tag` is hex. */
-  const command = (tag: string) => {
+  const command = (tag: string, payload: Record<string, unknown> = {}) => {
     const eventId = `${'0'.repeat(8)}-0000-4000-8000-${tag.padStart(12, '0')}`;
     eventIds.push(eventId);
     return parseContractTerminatedRequested(
@@ -67,6 +71,7 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
               role: 'SELLER',
             },
           ],
+          ...payload,
         }),
       }),
     );
@@ -147,6 +152,38 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
       'quoted-printable',
     ]);
     expect(mailText(mails[0])).toContain('Bên mua đã rút đề nghị của hợp đồng');
+  });
+
+  it('mails both parties when a new contract replaced theirs (D128, #984)', async () => {
+    const newContractId = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
+    const recipients = [
+      { userId: null, email: 'buyer-d4@withdraw.int.test', role: 'BUYER' },
+      { userId: null, email: 'seller-d4@withdraw.int.test', role: 'SELLER' },
+    ];
+    const replaced = command('d4', {
+      recipients,
+      terminationType: 'MUTUAL_REPLACEMENT',
+      supersededByContractId: newContractId,
+    });
+
+    await useCase.execute(replaced);
+
+    const rows = await rowsOf(replaced.eventId);
+    expect(rows).toHaveLength(2);
+    for (const { email } of recipients) {
+      expect(rows).toContainEqual(
+        expect.objectContaining({
+          recipient_email: email,
+          notification_type: 'CONTRACT_MUTUAL_REPLACEMENT',
+          template_version: 'contract-mutual-replacement/v1',
+          status: 'SENT',
+        }),
+      );
+      const mails = await mailsContaining(email);
+      mailIds.push(...mails.map((m) => m.ID));
+      expect(mails).toHaveLength(1);
+      expect(mailText(mails[0])).toContain(`Hợp đồng mới: ${newContractId}`);
+    }
   });
 
   it('a redelivery of the same command sends no second copy', async () => {

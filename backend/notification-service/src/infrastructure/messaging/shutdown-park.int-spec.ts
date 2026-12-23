@@ -60,7 +60,11 @@ import { commandRoutes } from './command-routes';
 import { legacyRoutes } from './legacy-routes';
 import { NotificationEventConsumer } from './notification-event.consumer';
 
-const db = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env }).db;
+const db = validate({
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+  ...process.env,
+}).db;
 type OnMessage = (msg: AmqpMessageLike | null) => void;
 
 describe('shutdown park on real MySQL', () => {

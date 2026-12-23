@@ -56,6 +56,7 @@ describe('POST /internal/v1/files on SeaweedFS and MySQL', () => {
     // AppModule reads the environment when it is imported, so set it first.
     process.env.S3_BUCKET = bucket;
     process.env.SERVICE_INTERNAL_SECRET = SECRET;
+    process.env.GATEWAY_INTERNAL_SECRET ??= 'it';
     const config = validate(process.env);
     pool = createPool({
       host: config.db.host,

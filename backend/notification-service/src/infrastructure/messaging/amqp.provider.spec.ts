@@ -28,6 +28,7 @@ class FakeConnection extends EventEmitter {
 const config = new ConfigService<AppConfig, true>(
   validate({
     GATEWAY_INTERNAL_SECRET: 'gateway-test',
+    SERVICE_INTERNAL_SECRET: 'service-test',
   }),
 );
 

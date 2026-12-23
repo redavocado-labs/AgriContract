@@ -75,6 +75,7 @@ describe('upload → virus scan → file.ready / file.failed on RabbitMQ', () =>
   beforeAll(async () => {
     process.env.S3_BUCKET = bucket;
     process.env.SERVICE_INTERNAL_SECRET = SECRET;
+    process.env.GATEWAY_INTERNAL_SECRET ??= 'it';
     // Off in tests: no periodic DLQ check behind the test's back.
     process.env.FILE_DLQ_CHECK_INTERVAL_MS = '0';
     // The lifecycle job has its own int-spec; it must not run here.

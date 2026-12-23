@@ -23,6 +23,8 @@ export interface AppConfig {
   /**
    * X-Internal-Secret of service-to-service calls (golden-flow-api.yaml
    * serviceAuth), the same SERVICE_INTERNAL_SECRET as the Java services.
+   * Required, without a default: a known value would let anyone who reaches
+   * the port send OTP emails and SMS (#984).
    */
   serviceInternalSecret: string;
   /**
@@ -202,9 +204,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
       from: text('MAIL_FROM', 'noreply@agricontract.com'),
     },
     serverPort: port('SERVER_PORT', 8085),
-    // Same default as contract-service and user-service, so a local run
-    // without .env still authenticates; compose requires it in .env.
-    serviceInternalSecret: text('SERVICE_INTERNAL_SECRET', 'changeme-internal'),
+    serviceInternalSecret: required('SERVICE_INTERNAL_SECRET'),
     gatewayInternalSecret: required('GATEWAY_INTERNAL_SECRET'),
     operatorEmail: optionalEmail('OPERATOR_EMAIL'),
     fileServiceUrl: text('FILE_SERVICE_URL', 'http://localhost:8089'),

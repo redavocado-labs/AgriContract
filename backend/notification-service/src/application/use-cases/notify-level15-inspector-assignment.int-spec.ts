@@ -27,7 +27,11 @@ import { NotificationSender } from '../notification-sender';
 import { NotifyLevel15InspectorAssignmentUseCase } from './notify-level15-inspector-assignment.use-case';
 import { mailSubject, mailText } from '../../../test/support/mailhog';
 
-const config = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env });
+const config = validate({
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+  ...process.env,
+});
 const db = config.db;
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
 

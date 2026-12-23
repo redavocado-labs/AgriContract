@@ -14,10 +14,9 @@ import { legLines } from './remedy-legs';
  * `notification.contract_terminated_requested` -> one email per recipient,
  * with the template of its terminationType: WITHDRAW_OFFER (D43, #397; an
  * expired offer, D139, #1037), MUTUAL_TERMINATION and TERMINATION_FOR_BREACH
- * (D105, #734).
- * MUTUAL_REPLACEMENT, TERMINATION_FOR_FORCE_MAJEURE and ACTIVATION_FAILURE
- * have none yet; each will be a new entry of TEMPLATES with its own kind (its
- * own notification type, so the dedup key keeps them apart).
+ * (D105, #734), MUTUAL_REPLACEMENT, TERMINATION_FOR_FORCE_MAJEURE and
+ * ACTIVATION_FAILURE (#984; nothing sends the last two yet). Each has its own
+ * kind (its own notification type, so the dedup key keeps them apart).
  *
  * The party at fault is finalBreachingRole and nothing else: who asked for
  * the termination (requestedBy) is never shown as the one to blame (design
@@ -25,10 +24,10 @@ import { legLines } from './remedy-legs';
  *
  * contract-service commits TERMINATED, and so sends this command, only once
  * escrow-service reported every money leg done and nothing locked
- * (`escrow.contract_lock_cleared`, milestone-escrow §6.8): the mutual and
- * breach emails tell the money as done, not as to be carried out.
+ * (`escrow.contract_lock_cleared`, milestone-escrow §6.8): the emails tell
+ * the money as done, not as to be carried out.
  *
- * A command whose type has no template must not be acked as if mailed:
+ * A command its template cannot render must not be acked as if mailed:
  * unsupportedTermination names why, and the route dead-letters it.
  */
 
@@ -44,6 +43,14 @@ interface TerminationTemplate {
 }
 
 const PARTY_NAME = { BUYER: 'bên mua', SELLER: 'bên bán' } as const;
+
+/** A no-fault termination that names a party at fault contradicts itself. */
+const refuseFault = (
+  command: ContractTerminatedRequestedCommand,
+): string | null =>
+  command.finalBreachingRole !== null
+    ? `${command.terminationType} with a finalBreachingRole has no email template: nobody is at fault in it`
+    : null;
 
 /*
  * WITHDRAW_OFFER: the offer ended before the second signature, because a party
@@ -66,18 +73,55 @@ const OFFER_WITHDRAWN: TerminationTemplate = {
  * MUTUAL_TERMINATION (milestone-escrow §6.5, D105): one party proposed, the
  * other confirmed. Nobody is at fault: no penalty, no forfeited deposit, no
  * reputation lock; every milestone not yet settled ends, and the deposits
- * and any locked milestone payment go back to whoever paid them. A command
- * that names a party at fault is not a mutual termination.
+ * and any locked milestone payment go back to whoever paid them.
  */
 const MUTUAL_TERMINATION: TerminationTemplate = {
   kind: COMMAND_KINDS.mutualTermination,
-  unsupported: (command) =>
-    command.finalBreachingRole !== null
-      ? 'MUTUAL_TERMINATION with a finalBreachingRole has no email template: nobody is at fault in a mutual termination'
-      : null,
+  unsupported: refuseFault,
   subject: (command) =>
     `[AgriContract] Hợp đồng ${command.contractId} chấm dứt theo thoả thuận`,
   body: (command) => mutualTerminationBody(command),
+};
+
+/*
+ * MUTUAL_REPLACEMENT (milestone-escrow §6.6, D128): both parties signed a new
+ * contract that replaces this one, SUPERSEDED once its locks were returned.
+ * The email names the new contract, so a command without it is refused.
+ */
+const MUTUAL_REPLACEMENT: TerminationTemplate = {
+  kind: COMMAND_KINDS.mutualReplacement,
+  unsupported: (command) =>
+    command.supersededByContractId === null
+      ? 'MUTUAL_REPLACEMENT without a supersededByContractId has no email template: the email names the new contract'
+      : refuseFault(command),
+  subject: (command) =>
+    `[AgriContract] Hợp đồng ${command.contractId} được thay bằng hợp đồng mới`,
+  body: (command) => mutualReplacementBody(command),
+};
+
+/*
+ * TERMINATION_FOR_FORCE_MAJEURE (milestone-escrow §5, §6.1): settled on what
+ * was really delivered; neither party owes the other compensation.
+ */
+const TERMINATION_FOR_FORCE_MAJEURE: TerminationTemplate = {
+  kind: COMMAND_KINDS.terminationForForceMajeure,
+  unsupported: refuseFault,
+  subject: (command) =>
+    `[AgriContract] Hợp đồng ${command.contractId} chấm dứt do bất khả kháng`,
+  body: (command) => terminationForForceMajeureBody(command),
+};
+
+/*
+ * ACTIVATION_FAILURE (milestone-escrow §3.1): the deposits of a signed
+ * contract could not be locked, a technical failure before ACTIVE. Whatever
+ * was locked went back to its owner.
+ */
+const ACTIVATION_FAILURE: TerminationTemplate = {
+  kind: COMMAND_KINDS.terminationForActivationFailure,
+  unsupported: refuseFault,
+  subject: (command) =>
+    `[AgriContract] Hợp đồng ${command.contractId} chấm dứt: chưa phong tỏa được tiền cọc`,
+  body: (command) => activationFailureBody(command),
 };
 
 /*
@@ -97,25 +141,24 @@ const TERMINATION_FOR_BREACH: TerminationTemplate = {
   body: (command) => terminationForBreachBody(command),
 };
 
-const TEMPLATES: Partial<Record<TerminationType, TerminationTemplate>> = {
+const TEMPLATES: Record<TerminationType, TerminationTemplate> = {
   WITHDRAW_OFFER: OFFER_WITHDRAWN,
   MUTUAL_TERMINATION,
+  MUTUAL_REPLACEMENT,
   TERMINATION_FOR_BREACH,
+  TERMINATION_FOR_FORCE_MAJEURE,
+  ACTIVATION_FAILURE,
 };
 
 /**
- * Why this command cannot be mailed yet, or null when it can: a termination
- * type without a template (#278), or a case its template does not cover.
- * The reason quotes only enum values, so it is safe to log.
+ * Why this command cannot be mailed, or null when it can: a case the template
+ * of its type does not cover. The reason quotes only enum values, so it is
+ * safe to log.
  */
 export function unsupportedTermination(
   command: ContractTerminatedRequestedCommand,
 ): string | null {
-  const template = TEMPLATES[command.terminationType];
-  if (!template) {
-    return `terminationType ${command.terminationType} has no email template yet (#278)`;
-  }
-  return template.unsupported(command);
+  return TEMPLATES[command.terminationType].unsupported(command);
 }
 
 export class NotifyContractTerminatedUseCase {
@@ -130,7 +173,7 @@ export class NotifyContractTerminatedUseCase {
   async execute(command: ContractTerminatedRequestedCommand): Promise<void> {
     const reason = unsupportedTermination(command);
     const template = TEMPLATES[command.terminationType];
-    if (reason !== null || !template) {
+    if (reason !== null) {
       throw new Error(`Event ${command.eventId}: ${reason}`);
     }
 
@@ -183,6 +226,44 @@ export function offerWithdrawnBody(
   ].join('\n');
 }
 
+/** Shared by every termination nobody is at fault for. */
+const NO_FAULT_LINES = [
+  'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
+  'của hai bên không bị ảnh hưởng.',
+];
+
+/** The money legs under `heading`, told as done; `none` when nothing moved. */
+function moneyLines(
+  command: ContractTerminatedRequestedCommand,
+  heading: string[],
+  none: string[],
+): string[] {
+  if (command.remedyLegs.length === 0) return none;
+  return [
+    ...heading,
+    ...command.remedyLegs.flatMap(legLines),
+    '',
+    'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+    'bị phong tỏa.',
+  ];
+}
+
+/** Every lock went back to whoever paid it. */
+const returnedMoneyLines = (
+  command: ContractTerminatedRequestedCommand,
+): string[] =>
+  moneyLines(
+    command,
+    [
+      'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
+      '(mỗi dòng ghi bên nhận):',
+    ],
+    [
+      'Hợp đồng không còn khoản tiền nào đang phong tỏa, nên không có khoản tiền',
+      'nào bị chuyển.',
+    ],
+  );
+
 /** The milestones the termination ends; none listed means the whole rest. */
 function endedMilestoneLines(
   command: ContractTerminatedRequestedCommand,
@@ -207,31 +288,90 @@ function endedMilestoneLines(
 export function mutualTerminationBody(
   command: ContractTerminatedRequestedCommand,
 ): string {
-  const money =
-    command.remedyLegs.length === 0
-      ? [
-          'Hợp đồng không còn khoản tiền nào đang phong tỏa, nên không có khoản tiền',
-          'nào bị chuyển.',
-        ]
-      : [
-          'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
-          '(mỗi dòng ghi bên nhận):',
-          ...command.remedyLegs.flatMap(legLines),
-          '',
-          'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
-          'bị phong tỏa.',
-        ];
-
   return [
     'Hai bên đã thoả thuận chấm dứt hợp đồng trên AgriContract',
     `${command.contractId}.`,
     '',
-    'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
-    'của hai bên không bị ảnh hưởng.',
+    ...NO_FAULT_LINES,
     '',
     ...endedMilestoneLines(command),
     '',
-    ...money,
+    ...returnedMoneyLines(command),
+    '',
+  ].join('\n');
+}
+
+/**
+ * The email text of `contract-mutual-replacement/v1`. Changing it is a new
+ * template version. Neutral wording: it names neither party. The new contract
+ * locks its own deposits from zero (§6.6), so the reader must not expect the
+ * old ones to be carried over. Lines stay within 76 characters.
+ */
+export function mutualReplacementBody(
+  command: ContractTerminatedRequestedCommand,
+): string {
+  return [
+    'Hai bên đã thoả thuận thay hợp đồng này bằng một hợp đồng mới trên',
+    'AgriContract. Hợp đồng này đã đóng.',
+    '',
+    `Hợp đồng:     ${command.contractId}`,
+    `Hợp đồng mới: ${command.supersededByContractId}`,
+    '',
+    ...NO_FAULT_LINES,
+    '',
+    ...endedMilestoneLines(command),
+    '',
+    ...returnedMoneyLines(command),
+    '',
+    'Hợp đồng mới phong tỏa tiền cọc riêng từ đầu: không khoản tiền nào của',
+    'hợp đồng này được chuyển sang.',
+    '',
+  ].join('\n');
+}
+
+/**
+ * The email text of `contract-terminated-for-force-majeure/v1`. Changing it
+ * is a new template version. Lines stay within 76 characters.
+ */
+export function terminationForForceMajeureBody(
+  command: ContractTerminatedRequestedCommand,
+): string {
+  return [
+    'Hợp đồng dưới đây đã chấm dứt do sự kiện bất khả kháng đã được công nhận:',
+    `${command.contractId}.`,
+    '',
+    ...NO_FAULT_LINES,
+    'Không bên nào phải bồi thường cho bên kia.',
+    '',
+    ...endedMilestoneLines(command),
+    '',
+    ...moneyLines(
+      command,
+      ['Tiền, theo khối lượng thực giao (mỗi dòng ghi bên nhận):'],
+      ['Việc chấm dứt này không làm chuyển khoản tiền nào.'],
+    ),
+    '',
+  ].join('\n');
+}
+
+/**
+ * The email text of `contract-terminated-for-activation-failure/v1`. Changing
+ * it is a new template version. No milestone lines: the contract never became
+ * ACTIVE. Lines stay within 76 characters.
+ */
+export function activationFailureBody(
+  command: ContractTerminatedRequestedCommand,
+): string {
+  return [
+    'Hợp đồng dưới đây đã chấm dứt vì chưa phong tỏa được tiền cọc:',
+    `${command.contractId}.`,
+    '',
+    'Hợp đồng đã ký nhưng chưa bắt đầu thực hiện, nên không có đợt giao hàng',
+    'nào diễn ra.',
+    '',
+    ...NO_FAULT_LINES,
+    '',
+    ...returnedMoneyLines(command),
     '',
   ].join('\n');
 }
@@ -251,17 +391,6 @@ export function terminationForBreachBody(
       'contract-terminated-for-breach/v2 needs finalBreachingRole',
     );
   }
-  const money =
-    command.remedyLegs.length === 0
-      ? ['Việc chấm dứt này không làm chuyển khoản tiền nào.']
-      : [
-          'Tiền, theo quyết định (mỗi dòng ghi bên nhận):',
-          ...command.remedyLegs.flatMap(legLines),
-          '',
-          'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
-          'bị phong tỏa.',
-        ];
-
   return [
     'Hợp đồng của bạn trên AgriContract đã bị chấm dứt do vi phạm. Quyết',
     `định xác định ${PARTY_NAME[role]} có lỗi.`,
@@ -274,7 +403,11 @@ export function terminationForBreachBody(
     '',
     ...endedMilestoneLines(command),
     '',
-    ...money,
+    ...moneyLines(
+      command,
+      ['Tiền, theo quyết định (mỗi dòng ghi bên nhận):'],
+      ['Việc chấm dứt này không làm chuyển khoản tiền nào.'],
+    ),
     '',
   ].join('\n');
 }

@@ -132,14 +132,13 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | Recipients | every entry of `payload.recipients`: for a withdrawal, only the party that did not withdraw; for an expired offer (D139), both |
 | Row per email | `notification_type = OFFER_WITHDRAWN`, `template_version = offer-withdrawn/v3` |
 
-- The command carries every termination type; the parser checks all of them against the contract. Only
-  `WITHDRAW_OFFER` has an email so far: it says who withdrew (buyer or seller), or that the offer expired when
+- The command carries every termination type; the parser checks all of them against the contract, and each has its
+  own template and kind. The `WITHDRAW_OFFER` email says who withdrew (buyer or seller), or that the offer expired when
   `requestedBy = SYSTEM` (no party and no number of days named), that the contract can no longer be signed, that
   nobody is penalised since no deposit was locked, and that the reserved quantity goes back to the listing.
-- Any other `terminationType` (#278) is dead-lettered at once as
-  `Unsupported notification.contract_terminated_requested command: <reason>`, unsent, so it waits in the DLQ for
-  its template instead of being acked. A new type is a new entry of `TEMPLATES` in
-  `notify-contract-terminated.use-case.ts` with its own kind.
+- A command its template cannot render (a breach with no party at fault, a no-fault type that names one, a
+  replacement without the new contract) is dead-lettered at once as
+  `Unsupported notification.contract_terminated_requested command: <reason>`, unsent, instead of being acked.
 - Queue, DLQ and DLX are declared ahead by contract-service (`TERMINATED_REQUESTED_QUEUE`), identically to
   `topology.ts`, so withdrawals made before this consumer existed are mailed when it starts.
 - Same claim, dedup, redelivery and dead-letter rules as the signed-contract email; lines stay within 76
@@ -576,7 +575,7 @@ startup with a list of every invalid variable. `.env` files are not read.
 | `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` |
 | `MAIL_FROM` | `noreply@agricontract.com` |
 | `SERVER_PORT` | `8085` |
-| `SERVICE_INTERNAL_SECRET` | `changeme-internal` (same default as contract-service; compose requires it in `.env`) |
+| `SERVICE_INTERNAL_SECRET` | none, required: the `X-Internal-Secret` of the internal routes; compose requires it in `.env` |
 | `WEB_APP_URL` | `http://localhost:5173`: the web app the organisation emails link to (trailing slash dropped; must be http or https). Compose: same |
 | `SMS_ADAPTER` | `mailhog`; `mocean` sends `SMS_REAL_NUMBERS` through MoceanAPI (OTP SMS endpoint above) |
 | `SMS_REAL_NUMBERS` | empty: comma-separated numbers like `84912345678`; others still go to MailHog |
@@ -625,7 +624,8 @@ docker compose stop notification-service   # the compose container would consume
 # 2. Shared eventing package, then this service.
 cd shared/node-eventing && npm ci && npm run build
 cd ../../notification-service && npm ci
-GATEWAY_INTERNAL_SECRET=local-dev npm run start   # other defaults match the ports compose exposes
+GATEWAY_INTERNAL_SECRET=local-dev SERVICE_INTERNAL_SECRET=local-dev \
+  npm run start   # other defaults match the ports compose exposes
 ```
 
 On Windows PowerShell set the two variables first (`$env:GATEWAY_INTERNAL_SECRET='local-dev'`, same for

@@ -11,19 +11,22 @@ import { NotificationStatus } from '../../domain/notification-log';
 import {
   TERMINATION_TYPES,
   type ContractTerminatedRequestedCommand,
-  type TerminationType,
 } from '../commands';
 import { COMMAND_KINDS } from '../notification-command-kinds';
 import { NotificationSender } from '../notification-sender';
 import {
   NotifyContractTerminatedUseCase,
+  activationFailureBody,
+  mutualReplacementBody,
   mutualTerminationBody,
   offerWithdrawnBody,
   terminationForBreachBody,
+  terminationForForceMajeureBody,
   unsupportedTermination,
 } from './notify-contract-terminated.use-case';
 
 const KIND = COMMAND_KINDS.offerWithdrawn;
+const NEW_CONTRACT_ID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
 
 /** The offer expired (D139): SYSTEM, both parties. */
 const expiredCommand = (): ContractTerminatedRequestedCommand => ({
@@ -126,17 +129,15 @@ describe('NotifyContractTerminatedUseCase, WITHDRAW_OFFER', () => {
     expect(email.sent).toHaveLength(1);
   });
 
-  it('mails nothing for a command it has no template for', async () => {
+  it('mails nothing for a command its template refuses', async () => {
     const { email, useCase } = setup();
 
     await expect(
       useCase.execute({
         ...terminatedCommand(),
-        terminationType: 'TERMINATION_FOR_FORCE_MAJEURE',
+        terminationType: 'TERMINATION_FOR_BREACH',
       }),
-    ).rejects.toThrow(
-      'TERMINATION_FOR_FORCE_MAJEURE has no email template yet',
-    );
+    ).rejects.toThrow('TERMINATION_FOR_BREACH without a finalBreachingRole');
     expect(email.sent).toHaveLength(0);
   });
 });
@@ -150,23 +151,33 @@ describe('unsupportedTermination', () => {
     }
   });
 
-  it.each(
-    TERMINATION_TYPES.filter(
-      (t) =>
-        t !== 'WITHDRAW_OFFER' &&
-        t !== 'MUTUAL_TERMINATION' &&
-        t !== 'TERMINATION_FOR_BREACH',
-    ),
-  )(
-    'refuses %s, which has no template yet',
-    (terminationType: TerminationType) => {
-      expect(
-        unsupportedTermination({ ...terminatedCommand(), terminationType }),
-      ).toBe(
-        `terminationType ${terminationType} has no email template yet (#278)`,
-      );
-    },
-  );
+  it('has a template for every termination type of the contract, each with its own notification type', async () => {
+    const { email, logs, useCase } = setup();
+    const types = new Set<string>();
+    for (const [i, terminationType] of TERMINATION_TYPES.entries()) {
+      const command: ContractTerminatedRequestedCommand = {
+        ...terminatedCommand(),
+        eventId: `00000000-0000-4000-8000-00000000000${i}`,
+        terminationType,
+        finalBreachingRole:
+          terminationType === 'TERMINATION_FOR_BREACH' ? 'SELLER' : null,
+        supersededByContractId:
+          terminationType === 'MUTUAL_REPLACEMENT' ? NEW_CONTRACT_ID : null,
+      };
+      expect(unsupportedTermination(command)).toBeNull();
+      await useCase.execute(command);
+      for (const kind of Object.values(COMMAND_KINDS)) {
+        const row = logs.get({
+          eventId: command.eventId,
+          recipientEmail: WITHDRAW_RECIPIENT.email,
+          notificationType: kind.notificationType,
+        });
+        if (row) types.add(kind.notificationType);
+      }
+    }
+    expect(email.sent).toHaveLength(TERMINATION_TYPES.length);
+    expect(types.size).toBe(TERMINATION_TYPES.length);
+  });
 });
 
 describe('offerWithdrawnBody (offer-withdrawn/v3)', () => {
@@ -263,6 +274,51 @@ const mutualCommand = (): ContractTerminatedRequestedCommand => ({
   ],
 });
 
+/**
+ * The new contract is signed and every lock of this one went back (D128), as
+ * contract-service sends it: the same money as a mutual termination.
+ */
+const replacementCommand = (): ContractTerminatedRequestedCommand => ({
+  ...mutualCommand(),
+  terminationType: 'MUTUAL_REPLACEMENT',
+  breachReasonCode: null,
+  supersededByContractId: NEW_CONTRACT_ID,
+});
+
+/** Part of the milestone was delivered; the rest of the payment goes back. */
+const forceMajeureCommand = (): ContractTerminatedRequestedCommand => ({
+  ...mutualCommand(),
+  terminationType: 'TERMINATION_FOR_FORCE_MAJEURE',
+  requestedBy: 'SELLER',
+  breachReasonCode: null,
+  affectedMilestoneIds: [MILESTONE_ID],
+  remedyLegs: [
+    {
+      remedyLegId: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+      remedyType: 'PAYMENT_SETTLEMENT',
+      fundType: 'MILESTONE_PAYMENT',
+      role: 'SELLER',
+      amount: '30000000.00',
+    },
+    {
+      remedyLegId: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+      remedyType: 'PAYMENT_REFUND',
+      fundType: 'MILESTONE_PAYMENT',
+      role: 'BUYER',
+      amount: '15000000.00',
+    },
+  ],
+});
+
+/** Only the buyer's deposit was locked, and it went back. */
+const activationCommand = (): ContractTerminatedRequestedCommand => ({
+  ...mutualCommand(),
+  terminationType: 'ACTIVATION_FAILURE',
+  requestedBy: 'SYSTEM',
+  breachReasonCode: null,
+  remedyLegs: [mutualCommand().remedyLegs[0]],
+});
+
 /** The seller did not deliver; the buyer asked to terminate. */
 const breachCommand = (): ContractTerminatedRequestedCommand => ({
   ...terminatedCommand(),
@@ -308,6 +364,31 @@ describe.each([
     'CONTRACT_TERMINATED_FOR_BREACH',
     'contract-terminated-for-breach/v2',
     (id: string) => `[AgriContract] Hợp đồng ${id} bị chấm dứt do vi phạm`,
+  ],
+  [
+    'MUTUAL_REPLACEMENT',
+    replacementCommand,
+    COMMAND_KINDS.mutualReplacement,
+    'CONTRACT_MUTUAL_REPLACEMENT',
+    'contract-mutual-replacement/v1',
+    (id: string) => `[AgriContract] Hợp đồng ${id} được thay bằng hợp đồng mới`,
+  ],
+  [
+    'TERMINATION_FOR_FORCE_MAJEURE',
+    forceMajeureCommand,
+    COMMAND_KINDS.terminationForForceMajeure,
+    'CONTRACT_TERMINATED_FOR_FORCE_MAJEURE',
+    'contract-terminated-for-force-majeure/v1',
+    (id: string) => `[AgriContract] Hợp đồng ${id} chấm dứt do bất khả kháng`,
+  ],
+  [
+    'ACTIVATION_FAILURE',
+    activationCommand,
+    COMMAND_KINDS.terminationForActivationFailure,
+    'CONTRACT_TERMINATED_FOR_ACTIVATION_FAILURE',
+    'contract-terminated-for-activation-failure/v1',
+    (id: string) =>
+      `[AgriContract] Hợp đồng ${id} chấm dứt: chưa phong tỏa được tiền cọc`,
   ],
 ] as const)(
   'NotifyContractTerminatedUseCase, %s',
@@ -373,19 +454,35 @@ describe.each([
   },
 );
 
-describe('unsupportedTermination, D105 types', () => {
-  it('accepts a mutual termination and a breach termination as sent', () => {
-    expect(unsupportedTermination(mutualCommand())).toBeNull();
-    expect(unsupportedTermination(breachCommand())).toBeNull();
-  });
+describe('unsupportedTermination, a decided termination', () => {
+  it.each([
+    mutualCommand(),
+    replacementCommand(),
+    forceMajeureCommand(),
+    activationCommand(),
+  ])(
+    'accepts $terminationType as sent, and refuses it with a party at fault',
+    (command) => {
+      expect(unsupportedTermination(command)).toBeNull();
+      expect(
+        unsupportedTermination({ ...command, finalBreachingRole: 'SELLER' }),
+      ).toBe(
+        `${command.terminationType} with a finalBreachingRole has no email template: nobody is at fault in it`,
+      );
+    },
+  );
 
-  it('refuses a mutual termination that names a party at fault', () => {
+  it('refuses a replacement that does not name the new contract', () => {
     expect(
       unsupportedTermination({
-        ...mutualCommand(),
-        finalBreachingRole: 'SELLER',
+        ...replacementCommand(),
+        supersededByContractId: null,
       }),
-    ).toMatch(/^MUTUAL_TERMINATION with a finalBreachingRole has no email/);
+    ).toMatch(/^MUTUAL_REPLACEMENT without a supersededByContractId/);
+  });
+
+  it('accepts a breach termination as sent', () => {
+    expect(unsupportedTermination(breachCommand())).toBeNull();
   });
 
   it('refuses a breach termination with no party at fault, whoever asked for it', () => {
@@ -459,6 +556,103 @@ describe('mutualTerminationBody (contract-mutual-termination/v2)', () => {
         affectedMilestoneIds: [MILESTONE_ID],
       }),
     ).toContain(`\nCác đợt bị chấm dứt:\n- ${MILESTONE_ID}\n`);
+  });
+});
+
+describe('mutualReplacementBody (contract-mutual-replacement/v1)', () => {
+  it('names both contracts, nobody at fault, the money returned, and that nothing is carried over', () => {
+    const command = replacementCommand();
+
+    expect(mutualReplacementBody(command)).toBe(
+      [
+        'Hai bên đã thoả thuận thay hợp đồng này bằng một hợp đồng mới trên',
+        'AgriContract. Hợp đồng này đã đóng.',
+        '',
+        `Hợp đồng:     ${command.contractId}`,
+        `Hợp đồng mới: ${NEW_CONTRACT_ID}`,
+        '',
+        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
+        'của hai bên không bị ảnh hưởng.',
+        '',
+        'Chấm dứt: mọi đợt của hợp đồng chưa tất toán',
+        'Các đợt đã tất toán giữ nguyên.',
+        '',
+        'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
+        '(mỗi dòng ghi bên nhận):',
+        '- 15.000.000,00 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền cọc của bên mua',
+        '- 5.000.000,00 ₫ cho bên bán:',
+        '  hoàn tiền, từ tiền cọc của bên bán',
+        '- 45.000.000,00 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền của đợt',
+        '',
+        'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+        'bị phong tỏa.',
+        '',
+        'Hợp đồng mới phong tỏa tiền cọc riêng từ đầu: không khoản tiền nào của',
+        'hợp đồng này được chuyển sang.',
+        '',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('terminationForForceMajeureBody (contract-terminated-for-force-majeure/v1)', () => {
+  it('says nobody is at fault or owes compensation, and pays what was delivered', () => {
+    const command = forceMajeureCommand();
+
+    expect(terminationForForceMajeureBody(command)).toBe(
+      [
+        'Hợp đồng dưới đây đã chấm dứt do sự kiện bất khả kháng đã được công nhận:',
+        `${command.contractId}.`,
+        '',
+        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
+        'của hai bên không bị ảnh hưởng.',
+        'Không bên nào phải bồi thường cho bên kia.',
+        '',
+        'Các đợt bị chấm dứt:',
+        `- ${MILESTONE_ID}`,
+        'Các đợt đã tất toán giữ nguyên.',
+        '',
+        'Tiền, theo khối lượng thực giao (mỗi dòng ghi bên nhận):',
+        '- 30.000.000,00 ₫ cho bên bán:',
+        '  thanh toán, từ tiền của đợt',
+        '- 15.000.000,00 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền của đợt',
+        '',
+        'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+        'bị phong tỏa.',
+        '',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('activationFailureBody (contract-terminated-for-activation-failure/v1)', () => {
+  it('says the contract never started, nobody is at fault, and the locked deposit went back', () => {
+    const command = activationCommand();
+
+    expect(activationFailureBody(command)).toBe(
+      [
+        'Hợp đồng dưới đây đã chấm dứt vì chưa phong tỏa được tiền cọc:',
+        `${command.contractId}.`,
+        '',
+        'Hợp đồng đã ký nhưng chưa bắt đầu thực hiện, nên không có đợt giao hàng',
+        'nào diễn ra.',
+        '',
+        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
+        'của hai bên không bị ảnh hưởng.',
+        '',
+        'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
+        '(mỗi dòng ghi bên nhận):',
+        '- 15.000.000,00 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền cọc của bên mua',
+        '',
+        'Các khoản chuyển này đã hoàn tất: hợp đồng không còn khoản tiền nào',
+        'bị phong tỏa.',
+        '',
+      ].join('\n'),
+    );
   });
 });
 
@@ -553,7 +747,7 @@ describe('terminationForBreachBody (contract-terminated-for-breach/v2)', () => {
   });
 });
 
-describe('D105 termination bodies', () => {
+describe('termination bodies', () => {
   it('keep every line within 76 characters', () => {
     const longest: ContractTerminatedRequestedCommand = {
       ...breachCommand(),
@@ -567,6 +761,9 @@ describe('D105 termination bodies', () => {
     };
     for (const body of [
       mutualTerminationBody(mutualCommand()),
+      mutualReplacementBody(replacementCommand()),
+      terminationForForceMajeureBody(forceMajeureCommand()),
+      activationFailureBody(activationCommand()),
       terminationForBreachBody(longest),
     ]) {
       for (const line of body.split('\n')) {

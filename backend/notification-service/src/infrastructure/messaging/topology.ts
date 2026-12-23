@@ -123,8 +123,8 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * parties the deposits of a signed contract could not be locked. Declared
  * ahead the same way (ACTIVATION_FAILED_QUEUE), same DLX.
  *
- * `notification.contract_terminated_requested` (D43) tells the other party an
- * offer was withdrawn; the other termination types come with #278. Declared
+ * `notification.contract_terminated_requested` (D43) tells the parties how a
+ * contract or an offer ended, one template per termination type. Declared
  * ahead the same way (TERMINATED_REQUESTED_QUEUE), same DLX.
  *
  * `notification.milestone_funding_status_requested` (milestone-escrow §6b)

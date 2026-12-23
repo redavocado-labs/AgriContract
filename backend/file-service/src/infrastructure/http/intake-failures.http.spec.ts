@@ -87,7 +87,11 @@ describe('GET /api/v1/admin/files/email-intake-failures (listEmailIntakeFailures
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          validate: () => validate({ GATEWAY_INTERNAL_SECRET: SECRET }),
+          validate: () =>
+            validate({
+              GATEWAY_INTERNAL_SECRET: SECRET,
+              SERVICE_INTERNAL_SECRET: 'service-test',
+            }),
         }),
       ],
       controllers: [IntakeFailuresController],

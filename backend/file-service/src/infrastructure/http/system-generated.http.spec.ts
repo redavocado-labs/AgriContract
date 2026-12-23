@@ -48,7 +48,11 @@ describe('POST /internal/v1/files/system-generated (storeSystemGenerated)', () =
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          validate: () => validate({ SERVICE_INTERNAL_SECRET: SECRET }),
+          validate: () =>
+            validate({
+              SERVICE_INTERNAL_SECRET: SECRET,
+              GATEWAY_INTERNAL_SECRET: 'gateway-test',
+            }),
         }),
       ],
       controllers: [SystemGeneratedController],

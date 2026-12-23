@@ -272,7 +272,8 @@ Failure handling:
 
 ## Configuration
 
-Environment variables only (no `.env` file). The defaults match the compose services, so a local run needs none.
+Environment variables only (no `.env` file). The defaults match the compose services, so a local run needs only
+the two secrets.
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -283,8 +284,8 @@ Environment variables only (no `.env` file). The defaults match the compose serv
 | `S3_BUCKET` | `agricontract-files` | Created on startup when missing |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `agricontract` / `agricontract-dev-secret` | Dev identity of `infra/seaweedfs/s3.json` |
 | `SERVER_PORT` | `8089` | |
-| `SERVICE_INTERNAL_SECRET` | `changeme-internal` | `X-Internal-Secret` of the callers. Compose requires it in `backend/.env` |
-| `GATEWAY_INTERNAL_SECRET` | `changeme-gateway` | `X-Gateway-Secret` the API gateway sends on `/api/v1/admin` routes. Compose requires it in `backend/.env` |
+| `SERVICE_INTERNAL_SECRET` | none: **required** | `X-Internal-Secret` of the callers. Compose requires it in `backend/.env` |
+| `GATEWAY_INTERNAL_SECRET` | none: **required** | `X-Gateway-Secret` the API gateway sends on `/api/v1/admin` routes. Compose requires it in `backend/.env` |
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` | `localhost` / `5672` | compose `rabbitmq` |
 | `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` | `guest` / `guest` | |
 | `CLAMAV_HOST` / `CLAMAV_PORT` | `localhost` / `3410` | compose `clamav` (host port 3410; `clamav:3310` inside compose) |

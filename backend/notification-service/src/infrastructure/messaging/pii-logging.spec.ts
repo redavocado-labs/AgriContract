@@ -118,6 +118,7 @@ async function harness(
   const config = new ConfigService<AppConfig, true>(
     validate({
       GATEWAY_INTERNAL_SECRET: 'gateway-test',
+      SERVICE_INTERNAL_SECRET: 'service-test',
     }),
   );
   const email = new NodemailerEmailAdapter(config, () => ({ sendMail }));
@@ -328,12 +329,12 @@ describe('no personal data in the logs', () => {
       'Malformed notification.contract_terminated_requested command',
     ],
     [
-      'one without a template yet',
+      'one its template refuses',
       {
         recipients: [{ userId: null, email: BUYER, role: 'BUYER' }],
-        terminationType: 'TERMINATION_FOR_FORCE_MAJEURE',
+        terminationType: 'TERMINATION_FOR_BREACH',
       },
-      'Unsupported notification.contract_terminated_requested command: terminationType TERMINATION_FOR_FORCE_MAJEURE has no email template yet (#278)',
+      'Unsupported notification.contract_terminated_requested command: TERMINATION_FOR_BREACH without a finalBreachingRole',
     ],
   ])(
     'a contract-terminated command, %s: dead-lettered at once, the log shows no address',

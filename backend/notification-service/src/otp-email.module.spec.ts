@@ -22,6 +22,7 @@ describe('OtpEmailModule wiring', () => {
           validate: () =>
             validate({
               GATEWAY_INTERNAL_SECRET: 'gateway-test',
+              SERVICE_INTERNAL_SECRET: 'service-test',
             }),
         }),
         OtpEmailModule,

@@ -47,7 +47,11 @@ import { NotifySecurityLockChangedUseCase } from './notify-security-lock-changed
 import { NotifyVerifierKeyAnchorUseCase } from './notify-verifier-key-anchor.use-case';
 import { mailSubject, mailText } from '../../../test/support/mailhog';
 
-const config = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env });
+const config = validate({
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+  ...process.env,
+});
 const db = config.db;
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
 
