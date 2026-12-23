@@ -10,6 +10,7 @@ import {
   RequireAuth,
   RequireRole,
 } from "@/features/auth/components/auth-guards"
+import { NotificationSocketBridge } from "@/features/notifications"
 import { APP_ROLES } from "@/shared/auth/auth-store"
 import { RequireOrganizationProfile } from "@/features/organization/components/organization-guards"
 
@@ -265,6 +266,7 @@ export default function App() {
     <RenderErrorBoundary scope="app">
       <ToastProvider>
         <BrowserRouter>
+          <NotificationSocketBridge />
           <RouteContent />
         </BrowserRouter>
       </ToastProvider>
