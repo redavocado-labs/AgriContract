@@ -21,6 +21,7 @@ import { AnchorChainHeads } from '../../application/anchor-chain-heads';
 import { ConversationUseCases } from '../../application/conversation.use-cases';
 import { ConversationEventHandlers } from '../../application/event-handlers';
 import type { MessageRange } from '../../application/ports';
+import { PurgeParkedEvents } from '../../application/purge-parked-events';
 import { StaffUseCases } from '../../application/staff.use-cases';
 import { validate } from '../../config/env.validation';
 import { firstBrokenSequence } from '../../domain/message';
@@ -494,7 +495,7 @@ describe('MysqlConversationStore on real MySQL', () => {
         );
       });
 
-      await new ParkedEventPurgeJob(store, clock).run();
+      await new ParkedEventPurgeJob(new PurgeParkedEvents(store, clock)).run();
 
       expect(
         await store.inTransaction((tx) =>
