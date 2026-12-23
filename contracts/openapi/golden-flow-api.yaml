@@ -1720,6 +1720,27 @@ paths:
           description: Audit records matching the read-only filter.
           content: {application/json: {schema: {$ref: '#/components/schemas/AuditRecordList'}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /internal/v1/audit/contract-ids:
+    x-service-owner: audit-service
+    get:
+      x-internal: true
+      x-implementation: planned
+      operationId: listAuditedContractIds
+      security: [{serviceAuth: []}]
+      description: >-
+        Distinct contracts with at least one audit record of sourceType created in [from, to), ascending. bank-service
+        LedgerAuditReconciliationJob starts from this list, not from its own ledger, so a contract whose ledger entries
+        are missing is still compared. Read-only; never route through Gateway.
+      parameters:
+        - {name: sourceType, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 50}}
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, description: After from., schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: Contract ids; empty when no record matches.
+          content: {application/json: {schema: {$ref: '#/components/schemas/AuditedContractIds'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /api/v1/security/audit-hash:
     x-service-owner: audit-service
     get:
@@ -5896,6 +5917,10 @@ components:
             it.', x-implementation: planned}
         decision: {enum: [APPROVED, REJECTED]}
         consent: {$ref: '#/components/schemas/ConsentInput'}
+    AuditedContractIds:
+      type: array
+      uniqueItems: true
+      items: {type: string, format: uuid}
     AuditRecordList:
       type: array
       items:
