@@ -116,7 +116,7 @@ test("ST-ARB-010 Arbitrator opens dispute queue from real backend", async ({ bro
 test("ST-SEC-010 Role isolation (no fallback): Admin cannot access Arbitrator/Operator routes; Buyer cannot access Admin/Operator/Arbitrator routes", async ({ browser }) => {
   const admin = await session(browser, "admin1")
   const buyer = await session(browser, "buyer1")
-  const denied = "Tài khoản chưa có vai trò phù hợp để truy cập trang này."
+  const denied = "Bạn không xem được trang này"
   for (const path of ["/disputes", "/operations/remedy"]) {
     await admin.goto(path)
     await expect(admin.getByText(denied)).toBeVisible()

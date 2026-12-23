@@ -71,7 +71,7 @@ test("ST-USA-040 Blocked actions explain the exact reason (unverified KYC buyer)
   await register(page, email, "Người mua")
   await submitProfile(page, "Cong ty Cho Duyet")
   await verifyEmail(page, email, since)
-  await expect(page.getByText("Hồ sơ đang chờ Operator xác minh", { exact: false })).toBeVisible()
+  await expect(page.getByText("Hồ sơ đang chờ Bộ phận vận hành xác minh", { exact: false })).toBeVisible()
   // an offer is refused with the reason on screen, not only a disabled control
   await page.goto(`/contracts/new?listingId=${listingId}`)
   await expect(page.getByText("Chỉ bên mua có hồ sơ đã xác minh mới gửi được đề nghị hợp đồng.")).toBeVisible()

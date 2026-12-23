@@ -23,7 +23,7 @@ test.describe.serial("BF-01 buyer onboarding approved", () => {
 
   test("ST-BF01-020 Buyer submits the organization profile and waits for KYC", async () => {
     await submitProfile(page, "Cong ty ST Mua")
-    await expect(page.getByText("Hồ sơ đang chờ Operator xác minh", { exact: false })).toBeVisible()
+    await expect(page.getByText("Hồ sơ đang chờ Bộ phận vận hành xác minh", { exact: false })).toBeVisible()
     await expect(page.getByText("Chờ xác minh").first()).toBeVisible()
   })
 
@@ -38,8 +38,8 @@ test.describe.serial("BF-01 buyer onboarding approved", () => {
     await api("operator1", "POST", `/api/v1/admin/users/${id}/verify`, { authorizationExpiresAt: null }, 200)
     await expect(async () => {
       await page.reload()
-      await expect(page.getByText("Hồ sơ đang chờ Operator xác minh", { exact: false })).toBeHidden({ timeout: 2000 })
-      await expect(page.getByRole("definition").filter({ hasText: "Đã xác minh" })).toBeVisible({ timeout: 2000 })
+      await expect(page.getByText("Hồ sơ đang chờ Bộ phận vận hành xác minh", { exact: false })).toBeHidden({ timeout: 2000 })
+      await expect(page.getByRole("main").getByText("Đã xác minh", { exact: true }).first()).toBeVisible({ timeout: 2000 })
     }).toPass({ timeout: 60_000, intervals: [3000] })
   })
 
@@ -77,7 +77,7 @@ test.describe.serial("BF-01 seller onboarding rejected", () => {
       await page.reload()
       await expect(page.getByText("Hồ sơ chưa được chấp thuận", { exact: false })).toBeVisible({ timeout: 2000 })
     }).toPass({ timeout: 60_000, intervals: [3000] })
-    await expect(page.getByRole("definition").filter({ hasText: "Chưa được chấp thuận" })).toBeVisible()
+    await expect(page.getByRole("main").getByText("Chưa được chấp thuận", { exact: true })).toBeVisible()
     // SRS BF-01: the result is sent by e-mail; the screen only states that the profile was not accepted
     const message = await mail(email, /^(?!.*Mã xác thực email)/i, sent)
     expect(decodeMail(message!.Content.Body)).toContain(reason)
