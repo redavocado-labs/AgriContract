@@ -1,6 +1,8 @@
 package com.agricontract.escrow.infrastructure.web;
 
 import com.agricontract.escrow.application.exception.BankLedgerUnavailableException;
+import com.agricontract.escrow.application.exception.ContractEscrowNotFoundException;
+import com.agricontract.escrow.application.exception.NotAContractPartyException;
 import com.agricontract.web.error.ErrorEnvelope;
 import com.agricontract.web.error.ErrorEnvelopeExceptionHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,7 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.io.IOException;
 
-@RestControllerAdvice(assignableTypes = EscrowStatementController.class)
+@RestControllerAdvice(assignableTypes = {EscrowStatementController.class, EscrowReadController.class})
 @RequiredArgsConstructor
 public class EscrowStatementErrors extends ErrorEnvelopeExceptionHandler implements AccessDeniedHandler {
 
@@ -38,10 +40,20 @@ public class EscrowStatementErrors extends ErrorEnvelopeExceptionHandler impleme
                 "Bank ledger is temporarily unavailable", request);
     }
 
+    @ExceptionHandler(ContractEscrowNotFoundException.class)
+    public ResponseEntity<ErrorEnvelope> notFound(HttpServletRequest request) {
+        return envelope(HttpStatus.NOT_FOUND, "CONTRACT_ESCROW_NOT_FOUND", "No escrow for this contract", request);
+    }
+
+    @ExceptionHandler(NotAContractPartyException.class)
+    public ResponseEntity<ErrorEnvelope> notAParty(NotAContractPartyException ex, HttpServletRequest request) {
+        return envelope(HttpStatus.FORBIDDEN, "FORBIDDEN", ex.getMessage(), request);
+    }
+
     @Override
     public ResponseEntity<ErrorEnvelope> handleMalformed(Exception ex, HttpServletRequest request) {
         return envelope(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
-                "Both from and to are required ISO-8601 date-times", request);
+                "A parameter is missing or malformed", request);
     }
 
     @Override

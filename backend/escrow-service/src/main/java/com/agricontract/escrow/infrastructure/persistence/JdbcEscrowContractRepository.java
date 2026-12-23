@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
@@ -22,6 +23,19 @@ public class JdbcEscrowContractRepository implements EscrowContractRepository {
     public void insert(EscrowContract contract) {
         jdbc.update("INSERT INTO escrow_contract (contract_id, buyer_id, seller_id, created_at) VALUES (?, ?, ?, ?)",
                 contract.contractId(), contract.buyerId(), contract.sellerId(), Timestamp.from(contract.createdAt()));
+    }
+
+    @Override
+    public Optional<EscrowContract> find(String contractId) {
+        return jdbc.query("SELECT contract_id, buyer_id, seller_id, created_at FROM escrow_contract WHERE contract_id = ?",
+                (rs, n) -> new EscrowContract(rs.getString("contract_id"), rs.getString("buyer_id"),
+                        rs.getString("seller_id"), rs.getTimestamp("created_at").toInstant()), contractId)
+                .stream().findFirst();
+    }
+
+    @Override
+    public List<String> findIdsBySeller(String userId) {
+        return jdbc.queryForList("SELECT contract_id FROM escrow_contract WHERE seller_id = ?", String.class, userId);
     }
 
     @Override
