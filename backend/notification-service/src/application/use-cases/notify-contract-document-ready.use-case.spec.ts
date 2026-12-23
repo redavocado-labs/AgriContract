@@ -7,6 +7,7 @@ import {
   DOCUMENT_FILE_ID,
   DOCUMENT_ID,
   DOCUMENT_PDF,
+  CERTIFICATE_FINGERPRINT_SAMPLE,
   DOCUMENT_PDF_SHA256,
   TERMS_SNAPSHOT_HASH,
   documentReadyCommand,
@@ -201,7 +202,12 @@ describe('NotifyContractDocumentReadyUseCase', () => {
 });
 
 describe('contractDocumentReadyBody', () => {
-  it('contract-final-pdf/v2: the document, the attachment and both hashes', () => {
+  const SIGNED_COMMAND = {
+    ...documentReadyCommand(),
+    signingCertificateFingerprint: CERTIFICATE_FINGERPRINT_SAMPLE,
+  };
+
+  it('contract-final-pdf/v3: the document, the attachment and both hashes', () => {
     expect(contractDocumentReadyBody(documentReadyCommand(), PDF)).toBe(
       [
         'Bản hợp đồng đã ký hoàn chỉnh đã sẵn sàng. Tệp PDF được đính kèm email',
@@ -235,11 +241,28 @@ describe('contractDocumentReadyBody', () => {
     );
   });
 
+  it('ends with the fingerprint of the signing certificate when the command names it', () => {
+    const without = contractDocumentReadyBody(documentReadyCommand(), PDF);
+
+    expect(contractDocumentReadyBody(SIGNED_COMMAND, PDF)).toBe(
+      without +
+        [
+          '',
+          'Tệp PDF có chữ ký số của sàn. Dấu vân tay SHA-256 của chứng thư ký',
+          '(signingCertificateFingerprint, in thành hai dòng):',
+          '3A:7F:00:C1:5E:92:B4:08:DD:61:2C:F9:A3:47:8B:10:',
+          'E6:54:9D:2F:C8:73:1B:AA:06:F1:38:D5:4C:E9:70:BE',
+          'Hãy so với chứng thư của chữ ký khi mở tệp bằng trình đọc PDF. Nếu hai',
+          'dấu vân tay khác nhau, tệp đó không phải do sàn ký.',
+          '',
+        ].join('\n'),
+    );
+  });
+
   it('keeps every line within 76 characters', () => {
-    for (const line of contractDocumentReadyBody(
-      documentReadyCommand(),
-      PDF,
-    ).split('\n')) {
+    for (const line of contractDocumentReadyBody(SIGNED_COMMAND, PDF).split(
+      '\n',
+    )) {
       expect(line.length).toBeLessThanOrEqual(76);
     }
   });

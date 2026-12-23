@@ -171,7 +171,7 @@ export const COMMAND_KINDS = {
   contractFinalPdf: {
     eventType: 'notification.contract_document_ready_requested',
     notificationType: 'CONTRACT_FINAL_PDF',
-    templateVersion: 'contract-final-pdf/v2',
+    templateVersion: 'contract-final-pdf/v3',
   },
   // notification.milestone_funding_status_requested (milestone-escrow §6b):
   // one kind per statusType, each its own template (design §4), to every

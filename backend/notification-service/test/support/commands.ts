@@ -925,8 +925,15 @@ export function documentReadyCommand(): ContractDocumentReadyRequestedCommand {
     templateCode: 'VN_COFFEE_B2B',
     templateVersion: '1.0.0',
     generatedAt: '2026-11-25T04:00:00Z',
+    signingCertificateFingerprint: null,
   };
 }
+
+/** The fingerprint of a signing certificate, as `openssl x509 -fingerprint -sha256` prints it. */
+export const CERTIFICATE_FINGERPRINT_SAMPLE = [
+  '3A:7F:00:C1:5E:92:B4:08:DD:61:2C:F9:A3:47:8B:10',
+  'E6:54:9D:2F:C8:73:1B:AA:06:F1:38:D5:4C:E9:70:BE',
+].join(':');
 
 /*
  * The three D96 commands of #147, as contract-service's

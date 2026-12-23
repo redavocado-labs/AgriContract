@@ -1176,6 +1176,14 @@ export const CONTRACT_DOCUMENT_READY_FIELDS = [
   'generatedAt',
 ] as const;
 
+/** `x-planned-properties` of the same payload (D141): may be absent or null, checked when sent. */
+export const CONTRACT_DOCUMENT_READY_PLANNED_FIELDS = [
+  'signingCertificateFingerprint',
+] as const;
+
+/** The contract's `signingCertificateFingerprint` pattern. */
+export const CERTIFICATE_FINGERPRINT = /^[A-F0-9]{2}(:[A-F0-9]{2}){31}$/;
+
 /** The contract's `templateCode` pattern. */
 const TEMPLATE_CODE = /^VN_COFFEE_[A-Z0-9_]+$/;
 
@@ -1193,7 +1201,10 @@ export function parseContractDocumentReadyRequested(
     CONTRACT_DOCUMENT_READY_REQUESTED,
     'contract-service',
   );
-  payload.only(CONTRACT_DOCUMENT_READY_FIELDS);
+  payload.only([
+    ...CONTRACT_DOCUMENT_READY_FIELDS,
+    ...CONTRACT_DOCUMENT_READY_PLANNED_FIELDS,
+  ]);
 
   const templateCode = payload.text('templateCode');
   if (!TEMPLATE_CODE.test(templateCode)) {
@@ -1204,6 +1215,17 @@ export function parseContractDocumentReadyRequested(
   const templateVersion = payload.text('templateVersion');
   if (templateVersion === '') {
     throw payload.error('field "templateVersion" must not be empty');
+  }
+  const signingCertificateFingerprint = payload.optionalNullableText(
+    'signingCertificateFingerprint',
+  );
+  if (
+    signingCertificateFingerprint !== null &&
+    !CERTIFICATE_FINGERPRINT.test(signingCertificateFingerprint)
+  ) {
+    throw payload.error(
+      'field "signingCertificateFingerprint" must be 32 upper-case hex pairs separated by colons',
+    );
   }
 
   return {
@@ -1217,6 +1239,7 @@ export function parseContractDocumentReadyRequested(
     templateCode,
     templateVersion,
     generatedAt: payload.dateTime('generatedAt'),
+    signingCertificateFingerprint,
   };
 }
 

@@ -11,7 +11,9 @@ import addFormats from 'ajv-formats';
 import { NonRetryableError } from '@agricontract/eventing';
 import { load } from 'js-yaml';
 import {
+  CERTIFICATE_FINGERPRINT,
   CONTRACT_DOCUMENT_READY_FIELDS,
+  CONTRACT_DOCUMENT_READY_PLANNED_FIELDS,
   CONTRACT_DOCUMENT_READY_REQUESTED,
   parseContractDocumentReadyRequested,
 } from '../../src/infrastructure/messaging/notification-command.parsers';
@@ -39,6 +41,9 @@ interface DocumentReadyProperties {
     additionalProperties: boolean;
     properties: Record<string, unknown> & {
       templateCode: { pattern: string };
+    };
+    'x-planned-properties': {
+      signingCertificateFingerprint: { type: string[]; pattern: string };
     };
   };
 }
@@ -118,6 +123,22 @@ describe('contractDocumentReadyRequested contract (notification-commands.yaml)',
       sorted(CONTRACT_DOCUMENT_READY_FIELDS),
     );
     expect(schema.payload.additionalProperties).toBe(false);
+  });
+
+  /*
+   * The contract refuses a planned property until it is promoted, so only its
+   * declaration is compared. Promoting it fails the test above: move the field
+   * to CONTRACT_DOCUMENT_READY_FIELDS then.
+   */
+  it('declares the planned properties the parser already accepts', () => {
+    const planned = schema.payload['x-planned-properties'];
+    expect(Object.keys(planned)).toEqual([
+      ...CONTRACT_DOCUMENT_READY_PLANNED_FIELDS,
+    ]);
+    expect(planned.signingCertificateFingerprint).toMatchObject({
+      type: ['string', 'null'],
+      pattern: CERTIFICATE_FINGERPRINT.source,
+    });
   });
 
   it('declares the templateCode pattern the parser checks', () => {

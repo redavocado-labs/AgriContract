@@ -65,6 +65,7 @@ import {
   fundingCommand,
   fundingPayload,
   documentReadyBody,
+  CERTIFICATE_FINGERPRINT_SAMPLE,
   documentReadyCommand,
   documentReadyPayload,
   milestoneStatusBody,
@@ -1713,6 +1714,35 @@ describe('parseContractDocumentReadyRequested', () => {
         'Malformed notification.contract_document_ready_requested',
       );
       expect(text).toContain(reason);
+    },
+  );
+
+  it.each([CERTIFICATE_FINGERPRINT_SAMPLE, null])(
+    'accepts the planned signingCertificateFingerprint %p (D141)',
+    (signingCertificateFingerprint) => {
+      expect(
+        parseDocument(documentReadyPayload({ signingCertificateFingerprint })),
+      ).toEqual({ ...documentReadyCommand(), signingCertificateFingerprint });
+    },
+  );
+
+  it.each([
+    ['lower case', CERTIFICATE_FINGERPRINT_SAMPLE.toLowerCase()],
+    ['no colons', CERTIFICATE_FINGERPRINT_SAMPLE.replaceAll(':', '')],
+    ['a SHA-1 length', CERTIFICATE_FINGERPRINT_SAMPLE.slice(0, 59)],
+    ['an empty string', ''],
+  ])(
+    'rejects a signingCertificateFingerprint in %s',
+    (_case, signingCertificateFingerprint) => {
+      expect(
+        message(() =>
+          parseDocument(
+            documentReadyPayload({ signingCertificateFingerprint }),
+          ),
+        ),
+      ).toContain(
+        'field "signingCertificateFingerprint" must be 32 upper-case hex pairs',
+      );
     },
   );
 
