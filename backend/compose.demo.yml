@@ -12,6 +12,11 @@ services:
     environment:
       # D122: lets the demo make a buyer run out of money (scripts/demo/README.md, "Buyer out of money").
       BANK_DEMO_CONTROLS_ENABLED: "true"
+  # The browser shows the seeded product photos straight from the public bucket (demo/seed/seed-demo-data.mjs), so this
+  # one port stays open, to the demo machine itself only. Everything but that bucket needs the S3 keys of .env.
+  object-storage:
+    ports:
+      - "127.0.0.1:8333:8333"
   # Every MySQL: "mysqladmin ping -h localhost" uses the socket and already answers while the image runs its
   # temporary init server (no TCP) on the first start; services and migrators that connect right then get
   # ECONNREFUSED when that server restarts (seen on pricing-migrate, analytics-migrate, audit-service,

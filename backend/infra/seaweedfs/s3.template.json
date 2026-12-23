@@ -1,9 +1,9 @@
 {
   "identities": [
     {
-      "name": "agricontract-dev",
+      "name": "agricontract",
       "credentials": [
-        { "accessKey": "agricontract", "secretKey": "agricontract-dev-secret" }
+        { "accessKey": "@S3_ACCESS_KEY@", "secretKey": "@S3_SECRET_KEY@" }
       ],
       "actions": ["Admin", "Read", "Write", "List", "Tagging"]
     },
