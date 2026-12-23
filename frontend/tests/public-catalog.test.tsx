@@ -23,7 +23,18 @@ const { MarketplacePage } = await import("@/routes/marketplace-page")
 const { PricesPage } = await import("@/routes/prices-page")
 const { PublicReputationPage } = await import("@/routes/public-reputation-page")
 
-const server = setupServer()
+const server = setupServer(
+  http.get(`${gateway}/api/v1/notifications/mine`, () =>
+    HttpResponse.json({
+      unreadCount: 0,
+      content: [],
+      page: 0,
+      size: 1,
+      totalElements: 0,
+      totalPages: 0,
+    })
+  )
+)
 const first = "00000000-0000-4000-8000-000000000001"
 const second = "00000000-0000-4000-8000-000000000002"
 const unknown = "00000000-0000-4000-8000-000000000003"
