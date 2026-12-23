@@ -187,6 +187,8 @@ public class VerifyOtpAndSignUseCase {
                 events.contractSigned(contract, now);
             }
             events.contractAnchorRequested(contract, now);
+        } else {
+            events.firstSignatureRecordedRequested(contract, role, now);
         }
         claimKey(command, requestHash, signature);
         log.info("Contract {} signed by {} as {} (signature {}), status {}", command.contractId(),

@@ -120,6 +120,13 @@ class ActivateContractIntegrationTest {
         assertThat(events).hasSize(1);
         JsonNode event = events.get(0);
         FrozenSchemas.assertEvent("contractActivated", event);
+        JsonNode notice = new ObjectMapper().readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox WHERE"
+                + " event_type = 'notification.contract_activated_requested' AND aggregate_id = ?", String.class,
+                contract.getContractId().value()));
+        FrozenSchemas.assertCommand("contractActivatedRequested", notice);
+        assertThat(notice.at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER", "SELLER");
+        assertThat(notice.at("/payload/firstMilestoneId").asText()).isEqualTo(
+                milestones.findByContractId(contract.getContractId().value()).get(0).milestoneId());
         assertThat(event.get("causationId").asText()).isEqualTo(signal.eventId().toString());
         assertThat(event.get("correlationId").asText()).isEqualTo(signal.correlationId());
         assertThat(event.at("/payload/listingId").asText()).isEqualTo(contract.getListingId());

@@ -57,7 +57,10 @@ public class ActivateContractUseCase {
         Instant activatedAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
         events.contractActivated(contract, activatedAt, command.correlationId(), command.eventId());
         // D63/D64: the milestones exist from ACTIVE; any whose funding date has come is requested now.
-        milestoneFunding.planOnActivation(contract, activatedAt, command.correlationId(), command.eventId());
+        var planned = milestoneFunding.planOnActivation(contract, activatedAt, command.correlationId(),
+                command.eventId());
+        events.contractActivatedRequested(contract, planned.isEmpty() ? null : planned.get(0).milestoneId(),
+                activatedAt, command.correlationId(), command.eventId());
         log.info("event=contract_activated contractId={} causationId={}", command.contractId(), command.eventId());
     }
 

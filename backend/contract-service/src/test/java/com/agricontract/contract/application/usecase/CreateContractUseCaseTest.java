@@ -105,6 +105,7 @@ class CreateContractUseCaseTest {
         order.verify(idempotency).claim(eq(BUYER), eq("CREATE_CONTRACT"), any(), anyString());
         order.verify(contracts).save(stored.capture());
         order.verify(events).contractCreated(stored.capture(), eq(NOW));
+        order.verify(events).offerReceivedRequested(any(), eq(NOW));
         order.verify(idempotency).recordResult(eq(BUYER), eq("CREATE_CONTRACT"), any(), eq(reservedId.getValue()));
 
         Contract contract = stored.getValue();
