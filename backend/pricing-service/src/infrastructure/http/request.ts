@@ -9,11 +9,11 @@ export function headerValue(req: IncomingMessage, name: string): string | undefi
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** The trace id of this request (X-Request-Id or a new UUID), also returned as X-Trace-Id. Same value on every call. */
+/** The trace id of this request (the gateway's X-Correlation-Id or a new UUID), also returned as X-Trace-Id. Same value on every call. */
 export function traceIdOf(req: IncomingMessage, res: ServerResponse): string {
   const existing = res.getHeader('X-Trace-Id');
   if (typeof existing === 'string') return existing;
-  const traceId = headerValue(req, 'x-request-id') ?? randomUUID();
+  const traceId = headerValue(req, 'x-correlation-id')?.trim() || randomUUID();
   res.setHeader('X-Trace-Id', traceId);
   return traceId;
 }

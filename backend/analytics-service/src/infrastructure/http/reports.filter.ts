@@ -18,8 +18,9 @@ export class ReportsErrorFilter implements ExceptionFilter {
     const req = http.getRequest<IncomingMessage>();
     const res = http.getResponse<ServerResponse>();
     const path = (req.url ?? '/').split('?')[0] ?? '/';
-    const header = req.headers['x-request-id'];
-    const traceId = (Array.isArray(header) ? header[0] : header) ?? randomUUID();
+    // The gateway's id, as in the Java services; an internal call may come without one.
+    const header = req.headers['x-correlation-id'];
+    const traceId = (Array.isArray(header) ? header[0] : header)?.trim() || randomUUID();
     const known = toHttpError(exception);
     if (!known) {
       this.logger.error('Unhandled report error', { path, traceId, error: exception instanceof Error ? exception.message : String(exception) });
