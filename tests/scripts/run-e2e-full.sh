@@ -61,6 +61,12 @@ export EMAIL_VERIFICATION_PEPPER=${EMAIL_VERIFICATION_PEPPER:-bruno-local-email-
 export INTAKE_IMAP_USERNAME=${INTAKE_IMAP_USERNAME:-intake}
 export INTAKE_IMAP_PASSWORD=${INTAKE_IMAP_PASSWORD:-bruno-local-intake}
 export INSPECTION_FILE_DOWNLOAD_ENABLED=${INSPECTION_FILE_DOWNLOAD_ENABLED:-true}
+# D154: audit-service does not start without a PDF signing key. A test key per project, kept between rounds because the
+# audit chain records the first fingerprint; never the deployment key in ~/.config/agricontract.
+if [[ -z ${DOCUMENT_SIGNING_KEYSTORE_FILE:-} ]]; then
+  signing=$(bash "$backend/scripts/generate-document-signing-key.sh" --out "$output_root/signing-$project" 2>/dev/null)
+  while IFS='=' read -r name value; do export "$name=$value"; done <<< "$signing"
+fi
 # Preserve the compose .env values when the runner does not supply verifier settings.
 export EXTERNAL_VERIFIER_PUBLIC_KEY EXTERNAL_VERIFIER_ORG_ID
 export EXTERNAL_VERIFIER_CONTACT_EMAIL EXTERNAL_VERIFIER_ADMIN_EMAIL
