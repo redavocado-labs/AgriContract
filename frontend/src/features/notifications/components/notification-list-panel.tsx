@@ -98,11 +98,13 @@ export function NotificationListPanel() {
           >
             Hộp thông báo
           </h2>
-          {unreadCount > 0 ? (
-            <StatusBadge variant="info">{`${unreadCount} chưa đọc`}</StatusBadge>
-          ) : (
-            <StatusBadge variant="neutral">Đã đọc hết</StatusBadge>
-          )}
+          {query.data ? (
+            unreadCount > 0 ? (
+              <StatusBadge variant="info">{`${unreadCount} chưa đọc`}</StatusBadge>
+            ) : (
+              <StatusBadge variant="neutral">Đã đọc hết</StatusBadge>
+            )
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -117,6 +119,7 @@ export function NotificationListPanel() {
               setPage(0)
             }}
             aria-label="Lọc trạng thái thông báo"
+            className="self-start sm:self-auto"
           />
           <Button
             type="button"
