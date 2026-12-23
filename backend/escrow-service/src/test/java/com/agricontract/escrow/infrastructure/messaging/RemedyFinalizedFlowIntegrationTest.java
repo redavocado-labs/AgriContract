@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import com.agricontract.escrow.application.dto.RemedyFinalizedCommand;
 import com.agricontract.escrow.application.usecase.DispatchRemedyLegsUseCase;
 import com.agricontract.escrow.domain.model.RemedyLegInput;
+import com.agricontract.escrow.domain.repository.EscrowContractRepository;
 import com.agricontract.escrow.infrastructure.config.RabbitMQConfig;
 import com.agricontract.escrow.infrastructure.contract.FrozenSchemas;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -115,6 +116,7 @@ class RemedyFinalizedFlowIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired DispatchRemedyLegsUseCase dispatch;
     @Autowired TransactionTemplate tx;
+    @Autowired EscrowContractRepository contracts;
 
     @BeforeEach
     void bindTestQueues() {
@@ -192,6 +194,11 @@ class RemedyFinalizedFlowIntegrationTest {
         JsonNode refundCommand = receiveOne(REFUND_COMMANDS);
         FrozenSchemas.assertEvent("bankRefundRequested", refundCommand);
         assertThat(refundCommand.at("/payload/milestoneId").asText()).isEqualTo(c.milestoneId);
+
+        // The statement (#793): the seller lost money to the buyer, though it has no deposit leg here.
+        assertThat(contracts.findWithSeizurePaidToOther(c.sellerId)).containsExactly(c.contractId);
+        assertThat(contracts.findWithSeizurePaidToOther(c.buyerId)).isEmpty();
+        assertThat(contracts.findWithSeizurePaidToOther(id())).isEmpty();
     }
 
     @Test
@@ -211,6 +218,8 @@ class RemedyFinalizedFlowIntegrationTest {
 
         send(withNewEventId(event), "agricontract.contracts");                       // replay: ignored
         assertThat(rabbit.receive(REFUND_COMMANDS, 1_500)).isNull();
+        assertThat(contracts.findWithSeizurePaidToOther(c.buyerId)).isEmpty();
+        assertThat(contracts.findWithSeizurePaidToOther(c.sellerId)).isEmpty();
     }
 
     @Test
@@ -326,6 +335,8 @@ class RemedyFinalizedFlowIntegrationTest {
 
     /** Escrow knows the contract's deposits from contract.signed: the row the dispatch locks first. */
     private void seedDepositLeg(Contract c) {
+        jdbc.update("INSERT INTO escrow_contract (contract_id, buyer_id, seller_id, created_at)"
+                + " VALUES (?, ?, ?, NOW(6))", c.contractId, c.buyerId, c.sellerId);
         jdbc.update("INSERT INTO deposit_leg (leg_id, contract_id, leg, user_id, amount, status, request_event_id,"
                 + " ledger_entry_id, created_at, updated_at) VALUES (?, ?, 'BUYER', ?, 10000000.00, 'LOCKED', ?, ?,"
                 + " NOW(6), NOW(6))", id(), c.contractId, c.buyerId, id(), id());

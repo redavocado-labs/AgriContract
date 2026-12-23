@@ -112,6 +112,11 @@ class ContractSignedFlowIntegrationTest {
         assertThat(rabbit.receive(LOCK_COMMANDS, 1_000)).isNull();
         assertThat(count("SELECT COUNT(*) FROM deposit_leg WHERE contract_id = ?",
                 payload(event).get("contractId"))).isEqualTo(1);
+        // The seller has no leg, so escrow_contract is the only place that knows it (#793).
+        assertThat(jdbc.queryForMap("SELECT buyer_id, seller_id FROM escrow_contract WHERE contract_id = ?",
+                payload(event).get("contractId")))
+                .containsEntry("buyer_id", payload(event).get("buyerId"))
+                .containsEntry("seller_id", payload(event).get("sellerId"));
     }
 
     @Test
@@ -134,7 +139,7 @@ class ContractSignedFlowIntegrationTest {
         assertNothingStoredFor(event);
     }
 
-    /** A failure after the dedup row and the first leg are written rolls all of them back, so a retry starts clean. */
+    /** A failure after the dedup row is written rolls it back, so a retry starts clean. */
     @Test
     void failureRollsBackTheDedupRowLegsAndCommands() throws Exception {
         Map<String, Object> first = ContractSignedConsumerTest.validEvent();
@@ -142,7 +147,7 @@ class ContractSignedFlowIntegrationTest {
         send(first);
         receive(2);
 
-        // Same contract, new eventId: passes dedup, then hits UNIQUE(contract_id, leg) on the buyer leg.
+        // Same contract, new eventId: passes dedup, then hits the primary key of escrow_contract.
         Map<String, Object> second = ContractSignedConsumerTest.validEvent();
         second.put("aggregateId", contractId);
         payload(second).put("contractId", contractId);
@@ -159,6 +164,7 @@ class ContractSignedFlowIntegrationTest {
         Object contractId = payload(event).get("contractId");
         assertThat(count("SELECT COUNT(*) FROM processed_event WHERE event_id = ?", event.get("eventId"))).isZero();
         assertThat(count("SELECT COUNT(*) FROM deposit_leg WHERE contract_id = ?", contractId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM escrow_contract WHERE contract_id = ?", contractId)).isZero();
         assertThat(count("SELECT COUNT(*) FROM event_outbox WHERE aggregate_id = ?", contractId)).isZero();
         assertThat(rabbit.receive(LOCK_COMMANDS, 1_000)).isNull();
     }

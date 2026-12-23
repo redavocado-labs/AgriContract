@@ -49,6 +49,28 @@ class Phase1CleanupMigrationTest {
         assertThat(phase1Tables(db)).isEmpty();
     }
 
+    /** V17 (#793): contracts signed before escrow_contract existed get their parties from the legs. */
+    @Test
+    void contractsSignedEarlierAreBackfilledWithTheirParties() {
+        JdbcTemplate db = database("escrow_backfill");
+        flyway("escrow_backfill", "15").migrate();
+        depositLeg(db, "contract-1", "BUYER", "buyer-1");
+        depositLeg(db, "contract-1", "SELLER", "seller-1");
+        depositLeg(db, "contract-2", "BUYER", "buyer-2");
+
+        flyway("escrow_backfill", null).migrate();
+
+        assertThat(db.queryForList("SELECT CONCAT_WS('/', contract_id, buyer_id, COALESCE(seller_id, 'unknown'))"
+                + " FROM escrow_contract ORDER BY contract_id", String.class))
+                .containsExactly("contract-1/buyer-1/seller-1", "contract-2/buyer-2/unknown");
+    }
+
+    private static void depositLeg(JdbcTemplate db, String contract, String party, String user) {
+        db.update("INSERT INTO deposit_leg (leg_id, contract_id, leg, user_id, amount, status, request_event_id,"
+                + " created_at, updated_at) VALUES (UUID(), ?, ?, ?, 100.00, 'REQUESTED', UUID(), NOW(6), NOW(6))",
+                contract, party, user);
+    }
+
     private static List<String> phase1Tables(JdbcTemplate db) {
         return db.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()"
                 + " AND table_name IN ('escrow_accounts', 'escrow_transactions', 'escrow_domain_events')", String.class);

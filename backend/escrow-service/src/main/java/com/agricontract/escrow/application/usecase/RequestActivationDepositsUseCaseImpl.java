@@ -5,8 +5,10 @@ import com.agricontract.escrow.application.port.LockCommandPublisher;
 import com.agricontract.escrow.domain.exception.InvalidDepositLegException;
 import com.agricontract.escrow.domain.model.DepositLeg;
 import com.agricontract.escrow.domain.model.DepositLegParty;
+import com.agricontract.escrow.domain.model.EscrowContract;
 import com.agricontract.escrow.domain.model.Money;
 import com.agricontract.escrow.domain.repository.DepositLegRepository;
+import com.agricontract.escrow.domain.repository.EscrowContractRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RequestActivationDepositsUseCaseImpl implements RequestActivationDepositsUseCase {
 
+    private final EscrowContractRepository contracts;
     private final DepositLegRepository legs;
     private final LockCommandPublisher lockCommands;
     private final Clock clock;
@@ -33,8 +36,10 @@ public class RequestActivationDepositsUseCaseImpl implements RequestActivationDe
     @Override
     public void execute(ContractSignedCommand command) {
         // Build every leg first, so a bad amount fails before anything is stored or sent.
-        List<DepositLeg> requested = requiredLegs(command, clock.instant());
+        Instant now = clock.instant();
+        List<DepositLeg> requested = requiredLegs(command, now);
 
+        contracts.insert(new EscrowContract(command.contractId(), command.buyerId(), command.sellerId(), now));
         for (DepositLeg leg : requested) {
             legs.insert(leg);
             lockCommands.lockRequested(leg, command.correlationId(), command.eventId());
