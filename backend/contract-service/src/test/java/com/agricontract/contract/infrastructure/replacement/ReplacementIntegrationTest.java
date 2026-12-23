@@ -87,6 +87,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
@@ -340,8 +341,12 @@ class ReplacementIntegrationTest {
         assertThat(terminated.at("/payload/terminationType").asText()).isEqualTo("MUTUAL_REPLACEMENT");
         assertThat(terminated.at("/payload/supersededByContractId").asText()).isEqualTo(draftId);
         assertThat(terminated.at("/payload/finalBreachingRole").isNull()).isTrue();
-        FrozenSchemas.assertCommand("contractTerminatedRequested",
-                outbox("notification.contract_terminated_requested", id()).getFirst());
+        JsonNode mail = outbox("notification.contract_terminated_requested", id()).getFirst();
+        FrozenSchemas.assertCommand("contractTerminatedRequested", mail);
+        assertThat(mail.at("/payload/remedyLegs")).as("the refunded batch is in the mail too (#1076)")
+                .extracting(leg -> leg.get("remedyLegId").asText()).containsExactlyElementsOf(
+                        Stream.concat(deposits.legs().stream(), batch.legs().stream()).map(RemedyLeg::remedyLegId)
+                                .toList());
         JsonNode signed = outbox("contract.signed", draftId).getFirst();
         FrozenSchemas.assertEvent("contractSigned", signed);
     }
