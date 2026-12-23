@@ -38,6 +38,8 @@ import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -160,8 +162,9 @@ class CreateListingUseCaseImplTest {
         productExists();
         when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
                 plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
-        when(organizationPort.organizationOf(SELLER)).thenReturn(Optional.of(
-                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe Tay Nguyen")));
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe Tay Nguyen"), false,
+                "VERIFIED")));
         when(listingRepository.save(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         ListingResponse response = create(request(List.of("plot-1")));
@@ -170,12 +173,26 @@ class CreateListingUseCaseImplTest {
         assertThat(response.sellerOrgName()).isEqualTo("Cty Ca Phe Tay Nguyen");
     }
 
+    // #836 Task 13: a suspended member, or a member of an organization that is not VERIFIED, lists nothing.
+    @ParameterizedTest
+    @CsvSource({"true, VERIFIED", "false, SUSPENDED", "false, PENDING_REVIEW"})
+    void execute_suspendedMemberOrUnverifiedOrganization_is403_andSavesNothing(boolean suspended, String status) {
+        productExists();
+        when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
+                plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe"), suspended, status)));
+
+        assertThatThrownBy(() -> create(request(List.of("plot-1")))).isInstanceOf(ActorNotEligibleException.class);
+        verify(listingRepository, never()).save(any(), any());
+    }
+
     @Test
     void execute_organizationUnreadable_failsClosedAndSavesNothing() {
         productExists();
         when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
                 plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
-        when(organizationPort.organizationOf(SELLER)).thenThrow(new UserServiceUnavailableException("down", null));
+        when(organizationPort.membershipOf(SELLER)).thenThrow(new UserServiceUnavailableException("down", null));
 
         assertThatThrownBy(() -> create(request(List.of("plot-1"))))
                 .isInstanceOf(UserServiceUnavailableException.class);

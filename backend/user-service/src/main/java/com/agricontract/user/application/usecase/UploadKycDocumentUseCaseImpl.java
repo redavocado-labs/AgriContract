@@ -15,6 +15,10 @@ import com.agricontract.user.domain.model.vo.VerificationStatus;
 import com.agricontract.user.domain.repository.KycDocumentRepository;
 import com.agricontract.user.domain.repository.ProcessedFileEventRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
+import com.agricontract.user.domain.model.Organization;
+import com.agricontract.user.domain.model.vo.KycDocumentType;
+import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
+import com.agricontract.user.domain.repository.OrganizationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,6 +48,8 @@ public class UploadKycDocumentUseCaseImpl implements UploadKycDocumentUseCase {
 
     private final UserProfileRepository userProfileRepository;
     private final KycDocumentRepository documents;
+    private final OrganizationMembershipRepository memberships;
+    private final OrganizationRepository organizations;
     private final ProcessedFileEventRepository processedFileEvents;
     private final KycFileStore fileStore;
     private final TransactionRunner transactionRunner;
@@ -54,7 +60,7 @@ public class UploadKycDocumentUseCaseImpl implements UploadKycDocumentUseCase {
         String contentType = validate(upload);
         String key = KycDocumentFiles.requireKey(upload.idempotencyKey());
 
-        Optional<KycDocument> replayed = transactionRunner.inTransaction(() -> admit(upload.userId(), key));
+        Optional<KycDocument> replayed = transactionRunner.inTransaction(() -> admit(upload.userId(), upload.type(), key));
         if (replayed.isPresent()) {
             return attached(replayed.get());
         }
@@ -63,7 +69,7 @@ public class UploadKycDocumentUseCaseImpl implements UploadKycDocumentUseCase {
                 upload.body());
         KycDocument recorded;
         try {
-            recorded = transactionRunner.inTransaction(() -> admit(upload.userId(), key)
+            recorded = transactionRunner.inTransaction(() -> admit(upload.userId(), upload.type(), key)
                     .orElseGet(() -> record(upload, key, contentType, stored)));
         } catch (DuplicateKycDocumentException e) {
             // a concurrent request with the same key recorded it first
@@ -75,14 +81,14 @@ public class UploadKycDocumentUseCaseImpl implements UploadKycDocumentUseCase {
     }
 
     /** The document already recorded for this key, or empty when a new one may be added. */
-    private Optional<KycDocument> admit(String userId, String key) {
+    private Optional<KycDocument> admit(String userId, KycDocumentType type, String key) {
         UserProfile profile = userProfileRepository.findByIdForUpdate(new UserId(userId))
                 .orElseThrow(() -> new NoSuchElementException("User not found: " + userId));
         Optional<KycDocument> existing = documents.findByUserAndKey(userId, key);
         if (existing.isPresent()) {
             return existing;
         }
-        if (profile.getVerificationStatus() == VerificationStatus.VERIFIED) {
+        if (profile.getVerificationStatus() == VerificationStatus.VERIFIED && !memberEvidence(userId, type)) {
             throw new KycDocumentConflictException(KycDocumentConflictException.PROFILE_VERIFIED,
                     "The profile is verified; its KYC documents can no longer change");
         }
@@ -91,6 +97,17 @@ public class UploadKycDocumentUseCaseImpl implements UploadKycDocumentUseCase {
                     "At most " + KycDocument.MAX_ACTIVE_PER_PROFILE + " KYC documents; remove one first");
         }
         return Optional.empty();
+    }
+
+    // uploadMyKycDocument (review 02/12): after VERIFIED a member of a VERIFIED organization still sends the letter
+    // and other files a change of representative needs (#836); the business registration stays 409.
+    private boolean memberEvidence(String userId, KycDocumentType type) {
+        if (type != KycDocumentType.AUTHORIZATION_LETTER && type != KycDocumentType.OTHER) {
+            return false;
+        }
+        return memberships.findByUser(userId)
+                .flatMap(m -> organizations.findById(m.getOrganizationId()))
+                .filter(Organization::isVerified).isPresent();
     }
 
     // Inserted before its scan result is read, in the order the scan consumer locks (document, then event), so the

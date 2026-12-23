@@ -22,6 +22,9 @@ public interface OrganizationApplicationJpaRepository extends JpaRepository<Orga
 
     boolean existsByTaxCodeAndApplicantUserIdNot(String taxCode, String applicantUserId);
 
+    // The column's collation ignores case.
+    boolean existsByLegalRepresentativeContactAndTaxCodeNot(String contact, String taxCode);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from OrganizationApplicationJpaEntity a where a.applicationId = :id")
     Optional<OrganizationApplicationJpaEntity> findByIdForUpdate(@Param("id") String applicationId);

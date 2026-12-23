@@ -22,8 +22,11 @@ public final class OrganizationClock {
         return LocalDate.now(clock.withZone(ZONE));
     }
 
-    /** A letter valid "until 30/06/2027" ends when that day ends in Vietnam. */
+    /**
+     * A letter valid "until 30/06/2027" ends at 23:59:59.999 of that day in Vietnam (OrganizationAuthorization
+     * .expiresAt); it is over when {@code now.isAfter(expiresAt)}.
+     */
     public static Instant endOf(LocalDate day) {
-        return day.plusDays(1).atStartOfDay(ZONE).toInstant();
+        return day.plusDays(1).atStartOfDay(ZONE).toInstant().minusMillis(1);
     }
 }

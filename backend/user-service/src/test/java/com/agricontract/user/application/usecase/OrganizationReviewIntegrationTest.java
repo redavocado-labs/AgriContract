@@ -10,6 +10,7 @@ import com.agricontract.user.application.dto.StaffLockCommand;
 import com.agricontract.user.application.dto.SubmitOrganizationApplicationCommand;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.LockedStaffDenylist;
+import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
 import com.agricontract.user.domain.exception.OrganizationReviewConflictException;
@@ -42,6 +43,12 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -50,6 +57,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -88,6 +101,7 @@ class OrganizationReviewIntegrationTest {
     @Autowired private LockStaffAccountUseCase lockStaff;
     @Autowired private UserProfileRepository profiles;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
 
     private String operatorA;
     private String operatorB;
@@ -168,7 +182,7 @@ class OrganizationReviewIntegrationTest {
         assertThat(mine.isLegalRepresentative()).isFalse();
         assertThat(mine.myPermissions()).containsExactly("TRADE", "SIGN");
         assertThat(mine.myAuthorizationExpiresAt())
-                .isEqualTo(end.plusDays(1).atStartOfDay(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant());
+                .isEqualTo(end.plusDays(1).atStartOfDay(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant().minusMillis(1));
         assertThat(mine.signersInEffect()).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization", Integer.class)).isEqualTo(1);
     }
@@ -316,6 +330,17 @@ class OrganizationReviewIntegrationTest {
 
         assertThatThrownBy(() -> submit.execute(asRepresentative(seller, TAX_CODE, TradingRole.BUYER)))
                 .isInstanceOf(TradingRoleMismatchException.class);
+        String unverified = UUID.randomUUID().toString();
+        profiles.save(UserProfile.create(new UserId(unverified), "HTX chua xac minh email", Role.SELLER,
+                new ContactInfo(unverified + "@example.test", null, null)));
+        assertThatThrownBy(() -> submit.execute(asRepresentative(unverified, TAX_CODE)))
+                .isInstanceOf(InvalidVerificationTransitionException.class);
+        // an AUTHORIZED_PERSON attaches the letter
+        assertThatThrownBy(() -> submit.execute(command(seller, TAX_CODE, TradingRole.SELLER,
+                ApplicantCapacity.AUTHORIZED_PERSON, List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc,
+                        seller)), "Nguyễn Văn Hùng", Set.of(OrganizationPermission.SIGN),
+                LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(1))))
+                .isInstanceOf(IllegalArgumentException.class);
         String applicationId = submit.execute(first).applicationId();
         assertThat(submit.execute(first).applicationId()).isEqualTo(applicationId);
         assertThatThrownBy(() -> submit.execute(asRepresentative(seller, "0312345679")))
@@ -337,6 +362,205 @@ class OrganizationReviewIntegrationTest {
                         seller)), null, null, null)))
                 .isInstanceOf(com.agricontract.user.domain.exception.KycDocumentNotFoundException.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_application", Integer.class)).isEqualTo(1);
+    }
+
+    // design §13.1 race (Task 1): A's propose has passed its actor check when ADMIN locks A. The lock waits for A's
+    // profile row, so it sees the proposal A commits and cancels it.
+    @Test
+    void lockingTheMaker_whileTheirProposalIsInFlight_stillCancelsIt() throws Exception {
+        String reviewId = reviewOf(submit.execute(asRepresentative(trader(Role.SELLER, "HTX R"), TAX_CODE))
+                .applicationId());
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try (Connection holder = dataSource.getConnection()) {
+            holder.setAutoCommit(false);
+            lockRow(holder, "organization_review", "review_id", reviewId);
+            Future<?> proposing = threads.submit(() -> propose.execute(new ProposeOrganizationReviewCommand(
+                    operatorA, UUID.randomUUID(), reviewId, proposal(ReviewOutcome.APPROVE))));
+            awaitLockWaits(1);
+            Future<?> locking = threads.submit(() -> lockStaff.lock(new StaffLockCommand(ADMIN, UUID.randomUUID(),
+                    operatorA, "Tài khoản bị lộ mật khẩu")));
+            awaitLockWaits(2);
+            holder.commit();
+
+            proposing.get(20, TimeUnit.SECONDS);
+            locking.get(20, TimeUnit.SECONDS);
+        } finally {
+            threads.shutdownNow();
+        }
+
+        assertThat(jdbc.queryForMap("SELECT stage, cancellation_reason FROM organization_review WHERE review_id = ?",
+                reviewId)).containsEntry("stage", "WAITING_MAKER").containsEntry("cancellation_reason",
+                "PROPOSER_LOCKED");
+    }
+
+    // Task 2 (b): two LEGAL_REPRESENTATIVE joins approved at once: one becomes the root member, the other gets 409.
+    @Test
+    void twoRepresentativeJoinsApprovedAtOnce_leaveOneRootMember() throws Exception {
+        String employee = trader(Role.SELLER, "Nhan vien");
+        approveFully(submit.execute(asAuthorized(employee, TAX_CODE, TradingRole.SELLER,
+                Set.of(OrganizationPermission.TRADE), LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(3))));
+        String first = reviewOf(submit.execute(asRepresentative(trader(Role.SELLER, "Giam doc 1"), TAX_CODE))
+                .applicationId());
+        String second = reviewOf(submit.execute(asRepresentative(trader(Role.SELLER, "Giam doc 2"), TAX_CODE))
+                .applicationId());
+        String operatorC = staff(Role.OPERATOR);
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), first,
+                proposal(ReviewOutcome.APPROVE)));
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), second,
+                proposal(ReviewOutcome.APPROVE)));
+
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        List<Future<OrganizationReviewResponse>> approvals;
+        try (Connection holder = dataSource.getConnection()) {
+            holder.setAutoCommit(false);
+            lockRow(holder, "organization", "tax_code", TAX_CODE);
+            approvals = List.of(
+                    threads.submit(() -> approve.execute(new ApproveOrganizationReviewCommand(operatorB,
+                            UUID.randomUUID(), first, true, null, null))),
+                    threads.submit(() -> approve.execute(new ApproveOrganizationReviewCommand(operatorC,
+                            UUID.randomUUID(), second, true, null, null))));
+            awaitLockWaits(2);
+            holder.commit();
+        }
+        int conflicts = 0;
+        try {
+            for (Future<OrganizationReviewResponse> approval : approvals) {
+                try {
+                    approval.get(20, TimeUnit.SECONDS);
+                } catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(OrganizationReviewConflictException.class);
+                    conflicts++;
+                }
+            }
+        } finally {
+            threads.shutdownNow();
+        }
+
+        assertThat(conflicts).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_membership WHERE legal_representative",
+                Integer.class)).isEqualTo(1);
+    }
+
+    // Task 7: the queue carries no submission and no documents; only the audited detail read does.
+    @Test
+    void theQueue_hasNoSubmissionAndNoDocuments_theDetailHasThem() {
+        String reviewId = reviewOf(submit.execute(asAuthorized(trader(Role.SELLER, "HTX Q"), TAX_CODE,
+                TradingRole.SELLER, Set.of(OrganizationPermission.SIGN),
+                LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(1))).applicationId());
+
+        assertThat(listReviews.execute(null, null, 0, 20).content()).singleElement().satisfies(r -> {
+            assertThat(r.reviewId()).isEqualTo(reviewId);
+            assertThat(r.submission()).isNull();
+            assertThat(r.documentIds()).isEmpty();
+        });
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM kyc_read_audit", Integer.class)).isZero();
+        OrganizationReviewResponse detail = getReview.execute(operatorA, "OPERATOR", reviewId);
+        assertThat(detail.submission().legalRepresentativeContact()).isEqualTo("giamdoc@example.test");
+        assertThat(detail.documentIds()).hasSize(2);
+    }
+
+    // Task 10: an open application shows the organization another approval created after it was submitted.
+    @Test
+    void anOpenApplication_showsTheOrganizationCreatedMeanwhile() {
+        String late = reviewOf(submit.execute(asRepresentative(trader(Role.SELLER, "HTX Den Sau"), TAX_CODE))
+                .applicationId());
+        assertThat(getReview.execute(operatorA, "OPERATOR", late).existingOrganizationId()).isNull();
+
+        approveFully(submit.execute(asAuthorized(trader(Role.SELLER, "Nhan vien"), TAX_CODE, TradingRole.SELLER,
+                Set.of(OrganizationPermission.TRADE), LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(3))));
+
+        String organizationId = jdbc.queryForObject("SELECT organization_id FROM organization", String.class);
+        OrganizationReviewResponse view = getReview.execute(operatorA, "OPERATOR", late);
+        assertThat(view.existingOrganizationId()).isEqualTo(organizationId);
+        assertThat(view.organizationName()).isEqualTo("Nhan vien");
+        assertThat(listReviews.execute(null, OrganizationReviewStage.WAITING_MAKER, 0, 20).content())
+                .singleElement().satisfies(r -> assertThat(r.existingOrganizationId()).isEqualTo(organizationId));
+    }
+
+    // Task 6: the representative's own name, never the company's; null when none was given.
+    @Test
+    void theRepresentativesName_isTheOneTheyDeclared_orNull() {
+        String withName = trader(Role.SELLER, "HTX Ca Phe Tay Nguyen");
+        approveFully(submit.execute(command(withName, TAX_CODE, TradingRole.SELLER,
+                ApplicantCapacity.LEGAL_REPRESENTATIVE, List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc,
+                        withName)), "Trần Văn Bình", null, null)));
+        String withoutName = trader(Role.SELLER, "HTX Khac");
+        approveFully(submit.execute(asRepresentative(withoutName, "0312345679")));
+
+        assertThat(myOrganization.execute(withName).legalRepresentativeName()).isEqualTo("Trần Văn Bình");
+        assertThat(myOrganization.execute(withoutName).legalRepresentativeName()).isNull();
+        assertThat(jdbc.queryForObject("SELECT legal_representative_contact FROM organization WHERE tax_code = ?",
+                String.class, TAX_CODE)).isNull();
+    }
+
+    // Task 8: a letter that ended before the approval cannot be approved.
+    @Test
+    void approvingALetterThatHasEnded_is409() {
+        String reviewId = reviewOf(submit.execute(asAuthorized(trader(Role.SELLER, "Nhan vien"), TAX_CODE,
+                TradingRole.SELLER, Set.of(OrganizationPermission.SIGN),
+                LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(1))).applicationId());
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), reviewId,
+                proposal(ReviewOutcome.APPROVE)));
+        jdbc.update("UPDATE organization_application SET authorization_expires_on = ?",
+                LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusDays(1));
+
+        assertThatThrownBy(() -> approve.execute(new ApproveOrganizationReviewCommand(operatorB, UUID.randomUUID(),
+                reviewId, true, null, null)))
+                .isInstanceOfSatisfying(OrganizationReviewConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo("ORGANIZATION_REVIEW_STATE_CONFLICT"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization", Integer.class)).isZero();
+    }
+
+    // Task 12: the declared representative email under another tax code, and a join naming another representative.
+    @Test
+    void anomalySignals_sharedContact_andRepresentativeMismatch() {
+        String founder = trader(Role.SELLER, "HTX Goc");
+        approveFully(submit.execute(command(founder, TAX_CODE, TradingRole.SELLER,
+                ApplicantCapacity.LEGAL_REPRESENTATIVE, List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc,
+                        founder)), "Nguyễn  Văn HÙNG", null, null)));
+        LocalDate end = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(1);
+        String sameName = reviewOf(submit.execute(asAuthorized(trader(Role.SELLER, "Nhan vien 1"), TAX_CODE,
+                TradingRole.SELLER, Set.of(OrganizationPermission.SIGN), end)).applicationId());
+        String secondEmployee = trader(Role.SELLER, "Nhan vien 2");
+        String otherName = reviewOf(submit.execute(command(secondEmployee, TAX_CODE, TradingRole.SELLER,
+                ApplicantCapacity.AUTHORIZED_PERSON, List.of(KycDocumentFixtures.insertReadyAuthorizationLetter(jdbc,
+                        secondEmployee)), "Lê Thị Mai", Set.of(OrganizationPermission.SIGN), end))
+                .applicationId());
+        String otherTaxCode = reviewOf(submit.execute(asAuthorized(trader(Role.SELLER, "Nhan vien 3"),
+                "0312345679", TradingRole.SELLER, Set.of(OrganizationPermission.SIGN), end)).applicationId());
+
+        assertThat(getReview.execute(operatorA, "OPERATOR", sameName).anomalySignals())
+                .doesNotContain("REPRESENTATIVE_MISMATCH").contains("SHARED_CONTACT");
+        assertThat(getReview.execute(operatorA, "OPERATOR", otherName).anomalySignals())
+                .contains("REPRESENTATIVE_MISMATCH");
+        assertThat(getReview.execute(operatorA, "OPERATOR", otherTaxCode).anomalySignals())
+                .containsExactly("SHARED_CONTACT");
+    }
+
+    private void lockRow(Connection holder, String table, String column, String value) throws SQLException {
+        try (PreparedStatement select = holder.prepareStatement("SELECT 1 FROM " + table + " WHERE " + column
+                + " = ? FOR UPDATE")) {
+            select.setString(1, value);
+            select.executeQuery().close();
+        }
+    }
+
+    // The transaction list needs the PROCESS privilege, which the container gives root only.
+    private static void awaitLockWaits(int expected) throws SQLException, InterruptedException {
+        try (Connection root = DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
+             Statement query = root.createStatement()) {
+            for (int i = 0; i < 200; i++) {
+                try (ResultSet waiting = query.executeQuery(
+                        "SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'")) {
+                    waiting.next();
+                    if (waiting.getInt(1) >= expected) {
+                        return;
+                    }
+                }
+                Thread.sleep(100);
+            }
+        }
+        throw new AssertionError("fewer than " + expected + " transactions waited for a row lock");
     }
 
     // --- helpers ---
@@ -372,7 +596,8 @@ class OrganizationReviewIntegrationTest {
                                                               Set<OrganizationPermission> permissions,
                                                               LocalDate end) {
         return command(userId, taxCode, role, ApplicantCapacity.AUTHORIZED_PERSON,
-                List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId)), "Nguyễn Văn Hùng",
+                List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId),
+                        KycDocumentFixtures.insertReadyAuthorizationLetter(jdbc, userId)), "Nguyễn Văn Hùng",
                 permissions, end);
     }
 
@@ -397,8 +622,10 @@ class OrganizationReviewIntegrationTest {
 
     private String trader(Role role, String organizationName) {
         String id = UUID.randomUUID().toString();
-        profiles.save(UserProfile.create(new UserId(id), organizationName, role,
-                new ContactInfo(id + "@example.test", null, null)));
+        UserProfile profile = UserProfile.create(new UserId(id), organizationName, role,
+                new ContactInfo(id + "@example.test", null, null));
+        profile.markEmailVerified(id + "@example.test", SEEDED);
+        profiles.save(profile);
         return id;
     }
 

@@ -11,6 +11,7 @@ public class KycDocumentConflictException extends RuntimeException {
     public static final String FILE_NOT_READY = "FILE_NOT_READY";
     public static final String FILE_REJECTED = "FILE_REJECTED";
     public static final String LEGAL_HOLD = "LEGAL_HOLD_ACTIVE";
+    public static final String DOCUMENT_IN_USE = "DOCUMENT_IN_USE";
 
     private final String reason;
 

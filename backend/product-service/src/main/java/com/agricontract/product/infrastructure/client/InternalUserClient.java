@@ -85,13 +85,19 @@ public class InternalUserClient implements UserEligibilityPort, UserContactPort,
     }
 
     @Override
-    public Optional<SellerOrganization> organizationOf(String userId) {
+    public Optional<SellerMembership> membershipOf(String userId) {
         try {
             return read("/internal/v1/organizations/members/{userId}", userId).map(body -> {
                 requireIdentity(userId, body);
                 JsonNode name = body.get("organizationName");
-                return new SellerOrganization(requiredText(body, "organizationId"),
-                        name != null && name.isTextual() && !name.textValue().isBlank() ? name.textValue() : null);
+                // suspended is always written; a missing key must not read as "not suspended".
+                JsonNode suspended = body.get("suspended");
+                if (suspended == null || !suspended.isBoolean()) {
+                    throw new InvalidAnswer("malformed_response");
+                }
+                return new SellerMembership(new SellerOrganization(requiredText(body, "organizationId"),
+                        name != null && name.isTextual() && !name.textValue().isBlank() ? name.textValue() : null),
+                        suspended.booleanValue(), requiredText(body, "organizationStatus"));
             });
         } catch (InvalidAnswer failure) {
             LOG.warn("organization_dependency_failure category={}", failure.category);

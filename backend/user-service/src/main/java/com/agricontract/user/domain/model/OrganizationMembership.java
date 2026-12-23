@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * An account's place in its organization (design §10.2). v1: one organization per account, so userId is unique.
  * The legal representative holds every permission and has no expiry; an authorized member's permissions come from
- * the approved letter and end at authorizationExpiresAt. An emergency suspension (§10.5) leaves no permission in
+ * the approved letter; SIGN and ADMINISTER end at authorizationExpiresAt. An emergency suspension (§10.5) leaves no permission in
  * effect. Invitations, TRADE grants by an ADMINISTER member, revocation and leaving are #837.
  */
 @Getter
@@ -27,11 +27,13 @@ public class OrganizationMembership {
     private MembershipStatus status;
     private Instant suspendedAt;
     private String suspensionReason;
+    // The review the emergency suspension was made on; a REPRESENTATIVE_CHANGE ends it when it is decided (§10.5).
+    private String suspensionReviewId;
 
     private OrganizationMembership(String organizationId, String userId, boolean legalRepresentative,
                                    Set<OrganizationPermission> permissions, Instant authorizationExpiresAt,
                                    Instant joinedAt, MembershipStatus status, Instant suspendedAt,
-                                   String suspensionReason) {
+                                   String suspensionReason, String suspensionReviewId) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.userId = Objects.requireNonNull(userId, "userId");
         this.legalRepresentative = legalRepresentative;
@@ -42,18 +44,19 @@ public class OrganizationMembership {
         this.status = Objects.requireNonNull(status, "status");
         this.suspendedAt = suspendedAt;
         this.suspensionReason = suspensionReason;
+        this.suspensionReviewId = suspensionReviewId;
     }
 
     public static OrganizationMembership legalRepresentative(String organizationId, String userId, Instant at) {
         return new OrganizationMembership(organizationId, userId, true, Set.of(), null, at, MembershipStatus.ACTIVE,
-                null, null);
+                null, null, null);
     }
 
     public static OrganizationMembership authorized(String organizationId, String userId,
                                                     Set<OrganizationPermission> permissions, Instant expiresAt,
                                                     Instant at) {
         return new OrganizationMembership(organizationId, userId, false, permissions,
-                Objects.requireNonNull(expiresAt, "expiresAt"), at, MembershipStatus.ACTIVE, null, null);
+                Objects.requireNonNull(expiresAt, "expiresAt"), at, MembershipStatus.ACTIVE, null, null, null);
     }
 
     public static OrganizationMembership reconstitute(String organizationId, String userId,
@@ -61,20 +64,25 @@ public class OrganizationMembership {
                                                       Set<OrganizationPermission> permissions,
                                                       Instant authorizationExpiresAt, Instant joinedAt,
                                                       MembershipStatus status, Instant suspendedAt,
-                                                      String suspensionReason) {
+                                                      String suspensionReason, String suspensionReviewId) {
         return new OrganizationMembership(organizationId, userId, legalRepresentative, permissions,
-                authorizationExpiresAt, joinedAt, status, suspendedAt, suspensionReason);
+                authorizationExpiresAt, joinedAt, status, suspendedAt, suspensionReason, suspensionReviewId);
     }
 
-    /** What the member may do at {@code now}; the server checks again on every action (design §10.3). */
+    /**
+     * What the member may do at {@code now}; the server checks again on every action (design §10.3). A suspension
+     * leaves nothing. After the letter's end (D132, §10.2/§10.4) SIGN and ADMINISTER, which the letter granted, stop;
+     * TRADE is not granted by a letter and stays.
+     */
     public Set<OrganizationPermission> permissionsInEffect(Instant now) {
         if (status != MembershipStatus.ACTIVE) {
             return EnumSet.noneOf(OrganizationPermission.class);
         }
-        if (authorizationExpiresAt != null && !now.isBefore(authorizationExpiresAt)) {
-            return EnumSet.noneOf(OrganizationPermission.class);
+        Set<OrganizationPermission> held = getPermissions();
+        if (authorizationExpiresAt != null && now.isAfter(authorizationExpiresAt)) {
+            held.retainAll(EnumSet.of(OrganizationPermission.TRADE));
         }
-        return getPermissions();
+        return held;
     }
 
     public Set<OrganizationPermission> getPermissions() {
@@ -98,14 +106,31 @@ public class OrganizationMembership {
         authorizationExpiresAt = null;
     }
 
-    /** @return false when already suspended */
-    public boolean suspend(String reason, Instant at) {
+    /**
+     * Emergency suspension (design §10.5) on the review {@code reviewId}.
+     *
+     * @return false when already suspended
+     */
+    public boolean suspend(String reason, String reviewId, Instant at) {
         if (status == MembershipStatus.SUSPENDED) {
             return false;
         }
         status = MembershipStatus.SUSPENDED;
         suspendedAt = Objects.requireNonNull(at, "at");
         suspensionReason = Objects.requireNonNull(reason, "reason");
+        suspensionReviewId = Objects.requireNonNull(reviewId, "reviewId");
         return true;
+    }
+
+    /** The change of representative the suspension waited for was decided: the member is ACTIVE again (§10.5). */
+    public void endSuspension() {
+        status = MembershipStatus.ACTIVE;
+        suspendedAt = null;
+        suspensionReason = null;
+        suspensionReviewId = null;
+    }
+
+    public boolean isSuspended() {
+        return status == MembershipStatus.SUSPENDED;
     }
 }
