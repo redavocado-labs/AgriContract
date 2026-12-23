@@ -67,6 +67,14 @@ class ListParticipantStatementUseCaseTest {
     }
 
     @Test
+    void aPageWithOneEndOutsideTheDefaultRangeIsEmpty_andBankIsNotAsked() {
+        assertThat(statement.page(BUYER, null, null, Instant.now().plusSeconds(3600), null, 0, 20).content()).isEmpty();
+        assertThat(statement.page(BUYER, null, null, null, Instant.parse("2025-12-31T00:00:00Z"), 0, 20).content())
+                .isEmpty();
+        verify(ledger, never()).entriesOfParticipant(any(), any(), any());
+    }
+
+    @Test
     void someoneWithNoSeizedContractReadsNoContractLedger() {
         UUID stranger = UUID.randomUUID();
 
