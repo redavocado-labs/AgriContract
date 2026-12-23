@@ -55,6 +55,13 @@ export const DRAIN_TIMEOUT_MS = 40_000;
  */
 export const SHUTDOWN_CONTROLLER = Symbol('SHUTDOWN_CONTROLLER');
 
+/** Design §7: 3 attempts in all, 5s then 10s apart, then the DLQ. */
+export const EVENT_RETRY = {
+  maxAttempts: 3,
+  initialBackoffMs: 5_000,
+  maxBackoffMs: 10_000,
+} as const;
+
 /** Asked at the start of every attempt whether it may run. */
 export interface AttemptGate {
   /** A promise that never settles when the attempt must not start; undefined to run it. */
@@ -107,7 +114,7 @@ export class QueueConsumer implements MessageConsumer {
 /**
  * Attaches one consumer per notification queue on every channel AmqpService
  * opens (after each reconnect too: consumers die with their channel). Ack,
- * retry (3 attempts, 1s/2s backoff) and dead-lettering are eventing's
+ * retry (EVENT_RETRY) and dead-lettering are eventing's
  * handleDelivery, through consumeEvents.
  */
 @Injectable()
@@ -194,6 +201,7 @@ export class NotificationEventConsumer
             routes[key],
             this.gate,
           ),
+          ...EVENT_RETRY,
           logger,
         });
         this.consumerTags.push(tag);

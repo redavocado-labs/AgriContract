@@ -84,6 +84,7 @@ import { legacyRoutes, type NotificationUseCases } from './legacy-routes';
 import type { AmqpService, ChannelReadyCallback } from './amqp.provider';
 import {
   DRAIN_TIMEOUT_MS,
+  EVENT_RETRY,
   NotificationEventConsumer,
   QueueConsumer,
 } from './notification-event.consumer';
@@ -1289,13 +1290,13 @@ describe('NotificationEventConsumer at shutdown: no new attempt starts (fake tim
     await jest.advanceTimersByTimeAsync(0);
 
     const done = shutdown();
-    fail(new Error('SMTP down')); // retryable: handleDelivery sleeps 1s, then tries again
-    await jest.advanceTimersByTimeAsync(999);
+    fail(new Error('SMTP down')); // retryable: handleDelivery sleeps 5s, then tries again
+    await jest.advanceTimersByTimeAsync(4_999);
     expect(drained()).toBe(false); // still in its backoff
     await jest.advanceTimersByTimeAsync(1);
     await done;
 
-    expect(drained()).toBe(true); // after 1s, not the 40s drain timeout
+    expect(drained()).toBe(true); // after 5s, not the 40s drain timeout
     expect(handler).toHaveBeenCalledTimes(1);
     expect(channel.acked).toEqual([]);
     expect(channel.nacked).toEqual([]);
@@ -1316,10 +1317,10 @@ describe('NotificationEventConsumer at shutdown: no new attempt starts (fake tim
     const { consumer, channel, handler, shutdown } = await started();
     handler.mockRejectedValueOnce(new Error('SMTP down'));
     channel.deliver(QUEUE, PAYLOAD);
-    await jest.advanceTimersByTimeAsync(500); // attempt 1 failed, 500ms into the 1s backoff
+    await jest.advanceTimersByTimeAsync(2_000); // attempt 1 failed, 2s into the 5s backoff
 
     const done = shutdown();
-    await jest.advanceTimersByTimeAsync(500);
+    await jest.advanceTimersByTimeAsync(3_000);
     await done;
 
     expect(handler).toHaveBeenCalledTimes(1);
@@ -1383,11 +1384,11 @@ describe('NotificationEventConsumer at shutdown: no new attempt starts (fake tim
     await jest.advanceTimersByTimeAsync(0);
 
     const done = shutdown();
-    await jest.advanceTimersByTimeAsync(1_000);
+    await jest.advanceTimersByTimeAsync(5_000);
     expect(consumer.parkedCount).toBe(1);
     expect(drained()).toBe(false); // message 2 is still sending
 
-    await jest.advanceTimersByTimeAsync(DRAIN_TIMEOUT_MS - 1_000);
+    await jest.advanceTimersByTimeAsync(DRAIN_TIMEOUT_MS - 5_000);
     await done;
 
     expect(consumer.inFlightCount).toBe(2);
@@ -1409,7 +1410,7 @@ describe('delivery handling of a QueueConsumer (eventing handleDelivery)', () =>
   const msg: AmqpMessageLike = { content: Buffer.from('{}'), fields: {} };
   const silent = { debug() {}, info() {}, warn() {}, error() {} };
 
-  it('retries a transient error 3 times with 1s/2s backoff, then nacks without requeue', async () => {
+  it('retries a transient error 3 times with 5s/10s backoff, then nacks without requeue', async () => {
     const { channel, calls } = recordingChannel();
     const handle = jest.fn(() => Promise.reject(new Error('SMTP down')));
     const sleeps: number[] = [];
@@ -1418,6 +1419,7 @@ describe('delivery handling of a QueueConsumer (eventing handleDelivery)', () =>
       channel,
       queue: 'q',
       consumer: new QueueConsumer('notification.test', handle),
+      ...EVENT_RETRY,
       logger: silent,
       sleep: (ms) => {
         sleeps.push(ms);
@@ -1427,7 +1429,7 @@ describe('delivery handling of a QueueConsumer (eventing handleDelivery)', () =>
 
     expect(result).toBe('DEAD_LETTERED');
     expect(handle).toHaveBeenCalledTimes(3);
-    expect(sleeps).toEqual([1000, 2000]);
+    expect(sleeps).toEqual([5000, 10000]);
     expect(calls).toEqual({ acks: 0, nacks: [false] });
   });
 

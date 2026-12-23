@@ -162,10 +162,10 @@ describe('shutdown order (Nest lifecycle)', () => {
       return Promise.reject(new Error('SMTP down'));
     });
     app.deliver();
-    await jest.advanceTimersByTimeAsync(0); // attempt 1 failed, 1s backoff running
+    await jest.advanceTimersByTimeAsync(0); // attempt 1 failed, 5s backoff running
 
     const shutdown = app.close();
-    await jest.advanceTimersByTimeAsync(1_000);
+    await jest.advanceTimersByTimeAsync(5_000);
     await shutdown.done;
 
     expect(calls).toBe(1); // attempt 2 never ran
