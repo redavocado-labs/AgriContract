@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import type { DisputeExitIntent, MilestoneDetail } from "../api/milestones"
+import type { ActionStatement } from "@/features/consents"
 import { useDisputeOtp } from "../hooks/use-dispute-otp"
 import { ConsentCheckbox, ServerDeadline } from "./milestone-parts"
 import { Banner } from "@/shared/ui/banner"
@@ -21,11 +22,11 @@ export function DisputeOtp({
   detail: MilestoneDetail
   intent: DisputeExitIntent
   hash: string
-  statement: string
+  statement: ActionStatement
   success: string
   onDone: () => void
 }) {
-  const flow = useDisputeOtp(detail, intent, hash)
+  const flow = useDisputeOtp(detail, intent, hash, statement.version)
   const toast = useToast()
   const [accepted, setAccepted] = useState(false)
   const [code, setCode] = useState("")
@@ -57,7 +58,6 @@ export function DisputeOtp({
       />
       <ConsentCheckbox
         statement={statement}
-        version="1.0"
         hash={hash}
         checked={accepted}
         onChange={setAccepted}
@@ -95,7 +95,11 @@ export function DisputeOtp({
       <Button
         variant={challenge ? "outline" : "default"}
         disabled={
-          !accepted || flow.busy || flow.complete || now < flow.resendAt
+          !accepted ||
+          !statement.version ||
+          flow.busy ||
+          flow.complete ||
+          now < flow.resendAt
         }
         onClick={() => void send()}
       >

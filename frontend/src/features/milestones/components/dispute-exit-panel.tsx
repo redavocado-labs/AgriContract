@@ -5,13 +5,11 @@ import {
   type MilestoneDetail,
 } from "../api/milestones"
 import { useMilestoneCommand } from "../hooks/use-milestone"
-import {
-  concessionStatement,
-  settlementStatement,
-} from "../lib/dispute-consent"
 import { DisputeOtp } from "./dispute-exit-otp"
 import { Panel } from "./milestone-parts"
+import { useActionStatement } from "@/features/consents"
 import type { ParticipantRole } from "@/features/contracts"
+import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -36,21 +34,35 @@ export function DisputeExitPanel({
   const [amount, setAmount] = useState("")
   const request = useMilestoneCommand(detail, "dispute-exit")
   const toast = useToast()
-  if (!exit?.concedeAllowed && !exit?.settlementAllowed) return null
-
-  const proposal = exit.openProposal
-  const proposedHere = proposal?.proposedByRole === role
-  const sellerAmount =
-    role === "SELLER" ? exit.buyerPositionAmount : exit.sellerPositionAmount
   const refund =
     role === "SELLER"
-      ? exit.buyerPositionRefundAmount
-      : exit.sellerPositionRefundAmount
+      ? exit?.buyerPositionRefundAmount
+      : exit?.sellerPositionRefundAmount
+  const sellerAmount =
+    role === "SELLER" ? exit?.buyerPositionAmount : exit?.sellerPositionAmount
   const parsedAmount = /^(?:0|[1-9]\d{0,15})$/.test(amount)
     ? `${amount}.00`
     : null
   const settlementAmount =
-    proposal?.agreedSellerEntitlementAmount ?? parsedAmount
+    exit?.openProposal?.agreedSellerEntitlementAmount ?? parsedAmount
+  const statement = useActionStatement(
+    choice === "concede"
+      ? `CONCEDE_DISPUTE_AS_${role}`
+      : choice === "settlement"
+        ? `SETTLE_DISPUTE_AS_${role}`
+        : null,
+    choice === "concede"
+      ? sellerAmount && refund
+        ? { X: formatDecimalVnd(sellerAmount), Y: formatDecimalVnd(refund) }
+        : {}
+      : settlementAmount
+        ? { X: formatDecimalVnd(settlementAmount) }
+        : {}
+  )
+  if (!exit?.concedeAllowed && !exit?.settlementAllowed) return null
+
+  const proposal = exit.openProposal
+  const proposedHere = proposal?.proposedByRole === role
   const intent: DisputeExitIntent | undefined =
     choice === "concede" && exit.concedeAllowed && refund
       ? { kind: "concede" }
@@ -202,11 +214,7 @@ export function DisputeExitPanel({
           detail={detail}
           intent={intent}
           hash={hash}
-          statement={
-            intent.kind === "concede"
-              ? concessionStatement(role, sellerAmount, refund!)
-              : settlementStatement(intent.amount)
-          }
+          statement={statement}
           success={
             intent.kind === "settlement" && !proposal
               ? "Đã gửi đề xuất thỏa thuận"

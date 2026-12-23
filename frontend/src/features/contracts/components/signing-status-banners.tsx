@@ -1,3 +1,4 @@
+import { StatementUnavailable, type ActionStatement } from "@/features/consents"
 import { Banner } from "@/shared/ui/banner"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
@@ -10,6 +11,7 @@ interface SigningStatusBannersProps {
   canCreateOrSign: boolean
   emailVerified: boolean
   otherSignedAt?: string
+  statement: ActionStatement
   consent: { text: string; version: string } | null
   accepted: boolean
   allowed: boolean
@@ -28,6 +30,7 @@ export function SigningStatusBanners({
   canCreateOrSign,
   emailVerified,
   otherSignedAt,
+  statement,
   consent,
   accepted,
   allowed,
@@ -62,6 +65,9 @@ export function SigningStatusBanners({
           {role === "BUYER" ? "Bên bán" : "Bên mua"} đã ký lúc{" "}
           {vietnamTime(otherSignedAt)}. Hợp đồng đang chờ bạn ký.
         </Banner>
+      )}
+      {role && contentHash && !consent && !signed && (
+        <StatementUnavailable statement={statement} />
       )}
       {consent && !signed && (
         <div className="space-y-2">

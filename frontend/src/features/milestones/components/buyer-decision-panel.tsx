@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useActionStatement } from "@/features/consents"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { RadioButton, RadioGroup } from "@/shared/ui/radio-group"
@@ -11,8 +12,7 @@ import {
 import { useConsentHash, useMilestoneCommand } from "../hooks/use-milestone"
 import {
   milestoneConsent,
-  milestoneStatement,
-  milestoneStatementVersion,
+  milestoneStatementOf,
   type IssueType,
 } from "../lib/milestone-consent"
 import { issueTypeLabel } from "../lib/presentation"
@@ -50,15 +50,25 @@ export function BuyerDecisionPanel({
         ? { action: "FLAG_MILESTONE_ISSUE" as const, ...common, issueType }
         : null
   const hash = useConsentHash(parts)
+  const wanted =
+    parts &&
+    (parts.action === "CONFIRM_CLEAN_RECEIPT"
+      ? milestoneStatementOf(parts.action, {
+          s: declaration.sellerDeclaredWeight,
+          b: receipt.buyerReceivedWeight,
+        })
+      : milestoneStatementOf(parts.action, { issueType: parts.issueType }))
+  const statement = useActionStatement(wanted?.code ?? null, wanted?.values)
   async function submit() {
     if (
       !parts ||
       !accepted ||
+      !statement.version ||
       closed ||
       (mode === "confirm" && inspectionPending)
     )
       return
-    const consent = await milestoneConsent(parts)
+    const consent = await milestoneConsent(parts, statement.version)
     const ok = await command.run(JSON.stringify([parts, consent]), (key) =>
       parts.action === "CONFIRM_CLEAN_RECEIPT"
         ? confirmMilestoneClean(detail.contractId, m.milestoneId, consent, key)
@@ -172,17 +182,7 @@ export function BuyerDecisionPanel({
           )}
           {parts && !(mode === "confirm" && inspectionPending) && (
             <ConsentCheckbox
-              version={milestoneStatementVersion(parts.action)}
-              statement={
-                parts.action === "CONFIRM_CLEAN_RECEIPT"
-                  ? milestoneStatement("CONFIRM_CLEAN_RECEIPT", {
-                      s: declaration.sellerDeclaredWeight,
-                      b: receipt.buyerReceivedWeight,
-                    })
-                  : milestoneStatement("FLAG_MILESTONE_ISSUE", {
-                      issueType: parts.issueType,
-                    })
-              }
+              statement={statement}
               hash={hash}
               checked={accepted}
               onChange={setAccepted}
@@ -198,7 +198,9 @@ export function BuyerDecisionPanel({
             <Button
               className="w-full sm:w-auto"
               variant={mode === "flag" ? "destructive-solid" : "default"}
-              disabled={!accepted || !hash || command.busy}
+              disabled={
+                !accepted || !hash || !statement.version || command.busy
+              }
               onClick={() => void submit()}
             >
               {command.busy

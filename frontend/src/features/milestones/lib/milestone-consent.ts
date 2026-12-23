@@ -1,8 +1,9 @@
 /**
- * Milestone consent (milestone-escrow design §3.2.3, D84): fixed statements
- * shown word for word with their placeholders filled, and the
- * presentedContentHash recipe the server recomputes. Keep this the only place
- * that knows either.
+ * Milestone consent (milestone-escrow design §3.2.3, D84): the
+ * presentedContentHash recipe the server recomputes, and which figure fills
+ * which placeholder of the server's statement. The sentences themselves come
+ * from the server (consent audit §2). Keep this the only place that knows
+ * either.
  */
 export type MilestoneConsentAction =
   | "DECLARE_SELLER_WEIGHT"
@@ -13,16 +14,18 @@ export type MilestoneConsentAction =
   | "CLAIM_FORCE_MAJEURE_AS_SELLER"
   | "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
 
+const STATEMENT_CODES: Record<MilestoneConsentAction, string> = {
+  DECLARE_SELLER_WEIGHT: "DECLARE_SELLER_WEIGHT_AS_SELLER",
+  RECORD_BUYER_RECEIPT: "RECORD_BUYER_RECEIPT_AS_BUYER",
+  CONFIRM_CLEAN_RECEIPT: "CONFIRM_CLEAN_RECEIPT_AS_BUYER",
+  FLAG_MILESTONE_ISSUE: "FLAG_MILESTONE_ISSUE_AS_BUYER",
+  CONTEST_MILESTONE_FLAG: "CONTEST_MILESTONE_FLAG_AS_SELLER",
+  CLAIM_FORCE_MAJEURE_AS_SELLER: "CLAIM_FORCE_MAJEURE_AS_SELLER",
+  RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
+}
+
 export type IssueType = "QUANTITY" | "QUALITY"
 export type ForceMajeureDecision = "APPROVED" | "REJECTED"
-
-export function milestoneStatementVersion(action: MilestoneConsentAction) {
-  return action === "FLAG_MILESTONE_ISSUE" ||
-    action === "CLAIM_FORCE_MAJEURE_AS_SELLER" ||
-    action === "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
-    ? "1.1"
-    : "1.0"
-}
 
 /** Placeholder rendering for the statement: Vietnamese grouping, up to 3 decimals. */
 export function displayKg(value: number | string, maximumFractionDigits = 3) {
@@ -32,32 +35,25 @@ export function displayKg(value: number | string, maximumFractionDigits = 3) {
   )
 }
 
-export function milestoneStatement(
+const issueTypeInStatement = { QUANTITY: "khối lượng", QUALITY: "chất lượng" }
+
+/** The server statement of a milestone action and the values of its placeholders. */
+export function milestoneStatementOf(
   action: MilestoneConsentAction,
   values: {
     x?: number | string
     s?: number | string
     b?: number | string
     issueType?: IssueType
-    decision?: ForceMajeureDecision
   } = {}
-) {
-  switch (action) {
-    case "DECLARE_SELLER_WEIGHT":
-      return `Tôi xác nhận lô hàng của đợt giao này đã được cân với khối lượng ${displayKg(values.x ?? 0)} kg như tôi nhập, ảnh đính kèm là ảnh chụp thật của lần cân đó, và tôi chịu trách nhiệm về số liệu đã khai.`
-    case "RECORD_BUYER_RECEIPT":
-      return `Tôi xác nhận đã nhận lô hàng của đợt giao này và cân được ${displayKg(values.x ?? 0)} kg như tôi nhập, ảnh đính kèm là ảnh chụp thật của lần cân đó. Tôi hiểu số này không sửa được sau khi gửi.`
-    case "CONFIRM_CLEAN_RECEIPT":
-      return `Tôi xác nhận lô hàng của đợt giao này đạt yêu cầu, với số cân bên bán khai ${displayKg(values.s ?? 0)} kg và bên mua cân ${displayKg(values.b ?? 0)} kg, và đồng ý tất toán đợt theo khối lượng tính tiền hệ thống tính. Việc xác nhận nhận hàng không làm mất quyền khiếu nại hay giám định còn hiệu lực theo hợp đồng.`
-    case "FLAG_MILESTONE_ISSUE":
-      return `Tôi báo lô hàng của đợt giao này có vấn đề về ${values.issueType === "QUALITY" ? "chất lượng" : "khối lượng"}. Tôi hiểu đây mới là báo lỗi: tiền của đợt vẫn được giữ cho tới khi bên bán phản hồi hoặc có kết quả giám định. Tôi cam kết giữ riêng lô hàng này, không sử dụng hay trộn với hàng khác, cho tới khi giám định xong.`
-    case "CONTEST_MILESTONE_FLAG":
-      return "Tôi không đồng ý với báo lỗi của bên mua và yêu cầu giám định độc lập. Tôi hiểu kết quả giám định là căn cứ tất toán đợt này, và bên không được kết quả giám định ủng hộ chịu phí giám định."
-    case "CLAIM_FORCE_MAJEURE_AS_SELLER":
-      return "Tôi xác nhận đợt giao này bị ảnh hưởng bởi sự kiện bất khả kháng như đã khai; ngày tôi biết sự kiện, khối lượng còn giao được và lý do báo trễ (nếu có) là đúng sự thật, và bằng chứng đính kèm là thật. Tôi hiểu bất khả kháng chỉ được công nhận sau khi Trọng tài của nền tảng xem xét; nếu bị bác, đợt giao tiếp tục theo hợp đồng và tôi chỉ được khai lại một lần. Khai sai sự thật có thể bị xử lý theo hợp đồng và pháp luật."
-    case "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR":
-      return "Tôi đã xem xét bằng chứng của yêu cầu bất khả kháng này đối chiếu với điều khoản hợp đồng đã ký, và quyết định trên là đánh giá độc lập của tôi. Tôi hiểu các bên được phản đối quyết định này trong 2 ngày làm việc, khi đó một Trọng tài khác của nền tảng sẽ xem xét lại."
-  }
+): { code: string; values: Record<string, string> } {
+  const filled: Record<string, string> = {}
+  if (values.x !== undefined) filled.X = displayKg(values.x)
+  if (values.s !== undefined) filled.S = displayKg(values.s)
+  if (values.b !== undefined) filled.B = displayKg(values.b)
+  if (values.issueType)
+    filled["khối lượng/chất lượng"] = issueTypeInStatement[values.issueType]
+  return { code: STATEMENT_CODES[action], values: filled }
 }
 
 /**
@@ -204,10 +200,10 @@ export async function sha256Hex(text: string) {
   ).join("")
 }
 
-/** ConsentInput for a milestone action. */
-export async function milestoneConsent(parts: Parts) {
+/** ConsentInput for a milestone action; statementVersion is the version of the sentence shown. */
+export async function milestoneConsent(parts: Parts, statementVersion: string) {
   return {
-    statementVersion: milestoneStatementVersion(parts.action),
+    statementVersion,
     presentedContentHash: await sha256Hex(consentContent(parts)),
   }
 }

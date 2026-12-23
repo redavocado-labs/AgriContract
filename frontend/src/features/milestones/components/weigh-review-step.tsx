@@ -2,11 +2,8 @@ import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import type { MilestoneDetail } from "../api/milestones"
-import {
-  displayKg,
-  milestoneStatement,
-  milestoneStatementVersion,
-} from "../lib/milestone-consent"
+import type { ActionStatement } from "@/features/consents"
+import { displayKg } from "../lib/milestone-consent"
 import { ConsentCheckbox, EvidenceGallery } from "./milestone-parts"
 
 export function WeighReviewStep({
@@ -16,7 +13,7 @@ export function WeighReviewStep({
   weight,
   photoFileId,
   certificateFileId,
-  action,
+  statement,
   hash,
   accepted,
   onAcceptedChange,
@@ -31,7 +28,7 @@ export function WeighReviewStep({
   weight: string
   photoFileId?: string | null
   certificateFileId?: string | null
-  action: "DECLARE_SELLER_WEIGHT" | "RECORD_BUYER_RECEIPT"
+  statement: ActionStatement
   hash: string | null
   accepted: boolean
   onAcceptedChange: (accepted: boolean) => void
@@ -68,8 +65,7 @@ export function WeighReviewStep({
           : "Số cân nhận hàng không sửa được sau khi gửi. Nếu có sai lệch, bạn báo vấn đề ở bước sau."}
       </Banner>
       <ConsentCheckbox
-        version={milestoneStatementVersion(action)}
-        statement={milestoneStatement(action, { x: weight.trim() })}
+        statement={statement}
         hash={hash}
         checked={accepted}
         onChange={onAcceptedChange}
@@ -91,7 +87,7 @@ export function WeighReviewStep({
         </Button>
         <Button
           className="w-full sm:w-auto"
-          disabled={!accepted || !hash || busy}
+          disabled={!accepted || !hash || !statement.version || busy}
           onClick={onSubmit}
         >
           {busy

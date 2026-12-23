@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useActionStatement } from "@/features/consents"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { EvidenceUploader } from "@/shared/ui/evidence-uploader"
@@ -14,7 +15,11 @@ import {
   useEvidenceSlot,
   useMilestoneCommand,
 } from "../hooks/use-milestone"
-import { displayKg, milestoneConsent } from "../lib/milestone-consent"
+import {
+  displayKg,
+  milestoneConsent,
+  milestoneStatementOf,
+} from "../lib/milestone-consent"
 import { MilestoneDeltas } from "./delta-rows"
 import { WeighReviewStep } from "./weigh-review-step"
 
@@ -78,12 +83,14 @@ export function WeighForm({
           }
       : null
   const hash = useConsentHash(parts)
+  const wanted = parts && milestoneStatementOf(action, { x: weight.trim() })
+  const statement = useActionStatement(wanted?.code ?? null, wanted?.values)
   const waiting = photo.pending || certificate.pending
   const canReview =
     !error && !!photo.fileId && !waiting && !sameFile && !certificateUnready
   async function submit() {
-    if (!parts || !accepted) return
-    const consent = await milestoneConsent(parts)
+    if (!parts || !accepted || !statement.version) return
+    const consent = await milestoneConsent(parts, statement.version)
     const body = {
       ...(side === "SELLER"
         ? {
@@ -233,7 +240,7 @@ export function WeighForm({
           weight={weight}
           photoFileId={photo.fileId}
           certificateFileId={certificate.fileId}
-          action={action}
+          statement={statement}
           hash={hash}
           accepted={accepted}
           onAcceptedChange={setAccepted}

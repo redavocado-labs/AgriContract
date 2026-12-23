@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useActionStatement } from "@/features/consents"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { Modal } from "@/shared/ui/modal"
@@ -9,8 +10,6 @@ import { useConsentHash, useMilestoneCommand } from "../hooks/use-milestone"
 import {
   displayKg,
   milestoneConsent,
-  milestoneStatement,
-  milestoneStatementVersion,
   type ForceMajeureDecision,
 } from "../lib/milestone-consent"
 import { ConsentCheckbox } from "./milestone-parts"
@@ -34,6 +33,7 @@ export function ForceMajeureDecisionForm({
   const [accepted, setAccepted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
+  const statement = useActionStatement("RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR")
   const hash = useConsentHash(
     forceMajeureClaimId
       ? {
@@ -46,13 +46,13 @@ export function ForceMajeureDecisionForm({
   )
 
   async function submitDecision() {
-    if (!forceMajeureClaimId || !hash || !accepted || command.busy) return
+    if (!forceMajeureClaimId || !hash || !accepted || !statement.version || command.busy) return
     const consent = await milestoneConsent({
       action: "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR",
       milestoneId: m.milestoneId,
       forceMajeureClaimId,
       decision,
-    })
+    }, statement.version)
     const ok = await command.run(
       JSON.stringify([
         m.milestoneId,
@@ -123,10 +123,7 @@ export function ForceMajeureDecisionForm({
       </RadioGroup>
 
       <ConsentCheckbox
-        statement={milestoneStatement("RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR")}
-        version={milestoneStatementVersion(
-          "RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR"
-        )}
+        statement={statement}
         hash={hash}
         checked={accepted}
         onChange={setAccepted}
@@ -139,7 +136,7 @@ export function ForceMajeureDecisionForm({
       )}
       <Button
         className="w-full sm:w-auto"
-        disabled={!accepted || !hash || command.busy}
+        disabled={!accepted || !hash || !statement.version || command.busy}
         onClick={() => setConfirmOpen(true)}
       >
         Gửi quyết định bất khả kháng

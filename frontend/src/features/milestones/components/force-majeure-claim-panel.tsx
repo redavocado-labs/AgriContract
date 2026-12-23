@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useActionStatement } from "@/features/consents"
 import { contractError } from "@/features/contracts"
 import { parseApiError } from "@/shared/api/errors"
 import { Banner } from "@/shared/ui/banner"
@@ -12,8 +13,6 @@ import {
 } from "../hooks/use-milestone"
 import {
   milestoneConsent,
-  milestoneStatement,
-  milestoneStatementVersion,
 } from "../lib/milestone-consent"
 import { vietnamTodayYmd } from "../lib/presentation"
 import {
@@ -85,6 +84,7 @@ export function ForceMajeureClaimPanel({
     !slot.pending &&
     !(slot.item && !slot.fileId)
 
+  const statement = useActionStatement("CLAIM_FORCE_MAJEURE_AS_SELLER")
   const hash = useConsentHash(
     validInputs
       ? {
@@ -102,10 +102,10 @@ export function ForceMajeureClaimPanel({
     return null
   }
 
-  const ready = Boolean(validInputs && hash && accepted && !command.busy)
+  const ready = Boolean(validInputs && hash && accepted && statement.version && !command.busy)
 
   async function submit() {
-    if (!validInputs || !hash || !accepted || command.busy) return
+    if (!validInputs || !hash || !accepted || !statement.version || command.busy) return
     setLateReasonError("")
     const consent = await milestoneConsent({
       action: "CLAIM_FORCE_MAJEURE_AS_SELLER",
@@ -114,7 +114,7 @@ export function ForceMajeureClaimPanel({
       remainingQuantityKg: trimmedRemaining,
       lateReason: lateReasonValue,
       evidenceFileIds: selectedFiles,
-    })
+    }, statement.version)
     const ok = await command.run(
       JSON.stringify([
         m.milestoneId,
@@ -227,8 +227,7 @@ export function ForceMajeureClaimPanel({
 
       {validInputs && (
         <ConsentCheckbox
-          statement={milestoneStatement("CLAIM_FORCE_MAJEURE_AS_SELLER")}
-          version={milestoneStatementVersion("CLAIM_FORCE_MAJEURE_AS_SELLER")}
+          statement={statement}
           hash={hash}
           checked={accepted}
           onChange={setAccepted}

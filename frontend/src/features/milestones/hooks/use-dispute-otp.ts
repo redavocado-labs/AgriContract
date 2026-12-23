@@ -27,7 +27,8 @@ const invalidChallenge = new Set([
 export function useDisputeOtp(
   detail: MilestoneDetail,
   intent: DisputeExitIntent,
-  hash: string
+  hash: string,
+  statementVersion: string | null
 ) {
   const fresh = useFreshLogin()
   const command = useMilestoneCommand(detail, "dispute-otp")
@@ -42,7 +43,7 @@ export function useDisputeOtp(
   }
 
   async function send() {
-    if (complete || Date.now() < resendAt) return false
+    if (complete || !statementVersion || Date.now() < resendAt) return false
     return command.run(
       "initiate",
       async (key) => {
@@ -55,7 +56,7 @@ export function useDisputeOtp(
             detail,
             intent,
             {
-              statementVersion: "1.0",
+              statementVersion,
               presentedContentHash: hash,
             },
             key

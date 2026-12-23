@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { isConsentLedgerEnabled } from "../api/capabilities"
+import { fillStatement } from "../lib/fill-statement"
 import {
   getConsentStatement,
   listActiveActionConsentStatements,
@@ -66,7 +67,34 @@ export function useActionConsentStatements(action?: string, enabled = true) {
   return useQuery({
     queryKey: consentKeys.actionStatements(action),
     queryFn: ({ signal }) => listActiveActionConsentStatements(action, signal),
-    enabled: enabled && isConsentLedgerEnabled(),
+    enabled,
     staleTime: 5 * 60 * 1000,
   })
+}
+
+/** The sentence to show for one action, ready to tick once `text` is set. */
+export interface ActionStatement {
+  text: string | null
+  version: string | null
+  failed: boolean
+  retry: () => void
+}
+
+/**
+ * The statement in force for a code such as CONFIRM_CLEAN_RECEIPT_AS_BUYER, word for word from the server with the
+ * placeholders filled (consent audit §2). `code` null while the action is not chosen yet.
+ */
+export function useActionStatement(
+  code: string | null,
+  values?: Record<string, string>
+): ActionStatement {
+  const query = useActionConsentStatements(undefined, code !== null)
+  const statement = query.data?.find((item) => item.code === code)
+  const text = statement ? fillStatement(statement.text, values) : null
+  return {
+    text,
+    version: text === null ? null : statement!.statementVersion,
+    failed: code !== null && !query.isFetching && text === null,
+    retry: () => void query.refetch(),
+  }
 }
