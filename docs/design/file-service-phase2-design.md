@@ -108,7 +108,7 @@ Core logic (tính `storageHash`, lưu MinIO, insert `File` metadata) dùng chung
 - **Chia việc:** #116 làm khung service + core lưu dùng chung + endpoint này; #274 làm `store()`, confirm-attached, `GET`, `DELETE`.
 
 **Chốt request `store()` (23/11/2026, D88):** `POST /internal/v1/files/system-generated` (`supplementary-services-api.yaml` `storeSystemGenerated`).
-- Body, `Content-Length`, cap 10 MiB và luật `Idempotency-Key` giống hệt `StoreOnBehalfOf`. Chỉ nhận `application/pdf` (PDF hợp đồng cuối, báo cáo EUDR).
+- Body, `Content-Length`, cap 10 MiB và luật `Idempotency-Key` giống hệt `StoreOnBehalfOf`. Nhận `application/pdf` (PDF hợp đồng cuối, báo cáo EUDR); **thêm 23/12/2026 (D166):** `text/csv` (nhật ký bằng chứng xuất theo tuần, hash-chain §4.8; gói EUDR) và `application/geo+json` (gói EUDR, hash-chain §8). File vượt 10 MiB thì service gọi tự cắt thành nhiều file, cap không đổi.
 - `X-Service-Id` (`contract-service` | `audit-service`) ghi vào `uploaded_by`. Idempotency theo cặp (`uploaded_by`, `idempotency_key`) như trên.
 - Không virus-scan: file `READY` ngay, trả `201 {fileId, status: READY, storageHash, fileSize, contentType}`. Không publish `file.ready`/`file.failed` cho file này: service gọi đã biết kết quả trong response.
 - Shared secret không chứng minh được service nào đang gọi, nên `X-Service-Id` được tin giống `X-Acting-User-Id` (§9). Danh sách giá trị cố định chặn việc tự đặt tên tuỳ ý; ranh giới "không dùng `store()` cho file của end-user" vẫn do service gọi giữ (§2.1).

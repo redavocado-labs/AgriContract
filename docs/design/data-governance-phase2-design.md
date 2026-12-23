@@ -180,7 +180,7 @@ Hệ thống bảo toàn bằng chứng và nâng chất lượng bằng chứng
 |---|---|---|---|
 | Hợp đồng + Signature + snapshot + evidence quyết toán | 10 năm sau khi hợp đồng đóng | Chứng từ kế toán + thời hiệu tranh chấp | Archive → ẩn danh hoá tham chiếu cá nhân |
 | Ledger bank-service | 10 năm | Chứng từ tài chính | Archive, không xoá |
-| Audit chain + OTS proof | Vĩnh viễn | Hash-only sau §6, không còn PII | — (quyết định tường minh, không phải mặc định) |
+| Audit chain + OTS proof + file xuất theo tuần (D166) | Vĩnh viễn | Hash-only sau §6, không còn PII | — (quyết định tường minh, không phải mặc định) |
 | Hồ sơ KYC + giấy uỷ quyền | 5 năm sau khi quan hệ chấm dứt | Chuẩn lưu trữ định danh AML | Xoá file, giữ metadata quyết định (ai duyệt, khi nào) |
 | `SuspiciousTransactionReport` / AML records | 5 năm | Chuẩn AML | Xoá |
 | EUDR report | 5 năm (đã chốt) | EUDR | Xoá |

@@ -257,7 +257,7 @@ For reconciliation-relevant records, `content` is a typed projection rather than
 **ADMIN — menu "Nhật ký bằng chứng":**
 - Theo hợp đồng: như bên của hợp đồng, thêm `prevHashSubject`, `prevHashGlobal`, `globalSeq`, `sourceEventId`.
 - Toàn hệ thống: mọi bản ghi mọi chủ thể, mới nhất trước, phân trang, lọc theo `subjectType`. Nút "Kiểm tra toàn chuỗi" → scope `GLOBAL`: duyệt theo `globalSeq`, tính lại hash và so `prevHashGlobal` (`GLOBAL_LINK_BROKEN`). Cùng logic với `VerifyChainJob` (§5) — viết một lần, job #257 gọi lại.
-- **Ghi vết lượt xem vào chain:** mỗi lần ADMIN lấy bản ghi (theo hợp đồng hoặc toàn hệ thống), audit-service ghi một bản ghi `AUDIT_VIEWED` (`subject_type = SYSTEM`, `subject_id = "SYSTEM"`, `source_event_type = audit.viewed`, `source_event_id` = UUID mới, `content = {adminUserId, scope: CONTRACT|GLOBAL, contractId?, subjectTypeFilter?, page?}`) trong cùng transaction trước khi trả kết quả. Lý do khác log thường của data-governance §8: người cần đề phòng ở đây chính là ADMIN, mà log ứng dụng thì ADMIN sửa/xoá được không dấu vết; bản ghi trong chain thì runtime account không xoá được (chỉ `INSERT, SELECT`), còn root xoá thì gãy chuỗi. Bản ghi này thuộc chủ thể SYSTEM nên không chen vào chuỗi của hợp đồng mà buyer/seller xem. Gọi `verification` không ghi vết (không lộ nội dung).
+- **Ghi vết lượt xem vào chain:** mỗi lần ADMIN lấy bản ghi (theo hợp đồng hoặc toàn hệ thống), audit-service ghi một bản ghi `AUDIT_VIEWED` (`subject_type = SYSTEM`, `subject_id = "SYSTEM"`, `source_event_type = audit.viewed`, `source_event_id` = UUID mới, `content = {adminUserId, scope: CONTRACT|GLOBAL, contractId?, subjectTypeFilter?, page?, export?, exportId?}`; `export` = `CSV` khi xuất tay, `WEEKLY_CSV` khi tải file tuần, D166) trong cùng transaction trước khi trả kết quả. Lý do khác log thường của data-governance §8: người cần đề phòng ở đây chính là ADMIN, mà log ứng dụng thì ADMIN sửa/xoá được không dấu vết; bản ghi trong chain thì runtime account không xoá được (chỉ `INSERT, SELECT`), còn root xoá thì gãy chuỗi. Bản ghi này thuộc chủ thể SYSTEM nên không chen vào chuỗi của hợp đồng mà buyer/seller xem. Gọi `verification` không ghi vết (không lộ nội dung).
 
 **Giới hạn (ghi trên màn):** kiểm chuỗi phát hiện sửa nội dung và xoá/chèn ở giữa; **xoá các bản ghi mới nhất** chỉ bắt được khi so với anchor OpenTimestamps (§4.3). Khi chưa có anchor phủ bản ghi mới nhất (#256 chưa làm), kết quả trả `anchorStatus = NOT_ANCHORED` và màn ghi "chưa đóng dấu thời gian".
 
@@ -273,6 +273,20 @@ Mọi PDF rời sàn (hợp đồng đã ký, sao kê, bảng kê 02/TNDN, gói 
 3. **Chân mail** gửi hợp đồng đã ký (`notification.contract_document_ready_requested` mang `signingCertificateFingerprint`).
 
 `contract.document_generated` mang thêm `signingCertificateFingerprint`; audit-service đối chiếu với record đăng ký mới nhất khi ingest — lệch (một service bị cấu hình khoá khác) → ghi record vẫn đúng như nhận nhưng alert như §5.2. Phase 2 **không hỗ trợ đổi khoá** (known limitation). Production: chứng thư từ CA được trình đọc PDF tin cậy, kèm quy trình đổi khoá có người thứ hai xác nhận — thiết kế riêng khi làm.
+
+### 4.8 Xuất nhật ký ra file (mới 23/12/2026, D166)
+
+**Xuất theo tuần (tự động).** 03:00 thứ Hai (giờ Việt Nam), sau verify và digest của Chủ Nhật (§5.1), job của audit-service xuất trọn tuần vừa hết:
+- Tuần = 00:00 thứ Hai tới trước 00:00 thứ Hai kế, giờ Việt Nam, theo `created_at`; mọi chủ thể, thứ tự `globalSeq`; cột giống xuất tay (`exportAuditRecords`).
+- Lưu ở file-service qua `storeSystemGenerated` (`text/csv`). Tuần không vừa 10 MiB → cắt thành nhiều file theo ranh giới bản ghi, mỗi file có dòng tiêu đề riêng. Tuần không có bản ghi → vẫn 1 file chỉ có dòng tiêu đề, để nhìn vào biết job đã chạy.
+- `Idempotency-Key = audit-week:<thứ Hai>:<phần>`: chạy lại không sinh file trùng. Bảng `audit_weekly_export` giữ fileId, phần, khoảng `globalSeq`, số bản ghi, SHA-256; chỉ ghi khi đủ mọi phần của tuần.
+- Lỡ tuần (service tắt, file-service lỗi) → lần chạy sau xuất bù mọi tuần còn thiếu, từ tuần của bản ghi đầu tiên.
+- Giữ vĩnh viễn như audit chain (data-governance §8): nội dung là bản sao của chain.
+- ADMIN xem danh sách và tải (`listWeeklyAuditExports`, `downloadWeeklyAuditExport`). Mỗi lượt **tải** ghi một `AUDIT_VIEWED` (§4.6); xem danh sách thì không, vì chỉ có metadata.
+
+**Xuất tay** (`exportAuditRecords`): tối đa 31 ngày mỗi lần, quá → 400. Lý do: lúc đọc, xuất tay giữ khoá chain nên bản ghi mới phải chờ; khoảng dài đã có file tuần. Job tuần không giữ khoá chain: tuần đã qua thì không còn bản ghi mới nào rơi vào.
+
+File tuần là bản sao tiện đọc, không phải bằng chứng độc lập: đối chiếu vẫn theo `record_hash` trong file với chain và anchor (§4.1–§4.3).
 
 ## 5. Weekly Verify Job
 

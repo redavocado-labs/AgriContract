@@ -2553,7 +2553,9 @@ paths:
       operationId: exportAuditRecords
       x-implementation: planned
       x-roles: [ADMIN]
-      description: CSV (UTF-8 with BOM) of listAuditRecordsForAdmin with the same filters; appends one AUDIT_VIEWED record.
+      description: >-
+        CSV (UTF-8 with BOM) of listAuditRecordsForAdmin with the same filters; appends one AUDIT_VIEWED record.
+        from/to span at most 31 days, otherwise 400 (D166); whole weeks come from listWeeklyAuditExports.
       parameters:
       - name: contractId
         in: query
@@ -2578,6 +2580,44 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/audit/weekly-exports:
+    x-service-owner: audit-service
+    get:
+      operationId: listWeeklyAuditExports
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: >-
+        D166 (hash-chain design 4.8). The weekly CSV files of the whole chain, newest week first, then by part. A job makes
+        them every Monday 03:00 ICT for the week that just ended. Metadata only, so no AUDIT_VIEWED record.
+      parameters:
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: One page of files., content: {application/json: {schema: {$ref: '#/components/schemas/WeeklyAuditExportPage'}}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/audit/weekly-exports/{exportId}/file:
+    x-service-owner: audit-service
+    get:
+      operationId: downloadWeeklyAuditExport
+      x-implementation: planned
+      x-roles: [ADMIN]
+      description: >-
+        D166. The CSV bytes, read from file-service; same columns as exportAuditRecords. Appends one AUDIT_VIEWED record
+        (scope GLOBAL, export WEEKLY_CSV, exportId) before the bytes go out.
+      parameters: [{name: exportId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            text/csv: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {description: 'FILE_SERVICE_UNAVAILABLE; safe to retry.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   # ---------- user-service: organizations, membership, signing authority (D132, 02/12/2026) ----------
   /api/v1/organizations/tax-lookup:
     x-service-owner: user-service
@@ -5946,6 +5986,32 @@ components:
       additionalProperties: false
       properties:
         content: {type: array, items: {$ref: '#/components/schemas/AdminAuditRecord'}}
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1}
+        totalElements: {type: integer, minimum: 0}
+        totalPages: {type: integer, minimum: 0}
+    WeeklyAuditExport:
+      type: object
+      required: [exportId, weekStart, weekEnd, part, partCount, recordCount, firstGlobalSeq, lastGlobalSeq, fileSize, fileSha256, createdAt]
+      additionalProperties: false
+      properties:
+        exportId: {type: string, format: uuid}
+        weekStart: {type: string, format: date, description: 'Monday, ICT.'}
+        weekEnd: {type: string, format: date, description: 'Sunday, ICT, included.'}
+        part: {type: integer, minimum: 1}
+        partCount: {type: integer, minimum: 1, description: More than 1 when the week does not fit in one 10 MiB file.}
+        recordCount: {type: integer, minimum: 0}
+        firstGlobalSeq: {type: [integer, 'null'], minimum: 1, description: null when the week has no record.}
+        lastGlobalSeq: {type: [integer, 'null'], minimum: 1}
+        fileSize: {type: integer, minimum: 1}
+        fileSha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        createdAt: {type: string, format: date-time}
+    WeeklyAuditExportPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      additionalProperties: false
+      properties:
+        content: {type: array, items: {$ref: '#/components/schemas/WeeklyAuditExport'}}
         page: {type: integer, minimum: 0}
         size: {type: integer, minimum: 1}
         totalElements: {type: integer, minimum: 0}
