@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { AmqpConfirmPublisher, consumeEvents, type AmqpPublishOptions } from '../src/amqp.js';
+import { AmqpConfirmPublisher, consumeEvents } from '../src/amqp.js';
 import { createEnvelope } from '../src/envelope.js';
 import {
   MysqlOutboxStore,
@@ -9,6 +9,7 @@ import {
   type MysqlConnectionLike,
 } from '../src/mysql.js';
 import { toPublishMessage } from '../src/outbox.js';
+import { FakeConfirmChannel } from './fakes.js';
 
 class RecordingConnection implements MysqlConnectionLike {
   calls: Array<{ sql: string; values?: unknown[] }> = [];
@@ -132,19 +133,17 @@ describe('MysqlProcessedEventStore', () => {
 });
 
 describe('AmqpConfirmPublisher', () => {
-  it('publishes persistent JSON with messageId/type and resolves on broker ack', async () => {
-    let seen: { exchange: string; routingKey: string; options: AmqpPublishOptions } | undefined;
-    const publisher = new AmqpConfirmPublisher({
-      publish(exchange, routingKey, _content, options, cb) {
-        seen = { exchange, routingKey, options };
-        setImmediate(() => cb(null));
-        return true;
-      },
-    });
-    const row = { id: 1, eventId: env.eventId, eventType: env.eventType, aggregateId: 'f-1', envelope: env, attempts: 0 };
-    await publisher.publish(toPublishMessage('agricontract.files', row));
+  const row = { id: 1, eventId: env.eventId, eventType: env.eventType, aggregateId: 'f-1', envelope: env, attempts: 0 };
+  const message = toPublishMessage('agricontract.files', row);
+
+  it('publishes mandatory persistent JSON with messageId/type and resolves on broker ack', async () => {
+    const channel = new FakeConfirmChannel();
+    channel.boundKeys.add('file.ready');
+    await new AmqpConfirmPublisher(channel).publish(message);
+    const [seen] = channel.published;
     assert.equal(seen?.exchange, 'agricontract.files');
     assert.equal(seen?.routingKey, 'file.ready');
+    assert.equal(seen?.options.mandatory, true);
     assert.equal(seen?.options.persistent, true);
     assert.equal(seen?.options.contentType, 'application/json');
     assert.equal(seen?.options.messageId, env.eventId);
@@ -152,14 +151,43 @@ describe('AmqpConfirmPublisher', () => {
   });
 
   it('rejects when the broker nacks', async () => {
-    const publisher = new AmqpConfirmPublisher({
-      publish(_e, _r, _c, _o, cb) {
-        setImmediate(() => cb(new Error('nack')));
-        return true;
-      },
-    });
-    const row = { id: 1, eventId: env.eventId, eventType: env.eventType, aggregateId: 'f-1', envelope: env, attempts: 0 };
-    await assert.rejects(publisher.publish(toPublishMessage('x', row)), /nack/);
+    const channel = new FakeConfirmChannel();
+    channel.boundKeys.add('file.ready');
+    channel.nack = new Error('nack');
+    await assert.rejects(new AmqpConfirmPublisher(channel).publish(message), /nack/);
+  });
+
+  it('rejects a message no queue is bound for, although the broker acks it', async () => {
+    await assert.rejects(
+      new AmqpConfirmPublisher(new FakeConfirmChannel()).publish(message),
+      /^Error: Unroutable: no queue bound for routing key file\.ready$/,
+    );
+  });
+
+  it('fails only the returned message when two are in flight on one channel', async () => {
+    const channel = new FakeConfirmChannel();
+    channel.boundKeys.add('file.ready');
+    const [routed, unrouted] = await Promise.allSettled([
+      new AmqpConfirmPublisher(channel).publish(message),
+      new AmqpConfirmPublisher(channel).publish({ ...message, routingKey: 'file.failed', messageId: 'other' }),
+    ]);
+    assert.equal(routed.status, 'fulfilled');
+    assert.equal(unrouted.status, 'rejected');
+  });
+
+  it('leaves no return listener on the channel, whatever the outcome', async () => {
+    const channel = new FakeConfirmChannel();
+    const publish = () => new AmqpConfirmPublisher(channel).publish(message);
+    await assert.rejects(publish(), /Unroutable/);
+    channel.boundKeys.add('file.ready');
+    await publish();
+    channel.nack = new Error('nack');
+    await assert.rejects(publish(), /nack/);
+    channel.publish = () => {
+      throw new Error('channel closed');
+    };
+    await assert.rejects(publish(), /channel closed/);
+    assert.equal(channel.listenerCount('return'), 0);
   });
 });
 

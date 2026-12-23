@@ -6,7 +6,7 @@ It is the Node equivalent of what the Java services do with `DomainEvent` + `Out
 | Piece | What it guarantees | Source |
 |---|---|---|
 | **Event envelope** | Same fields, required set, nullability and `additionalProperties: false` as the frozen contract `contracts/events/event-envelope.yaml` | event-envelope.yaml |
-| **Transactional outbox** | Event is persisted in the same DB transaction as the business change; the poller publishes only committed rows and marks them `PUBLISHED` only after the broker confirms | Java `OutboxPoller` / `OutboxMonitor` |
+| **Transactional outbox** | Event is persisted in the same DB transaction as the business change; the poller publishes only committed rows and marks them `PUBLISHED` only after the broker confirms and a queue took the event | Java `OutboxPoller` / `OutboxMonitor` |
 | **Consumer dedupe** | Each consumer processes an `eventId` at most once; redelivery and DLQ replay of the original `eventId` are no-ops | Verification Matrix #7, data-governance §8b |
 
 Stack: MySQL 8 (`mysql2`) and RabbitMQ (`amqplib`), the same infra as the Java services. Both are optional
@@ -124,12 +124,13 @@ The poller locks rows with `FOR UPDATE SKIP LOCKED`, so several instances can ru
 It stops a batch at the first broker failure to keep per-service order. Rows stuck `PENDING` for more than
 5 minutes are logged by the built-in monitor, like the Java `OutboxMonitor`.
 
-**A row that can never be published blocks the rows after it.** This is deliberate: almost every publish failure
-is a broker outage, and the attempt counter cannot tell "RabbitMQ is down for 10 minutes" from "this message is
-broken". Giving up after N attempts would silently drop real events during an outage, and skipping a row would break
-per-service order. So the row stays `PENDING`, its `attempts` and `last_error` grow on every poll, and the monitor
-warns. If `last_error` shows a permanent cause (for example a message larger than the broker accepts), fix the cause
-and let the poller retry, or, as a deliberate manual decision, park that one row so the queue moves on:
+**A row that can never be published blocks the rows after it.** This is deliberate: almost every publish failure is
+a broker outage or a consumer queue not bound yet (publishes are `mandatory`, so `last_error` says `Unroutable: no
+queue bound for routing key …`), and the attempt counter cannot tell "RabbitMQ is down for 10 minutes" from "this
+message is broken". Giving up after N attempts would silently drop real events during an outage, and skipping a row
+would break per-service order. So the row stays `PENDING`, its `attempts` and `last_error` grow on every poll, and
+the monitor warns. If `last_error` shows a permanent cause (for example a message larger than the broker accepts),
+fix the cause and let the poller retry, or, as a deliberate manual decision, park that one row so the queue moves on:
 
 ```sql
 UPDATE event_outbox SET status = 'FAILED' WHERE id = ? AND status = 'PENDING';  -- logged, never automatic

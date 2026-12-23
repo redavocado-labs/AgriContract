@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+import type { AmqpConfirmChannelLike, AmqpPublishOptions } from '../src/amqp.js';
 import type { EventEnvelope } from '../src/envelope.js';
 import type {
   EventPublisher,
@@ -110,6 +112,30 @@ export class FakePublisher implements EventPublisher {
       throw new Error('broker unavailable');
     }
     this.sent.push(message);
+  }
+}
+
+/** Confirm channel of a broker that, like RabbitMQ, returns an unroutable mandatory message and then acks it. */
+export class FakeConfirmChannel extends EventEmitter implements AmqpConfirmChannelLike {
+  readonly boundKeys = new Set<string>();
+  readonly published: Array<{ exchange: string; routingKey: string; options: AmqpPublishOptions }> = [];
+  nack: Error | null = null;
+
+  publish(
+    exchange: string,
+    routingKey: string,
+    content: Buffer,
+    options: AmqpPublishOptions,
+    callback: (err: unknown) => void,
+  ): boolean {
+    this.published.push({ exchange, routingKey, options });
+    setImmediate(() => {
+      if (options.mandatory && !this.boundKeys.has(routingKey)) {
+        this.emit('return', { content, fields: { routingKey }, properties: { messageId: options.messageId } });
+      }
+      callback(this.nack);
+    });
+    return true;
   }
 }
 
