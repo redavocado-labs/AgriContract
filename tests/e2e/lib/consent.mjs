@@ -24,6 +24,9 @@ export const STATEMENT_VERSIONS = {
   CONCEDE_DISPUTE: '1.1',
   CANCEL_ACTIVATION: '1.0',
   SETTLE_DISPUTE: '1.1',
+  PROPOSE_MUTUAL_TERMINATION: '1.0',
+  CONFIRM_MUTUAL_TERMINATION: '1.0',
+  TERMINATE_FOR_BREACH: '1.0',
 };
 
 const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');

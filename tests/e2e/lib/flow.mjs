@@ -10,7 +10,14 @@ import {
   sellerWeighHash,
 } from './consent.mjs';
 import { freshLogin, passwordToken } from './keycloak.mjs';
-import { CANCEL_ACTIVATION_SUBJECT, CONCEDE_DISPUTE_SUBJECT, SIGNING_SUBJECT, otpCode } from './mailhog.mjs';
+import {
+  CANCEL_ACTIVATION_SUBJECT,
+  CONCEDE_DISPUTE_SUBJECT,
+  CONFIRM_MUTUAL_TERMINATION_SUBJECT,
+  SIGNING_SUBJECT,
+  TERMINATE_FOR_BREACH_SUBJECT,
+  otpCode,
+} from './mailhog.mjs';
 import { waitFor } from './poll.mjs';
 
 /*
@@ -254,17 +261,19 @@ const partyUser = (role) => cast[role];
 /**
  * The high consent tier (signature design §6, D42, D57): a fresh login, the
  * checkbox statement on `<base>/initiate`, the emailed code read back from
- * MailHog, then `<base>/verify`.
+ * MailHog, then `<base>/verify` (D137: ending a contract verifies on `verifyPath`, with `verifyBody` beside the code).
  */
-async function withEmailedCode(api, trace, role, base, subject, initiateBody) {
+async function withEmailedCode(
+  api, trace, role, base, subject, initiateBody, { verifyPath = `${base}/verify`, verifyBody = {} } = {},
+) {
   const user = partyUser(role);
   const token = await freshLogin(user.username);
   const since = new Date(Date.now() - 1000);
   const initiated = await api.post(`${base}/initiate`, { token, body: initiateBody });
   const code = await otpCode(trace, user.email, subject, since);
-  await api.post(`${base}/verify`, {
+  await api.post(verifyPath, {
     token,
-    body: { otpId: initiated.body.otpId, otpCode: code },
+    body: { ...verifyBody, otpId: initiated.body.otpId, otpCode: code },
     expect: [204],
   });
 }
@@ -544,25 +553,38 @@ export async function concede(api, trace, contract, milestoneId, role) {
   );
 }
 
-/** The injured party terminates on a final fault decision (D105, TERMINATION_FOR_BREACH). */
+/** The checkbox of an action on a signed contract: its statement and the fingerprint shown with it. */
+const signedContractConsent = async (api, t, contractId, action) => ({
+  consentStatementVersion: STATEMENT_VERSIONS[action],
+  presentedContentHash: (await getContract(api, t, contractId)).signedContentHash,
+});
+
+/** The injured party terminates on a final fault decision (D105, D137: fresh login + code). */
 export async function terminateForBreach(api, trace, t, contractId, right) {
   trace.step(`${right.holderRole} terminates ${contractId} for breach`);
-  await api.post(`/api/v1/contracts/${contractId}/termination/execute`, {
-    token: right.holderRole === 'BUYER' ? t.buyer : t.seller,
-    body: {
-      terminationType: 'TERMINATION_FOR_BREACH',
-      attributionDecisionId: right.attributionDecisionId,
-      breachCaseId: right.breachCaseId,
-    },
-    expect: [204],
-  });
+  const base = `/api/v1/contracts/${contractId}/termination/execute`;
+  const basis = { attributionDecisionId: right.attributionDecisionId, breachCaseId: right.breachCaseId };
+  await withEmailedCode(
+    api, trace, right.holderRole, base, TERMINATE_FOR_BREACH_SUBJECT,
+    { ...(await signedContractConsent(api, t, contractId, 'TERMINATE_FOR_BREACH')), ...basis },
+    { verifyPath: base, verifyBody: { terminationType: 'TERMINATION_FOR_BREACH', ...basis } },
+  );
 }
 
-/** One party proposes ending the contract by agreement and the other confirms it (D105). */
+/** One party proposes ending the contract by agreement; the other confirms it with an emailed code (D105, D137). */
 export async function terminateByAgreement(api, trace, t, contractId) {
   trace.step(`mutual termination of ${contractId}`);
-  await api.post(`/api/v1/contracts/${contractId}/termination/mutual/propose`, { token: t.seller, expect: [204] });
-  await api.post(`/api/v1/contracts/${contractId}/termination/mutual/confirm`, { token: t.buyer, expect: [204] });
+  const base = `/api/v1/contracts/${contractId}/termination/mutual`;
+  await api.post(`${base}/propose`, {
+    token: t.seller,
+    body: await signedContractConsent(api, t, contractId, 'PROPOSE_MUTUAL_TERMINATION'),
+    expect: [204],
+  });
+  await withEmailedCode(
+    api, trace, 'BUYER', `${base}/confirm`, CONFIRM_MUTUAL_TERMINATION_SUBJECT,
+    await signedContractConsent(api, t, contractId, 'CONFIRM_MUTUAL_TERMINATION'),
+    { verifyPath: `${base}/confirm` },
+  );
 }
 
 /** The buyer proposes a replacement contract with new terms (D128); returns the OFFERED draft. */
