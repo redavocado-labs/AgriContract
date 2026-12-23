@@ -10,5 +10,6 @@ public record CreateContractCommand(
         UUID idempotencyKey,
         String listingId,
         String listingVersionToken,
-        ContractTermsInput terms
+        ContractTermsInput terms,
+        int offerValidityBusinessDays
 ) {}

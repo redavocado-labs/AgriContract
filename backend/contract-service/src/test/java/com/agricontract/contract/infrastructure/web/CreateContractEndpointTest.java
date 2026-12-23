@@ -87,6 +87,26 @@ class CreateContractEndpointTest {
         verify(useCase, never()).execute(any());
     }
 
+    /** D139: 1 to 5 business days, 5 when absent. */
+    @Test
+    void offerValidity_isOneToFiveDays_defaultFive() throws Exception {
+        for (String bad : List.of("0", "6")) {
+            mvc.perform(request(body(terms).replaceFirst("^\\{", "{\"offerValidityBusinessDays\":" + bad + ","),
+                    "BUYER").header("Idempotency-Key", UUID.randomUUID().toString()))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(useCase, never()).execute(any());
+
+        mvc.perform(request(body(terms), "BUYER").header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isCreated());
+        mvc.perform(request(body(terms).replaceFirst("^\\{", "{\"offerValidityBusinessDays\":2,"), "BUYER")
+                .header("Idempotency-Key", UUID.randomUUID().toString())).andExpect(status().isCreated());
+        ArgumentCaptor<CreateContractCommand> command = ArgumentCaptor.forClass(CreateContractCommand.class);
+        verify(useCase, org.mockito.Mockito.times(2)).execute(command.capture());
+        assertThat(command.getAllValues()).extracting(CreateContractCommand::offerValidityBusinessDays)
+                .containsExactly(5, 2);
+    }
+
     @Test
     void onlyABuyerCanOffer() throws Exception {
         mvc.perform(request(body(terms), "SELLER").header("Idempotency-Key", UUID.randomUUID().toString()))

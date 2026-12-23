@@ -35,7 +35,8 @@ public record CoffeeContractResponse(
         String replacesContractId,
         String supersededByContractId,
         @JsonInclude(JsonInclude.Include.NON_NULL) ReplacementProposal replacementProposal,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Map<SignerRole, Long> replacementProposalsUsed) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Map<SignerRole, Long> replacementProposalsUsed,
+        String offerExpiresAt) {
 
     /** D128: the open replacement draft; confirmedAt null until the other party confirms. */
     public record ReplacementProposal(String replacementContractId, SignerRole proposedBy, String proposedAt,
@@ -89,6 +90,7 @@ public record CoffeeContractResponse(
                 view.replacement() == null ? null : view.replacement().replacesContractId(),
                 view.replacement() == null ? null : view.replacement().supersededByContractId(),
                 view.replacement() == null ? null : ReplacementProposal.from(view.replacement().proposal()),
-                view.replacement() == null ? null : view.replacement().proposalsUsed());
+                view.replacement() == null ? null : view.replacement().proposalsUsed(),
+                view.offerExpiresAt() == null ? null : view.offerExpiresAt().toString());
     }
 }

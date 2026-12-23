@@ -80,7 +80,8 @@ class CreateContractUseCaseTest {
                 new ReservationCompensation(listings, 3, 0),
                 new SignerEligibility(users, Clock.fixed(NOW, ZoneOffset.UTC), 300), events,
                 new JcsTermsCanonicalizer(), RULES,
-                template(), tx, Clock.fixed(NOW, ZoneOffset.UTC));
+                template(), tx, Clock.fixed(NOW, ZoneOffset.UTC),
+                new com.agricontract.calendar.VietnamBusinessDays(java.util.Set.of()));
 
         when(idempotency.lookup(eq(BUYER), anyString(), any(), anyString())).thenReturn(Optional.empty());
         when(idempotency.claim(eq(BUYER), anyString(), any(), anyString()))
@@ -358,9 +359,18 @@ class CreateContractUseCaseTest {
         verify(contracts, never()).save(any());
     }
 
+    /** D139: Tuesday 10/11/2026 plus 5 business days is the end of Tuesday 17/11 ICT; plus 1, Wednesday 11/11. */
+    @Test
+    void theOfferExpiresAtTheEndOfTheChosenBusinessDay() {
+        assertThat(useCase.execute(command(input())).contract().offerExpiresAt())
+                .isEqualTo(Instant.parse("2026-11-17T16:59:59.999Z"));
+        assertThat(useCase.execute(new CreateContractCommand(BUYER, UUID.randomUUID(), LISTING, TOKEN, input(), 1))
+                .contract().offerExpiresAt()).isEqualTo(Instant.parse("2026-11-11T16:59:59.999Z"));
+    }
+
     private static CreateContractCommand command(ContractTermsInput terms) {
         return new CreateContractCommand(BUYER, UUID.fromString("9d0c7c5e-6f39-4b8e-9a43-0c7a6a1d2f11"), LISTING,
-                TOKEN, terms);
+                TOKEN, terms, 5);
     }
 
     private Contract offered(String id) {

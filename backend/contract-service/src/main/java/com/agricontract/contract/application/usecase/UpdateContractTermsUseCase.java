@@ -1,5 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.application.dto.CoffeeContractView;
 import com.agricontract.contract.application.dto.UpdateContractTermsCommand;
@@ -20,6 +21,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
+import java.time.Instant;
+
 /**
  * PATCH /api/v1/contracts/{id}/terms (#93). The idempotency claim, the new terms and the contract row commit in
  * one transaction: if anything fails, the key is not consumed and the caller can retry.
@@ -36,6 +40,8 @@ public class UpdateContractTermsUseCase {
     private final ContractTermsRules rules;
     private final ContractTemplateProfile currentTemplate;
     private final TransactionRunner transactions;
+    private final Clock clock;
+    private final VietnamBusinessDays calendar;
 
     public CoffeeContractView execute(UpdateContractTermsCommand command) {
         return transactions.inTransaction(() -> update(command));
@@ -71,6 +77,8 @@ public class UpdateContractTermsUseCase {
         ContractTermsSnapshot revised = ContractTermsSnapshot.assemble(command.terms(),
                 contract.getCoffeeTerms().snapshot().goodsTerms(), currentTemplate, rules);
         contract.reviseCoffeeTerms(command.actorId(), CanonicalTerms.of(revised, canonicalizer));
+        // D139: every terms change, by either party, restarts the offer's validity.
+        contract.openOfferUntil(calendar.deadline(Instant.now(clock), contract.getOfferValidityBusinessDays()));
         contractRepository.save(contract);
         log.info("Contract {} terms revised by {}, signedContentHash {}", command.contractId(), command.actorId(),
                 contract.getCoffeeTerms().signedContentHash());

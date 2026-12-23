@@ -89,7 +89,7 @@ public class ContractController {
         CreateContractRequest request = termsReader.readStrict(body, CreateContractRequest.class).requireComplete();
         CreateContractUseCase.Result result = createContractUseCase.execute(new CreateContractCommand(
                 auth.getName(), idempotencyKey, request.listingId().toString(), request.listingVersionToken(),
-                request.terms()));
+                request.terms(), request.offerValidityOrDefault()));
         // A replay answers like the first call, so a client that lost the 201 sees the same response.
         return ResponseEntity.status(201).body(CoffeeContractResponse.from(result.contract()));
     }

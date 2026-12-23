@@ -17,7 +17,8 @@ public record CoffeeContractView(
         String signedContentHash,
         ActivationRecoveryView activationRecovery,
         java.util.List<MilestoneSummary> milestones,
-        TerminalDecisionView terminalDecision, TerminationView termination, ReplacementView replacement) {
+        TerminalDecisionView terminalDecision, TerminationView termination, ReplacementView replacement,
+        java.time.Instant offerExpiresAt) {
 
     public CoffeeContractView {
         milestones = milestones == null ? java.util.List.of() : java.util.List.copyOf(milestones);
@@ -27,30 +28,40 @@ public record CoffeeContractView(
     public CoffeeContractView(String contractId, String listingId, BigDecimal reservedQuantity, String buyerId,
                               String sellerId, ContractStatus status, String termsJson, String signedContentHash) {
         this(contractId, listingId, reservedQuantity, buyerId, sellerId, status, termsJson, signedContentHash, null,
-                null, null, null, null);
+                null, null, null, null, null);
     }
 
     public CoffeeContractView withActivationRecovery(ActivationRecoveryView recovery) {
         return new CoffeeContractView(contractId, listingId, reservedQuantity, buyerId, sellerId, status, termsJson,
-                signedContentHash, recovery, milestones, terminalDecision, termination, replacement);
+                signedContentHash, recovery, milestones, terminalDecision, termination, replacement,
+                offerExpiresAt);
     }
 
     /** D99: the contract's milestones in order and its final money decision, if any. */
     public CoffeeContractView withExecution(java.util.List<MilestoneSummary> summaries, TerminalDecisionView decision, TerminationView termination) {
         return new CoffeeContractView(contractId, listingId, reservedQuantity, buyerId, sellerId, status, termsJson,
-                signedContentHash, activationRecovery, summaries, decision, termination, replacement);
+                signedContentHash, activationRecovery, summaries, decision, termination, replacement,
+                offerExpiresAt);
     }
 
     /** D128 links and the open replacement proposal. */
     public CoffeeContractView withReplacement(ReplacementView view) {
         return new CoffeeContractView(contractId, listingId, reservedQuantity, buyerId, sellerId, status, termsJson,
-                signedContentHash, activationRecovery, milestones, terminalDecision, termination, view);
+                signedContentHash, activationRecovery, milestones, terminalDecision, termination, view,
+                offerExpiresAt);
     }
 
     public static CoffeeContractView from(Contract contract) {
         var terms = contract.getCoffeeTerms();
         return new CoffeeContractView(contract.getContractId().value(), contract.getListingId(),
                 contract.getReservedQuantity(), contract.getBuyerId(), contract.getSellerId(), contract.getStatus(),
-                terms.canonicalJson(), terms.signedContentHash());
+                terms.canonicalJson(), terms.signedContentHash(), null, null, null, null, null,
+                openOfferDeadline(contract));
+    }
+
+    /** D139: only while the offer can still expire. */
+    private static java.time.Instant openOfferDeadline(Contract contract) {
+        return contract.getStatus() == ContractStatus.OFFERED || contract.getStatus() == ContractStatus.NEGOTIATING
+                ? contract.getOfferExpiresAt() : null;
     }
 }

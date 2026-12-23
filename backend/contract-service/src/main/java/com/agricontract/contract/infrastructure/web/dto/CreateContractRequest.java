@@ -1,5 +1,6 @@
 package com.agricontract.contract.infrastructure.web.dto;
 
+import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.terms.ContractTermsInput;
 import com.agricontract.contract.domain.model.terms.InvalidContractTermsException;
 
@@ -12,7 +13,8 @@ import java.util.UUID;
 public record CreateContractRequest(
         UUID listingId,
         String listingVersionToken,
-        ContractTermsInput terms
+        ContractTermsInput terms,
+        Integer offerValidityBusinessDays
 ) {
     public CreateContractRequest requireComplete() {
         if (listingId == null) {
@@ -24,6 +26,16 @@ public record CreateContractRequest(
         if (terms == null) {
             throw new InvalidContractTermsException("terms is required");
         }
+        if (offerValidityBusinessDays != null && (offerValidityBusinessDays < 1
+                || offerValidityBusinessDays > Contract.MAX_OFFER_VALIDITY_DAYS)) {
+            throw new InvalidContractTermsException("offerValidityBusinessDays must be 1 to "
+                    + Contract.MAX_OFFER_VALIDITY_DAYS);
+        }
         return this;
+    }
+
+    /** D139: 5 when the buyer does not choose. */
+    public int offerValidityOrDefault() {
+        return offerValidityBusinessDays == null ? Contract.MAX_OFFER_VALIDITY_DAYS : offerValidityBusinessDays;
     }
 }

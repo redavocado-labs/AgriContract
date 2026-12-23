@@ -56,7 +56,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(JacksonAutoConfiguration.class)
 @Import({SpringTransactionRunner.class, UpdateContractTermsUseCase.class, JdbcIdempotencyStore.class, ContractRepositoryImpl.class, JdbcSignatureRepository.class,
-        ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class})
+        ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class,
+        com.agricontract.contract.infrastructure.config.BusinessCalendarConfiguration.class,
+        com.agricontract.contract.infrastructure.consent.ConsentConfiguration.class})
 @Testcontainers
 class UpdateContractTermsIntegrationTest {
     private static final String BUYER = "buyer-1";
@@ -78,6 +80,7 @@ class UpdateContractTermsIntegrationTest {
     @Autowired TermsCanonicalizer canonicalizer;
     @Autowired ContractTermsRules rules;
     @Autowired ContractTemplateProfile template;
+    @Autowired com.agricontract.calendar.VietnamBusinessDays calendar;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;
 
@@ -92,6 +95,23 @@ class UpdateContractTermsIntegrationTest {
         assertThat(view.signedContentHash()).isNotEqualTo(before).isEqualTo(hashOf(id));
         assertThat(view.termsJson()).contains("\"agreedPrice\":\"96000.00\"");
         assertThat(view.reservedQuantity()).isEqualByComparingTo("2500.5");
+    }
+
+    /** D139: a terms change restarts the validity the buyer chose; a replay of it does not. */
+    @Test
+    void aTermsChange_restartsTheOffersValidity() {
+        String id = offer();
+        jdbc.update("UPDATE contracts SET offer_validity_business_days = 2, offer_expires_at = NULL"
+                + " WHERE contract_id = ?", id);
+        UUID key = UUID.randomUUID();
+        java.time.Instant before = java.time.Instant.now();
+
+        CoffeeContractView view = useCase.execute(command(id, SELLER, key, withPrice("96000.00")));
+
+        assertThat(view.offerExpiresAt()).isIn(calendar.deadline(before, 2),
+                calendar.deadline(java.time.Instant.now(), 2));
+        assertThat(useCase.execute(command(id, SELLER, key, withPrice("96000.00"))).offerExpiresAt())
+                .isEqualTo(view.offerExpiresAt());
     }
 
     /** The lost-response case: the retry must not undo the other party's later change. */
