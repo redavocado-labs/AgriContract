@@ -1,6 +1,8 @@
 import {
   FakeEmailPort,
   InMemoryNotificationLogRepository,
+  InMemoryPreferences,
+  RecordingPush,
 } from '../../../test/support/fakes';
 import {
   ANCHOR_RECIPIENTS,
@@ -41,6 +43,11 @@ function setup() {
   const useCase = new NotifyContractTerminatedUseCase(
     new NotificationSender(logs, email, {
       logger: { error: () => undefined },
+      inApp: {
+        notifications: logs.inApp,
+        preferences: new InMemoryPreferences(),
+        push: new RecordingPush(),
+      },
     }),
   );
   return { logs, email, useCase };
@@ -285,7 +292,7 @@ const replacementCommand = (): ContractTerminatedRequestedCommand => ({
   supersededByContractId: NEW_CONTRACT_ID,
 });
 
-/** Part of the milestone was delivered; the rest of the payment goes back. */
+/** Both deposits go back; part of the milestone was delivered, the rest of its payment goes back. */
 const forceMajeureCommand = (): ContractTerminatedRequestedCommand => ({
   ...mutualCommand(),
   terminationType: 'TERMINATION_FOR_FORCE_MAJEURE',
@@ -293,6 +300,7 @@ const forceMajeureCommand = (): ContractTerminatedRequestedCommand => ({
   breachReasonCode: null,
   affectedMilestoneIds: [MILESTONE_ID],
   remedyLegs: [
+    ...mutualCommand().remedyLegs.slice(0, 2),
     {
       remedyLegId: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
       remedyType: 'PAYMENT_SETTLEMENT',
@@ -426,6 +434,27 @@ describe.each([
           recipientUserId: recipient.userId,
         });
       }
+    });
+
+    it("goes on both parties' bell, once (design §11.2, D167)", async () => {
+      const { logs, useCase } = setup();
+
+      await useCase.execute(command());
+      await useCase.execute(command());
+
+      expect(
+        logs.inApp.rows.map((r) => [
+          r.recipientUserId,
+          r.notificationType,
+          r.contractId,
+        ]),
+      ).toEqual(
+        ANCHOR_RECIPIENTS.map((r) => [
+          r.userId,
+          notificationType,
+          command().contractId,
+        ]),
+      );
     });
 
     it('a redelivery sends each recipient once', async () => {
@@ -598,7 +627,7 @@ describe('mutualReplacementBody (contract-mutual-replacement/v1)', () => {
 });
 
 describe('terminationForForceMajeureBody (contract-terminated-for-force-majeure/v1)', () => {
-  it('says nobody is at fault or owes compensation, and pays what was delivered', () => {
+  it('says nobody is at fault or owes compensation, pays what was delivered and returns the deposits', () => {
     const command = forceMajeureCommand();
 
     expect(terminationForForceMajeureBody(command)).toBe(
@@ -614,7 +643,12 @@ describe('terminationForForceMajeureBody (contract-terminated-for-force-majeure/
         `- ${MILESTONE_ID}`,
         'Các đợt đã tất toán giữ nguyên.',
         '',
-        'Tiền, theo khối lượng thực giao (mỗi dòng ghi bên nhận):',
+        'Tiền của đợt (nếu có) được chia theo khối lượng thực giao; tiền cọc được',
+        'trả lại cho bên đã nộp (mỗi dòng ghi bên nhận):',
+        '- 15.000.000,00 ₫ cho bên mua:',
+        '  hoàn tiền, từ tiền cọc của bên mua',
+        '- 5.000.000,00 ₫ cho bên bán:',
+        '  hoàn tiền, từ tiền cọc của bên bán',
         '- 30.000.000,00 ₫ cho bên bán:',
         '  thanh toán, từ tiền của đợt',
         '- 15.000.000,00 ₫ cho bên mua:',
