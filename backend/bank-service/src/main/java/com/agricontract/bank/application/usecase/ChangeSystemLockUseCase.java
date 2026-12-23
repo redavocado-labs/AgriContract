@@ -52,12 +52,12 @@ public class ChangeSystemLockUseCase {
                 if (active) {
                     throw new VerifierRequestException(SYSTEM_ALREADY_LOCKED);
                 }
-                locks.activate(request.reason(), request.nonce(), now);
+                locks.activate(request.reason(), key.orgId(), request.nonce(), now);
             } else {
                 if (!active) {
                     throw new VerifierRequestException(SYSTEM_NOT_LOCKED);
                 }
-                locks.release(request.nonce(), now);
+                locks.release(request.reason(), key.orgId(), request.nonce(), now);
             }
             events.lockChanged(request, key.orgId(), now);
         });

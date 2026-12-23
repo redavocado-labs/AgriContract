@@ -9,6 +9,7 @@ GRANT SELECT, INSERT, UPDATE ON bank_db.event_outbox TO 'bank_runtime'@'%';
 -- Verifier keys and nonces are append-only. Only release fields can change in the lock history.
 GRANT SELECT, INSERT ON bank_db.verifier_public_key TO 'bank_runtime'@'%';
 GRANT SELECT, INSERT ON bank_db.verifier_nonce TO 'bank_runtime'@'%';
-GRANT SELECT, INSERT, UPDATE (status, released_at, unlock_nonce) ON bank_db.system_lock TO 'bank_runtime'@'%';
+GRANT SELECT, INSERT, UPDATE (status, released_at, unlock_nonce, unlock_reason, unlocked_by_org)
+    ON bank_db.system_lock TO 'bank_runtime'@'%';
 -- D122 demo switch: set on and off by the demo operator (upsert), never deleted.
 GRANT SELECT, INSERT, UPDATE ON bank_db.demo_insufficient_funds TO 'bank_runtime'@'%';

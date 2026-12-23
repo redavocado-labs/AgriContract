@@ -53,6 +53,34 @@ class LedgerSchemaMySqlTest {
         MYSQL.stop();
     }
 
+    /** #912, V6: a lock made before the actor columns existed takes them from its own event. */
+    @Test
+    void earlierLocksGetTheirActorsFromTheirEvents() {
+        String url = MYSQL.getJdbcUrl().replace("/bank_db", "/bank_v5");
+        new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()))
+                .execute("CREATE DATABASE bank_v5");
+        var flyway = Flyway.configure().dataSource(url, MYSQL.getUsername(), MYSQL.getPassword())
+                .locations("classpath:db/migration");
+        flyway.target("5").load().migrate();
+        JdbcTemplate db = new JdbcTemplate(new DriverManagerDataSource(url, MYSQL.getUsername(), MYSQL.getPassword()));
+        String lock = UUID.randomUUID().toString();
+        String unlock = UUID.randomUUID().toString();
+        db.update("INSERT INTO system_lock (status, reason, locked_at, released_at, lock_nonce, unlock_nonce)"
+                + " VALUES ('RELEASED', 'drill', NOW(6), NOW(6), ?, ?)", lock, unlock);
+        for (String[] event : new String[][] {{lock, "drill"}, {unlock, "drill over"}}) {
+            db.update("INSERT INTO event_outbox (event_id, event_type, aggregate_id, envelope)"
+                    + " VALUES (?, 'bank.security_lock_changed', 'SYSTEM', JSON_OBJECT('correlationId', ?, 'payload',"
+                    + " JSON_OBJECT('verifierOrgId', 'org-1', 'reason', ?)))",
+                    UUID.randomUUID().toString(), event[0], event[1]);
+        }
+
+        flyway.target("latest").load().migrate();
+
+        assertThat(db.queryForMap("SELECT locked_by_org, unlocked_by_org, unlock_reason FROM system_lock"
+                + " WHERE lock_nonce = ?", lock)).containsEntry("locked_by_org", "org-1")
+                .containsEntry("unlocked_by_org", "org-1").containsEntry("unlock_reason", "drill over");
+    }
+
     @Test
     void runsAsTheRestrictedRuntimeAccount() {
         assertThat(runtime.queryForObject("SELECT CURRENT_USER()", String.class)).isEqualTo("bank_runtime@%");
