@@ -163,6 +163,7 @@ public class CreateContractUseCase {
         }
         contractRepository.save(contract);
         events.contractCreated(contract, createdAt);
+        events.offerReceivedRequested(contract, createdAt);
         idempotencyStore.recordResult(command.buyerId(), OPERATION, command.idempotencyKey(),
                 contract.getContractId().value());
         return CoffeeContractView.from(contract);

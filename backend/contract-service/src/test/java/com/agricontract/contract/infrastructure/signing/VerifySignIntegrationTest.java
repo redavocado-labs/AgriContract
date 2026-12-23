@@ -206,6 +206,8 @@ class VerifySignIntegrationTest {
         assertThat(signature.ipAddress()).isNull();
         assertThat(status()).isEqualTo(ContractStatus.OFFERED);
         assertThat(signedEvents()).isEmpty();
+        // D147: the first signature is told to the party that has not signed; the second adds no such command.
+        assertThat(outboxRows("notification.contract_signature_recorded_requested")).hasSize(1);
 
         Code buyer = codeFor(BUYER, SignerRole.BUYER);
         verify.execute(command(BUYER, UUID.randomUUID(), buyer, buyer.code(), Instant.now()));
@@ -218,6 +220,11 @@ class VerifySignIntegrationTest {
                 .filter(s -> s.signerRole() == SignerRole.BUYER).findFirst().orElseThrow();
         assertThat(Instant.parse(events.get(0).at("/payload/signedAt").asText())).isEqualTo(second.signedAt());
         assertThat(events.get(0).at("/aggregateId").asText()).isEqualTo(id());
+        List<JsonNode> recorded = outboxRows("notification.contract_signature_recorded_requested");
+        assertThat(recorded).hasSize(1);
+        FrozenSchemas.assertCommand("contractSignatureRecordedRequested", recorded.get(0));
+        assertThat(recorded.get(0).at("/payload/signedBy").asText()).isEqualTo("SELLER");
+        assertThat(recorded.get(0).at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER");
         List<JsonNode> emails = outboxRows("notification.contract_anchor_requested");
         assertThat(emails).hasSize(1);
         FrozenSchemas.assertCommand("contractAnchorRequested", emails.get(0));

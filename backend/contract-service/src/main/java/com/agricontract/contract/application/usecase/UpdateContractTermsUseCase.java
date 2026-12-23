@@ -6,6 +6,7 @@ import com.agricontract.contract.application.dto.CoffeeContractView;
 import com.agricontract.contract.application.dto.UpdateContractTermsCommand;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
 import com.agricontract.contract.application.exception.IdempotencyKeyReusedException;
+import com.agricontract.contract.application.port.ContractEventPublisher;
 import com.agricontract.contract.application.port.IdempotencyStore;
 import com.agricontract.contract.domain.exception.ContractConflictException;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 /**
  * PATCH /api/v1/contracts/{id}/terms (#93). The idempotency claim, the new terms and the contract row commit in
@@ -40,8 +42,9 @@ public class UpdateContractTermsUseCase {
     private final ContractTermsRules rules;
     private final ContractTemplateProfile currentTemplate;
     private final TransactionRunner transactions;
-    private final Clock clock;
     private final VietnamBusinessDays calendar;
+    private final ContractEventPublisher events;
+    private final Clock clock;
 
     public CoffeeContractView execute(UpdateContractTermsCommand command) {
         return transactions.inTransaction(() -> update(command));
@@ -80,6 +83,8 @@ public class UpdateContractTermsUseCase {
         // D139: every terms change, by either party, restarts the offer's validity.
         contract.openOfferUntil(calendar.deadline(Instant.now(clock), contract.getOfferValidityBusinessDays()));
         contractRepository.save(contract);
+        events.termsRevised(contract, contract.roleOf(command.actorId()).orElseThrow(),
+                Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
         log.info("Contract {} terms revised by {}, signedContentHash {}", command.contractId(), command.actorId(),
                 contract.getCoffeeTerms().signedContentHash());
         return CoffeeContractView.from(contract);

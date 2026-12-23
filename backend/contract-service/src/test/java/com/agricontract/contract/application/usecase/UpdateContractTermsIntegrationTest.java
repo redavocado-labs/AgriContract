@@ -51,18 +51,20 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Real MySQL, real transactions (each command commits): idempotency, freeze and concurrent writers. */
-@DataJpaTest
+@DataJpaTest(properties = "agricontract.eventing.outbox.enabled=false")
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@ImportAutoConfiguration(JacksonAutoConfiguration.class)
+@ImportAutoConfiguration({JacksonAutoConfiguration.class,
+        com.agricontract.eventing.EventingAutoConfiguration.class})
 @Import({SpringTransactionRunner.class, UpdateContractTermsUseCase.class, JdbcIdempotencyStore.class, ContractRepositoryImpl.class, JdbcSignatureRepository.class,
         ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class,
         com.agricontract.contract.infrastructure.config.BusinessCalendarConfiguration.class,
+        com.agricontract.contract.infrastructure.messaging.OutboxContractEventPublisher.class,
         com.agricontract.contract.infrastructure.consent.ConsentConfiguration.class})
 @Testcontainers
 class UpdateContractTermsIntegrationTest {
-    private static final String BUYER = "buyer-1";
-    private static final String SELLER = "seller-1";
+    private static final String BUYER = "0b7e3b7a-1c1e-4c5e-9f0a-3d2b1a0c9e8f";
+    private static final String SELLER = "5a4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
 
     @Container
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42");
@@ -112,6 +114,44 @@ class UpdateContractTermsIntegrationTest {
                 calendar.deadline(java.time.Instant.now(), 2));
         assertThat(useCase.execute(command(id, SELLER, key, withPrice("96000.00"))).offerExpiresAt())
                 .isEqualTo(view.offerExpiresAt());
+    }
+
+    /** #909: each saved change tells the other party and the conversation, once; a replay and a refusal do not. */
+    @Test
+    void aTermsChange_isAnnouncedOnce_toTheOtherParty() throws Exception {
+        String id = offer();
+        UUID key = UUID.randomUUID();
+        useCase.execute(command(id, SELLER, key, withPrice("96000.00")));
+        useCase.execute(command(id, SELLER, key, withPrice("96000.00")));
+        assertThatThrownBy(() -> useCase.execute(command(id, SELLER, UUID.randomUUID(), withPrice("120000.00"))))
+                .isInstanceOf(InvalidContractTermsException.class);
+        useCase.execute(command(id, BUYER, UUID.randomUUID(), withPrice("95000.00")));
+
+        var events = outbox(id, "contract.terms_revised");
+        assertThat(events).hasSize(2);
+        var notices = outbox(id, "notification.contract_offer_received_requested");
+        assertThat(notices).hasSize(2);
+        for (int i = 0; i < 2; i++) {
+            com.agricontract.contract.infrastructure.contract.FrozenSchemas.assertEvent("contractTermsRevised",
+                    events.get(i));
+            com.agricontract.contract.infrastructure.contract.FrozenSchemas.assertCommand(
+                    "contractOfferReceivedRequested", notices.get(i));
+            assertThat(notices.get(i).at("/payload/reason").asText()).isEqualTo("TERMS_REVISED");
+        }
+        assertThat(events).extracting(e -> e.at("/payload/termsVersion").asInt()).containsExactly(2, 3);
+        assertThat(events).extracting(e -> e.at("/payload/revisedBy").asText()).containsExactly(SELLER, BUYER);
+        assertThat(notices.get(0).at("/payload/recipients").findValuesAsText("role")).containsExactly("BUYER");
+        assertThat(notices.get(1).at("/payload/recipients").findValuesAsText("role")).containsExactly("SELLER");
+        assertThat(notices.get(1).at("/payload/signedContentHash").asText()).isEqualTo(hashOf(id));
+    }
+
+    private java.util.List<com.fasterxml.jackson.databind.JsonNode> outbox(String id, String type) throws Exception {
+        var rows = new java.util.ArrayList<com.fasterxml.jackson.databind.JsonNode>();
+        for (String json : jdbc.queryForList("SELECT envelope FROM event_outbox WHERE event_type = ?"
+                + " AND aggregate_id = ? ORDER BY id", String.class, type, id)) {
+            rows.add(new com.fasterxml.jackson.databind.ObjectMapper().readTree(json));
+        }
+        return rows;
     }
 
     /** The lost-response case: the retry must not undo the other party's later change. */
@@ -239,7 +279,7 @@ class UpdateContractTermsIntegrationTest {
     private String offer() {
         String id = UUID.randomUUID().toString();
         contracts.save(Contract.offerCoffee(new ContractId(id), goods().listingId().toString(), BUYER, SELLER,
-                "HTX Mua", "HTX Bán", "b@x.test", "s@x.test", canonical(input())));
+                "HTX Mua", "HTX Bán", "buyer@example.com", "seller@example.com", canonical(input())));
         return id;
     }
 
