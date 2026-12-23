@@ -74,7 +74,9 @@ services:
     networks:
       - agricontract-net
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "ping" ]
+      # As user rabbitmq, not root: whichever runs first creates .erlang.cookie, and a root-owned one stops the server
+      # from booting (eacces).
+      test: [ "CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "ping" ]
       interval: 15s
       timeout: 5s
       retries: 5
