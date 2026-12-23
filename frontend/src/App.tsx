@@ -47,9 +47,6 @@ const RemedyRetryPage = lazy(() =>
 const PlotReviewsPage = lazy(() =>
   import("@/routes/plot-reviews-page").then((module) => ({ default: module.PlotReviewsPage }))
 )
-const AdminRolesPage = lazy(() =>
-  import("@/routes/admin-roles-page").then((module) => ({ default: module.AdminRolesPage }))
-)
 const OperatorManualPricePage = lazy(() =>
   import("@/routes/operator-manual-price-page").then((module) => ({ default: module.OperatorManualPricePage }))
 )
@@ -189,7 +186,6 @@ function RouteContent() {
               <Route path="/admin/audit" element={<AdminAuditPage />} />
               <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
               <Route path="/admin/level2-organisations" element={<AdminLevel2OrganisationsPage />} />
-              <Route path="/admin/roles" element={<AdminRolesPage />} />
             </Route>
             <Route element={<RequireRole roles={["ARBITRATOR"]} />}>
               <Route path="/disputes" element={<DisputesPage />} />
