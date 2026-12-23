@@ -6,6 +6,7 @@
 #   python import_e2e_round.py ~/agricontract-e2e/run-20261127-1603 st-round1 "Nguyen Hai Long" 94d46500
 #   python import_e2e_round.py ~/agricontract-e2e/run-20261127-1630 st-round2 "Nguyen Hai Long" \
 #       "43c48666 (merged as 4d0eff24, PR #686)"
+#   a fifth argument names the machine when it is not Windows 11 + Docker Desktop
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import sys
 
 JWT = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 run_dir, round_name, tester, commit = sys.argv[1:5]
+host = sys.argv[5] if len(sys.argv) > 5 else "Windows 11 + Docker Desktop"
 run_dir = os.path.abspath(os.path.expanduser(run_dir))
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", round_name)
 os.makedirs(out, exist_ok=True)
@@ -42,7 +44,7 @@ meta = {
     "tester": tester,
     "commit": commit,
     "run": os.path.basename(run_dir),
-    "source": "tests/scripts/run-e2e-full.sh (Bruno CLI 3.4.2, Docker Compose, Windows 11 + Docker Desktop); "
+    "source": f"tests/scripts/run-e2e-full.sh (Bruno CLI 3.4.2, Docker Compose, {host}); "
               "service logs: ~/agricontract-e2e/" + os.path.basename(run_dir) + "/logs/",
 }
 with open(os.path.join(out, "run.json"), "w", encoding="utf-8", newline="\n") as f:
