@@ -1,5 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.dto.CoffeeContractView;
 import com.agricontract.contract.application.dto.CreateContractCommand;
 import com.agricontract.contract.application.dto.ListingReservation;
@@ -73,13 +74,17 @@ public class CreateContractUseCase {
     private final ContractTemplateProfile currentTemplate;
     private final TransactionRunner transactions;
     private final Clock clock;
+    private final VietnamBusinessDays calendar;
 
     public Result execute(CreateContractCommand command) {
         // 1. Everything the request alone can get wrong is refused before any remote call.
         rules.validateNegotiated(command.terms());
         BigDecimal requestedQuantity = requestedQuantity(command);
         String requestHash = CanonicalTerms.sha256(command.listingId() + "\n" + command.listingVersionToken() + "\n"
-                + canonicalizer.canonicalInputJson(command.terms()));
+                + canonicalizer.canonicalInputJson(command.terms())
+                // Only a chosen validity is hashed: keys recorded before D139 still replay.
+                + (command.offerValidityBusinessDays() == Contract.MAX_OFFER_VALIDITY_DAYS ? ""
+                        : "\n" + command.offerValidityBusinessDays()));
 
         // The buyer must be allowed to contract before anything else, a replay included (user-service design §3).
         UserInfo buyer = profile(command.buyerId(), "BUYER");
@@ -133,6 +138,8 @@ public class CreateContractUseCase {
             Contract contract = Contract.offerCoffee(new ContractId(contractId), command.listingId(),
                     command.buyerId(), listing.sellerId(), buyer.organizationName(), seller.organizationName(),
                     buyer.email(), seller.email(), terms);
+            contract.chooseOfferValidity(command.offerValidityBusinessDays());
+            contract.openOfferUntil(calendar.deadline(createdAt, contract.getOfferValidityBusinessDays()));
             CoffeeContractView view = transactions.inTransaction(() -> persist(command, requestHash, contract, createdAt));
             log.info("Contract {} offered: buyer={} seller={} listing={} reserved={} kg", contractId,
                     command.buyerId(), listing.sellerId(), command.listingId(), requestedQuantity);

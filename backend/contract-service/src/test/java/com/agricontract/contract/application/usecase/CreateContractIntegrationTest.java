@@ -68,7 +68,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({SpringTransactionRunner.class, CreateContractUseCase.class, ReservationCompensation.class, SignerEligibility.class,
+@Import({com.agricontract.contract.infrastructure.config.BusinessCalendarConfiguration.class, SpringTransactionRunner.class, CreateContractUseCase.class, ReservationCompensation.class, SignerEligibility.class,
         OutboxContractEventPublisher.class,
         JdbcIdempotencyStore.class, ContractRepositoryImpl.class, JdbcSignatureRepository.class, ContractMapper.class,
         JcsTermsCanonicalizer.class, ContractTermsConfiguration.class, ConsentConfiguration.class})
@@ -205,7 +205,7 @@ class CreateContractIntegrationTest {
     }
 
     private static CreateContractCommand command(UUID key) {
-        return new CreateContractCommand(BUYER, key, LISTING, TOKEN, input());
+        return new CreateContractCommand(BUYER, key, LISTING, TOKEN, input(), 5);
     }
 
     private static UserInfo user(String id, String org) {
