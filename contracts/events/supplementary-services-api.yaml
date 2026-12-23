@@ -771,7 +771,7 @@ paths:
         "400": { description: Validation failure }
         "403": { description: Caller is not a SELLER }
 
-  # ---------- notification-service in-app list (planned) ----------
+  # ---------- notification-service in-app list ----------
   /api/v1/notifications/mine:
     get:
       operationId: listMyNotifications
@@ -852,7 +852,7 @@ paths:
         "101": { description: Switching protocols }
         "401": { description: "Ticket missing, unknown, used or expired" }
 
-  # ---------- user-service KYC documents (#748, planned) ----------
+  # ---------- user-service KYC documents (#748) ----------
   /api/v1/users/me/kyc-documents:
     get:
       operationId: listMyKycDocuments
@@ -1382,7 +1382,7 @@ paths:
     get:
       operationId: listSellerListings
       summary: The calling seller's own listings, every status
-      description: Existing endpoint, recorded here. Page shape is the usual one; q, status and sort are planned.
+      description: Existing endpoint, recorded here. Page shape is the usual one plus statusCounts.
       x-owner: product-service
       x-auth: SELLER
       parameters:
@@ -4337,7 +4337,7 @@ components:
       additionalProperties: false
       required: [conversationId, buyerOrganizationId, sellerOrganizationId, kind, status, sellerVisible, contractId, unread]
       properties:
-        lastMessagePreview: {type: [string, 'null'], maxLength: 120, x-implementation: planned, description: 'First 120 characters of the last TEXT message, or the label of the last system message.'}
+        lastMessagePreview: {type: [string, 'null'], maxLength: 120, description: 'First 120 characters of the last TEXT message, or the label of the last system message.'}
         conversationId: {type: string, format: uuid}
         buyerOrganizationId: {type: string, format: uuid}
         buyerOrganizationName: {type: string}
