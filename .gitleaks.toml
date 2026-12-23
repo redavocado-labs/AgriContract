@@ -1,0 +1,31 @@
+# Secret scan of the CI job deployment-policy (verification matrix 26d). All default rules stay on.
+# A real secret that was committed must be revoked first; removing the line does not help, the repository is public.
+title = "AgriContract"
+
+[extend]
+useDefault = true
+
+# generic-api-key guesses from names such as "key" and "token". Rules for real providers are not relaxed anywhere.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "UUIDs: idempotency keys and event ids, never credentials here"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+
+[[rules.allowlists]]
+description = "Made-up values in tests, mocks and the unit test report"
+paths = [
+  '''^backend/[^/]+/src/test/''',
+  '''^backend/[^/]+/test/''',
+  '''\.spec\.ts$''',
+  '''^frontend/src/mocks/''',
+  '''^scripts/unit-test-report/''',
+]
+
+[[rules]]
+id = "private-key"
+
+[[rules.allowlists]]
+description = "Key pair of the bank-service external verifier tests, used nowhere else"
+paths = ['''^backend/bank-service/src/test/resources/external-verifier/dev-private-key\.pem$''']
