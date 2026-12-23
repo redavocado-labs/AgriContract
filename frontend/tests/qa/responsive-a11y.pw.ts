@@ -160,10 +160,11 @@ function commonResponsiveApiHandler(
   }
   if (path === "/api/v1/notifications/mine") {
     return json(200, {
+      unreadCount: 1,
       content: [
         {
           notificationId: "00000000-0000-4000-8000-000000000301",
-          type: "CONTRACT_OFFERED",
+          type: "CONTRACT_OFFER_RECEIVED",
           contractId: "00000000-0000-4000-8000-000000000001",
           milestoneId: null,
           createdAt: "2026-12-01T09:00:00Z",
@@ -172,16 +173,18 @@ function commonResponsiveApiHandler(
       ],
       page: 0,
       size: 20,
-      totalElements: 3,
+      totalElements: 1,
       totalPages: 1,
     })
   }
   if (path === "/api/v1/notifications/preferences") {
     return json(200, {
-      contract: true,
-      delivery: true,
-      dispute: true,
-      money: true,
+      email: {
+        contract: true,
+        delivery: true,
+        dispute: true,
+        money: true,
+      },
     })
   }
   if (path === "/api/v1/contracts") {

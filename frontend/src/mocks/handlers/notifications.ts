@@ -1,43 +1,43 @@
-import { bypass, http, HttpResponse } from "msw"
+import { http, HttpResponse } from "msw"
 import type {
   NotificationItem,
   NotificationPreferences,
 } from "@/features/notifications"
+import { CONTRACT_2_ID, CONTRACT_ID } from "../fixtures/bf04"
 
-const FALLBACK_CONTRACT_A = "a1000000-0000-4000-8000-000000000001"
-const FALLBACK_CONTRACT_B = "a1000000-0000-4000-8000-000000000002"
-const FALLBACK_MILESTONE_A = "b1000000-0000-4000-8000-000000000001"
+const MILESTONE_1_ID = "a1100000-0000-4000-8000-000000000001"
+const MILESTONE_2_ID = "a1100000-0000-4000-8000-000000000002"
 
 function initialNotifications(): NotificationItem[] {
   const now = Date.now()
   return [
     {
       notificationId: "e1000000-0000-4000-8000-000000000001",
-      type: "MILESTONE_FUNDED",
-      contractId: FALLBACK_CONTRACT_A,
-      milestoneId: FALLBACK_MILESTONE_A,
+      type: "MILESTONE_WEIGHED",
+      contractId: CONTRACT_ID,
+      milestoneId: MILESTONE_1_ID,
       createdAt: new Date(now - 20 * 60 * 1000).toISOString(),
       readAt: null,
     },
     {
       notificationId: "e1000000-0000-4000-8000-000000000002",
       type: "CONTRACT_TERMS_REVISED",
-      contractId: FALLBACK_CONTRACT_B,
+      contractId: CONTRACT_2_ID,
       milestoneId: null,
       createdAt: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
       readAt: null,
     },
     {
       notificationId: "e1000000-0000-4000-8000-000000000003",
-      type: "MILESTONE_SETTLED",
-      contractId: FALLBACK_CONTRACT_A,
-      milestoneId: FALLBACK_MILESTONE_A,
+      type: "MILESTONE_CONFIRMED",
+      contractId: CONTRACT_ID,
+      milestoneId: MILESTONE_2_ID,
       createdAt: new Date(now - 24 * 60 * 60 * 1000).toISOString(),
       readAt: new Date(now - 22 * 60 * 60 * 1000).toISOString(),
     },
     {
       notificationId: "e1000000-0000-4000-8000-000000000004",
-      type: "KYC_APPROVED",
+      type: "USER_KYC_RESULT",
       contractId: null,
       milestoneId: null,
       createdAt: new Date(now - 72 * 60 * 60 * 1000).toISOString(),
@@ -59,74 +59,35 @@ function initialPreferences(): NotificationPreferences {
 
 let notificationsStore: NotificationItem[] = initialNotifications()
 let preferencesStore: NotificationPreferences = initialPreferences()
-let liveSynced = false
 
 export function resetNotificationMocks() {
   notificationsStore = initialNotifications()
   preferencesStore = initialPreferences()
-  liveSynced = false
 }
 
-async function syncRealContractIds(request: Request) {
-  if (liveSynced || typeof window === "undefined") return
-  if (import.meta.env.VITE_MOCK_API !== "planned") return
-  liveSynced = true
-
-  const authHeader = request.headers.get("Authorization")
-  if (!authHeader) return
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || window.location.origin
-
-  for (const role of ["BUYER", "SELLER"] as const) {
-    try {
-      const res = await fetch(
-        bypass(
-          new Request(
-            `${baseUrl}/api/v1/contracts?role=${role}&page=0&size=5`,
-            { headers: { Authorization: authHeader } }
-          )
-        )
-      )
-      if (!res.ok) continue
-      const payload = (await res.json()) as {
-        content?: Array<{
-          contractId?: string
-          milestones?: Array<{ milestoneId?: string }>
-        }>
-      }
-      const list = payload.content ?? []
-      if (list.length === 0) continue
-
-      const first = list[0]
-      const second = list[1] ?? first
-      const firstMilestoneId = first?.milestones?.[0]?.milestoneId ?? null
-
-      notificationsStore = notificationsStore.map((item) => {
-        if (item.contractId === FALLBACK_CONTRACT_A && first?.contractId) {
-          return {
-            ...item,
-            contractId: first.contractId,
-            milestoneId: firstMilestoneId,
-          }
-        }
-        if (item.contractId === FALLBACK_CONTRACT_B && second?.contractId) {
-          return {
-            ...item,
-            contractId: second.contractId,
-          }
-        }
-        return item
-      })
-      return
-    } catch {
-      /* Keep fallback IDs when backend is offline. */
-    }
-  }
+function mockMode(): string {
+  if (typeof window === "undefined") return ""
+  return window.sessionStorage.getItem("bf04.mock") ?? ""
 }
 
 export const notificationHandlers = [
-  // TODO(api): in-app-notifications
-  http.get("*/api/v1/notifications/mine", async ({ request }) => {
-    await syncRealContractIds(request)
+  http.get("*/api/v1/notifications/mine", ({ request }) => {
+    const mode = mockMode()
+    if (mode === "error") {
+      return HttpResponse.json(
+        {
+          timestamp: new Date().toISOString(),
+          status: 503,
+          error: "Service Unavailable",
+          code: "NOTIFICATION_SERVICE_UNAVAILABLE",
+          message: "Service unavailable",
+          path: "/api/v1/notifications/mine",
+          traceId: "bf04-notif-503",
+        },
+        { status: 503 }
+      )
+    }
+
     const url = new URL(request.url)
     const unreadParam = url.searchParams.get("unread")
     const page = Math.max(0, Number(url.searchParams.get("page") ?? "0") || 0)
@@ -134,6 +95,17 @@ export const notificationHandlers = [
       100,
       Math.max(1, Number(url.searchParams.get("size") ?? "20") || 20)
     )
+
+    if (mode === "empty") {
+      return HttpResponse.json({
+        unreadCount: 0,
+        content: [],
+        page,
+        size,
+        totalElements: 0,
+        totalPages: 0,
+      })
+    }
 
     const unreadCount = notificationsStore.filter((n) => n.readAt === null).length
     const filtered =
@@ -155,7 +127,6 @@ export const notificationHandlers = [
     })
   }),
 
-  // TODO(api): in-app-notifications
   http.post("*/api/v1/notifications/mine/read", async ({ request }) => {
     const body = (await request.json().catch(() => ({}))) as {
       notificationIds?: string[]
@@ -172,12 +143,10 @@ export const notificationHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  // TODO(api): notification-preferences
   http.get("*/api/v1/notifications/preferences", () => {
     return HttpResponse.json(preferencesStore)
   }),
 
-  // TODO(api): notification-preferences
   http.put("*/api/v1/notifications/preferences", async ({ request }) => {
     const body = (await request.json()) as NotificationPreferences
     preferencesStore = {
@@ -189,5 +158,15 @@ export const notificationHandlers = [
       },
     }
     return HttpResponse.json(preferencesStore)
+  }),
+
+  http.post("*/api/v1/ws-tickets", () => {
+    return HttpResponse.json(
+      {
+        ticket: "bf04-mock-ws-ticket-00000000000000000001",
+        expiresAt: new Date(Date.now() + 30_000).toISOString(),
+      },
+      { status: 201 }
+    )
   }),
 ]
