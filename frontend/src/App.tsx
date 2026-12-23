@@ -87,6 +87,9 @@ const NotificationsPage = lazy(() =>
 const WorkspacePage = lazy(() =>
   import("@/routes/workspace-page").then((module) => ({ default: module.WorkspacePage }))
 )
+const MoneyPage = lazy(() =>
+  import("@/routes/money-page").then((module) => ({ default: module.MoneyPage }))
+)
 const RfqsPage = lazy(() =>
   import("@/routes/rfqs-page").then((module) => ({ default: module.RfqsPage }))
 )
@@ -208,6 +211,7 @@ function RouteContent() {
               <Route element={<RequireRole roles={["BUYER", "SELLER"]} />}>
                 <Route path="/contracts" element={<ContractsPage />} />
                 <Route path="/contracts/:id" element={<ContractDetailPage />} />
+                <Route path="/workspace/money" element={<MoneyPage />} />
                 <Route path="/workspace/messages" element={<MessagesPage />} />
                 <Route path="/workspace/messages/:conversationId" element={<MessagesPage />} />
                 <Route path="/workspace/organization" element={<OrganizationTeamPage />} />
