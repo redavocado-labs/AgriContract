@@ -282,6 +282,7 @@ Mọi PDF rời sàn (hợp đồng đã ký, sao kê, bảng kê 02/TNDN, gói 
 - Tuần = 00:00 thứ Hai tới trước 00:00 thứ Hai kế, giờ Việt Nam, theo `created_at`; mọi chủ thể, thứ tự `globalSeq`; cột giống xuất tay (`exportAuditRecords`).
 - Lưu ở file-service qua `storeSystemGenerated` (`text/csv`). Tuần không vừa 10 MiB → cắt thành nhiều file theo ranh giới bản ghi, mỗi file có dòng tiêu đề riêng. Tuần không có bản ghi → vẫn 1 file chỉ có dòng tiêu đề, để nhìn vào biết job đã chạy.
 - `Idempotency-Key = audit-week:<thứ Hai>:<phần>`: chạy lại không sinh file trùng. Bảng `audit_weekly_export` giữ fileId, phần, khoảng `globalSeq`, số bản ghi, SHA-256; chỉ ghi khi đủ mọi phần của tuần.
+- Lưu `fileId` vào `audit_weekly_export` xong thì gọi `confirmAttached` cho từng file; chưa gọi được thì lần chạy sau gọi lại. File không được xác nhận bị file-service coi là mồ côi và xoá sau 1 tuần (file-service §7).
 - Lỡ tuần (service tắt, file-service lỗi) → lần chạy sau xuất bù mọi tuần còn thiếu, từ tuần của bản ghi đầu tiên.
 - Giữ vĩnh viễn như audit chain (data-governance §8): nội dung là bản sao của chain.
 - ADMIN xem danh sách và tải (`listWeeklyAuditExports`, `downloadWeeklyAuditExport`). Mỗi lượt **tải** ghi một `AUDIT_VIEWED` (§4.6); xem danh sách thì không, vì chỉ có metadata.

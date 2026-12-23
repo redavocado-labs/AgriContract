@@ -3544,7 +3544,7 @@ components:
         status: { const: READY }
         storageHash: { type: string, pattern: '^[a-f0-9]{64}$', description: 'SHA-256 of the stored bytes, so the generating service can record it next to its own document hash.' }
         fileSize: { type: integer, minimum: 1, maximum: 10485760 }
-        contentType: { const: application/pdf }
+        contentType: { enum: [application/pdf, text/csv, application/geo+json], description: 'The type that was stored, without parameters.' }
     CategorySummary:
       type: object
       additionalProperties: false
