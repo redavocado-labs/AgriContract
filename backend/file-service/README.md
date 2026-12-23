@@ -62,15 +62,16 @@ without a length is not read; the answer carries `Connection: close`.
 
 ## `POST /internal/v1/files/system-generated` (storeSystemGenerated, `store()`)
 
-A service stores a PDF it **generated itself**: the final contract PDF (contract-service), an EUDR report
-(audit-service). Never a file that came from an end-user: that goes through `storeOnBehalfOf` and the virus scan, and
-keeping that line is the calling service's job (design §2.1). Body, `Content-Length`, the 10 MiB cap, the unread
-body and the `Idempotency-Key` rules are those of `storeOnBehalfOf`; what differs:
+A service stores a file it **generated itself**: the final contract PDF (contract-service), an EUDR report or the
+weekly audit export (audit-service, D166). Never a file that came from an end-user: that goes through
+`storeOnBehalfOf` and the virus scan, and keeping that line is the calling service's job (design §2.1). Body,
+`Content-Length`, the 10 MiB cap, the unread body and the `Idempotency-Key` rules are those of `storeOnBehalfOf`;
+what differs:
 
 | | |
 | --- | --- |
 | `X-Service-Id` | `contract-service` or `audit-service`, exactly; stored as `uploaded_by`. Anything else is a 400 |
-| `Content-Type` | `application/pdf` only |
+| `Content-Type` | `application/pdf`, `text/csv` or `application/geo+json`; parameters are dropped |
 | Channel | `SYSTEM_GENERATED`, fixed by the route |
 | Answer | **201** `{fileId, status: "READY", storageHash, fileSize, contentType}`: no scan, so the file is `READY` at once and `GET` serves it; no `file.ready`/`file.failed` is published for it |
 
@@ -237,7 +238,7 @@ safe. A failed run is logged and the next one tries again.
 | Policy | Channel | Content types | Cap |
 | --- | --- | --- | --- |
 | `DIRECT_UPLOAD_POLICY` | `DIRECT_UPLOAD` | `image/jpeg`, `image/png`, `application/pdf` | 10 MiB |
-| `SYSTEM_GENERATED_POLICY` | `SYSTEM_GENERATED` | `application/pdf` | 10 MiB |
+| `SYSTEM_GENERATED_POLICY` | `SYSTEM_GENERATED` | `application/pdf`, `text/csv`, `application/geo+json` | 10 MiB |
 
 A policy also says whether its files are scanned (`virusScan`): a scanned file is recorded `PROCESSING`, an unscanned
 one (`SYSTEM_GENERATED` only) `READY`.

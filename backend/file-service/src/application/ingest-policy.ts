@@ -31,14 +31,15 @@ export const DIRECT_UPLOAD_POLICY: IngestPolicy = {
 };
 
 /**
- * SYSTEM_GENERATED (store(), §3, D88): a PDF the platform made itself (the
- * final contract PDF, an EUDR report), at most 10 MiB, READY at once with no
- * scan.
+ * SYSTEM_GENERATED (store(), §3, D88, D166): a file the platform made itself:
+ * a PDF (the final contract, an EUDR report), a CSV (the weekly audit export)
+ * or GeoJSON (the EUDR evidence package). At most 10 MiB, READY at once with
+ * no scan.
  */
 export const SYSTEM_GENERATED_POLICY: IngestPolicy = {
   channel: 'SYSTEM_GENERATED',
   maxBytes: 10 * MiB,
-  contentTypes: ['application/pdf'],
+  contentTypes: ['application/pdf', 'text/csv', 'application/geo+json'],
   virusScan: false,
 };
 

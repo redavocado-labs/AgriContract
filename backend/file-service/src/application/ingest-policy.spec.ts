@@ -15,12 +15,12 @@ describe('DIRECT_UPLOAD_POLICY (file-service-phase2-design.md §3)', () => {
   });
 });
 
-describe('SYSTEM_GENERATED_POLICY (store(), §3, D88)', () => {
-  it('accepts PDF only, up to 10 MiB, with no scan', () => {
+describe('SYSTEM_GENERATED_POLICY (store(), §3, D88, D166)', () => {
+  it('accepts PDF, CSV and GeoJSON only, up to 10 MiB, with no scan', () => {
     expect(SYSTEM_GENERATED_POLICY).toEqual({
       channel: 'SYSTEM_GENERATED',
       maxBytes: 10 * 1024 * 1024,
-      contentTypes: ['application/pdf'],
+      contentTypes: ['application/pdf', 'text/csv', 'application/geo+json'],
       virusScan: false,
     });
   });

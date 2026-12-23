@@ -330,6 +330,8 @@ describe('POST /internal/v1/files (storeOnBehalfOf)', () => {
 
     it.each([
       ['a type outside the whitelist', 'image/gif'],
+      ['a type only a service may store', 'text/csv'],
+      ['another one', 'application/geo+json'],
       ['a multipart form', 'multipart/form-data; boundary=x'],
     ])('Content-Type: %s', async (_case, type) => {
       expectEnvelope(400, 'VALIDATION_ERROR', await post(pdf, type));
