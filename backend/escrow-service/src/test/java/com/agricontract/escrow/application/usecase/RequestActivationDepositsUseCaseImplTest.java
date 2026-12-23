@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,6 +99,16 @@ class RequestActivationDepositsUseCaseImplTest {
             @Override
             public void insert(EscrowContract contract) {
                 stored.add(contract);
+            }
+
+            @Override
+            public Optional<EscrowContract> find(String contractId) {
+                throw new UnsupportedOperationException("requesting deposits reads no contract");
+            }
+
+            @Override
+            public List<String> findIdsBySeller(String userId) {
+                throw new UnsupportedOperationException("requesting deposits reads no contract");
             }
 
             @Override

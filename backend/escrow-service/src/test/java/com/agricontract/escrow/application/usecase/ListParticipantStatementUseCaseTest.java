@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +38,7 @@ class ListParticipantStatementUseCaseTest {
 
     private final BankLedgerReader ledger = mock(BankLedgerReader.class);
     private final EscrowContractRepository contracts = mock(EscrowContractRepository.class);
-    private final ListParticipantStatementUseCase statement = new ListParticipantStatementUseCase(ledger, contracts);
+    private final ListParticipantStatementUseCase statement = new ListParticipantStatementUseCase(ledger, contracts, Clock.systemUTC());
 
     @BeforeEach
     void ledgerOfTheContract() {
