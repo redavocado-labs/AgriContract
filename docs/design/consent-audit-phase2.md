@@ -19,7 +19,7 @@ Rà trên `main` (02/12/2026) và nhánh FE `feat/fe-redesign`:
 
 Với mỗi consent đối chiếu ba thứ: câu người dùng thấy, việc backend thật sự làm, và bản ghi chấp thuận (ai, câu chữ nào, phiên bản, hash, lúc nào).
 
-Mức: **OK** · **SỬA CÂU** (câu hứa khác việc hệ thống làm) · **SỬA CODE** (thiếu bản ghi hoặc thiếu kiểm) · **CHỐT** (cần Cường quyết).
+Mức: **OK** · **XONG** (đã sửa theo cột Việc; câu nguyên văn nằm ở `contract-service/src/main/resources/consent-statement/`) · **SỬA CÂU** (câu hứa khác việc hệ thống làm) · **SỬA CODE** (thiếu bản ghi hoặc thiếu kiểm) · **CHỐT** (cần Cường quyết).
 
 ## 2. Consent gắn hành động (contract-service)
 
@@ -29,13 +29,13 @@ Mức: **OK** · **SỬA CÂU** (câu hứa khác việc hệ thống làm) · *
 | `CANCEL_ACTIVATION_AS_*` 1.0 | huỷ vì cọc chưa khoá, hoàn đúng chủ, không ai bị phạt, OTP | đúng D42 | OK | |
 | `DECLARE_SELLER_WEIGHT_AS_SELLER` 1.0 | số cân thật, ảnh thật, chịu trách nhiệm | đúng; sửa được trong 1 tiếng (D75) mỗi lần là consent mới | OK | |
 | `RECORD_BUYER_RECEIPT_AS_BUYER` 1.0 | số không sửa được sau khi gửi | đúng D76 | OK | |
-| `CONFIRM_CLEAN_RECEIPT_AS_BUYER` 1.0 | "…không làm mất quyền khiếu nại hay giám định còn hiệu lực theo hợp đồng" | xác nhận sạch → đợt tất toán, **trên nền tảng không còn đường báo lỗi hay giám định** cho đợt đó | **SỬA CÂU** | Bản 1.1: "…Sau khi xác nhận, đợt này được tất toán và không báo lỗi lại trên AgriContract được; quyền khiếu nại theo pháp luật ngoài nền tảng không bị ảnh hưởng." |
+| `CONFIRM_CLEAN_RECEIPT_AS_BUYER` 1.0 | "…không làm mất quyền khiếu nại hay giám định còn hiệu lực theo hợp đồng" | xác nhận sạch → đợt tất toán, **trên nền tảng không còn đường báo lỗi hay giám định** cho đợt đó | **XONG** (#849) | Bản 1.1: "…Sau khi xác nhận, đợt này được tất toán và không báo lỗi lại trên AgriContract được; quyền khiếu nại theo pháp luật ngoài nền tảng không bị ảnh hưởng." |
 | `FLAG_MILESTONE_ISSUE_AS_BUYER` 1.1 | báo lỗi, tiền giữ lại, cam kết giữ riêng lô | đúng D80/D89 | OK | |
-| `CONTEST_MILESTONE_FLAG_AS_SELLER` 1.0 | "bên không được kết quả giám định ủng hộ **chịu phí giám định**" | phí chỉ **ghi tên bên chịu** trên quyết định, nền tảng **không thu tiền** phí (D57 điểm 4) | **SỬA CÂU** | Bản 1.1: "…bên không được kết quả giám định ủng hộ được ghi nhận là bên chịu phí giám định theo hợp đồng; AgriContract không thu khoản phí này." |
-| `CLAIM_FORCE_MAJEURE_AS_SELLER` 1.0 | đúng D127 | khớp | OK | |
-| `RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR` 1.0 | đúng D127/D129 | lưu cùng quyết định | OK | |
-| `CONCEDE_DISPUTE_AS_BUYER/SELLER` 1.0 | con số, không làm lại được, huỷ giám định; seller: chịu phạt + khoá nếu có lỗi | thêm: **kết thúc sau khung miễn phí 4 giờ → bên nhận thua chịu phí giám định** (D57) — câu không nói | **SỬA CÂU** | Bản 1.1 thêm: "Nếu giám định đã được giao quá 4 giờ, tôi được ghi nhận là bên chịu phí giám định." (FE chỉ hiện câu này khi đã quá khung — dùng hai phiên bản hoặc chèn biến như `[X]`) |
-| `SETTLE_DISPUTE_AS_*` 1.0 | không bên nào có lỗi | thêm: **sau khung 4 giờ bên đã yêu cầu giám định chịu phí** (D57) | **SỬA CÂU** | Bản 1.1 thêm: "Nếu giám định đã được giao quá 4 giờ, bên đã yêu cầu giám định được ghi nhận là bên chịu phí giám định." |
+| `CONTEST_MILESTONE_FLAG_AS_SELLER` 1.0 | "bên không được kết quả giám định ủng hộ **chịu phí giám định**" | phí chỉ **ghi tên bên chịu** trên quyết định, nền tảng **không thu tiền** phí (D57 điểm 4) | **XONG** (#849) | Bản 1.1: "…bên không được kết quả giám định ủng hộ được ghi nhận là bên chịu phí giám định theo hợp đồng; AgriContract không thu khoản phí này." |
+| `CLAIM_FORCE_MAJEURE_AS_SELLER` 1.1 | đúng D127 | khớp | OK | Bản 1.1 (#1026) chỉ đổi "Arbitrator" thành "Trọng tài của nền tảng" |
+| `RESOLVE_FORCE_MAJEURE_AS_ARBITRATOR` 1.1 | đúng D127/D129 | lưu cùng quyết định | OK | Bản 1.1 (#1026) chỉ đổi "một Arbitrator khác" thành "một Trọng tài khác của nền tảng" |
+| `CONCEDE_DISPUTE_AS_BUYER/SELLER` 1.0 | con số, không làm lại được, huỷ giám định; seller: chịu phạt + khoá nếu có lỗi | thêm: **kết thúc sau khung miễn phí 4 giờ → bên nhận thua chịu phí giám định** (D57) — câu 1.0 không nói | **XONG** (#849) | Bản 1.1 thêm: "Nếu giám định đã được giao quá 4 giờ, hoặc đã làm mà chưa kết luận được, tôi được ghi nhận là bên chịu phí giám định; AgriContract không thu khoản phí này." (luôn hiện, một phiên bản) |
+| `SETTLE_DISPUTE_AS_*` 1.0 | không bên nào có lỗi | thêm: **sau khung 4 giờ bên đã yêu cầu giám định chịu phí** (D57) | **XONG** (#849) | Bản 1.1 thêm: "Khi thoả thuận có hiệu lực, nếu giám định đã được giao quá 4 giờ thì bên đã yêu cầu giám định (bên bán, nếu hệ thống tự yêu cầu) được ghi nhận là bên chịu phí giám định; nếu giám định đã làm mà chưa kết luận được thì phí được ghi nhận chia đôi; AgriContract không thu khoản phí này." |
 
 **FE chép tay câu chữ** (3 file nêu ở §1). Hiện khớp từng chữ với server, nhưng mỗi lần đổi phiên bản phải sửa hai nơi và dễ lệch: server tính hash trên câu của server, người dùng lại đọc câu của FE. **SỬA CODE:** thêm API đọc câu chữ consent hành động đang hiệu lực (contract-service, cùng dạng `getConsentStatement` của user-service) và FE chỉ hiện câu do server trả; biến như `[X]` do FE điền từ số server trả.
 
