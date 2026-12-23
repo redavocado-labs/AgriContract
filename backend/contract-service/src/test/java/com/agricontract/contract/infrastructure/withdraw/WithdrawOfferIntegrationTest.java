@@ -32,6 +32,7 @@ import com.agricontract.contract.application.port.UserPort;
 import com.agricontract.contract.application.service.OtpChallengeIssuer;
 import com.agricontract.contract.application.service.SignerEligibility;
 import com.agricontract.contract.application.service.SigningConsentRecorder;
+import com.agricontract.contract.application.usecase.ExpireOffersUseCase;
 import com.agricontract.contract.application.usecase.InitiateSignUseCase;
 import com.agricontract.contract.application.usecase.VerifyOtpAndSignUseCase;
 import com.agricontract.contract.application.usecase.WithdrawOfferUseCase;
@@ -106,7 +107,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, JdbcMilestoneRepository.class, JdbcBreachCaseRepository.class, JdbcMutualTerminationProposalRepository.class, JdbcRemedyDecisionRepository.class, JdbcContractTerminationRepository.class, BusinessCalendarConfiguration.class, SpringTransactionRunner.class, WithdrawOfferUseCase.class, InitiateSignUseCase.class, VerifyOtpAndSignUseCase.class,
+@Import({JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, JdbcMilestoneRepository.class, JdbcBreachCaseRepository.class, JdbcMutualTerminationProposalRepository.class, JdbcRemedyDecisionRepository.class, JdbcContractTerminationRepository.class, BusinessCalendarConfiguration.class, SpringTransactionRunner.class, WithdrawOfferUseCase.class, ExpireOffersUseCase.class, InitiateSignUseCase.class, VerifyOtpAndSignUseCase.class,
         SignerEligibility.class, OtpChallengeIssuer.class, SigningConsentRecorder.class,
         JdbcOtpChallengeRepository.class, JdbcSignatureRepository.class, JdbcConsentEvidenceRepository.class,
         JdbcIdempotencyStore.class, OtpConfiguration.class, ConsentConfiguration.class, ContractRepositoryImpl.class,
@@ -150,6 +151,7 @@ class WithdrawOfferIntegrationTest {
     }
 
     @Autowired WithdrawOfferUseCase withdraw;
+    @Autowired ExpireOffersUseCase expireOffers;
     @Autowired InitiateSignUseCase initiateSign;
     @Autowired VerifyOtpAndSignUseCase verifySign;
     @Autowired ContractRepositoryImpl contracts;
@@ -293,6 +295,109 @@ class WithdrawOfferIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    /** D139: past the deadline the system withdraws the offer and mails both parties; a second run does nothing. */
+    @Test
+    void anExpiredOffer_isWithdrawnBySystem_once_andBothPartiesAreMailed() throws Exception {
+        openUntil(Instant.now().minusSeconds(1));
+
+        expireOffers.execute();
+        expireOffers.execute();
+
+        assertThat(status()).isEqualTo(ContractStatus.WITHDRAWN);
+        List<JsonNode> withdrawn = outbox("contract.withdrawn");
+        assertThat(withdrawn).hasSize(1);
+        FrozenSchemas.assertEvent("contractWithdrawn", withdrawn.get(0));
+        List<JsonNode> terminated = outbox("contract.terminated");
+        assertThat(terminated).hasSize(1);
+        FrozenSchemas.assertEvent("contractTerminated", terminated.get(0));
+        assertThat(terminated.get(0).at("/payload/terminationType").asText()).isEqualTo("WITHDRAW_OFFER");
+        assertThat(terminated.get(0).at("/payload/requestedBy").asText()).isEqualTo("SYSTEM");
+        List<JsonNode> notices = outbox("notification.contract_terminated_requested");
+        assertThat(notices).hasSize(1);
+        FrozenSchemas.assertCommand("contractTerminatedRequested", notices.get(0));
+        assertThat(notices.get(0).at("/payload/requestedBy").asText()).isEqualTo("SYSTEM");
+        assertThat(notices.get(0).at("/payload/recipients").findValuesAsText("role"))
+                .containsExactly("BUYER", "SELLER");
+    }
+
+    @Test
+    void anOfferBeforeItsDeadline_orSignedByBoth_isLeftAlone() {
+        openUntil(Instant.now().plusSeconds(3600));
+        expireOffers.execute();
+        assertThat(status()).isEqualTo(ContractStatus.OFFERED);
+
+        sign(SELLER, SignerRole.SELLER);
+        sign(BUYER, SignerRole.BUYER);
+        jdbc.update("UPDATE contracts SET offer_expires_at = ? WHERE contract_id = ?",
+                Timestamp.from(Instant.now().minusSeconds(60)), id());
+        expireOffers.execute();
+        assertThat(status()).isEqualTo(ContractStatus.SIGNED);
+        assertThat(outbox("contract.withdrawn")).isEmpty();
+    }
+
+    /** One signature does not move the deadline: the offer still expires, and the other party's code is killed. */
+    @Test
+    void oneSignature_doesNotKeepAnOfferOpen() {
+        openUntil(Instant.now().plusSeconds(3600));
+        Instant before = contracts.findById(contract.getContractId()).orElseThrow().getOfferExpiresAt();
+        sign(SELLER, SignerRole.SELLER);
+        assertThat(contracts.findById(contract.getContractId()).orElseThrow().getOfferExpiresAt()).isEqualTo(before);
+
+        initiateSign.execute(new InitiateSignCommand(id(), BUYER, UUID.randomUUID(), SignerRole.BUYER, "1.0", hash(),
+                Instant.now()));
+        openUntil(Instant.now().minusSeconds(1));
+        expireOffers.execute();
+
+        assertThat(status()).isEqualTo(ContractStatus.WITHDRAWN);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM signature_otp WHERE contract_id = ?"
+                + " AND verified_at IS NULL AND expires_at > ?", Integer.class, id(),
+                Timestamp.from(Instant.now()))).isZero();
+    }
+
+    /** The job and the second signature at once: the row lock lets exactly one of them happen. */
+    @RepeatedTest(5)
+    void expiryRacingTheSecondSignature_exactlyOneWins() throws Exception {
+        sign(SELLER, SignerRole.SELLER);
+        SignChallengeView buyerCode = initiateSign.execute(new InitiateSignCommand(id(), BUYER, UUID.randomUUID(),
+                SignerRole.BUYER, "1.0", hash(), Instant.now()));
+        String code = lastEmail().otpCode();
+        openUntil(Instant.now().minusSeconds(1));
+
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> signed = pool.submit(() -> {
+                start.await();
+                try {
+                    verifySign.execute(new VerifySignCommand(id(), BUYER, UUID.randomUUID(), buyerCode.otpId(), code,
+                            Instant.now(), null));
+                    return true;
+                } catch (ContractConflictException refused) {
+                    return false;
+                }
+            });
+            Future<?> expired = pool.submit(() -> {
+                start.await();
+                return expireOffers.execute();
+            });
+            start.countDown();
+            boolean signWon = signed.get(30, TimeUnit.SECONDS);
+            expired.get(30, TimeUnit.SECONDS);
+
+            assertThat(status()).isEqualTo(signWon ? ContractStatus.SIGNED : ContractStatus.WITHDRAWN);
+            assertThat(outbox("contract.signed")).hasSize(signWon ? 1 : 0);
+            assertThat(outbox("contract.withdrawn")).hasSize(signWon ? 0 : 1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private void openUntil(Instant expiresAt) {
+        Contract open = contracts.findById(contract.getContractId()).orElseThrow();
+        open.openOfferUntil(expiresAt);
+        contracts.save(open);
     }
 
     private void sign(String user, SignerRole role) {
