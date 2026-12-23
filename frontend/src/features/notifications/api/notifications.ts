@@ -51,7 +51,7 @@ export async function listMyNotifications(
 
 export async function markMyNotificationsRead(
   notificationIds?: string[],
-  idempotencyKey = newIdempotencyKey()
+  idempotencyKey: string = newIdempotencyKey()
 ): Promise<void> {
   await apiClient.post(
     "/api/v1/notifications/mine/read",
@@ -73,7 +73,7 @@ export async function getMyNotificationPreferences(
 
 export async function updateMyNotificationPreferences(
   body: NotificationPreferences,
-  idempotencyKey = newIdempotencyKey()
+  idempotencyKey: string = newIdempotencyKey()
 ): Promise<NotificationPreferences> {
   const response = await apiClient.put("/api/v1/notifications/preferences", body, {
     headers: { "Idempotency-Key": idempotencyKey },
