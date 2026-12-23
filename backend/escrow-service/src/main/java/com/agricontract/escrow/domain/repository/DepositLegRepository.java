@@ -1,6 +1,7 @@
 package com.agricontract.escrow.domain.repository;
 
 import com.agricontract.escrow.domain.model.DepositLeg;
+import com.agricontract.escrow.domain.model.StuckLeg;
 
 import java.time.Instant;
 import java.util.List;
@@ -20,4 +21,7 @@ public interface DepositLegRepository {
 
     /** Contracts with a lock (FAILED) or a return (RETURN_FAILED) whose resend is due. */
     List<String> findContractsWithRetryDue(Instant now, int limit);
+
+    /** Legs waiting for the bank since cutoff or before that OPERATOR was not alerted about, longest first (D68). */
+    List<StuckLeg> findStuck(Instant cutoff, int limit);
 }

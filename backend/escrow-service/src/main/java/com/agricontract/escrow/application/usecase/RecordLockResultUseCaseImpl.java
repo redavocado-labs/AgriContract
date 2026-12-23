@@ -3,6 +3,7 @@ package com.agricontract.escrow.application.usecase;
 import com.agricontract.escrow.application.dto.LockResultCommand;
 import com.agricontract.escrow.application.port.DepositEventPublisher;
 import com.agricontract.escrow.application.port.LockCommandPublisher;
+import com.agricontract.escrow.application.port.OperatorAlertPublisher;
 import com.agricontract.escrow.domain.exception.InvalidDepositLegException;
 import com.agricontract.escrow.domain.model.ActivationDeposits;
 import com.agricontract.escrow.domain.model.DepositLeg;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Applies one bank result to its deposit leg (#102, D39):
@@ -43,6 +45,7 @@ public class RecordLockResultUseCaseImpl implements RecordLockResultUseCase {
     private final DepositLegRepository legs;
     private final DepositEventPublisher events;
     private final LockCommandPublisher bankCommands;
+    private final OperatorAlertPublisher alerts;
     private final RetrySchedule retrySchedule;
     private final Clock clock;
 
@@ -56,6 +59,8 @@ public class RecordLockResultUseCaseImpl implements RecordLockResultUseCase {
                         + " was requested as " + command.sourceEventId()));
         requireSameRequest(leg, command);
         Instant now = clock.instant();
+        // A lock result answers a wait for the lock only: a late one never resolves the wait for a return.
+        var alertedWait = leg.alertedWait().filter(w -> w.bankCommandEventId().equals(command.sourceEventId()));
         boolean failedBefore = new ActivationDeposits(contractLegs).lockFailed();
         boolean refundSettledBefore = new ActivationDeposits(contractLegs).refundSettled();
 
@@ -66,6 +71,7 @@ public class RecordLockResultUseCaseImpl implements RecordLockResultUseCase {
                 return;
             }
             legs.update(leg);
+            resolved(leg, alertedWait, command);
             if (leg.getStatus() == DepositLegStatus.RETURN_REQUESTED) {
                 // Locked after the parties cancelled (#247): the bank ledger holds the money, so it goes back now.
                 bankCommands.returnRequested(leg, command.correlationId(), command.eventId());
@@ -93,6 +99,7 @@ public class RecordLockResultUseCaseImpl implements RecordLockResultUseCase {
         }
         if (outcome == DepositLeg.FailureOutcome.CANCELLED) {
             legs.update(leg);
+            resolved(leg, alertedWait, command);
             ActivationDeposits deposits = new ActivationDeposits(contractLegs);
             log.info("event=deposit_leg_cancelled contractId={} leg={}", command.contractId(), leg.getParty());
             if (!refundSettledBefore && deposits.refundSettled()) {
@@ -108,10 +115,17 @@ public class RecordLockResultUseCaseImpl implements RecordLockResultUseCase {
             return;
         }
         legs.update(leg);
+        resolved(leg, alertedWait, command);
         log.warn("event=deposit_leg_lock_failed contractId={} leg={} failures={} nextAttemptAt={} reason={}",
                 command.contractId(), leg.getParty(), leg.getFailedAttempts(), leg.getNextAttemptAt(),
                 command.failureReason());
         reportIfLockFailedNow(failedBefore, new ActivationDeposits(contractLegs), command);
+    }
+
+    /** D68: the leg OPERATOR was told is stuck got its bank result. */
+    private void resolved(DepositLeg leg, Optional<DepositLeg.StuckWait> alertedWait, LockResultCommand command) {
+        alertedWait.ifPresent(wait -> alerts.depositLeg(leg, OperatorAlertPublisher.DepositLegStage.RESOLVED,
+                wait.bankCommandEventId(), wait.since(), command.correlationId(), command.eventId()));
     }
 
     private void reportIfLockFailedNow(boolean failedBefore, ActivationDeposits deposits, LockResultCommand command) {

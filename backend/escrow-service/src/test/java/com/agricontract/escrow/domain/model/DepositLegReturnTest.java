@@ -54,6 +54,29 @@ class DepositLegReturnTest {
         assertThat(locking.getReturnRequestEventId()).isNotNull();
     }
 
+    /** D68: one wait lasts from the command to its result; a cancel meanwhile neither restarts nor re-alerts it. */
+    @Test
+    void waitForTheBank_isAlertedOnce_acrossACancel_andEndsWithTheResult() {
+        DepositLeg leg = requested();
+        Instant sent = leg.getWaitingSince();
+        assertThat(leg.isStuck(sent.minusMillis(1))).isFalse();
+        assertThat(leg.isStuck(sent)).isTrue();
+        leg.stuckAlerted(NOW);
+        leg.stopForRefund(NOW.plusSeconds(60));
+        assertThat(leg.getStatus()).isEqualTo(DepositLegStatus.CANCEL_PENDING);
+        assertThat(leg.getWaitingSince()).isEqualTo(sent);
+        assertThat(leg.isStuck(NOW.plusSeconds(3600))).isFalse();
+        assertThat(leg.alertedWait()).contains(new DepositLeg.StuckWait(sent, leg.getRequestEventId()));
+
+        leg.markLocked(UUID.randomUUID().toString(), NOW.plusSeconds(90));
+        assertThat(leg.alertedWait()).as("the return is a new wait").isEmpty();
+        assertThat(leg.getWaitingSince()).isEqualTo(NOW.plusSeconds(90));
+        assertThat(leg.bankCommandInFlight()).isEqualTo(leg.getReturnRequestEventId());
+
+        leg.markReturnFailed("bank down", NOW.plusSeconds(100), SCHEDULE);
+        assertThat(leg.getWaitingSince()).as("a failed leg waits for its resend, not for the bank").isNull();
+    }
+
     @Test
     void returnConfirmed_once() {
         DepositLeg leg = locked();

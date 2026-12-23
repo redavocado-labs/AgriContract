@@ -1,6 +1,7 @@
 package com.agricontract.escrow.infrastructure.messaging;
 
 import com.agricontract.escrow.application.port.OperatorAlertPublisher;
+import com.agricontract.escrow.domain.model.DepositLeg;
 import com.agricontract.escrow.domain.model.RemedyLeg;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.outbox.OutboxWriter;
@@ -25,12 +26,30 @@ import java.util.UUID;
 public class OutboxOperatorAlertPublisher implements OperatorAlertPublisher {
 
     static final String PRODUCER = "escrow-service";
+    static final String LEG_ALERT = "notification.escrow_leg_alert_requested";
     static final String REMEDY_LEG_ALERT = "notification.escrow_remedy_leg_alert_requested";
     static final String REMEDY_REJECTED = "notification.escrow_remedy_rejected_requested";
     static final int MAX_REASON = 500;
 
     private final OutboxWriter outbox;
     private final Clock clock;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void depositLeg(DepositLeg leg, DepositLegStage stage, String bankCommandEventId, Instant since,
+                           String correlationId, String causationId) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", leg.getContractId());
+        payload.put("legId", leg.getLegId());
+        payload.put("legKind", "DEPOSIT");
+        payload.put("party", leg.getParty().name());
+        payload.put("legStatus", leg.getStatus().name());
+        payload.put("amount", leg.getAmount().amount().setScale(2).toPlainString());
+        payload.put("bankCommandEventId", bankCommandEventId);
+        payload.put("since", since.toString());
+        payload.put("stage", stage.name());
+        append(LEG_ALERT, leg.getContractId(), correlationId, causationId, payload);
+    }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)

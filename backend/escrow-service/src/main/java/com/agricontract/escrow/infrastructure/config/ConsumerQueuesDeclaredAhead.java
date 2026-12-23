@@ -35,6 +35,7 @@ public class ConsumerQueuesDeclaredAhead {
     static final String LOCK_CLEARED_QUEUE = "contract-svc." + LOCK_CLEARED_KEY;
 
     static final String NOTIFICATION_DLX = "notification-svc.escrow.dlx";
+    static final String LEG_ALERT_KEY = "notification.escrow_leg_alert_requested";
     static final String REMEDY_LEG_ALERT_KEY = "notification.escrow_remedy_leg_alert_requested";
     static final String REMEDY_REJECTED_KEY = "notification.escrow_remedy_rejected_requested";
 
@@ -88,6 +89,27 @@ public class ConsumerQueuesDeclaredAhead {
     @Bean
     DirectExchange notificationEscrowDlx() {
         return new DirectExchange(NOTIFICATION_DLX, true, false);
+    }
+
+    /** Deposit leg alerts (D68): notification-service declares this queue itself, the same way. */
+    @Bean
+    Queue notificationLegAlertQueue() {
+        return notificationQueue(LEG_ALERT_KEY);
+    }
+
+    @Bean
+    Queue notificationLegAlertDlq() {
+        return QueueBuilder.durable("notification-svc." + LEG_ALERT_KEY + ".dlq").build();
+    }
+
+    @Bean
+    Binding notificationLegAlertBinding() {
+        return BindingBuilder.bind(notificationLegAlertQueue()).to(ESCROW).with(LEG_ALERT_KEY);
+    }
+
+    @Bean
+    Binding notificationLegAlertDlqBinding() {
+        return BindingBuilder.bind(notificationLegAlertDlq()).to(notificationEscrowDlx()).with(LEG_ALERT_KEY);
     }
 
     @Bean

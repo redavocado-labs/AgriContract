@@ -4,6 +4,7 @@ import com.agricontract.escrow.domain.exception.InvalidDepositLegException;
 import lombok.Getter;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 // One contract-level deposit to lock at activation (milestone-escrow design §2.3, §3.1). Escrow keeps the leg's
@@ -28,6 +29,12 @@ public final class DepositLeg {
     private String returnLedgerEntryId;     // bank ledger row of the return, set when RETURNED
     private final Instant createdAt;
     private Instant updatedAt;
+    private Instant waitingSince;           // #528: when the bank command in flight was sent; null when none is
+    private Instant stuckAlertedAt;         // #528: when OPERATOR was told this wait is too long; null otherwise
+
+    /** A wait for the bank that OPERATOR was alerted about: what a RESOLVED alert must repeat (D68). */
+    public record StuckWait(Instant since, String bankCommandEventId) {
+    }
 
     /** What a bank.lock_failed did to the leg. */
     public enum FailureOutcome {
@@ -104,7 +111,7 @@ public final class DepositLeg {
         requireUuid("contractId", contractId);
         requireUuid("userId", userId);
 
-        return new DepositLeg(
+        DepositLeg leg = new DepositLeg(
                 UUID.randomUUID().toString(),
                 contractId,
                 party,
@@ -121,6 +128,52 @@ public final class DepositLeg {
                 now,
                 now
         );
+        leg.beginWait(now);
+        return leg;
+    }
+
+    /** #528 columns, as stored; called right after reconstitute. */
+    public DepositLeg withWaiting(Instant waitingSince, Instant stuckAlertedAt) {
+        this.waitingSince = waitingSince;
+        this.stuckAlertedAt = stuckAlertedAt;
+        return this;
+    }
+
+    /**
+     * D68: the bank has not answered the command in flight since {@code cutoff} or before, and OPERATOR was not told
+     * yet. One wait lasts from sending a command to its result: a cancel meanwhile (CANCEL_PENDING) still waits for
+     * the same command, so it neither restarts the clock nor alerts again.
+     */
+    public boolean isStuck(Instant cutoff) {
+        return waitingSince != null && stuckAlertedAt == null && !waitingSince.isAfter(cutoff);
+    }
+
+    public void stuckAlerted(Instant now) {
+        if (waitingSince == null || stuckAlertedAt != null) {
+            throw new IllegalStateException("Leg " + legId + " has no wait to alert about (" + status + ")");
+        }
+        this.stuckAlertedAt = now;
+    }
+
+    /** The current wait when OPERATOR was alerted about it; read before applying a bank result. */
+    public Optional<StuckWait> alertedWait() {
+        return stuckAlertedAt == null ? Optional.empty()
+                : Optional.of(new StuckWait(waitingSince, bankCommandInFlight()));
+    }
+
+    /** eventId of the bank command this leg waits on (D27). */
+    public String bankCommandInFlight() {
+        return status == DepositLegStatus.RETURN_REQUESTED ? returnRequestEventId : requestEventId;
+    }
+
+    private void beginWait(Instant now) {
+        this.waitingSince = now;
+        this.stuckAlertedAt = null;
+    }
+
+    private void endWait() {
+        this.waitingSince = null;
+        this.stuckAlertedAt = null;
     }
 
     /**
@@ -149,6 +202,7 @@ public final class DepositLeg {
         }
         boolean cancelled = status == DepositLegStatus.CANCEL_PENDING || status == DepositLegStatus.CANCELLED;
         this.status = DepositLegStatus.LOCKED;
+        endWait();
         this.ledgerEntryId = ledgerEntryId;
         this.nextAttemptAt = null;
         this.updatedAt = now;
@@ -168,11 +222,13 @@ public final class DepositLeg {
         }
         if (status == DepositLegStatus.CANCEL_PENDING) {
             this.status = DepositLegStatus.CANCELLED;
+            endWait();
             this.lastFailureReason = clip(reason);
             this.updatedAt = now;
             return FailureOutcome.CANCELLED;
         }
         this.status = DepositLegStatus.FAILED;
+        endWait();
         this.failedAttempts += 1;
         this.lastFailureReason = clip(reason);
         this.nextAttemptAt = schedule.nextAttempt(failedAttempts, now).orElse(null);
@@ -191,6 +247,7 @@ public final class DepositLeg {
             throw new IllegalStateException("Leg " + legId + " has no retry due (" + status + ")");
         }
         this.status = DepositLegStatus.REQUESTED;
+        beginWait(now);
         this.nextAttemptAt = null;
         this.updatedAt = now;
     }
@@ -234,6 +291,7 @@ public final class DepositLeg {
         }
         requireReturnInProgress();
         this.status = DepositLegStatus.RETURNED;
+        endWait();
         this.returnLedgerEntryId = returnLedgerEntryId;
         this.nextAttemptAt = null;
         this.updatedAt = now;
@@ -247,6 +305,7 @@ public final class DepositLeg {
         }
         requireReturnInProgress();
         this.status = DepositLegStatus.RETURN_FAILED;
+        endWait();
         this.failedAttempts += 1;
         this.lastFailureReason = clip(reason);
         this.nextAttemptAt = schedule.nextAttempt(failedAttempts, now).orElse(null);
@@ -265,6 +324,7 @@ public final class DepositLeg {
             throw new IllegalStateException("Leg " + legId + " has no return retry due (" + status + ")");
         }
         this.status = DepositLegStatus.RETURN_REQUESTED;
+        beginWait(now);
         this.nextAttemptAt = null;
         this.updatedAt = now;
     }
@@ -282,6 +342,7 @@ public final class DepositLeg {
 
     private void requestReturn(Instant now) {
         this.status = DepositLegStatus.RETURN_REQUESTED;
+        beginWait(now);
         this.returnRequestEventId = UUID.randomUUID().toString();
         this.failedAttempts = 0;
         this.nextAttemptAt = null;
@@ -309,6 +370,7 @@ public final class DepositLeg {
             return false;
         }
         this.status = DepositLegStatus.REQUESTED;
+        beginWait(now);
         this.failedAttempts = 0;
         this.nextAttemptAt = null;
         this.updatedAt = now;
