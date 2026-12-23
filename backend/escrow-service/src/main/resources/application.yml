@@ -44,6 +44,12 @@ bank-service:
 service:
   internal-secret: ${SERVICE_INTERNAL_SECRET}
 
+document-signing:
+  # Platform PDF signing key (hash-chain 4.7, D154): the same PKCS#12 audit-service registers in the chain. The statement
+  # PDF is signed with it (#793); missing or unreadable, the service does not start.
+  keystore-path: ${DOCUMENT_SIGNING_KEYSTORE_PATH:}
+  keystore-password: ${DOCUMENT_SIGNING_KEYSTORE_PASSWORD:}
+
 gateway:
   internal-secret: ${GATEWAY_INTERNAL_SECRET}
 

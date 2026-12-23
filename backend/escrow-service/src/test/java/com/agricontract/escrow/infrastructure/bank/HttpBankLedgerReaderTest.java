@@ -69,10 +69,15 @@ class HttpBankLedgerReaderTest {
                     "bank-test-secret", Duration.ofSeconds(2), Duration.ofSeconds(2), mapper);
 
             assertThat(client.entriesOfParticipant(participant, from, to)).containsExactly(
-                    new StatementLedgerEntry(createdAt, contract, milestone, participant, "RELEASE_TO_SELLER",
+                    new StatementLedgerEntry(UUID.fromString("00000000-0000-0000-0000-000000000005"), createdAt, contract, milestone, participant, "RELEASE_TO_SELLER",
                             "MILESTONE_PAYMENT", new BigDecimal("123456.70"), remedyDecision));
             assertThat(secret.get()).isEqualTo("bank-test-secret");
             assertThat(query.get()).isEqualTo("participantId=" + participant + "&from=" + from + "&to=" + to);
+
+            // By contract the other party's rows are kept: that is where a seizure of the caller's money is booked.
+            assertThat(client.entriesOfContract(contract, from, to)).extracting(StatementLedgerEntry::userId)
+                    .containsExactly(participant, UUID.fromString("00000000-0000-0000-0000-000000000010"));
+            assertThat(query.get()).isEqualTo("contractId=" + contract + "&from=" + from + "&to=" + to);
         } finally {
             server.stop(0);
         }

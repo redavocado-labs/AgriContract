@@ -633,6 +633,16 @@ services:
       BANK_SERVICE_URL: http://bank-service:8086
       # ESCROW_SPRING_PROFILES=demo in .env: deposit lock retries after seconds instead of 5m/30m/2h (D39).
       SPRING_PROFILES_ACTIVE: ${ESCROW_SPRING_PROFILES:-}
+      # Signs the statement PDF with the platform key (D154); same file and password as audit-service below.
+      DOCUMENT_SIGNING_KEYSTORE_PATH: /run/secrets/document-signing.p12
+      DOCUMENT_SIGNING_KEYSTORE_PASSWORD: ${DOCUMENT_SIGNING_KEYSTORE_PASSWORD:-}
+    volumes:
+      - type: bind
+        source: ${DOCUMENT_SIGNING_KEYSTORE_FILE:-${HOME}/.config/agricontract/document-signing.p12}
+        target: /run/secrets/document-signing.p12
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       escrow-db:
         condition: service_healthy
@@ -843,7 +853,7 @@ services:
       AUDIT_VERIFY_ADMIN_EMAILS: ${AUDIT_VERIFY_ADMIN_EMAILS:?AUDIT_VERIFY_ADMIN_EMAILS must be set in .env}
       AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS: ${AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS:?AUDIT_VERIFY_SOFTWARE_BUYER_EMAILS must be set in .env}
       # Platform PDF signing key (D154), made once by scripts/generate-document-signing-key.sh. A missing file stops
-      # any `up` that creates audit-service ("bind source path does not exist"); `up <other services>` still works.
+      # any `up` that creates audit-service or escrow-service ("bind source path does not exist"); `up <other services>` still works.
       # An empty password lets the container start and audit-service exit naming the variable.
       DOCUMENT_SIGNING_KEYSTORE_PATH: /run/secrets/document-signing.p12
       DOCUMENT_SIGNING_KEYSTORE_PASSWORD: ${DOCUMENT_SIGNING_KEYSTORE_PASSWORD:-}
