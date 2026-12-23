@@ -26,4 +26,6 @@ export interface ContractDocumentReadyRequestedCommand extends CommandEnvelope {
   templateCode: string;
   templateVersion: string;
   generatedAt: string;
+  /** SHA-256 fingerprint of the certificate that signed the PDF (D141); null until contract-service sends it. */
+  signingCertificateFingerprint: string | null;
 }

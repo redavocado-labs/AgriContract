@@ -94,7 +94,7 @@ export const attachmentName = (contractId: string): string =>
   `contract-${contractId}.pdf`;
 
 /**
- * The email text of `contract-final-pdf/v2`. Changing it is a new version of
+ * The email text of `contract-final-pdf/v3`. Changing it is a new version of
  * the template: rows already written name the text they sent. The row keeps
  * this text, not the PDF (design §3.3), so the text names everything that
  * identifies the attachment: file id, name, size and SHA-256. Every fixed
@@ -134,5 +134,21 @@ export function contractDocumentReadyBody(
     'nhau: documentFileHash xác định tệp PDF này, sourceContentHash xác định',
     'nội dung hợp đồng đã ký mà tệp trình bày.',
     '',
+    ...signatureLines(command.signingCertificateFingerprint),
   ].join('\n');
+}
+
+/** The footer of D141, once the command names the certificate that signed the PDF. */
+function signatureLines(fingerprint: string | null): string[] {
+  if (fingerprint === null) return [];
+  return [
+    'Tệp PDF có chữ ký số của sàn. Dấu vân tay SHA-256 của chứng thư ký',
+    '(signingCertificateFingerprint, in thành hai dòng):',
+    // 32 pairs do not fit in 76 characters: 16 on each line.
+    fingerprint.slice(0, 48),
+    fingerprint.slice(48),
+    'Hãy so với chứng thư của chữ ký khi mở tệp bằng trình đọc PDF. Nếu hai',
+    'dấu vân tay khác nhau, tệp đó không phải do sàn ký.',
+    '',
+  ];
 }
