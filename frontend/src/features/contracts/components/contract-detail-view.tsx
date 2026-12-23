@@ -4,28 +4,39 @@ import { useSearchParams } from "react-router-dom"
 import { parseApiError } from "@/shared/api/errors"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Button } from "@/shared/ui/button"
-import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { NextStep } from "@/shared/ui/next-step"
 import { PageHeader } from "@/shared/ui/page-header"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
 import { useToast } from "@/shared/ui/toast"
 import { useContract } from "../hooks/use-contracts"
 import { getContractAvailableActions } from "../lib/available-actions"
+import {
+  computeContractSummaryMetrics,
+  hasLifecycleTabContent,
+} from "../lib/contract-detail-metrics"
 import type { Contract } from "../types/contract"
 import { ContractDetailEvidenceTab } from "./contract-detail-evidence-tab"
 import { ContractDetailOverviewTab } from "./contract-detail-overview-tab"
 import { ContractDetailSignTab } from "./contract-detail-sign-tab"
+import { ContractDetailTermsTab } from "./contract-detail-terms-tab"
 import { ContractBadge, ContractFailure, ContractLoading } from "./contract-state"
-import { ContractTerms } from "./contract-terms"
 import { ReplacementPanel } from "./replacement-panel"
 import { TerminationPanel } from "./termination-panel"
 import { WithdrawOffer } from "./withdraw-offer"
 
-type DetailTab = "overview" | "terms" | "sign" | "lifecycle" | "evidence" | "eudr"
+type DetailTab =
+  | "overview"
+  | "terms"
+  | "money"
+  | "sign"
+  | "lifecycle"
+  | "evidence"
+  | "eudr"
 
 function resolveInitialTab(raw: string | null): DetailTab {
   if (
     raw === "terms" ||
+    raw === "money" ||
     raw === "sign" ||
     raw === "lifecycle" ||
     raw === "evidence" ||
@@ -40,11 +51,13 @@ export function ContractDetailView({
   id,
   renderAuditTab,
   renderEudrTab,
+  renderMoneyTab,
   renderMilestones,
 }: {
   id: string
   renderAuditTab: (contractId: string, active: boolean) => ReactNode
   renderEudrTab?: (contractId: string, active: boolean) => ReactNode
+  renderMoneyTab?: (contractId: string, active: boolean) => ReactNode
   renderMilestones: (contract: Contract) => ReactNode
 }) {
   const query = useContract(id)
@@ -57,7 +70,7 @@ export function ContractDetailView({
   const [changed, setChanged] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const roles = useAuthStore((state) => state.roles)
-  const showEvidenceTab = roles.includes("BUYER") || roles.includes("SELLER")
+  const isParty = roles.includes("BUYER") || roles.includes("SELLER")
   const [tab, setTab] = useState<DetailTab>(() =>
     resolveInitialTab(searchParams.get("tab"))
   )
@@ -99,27 +112,22 @@ export function ContractDetailView({
 
   const actions = getContractAvailableActions(contract, roles)
   const showSignTab = contract.generation === "coffee" && actions.canSign
-  const showLifecycleTab =
-    contract.status === "ACTIVE" ||
-    contract.status === "REPLACEMENT_PENDING" ||
-    contract.status === "SUPERSEDE_REFUND_PENDING" ||
-    contract.status === "TERMINATED" ||
-    contract.status === "SUPERSEDED" ||
-    Boolean(contract.mutualTerminationProposal) ||
-    Boolean(contract.replacementProposal) ||
-    (contract.terminationRights?.length ?? 0) > 0
+  const showLifecycleTab = hasLifecycleTabContent(contract)
 
   const tabs: Array<{ key: DetailTab; label: string }> = [
     { key: "overview", label: "Tổng quan" },
     { key: "terms", label: "Điều khoản" },
+    ...(isParty && renderMoneyTab
+      ? [{ key: "money" as const, label: "Tiền" }]
+      : []),
     ...(showSignTab ? [{ key: "sign" as const, label: "Đàm phán & ký" }] : []),
     ...(showLifecycleTab
       ? [{ key: "lifecycle" as const, label: "Chấm dứt & thay thế" }]
       : []),
-    ...(showEvidenceTab
+    ...(isParty
       ? [{ key: "evidence" as const, label: "Tài liệu & bằng chứng" }]
       : []),
-    ...(showEvidenceTab && renderEudrTab
+    ...(isParty && renderEudrTab
       ? [{ key: "eudr" as const, label: "Gói EUDR" }]
       : []),
   ]
@@ -128,42 +136,8 @@ export function ContractDetailView({
     ? tab
     : "overview"
 
-  const schedule = Array.isArray(contract.terms.milestoneSchedule)
-    ? contract.terms.milestoneSchedule
-    : []
-  const milestoneCount = contract.milestones.length || schedule.length
-
-  const totalQuantity =
-    contract.milestones.length > 0
-      ? contract.milestones.reduce((sum, item) => sum + item.committedQuantity, 0)
-      : schedule.length > 0
-        ? schedule.reduce((sum, raw) => {
-            const qty =
-              raw && typeof raw === "object"
-                ? Number((raw as Record<string, unknown>).committedQuantity)
-                : 0
-            return Number.isFinite(qty) ? sum + qty : sum
-          }, 0)
-        : Number(contract.reservedQuantity ?? 0) || 0
-
-  const rawTotalValue =
-    contract.milestones.length > 0
-      ? contract.milestones.reduce((sum, item) => {
-          const amount = Number(item.batchAmount)
-          return Number.isFinite(amount) ? sum + amount : sum
-        }, 0)
-      : Number(contract.terms.totalContractValue ?? 0)
-  const totalValue = Number.isFinite(rawTotalValue) ? rawTotalValue : 0
-
-  const unitPrice =
-    contract.milestones[0]?.effectiveUnitPrice ??
-    (typeof contract.terms.agreedPrice === "string" ||
-    typeof contract.terms.agreedPrice === "number"
-      ? String(contract.terms.agreedPrice)
-      : typeof contract.terms.unitPrice === "string" ||
-          typeof contract.terms.unitPrice === "number"
-        ? String(contract.terms.unitPrice)
-        : null)
+  const { milestoneCount, totalQuantity, totalValue, unitPrice } =
+    computeContractSummaryMetrics(contract)
 
   return (
     <div className="space-y-6">
@@ -226,24 +200,11 @@ export function ContractDetailView({
       ) : null}
 
       {activeTab === "terms" ? (
-        <div className="space-y-6">
-          {contract.hash ? (
-            <div className="rounded-lg border border-border bg-surface p-5">
-              <p className="mb-2 text-meta font-semibold text-text-primary">
-                Mã vân tay nội dung từ máy chủ
-              </p>
-              <ContentHashDisplay hash={contract.hash} />
-              <p className="mt-2 text-caption text-text-secondary">
-                {`Mẫu hợp đồng ${String(contract.terms.contractTemplateCode ?? "VN_COFFEE_B2B")} phiên bản ${String(contract.terms.contractTemplateVersion ?? "chưa xác định")}. Mã vân tay đổi mỗi lần điều khoản được sửa.`}
-              </p>
-            </div>
-          ) : (
-            <p className="text-meta text-text-secondary">
-              Chưa có mã vân tay nội dung.
-            </p>
-          )}
-          <ContractTerms contract={contract} />
-        </div>
+        <ContractDetailTermsTab contract={contract} />
+      ) : null}
+
+      {activeTab === "money" && isParty && renderMoneyTab ? (
+        <div className="space-y-6">{renderMoneyTab(contract.id, true)}</div>
       ) : null}
 
       {activeTab === "sign" && showSignTab ? (
@@ -265,13 +226,13 @@ export function ContractDetailView({
         </div>
       ) : null}
 
-      {activeTab === "evidence" && showEvidenceTab ? (
+      {activeTab === "evidence" && isParty ? (
         <ContractDetailEvidenceTab
           contractId={contract.id}
           renderAuditTab={renderAuditTab}
         />
       ) : null}
-      {activeTab === "eudr" && showEvidenceTab && renderEudrTab ? (
+      {activeTab === "eudr" && isParty && renderEudrTab ? (
         <div className="space-y-6">{renderEudrTab(contract.id, true)}</div>
       ) : null}
     </div>
