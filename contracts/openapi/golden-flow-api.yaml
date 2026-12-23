@@ -39,34 +39,30 @@ paths:
       operationId: listContracts
       x-roles: [BUYER, SELLER]
       description: >-
-        Contracts the caller is a party of. q, sort and needsMySignature are planned (x-implementation on each
-        parameter); until then contract-service ignores them. Filters run in the database, so totalElements is exact.
+        Contracts the caller is a party of. sort is planned (x-implementation on the parameter); until then
+        contract-service ignores it and answers newest first. Filters run in the database, so totalElements is exact.
       parameters:
         - name: listingId
           in: query
           required: false
           description: Offers on one listing.
           schema: {type: string, format: uuid}
-          x-implementation: planned
         - name: counterpartyId
           in: query
           required: false
           schema: {type: string, format: uuid}
-          x-implementation: planned
         - name: from
           in: query
           required: false
           schema: {type: string, format: date}
-          x-implementation: planned
         - name: to
           in: query
           required: false
           schema: {type: string, format: date}
-          x-implementation: planned
         - {name: role, in: query, required: false, schema: {enum: [BUYER, SELLER]}}
         - {name: status, in: query, required: false, schema: {type: string}}
-        - {name: q, in: query, required: false, x-implementation: planned, description: "Product name or the other party's organisation name (contains, case-insensitive).", schema: {type: string, minLength: 1, maxLength: 100}}
-        - {name: needsMySignature, in: query, required: false, x-implementation: planned, description: 'true keeps OFFERED/NEGOTIATING contracts the caller has not signed on the current signedContentHash.', schema: {type: boolean}}
+        - {name: q, in: query, required: false, description: "Product name or the other party's organisation name (contains, case-insensitive).", schema: {type: string, minLength: 1, maxLength: 100}}
+        - {name: needsMySignature, in: query, required: false, description: 'true keeps OFFERED/NEGOTIATING contracts the caller has not signed on the current signedContentHash.', schema: {type: boolean}}
         - {name: sort, in: query, required: false, x-implementation: planned, schema: {enum: [NEWEST, OLDEST, NEXT_DELIVERY], default: NEWEST}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1}}
@@ -276,12 +272,12 @@ paths:
         terminating, has a milestone in delivery (SELLER_WEIGHED until SETTLED, or funding REQUESTED), the other party
         has an open proposal, or the party used its 3 proposals. Emails the other party
         (notification.mutual_termination_proposed_requested).
-        D137 (planned): operational consent tier: checkbox PROPOSE_MUTUAL_TERMINATION recorded as ConsentEvidence
+        D137: operational consent tier: checkbox PROPOSE_MUTUAL_TERMINATION recorded as ConsentEvidence
         with the proposal; no OTP, because the other party still has to confirm.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody: {required: true, x-implementation: planned, content: {application/json: {schema: {$ref: '#/components/schemas/ContractConsentInput'}}}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ContractConsentInput'}}}}
       responses:
         '204': {description: Mutual termination proposal recorded; the counterparty must confirm.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -299,13 +295,13 @@ paths:
         409, and so are the same blocking states as propose. Records a no-fault contract-level decision (MUTUAL,
         MUTUAL_EXIT, FINALIZED): deposits back to their owners, milestones locked but not weighed refunded to the
         buyer, no penalty, no reputation.
-        D137 (planned): high consent tier like signing. The party first calls confirmMutualTerminationInitiate
+        D137: high consent tier like signing. The party first calls confirmMutualTerminationInitiate
         (checkbox CONFIRM_MUTUAL_TERMINATION + fresh login + emailed OTP); this call then carries otpId + otpCode and
         is the step that ends the contract.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody: {required: true, x-implementation: planned, content: {application/json: {schema: {$ref: '#/components/schemas/VerifyOtpAndSignRequest'}}}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/VerifyOtpAndSignRequest'}}}}
       responses:
         '204': {description: Mutual termination accepted; remedy.finalized is emitted and contract.terminated follows only after zero-lock reconciliation.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -317,7 +313,6 @@ paths:
     x-service-owner: contract-service
     post:
       operationId: confirmMutualTerminationInitiate
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       x-domain-ownership-check: true
       description: >-
@@ -338,7 +333,6 @@ paths:
     x-service-owner: contract-service
     post:
       operationId: executeTerminationInitiate
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       x-domain-ownership-check: true
       description: >-
@@ -549,7 +543,7 @@ paths:
         breaching party forfeits its whole deposit; the other deposit goes back to its owner; every milestone locked
         but not weighed is refunded to the buyer; the penalty is the breaching party's rate x the batchAmount of the
         abandoned milestones, less the forfeited deposit, and what is left is penaltyDebtAmount (evidence only).
-        D137 (planned): high consent tier; call executeTerminationInitiate first, then this call carries otpId + otpCode.
+        D137: high consent tier; call executeTerminationInitiate first, then this call carries otpId + otpCode.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -1894,7 +1888,6 @@ paths:
     x-service-owner: escrow-service
     get:
       operationId: getMyEscrowSummary
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: Money of the caller across every contract, calendar month in ICT.
       responses:
@@ -1905,7 +1898,6 @@ paths:
     x-service-owner: escrow-service
     get:
       operationId: getContractEscrow
-      x-implementation: planned
       x-roles: [BUYER, SELLER, OPERATOR]
       x-domain-ownership-check: true
       description: >-
@@ -1922,7 +1914,6 @@ paths:
     x-service-owner: escrow-service
     get:
       operationId: listFailedMoneyLegs
-      x-implementation: planned
       x-roles: [OPERATOR]
       description: "Queue of failed deposit locks, remedy legs and settlement legs (#750), so the retry screens stop asking for a contract id. Oldest failure first."
       parameters:
@@ -2161,7 +2152,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: exportMyContracts
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: CSV (UTF-8 with BOM so Excel shows Vietnamese correctly) of the caller's contracts with the same filters as listContracts.
       parameters:
@@ -2312,7 +2302,6 @@ paths:
     x-service-owner: escrow-service
     get:
       operationId: listMyEscrowEntries
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: 'Statement as a screen: the rows of exportEscrowStatement, paged, newest first.'
       parameters:
@@ -2571,7 +2560,6 @@ paths:
     x-service-owner: audit-service
     get:
       operationId: exportAuditRecords
-      x-implementation: planned
       x-roles: [ADMIN]
       description: >-
         CSV (UTF-8 with BOM) of listAuditRecordsForAdmin with the same filters; appends one AUDIT_VIEWED record.
@@ -3280,7 +3268,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listActiveActionConsentStatements
-      x-implementation: planned
       x-roles: [BUYER, SELLER, ARBITRATOR]
       description: >-
         Consent audit §2. The action-bound statements in force (code, role, version, text with [X] placeholders,
@@ -3507,7 +3494,6 @@ paths:
     x-service-owner: bank-service
     get:
       operationId: getSystemLockStatus
-      x-implementation: planned
       x-roles: [ADMIN]
       description: Read-only state and history of the emergency system lock (bank design 3.5); lock and unlock stay External Verifier only.
       responses:
@@ -3911,7 +3897,7 @@ components:
           description: Opaque token returned by ListingResponse; Phase 2 backs it with canonical UTC Listing.updatedAt. A mismatch returns 409 LISTING_VERSION_MISMATCH and no contract is created or reserved.
         terms: {$ref: '#/components/schemas/ContractTermsInput'}
         rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D130. The RFQ the buyer is answering; must belong to the caller''s organization. Stored and echoed in contract.created only; contract-service never calls rfq-service.'}
-        offerValidityBusinessDays: {type: integer, minimum: 1, maximum: 5, default: 5, x-implementation: planned, description: 'D139. Vietnam business days the offer stays open after its creation or last terms change; then it is withdrawn automatically (requestedBy SYSTEM).'}
+        offerValidityBusinessDays: {type: integer, minimum: 1, maximum: 5, default: 5, description: 'D139. Vietnam business days the offer stays open after its creation or last terms change; then it is withdrawn automatically (requestedBy SYSTEM).'}
         conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D131. The RFQ conversation the offer was sent from, for reference; null for an offer sent straight from the marketplace. Every contract gets its own chat either way (D151).'}
     ContractTermsBase:
       type: object
@@ -4213,7 +4199,7 @@ components:
         sellerId: {type: string, format: uuid}
         buyerOrganizationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D132. Contract party; null only on pre-organization rows.'}
         sellerOrganizationId: {type: [string, 'null'], format: uuid, x-implementation: planned}
-        offerExpiresAt: {type: [string, 'null'], format: date-time, x-implementation: planned, description: 'D139. While OFFERED or NEGOTIATING: when the offer is withdrawn automatically; reset by every terms change. Null otherwise.'}
+        offerExpiresAt: {type: [string, 'null'], format: date-time, description: 'D139. While OFFERED or NEGOTIATING: when the offer is withdrawn automatically; reset by every terms change. Null otherwise.'}
         rfqId: {type: [string, 'null'], format: uuid, x-implementation: planned}
         conversationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: 'The RFQ conversation the offer was sent from (D151); null for a direct offer. The contract''s own chat is found with listMyConversations?contractId=.'}
         status: {enum: [OFFERED, NEGOTIATING, SIGNED, ACTIVE, REPLACEMENT_PENDING, SUPERSEDE_REFUND_PENDING, ACTIVATION_REFUND_PENDING, SETTLED, TERMINATED, WITHDRAWN, SUPERSEDED, ACTIVATION_FAILED]}
@@ -4570,14 +4556,14 @@ components:
         evidenceRefs: {type: array, items: {type: string}}
     TerminationExecuteRequest:
       type: object
-      required: [terminationType, attributionDecisionId]
+      required: [terminationType, attributionDecisionId, otpId, otpCode]
       additionalProperties: false
       properties:
         terminationType: {enum: [MUTUAL_TERMINATION, MUTUAL_REPLACEMENT, TERMINATION_FOR_BREACH, TERMINATION_FOR_FORCE_MAJEURE, ACTIVATION_FAILURE]}
         attributionDecisionId: {type: string, format: uuid}
         breachCaseId: {type: [string, 'null'], format: uuid}
-        otpId: {type: string, format: uuid, x-implementation: planned, description: D137. From executeTerminationInitiate; required once D137 ships.}
-        otpCode: {type: string, pattern: '^[0-9]{6}$', x-implementation: planned}
+        otpId: {type: string, format: uuid, description: D137. From executeTerminationInitiate.}
+        otpCode: {type: string, pattern: '^[0-9]{6}$'}
     ContractConsentInput:
       type: object
       required: [consentStatementVersion, presentedContentHash]
@@ -5368,7 +5354,7 @@ components:
         additionalProperties: false
         properties:
           userId: {type: string}
-          authorizationExpiresAt: {type: [string, 'null'], format: date-time, x-implementation: planned, description: 'UTC instant; null means no expiry (D141).'}
+          authorizationExpiresAt: {type: [string, 'null'], format: date-time, description: 'UTC instant; null means no expiry (D141).'}
     VerifyUserRequest:
       type: object
       required: [authorizationExpiresAt]
