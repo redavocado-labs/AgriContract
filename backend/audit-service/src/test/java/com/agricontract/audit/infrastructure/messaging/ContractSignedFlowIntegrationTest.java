@@ -385,6 +385,26 @@ class ContractSignedFlowIntegrationTest {
         assertThat(trails.verifyGlobal().valid()).isTrue();
     }
 
+    /** #857: the rows of the list for the same filter, and one AUDIT_VIEWED for the whole file. */
+    @Test
+    void anAdminExport_hasEveryRowOfTheList_andIsChainedOnce() throws Exception {
+        String contractId = (String) signedContractWithEvents().get("contractId");
+        String admin = java.util.UUID.randomUUID().toString();
+        var everything = new AdminRecordsQuery(null, null, null, Instant.EPOCH, Instant.now().plusSeconds(3600));
+        int before = count("source_type", "AUDIT_VIEWED");
+
+        var exported = trails.exportForAdmin(everything, admin);
+
+        assertThat(count("source_type", "AUDIT_VIEWED")).isEqualTo(before + 1);
+        assertThat(exported.getFirst().record().content()).as("newest first: this export itself")
+                .containsEntry("adminUserId", admin).containsEntry("export", "CSV");
+        var mine = new AdminRecordsQuery(null, contractId, null, Instant.EPOCH, Instant.now().plusSeconds(3600));
+        assertThat(trails.exportForAdmin(mine, admin)).extracting(StoredAuditRecord::recordId).hasSize(3)
+                .containsExactlyElementsOf(trails.globalForAdmin(mine, 0, 100, admin).records().stream()
+                        .map(StoredAuditRecord::recordId).toList());
+        assertThat(trails.verifyGlobal().valid()).isTrue();
+    }
+
     @Test
     void rootEditingOrDeletingARow_isCaughtByTheChecks() throws Exception {
         Map<String, Object> signed = signedContractWithEvents();

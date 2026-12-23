@@ -4,12 +4,17 @@ import com.agricontract.audit.application.dto.AdminRecordsQuery;
 import com.agricontract.audit.application.usecase.ReadAuditTrailUseCase;
 import com.agricontract.audit.domain.model.SubjectType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeParseException;
 import java.time.OffsetDateTime;
 import java.time.Instant;
@@ -68,6 +73,34 @@ public class AuditTrailController {
             @RequestParam(required = false) String page, @RequestParam(required = false) String size,
             @RequestAttribute(GatewayIdentityFilter.VIEWER) GatewayIdentityFilter.Viewer viewer) {
         requireAdmin(viewer);
+        int p = integer("page", page, 0, 0, Integer.MAX_VALUE / 100);
+        int s = integer("size", size, 20, 1, 100);
+        AdminRecordsQuery query = query(subjectType, contractId, eventType, from, to);
+        return AuditResponses.AdminAuditRecordPage.of(trails.globalForAdmin(query, p, s, viewer.userId()));
+    }
+
+    /** exportAuditRecords (#857): the rows of the list above for the same filters, as a CSV download. */
+    @GetMapping(path = "/api/v1/admin/audit/export", produces = "text/csv")
+    public ResponseEntity<byte[]> adminExport(@RequestParam(required = false) String subjectType,
+            @RequestParam(required = false) String contractId, @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestAttribute(GatewayIdentityFilter.VIEWER) GatewayIdentityFilter.Viewer viewer) {
+        requireAdmin(viewer);
+        if (from == null || to == null) {
+            throw AuditApiException.invalid("from and to are required");
+        }
+        AdminRecordsQuery query = query(subjectType, contractId, eventType, from, to);
+        byte[] csv = AuditCsv.of(trails.exportForAdmin(query, viewer.userId()));
+        String filename = "nhat-ky-bang-chung-" + from.substring(0, 10) + "_" + to.substring(0, 10) + ".csv";
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(filename).build().toString())
+                .body(csv);
+    }
+
+    private static AdminRecordsQuery query(String subjectType, String contractId, String eventType, String from,
+                                           String to) {
         SubjectType filter = null;
         if (subjectType != null) {
             try {
@@ -76,8 +109,6 @@ public class AuditTrailController {
                 throw AuditApiException.invalid("subjectType must be CONTRACT, USER_PAIR, SYSTEM or USER");
             }
         }
-        int p = integer("page", page, 0, 0, Integer.MAX_VALUE / 100);
-        int s = integer("size", size, 20, 1, 100);
         if (eventType != null && (eventType.isBlank() || eventType.length() > 100)) {
             throw AuditApiException.invalid("eventType must be 1 to 100 characters");
         }
@@ -86,9 +117,7 @@ public class AuditTrailController {
         if (start != null && end != null && !start.isBefore(end)) {
             throw AuditApiException.invalid("from must be before to");
         }
-        AdminRecordsQuery query = new AdminRecordsQuery(filter, contractId == null ? null : uuid(contractId),
-                eventType, start, end);
-        return AuditResponses.AdminAuditRecordPage.of(trails.globalForAdmin(query, p, s, viewer.userId()));
+        return new AdminRecordsQuery(filter, contractId == null ? null : uuid(contractId), eventType, start, end);
     }
 
     @GetMapping("/api/v1/admin/audit/verification")
