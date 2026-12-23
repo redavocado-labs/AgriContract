@@ -40,7 +40,12 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public List<UserProfile> findAdminsForUpdate() {
-        return jpaRepository.findAdminsForUpdate().stream().map(mapper::toDomain).toList();
+        try {
+            return jpaRepository.findAdminsForUpdate().stream().map(mapper::toDomain).toList();
+        } catch (OptimisticLockingFailureException e) {
+            // Loaded earlier in this transaction, changed by another one before the lock was granted.
+            throw new ConcurrentProfileUpdateException("ADMIN accounts");
+        }
     }
 
     @Override
@@ -111,7 +116,12 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<UserProfile> findByIdForUpdate(UserId userId) {
-        return jpaRepository.findByUserIdForUpdate(userId.value()).map(mapper::toDomain);
+        try {
+            return jpaRepository.findByUserIdForUpdate(userId.value()).map(mapper::toDomain);
+        } catch (OptimisticLockingFailureException e) {
+            // Loaded earlier in this transaction, changed by another one before the lock was granted.
+            throw new ConcurrentProfileUpdateException(userId.value());
+        }
     }
 
     @Override

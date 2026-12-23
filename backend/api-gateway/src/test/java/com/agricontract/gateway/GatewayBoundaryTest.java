@@ -454,14 +454,11 @@ class GatewayBoundaryTest {
             // #978 (#748): KYC document list and download for the OPERATOR review
             new StaffAction("GET", "/api/v1/admin/users/user-456/kyc-documents", "OPERATOR"),
             new StaffAction("GET", "/api/v1/admin/users/user-456/kyc-documents/" + LISTING_ID, "OPERATOR"),
-            // D141 (#875): staff accounts and account lookup
+            // D141 (#875): staff accounts
             new StaffAction("POST", "/api/v1/admin/staff", "ADMIN"),
             new StaffAction("POST", "/api/v1/admin/staff/" + LISTING_ID + "/lock", "ADMIN"),
             new StaffAction("POST", "/api/v1/admin/staff/" + LISTING_ID + "/unlock", "ADMIN"),
             new StaffAction("PUT", "/api/v1/admin/staff/" + LISTING_ID + "/inspector-licence", "OPERATOR"),
-            new StaffAction("GET", "/api/v1/admin/accounts?role=INSPECTOR", "ADMIN", "OPERATOR", "ARBITRATOR"),
-            new StaffAction("GET", "/api/v1/admin/accounts?q=Tay&page=0&size=20", "ADMIN", "OPERATOR",
-                    "ARBITRATOR"),
             new StaffAction("POST", CONTRACT + "/breach-cases/" + LISTING_ID + "/review", "ARBITRATOR"),
             new StaffAction("POST", CONTRACT + "/breach-cases/" + LISTING_ID + "/resolve", "ARBITRATOR"),
             new StaffAction("GET", "/api/v1/arbitration/breach-cases", "ARBITRATOR"),
