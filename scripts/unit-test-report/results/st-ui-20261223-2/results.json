@@ -1,0 +1,2334 @@
+{
+  "config": {
+    "argv": [
+      "<home>/.nvm/versions/node/v24.16.0/bin/node",
+      "<repo>/tests/st/node_modules/.bin/playwright",
+      "test"
+    ],
+    "configFile": "<repo>/tests/st/playwright.config.ts",
+    "rootDir": "<repo>/tests/st",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "<scratch>/st-ui-artifacts-r2",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "<repo>/tests/st",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.st.ts"
+        ],
+        "timeout": 240000
+      },
+      {
+        "outputDir": "<scratch>/st-ui-artifacts-r2",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "firefox",
+        "name": "firefox",
+        "testDir": "<repo>/tests/st",
+        "testIgnore": [],
+        "testMatch": [
+          "**/browsers.st.ts"
+        ],
+        "timeout": 240000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "<scratch>/st-ui-artifacts-r2",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "<repo>/tests/st",
+        "snapshotDir": "<repo>/tests/st",
+        "testIgnore": [],
+        "testMatch": "**/*.st.ts",
+        "timeout": 240000,
+        "use": {
+          "baseURL": "http://localhost:5173",
+          "actionTimeout": 20000,
+          "navigationTimeout": 30000,
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure",
+          "locale": "vi-VN",
+          "timezoneId": "Asia/Ho_Chi_Minh",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.4 Safari/537.36",
+          "viewport": {
+            "width": 1366,
+            "height": 900
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "<scratch>/st-ui-artifacts-r2",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "firefox",
+        "testDir": "<repo>/tests/st",
+        "snapshotDir": "<repo>/tests/st",
+        "testIgnore": [],
+        "testMatch": "**/browsers.st.ts",
+        "timeout": 240000,
+        "use": {
+          "baseURL": "http://localhost:5173",
+          "actionTimeout": 20000,
+          "navigationTimeout": 30000,
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure",
+          "locale": "vi-VN",
+          "timezoneId": "Asia/Ho_Chi_Minh",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:157.0) Gecko/20100101 Firefox/157.0",
+          "viewport": {
+            "width": 1366,
+            "height": 900
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "firefox"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "firefox"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "<scratch>/st-ui-r2.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "arbitrator-admin.st.ts",
+      "file": "arbitrator-admin.st.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "ST-ADM-010 Admin checks global audit log and verifies chain integrity",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2534,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:32:13.001Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fad7d1854159297126a9-66c156879083a186cc6a",
+          "file": "arbitrator-admin.st.ts",
+          "line": 59,
+          "column": 1
+        },
+        {
+          "title": "ST-ADM-020 Admin inspects a contract audit trail and creates an audit.viewed trace",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6821,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:32:15.626Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fad7d1854159297126a9-571537ca0bb5da28b087",
+          "file": "arbitrator-admin.st.ts",
+          "line": 69,
+          "column": 1
+        },
+        {
+          "title": "ST-OPR-010 Operator opens remedy retry portal, validates UUID, and submits safely",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2427,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:32:22.461Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fad7d1854159297126a9-650bd0d69e209c2d6135",
+          "file": "arbitrator-admin.st.ts",
+          "line": 91,
+          "column": 1
+        },
+        {
+          "title": "ST-ARB-010 Arbitrator opens dispute queue from real backend",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2269,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:32:24.900Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fad7d1854159297126a9-df792bfff240f10a07b4",
+          "file": "arbitrator-admin.st.ts",
+          "line": 106,
+          "column": 1
+        },
+        {
+          "title": "ST-SEC-010 Role isolation (no fallback): Admin cannot access Arbitrator/Operator routes; Buyer cannot access Admin/Operator/Arbitrator routes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3281,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:32:27.185Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fad7d1854159297126a9-9f1ff48cd5b18f4da803",
+          "file": "arbitrator-admin.st.ts",
+          "line": 116,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "bf01-onboarding.st.ts",
+      "file": "bf01-onboarding.st.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "BF-01 buyer onboarding approved",
+          "file": "bf01-onboarding.st.ts",
+          "line": 8,
+          "column": 15,
+          "specs": [
+            {
+              "title": "ST-BF01-010 Guest registers as a buyer on the sign-up page",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                        "line": 8,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 763,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:30.487Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                            "line": 8,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b44d19da793a00c6b462-0e8d6d7ffd5eedc74dd1",
+              "file": "bf01-onboarding.st.ts",
+              "line": 17,
+              "column": 3
+            },
+            {
+              "title": "ST-BF01-020 Buyer submits the organization profile and waits for KYC",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                        "line": 8,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 266,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:31.382Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                            "line": 8,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b44d19da793a00c6b462-f79d887a2e05dd674886",
+              "file": "bf01-onboarding.st.ts",
+              "line": 24,
+              "column": 3
+            },
+            {
+              "title": "ST-BF01-030 Buyer verifies the OTP e-mail with the code from the mail",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                        "line": 8,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 217,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:31.667Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                            "line": 8,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b44d19da793a00c6b462-d369d88ccdcba5e070b2",
+              "file": "bf01-onboarding.st.ts",
+              "line": 30,
+              "column": 3
+            },
+            {
+              "title": "ST-BF01-040 Operator verifies the KYC (API: no review screen yet); the buyer sees VERIFIED",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                        "line": 8,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 561,
+                      "error": {
+                        "message": "Error: POST /api/v1/admin/users/93f743a3-efe2-4a30-833c-462946ef084f/verify: expected 200, got 409 {\"timestamp\":\"2026-12-23T10:32:32.273688429Z\",\"status\":409,\"error\":\"Conflict\",\"code\":\"KYC_DOCUMENTS_MISSING\",\"message\":\"At least one READY BUSINESS_LICENSE is required before the profile can be verified\",\"path\":\"/api/v1/admin/users/93f743a3-efe2-4a30-833c-462946ef084f/verify\",\"traceId\":\"f9464c6d-080",
+                        "stack": "Error: POST /api/v1/admin/users/93f743a3-efe2-4a30-833c-462946ef084f/verify: expected 200, got 409 {\"timestamp\":\"2026-12-23T10:32:32.273688429Z\",\"status\":409,\"error\":\"Conflict\",\"code\":\"KYC_DOCUMENTS_MISSING\",\"message\":\"At least one READY BUSINESS_LICENSE is required before the profile can be verified\",\"path\":\"/api/v1/admin/users/93f743a3-efe2-4a30-833c-462946ef084f/verify\",\"traceId\":\"f9464c6d-080\n    at api (<repo>/tests/st/api.ts:29:11)\n    at <repo>/tests/st/bf01-onboarding.st.ts:38:5",
+                        "location": {
+                          "file": "<repo>/tests/st/api.ts",
+                          "column": 11,
+                          "line": 29
+                        },
+                        "snippet": "\u001b[90m   at \u001b[39mapi.ts:29\n\n  27 |   const data = text ? JSON.parse(text) : null\n  28 |   if (expected !== undefined && res.status !== expected) {\n> 29 |     throw new Error(`${method} ${path}: expected ${expected}, got ${res.status} ${text.slice(0, 300)}`)\n     |           ^\n  30 |   }\n  31 |   return { status: res.status, data }\n  32 | }"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "<repo>/tests/st/api.ts",
+                            "column": 11,
+                            "line": 29
+                          },
+                          "message": "Error: POST /api/v1/admin/users/93f743a3-efe2-4a30-833c-462946ef084f/verify: expected 200, got 409 {\"timestamp\":\"2026-12-23T10:32:32.273688429Z\",\"status\":409,\"error\":\"Conflict\",\"code\":\"KYC_DOCUMENTS_MISSING\",\"message\":\"At least one READY BUSINESS_LICENSE is required before the profile can be verified\",\"path\":\"/api/v1/admin/users/93f743a3-efe2-4a30-833c-462946ef084f/verify\",\"traceId\":\"f9464c6d-080\n\n   at api.ts:29\n\n  27 |   const data = text ? JSON.parse(text) : null\n  28 |   if (expected !== undefined && res.status !== expected) {\n> 29 |     throw new Error(`${method} ${path}: expected ${expected}, got ${res.status} ${text.slice(0, 300)}`)\n     |           ^\n  30 |   }\n  31 |   return { status: res.status, data }\n  32 | }\n    at api (<repo>/tests/st/api.ts:29:11)\n    at <repo>/tests/st/bf01-onboarding.st.ts:38:5"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:31.900Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                            "line": 8,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/test-failed-2.png"
+                        },
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/test-failed-1.png"
+                        },
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/test-failed-3.png"
+                        },
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/test-failed-4.png"
+                        },
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/test-failed-5.png"
+                        },
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/test-failed-6.png"
+                        },
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/test-failed-7.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "<scratch>/st-ui-artifacts-r2/bf01-onboarding.st.ts-BF-0-79f44-yet-the-buyer-sees-VERIFIED-chromium/trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "<repo>/tests/st/api.ts",
+                        "column": 11,
+                        "line": 29
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b44d19da793a00c6b462-5334a275f24b01d43e02",
+              "file": "bf01-onboarding.st.ts",
+              "line": 36,
+              "column": 3
+            },
+            {
+              "title": "ST-BF01-050 The KYC result reaches the buyer by e-mail",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                        "line": 8,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:32.819Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "b44d19da793a00c6b462-6ae1314fe927dc67040d",
+              "file": "bf01-onboarding.st.ts",
+              "line": 46,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "title": "BF-01 seller onboarding rejected",
+          "file": "bf01-onboarding.st.ts",
+          "line": 53,
+          "column": 15,
+          "specs": [
+            {
+              "title": "ST-BF01-060 Guest registers as a seller and submits the profile",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                        "line": 53,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1133,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:33.146Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                            "line": 53,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b44d19da793a00c6b462-09f7b300910aae4ea13c",
+              "file": "bf01-onboarding.st.ts",
+              "line": 62,
+              "column": 3
+            },
+            {
+              "title": "ST-BF01-070 Operator rejects the KYC with a reason (API); the seller sees REJECTED, the reason comes by e-mail",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                        "line": 53,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2900,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:34.430Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf01-onboarding.st.ts",
+                            "line": 53,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b44d19da793a00c6b462-eeaa9faa47c88528e187",
+              "file": "bf01-onboarding.st.ts",
+              "line": 71,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "bf02-marketplace.st.ts",
+      "file": "bf02-marketplace.st.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "BF-02 a published listing on the marketplace",
+          "file": "bf02-marketplace.st.ts",
+          "line": 6,
+          "column": 15,
+          "specs": [
+            {
+              "title": "ST-BF02-010 Seller publishes a coffee listing from a checked plot (API: no seller screen yet)",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                        "line": 6,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3237,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:37.344Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                            "line": 6,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "21caa3db601586169147-6a7c80835691eb431b96",
+              "file": "bf02-marketplace.st.ts",
+              "line": 14,
+              "column": 3
+            },
+            {
+              "title": "ST-BF02-020 Guest opens the marketplace without signing in",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                        "line": 6,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 207,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:40.650Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                            "line": 6,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "21caa3db601586169147-07279ed04c9e93b7e3f5",
+              "file": "bf02-marketplace.st.ts",
+              "line": 19,
+              "column": 3
+            },
+            {
+              "title": "ST-BF02-030 Guest reads the listing: price, quantities, declared quality, no seller contact data",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                        "line": 6,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 910,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:40.875Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                            "line": 6,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "21caa3db601586169147-b54ded060d7917032134",
+              "file": "bf02-marketplace.st.ts",
+              "line": 25,
+              "column": 3
+            },
+            {
+              "title": "ST-BF02-040 Guest who wants to offer is sent to sign in",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                        "line": 6,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 26,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:41.802Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf02-marketplace.st.ts",
+                            "line": 6,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "21caa3db601586169147-15c79f4ebf1ac308c432",
+              "file": "bf02-marketplace.st.ts",
+              "line": 37,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "bf03-signing.st.ts",
+      "file": "bf03-signing.st.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Golden flow: BF-03 signing and activation, then BF-04 delivery and settlement",
+          "file": "bf03-signing.st.ts",
+          "line": 87,
+          "column": 15,
+          "specs": [
+            {
+              "title": "ST-BF03-010 Buyer sends an offer from the listing page",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1258,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:41.844Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-722cb817789df8b4de4b",
+              "file": "bf03-signing.st.ts",
+              "line": 102,
+              "column": 3
+            },
+            {
+              "title": "ST-BF03-020 The offered quantity is reserved on the listing",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 903,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:49.680Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-69c560b51dbd0e5228f0",
+              "file": "bf03-signing.st.ts",
+              "line": 107,
+              "column": 3
+            },
+            {
+              "title": "ST-BF03-030 Seller revises the unit price; the terms fingerprint changes",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1111,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:50.600Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-c21e975b6b3e9c1fc4b8",
+              "file": "bf03-signing.st.ts",
+              "line": 111,
+              "column": 3
+            },
+            {
+              "title": "ST-BF03-040 Buyer signs with the OTP from the mail",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1443,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:51.726Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-656ad69acdf8d4188ea0",
+              "file": "bf03-signing.st.ts",
+              "line": 125,
+              "column": 3
+            },
+            {
+              "title": "ST-BF03-050 Seller signs with the OTP; the contract is SIGNED",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1397,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:53.182Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-620ee5d2099da7128f63",
+              "file": "bf03-signing.st.ts",
+              "line": 131,
+              "column": 3
+            },
+            {
+              "title": "ST-BF03-060 Escrow locks both deposits; both parties see the contract ACTIVE",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7857,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:32:54.592Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-e935a4514b7eb694c6cb",
+              "file": "bf03-signing.st.ts",
+              "line": 142,
+              "column": 3
+            },
+            {
+              "title": "ST-BF04-010 Both parties see the funded milestone of the ACTIVE contract",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1092,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:02.465Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-ddf6abe038d9f6aff0e4",
+              "file": "bf03-signing.st.ts",
+              "line": 149,
+              "column": 3
+            },
+            {
+              "title": "ST-BF04-020 Seller weighs before dispatch with a photo; the milestone is SELLER_WEIGHED",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4452,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:03.580Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-7a63c1ac60fa76f95c81",
+              "file": "bf03-signing.st.ts",
+              "line": 159,
+              "column": 3
+            },
+            {
+              "title": "ST-BF04-030 Buyer sees the seller's weight and records the received weight",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4488,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:08.044Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-b95af716f98cc0c1941a",
+              "file": "bf03-signing.st.ts",
+              "line": 167,
+              "column": 3
+            },
+            {
+              "title": "ST-BF04-040 Buyer confirms a clean receipt; the milestone settles",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1938,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:12.545Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-6815dd5fc2d5235b3add",
+              "file": "bf03-signing.st.ts",
+              "line": 176,
+              "column": 3
+            },
+            {
+              "title": "ST-BF04-050 With its only milestone settled, the contract is SETTLED once escrow clears the locks",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 87,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1755,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:14.495Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 87,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-de0f4b9d2d7df79b3c53",
+              "file": "bf03-signing.st.ts",
+              "line": 185,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "title": "BF-03 offer withdrawn before the second signature",
+          "file": "bf03-signing.st.ts",
+          "line": 194,
+          "column": 15,
+          "specs": [
+            {
+              "title": "ST-BF03-110 Buyer sends an offer",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 194,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2019,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:16.266Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 194,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-084f31477c755426f7a9",
+              "file": "bf03-signing.st.ts",
+              "line": 204,
+              "column": 3
+            },
+            {
+              "title": "ST-BF03-120 Buyer withdraws the offer after confirming",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 194,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 936,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:23.005Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 194,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-5c5672fca625c3a48336",
+              "file": "bf03-signing.st.ts",
+              "line": 209,
+              "column": 3
+            },
+            {
+              "title": "ST-BF03-130 The reserved quantity returns to the listing and no money stays locked",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/tests/st/bf03-signing.st.ts",
+                        "line": 194,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6141,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-23T10:33:23.962Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/tests/st/bf03-signing.st.ts",
+                            "line": 194,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8333bf93429e98e01d75-945c877315a53d7bc18e",
+              "file": "bf03-signing.st.ts",
+              "line": 217,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "browsers.st.ts",
+      "file": "browsers.st.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "ST-BRW-010 Public screen / renders without JS error or horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 288,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:30.135Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "firefox",
+              "projectName": "firefox",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1062,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:34:01.927Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "705b68e78acf6fa48edd-0b24827b40eec3b21a98",
+          "file": "browsers.st.ts",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "ST-BRW-020 Public screen /listing renders without JS error or horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 266,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:33.908Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "firefox",
+              "projectName": "firefox",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 467,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:34:04.442Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "705b68e78acf6fa48edd-4e1a4ba244fc85ebab7f",
+          "file": "browsers.st.ts",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "ST-BRW-030 Public screen /prices renders without JS error or horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 538,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:34.187Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "firefox",
+              "projectName": "firefox",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1141,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:34:04.916Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "705b68e78acf6fa48edd-c27066997687184d5a33",
+          "file": "browsers.st.ts",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "ST-BRW-040 Public screen /how-it-works renders without JS error or horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1005,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:34.739Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "firefox",
+              "projectName": "firefox",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1161,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:34:06.063Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "705b68e78acf6fa48edd-39c1f139e703703e0998",
+          "file": "browsers.st.ts",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "ST-BRW-050 Public screen /escrow renders without JS error or horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 551,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:35.761Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "firefox",
+              "projectName": "firefox",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1182,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:34:07.230Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "705b68e78acf6fa48edd-2badb3ee9a251ad99b90",
+          "file": "browsers.st.ts",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "ST-BRW-060 Public screen /login renders without JS error or horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 191,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:36.327Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "firefox",
+              "projectName": "firefox",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 388,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:34:08.417Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "705b68e78acf6fa48edd-6c674425b8de6cceb558",
+          "file": "browsers.st.ts",
+          "line": 22,
+          "column": 3
+        },
+        {
+          "title": "ST-BRW-070 Public listing detail renders without JS error or horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 993,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:36.530Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            },
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "firefox",
+              "projectName": "firefox",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1149,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:34:08.810Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "705b68e78acf6fa48edd-40b9f7abbd771c59a76a",
+          "file": "browsers.st.ts",
+          "line": 41,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "usability.st.ts",
+      "file": "usability.st.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "ST-USA-010 Inline field validation shows beside the field and preserves other entered values",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5503,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:37.540Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e4658f1a75bdbb3ffc92-1c4fab6b9faac0d51112",
+          "file": "usability.st.ts",
+          "line": 23,
+          "column": 1
+        },
+        {
+          "title": "ST-USA-020 Money values display in VND with thousand separators and two decimals",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6878,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:43.055Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e4658f1a75bdbb3ffc92-ad2d3b8fcb9d5c9ed35f",
+          "file": "usability.st.ts",
+          "line": 38,
+          "column": 1
+        },
+        {
+          "title": "ST-USA-030 Dates display as dd/MM/yyyy and server timestamps use Asia/Ho_Chi_Minh",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6268,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:49.953Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e4658f1a75bdbb3ffc92-cac60c4321f14f7c6922",
+          "file": "usability.st.ts",
+          "line": 49,
+          "column": 1
+        },
+        {
+          "title": "ST-USA-040 Blocked actions explain the exact reason (unverified KYC buyer)",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 240000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5275,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-23T10:33:56.241Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e4658f1a75bdbb3ffc92-14497c5d9e8f01b46e2d",
+          "file": "usability.st.ts",
+          "line": 66,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-23T10:32:12.698Z",
+    "duration": 117493.254,
+    "expected": 46,
+    "skipped": 1,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}
