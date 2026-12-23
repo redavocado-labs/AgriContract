@@ -25,15 +25,24 @@ script:pre-request {
   const detail = await milestoneState(bru, (data) => data.milestone?.status === 'CONTESTED' && data.breachCaseId,
     'contested milestone and breach case');
   bru.setVar('breach_case_id', detail.data.breachCaseId);
-  bru.setVar('inspector_token', await browserLogin(bru, {
-    username: variable(bru, 'inspector_username'), password: variable(bru, 'inspector_password'), credentialId: '',
-  }));
+  // The system picks one of the seeded inspectors at random, so the token of whoever was assigned is kept.
+  const tokens = [];
+  for (const username of [variable(bru, 'inspector_username'), variable(bru, 'other_inspector_username')]) {
+    tokens.push(await browserLogin(bru, {
+      username, password: variable(bru, 'inspector_password'), credentialId: '',
+    }));
+  }
   const upload = '/api/v1/inspections/' + bru.getVar('contract_id') + '/milestones/' + bru.getVar('milestone_id') + '/report-files';
   const uploadKey = require('crypto').randomUUID();
   const headers = { 'Idempotency-Key': uploadKey, 'Content-Type': 'image/png', 'Content-Length': String(photo.length) };
   await poll(async () => {
-    const result = await gateway(bru, upload, 'inspector', { method: 'POST', data: photo, headers });
-    if (![202, 403].includes(result.status)) throw new Error('Inspection upload returned ' + result.status + ' ' + result.data?.code);
+    let result;
+    for (const token of tokens) {
+      bru.setVar('inspector_token', token);
+      result = await gateway(bru, upload, 'inspector', { method: 'POST', data: photo, headers });
+      if (![202, 403].includes(result.status)) throw new Error('Inspection upload returned ' + result.status + ' ' + result.data?.code);
+      if (result.status === 202) break;
+    }
     return result;
   }, ({ status }) => status === 202, 'Level 1.5 assignment');
   bru.setVar('action_key', uploadKey);
