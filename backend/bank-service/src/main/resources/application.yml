@@ -38,6 +38,8 @@ bank:
     # UTC, daily. Spring's "-" cron value disables the job.
     cron: "${BANK_RECONCILIATION_CRON:0 0 5 * * *}"
     window: PT48H
+    # Settlements younger than this are left to the next run: their release may not be in the ledger yet.
+    settle-delay: PT1H
     audit-service-url: ${AUDIT_SERVICE_URL:http://localhost:8092}
     audit-timeout: PT5S
     admin-emails: ${BANK_RECONCILIATION_ADMIN_EMAILS:}

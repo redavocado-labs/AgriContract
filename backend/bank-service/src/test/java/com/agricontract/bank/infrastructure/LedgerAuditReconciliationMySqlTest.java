@@ -70,6 +70,7 @@ class LedgerAuditReconciliationMySqlTest {
     private static final String INTERNAL_SECRET = "test-only-internal-secret";
     private static final Instant TO = Instant.parse("2026-11-29T05:00:00Z");
     private static final Duration WINDOW = Duration.ofDays(2);
+    private static final Duration SETTLE_DELAY = Duration.ofHours(1);
     private static final Instant FROM = TO.minus(WINDOW);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final AuditRequest LIST_REQUEST = new AuditRequest("GET",
@@ -218,7 +219,8 @@ class LedgerAuditReconciliationMySqlTest {
         server.createContext("/internal/v1/audit/records", exchange -> respond(exchange, response, failSecondContract));
         server.createContext("/internal/v1/audit/contract-ids", this::respondContractIds);
         server.start();
-        Clock clock = Clock.fixed(TO, ZoneOffset.UTC);
+        // Every request below ends at TO, an hour before the run: what settled in between waits for the next run.
+        Clock clock = Clock.fixed(TO.plus(SETTLE_DELAY), ZoneOffset.UTC);
         var client = new InternalAuditClient(RestClient.builder(), "http://127.0.0.1:" + server.getAddress().getPort(),
                 INTERNAL_SECRET, Duration.ofSeconds(3));
         var ledger = new JdbcReconciliationLedgerReader(runtime);
@@ -226,7 +228,8 @@ class LedgerAuditReconciliationMySqlTest {
                 new OutboxWriter(runtime, new EventEnvelopeCodec()),
                 new SpringTransactionRunner(new DataSourceTransactionManager(dataSource)),
                 clock, new SimpleMeterRegistry(), List.of(ADMIN_EMAIL));
-        job = new LedgerAuditReconciliationJob(new ReconcileLedgerWithAudit(ledger, client, notifications), clock, WINDOW);
+        job = new LedgerAuditReconciliationJob(new ReconcileLedgerWithAudit(ledger, client, notifications), clock, WINDOW,
+                SETTLE_DELAY);
     }
 
     private void respondContractIds(HttpExchange exchange) throws IOException {

@@ -19,8 +19,10 @@ public class ReconciliationConfiguration {
     @Bean
     LedgerAuditReconciliationJob ledgerAuditReconciliationJob(ReconciliationLedgerReader ledger,
             AuditMilestoneReader audit, ReconciliationAlertPublisher alerts, Clock clock,
-            @Value("${bank.reconciliation.window}") Duration window) {
-        return new LedgerAuditReconciliationJob(new ReconcileLedgerWithAudit(ledger, audit, alerts), clock, window);
+            @Value("${bank.reconciliation.window}") Duration window,
+            @Value("${bank.reconciliation.settle-delay}") Duration settleDelay) {
+        return new LedgerAuditReconciliationJob(new ReconcileLedgerWithAudit(ledger, audit, alerts), clock, window,
+                settleDelay);
     }
 
     // Keep the default scheduler for the bank outbox and DLQ monitor when audit requests are slow.
