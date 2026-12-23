@@ -30,7 +30,7 @@ removed; tag `notification-java-final` is the rollback point (plan §7).
   so two deliveries of the same event never both send it. Each Phase 1 event sends one template, so this is one
   email per event and recipient, as before (#115). A delivery that finds a live claim (younger than 120s) is retried
   instead of acked; a `PENDING` claim older than that (sender died mid-send) can be taken over.
-- A failed send is retried 3 times (1s, 2s), then dead-lettered; the log row is `FAILED` with `retry_count`.
+- A failed send is retried 3 times (5s, 10s), then dead-lettered; the log row is `FAILED` with `retry_count`.
 - Logs carry the event id and a failure code (e.g. `EENVELOPE/550`), never a recipient address or payload text.
 - Every 5 minutes a warning is logged for each DLQ that holds messages.
 - On shutdown the consumers are cancelled and in-flight messages finish (up to 8s) before the channel and the

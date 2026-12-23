@@ -257,7 +257,7 @@ describe('no personal data in the logs', () => {
         proposedByName: NAME,
       }),
     );
-    await jest.advanceTimersByTimeAsync(5_000); // 3 attempts, 1s + 2s backoff
+    await jest.advanceTimersByTimeAsync(15_000); // 3 attempts, 5s + 10s backoff
 
     expect(sendMail).toHaveBeenCalledTimes(3);
     expect(nacks).toEqual([false]); // dead-lettered
@@ -865,7 +865,7 @@ describe('no personal data in the logs', () => {
         rejectionReason: 'Trung ten',
       }),
     );
-    await jest.advanceTimersByTimeAsync(5_000);
+    await jest.advanceTimersByTimeAsync(15_000);
 
     const log = lines.join('\n');
     expect(log).toContain('Unexpected failure (EBUG)');

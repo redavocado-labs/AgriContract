@@ -226,7 +226,7 @@ describe('shutdown park on real MySQL', () => {
       fields: { routingKey: 'category.rejected' },
     });
     // Attempt 1: the recipient is claimed, the send fails, FAILED is recorded,
-    // and the 1s backoff starts.
+    // and the 5s backoff starts.
     for (let i = 0; i < 50 && sendAttempts.length === 0; i++) {
       await new Promise((r) => setTimeout(r, 20));
     }
@@ -239,7 +239,7 @@ describe('shutdown park on real MySQL', () => {
     expect(consumer.parkedCount).toBe(1);
     expect(consumer.inFlightCount).toBe(1);
     expect(settled).toEqual([]); // neither acked nor nacked
-    expect(drainMs).toBeLessThan(5_000); // the backoff, not the 40s drain timeout
+    expect(drainMs).toBeLessThan(10_000); // the backoff, not the 40s drain timeout
     const [rows] = await pool.query<RowDataPacket[]>(
       'SELECT user_id, status, retry_count FROM notification_logs WHERE event_id = ?',
       [eventId],
