@@ -14,8 +14,16 @@ export interface Config {
   gatewaySecret: string;
   /** AmlPatternScanJob (design §3.5): runs at start-up, then every intervalMs; never on the transaction path. */
   amlScan: { enabled: boolean; intervalMs: number };
+  /** Raw events are deleted this many years after ingestion (data-governance §8), checked every intervalMs. */
+  eventRetention: { years: number; intervalMs: number };
   /** How often the outbox poller publishes committed events (analytics.structuring_pattern_detected). */
   outboxPollIntervalMs: number;
+}
+
+/** A typo here would delete events that must stay, so anything but a whole number of years stops the start-up. */
+function retentionYears(value = '2'): number {
+  if (!/^[1-9]\d?$/.test(value)) throw new Error(`EVENT_RETENTION_YEARS must be 1 to 99, got "${value}"`);
+  return Number(value);
 }
 
 /** Same environment variable names as the other services / docker-compose. */
@@ -43,6 +51,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     amlScan: {
       enabled: env.AML_SCAN_ENABLED !== 'false',
       intervalMs: Number(env.AML_SCAN_INTERVAL_MS ?? 24 * 60 * 60 * 1000),
+    },
+    eventRetention: {
+      years: retentionYears(env.EVENT_RETENTION_YEARS),
+      intervalMs: Number(env.EVENT_RETENTION_INTERVAL_MS ?? 24 * 60 * 60 * 1000),
     },
     outboxPollIntervalMs: Number(env.OUTBOX_POLL_INTERVAL_MS ?? 1000),
   };

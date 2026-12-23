@@ -13,6 +13,7 @@ import {
   type MysqlConnectionLike,
 } from '@agricontract/eventing';
 import type { ProjectionHandler } from '../../application/port';
+import { DeleteExpiredEvents } from '../../application/usecase/deleteExpiredEvents';
 import { ScanAmlPatterns } from '../../application/usecase/scanAmlPatterns';
 import { AmlScanJob } from '../amlScanJob';
 import type { Config } from '../config';
@@ -20,6 +21,7 @@ import { gracefulShutdown } from '../lifecycle';
 import { ANALYTICS_EXCHANGE, declarePublishTopology, type TopologyChannel } from '../messaging/topology';
 import { MysqlAmlClusterReader, MysqlEventOutbox, MysqlReportedPatternStore } from '../persistence/mysqlAmlPatterns';
 import { MysqlIngestedEventStore } from '../persistence/ingestedEventStore';
+import { PeriodicJob } from '../periodicJob';
 import { startAnalytics, type AnalyticsRuntime } from '../runtime';
 import { CONFIG, LOGGER, PROJECTIONS } from './tokens';
 
@@ -44,6 +46,7 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
   private runtime: AnalyticsRuntime | undefined;
   private poller: OutboxPoller<MysqlConnectionLike> | undefined;
   private amlJob: AmlScanJob | undefined;
+  private retentionJob: PeriodicJob | undefined;
   private starting: Promise<void> = Promise.resolve();
 
   constructor(
@@ -161,6 +164,20 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
     } else {
       logger.info('AML pattern scan disabled by configuration');
     }
+    const retention = new DeleteExpiredEvents<MysqlConnectionLike>({
+      transactions,
+      events: new MysqlIngestedEventStore(),
+      retentionYears: config.eventRetention.years,
+    });
+    this.retentionJob = new PeriodicJob(
+      'Raw event retention',
+      async (now) => {
+        const { receivedBefore, deleted } = await retention.run(now);
+        return { receivedBefore: receivedBefore.toISOString(), deleted };
+      },
+      { intervalMs: config.eventRetention.intervalMs, logger },
+    );
+    this.retentionJob.start();
     this.ready = !this.shuttingDown;
     logger.info('analytics-service ready', { projections: this.projections.map((p) => p.eventType) });
   }
@@ -182,6 +199,7 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
         },
         stopBackgroundWork: async () => {
           await this.amlJob?.stop();
+          await this.retentionJob?.stop();
           await this.poller?.stop();
         },
         awaitIdle: async (ms) => (this.runtime ? this.runtime.awaitIdle(ms) : true),
