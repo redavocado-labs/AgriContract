@@ -85,16 +85,16 @@ contract:
     milestone-action-versions:
       DECLARE_SELLER_WEIGHT: "1.0"
       RECORD_BUYER_RECEIPT: "1.0"
-      CONFIRM_CLEAN_RECEIPT: "1.0"
+      CONFIRM_CLEAN_RECEIPT: "1.1"
       FLAG_MILESTONE_ISSUE: "1.1"
-      CONTEST_MILESTONE_FLAG: "1.0"
+      CONTEST_MILESTONE_FLAG: "1.1"
       # D127 (#244): force majeure claim (seller) and decision (ARBITRATOR).
       CLAIM_FORCE_MAJEURE: "1.1"
       RESOLVE_FORCE_MAJEURE: "1.1"
     # D57, D92: ending a milestone dispute, high-risk tier (checkbox + fresh login + OTP).
     dispute-exit-versions:
-      CONCEDE_DISPUTE: "1.0"
-      SETTLE_DISPUTE: "1.0"
+      CONCEDE_DISPUTE: "1.1"
+      SETTLE_DISPUTE: "1.1"
   milestone:
     # D75: the seller may correct the declared weight for this long after the first declaration (never extended),
     # while the buyer has not recorded receipt. Lower it on the demo (e.g. PT5M).

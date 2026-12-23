@@ -547,7 +547,7 @@ class ForceMajeureIntegrationTest {
     private MilestoneEvidenceCommands.Confirm confirmCommandWithHash(Milestone milestone, String actor, UUID key,
                                                                     String hash) {
         return new MilestoneEvidenceCommands.Confirm(milestone.contractId(), milestone.milestoneId(), actor, key,
-                "1.0", hash);
+                "1.1", hash);
     }
 
     private String hashOf(Milestone milestone) {

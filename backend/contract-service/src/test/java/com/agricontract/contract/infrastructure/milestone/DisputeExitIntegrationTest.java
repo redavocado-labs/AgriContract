@@ -606,7 +606,7 @@ class DisputeExitIntegrationTest {
 
     private SignChallengeView initiate(DisputeExitType type, Milestone milestone, String actor, String amount) {
         return exits.initiate(type, new DisputeExitCommands.Initiate(id(), milestone.milestoneId(), actor,
-                UUID.randomUUID(), amount == null ? null : VndAmount.parse(amount), "1.0", signedHash(),
+                UUID.randomUUID(), amount == null ? null : VndAmount.parse(amount), "1.1", signedHash(),
                 Instant.now()));
     }
 
@@ -631,7 +631,7 @@ class DisputeExitIntegrationTest {
     private void contested(Milestone milestone, FlagIssueType type, String sellerKg, String buyerKg) {
         flagged(milestone, type, sellerKg, buyerKg);
         respond.execute(new MilestoneEvidenceCommands.Respond(id(), milestone.milestoneId(), SELLER,
-                UUID.randomUUID(), "1.0", ContestFlagConsent.contentHash(reload(milestone))));
+                UUID.randomUUID(), "1.1", ContestFlagConsent.contentHash(reload(milestone))));
     }
 
     private void assign(Milestone milestone, Instant assignedAt, Instant freeCancelUntil) {

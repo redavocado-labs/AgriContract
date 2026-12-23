@@ -5,6 +5,7 @@ import com.agricontract.contract.domain.model.Contract;
 
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,6 +32,11 @@ public final class DisputeExitConsentStatements {
             copy.put(action, Map.copyOf(byRole));
         }
         this.statements = copy;
+    }
+
+    /** Every statement in force. */
+    public List<ConsentStatement> active() {
+        return statements.values().stream().flatMap(byRole -> byRole.values().stream()).toList();
     }
 
     public static String code(ConsentActionType action, SignerRole role) {
