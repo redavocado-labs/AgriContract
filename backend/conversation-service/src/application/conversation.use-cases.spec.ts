@@ -352,7 +352,7 @@ describe('ConversationUseCases', () => {
       expect(opened.conversation.sellerVisible).toBe(false);
     });
 
-    it('asks the owners synchronously (D150): another organization RFQ or an unknown RFQ (403), a closed RFQ (409), an unknown listing (400), no answer (503)', async () => {
+    it('asks the owners synchronously (D150): another organization RFQ or an unknown RFQ (403), a closed RFQ (409), an unknown listing (404), no answer (503)', async () => {
       const open = () =>
         useCases.openRfqConversation(buyer, RFQ_ID, LISTING_ID);
       listings.sellers.set(LISTING_ID, SELLER_ORG);
@@ -388,7 +388,10 @@ describe('ConversationUseCases', () => {
       });
 
       listings.sellers.clear();
-      await expect(open()).rejects.toMatchObject({ status: 400 });
+      await expect(open()).rejects.toMatchObject({
+        status: 404,
+        code: 'LISTING_NOT_FOUND',
+      });
 
       listings.unavailable = true;
       await expect(open()).rejects.toMatchObject({ status: 503 });

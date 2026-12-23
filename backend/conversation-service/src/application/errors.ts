@@ -40,6 +40,15 @@ export class ConversationNotFoundError extends ConversationError {
   }
 }
 
+/** 404: product-service knows no such listing. */
+export class ListingNotFoundError extends ConversationError {
+  readonly status = 404;
+
+  constructor(listingId: string) {
+    super('LISTING_NOT_FOUND', `Listing ${listingId} not found`);
+  }
+}
+
 /** 409: the state does not allow this. */
 export class StateConflictError extends ConversationError {
   readonly status = 409;

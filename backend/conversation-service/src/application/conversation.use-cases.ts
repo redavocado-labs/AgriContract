@@ -6,6 +6,7 @@ import { appendMessage } from './append-message';
 import {
   AccessDeniedError,
   ConversationNotFoundError,
+  ListingNotFoundError,
   StateConflictError,
   ValidationError,
 } from './errors';
@@ -261,7 +262,7 @@ export class ConversationUseCases {
     }
     const sellerOrganizationId = await this.listings.sellerOf(listingId);
     if (sellerOrganizationId === null) {
-      throw new ValidationError([`listing ${listingId} does not exist`]);
+      throw new ListingNotFoundError(listingId);
     }
     if (sellerOrganizationId === member.organizationId) {
       throw new StateConflictError(
