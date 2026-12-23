@@ -42,9 +42,8 @@ def api_results():
                 for item in node:
                     walk(item)
             elif isinstance(node, dict):
-                name = (node.get("test") or {}).get("filename") if isinstance(node.get("test"), dict) else None
-                if name and isinstance(node.get("response"), dict):
-                    responses[(os.path.basename(path), re.split(r"[\\/]", name)[-1][:3])] = node
+                if isinstance(node.get("name"), str) and isinstance(node.get("response"), dict):
+                    responses[(os.path.basename(path), node["name"].split()[0])] = node
                     return
                 for item in node.values():
                     walk(item)
@@ -63,7 +62,7 @@ def api_results():
         elif result in ("Pending", "N/A"):
             seen = "not run: " + evidence
         else:
-            node = responses.get((evidence, case.split("-")[1]))
+            node = responses.get((evidence, case))
             seen = (f"HTTP {node['response'].get('status')}; {shorten(json.dumps(node['response'].get('data')))}"
                     if node else f"see {evidence}")
         out[case] = (result, seen)
@@ -118,7 +117,11 @@ sheets = doc.Sheets
 
 
 def letter(index):
-    return chr(ord("A") + index)
+    name = ""
+    while index >= 0:
+        name = chr(ord("A") + index % 26) + name
+        index = index // 26 - 1
+    return name
 
 
 def text(sheet, col, row):
