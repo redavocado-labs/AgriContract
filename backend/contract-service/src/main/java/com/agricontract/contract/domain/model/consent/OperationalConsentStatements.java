@@ -2,6 +2,7 @@ package com.agricontract.contract.domain.model.consent;
 
 import com.agricontract.contract.domain.exception.ContractConflictException;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -15,6 +16,11 @@ public final class OperationalConsentStatements {
 
     public OperationalConsentStatements(Map<ConsentActionType, ConsentStatement> statements) {
         this.statements = Map.copyOf(statements);
+    }
+
+    /** Every statement in force. */
+    public List<ConsentStatement> active() {
+        return List.copyOf(statements.values());
     }
 
     public static String code(ConsentActionType action, SignerRole role) {

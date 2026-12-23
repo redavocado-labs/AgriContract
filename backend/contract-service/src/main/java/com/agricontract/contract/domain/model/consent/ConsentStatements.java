@@ -2,7 +2,9 @@ package com.agricontract.contract.domain.model.consent;
 
 import com.agricontract.contract.domain.exception.ContractConflictException;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * The active SIGN_CONTRACT statement for each signer role. One fixed sentence per role (D35): the contract's
@@ -24,6 +26,11 @@ public final class ConsentStatements {
         }
         this.signContract = Map.copyOf(signContract);
         this.cancelActivation = Map.copyOf(cancelActivation);
+    }
+
+    /** Every statement in force. */
+    public List<ConsentStatement> active() {
+        return Stream.of(signContract, cancelActivation).flatMap(byRole -> byRole.values().stream()).toList();
     }
 
     public static String cancelActivationCode(SignerRole role) {

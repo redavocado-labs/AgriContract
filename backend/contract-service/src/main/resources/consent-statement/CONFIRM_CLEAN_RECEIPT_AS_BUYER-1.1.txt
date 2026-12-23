@@ -1,0 +1,1 @@
+Tôi xác nhận lô hàng của đợt giao này đạt yêu cầu, với số cân bên bán khai [S] kg và bên mua cân [B] kg, và đồng ý tất toán đợt theo khối lượng tính tiền hệ thống tính. Sau khi xác nhận, đợt này được tất toán và không báo lỗi lại trên AgriContract được; quyền khiếu nại theo pháp luật ngoài nền tảng không bị ảnh hưởng.

@@ -907,7 +907,7 @@ class RemedyFinalizedIntegrationTest {
 
     private MilestoneEvidenceCommands.Confirm confirmClean(Milestone milestone, UUID key) {
         Milestone current = reload(milestone);
-        return new MilestoneEvidenceCommands.Confirm(id(), milestone.milestoneId(), BUYER, key, "1.0",
+        return new MilestoneEvidenceCommands.Confirm(id(), milestone.milestoneId(), BUYER, key, "1.1",
                 com.agricontract.contract.domain.model.milestone.CleanReceiptConsent.contentHash(
                         current.milestoneId(), current.sellerWeighing().declarationCount(),
                         current.sellerWeighing().declaredWeight(), current.buyerReceipt().receivedWeight()));
@@ -1337,7 +1337,7 @@ class RemedyFinalizedIntegrationTest {
     private MilestoneEvidenceCommands.Respond respondCommandWithHash(Milestone milestone, String actor, UUID key,
                                                                      String hash) {
         return new MilestoneEvidenceCommands.Respond(milestone.contractId(), milestone.milestoneId(), actor, key,
-                "1.0", hash);
+                "1.1", hash);
     }
 
     /** The server's hash of the flag now on the milestone (the milestone must be flagged). */
