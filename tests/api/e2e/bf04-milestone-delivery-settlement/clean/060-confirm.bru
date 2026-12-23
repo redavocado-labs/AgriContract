@@ -27,7 +27,7 @@ script:pre-request {
   const result = await milestoneState(bru, (data) => data.milestone?.status === 'BUYER_RECEIVED', 'buyer receipt');
   bru.setVar('action_key', require('crypto').randomUUID());
   bru.setVar('confirmation_key', bru.getVar('action_key'));
-  bru.setVar('confirmation', JSON.stringify(consent('CONFIRM_CLEAN_RECEIPT', receiptFields(bru, result.data))));
+  bru.setVar('confirmation', JSON.stringify(consent('CONFIRM_CLEAN_RECEIPT', receiptFields(bru, result.data), '1.1')));
 }
 
 tests {
