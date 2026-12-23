@@ -1539,7 +1539,12 @@ class GatewayBoundaryTest {
             @Override
             public void onOpen(WebSocket webSocket, okhttp3.Response response) {
                 webSocket.send(push);
-                // closed by the server side, so the downstream shuts down cleanly after the test
+            }
+
+            // Answers the close the client starts once it has the push. Closing right after send() races the proxy:
+            // the close can overtake the push and the client receives nothing.
+            @Override
+            public void onClosing(WebSocket webSocket, int code, String reason) {
                 webSocket.close(1000, "done");
             }
         }));
