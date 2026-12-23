@@ -65,4 +65,9 @@ public class OrganizationApplicationRepositoryImpl implements OrganizationApplic
     public boolean existsByTaxCodeFromAnotherApplicant(String taxCode, String applicantUserId) {
         return jpaRepository.existsByTaxCodeAndApplicantUserIdNot(taxCode, applicantUserId);
     }
+
+    @Override
+    public boolean existsByContactUnderAnotherTaxCode(String contact, String taxCode) {
+        return jpaRepository.existsByLegalRepresentativeContactAndTaxCodeNot(contact.trim(), taxCode);
+    }
 }

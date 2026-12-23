@@ -26,4 +26,7 @@ public interface OrganizationApplicationRepository {
 
     // Applications (any status) by other accounts for this tax code: an anomaly signal (design §10.7).
     boolean existsByTaxCodeFromAnotherApplicant(String taxCode, String applicantUserId);
+
+    // SHARED_CONTACT (design §10.7): this representative email was declared under another tax code. Case ignored.
+    boolean existsByContactUnderAnotherTaxCode(String contact, String taxCode);
 }

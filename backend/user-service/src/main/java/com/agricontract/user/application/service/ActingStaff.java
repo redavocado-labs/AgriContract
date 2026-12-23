@@ -20,4 +20,15 @@ public final class ActingStaff {
             throw new StaffAccountLockedException(actorId);
         }
     }
+
+    /**
+     * Like {@link #requireUnlocked}, but holds the actor's row until the transaction ends, so a lock of this actor
+     * waits for the step to commit and then sees what it wrote (design §13.1, PROPOSER_LOCKED). Call it first in the
+     * transaction: an unlocked read of the same row earlier leaves Hibernate with a stale version.
+     */
+    public static void requireUnlockedForUpdate(UserProfileRepository users, String actorId) {
+        if (users.findByIdForUpdate(new UserId(actorId)).filter(UserProfile::isStaffLocked).isPresent()) {
+            throw new StaffAccountLockedException(actorId);
+        }
+    }
 }

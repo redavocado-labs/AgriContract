@@ -52,7 +52,7 @@ public class ApproveOrganizationReviewUseCaseImpl implements ApproveOrganization
     @Override
     public OrganizationReviewResponse execute(ApproveOrganizationReviewCommand c) {
         OrganizationReview decided = transactions.inTransaction(() -> {
-            ActingStaff.requireUnlocked(users, c.actorId());
+            ActingStaff.requireUnlockedForUpdate(users, c.actorId());
             OrganizationReview review = reviews.lockById(c.reviewId())
                     .orElseThrow(() -> OrganizationNotFoundException.review(c.reviewId()));
             IdempotencyStore.Outcome claimed = idempotency.claim(c.actorId(), OPERATION, c.idempotencyKey(),

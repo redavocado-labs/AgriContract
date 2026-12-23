@@ -17,5 +17,8 @@ public interface OrganizationMembershipRepository {
     // SELECT ... FOR UPDATE. Caller's transaction.
     Optional<OrganizationMembership> lockByUser(String userId);
 
+    // Members suspended on this review, locked. Caller's transaction.
+    java.util.List<OrganizationMembership> lockSuspendedByReview(String reviewId);
+
     long countSigners(String organizationId, java.time.Instant now);
 }

@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,6 +30,9 @@ class OrganizationApplicationTest {
         assertThat(a.getRequestedPermissions()).isEqualTo(EnumSet.allOf(OrganizationPermission.class));
         assertThat(a.getAuthorizationExpiresOn()).isNull();
         assertThat(a.getLegalRepresentativeContact()).isNull();
+        assertThat(a.getLegalRepresentativeName()).isEqualTo("Hùng");
+        assertThat(submit(ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null, null, null)
+                .getLegalRepresentativeName()).isNull();
         assertThat(a.maskedBankAccount()).isEqualTo("******4567");
     }
 
@@ -62,21 +67,43 @@ class OrganizationApplicationTest {
     }
 
     @Test
-    void membership_permissionsEndWithTheLetter_orASuspension() {
+    void membership_signAndAdministerEndWithTheLetter_tradeStays_aSuspensionEndsAll() {
         Instant end = NOW.plusSeconds(3600);
         OrganizationMembership member = OrganizationMembership.authorized("org", "u",
-                Set.of(OrganizationPermission.TRADE, OrganizationPermission.SIGN), end, NOW);
-        assertThat(member.permissionsInEffect(NOW)).containsExactly(OrganizationPermission.TRADE,
-                OrganizationPermission.SIGN);
-        assertThat(member.permissionsInEffect(end)).isEmpty();
+                EnumSet.allOf(OrganizationPermission.class), end, NOW);
+        assertThat(member.permissionsInEffect(end)).isEqualTo(EnumSet.allOf(OrganizationPermission.class));
+        assertThat(member.permissionsInEffect(end.plusMillis(1))).containsExactly(OrganizationPermission.TRADE);
+        OrganizationMembership signer = OrganizationMembership.authorized("org", "s",
+                Set.of(OrganizationPermission.SIGN), end, NOW);
+        assertThat(signer.permissionsInEffect(end.plusMillis(1))).isEmpty();
 
         OrganizationMembership root = OrganizationMembership.legalRepresentative("org", "r", NOW);
         assertThat(root.permissionsInEffect(NOW.plusSeconds(10L * 365 * 24 * 3600)))
                 .isEqualTo(EnumSet.allOf(OrganizationPermission.class));
-        assertThat(root.suspend("Yêu cầu khẩn cấp của người đại diện", NOW)).isTrue();
+        assertThat(root.suspend("Yêu cầu khẩn cấp của người đại diện", "review-1", NOW)).isTrue();
         assertThat(root.getStatus()).isEqualTo(MembershipStatus.SUSPENDED);
+        assertThat(root.getSuspensionReviewId()).isEqualTo("review-1");
         assertThat(root.permissionsInEffect(NOW)).isEmpty();
-        assertThat(root.suspend("again", NOW)).isFalse();
+        assertThat(root.suspend("again", "review-2", NOW)).isFalse();
+        root.endSuspension();
+        assertThat(root.getSuspensionReviewId()).isNull();
+        assertThat(root.permissionsInEffect(NOW)).isEqualTo(EnumSet.allOf(OrganizationPermission.class));
+    }
+
+    @Test
+    void addDocuments_limitsEachRequest_notTheTotal() {
+        OrganizationApplication a = submit(ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null, null, null);
+        for (int round = 0; round < 3; round++) {
+            List<String> more = new ArrayList<>();
+            for (int i = 0; i < OrganizationApplication.MAX_DOCUMENTS; i++) {
+                more.add("d" + round + "-" + i);
+            }
+            a.addDocuments(more);
+        }
+        assertThat(a.getDocumentIds()).hasSize(1 + 3 * OrganizationApplication.MAX_DOCUMENTS);
+        List<String> tooMany = IntStream.range(0, OrganizationApplication.MAX_DOCUMENTS + 1)
+                .mapToObj(i -> "x" + i).toList();
+        assertThatThrownBy(() -> a.addDocuments(tooMany)).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static OrganizationApplication submit(ApplicantCapacity capacity, String name, String contact,

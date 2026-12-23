@@ -11,6 +11,7 @@ import com.agricontract.user.domain.model.OrganizationAuditEvent;
 import com.agricontract.user.domain.model.OrganizationMembership;
 import com.agricontract.user.domain.model.OrganizationReview;
 import com.agricontract.user.domain.model.RepresentativeChange;
+import com.agricontract.user.domain.model.RepresentativeRequest;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ApplicantCapacity;
 import com.agricontract.user.domain.model.vo.UserId;
@@ -20,6 +21,7 @@ import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
 import com.agricontract.user.domain.repository.OrganizationNoticeTokenRepository;
 import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.domain.repository.RepresentativeChangeRepository;
+import com.agricontract.user.domain.repository.RepresentativeRequestRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,18 +55,23 @@ public class OrganizationReviewDecisions {
     private final UserProfileRepository users;
     private final OrganizationAuditRepository audit;
     private final RepresentativeChangeRepository changes;
+    private final RepresentativeRequestRepository requests;
     private final OrganizationNoticeTokenRepository noticeTokens;
     private final OrganizationNoticePublisher notices;
 
     public void applicationApproved(OrganizationReview review, String checkerId, Instant now) {
         OrganizationApplication application = lockApplication(review);
-        Organization organization = organizations.findByTaxCode(application.getTaxCode()).orElse(null);
+        if (application.getApplicantCapacity() == ApplicantCapacity.AUTHORIZED_PERSON
+                && now.isAfter(OrganizationClock.endOf(application.getAuthorizationExpiresOn()))) {
+            throw new OrganizationReviewConflictException(OrganizationReviewConflictException.STATE_CONFLICT,
+                    "The authorization letter ended on " + application.getAuthorizationExpiresOn()
+                            + "; reject this application");
+        }
+        Organization organization = organizations.lockByTaxCode(application.getTaxCode()).orElse(null);
         String action;
         if (organization == null) {
-            String legalName = legalNameOf(application);
-            organization = Organization.verified(UUID.randomUUID().toString(), application, legalName,
-                    application.getApplicantCapacity() == ApplicantCapacity.LEGAL_REPRESENTATIVE ? legalName : null,
-                    now);
+            organization = Organization.verified(UUID.randomUUID().toString(), application,
+                    legalNameOf(application), now);
             organizations.insert(organization);
             action = "ORGANIZATION_VERIFIED";
         } else {
@@ -79,7 +86,8 @@ public class OrganizationReviewDecisions {
                             "The organization's legal representative already has an account; reject this application"
                                     + " or review a change of representative");
                 }
-                organization.representativeJoined(application.getApplicantUserId());
+                organization.representativeJoined(application.getApplicantUserId(),
+                        application.getLegalRepresentativeName());
                 organizations.update(organization);
             }
             action = "MEMBER_JOINED";
@@ -118,7 +126,8 @@ public class OrganizationReviewDecisions {
     public void representativeChanged(OrganizationReview review, String checkerId, Instant now) {
         RepresentativeChange change = changes.findChangeByReview(review.getReviewId())
                 .orElseThrow(() -> new IllegalStateException("No change for review " + review.getReviewId()));
-        Organization organization = organizations.findById(change.organizationId()).orElseThrow();
+        Organization organization = organizations.lockById(change.organizationId()).orElseThrow();
+        endSuspensionsOf(review, checkerId, now);
         String previous = organization.getLegalRepresentativeUserId();
         if (previous != null && !previous.equals(change.newRepresentativeUserId())) {
             memberships.lockByUser(previous).ifPresent(old -> {
@@ -132,6 +141,10 @@ public class OrganizationReviewDecisions {
                     .orElseThrow(() -> new OrganizationReviewConflictException(
                             OrganizationReviewConflictException.STATE_CONFLICT,
                             "The new representative is no longer a member of the organization; reject this change"));
+            if (next.isSuspended()) {
+                throw new OrganizationReviewConflictException(OrganizationReviewConflictException.STATE_CONFLICT,
+                        "The new representative is suspended; reject this change");
+            }
             next.becomeLegalRepresentative();
             memberships.update(next);
         }
@@ -146,6 +159,56 @@ public class OrganizationReviewDecisions {
         audit.append(new OrganizationAuditEvent(checkerId, "OPERATOR", "REPRESENTATIVE_CHANGED",
                 organization.getOrganizationId(), null, review.getReviewId(), review.getOverrideReason(), details,
                 now));
+    }
+
+    /** The maker rejected a change of representative: the suspensions made while it waited end (design §10.5). */
+    public void representativeChangeRejected(OrganizationReview review, String operatorId, Instant now) {
+        organizations.lockById(review.getExistingOrganizationId());
+        endSuspensionsOf(review, operatorId, now);
+    }
+
+    /**
+     * One OPERATOR verified a representative request (design §10.5, proposeOrganizationReviewDecision): a request
+     * that came from a notice link names the member, who is suspended at once. Without one, the OPERATOR identifies
+     * the member and calls suspendOrganizationMemberEmergency. A tax code without an organization has no member to
+     * act on: 409.
+     */
+    public void representativeRequestVerified(OrganizationReview review, String operatorId, Instant now) {
+        RepresentativeRequest request = requests.findByReview(review.getReviewId())
+                .orElseThrow(() -> new IllegalStateException("No request for review " + review.getReviewId()));
+        Organization organization = organizations.lockByTaxCode(review.getTaxCode())
+                .orElseThrow(() -> new OrganizationReviewConflictException(
+                        OrganizationReviewConflictException.STATE_CONFLICT,
+                        "No organization has this tax code; reject the request"));
+        review.existingOrganization(organization.getOrganizationId());
+        if (request.memberUserId() == null) {
+            return;
+        }
+        Optional<OrganizationMembership> member = memberships.lockByUser(request.memberUserId())
+                .filter(m -> m.getOrganizationId().equals(organization.getOrganizationId()));
+        if (member.isEmpty()) {
+            log.warn("event=representative_request_member_gone reviewId={} member={}", review.getReviewId(),
+                    request.memberUserId());
+            return;
+        }
+        String reason = Optional.ofNullable(review.getProposal().reason()).filter(r -> !r.isBlank())
+                .orElse("Representative request " + request.type().name());
+        if (member.get().suspend(reason, review.getReviewId(), now)) {
+            memberships.update(member.get());
+            audit.append(new OrganizationAuditEvent(operatorId, "OPERATOR", "MEMBER_SUSPENDED_EMERGENCY",
+                    organization.getOrganizationId(), null, review.getReviewId(), reason,
+                    Map.of("memberUserId", request.memberUserId(), "reviewKind", review.getKind().name()), now));
+        }
+    }
+
+    private void endSuspensionsOf(OrganizationReview review, String actorId, Instant now) {
+        for (OrganizationMembership member : memberships.lockSuspendedByReview(review.getReviewId())) {
+            member.endSuspension();
+            memberships.update(member);
+            audit.append(new OrganizationAuditEvent(actorId, "OPERATOR", "MEMBER_SUSPENSION_ENDED",
+                    member.getOrganizationId(), null, review.getReviewId(), null,
+                    Map.of("memberUserId", member.getUserId(), "reviewStage", review.getStage().name()), now));
+        }
     }
 
     // "Nam vừa được cấp quyền ký thay công ty" (design §10.5): the legal representative hears of every authorization,

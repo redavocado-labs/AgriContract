@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -52,6 +53,13 @@ public class OrganizationMembershipRepositoryImpl implements OrganizationMembers
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<OrganizationMembership> lockByUser(String userId) {
         return jpaRepository.findByIdForUpdate(userId).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<OrganizationMembership> lockSuspendedByReview(String reviewId) {
+        return jpaRepository.findSuspendedByReviewForUpdate(reviewId, MembershipStatus.SUSPENDED).stream()
+                .map(mapper::toDomain).toList();
     }
 
     @Override

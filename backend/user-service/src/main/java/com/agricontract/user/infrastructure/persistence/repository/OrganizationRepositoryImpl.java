@@ -7,6 +7,7 @@ import com.agricontract.user.infrastructure.persistence.entity.OrganizationJpaEn
 import com.agricontract.user.infrastructure.persistence.mapper.OrganizationMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +29,8 @@ public class OrganizationRepositoryImpl implements OrganizationRepository {
         }
         try {
             jpaRepository.saveAndFlush(mapper.toJpaEntity(organization));
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException | PessimisticLockingFailureException e) {
+            // Two first approvals of one tax code: the UNIQUE key, or InnoDB's deadlock on the gap both locked.
             throw new DuplicateOrganizationException(organization.getTaxCode());
         }
     }
@@ -47,6 +49,18 @@ public class OrganizationRepositoryImpl implements OrganizationRepository {
     @Override
     public Optional<Organization> findById(String organizationId) {
         return jpaRepository.findById(organizationId).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Organization> lockById(String organizationId) {
+        return jpaRepository.findByIdForUpdate(organizationId).map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Organization> lockByTaxCode(String taxCode) {
+        return jpaRepository.findByTaxCodeForUpdate(taxCode).map(mapper::toDomain);
     }
 
     @Override

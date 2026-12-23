@@ -17,6 +17,8 @@ import com.agricontract.user.domain.repository.KycDocumentRepository;
 import com.agricontract.user.domain.repository.OrganizationApplicationRepository;
 import com.agricontract.user.domain.repository.OrganizationAuditRepository;
 import com.agricontract.user.domain.repository.OrganizationReviewRepository;
+import com.agricontract.user.domain.repository.UserProfileRepository;
+import com.agricontract.user.domain.model.vo.UserId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 /**
  * addOrganizationApplicationDocuments: answers NEEDS_MORE_DOCUMENTS; the application goes back to SUBMITTED and its
@@ -38,6 +41,7 @@ public class AddOrganizationApplicationDocumentsUseCaseImpl implements AddOrgani
     private final OrganizationApplicationRepository applications;
     private final OrganizationReviewRepository reviews;
     private final KycDocumentRepository documents;
+    private final UserProfileRepository users;
     private final OrganizationAuditRepository audit;
     private final IdempotencyStore idempotency;
     private final TransactionRunner transactions;
@@ -51,6 +55,9 @@ public class AddOrganizationApplicationDocumentsUseCaseImpl implements AddOrgani
                     + " documents");
         }
         transactions.inTransaction(() -> {
+            // The profile lock first, like deleteMyKycDocument: a document is never attached while it is removed.
+            users.findByIdForUpdate(new UserId(c.actorId()))
+                    .orElseThrow(() -> new NoSuchElementException("User not found: " + c.actorId()));
             OrganizationApplication application = applications.lockById(c.applicationId())
                     .filter(a -> a.getApplicantUserId().equals(c.actorId()))
                     .orElseThrow(() -> OrganizationNotFoundException.application(c.applicationId()));

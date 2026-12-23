@@ -1,18 +1,24 @@
 package com.agricontract.user.infrastructure.persistence;
 
 import com.agricontract.user.application.port.TransactionRunner;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.function.Supplier;
 
 /** The only place in this service that knows about Spring transactions on the use case side. */
 @Component
-@RequiredArgsConstructor
 public class SpringTransactionRunner implements TransactionRunner {
 
     private final TransactionTemplate transactionTemplate;
+    private final TransactionTemplate readCommitted;
+
+    public SpringTransactionRunner(TransactionTemplate transactionTemplate) {
+        this.transactionTemplate = transactionTemplate;
+        this.readCommitted = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        this.readCommitted.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    }
 
     @Override
     public <T> T inTransaction(Supplier<T> work) {
@@ -22,5 +28,10 @@ public class SpringTransactionRunner implements TransactionRunner {
     @Override
     public void inTransaction(Runnable work) {
         transactionTemplate.executeWithoutResult(status -> work.run());
+    }
+
+    @Override
+    public <T> T inReadCommittedTransaction(Supplier<T> work) {
+        return readCommitted.execute(status -> work.get());
     }
 }

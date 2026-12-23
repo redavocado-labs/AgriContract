@@ -28,6 +28,10 @@ public interface OrganizationReviewRepository {
     // A review of this kind and organization not APPROVED or REJECTED yet.
     boolean existsOpen(OrganizationReviewKind kind, String organizationId);
 
+    // The KYC document is evidence of an application or a change of representative whose review is not REJECTED
+    // (open or APPROVED): it must be kept (design §10.7).
+    boolean documentInUse(String documentId);
+
     // kind and stage: null for any. Oldest first, so the queue is worked in submission order. page is zero-based.
     UserProfileRepository.PageSlice<OrganizationReview> page(OrganizationReviewKind kind,
                                                              OrganizationReviewStage stage, int page, int size);

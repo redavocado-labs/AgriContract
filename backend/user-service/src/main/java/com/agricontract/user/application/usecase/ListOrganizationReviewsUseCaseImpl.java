@@ -11,8 +11,8 @@ import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-// listOrganizationReviews: oldest first, filtered by kind and stage. The full file is opened with
-// getOrganizationReview, which is read-audited.
+// listOrganizationReviews: oldest first, filtered by kind and stage. No submission and no documents (Restricted,
+// data-governance §4): the full file is opened with getOrganizationReview, which is read-audited.
 @Service
 @RequiredArgsConstructor
 public class ListOrganizationReviewsUseCaseImpl implements ListOrganizationReviewsUseCase {
@@ -27,7 +27,7 @@ public class ListOrganizationReviewsUseCaseImpl implements ListOrganizationRevie
             throw new IllegalArgumentException("page must be >= 0 and size between 1 and 100");
         }
         UserProfileRepository.PageSlice<OrganizationReview> slice = reviews.page(kind, stage, page, size);
-        return new PageResult<>(slice.content().stream().map(views::view).toList(), page, size,
+        return new PageResult<>(slice.content().stream().map(views::summary).toList(), page, size,
                 slice.totalElements());
     }
 }

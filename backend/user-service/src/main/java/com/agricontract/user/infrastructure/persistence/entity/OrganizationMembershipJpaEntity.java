@@ -52,6 +52,9 @@ public class OrganizationMembershipJpaEntity {
     @Column(name = "suspension_reason", length = 1000)
     private String suspensionReason;
 
+    @Column(name = "suspension_review_id", length = 36, columnDefinition = "CHAR(36)")
+    private String suspensionReviewId;
+
     @Column(name = "joined_at", nullable = false)
     private Instant joinedAt;
 }

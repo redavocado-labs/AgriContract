@@ -4,6 +4,7 @@ import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.KycDocumentNotFoundException;
 import com.agricontract.user.domain.model.KycDocument;
 import com.agricontract.user.domain.model.vo.KycDocumentStatus;
+import com.agricontract.user.domain.model.vo.KycDocumentType;
 import com.agricontract.user.domain.repository.KycDocumentRepository;
 
 import java.util.List;
@@ -31,5 +32,12 @@ public final class OrganizationDocuments {
                         "Document " + documentId + " was refused by the scan");
             }
         }
+    }
+
+    /** Whether one of the documents (already checked with requireReady) is of this type. */
+    public static boolean anyOfType(KycDocumentRepository documents, String userId, List<String> documentIds,
+                                    KycDocumentType type) {
+        return documentIds.stream().map(id -> documents.findActive(userId, id))
+                .anyMatch(d -> d.map(KycDocument::getType).filter(type::equals).isPresent());
     }
 }

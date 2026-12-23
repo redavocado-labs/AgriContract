@@ -15,5 +15,13 @@ public interface OrganizationRepository {
 
     Optional<Organization> findById(String organizationId);
 
+    // Lock order (organization writes): review, application, organization, membership. Caller's transaction; do not
+    // read the same organization unlocked earlier in it.
+    Optional<Organization> lockById(String organizationId);
+
+    // As lockById. A tax code without an organization locks nothing; two first approvals of it then meet on the
+    // UNIQUE tax code (DuplicateOrganizationException).
+    Optional<Organization> lockByTaxCode(String taxCode);
+
     Optional<Organization> findByTaxCode(String taxCode);
 }

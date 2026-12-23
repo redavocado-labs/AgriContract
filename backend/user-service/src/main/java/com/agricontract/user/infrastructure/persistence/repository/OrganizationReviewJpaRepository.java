@@ -31,6 +31,15 @@ public interface OrganizationReviewJpaRepository extends JpaRepository<Organizat
     boolean existsByKindAndExistingOrganizationIdAndStageNotIn(OrganizationReviewKind kind, String organizationId,
                                                                 java.util.Collection<OrganizationReviewStage> stages);
 
+    @Query(value = "SELECT EXISTS(SELECT 1 FROM organization_application_document d"
+            + " JOIN organization_review r ON r.application_id = d.application_id"
+            + " WHERE d.document_id = :documentId AND r.stage <> 'REJECTED')"
+            + " OR EXISTS(SELECT 1 FROM organization_representative_change c"
+            + " JOIN organization_review r ON r.review_id = c.review_id"
+            + " WHERE JSON_CONTAINS(c.document_ids, JSON_QUOTE(:documentId)) AND r.stage <> 'REJECTED')",
+            nativeQuery = true)
+    long countDocumentInUse(@Param("documentId") String documentId);
+
     @Query("select r from OrganizationReviewJpaEntity r where (:kind is null or r.kind = :kind)"
             + " and (:stage is null or r.stage = :stage) order by r.createdAt asc, r.reviewId asc")
     Page<OrganizationReviewJpaEntity> queue(@Param("kind") OrganizationReviewKind kind,

@@ -128,7 +128,9 @@ public class OrganizationApplication {
             }
         } else {
             // The representative applies for themself: no letter, and the representative holds every permission.
-            legalRepresentativeName = null;
+            // Their declared full name is kept (OPERATORs compare it with representative requests, §10.5).
+            legalRepresentativeName = legalRepresentativeName == null || legalRepresentativeName.isBlank()
+                    ? null : legalRepresentativeName;
             legalRepresentativeContact = null;
             permissions = EnumSet.allOf(OrganizationPermission.class);
             authorizationExpiresOn = null;
@@ -163,12 +165,15 @@ public class OrganizationApplication {
         requestedDocuments = List.copyOf(what);
     }
 
-    /** The applicant answered NEEDS_MORE_DOCUMENTS; the documents not already attached are added. */
+    /**
+     * The applicant answered NEEDS_MORE_DOCUMENTS; the documents not already attached are added. MAX_DOCUMENTS
+     * limits each request, not the total, so an application can always answer a request for more.
+     */
     public List<String> addDocuments(List<String> more) {
-        List<String> added = more.stream().distinct().filter(id -> !documentIds.contains(id)).toList();
-        if (documentIds.size() + added.size() > MAX_DOCUMENTS) {
-            throw new IllegalArgumentException("An application holds at most " + MAX_DOCUMENTS + " documents");
+        if (more.size() > MAX_DOCUMENTS) {
+            throw new IllegalArgumentException("A request adds at most " + MAX_DOCUMENTS + " documents");
         }
+        List<String> added = more.stream().distinct().filter(id -> !documentIds.contains(id)).toList();
         documentIds.addAll(added);
         status = OrganizationApplicationStatus.SUBMITTED;
         requestedDocuments = List.of();

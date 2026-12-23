@@ -3,6 +3,7 @@ package com.agricontract.user.application.usecase;
 import com.agricontract.user.application.dto.ApproveOrganizationReviewCommand;
 import com.agricontract.user.application.dto.EmergencySuspensionCommand;
 import com.agricontract.user.application.dto.KycDocumentFile;
+import com.agricontract.user.application.dto.KycDocumentUpload;
 import com.agricontract.user.application.dto.OrganizationApplicationReceipt;
 import com.agricontract.user.application.dto.OrganizationReviewResponse;
 import com.agricontract.user.application.dto.ProposeOrganizationReviewCommand;
@@ -22,6 +23,7 @@ import com.agricontract.user.domain.model.ReviewProposal;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ApplicantCapacity;
 import com.agricontract.user.domain.model.vo.ContactInfo;
+import com.agricontract.user.domain.model.vo.KycDocumentType;
 import com.agricontract.user.domain.model.vo.OrganizationPermission;
 import com.agricontract.user.domain.model.vo.OrganizationType;
 import com.agricontract.user.domain.model.vo.ReviewCheckResult;
@@ -47,13 +49,26 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.io.ByteArrayInputStream;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -97,7 +112,10 @@ class OrganizationRepresentativeIntegrationTest {
     @Autowired private DownloadOrganizationReviewDocumentUseCase download;
     @Autowired private GetOrganizationMembershipInternalUseCase membershipInternal;
     @Autowired private UserProfileRepository profiles;
+    @Autowired private DeleteMyKycDocumentUseCase deleteDocument;
+    @Autowired private UploadKycDocumentUseCase upload;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
 
     private String operatorA;
     private String operatorB;
@@ -228,6 +246,13 @@ class OrganizationRepresentativeIntegrationTest {
         assertThat(myOrganization.execute(representative).isLegalRepresentative()).isFalse();
         assertThat(jdbc.queryForObject("SELECT legal_representative_user_id FROM organization", String.class))
                 .isEqualTo(nam);
+        // the suspension ended with the change; the previous representative keeps a membership without permissions
+        assertThat(jdbc.queryForMap("SELECT status, suspension_review_id FROM organization_membership"
+                + " WHERE user_id = ?", representative)).containsEntry("status", "ACTIVE")
+                .containsEntry("suspension_review_id", null);
+        assertThat(myOrganization.execute(representative).myPermissions()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_audit_event"
+                + " WHERE action = 'MEMBER_SUSPENSION_ENDED'", Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -277,6 +302,223 @@ class OrganizationRepresentativeIntegrationTest {
                 .isInstanceOf(OrganizationNotFoundException.class);
     }
 
+    // Task 5: a forged change does not lock the director out for good; only the current representative is suspended.
+    @Test
+    void changeRejected_endsTheSuspension_andOnlyTheCurrentRepresentativeCanBeSuspended() {
+        String nam = trader("Nam");
+        approveFully(submit.execute(application(nam, ApplicantCapacity.AUTHORIZED_PERSON,
+                Set.of(OrganizationPermission.TRADE))));
+        OrganizationApplicationReceipt receipt = representativeChange.execute(new RepresentativeChangeCommand(nam,
+                UUID.randomUUID(), "Lê Văn Nam", nam, null,
+                List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, nam))));
+        String reviewId = jdbc.queryForObject("SELECT review_id FROM organization_representative_change"
+                + " WHERE change_id = ?", String.class, receipt.applicationId());
+        assertThatThrownBy(() -> suspend.execute(new EmergencySuspensionCommand(operatorA, UUID.randomUUID(),
+                organizationId, nam, reviewId, "Không phải người đại diện hiện tại")))
+                .isInstanceOfSatisfying(OrganizationReviewConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo("ORGANIZATION_REVIEW_STATE_CONFLICT"));
+        suspend.execute(new EmergencySuspensionCommand(operatorA, UUID.randomUUID(), organizationId, representative,
+                reviewId, "Công ty yêu cầu tạm khoá người đại diện cũ"));
+        assertThat(myOrganization.execute(representative).myPermissions()).isEmpty();
+
+        propose.execute(new ProposeOrganizationReviewCommand(operatorB, UUID.randomUUID(), reviewId,
+                new ReviewProposal(ReviewOutcome.REJECT, proposal(ReviewOutcome.APPROVE).checks(), null,
+                        "ĐKKD mới là giả")));
+
+        assertThat(myOrganization.execute(representative).myPermissions())
+                .containsExactly("TRADE", "SIGN", "ADMINISTER");
+        assertThat(myOrganization.execute(representative).isLegalRepresentative()).isTrue();
+    }
+
+    // Task 5: a new representative suspended meanwhile cannot take the root position.
+    @Test
+    void approvingAChangeToASuspendedMember_is409() {
+        String nam = trader("Nam");
+        approveFully(submit.execute(application(nam, ApplicantCapacity.AUTHORIZED_PERSON,
+                Set.of(OrganizationPermission.TRADE))));
+        OrganizationApplicationReceipt receipt = representativeChange.execute(new RepresentativeChangeCommand(nam,
+                UUID.randomUUID(), "Lê Văn Nam", nam, null,
+                List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, nam))));
+        String reviewId = jdbc.queryForObject("SELECT review_id FROM organization_representative_change"
+                + " WHERE change_id = ?", String.class, receipt.applicationId());
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), reviewId,
+                proposal(ReviewOutcome.APPROVE)));
+        jdbc.update("UPDATE organization_membership SET status = 'SUSPENDED', suspended_at = ?,"
+                + " suspension_reason = 'test' WHERE user_id = ?", Timestamp.from(SEEDED), nam);
+
+        assertThatThrownBy(() -> approve.execute(new ApproveOrganizationReviewCommand(operatorB, UUID.randomUUID(),
+                reviewId, true, null, null))).isInstanceOf(OrganizationReviewConflictException.class);
+        assertThat(jdbc.queryForObject("SELECT legal_representative_user_id FROM organization", String.class))
+                .isEqualTo(representative);
+    }
+
+    // Task 2 (a): two members submitting a change at once: one 202, one 409.
+    @Test
+    void twoChangesSubmittedAtOnce_oneIsReceived_theOtherIs409() throws Exception {
+        String nam = trader("Nam");
+        String mai = trader("Mai");
+        for (String member : List.of(nam, mai)) {
+            approveFully(submit.execute(application(member, ApplicantCapacity.AUTHORIZED_PERSON,
+                    Set.of(OrganizationPermission.TRADE))));
+        }
+        List<RepresentativeChangeCommand> commands = List.of(
+                new RepresentativeChangeCommand(nam, UUID.randomUUID(), "Lê Văn Nam", nam, null,
+                        List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, nam))),
+                new RepresentativeChangeCommand(mai, UUID.randomUUID(), "Trần Thị Mai", mai, null,
+                        List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, mai))));
+
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        List<Future<OrganizationApplicationReceipt>> submits = new ArrayList<>();
+        int conflicts = 0;
+        try {
+            try (Connection holder = dataSource.getConnection()) {
+                holder.setAutoCommit(false);
+                try (PreparedStatement select = holder.prepareStatement(
+                        "SELECT 1 FROM organization WHERE organization_id = ? FOR UPDATE")) {
+                    select.setString(1, organizationId);
+                    select.executeQuery().close();
+                }
+                for (RepresentativeChangeCommand command : commands) {
+                    submits.add(threads.submit(() -> representativeChange.execute(command)));
+                }
+                awaitLockWaits(2);
+                holder.commit();
+            }
+            for (Future<OrganizationApplicationReceipt> submitted : submits) {
+                try {
+                    submitted.get(20, TimeUnit.SECONDS);
+                } catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(OrganizationApplicationConflictException.class);
+                    conflicts++;
+                }
+            }
+        } finally {
+            threads.shutdownNow();
+        }
+
+        assertThat(conflicts).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_representative_change", Integer.class))
+                .isEqualTo(1);
+    }
+
+    // Task 4: a request from a notice link suspends the member it names as soon as one OPERATOR verifies it.
+    @Test
+    void requestFromANoticeLink_suspendsTheMemberAtOnce_andOnlyThatMemberCanBeSuspendedOnIt() throws Exception {
+        String employee = trader("Nam");
+        approveFully(submit.execute(application(employee, ApplicantCapacity.AUTHORIZED_PERSON,
+                Set.of(OrganizationPermission.TRADE, OrganizationPermission.SIGN))));
+        String token = JSON.readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox"
+                        + " WHERE event_type = 'notification.organization_authority_notice_requested'", String.class))
+                .get("payload").get("revokeLinkToken").asText();
+        representativeRequest.execute(publicRequest(TAX_CODE, token));
+        String reviewId = jdbc.queryForObject("SELECT review_id FROM organization_representative_request",
+                String.class);
+
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), reviewId,
+                proposal(ReviewOutcome.APPROVE)));
+
+        assertThat(myOrganization.execute(employee).myPermissions()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_audit_event"
+                + " WHERE action = 'MEMBER_SUSPENDED_EMERGENCY' AND review_id = ?", Integer.class, reviewId))
+                .isEqualTo(1);
+        assertThatThrownBy(() -> suspend.execute(new EmergencySuspensionCommand(operatorA, UUID.randomUUID(),
+                organizationId, representative, reviewId, "Nhầm người")))
+                .isInstanceOf(OrganizationReviewConflictException.class);
+    }
+
+    @Test
+    void requestWithoutAToken_suspendsNobodyYet_andAnUnknownTaxCodeCannotBeVerified() {
+        String employee = trader("Nam");
+        approveFully(submit.execute(application(employee, ApplicantCapacity.AUTHORIZED_PERSON,
+                Set.of(OrganizationPermission.SIGN))));
+        representativeRequest.execute(publicRequest(TAX_CODE, null));
+        representativeRequest.execute(publicRequest("0399999999", null));
+        String known = jdbc.queryForObject("SELECT review_id FROM organization_representative_request"
+                + " WHERE tax_code = ?", String.class, TAX_CODE);
+        String unknown = jdbc.queryForObject("SELECT review_id FROM organization_representative_request"
+                + " WHERE tax_code = '0399999999'", String.class);
+
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), known,
+                proposal(ReviewOutcome.APPROVE)));
+        assertThat(myOrganization.execute(employee).myPermissions()).containsExactly("SIGN");
+        assertThatThrownBy(() -> propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(),
+                unknown, proposal(ReviewOutcome.APPROVE))))
+                .isInstanceOfSatisfying(OrganizationReviewConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo("ORGANIZATION_REVIEW_STATE_CONFLICT"));
+        assertThat(jdbc.queryForObject("SELECT stage FROM organization_review WHERE review_id = ?", String.class,
+                unknown)).isEqualTo("WAITING_MAKER");
+    }
+
+    // Task 3: the evidence of an application stays while it is in review or approved; a rejection frees it.
+    @Test
+    void aDocumentOnAnApplication_cannotBeDeleted_untilTheApplicationIsRejected() {
+        String applicant = trader("Nam");
+        OrganizationApplicationReceipt pending = submit.execute(application(applicant,
+                ApplicantCapacity.AUTHORIZED_PERSON, Set.of(OrganizationPermission.SIGN)));
+        String document = jdbc.queryForObject("SELECT document_id FROM organization_application_document"
+                + " WHERE application_id = ? ORDER BY position LIMIT 1", String.class, pending.applicationId());
+        assertThatThrownBy(() -> deleteDocument.execute(applicant, document))
+                .isInstanceOfSatisfying(KycDocumentConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo("DOCUMENT_IN_USE"));
+
+        String reviewId = jdbc.queryForObject("SELECT review_id FROM organization_review WHERE application_id = ?",
+                String.class, pending.applicationId());
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), reviewId,
+                new ReviewProposal(ReviewOutcome.REJECT, proposal(ReviewOutcome.APPROVE).checks(), null,
+                        "Giấy ủy quyền không có dấu")));
+        deleteDocument.execute(applicant, document);
+        assertThat(jdbc.queryForObject("SELECT deleted_at FROM kyc_document WHERE document_id = ?", Timestamp.class,
+                document)).isNotNull();
+
+        // the representative's approved application keeps its evidence
+        String approvedDocument = jdbc.queryForObject("SELECT d.document_id FROM organization_application_document d"
+                + " JOIN organization_application a ON a.application_id = d.application_id"
+                + " WHERE a.applicant_user_id = ?", String.class, representative);
+        assertThatThrownBy(() -> deleteDocument.execute(representative, approvedDocument))
+                .isInstanceOfSatisfying(KycDocumentConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo("DOCUMENT_IN_USE"));
+    }
+
+    // Task 11: after VERIFIED a member of a VERIFIED organization still uploads a letter or OTHER, not a registration.
+    @Test
+    void aVerifiedMember_uploadsALetter_butNotABusinessLicense() {
+        jdbc.update("UPDATE user_profiles SET verification_status = 'VERIFIED' WHERE user_id = ?", representative);
+
+        assertThat(upload.execute(kycUpload(representative, KycDocumentType.AUTHORIZATION_LETTER)).documentId())
+                .isNotNull();
+        assertThat(upload.execute(kycUpload(representative, KycDocumentType.OTHER)).documentId()).isNotNull();
+        assertThatThrownBy(() -> upload.execute(kycUpload(representative, KycDocumentType.BUSINESS_LICENSE)))
+                .isInstanceOfSatisfying(KycDocumentConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo("PROFILE_VERIFIED"));
+        String outsider = trader("Nguoi ngoai");
+        jdbc.update("UPDATE user_profiles SET verification_status = 'VERIFIED' WHERE user_id = ?", outsider);
+        assertThatThrownBy(() -> upload.execute(kycUpload(outsider, KycDocumentType.AUTHORIZATION_LETTER)))
+                .isInstanceOf(KycDocumentConflictException.class);
+    }
+
+    private static KycDocumentUpload kycUpload(String userId, KycDocumentType type) {
+        return new KycDocumentUpload(userId, type, UUID.randomUUID().toString(), "application/pdf", 3,
+                new ByteArrayInputStream("pdf".getBytes()));
+    }
+
+    // The transaction list needs the PROCESS privilege, which the container gives root only.
+    private static void awaitLockWaits(int expected) throws SQLException, InterruptedException {
+        try (Connection root = DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
+             Statement query = root.createStatement()) {
+            for (int i = 0; i < 200; i++) {
+                try (ResultSet waiting = query.executeQuery(
+                        "SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'")) {
+                    waiting.next();
+                    if (waiting.getInt(1) >= expected) {
+                        return;
+                    }
+                }
+                Thread.sleep(100);
+            }
+        }
+        throw new AssertionError("fewer than " + expected + " transactions waited for a row lock");
+    }
+
     // --- helpers ---
 
     private RepresentativeRequestCommand publicRequest(String taxCode, String token) {
@@ -302,7 +544,9 @@ class OrganizationRepresentativeIntegrationTest {
         boolean authorized = capacity == ApplicantCapacity.AUTHORIZED_PERSON;
         return new SubmitOrganizationApplicationCommand(userId, UUID.randomUUID(), TAX_CODE,
                 OrganizationType.ENTERPRISE, TradingRole.BUYER, capacity,
-                List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId)), true,
+                authorized ? List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId),
+                        KycDocumentFixtures.insertReadyAuthorizationLetter(jdbc, userId))
+                        : List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, userId)), true,
                 authorized ? "Nguyễn Văn Hùng" : null, authorized ? "giamdoc@example.test" : null, permissions,
                 authorized ? LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(6) : null, "VCB",
                 "0011234567", true);

@@ -68,7 +68,9 @@ public class SubmitRepresentativeChangeUseCaseImpl implements SubmitRepresentati
             throw new IllegalArgumentException("documentIds must list 1 to " + OrganizationApplication.MAX_DOCUMENTS
                     + " documents");
         }
-        return transactions.inTransaction(() -> {
+        // READ COMMITTED: the open-change check below runs after the organization lock and must see a change the
+        // previous holder committed.
+        return transactions.inReadCommittedTransaction(() -> {
             users.findByIdForUpdate(new UserId(c.actorId()))
                     .orElseThrow(() -> new NoSuchElementException("User not found: " + c.actorId()));
             IdempotencyStore.Outcome claimed = idempotency.claim(c.actorId(), OPERATION, c.idempotencyKey(),
@@ -85,7 +87,9 @@ public class SubmitRepresentativeChangeUseCaseImpl implements SubmitRepresentati
             Instant now = OrganizationClock.now(clock);
             OrganizationMembership caller = memberships.findByUser(c.actorId())
                     .orElseThrow(() -> OrganizationNotFoundException.organization("of user " + c.actorId()));
-            Organization organization = organizations.findById(caller.getOrganizationId()).orElseThrow();
+            // Two members submitting at once: the second waits here and then sees the first change open (409). Lock
+            // order: organization before any membership row.
+            Organization organization = organizations.lockById(caller.getOrganizationId()).orElseThrow();
             boolean callerIsTheNewRepresentative = c.actorId().equals(c.newRepresentativeUserId());
             if (!callerIsTheNewRepresentative
                     && !caller.permissionsInEffect(now).contains(OrganizationPermission.ADMINISTER)) {
