@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static com.agricontract.bank.domain.model.EntryType.CONTRACTUAL_PENALTY;
 import static com.agricontract.bank.domain.model.EntryType.REFUND_TO_BUYER;
@@ -43,8 +44,26 @@ public class InternalAuditClient implements AuditMilestoneReader {
     }
 
     @Override
+    public List<String> findContracts(Instant from, Instant to) {
+        return read(() -> {
+            JsonNode body = client.get().uri(uri -> uri.path("/internal/v1/audit/contract-ids")
+                            .queryParam("sourceType", SOURCE_TYPE)
+                            .queryParam("from", from).queryParam("to", to).build())
+                    .retrieve().body(JsonNode.class);
+            if (body == null || !body.isArray()) {
+                throw new AuditUnavailableException("expected AuditedContractIds");
+            }
+            List<String> contractIds = new ArrayList<>();
+            for (JsonNode id : body) {
+                contractIds.add(UUID.fromString(id.asText()).toString());
+            }
+            return contractIds;
+        });
+    }
+
+    @Override
     public List<AuditedMilestone> findMilestones(String contractId, Instant from, Instant to) {
-        try {
+        return read(() -> {
             JsonNode body = client.get().uri(uri -> uri.path("/internal/v1/audit/records")
                             .queryParam("contractId", contractId).queryParam("sourceType", SOURCE_TYPE)
                             .queryParam("from", from).queryParam("to", to).build())
@@ -60,6 +79,12 @@ public class InternalAuditClient implements AuditMilestoneReader {
                 }
             }
             return milestones;
+        });
+    }
+
+    private static <T> T read(Supplier<T> request) {
+        try {
+            return request.get();
         } catch (RestClientResponseException e) {
             throw new AuditUnavailableException("audit returned HTTP " + e.getStatusCode().value());
         } catch (RestClientException e) {
