@@ -32,6 +32,7 @@ import {
   recordingLogger,
   type FakeTx,
 } from './fakes';
+import { plannedPayload } from './fixtures';
 import { deepEqual } from './deepEqual';
 
 /** The only element of a list; fails the test otherwise. */
@@ -236,6 +237,15 @@ describe('contract outcome facts through the production wiring', () => {
     assert.equal(fact.factId, settled.eventId);
     assert.equal(fact.contractId, contractId);
     assert.equal(fact.settledAt.toISOString(), settled.occurredAt);
+  });
+
+  it('contract.settled with the planned fields (#959) is ingested like today, not dead-lettered', async () => {
+    await boot();
+    const contractId = randomUUID();
+    send(event('contract.settled', contractId, { contractId, ...plannedPayload('contract.settled') }));
+    await broker.drain();
+    assert.equal(broker.depth(deadLetterQueueName('contract.settled')), 0);
+    assert.equal(one(db.committed.contractSettlements).contractId, contractId);
   });
 
   it('restart catch-up: outcomes published while analytics is stopped are all stored once', async () => {

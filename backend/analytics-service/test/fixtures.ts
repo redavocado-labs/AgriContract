@@ -73,6 +73,27 @@ export function validPayload(eventType: string): Record<string, unknown> {
   }
 }
 
+/** Valid values for the x-planned-properties of an event: fields the YAML has but contract-service does not send yet. */
+export function plannedPayload(eventType: string): Record<string, unknown> {
+  const organizations = { buyerOrganizationId: randomUUID(), sellerOrganizationId: null };
+  switch (eventType) {
+    case 'contract.signed':
+      return organizations;
+    case 'contract.settled':
+      return {
+        ...organizations,
+        settledMilestones: 3,
+        onTimeMilestones: 2,
+        settledQuantityKg: 1500.5,
+        settledAmount: '120000000.00',
+      };
+    case 'contract.terminated':
+      return { undeliveredQuantity: 500.5 };
+    default:
+      return {};
+  }
+}
+
 /** A canonical envelope as contract-service publishes it, valid unless overridden. */
 export function validEvent(
   eventType: string,

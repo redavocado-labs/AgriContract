@@ -143,8 +143,9 @@ declared ahead by analytics, as each owner will declare them, so a pattern found
 ## Validation
 
 `infrastructure/messaging/eventContracts.ts` mirrors `contracts/events/golden-flow-events.yaml`: producer,
-supported `eventVersion`, every payload field (required, format, enum) and no unknown fields. Error messages name
-the field and the rule, never the value. Date-times are checked field by field (a date such as
+supported `eventVersion`, every payload field (required, format, enum) and no unknown fields. The fields the YAML
+lists under `x-planned-properties` may be missing, and are checked when sent. Error messages name the field and the
+rule, never the value. Date-times are checked field by field (a date such as
 2026-02-30 is rejected; `Date.parse` is not used) and unknown fields are detected with an own-property check.
 `test/event-contracts.spec.ts` compares the rules with the YAML and runs the same valid and mutated payloads
 (impossible dates, clock limits, extra fields such as `constructor`) through AJV (2020-12 + ajv-formats) compiled
