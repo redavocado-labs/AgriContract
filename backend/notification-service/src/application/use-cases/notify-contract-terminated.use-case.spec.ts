@@ -25,6 +25,13 @@ import {
 
 const KIND = COMMAND_KINDS.offerWithdrawn;
 
+/** The offer expired (D139): SYSTEM, both parties. */
+const expiredCommand = (): ContractTerminatedRequestedCommand => ({
+  ...terminatedCommand(),
+  requestedBy: 'SYSTEM',
+  recipients: ANCHOR_RECIPIENTS.map((r) => ({ ...r })),
+});
+
 function setup() {
   const logs = new InMemoryNotificationLogRepository();
   const email = new FakeEmailPort();
@@ -68,9 +75,34 @@ describe('NotifyContractTerminatedUseCase, WITHDRAW_OFFER', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.contract_terminated_requested',
       notificationType: 'OFFER_WITHDRAWN',
-      templateVersion: 'offer-withdrawn/v2',
+      templateVersion: 'offer-withdrawn/v3',
       recipientUserId: WITHDRAW_RECIPIENT.userId,
     });
+  });
+
+  it('emails both parties that the offer expired when SYSTEM withdrew it', async () => {
+    const { email, logs, useCase } = setup();
+    const command = expiredCommand();
+
+    await useCase.execute(command);
+
+    const subject = `[AgriContract] Đề nghị của hợp đồng ${command.contractId} đã hết hạn`;
+    const body = offerWithdrawnBody(command);
+    expect(email.sent).toEqual(
+      ANCHOR_RECIPIENTS.map(({ email: to }) => ({ to, subject, body })),
+    );
+    for (const { email: recipientEmail } of ANCHOR_RECIPIENTS) {
+      expect(
+        logs.get({
+          eventId: command.eventId,
+          recipientEmail,
+          notificationType: 'OFFER_WITHDRAWN',
+        }),
+      ).toMatchObject({
+        status: NotificationStatus.SENT,
+        templateVersion: 'offer-withdrawn/v3',
+      });
+    }
   });
 
   it('a redelivery of the same command sends nothing twice', async () => {
@@ -110,8 +142,8 @@ describe('NotifyContractTerminatedUseCase, WITHDRAW_OFFER', () => {
 });
 
 describe('unsupportedTermination', () => {
-  it('accepts a withdrawal by either party', () => {
-    for (const requestedBy of ['BUYER', 'SELLER'] as const) {
+  it('accepts a withdrawal by either party, and by SYSTEM for an expired offer', () => {
+    for (const requestedBy of ['BUYER', 'SELLER', 'SYSTEM'] as const) {
       expect(
         unsupportedTermination({ ...terminatedCommand(), requestedBy }),
       ).toBeNull();
@@ -135,15 +167,9 @@ describe('unsupportedTermination', () => {
       );
     },
   );
-
-  it('refuses a withdrawal requested by SYSTEM: the email names the party', () => {
-    expect(
-      unsupportedTermination({ ...terminatedCommand(), requestedBy: 'SYSTEM' }),
-    ).toMatch(/^WITHDRAW_OFFER requested by SYSTEM has no email template/);
-  });
 });
 
-describe('offerWithdrawnBody (offer-withdrawn/v2)', () => {
+describe('offerWithdrawnBody (offer-withdrawn/v3)', () => {
   const command = terminatedCommand();
 
   it('says who withdrew, that the contract cannot be signed, nobody is penalised and the quantity goes back', () => {
@@ -169,8 +195,28 @@ describe('offerWithdrawnBody (offer-withdrawn/v2)', () => {
     );
   });
 
+  it('says an expired offer passed its validity, naming no party and no number of days', () => {
+    const body = offerWithdrawnBody(expiredCommand());
+
+    expect(body).toBe(
+      [
+        'Đề nghị của hợp đồng dưới đây đã hết hạn:',
+        `${command.contractId}.`,
+        '',
+        'Đề nghị đã quá thời hạn hiệu lực mà chưa đủ chữ ký của hai bên, nên',
+        'hợp đồng không thể ký được nữa và sẽ không có hiệu lực.',
+        '',
+        'Không bên nào bị phạt: chưa có tiền cọc nào được phong tỏa, nên không có',
+        'khoản tiền nào bị chuyển. Khối lượng đã giữ chỗ được trả lại cho tin',
+        'đăng bán.',
+        '',
+      ].join('\n'),
+    );
+    expect(body).not.toMatch(/bên mua|bên bán|SYSTEM|\d+ ngày/i);
+  });
+
   it('keeps every line within 76 characters', () => {
-    for (const requestedBy of ['BUYER', 'SELLER'] as const) {
+    for (const requestedBy of ['BUYER', 'SELLER', 'SYSTEM'] as const) {
       for (const line of offerWithdrawnBody({ ...command, requestedBy }).split(
         '\n',
       )) {

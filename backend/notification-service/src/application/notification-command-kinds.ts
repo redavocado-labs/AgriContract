@@ -35,11 +35,12 @@ export const COMMAND_KINDS = {
     templateVersion: 'contract-activation-failed/v2',
   },
   // notification.contract_terminated_requested, terminationType WITHDRAW_OFFER
-  // (D43). The other termination types of this command get their own kinds.
+  // (D43), by SYSTEM when the offer expired (D139): the template tells them
+  // apart. The other termination types of this command get their own kinds.
   offerWithdrawn: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'OFFER_WITHDRAWN',
-    templateVersion: 'offer-withdrawn/v2',
+    templateVersion: 'offer-withdrawn/v3',
   },
   // terminationType MUTUAL_TERMINATION (milestone-escrow §6.5, D105): both
   // parties agreed to end the contract; nobody is at fault.

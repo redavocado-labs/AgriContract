@@ -130,7 +130,7 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
         recipient_user_id: '9e8d7c6b-5a4f-4e3d-2c1b-0a9f8e7d6c5b',
         event_type: 'notification.contract_terminated_requested',
         notification_type: 'OFFER_WITHDRAWN',
-        template_version: 'offer-withdrawn/v2',
+        template_version: 'offer-withdrawn/v3',
         status: 'SENT',
         retry_count: 0,
       },

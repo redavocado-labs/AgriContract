@@ -12,8 +12,9 @@ import { legLines } from './remedy-legs';
 
 /*
  * `notification.contract_terminated_requested` -> one email per recipient,
- * with the template of its terminationType: WITHDRAW_OFFER (D43, #397),
- * MUTUAL_TERMINATION and TERMINATION_FOR_BREACH (D105, #734).
+ * with the template of its terminationType: WITHDRAW_OFFER (D43, #397; an
+ * expired offer, D139, #1037), MUTUAL_TERMINATION and TERMINATION_FOR_BREACH
+ * (D105, #734).
  * MUTUAL_REPLACEMENT, TERMINATION_FOR_FORCE_MAJEURE and ACTIVATION_FAILURE
  * have none yet; each will be a new entry of TEMPLATES with its own kind (its
  * own notification type, so the dedup key keeps them apart).
@@ -45,19 +46,19 @@ interface TerminationTemplate {
 const PARTY_NAME = { BUYER: 'bên mua', SELLER: 'bên bán' } as const;
 
 /*
- * WITHDRAW_OFFER (D43, #233): a party ended the offer before the second
- * signature. Nothing was locked, so no money moves and nobody is penalised;
- * product-service returns the reserved quantity to the listing
- * (contract.withdrawn). contract-service addresses only the other party.
+ * WITHDRAW_OFFER: the offer ended before the second signature, because a party
+ * withdrew it (D43, #233; contract-service addresses only the other party) or
+ * because it expired (D139: requestedBy SYSTEM, both parties). Nothing was
+ * locked, so no money moves and nobody is penalised; product-service returns
+ * the reserved quantity to the listing (contract.withdrawn).
  */
 const OFFER_WITHDRAWN: TerminationTemplate = {
   kind: COMMAND_KINDS.offerWithdrawn,
-  unsupported: (command) =>
-    command.requestedBy === 'SYSTEM'
-      ? 'WITHDRAW_OFFER requested by SYSTEM has no email template: only a party withdraws an offer'
-      : null,
+  unsupported: () => null,
   subject: (command) =>
-    `[AgriContract] Đề nghị của hợp đồng ${command.contractId} đã bị rút`,
+    `[AgriContract] Đề nghị của hợp đồng ${command.contractId} ${
+      command.requestedBy === 'SYSTEM' ? 'đã hết hạn' : 'đã bị rút'
+    }`,
   body: (command) => offerWithdrawnBody(command),
 };
 
@@ -148,23 +149,32 @@ export class NotifyContractTerminatedUseCase {
 }
 
 /**
- * The email text of `offer-withdrawn/v2`. Changing it is a new template
- * version: rows already written name the text they sent. Lines stay within 76
- * characters.
+ * The email text of `offer-withdrawn/v3`: v2 plus the expired offer. Changing
+ * it is a new template version: rows already written name the text they sent.
+ * The expiry gives no number of days: the buyer may choose 1 to 5 (D139) and
+ * the command does not carry it. Lines stay within 76 characters.
  */
 export function offerWithdrawnBody(
   command: ContractTerminatedRequestedCommand,
 ): string {
-  if (command.requestedBy === 'SYSTEM') {
-    throw new Error('offer-withdrawn/v2 needs the party that withdrew');
-  }
-  const party = PARTY_NAME[command.requestedBy];
+  const ended =
+    command.requestedBy === 'SYSTEM'
+      ? [
+          'Đề nghị của hợp đồng dưới đây đã hết hạn:',
+          `${command.contractId}.`,
+          '',
+          'Đề nghị đã quá thời hạn hiệu lực mà chưa đủ chữ ký của hai bên, nên',
+          'hợp đồng không thể ký được nữa và sẽ không có hiệu lực.',
+        ]
+      : [
+          `${capitalize(PARTY_NAME[command.requestedBy])} đã rút đề nghị của hợp đồng`,
+          `${command.contractId}.`,
+          '',
+          'Đề nghị đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
+          'không thể ký được nữa và sẽ không có hiệu lực.',
+        ];
   return [
-    `${capitalize(party)} đã rút đề nghị của hợp đồng`,
-    `${command.contractId}.`,
-    '',
-    'Đề nghị đã được rút trước khi đủ chữ ký của hai bên, nên hợp đồng',
-    'không thể ký được nữa và sẽ không có hiệu lực.',
+    ...ended,
     '',
     'Không bên nào bị phạt: chưa có tiền cọc nào được phong tỏa, nên không có',
     'khoản tiền nào bị chuyển. Khối lượng đã giữ chỗ được trả lại cho tin',

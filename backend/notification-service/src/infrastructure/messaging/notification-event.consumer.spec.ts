@@ -391,35 +391,41 @@ describe('NotificationEventConsumer', () => {
     expect(channel.nacked).toHaveLength(1);
   });
 
-  it('runs the contract-terminated use case for a withdrawn offer, and acks', async () => {
-    const { consumer, service, open } = setup();
-    await consumer.onModuleInit();
-    const channel = new FakeChannel();
-    await open(channel);
+  it.each([
+    ['a withdrawn offer', 'BUYER'],
+    ['an expired offer', 'SYSTEM'],
+  ])(
+    'runs the contract-terminated use case for %s, and acks',
+    async (_case, requestedBy) => {
+      const { consumer, service, open } = setup();
+      await consumer.onModuleInit();
+      const channel = new FakeChannel();
+      await open(channel);
 
-    const msg = channel.deliver(
-      'notification-svc.notification.contract_terminated_requested',
-      terminatedEnvelope(),
-    );
-    await flush();
+      const msg = channel.deliver(
+        'notification-svc.notification.contract_terminated_requested',
+        terminatedEnvelope({ payload: terminatedPayload({ requestedBy }) }),
+      );
+      await flush();
 
-    expect(service.contractTerminated).toHaveBeenCalledTimes(1);
-    expect(service.contractTerminated.mock.calls[0][0]).toEqual(
-      terminatedCommand(),
-    );
-    for (const other of HANDLERS.filter((h) => h !== 'contractTerminated')) {
-      expect(service[other]).not.toHaveBeenCalled();
-    }
-    expect(channel.acked).toEqual([msg]);
-    expect(channel.nacked).toEqual([]);
-  });
+      expect(service.contractTerminated).toHaveBeenCalledTimes(1);
+      expect(service.contractTerminated.mock.calls[0][0]).toEqual({
+        ...terminatedCommand(),
+        requestedBy,
+      });
+      for (const other of HANDLERS.filter((h) => h !== 'contractTerminated')) {
+        expect(service[other]).not.toHaveBeenCalled();
+      }
+      expect(channel.acked).toEqual([msg]);
+      expect(channel.nacked).toEqual([]);
+    },
+  );
 
   it.each([
     [
       'a termination type without a template yet',
       { terminationType: 'TERMINATION_FOR_FORCE_MAJEURE' },
     ],
-    ['a withdrawal requested by SYSTEM', { requestedBy: 'SYSTEM' }],
   ])(
     'dead-letters %s at once, unsent, instead of acking it',
     async (_case, patch) => {
