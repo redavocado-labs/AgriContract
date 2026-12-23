@@ -22,6 +22,10 @@ public class ReadContractAuditRecordsUseCase {
                 .orElseThrow(() -> new AuditTrailNotFoundException(contractId));
     }
 
+    public List<String> contractIds(String sourceType, Instant from, Instant to) {
+        return records.findContractIds(sourceType, from, to);
+    }
+
     public List<StoredAuditRecord> records(String contractId, String sourceType, Instant from, Instant to) {
         return records.findContractRecords(contractId, sourceType, from, to);
     }

@@ -287,6 +287,26 @@ class ContractSignedFlowIntegrationTest {
         mvc.perform(get(path).param("contractId", contractId).param("from", from)
                         .header("X-Internal-Secret", "test-only-service-secret"))
                 .andExpect(status().isBadRequest());
+
+        // #1068: the contracts the reconciliation starts from.
+        String listPath = "/internal/v1/audit/contract-ids";
+        String to = Instant.parse(records.get(1).path("createdAt").asText()).plusSeconds(1).toString();
+        String listed = mvc.perform(get(listPath).param("sourceType", "MILESTONE_EVENT").param("from", from)
+                        .param("to", to).header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApiSchema("AuditedContractIds", JSON.readTree(listed));
+        assertThat(JSON.readTree(listed)).filteredOn(id -> contractId.equals(id.asText())).hasSize(1);
+        mvc.perform(get(listPath).param("sourceType", "NO_SUCH_SOURCE").param("from", from).param("to", to)
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(listPath).param("sourceType", "MILESTONE_EVENT").param("from", to).param("to", from)
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(listPath).param("sourceType", "MILESTONE_EVENT").param("from", from)
+                        .header("X-Internal-Secret", "test-only-service-secret"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(listPath).param("sourceType", "MILESTONE_EVENT").param("from", from).param("to", to))
+                .andExpect(status().isUnauthorized());
     }
 
     private String ingestTestRecord(String contractId, String sourceType, String eventType, Map<String, Object> content) {

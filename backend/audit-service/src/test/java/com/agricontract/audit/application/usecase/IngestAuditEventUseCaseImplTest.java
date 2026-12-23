@@ -78,6 +78,11 @@ class IngestAuditEventUseCaseImplTest {
         }
 
         @Override
+        public List<String> findContractIds(String sourceType, Instant from, Instant to) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<StoredAuditRecord> findContractRecords(String contractId, String sourceType, Instant from, Instant to) {
             throw new UnsupportedOperationException("The ingest use case does not query contract records");
         }

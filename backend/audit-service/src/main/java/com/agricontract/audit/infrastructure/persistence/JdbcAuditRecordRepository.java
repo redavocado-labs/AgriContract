@@ -157,6 +157,15 @@ public class JdbcAuditRecordRepository implements AuditRecordRepository {
     }
 
     @Override
+    public List<String> findContractIds(String sourceType, Instant from, Instant to) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT subject_id FROM audit_record
+                WHERE subject_type = 'CONTRACT' AND source_type = ? AND created_at >= ? AND created_at < ?
+                ORDER BY subject_id
+                """, String.class, sourceType, Timestamp.from(from), Timestamp.from(to));
+    }
+
+    @Override
     public List<StoredAuditRecord> findContractRecords(String contractId, String sourceType, Instant from, Instant to) {
         StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS)
                 .append(" FROM audit_record WHERE subject_type = 'CONTRACT' AND subject_id = ?");
