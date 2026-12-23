@@ -34,6 +34,24 @@ public class InternalAuditRecordsController {
                 .map(ReconciliationAuditRecord::from).toList();
     }
 
+    /** Where the ledger reconciliation starts: contracts that audit knows, even when the ledger has lost them. */
+    @GetMapping("/internal/v1/audit/contract-ids")
+    public List<String> findContractIds(@RequestParam(required = false) String sourceType,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to) {
+        if (sourceType == null || sourceType.isBlank() || sourceType.length() > 50) {
+            throw AuditApiException.invalid("sourceType is required, at most 50 characters");
+        }
+        if (from == null || to == null) {
+            throw AuditApiException.invalid("from and to are required");
+        }
+        Instant start = parseDateTime(from);
+        Instant end = parseDateTime(to);
+        if (!start.isBefore(end)) {
+            throw AuditApiException.invalid("from must be before to");
+        }
+        return records.contractIds(sourceType, start, end);
+    }
+
     private static Instant parseDateTime(String value) {
         if (value == null) {
             return null;
