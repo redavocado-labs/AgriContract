@@ -118,8 +118,9 @@ use their own semantic key, e.g. notification `(event_id, recipient_email, notif
 
 ## Delivery semantics
 
-At-least-once. If the service crashes after the broker confirmed but before the row is marked `PUBLISHED`,
-the event is published again with the **same** `eventId`, and consumers drop it through dedupe.
+At-least-once. If the service crashes after the broker confirmed but before the row is marked `PUBLISHED`, or
+the confirm takes longer than 5 s (`last_error` says `No publisher confirm within …`), the event is published again
+with the **same** `eventId`, and consumers drop it through dedupe.
 The poller locks rows with `FOR UPDATE SKIP LOCKED`, so several instances can run without double-publishing.
 It stops a batch at the first broker failure to keep per-service order. Rows stuck `PENDING` for more than
 5 minutes are logged by the built-in monitor, like the Java `OutboxMonitor`.

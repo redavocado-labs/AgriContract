@@ -51,10 +51,14 @@ export interface AmqpChannelLike {
   cancel?(consumerTag: string): Promise<unknown>;
 }
 
+/** As the Java `OutboxPoller` (confirm-timeout). */
+const CONFIRM_TIMEOUT_MS = 5_000;
+
 /**
  * Publisher using RabbitMQ publisher confirms: resolves only when the broker acked a message that reached a
  * queue. The broker acks an unroutable message too, but returns it first because it is `mandatory`; that
- * publish fails, as in the Java `OutboxPoller`.
+ * publish fails, as in the Java `OutboxPoller`. So does one the broker does not confirm in time (it withholds
+ * confirms during a memory or disk alarm): the poller holds a transaction and row locks while it waits.
  */
 export class AmqpConfirmPublisher implements EventPublisher {
   constructor(private readonly channel: AmqpConfirmChannelLike) {}
@@ -67,11 +71,16 @@ export class AmqpConfirmPublisher implements EventPublisher {
         if (msg.properties?.messageId === message.messageId) returned = true;
       };
       const settle = (err: unknown): void => {
+        clearTimeout(timer);
         channel.removeListener('return', onReturn);
         if (err) reject(err instanceof Error ? err : new Error(String(err)));
         else if (returned) reject(new Error(`Unroutable: no queue bound for routing key ${message.routingKey}`));
         else resolve();
       };
+      const timer = setTimeout(
+        () => settle(new Error(`No publisher confirm within ${CONFIRM_TIMEOUT_MS} ms`)),
+        CONFIRM_TIMEOUT_MS,
+      );
       // Per publish, not in the constructor: services create a publisher per message on one long-lived channel.
       channel.on('return', onReturn);
       try {

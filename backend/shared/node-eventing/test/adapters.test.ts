@@ -175,6 +175,31 @@ describe('AmqpConfirmPublisher', () => {
     assert.equal(unrouted.status, 'rejected');
   });
 
+  it('rejects when the broker does not confirm within 5 s, and ignores a later confirm', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const channel = new FakeConfirmChannel();
+    let confirm: (err: unknown) => void = () => {};
+    channel.publish = (_exchange, _key, _body, _options, callback) => {
+      confirm = callback;
+      return true;
+    };
+    let outcome = 'waiting';
+    const publish = new AmqpConfirmPublisher(channel).publish(message).then(
+      () => (outcome = 'confirmed'),
+      (err: Error) => (outcome = err.message),
+    );
+
+    t.mock.timers.tick(4_999);
+    await Promise.resolve();
+    assert.equal(outcome, 'waiting');
+    t.mock.timers.tick(1);
+    await publish;
+    confirm(null);
+
+    assert.equal(outcome, 'No publisher confirm within 5000 ms');
+    assert.equal(channel.listenerCount('return'), 0);
+  });
+
   it('leaves no return listener on the channel, whatever the outcome', async () => {
     const channel = new FakeConfirmChannel();
     const publish = () => new AmqpConfirmPublisher(channel).publish(message);
