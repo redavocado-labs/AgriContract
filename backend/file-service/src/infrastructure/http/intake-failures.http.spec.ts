@@ -140,6 +140,13 @@ describe('GET /api/v1/admin/files/email-intake-failures (listEmailIntakeFailures
     expect(reader.asked).toEqual([[0, 20]]);
   });
 
+  it("answers an error with the gateway's X-Correlation-Id as traceId", async () => {
+    const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+    const res = await request(server()).get(PATH).set('X-Correlation-Id', id);
+    expect(res.status).toBe(401);
+    expect((res.body as { traceId: string }).traceId).toBe(id);
+  });
+
   it('passes page and size through', async () => {
     const res = await request(server())
       .get(`${PATH}?page=3&size=100`)

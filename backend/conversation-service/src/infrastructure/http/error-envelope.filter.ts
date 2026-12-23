@@ -47,7 +47,8 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
-    const traceId = randomUUID();
+    // The gateway's id, as in the Java services; an internal call may come without one.
+    const traceId = req.get('X-Correlation-Id')?.trim() || randomUUID();
     const { status, code, message } = map(exception);
 
     const line = `${req.method} ${req.path} -> ${status} ${code} [traceId ${traceId}]`;
