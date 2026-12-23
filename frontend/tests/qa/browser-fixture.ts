@@ -167,6 +167,9 @@ async function configureScenario(
     if (location.origin === appOrigin && actor !== "SELLER")
       localStorage.setItem("qa-actor", actor)
   }, { actor: options.actor ?? "SELLER", appOrigin: origin })
+  await context.routeWebSocket("**/ws/v1/notifications*", () => {
+    /* Accept notification socket quietly in QA runs. */
+  })
   await context.route("**/*", async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -201,11 +204,24 @@ async function configureScenario(
       ) {
         return route.fulfill(
           json(200, {
+            unreadCount: 0,
             content: [],
             page: 0,
             size: 1,
             totalElements: 0,
             totalPages: 0,
+          })
+        )
+      }
+      if (
+        request.method() === "POST" &&
+        url.pathname === "/api/v1/ws-tickets" &&
+        request.headers()["authorization"]
+      ) {
+        return route.fulfill(
+          json(201, {
+            ticket: "qa-ws-ticket-000000000000000000000000001",
+            expiresAt: new Date(now.getTime() + 30_000).toISOString(),
           })
         )
       }

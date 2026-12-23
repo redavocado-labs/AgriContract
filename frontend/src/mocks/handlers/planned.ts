@@ -4,7 +4,6 @@ import { kycDocumentHandlers } from "./kyc-documents"
 import { conversationHandlers } from "./conversations"
 import { eudrHandlers } from "./eudr"
 import { exportHandlers } from "./exports"
-import { notificationHandlers } from "./notifications"
 import { organizationHandlers } from "./organizations"
 import { rfqHandlers } from "./rfq"
 
@@ -53,5 +52,4 @@ export const plannedHandlers = [
   ...consentHandlers,
   ...kycDocumentHandlers,
   ...exportHandlers,
-  ...notificationHandlers,
 ]
