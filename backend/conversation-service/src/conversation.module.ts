@@ -194,17 +194,15 @@ export class SocketLifecycle
     DlqMonitor,
     {
       provide: ConversationSocketServer,
-      inject: [InMemoryPushBroker, MEMBERSHIP_PORT, CLOCK, ConfigService],
+      inject: [InMemoryPushBroker, ConversationUseCases, ConfigService],
       useFactory: (
         broker: InMemoryPushBroker,
-        memberships: MembershipPort,
-        clock: Clock,
+        conversations: ConversationUseCases,
         config: Config,
       ) =>
         new ConversationSocketServer(
           broker,
-          memberships,
-          clock,
+          conversations,
           config.get('gatewaySecret', { infer: true }),
         ),
     },

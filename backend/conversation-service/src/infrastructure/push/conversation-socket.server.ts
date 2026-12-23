@@ -2,9 +2,8 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Logger } from '@nestjs/common';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { PARTY_ROLES, memberOf, requireRole } from '../../application/access';
+import type { ConversationUseCases } from '../../application/conversation.use-cases';
 import { ConversationError } from '../../application/errors';
-import type { Clock, MembershipPort } from '../../application/ports';
 import { GatewayIdentityError, authenticate } from '../http/auth';
 import type { InMemoryPushBroker } from './push-broker';
 
@@ -32,8 +31,7 @@ export class ConversationSocketServer {
 
   constructor(
     private readonly broker: InMemoryPushBroker,
-    private readonly memberships: MembershipPort,
-    private readonly clock: Clock,
+    private readonly conversations: ConversationUseCases,
     private readonly gatewaySecret: string,
   ) {}
 
@@ -69,11 +67,7 @@ export class ConversationSocketServer {
     let userId: string;
     try {
       const actor = authenticate(req.headers, this.gatewaySecret);
-      requireRole(actor, PARTY_ROLES);
-      const member = await memberOf(this.memberships, this.clock, actor, {
-        trade: false,
-      });
-      organizationId = member.organizationId;
+      organizationId = await this.conversations.subscriberOrganization(actor);
       userId = actor.userId;
     } catch (err) {
       const status =

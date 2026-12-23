@@ -8,12 +8,11 @@ import WebSocket from 'ws';
 import { APP_OPTIONS } from '../../app.options';
 import type { InAppPush } from '../../application/in-app';
 import { validate } from '../../config/env.validation';
+import { IN_APP_PUSH_BROKER, InMemoryInAppPushBroker } from './in-app-push';
 import {
-  IN_APP_PUSH_BROKER,
-  InMemoryInAppPushBroker,
   NotificationSocketServer,
   SOCKET_PATH,
-} from './in-app-push';
+} from './notification-socket.server';
 
 const GATEWAY = 'gateway-test';
 const ALICE = 'user-alice';
