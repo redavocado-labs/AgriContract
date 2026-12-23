@@ -98,6 +98,7 @@ const RFQ_ERROR_MESSAGES: Record<string, string> = {
   CONVERSATION_READ_ONLY: "Cuộc trao đổi đã chuyển sang chế độ chỉ đọc.",
   NOT_RFQ_OWNER: "Bạn không phải chủ sở hữu yêu cầu báo giá này.",
   OWN_LISTING: "Không thể mở trao đổi với nguồn hàng của chính tổ chức bạn.",
+  LISTING_NOT_FOUND: "Nguồn hàng này không còn tồn tại.",
   ROLE_FORBIDDEN: "Tài khoản của bạn không có quyền thực hiện thao tác này.",
   NOT_ORGANIZATION_MEMBER: "Bạn chưa thuộc tổ chức hợp lệ để thực hiện thao tác này.",
   TRADE_PERMISSION_REQUIRED: "Bạn cần quyền giao dịch của tổ chức để thao tác yêu cầu báo giá.",
