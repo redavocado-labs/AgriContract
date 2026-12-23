@@ -57,7 +57,7 @@ export function AccountMenu() {
     {
       key: "account",
       label: isParty ? "Hồ sơ doanh nghiệp" : "Tài khoản & bảo mật",
-      icon: isParty ? "domain" : "manage_accounts",
+      icon: isParty ? "domain" : "person",
       onSelect: () => navigate("/account"),
     },
     {

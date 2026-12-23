@@ -211,7 +211,7 @@ export function buildAppNavItems(
     },
     {
       label: isParty ? "Hồ sơ doanh nghiệp" : "Tài khoản & bảo mật",
-      icon: isParty ? "domain" : "manage_accounts",
+      icon: isParty ? "domain" : "person",
       href: "/account",
       active: pathname.startsWith("/account"),
     },
