@@ -1,9 +1,12 @@
 import { validate as validateEnv } from './env.validation';
 
-const GW = { GATEWAY_INTERNAL_SECRET: 'gateway-test' };
-/** GATEWAY_INTERNAL_SECRET has no default: every case below sets it. */
+const SECRETS = {
+  GATEWAY_INTERNAL_SECRET: 'gateway-test',
+  SERVICE_INTERNAL_SECRET: 'service-test',
+};
+/** The two secrets have no default: every case below sets them. */
 const validate = (env: Record<string, unknown>) =>
-  validateEnv({ ...GW, ...env });
+  validateEnv({ ...SECRETS, ...env });
 
 describe('validate (env)', () => {
   it('uses the Java defaults when nothing is set', () => {
@@ -23,7 +26,7 @@ describe('validate (env)', () => {
       },
       mail: { host: 'localhost', port: 1025, from: 'noreply@agricontract.com' },
       serverPort: 8085,
-      serviceInternalSecret: 'changeme-internal',
+      serviceInternalSecret: 'service-test',
       gatewayInternalSecret: 'gateway-test',
       operatorEmail: null,
       fileServiceUrl: 'http://localhost:8089',
@@ -82,14 +85,16 @@ describe('validate (env)', () => {
     );
   });
 
-  it('requires GATEWAY_INTERNAL_SECRET: no default, not blank', () => {
-    expect(() => validateEnv({})).toThrow(
-      /GATEWAY_INTERNAL_SECRET is required/,
-    );
-    expect(() => validate({ GATEWAY_INTERNAL_SECRET: '  ' })).toThrow(
-      /GATEWAY_INTERNAL_SECRET is required/,
-    );
-  });
+  it.each(['GATEWAY_INTERNAL_SECRET', 'SERVICE_INTERNAL_SECRET'])(
+    'requires %s: no default, not blank',
+    (name) => {
+      for (const value of [undefined, '', '  ']) {
+        expect(() => validate({ [name]: value })).toThrow(
+          `${name} is required`,
+        );
+      }
+    },
+  );
 
   it('reads FILE_SERVICE_URL and rejects an empty one', () => {
     expect(
@@ -115,15 +120,6 @@ describe('validate (env)', () => {
       );
     },
   );
-
-  it('reads SERVICE_INTERNAL_SECRET and rejects an empty one', () => {
-    expect(
-      validate({ SERVICE_INTERNAL_SECRET: 's3cret' }).serviceInternalSecret,
-    ).toBe('s3cret');
-    expect(() => validate({ SERVICE_INTERNAL_SECRET: ' ' })).toThrow(
-      'SERVICE_INTERNAL_SECRET must not be empty',
-    );
-  });
 
   it('reads values and converts ports to numbers', () => {
     const config = validate({

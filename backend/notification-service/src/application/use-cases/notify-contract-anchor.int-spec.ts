@@ -29,7 +29,11 @@ import { NotifyContractAnchorUseCase } from './notify-contract-anchor.use-case';
 import { createTransport } from 'nodemailer';
 import { mailSubject, mailText } from '../../../test/support/mailhog';
 
-const config = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env });
+const config = validate({
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+  ...process.env,
+});
 const db = config.db;
 const MAILHOG = process.env.MAILHOG_API_URL ?? 'http://localhost:8025';
 const KIND = COMMAND_KINDS.contractAnchor;

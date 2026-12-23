@@ -88,6 +88,8 @@ describe('email intake on GreenMail, SeaweedFS, MySQL and clamd', () => {
 
   beforeAll(async () => {
     config = validate({
+      SERVICE_INTERNAL_SECRET: 'it',
+      GATEWAY_INTERNAL_SECRET: 'it',
       ...process.env,
       INTAKE_IMAP_HOST: process.env.INTAKE_IMAP_HOST ?? 'localhost',
       INTAKE_IMAP_USERNAME: process.env.INTAKE_IMAP_USERNAME ?? 'intake',

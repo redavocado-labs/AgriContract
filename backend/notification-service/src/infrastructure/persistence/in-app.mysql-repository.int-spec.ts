@@ -19,7 +19,11 @@ import {
 } from './in-app.mysql-repository';
 import { MysqlNotificationLogRepository } from './notification-log.mysql-repository';
 
-const db = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env }).db;
+const db = validate({
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+  ...process.env,
+}).db;
 const KIND = {
   eventType: 'notification.contract_activated_requested',
   notificationType: 'CONTRACT_ACTIVATED',

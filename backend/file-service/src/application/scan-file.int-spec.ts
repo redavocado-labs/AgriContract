@@ -74,7 +74,11 @@ describe('virus scan on clamd, SeaweedFS and MySQL', () => {
   }
 
   beforeAll(async () => {
-    const config = validate(process.env);
+    const config = validate({
+      SERVICE_INTERNAL_SECRET: 'it',
+      GATEWAY_INTERNAL_SECRET: 'it',
+      ...process.env,
+    });
     pool = createPool({
       host: config.db.host,
       port: config.db.port,
@@ -106,7 +110,13 @@ describe('virus scan on clamd, SeaweedFS and MySQL', () => {
         ]);
       }
       await pool.query('DELETE FROM file WHERE uploaded_by = ?', [user]);
-      const client = createS3Client({ ...validate(process.env).storage });
+      const client = createS3Client({
+        ...validate({
+          SERVICE_INTERNAL_SECRET: 'it',
+          GATEWAY_INTERNAL_SECRET: 'it',
+          ...process.env,
+        }).storage,
+      });
       const res = await client.send(
         new ListObjectsV2Command({ Bucket: bucket }),
       );

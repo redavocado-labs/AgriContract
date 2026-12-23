@@ -71,9 +71,9 @@ export interface AppConfig {
 
 /**
  * `ConfigModule.forRoot({ validate })` hook. A missing variable takes its
- * default; an empty value, a port outside 1–65535, an endpoint that is not an
- * http(s) URL or an invalid bucket name is an error. All errors are reported
- * together and startup fails.
+ * default, except the two internal secrets, which have none; an empty value, a
+ * port outside 1–65535, an endpoint that is not an http(s) URL or an invalid
+ * bucket name is an error. All errors are reported together and startup fails.
  */
 export function validate(env: Record<string, unknown>): AppConfig {
   const errors: string[] = [];
@@ -170,8 +170,8 @@ export function validate(env: Record<string, unknown>): AppConfig {
       secretAccessKey: text('S3_SECRET_KEY', 'agricontract-dev-secret'),
     },
     serverPort: port('SERVER_PORT', 8089),
-    serviceInternalSecret: text('SERVICE_INTERNAL_SECRET', 'changeme-internal'),
-    gatewayInternalSecret: text('GATEWAY_INTERNAL_SECRET', 'changeme-gateway'),
+    serviceInternalSecret: required('SERVICE_INTERNAL_SECRET'),
+    gatewayInternalSecret: required('GATEWAY_INTERNAL_SECRET'),
     rabbitmq: {
       host: text('RABBITMQ_HOST', 'localhost'),
       port: port('RABBITMQ_PORT', 5672),

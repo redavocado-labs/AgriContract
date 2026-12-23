@@ -17,6 +17,7 @@ function fakePool(query: jest.Mock) {
 const config = new ConfigService<AppConfig, true>(
   validate({
     GATEWAY_INTERNAL_SECRET: 'gateway-test',
+    SERVICE_INTERNAL_SECRET: 'service-test',
     DB_HOST: 'db.test',
     DB_PORT: '3306',
     DB_PASSWORD: 'secret',

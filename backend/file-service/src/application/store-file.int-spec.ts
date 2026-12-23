@@ -31,7 +31,11 @@ import { IdempotencyKeyTakenError } from './ports/file.repository';
 import { StoreFileUseCase } from './store-file.use-case';
 
 const MiB = 1024 * 1024;
-const config = validate(process.env);
+const config = validate({
+  SERVICE_INTERNAL_SECRET: 'it',
+  GATEWAY_INTERNAL_SECRET: 'it',
+  ...process.env,
+});
 const bucket = `file-int-${randomUUID().slice(0, 8)}`;
 const sha256 = (bytes: Buffer) =>
   createHash('sha256').update(bytes).digest('hex');

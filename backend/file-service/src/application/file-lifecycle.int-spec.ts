@@ -94,7 +94,11 @@ describe('lifecycle job on SeaweedFS and MySQL', () => {
   };
 
   beforeAll(async () => {
-    const config = validate(process.env);
+    const config = validate({
+      SERVICE_INTERNAL_SECRET: 'it',
+      GATEWAY_INTERNAL_SECRET: 'it',
+      ...process.env,
+    });
     pool = createPool({
       host: config.db.host,
       port: config.db.port,

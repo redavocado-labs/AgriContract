@@ -2,8 +2,7 @@
  * Contract test: parseContractTerminatedRequested against
  * `contractTerminatedRequested` of contracts/events/notification-commands.yaml,
  * read from the repository. If the contract changes, this fails until the code
- * follows it. Every termination type parses (D43 needs only WITHDRAW_OFFER
- * mailed today, #278 adds the others), so the whole command is checked.
+ * follows it. Every termination type parses, so the whole command is checked.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

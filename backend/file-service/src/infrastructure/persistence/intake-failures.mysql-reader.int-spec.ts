@@ -10,7 +10,11 @@ describe('IntakeFailuresMysqlReader on MySQL', () => {
   const newer = randomUUID();
 
   beforeAll(async () => {
-    const { db } = validate(process.env);
+    const { db } = validate({
+      SERVICE_INTERNAL_SECRET: 'it',
+      GATEWAY_INTERNAL_SECRET: 'it',
+      ...process.env,
+    });
     pool = createPool({
       host: db.host,
       port: db.port,

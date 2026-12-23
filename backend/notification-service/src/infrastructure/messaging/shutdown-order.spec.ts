@@ -75,6 +75,7 @@ async function startApp(handler: () => Promise<void>) {
         validate: () =>
           validate({
             GATEWAY_INTERNAL_SECRET: 'gateway-test',
+            SERVICE_INTERNAL_SECRET: 'service-test',
           }),
       }),
     ],

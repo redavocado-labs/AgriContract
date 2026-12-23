@@ -392,11 +392,18 @@ describe('NotificationEventConsumer', () => {
   });
 
   it.each([
-    ['a withdrawn offer', 'BUYER'],
-    ['an expired offer', 'SYSTEM'],
+    ['a withdrawn offer', { requestedBy: 'BUYER' }],
+    ['an expired offer', { requestedBy: 'SYSTEM' }],
+    [
+      'a contract replaced by a new one (#984)',
+      {
+        terminationType: 'MUTUAL_REPLACEMENT',
+        supersededByContractId: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f',
+      },
+    ],
   ])(
     'runs the contract-terminated use case for %s, and acks',
-    async (_case, requestedBy) => {
+    async (_case, patch) => {
       const { consumer, service, open } = setup();
       await consumer.onModuleInit();
       const channel = new FakeChannel();
@@ -404,14 +411,14 @@ describe('NotificationEventConsumer', () => {
 
       const msg = channel.deliver(
         'notification-svc.notification.contract_terminated_requested',
-        terminatedEnvelope({ payload: terminatedPayload({ requestedBy }) }),
+        terminatedEnvelope({ payload: terminatedPayload(patch) }),
       );
       await flush();
 
       expect(service.contractTerminated).toHaveBeenCalledTimes(1);
       expect(service.contractTerminated.mock.calls[0][0]).toEqual({
         ...terminatedCommand(),
-        requestedBy,
+        ...patch,
       });
       for (const other of HANDLERS.filter((h) => h !== 'contractTerminated')) {
         expect(service[other]).not.toHaveBeenCalled();
@@ -423,8 +430,12 @@ describe('NotificationEventConsumer', () => {
 
   it.each([
     [
-      'a termination type without a template yet',
-      { terminationType: 'TERMINATION_FOR_FORCE_MAJEURE' },
+      'a breach termination with no party at fault',
+      { terminationType: 'TERMINATION_FOR_BREACH' },
+    ],
+    [
+      'a replacement that does not name the new contract',
+      { terminationType: 'MUTUAL_REPLACEMENT' },
     ],
   ])(
     'dead-letters %s at once, unsent, instead of acking it',

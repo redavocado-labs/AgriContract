@@ -66,7 +66,11 @@ describe('/api/v1/notifications (D147)', () => {
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          validate: () => validate({ GATEWAY_INTERNAL_SECRET: GATEWAY }),
+          validate: () =>
+            validate({
+              GATEWAY_INTERNAL_SECRET: GATEWAY,
+              SERVICE_INTERNAL_SECRET: 'service-test',
+            }),
         }),
       ],
       controllers: [MyNotificationsController],

@@ -25,7 +25,11 @@ import {
   PROVIDER_MESSAGE_ID_MAX,
 } from './notification-log.mysql-repository';
 
-const db = validate({ GATEWAY_INTERNAL_SECRET: 'it', ...process.env }).db;
+const db = validate({
+  GATEWAY_INTERNAL_SECRET: 'it',
+  SERVICE_INTERNAL_SECRET: 'it',
+  ...process.env,
+}).db;
 const LEASE_MS = CLAIM_LEASE_MS;
 const KIND = {
   eventType: 'contract.signed',

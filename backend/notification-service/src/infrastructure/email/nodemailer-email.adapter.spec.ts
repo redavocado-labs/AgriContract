@@ -13,7 +13,11 @@ function adapterWith(sendMail: jest.Mock, env: Record<string, string> = {}) {
   const create = jest.fn(() => ({ sendMail })) as unknown as jest.Mock &
     CreateMailTransport;
   const config = new ConfigService<AppConfig, true>(
-    validate({ GATEWAY_INTERNAL_SECRET: 'gateway-test', ...env }),
+    validate({
+      GATEWAY_INTERNAL_SECRET: 'gateway-test',
+      SERVICE_INTERNAL_SECRET: 'service-test',
+      ...env,
+    }),
   );
   return { adapter: new NodemailerEmailAdapter(config, create), create };
 }
@@ -44,6 +48,7 @@ describe('NodemailerEmailAdapter', () => {
     const config = new ConfigService<AppConfig, true>(
       validate({
         GATEWAY_INTERNAL_SECRET: 'gateway-test',
+        SERVICE_INTERNAL_SECRET: 'service-test',
       }),
     );
 

@@ -153,7 +153,10 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
     const email = new FakeEmailPort();
     const fetchImpl = jest.fn();
     const port = smsPortOf(
-      validate({ GATEWAY_INTERNAL_SECRET: 'gateway-test' }).sms,
+      validate({
+        GATEWAY_INTERNAL_SECRET: 'gateway-test',
+        SERVICE_INTERNAL_SECRET: 'service-test',
+      }).sms,
       email,
       fetchImpl,
     );
@@ -182,6 +185,7 @@ describe('RoutingSmsAdapter and smsPortOf', () => {
         SMS_REAL_NUMBERS: '84912345678',
         MOCEAN_API_TOKEN: 'apit-x',
         GATEWAY_INTERNAL_SECRET: 'gateway-test',
+        SERVICE_INTERNAL_SECRET: 'service-test',
       }).sms,
       email,
       fetchImpl,

@@ -98,6 +98,7 @@ describe('/internal/v1/files/{fileId} on SeaweedFS and MySQL', () => {
   beforeAll(async () => {
     process.env.S3_BUCKET = bucket;
     process.env.SERVICE_INTERNAL_SECRET = SECRET;
+    process.env.GATEWAY_INTERNAL_SECRET ??= 'it';
     const config = validate(process.env);
     pool = createPool({
       host: config.db.host,
