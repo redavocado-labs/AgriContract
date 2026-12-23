@@ -129,16 +129,16 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
 | --- | --- |
 | Queue | `notification-svc.notification.contract_terminated_requested` (DLX `notification-svc.contracts.dlx`) |
 | Exchange, routing key | `agricontract.contracts`, `notification.contract_terminated_requested` |
-| Recipients | every entry of `payload.recipients`: for a withdrawal, only the party that did not withdraw |
-| Row per email | `notification_type = OFFER_WITHDRAWN`, `template_version = offer-withdrawn/v2` |
+| Recipients | every entry of `payload.recipients`: for a withdrawal, only the party that did not withdraw; for an expired offer (D139), both |
+| Row per email | `notification_type = OFFER_WITHDRAWN`, `template_version = offer-withdrawn/v3` |
 
 - The command carries every termination type; the parser checks all of them against the contract. Only
-  `WITHDRAW_OFFER` has an email so far: it says who withdrew (buyer or seller), that the contract can no longer be
-  signed, that nobody is penalised since no deposit was locked, and that the reserved quantity goes back to the
-  listing.
-- Any other `terminationType` (#278), or a withdrawal with `requestedBy = SYSTEM` (the email names the party), is
-  dead-lettered at once as `Unsupported notification.contract_terminated_requested command: <reason>`, unsent, so
-  it waits in the DLQ for its template instead of being acked. A new type is a new entry of `TEMPLATES` in
+  `WITHDRAW_OFFER` has an email so far: it says who withdrew (buyer or seller), or that the offer expired when
+  `requestedBy = SYSTEM` (no party and no number of days named), that the contract can no longer be signed, that
+  nobody is penalised since no deposit was locked, and that the reserved quantity goes back to the listing.
+- Any other `terminationType` (#278) is dead-lettered at once as
+  `Unsupported notification.contract_terminated_requested command: <reason>`, unsent, so it waits in the DLQ for
+  its template instead of being acked. A new type is a new entry of `TEMPLATES` in
   `notify-contract-terminated.use-case.ts` with its own kind.
 - Queue, DLQ and DLX are declared ahead by contract-service (`TERMINATED_REQUESTED_QUEUE`), identically to
   `topology.ts`, so withdrawals made before this consumer existed are mailed when it starts.
