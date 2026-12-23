@@ -7,6 +7,7 @@ import com.agricontract.escrow.application.dto.ContractSignedCommand;
 import com.agricontract.escrow.application.port.LockCommandPublisher;
 import com.agricontract.escrow.domain.exception.InvalidDepositLegException;
 import com.agricontract.escrow.domain.model.DepositLeg;
+import com.agricontract.escrow.domain.model.StuckLeg;
 import com.agricontract.escrow.domain.model.DepositLegParty;
 import com.agricontract.escrow.domain.model.DepositLegStatus;
 import com.agricontract.escrow.domain.model.Money;
@@ -61,6 +62,11 @@ class RequestActivationDepositsUseCaseImplTest {
             public List<String> findContractsWithRetryDue(Instant now, int limit) {
                 return List.of();
             }
+
+        @Override
+        public List<StuckLeg> findStuck(Instant cutoff, int limit) {
+            return List.of();
+        }
         };
         LockCommandPublisher publisher = new LockCommandPublisher() {
             @Override

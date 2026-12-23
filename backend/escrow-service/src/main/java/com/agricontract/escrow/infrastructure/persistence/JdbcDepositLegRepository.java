@@ -4,6 +4,7 @@ import com.agricontract.escrow.domain.model.DepositLeg;
 import com.agricontract.escrow.domain.model.DepositLegParty;
 import com.agricontract.escrow.domain.model.DepositLegStatus;
 import com.agricontract.escrow.domain.model.Money;
+import com.agricontract.escrow.domain.model.StuckLeg;
 import com.agricontract.escrow.domain.repository.DepositLegRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -21,19 +22,20 @@ public class JdbcDepositLegRepository implements DepositLegRepository {
 
     private static final String INSERT = """
             INSERT INTO deposit_leg (leg_id, contract_id, leg, user_id, amount, status, request_event_id,
-                                     created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                     created_at, updated_at, waiting_since)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
     private static final String COLUMNS = """
             leg_id, contract_id, leg, user_id, amount, status, request_event_id, ledger_entry_id, failed_attempts,
             next_attempt_at, last_failure_reason, return_request_event_id, return_ledger_entry_id, created_at,
-            updated_at""";
+            updated_at, waiting_since, stuck_alerted_at""";
     private static final String SELECT_BY_CONTRACT =
             "SELECT " + COLUMNS + " FROM deposit_leg WHERE contract_id = ? ORDER BY leg";
     private static final String UPDATE_RESULT = """
             UPDATE deposit_leg SET status = ?, ledger_entry_id = ?, failed_attempts = ?, next_attempt_at = ?,
                                    last_failure_reason = ?, return_request_event_id = ?,
-                                   return_ledger_entry_id = ?, updated_at = ?
+                                   return_ledger_entry_id = ?, updated_at = ?, waiting_since = ?,
+                                   stuck_alerted_at = ?
             WHERE leg_id = ?
             """;
 
@@ -52,7 +54,8 @@ public class JdbcDepositLegRepository implements DepositLegRepository {
             rs.getString("return_request_event_id"),
             rs.getString("return_ledger_entry_id"),
             rs.getTimestamp("created_at").toInstant(),
-            rs.getTimestamp("updated_at").toInstant());
+            rs.getTimestamp("updated_at").toInstant())
+            .withWaiting(instant(rs.getTimestamp("waiting_since")), instant(rs.getTimestamp("stuck_alerted_at")));
 
     private final JdbcTemplate jdbc;
 
@@ -72,7 +75,8 @@ public class JdbcDepositLegRepository implements DepositLegRepository {
                 leg.getStatus().name(),
                 leg.getRequestEventId(),
                 Timestamp.from(leg.getCreatedAt()),
-                Timestamp.from(leg.getUpdatedAt()));
+                Timestamp.from(leg.getUpdatedAt()),
+                timestamp(leg.getWaitingSince()));
     }
 
     @Override
@@ -102,6 +106,8 @@ public class JdbcDepositLegRepository implements DepositLegRepository {
                 leg.getReturnRequestEventId(),
                 leg.getReturnLedgerEntryId(),
                 Timestamp.from(leg.getUpdatedAt()),
+                timestamp(leg.getWaitingSince()),
+                timestamp(leg.getStuckAlertedAt()),
                 leg.getLegId());
         if (updated != 1) {
             throw new IllegalStateException("No deposit leg " + leg.getLegId());
@@ -114,5 +120,21 @@ public class JdbcDepositLegRepository implements DepositLegRepository {
                         + " WHERE status IN ('FAILED', 'RETURN_FAILED') AND next_attempt_at <= ?"
                         + " ORDER BY contract_id LIMIT ?",
                 String.class, Timestamp.from(now), limit);
+    }
+
+    @Override
+    public List<StuckLeg> findStuck(Instant cutoff, int limit) {
+        return jdbc.query("SELECT contract_id, leg_id FROM deposit_leg WHERE waiting_since <= ?"
+                        + " AND stuck_alerted_at IS NULL ORDER BY waiting_since, leg_id LIMIT ?",
+                (rs, rowNum) -> new StuckLeg(rs.getString("contract_id"), rs.getString("leg_id")),
+                Timestamp.from(cutoff), limit);
+    }
+
+    private static Instant instant(Timestamp value) {
+        return value == null ? null : value.toInstant();
+    }
+
+    private static Timestamp timestamp(Instant value) {
+        return value == null ? null : Timestamp.from(value);
     }
 }

@@ -74,6 +74,7 @@ class DepositLockResultFlowIntegrationTest {
         registry.add("agricontract.eventing.outbox.poll-interval", () -> "PT0.2S");
         registry.add("escrow.deposit-lock.retry-backoff", () -> "PT1S,PT1S,PT1S");
         registry.add("escrow.deposit-lock.retry-poll-interval", () -> "PT0.2S");
+        registry.add("escrow.leg-monitor.check-interval", () -> "PT0.2S");
     }
 
     @Autowired RabbitTemplate rabbit;
@@ -407,6 +408,65 @@ class DepositLockResultFlowIntegrationTest {
         assertThat(status(seller)).isEqualTo("RETURNED");
     }
 
+    /** D68: the bank never answered one lock → one STUCK for that leg only; its result then sends one RESOLVED. */
+    @Test
+    void legTheBankDoesNotAnswer_isAlertedOnce_thenResolvedByItsResult() throws Exception {
+        Map<String, JsonNode> commands = sign("20000000.00");
+        JsonNode buyer = commands.get("LOCK_BUYER_DEPOSIT");
+        backdateWait(buyer);
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> alerts(commands).size() == 1);
+        Thread.sleep(1_000);
+        assertThat(alerts(commands)).as("once per wait, and not for the fresh seller leg").hasSize(1);
+        JsonNode stuck = alerts(commands).get(0);
+        FrozenSchemas.assertCommand("escrowLegAlertRequested", stuck);
+        assertThat(stuck.at("/payload/stage").asText()).isEqualTo("STUCK");
+        assertThat(stuck.at("/payload/party").asText()).isEqualTo("BUYER");
+        assertThat(stuck.at("/payload/legStatus").asText()).isEqualTo("REQUESTED");
+        assertThat(stuck.at("/payload/bankCommandEventId").asText()).isEqualTo(buyer.get("eventId").asText());
+
+        result(buyer, true);
+        result(buyer, true);
+        await().atMost(Duration.ofSeconds(10)).until(() -> alerts(commands).size() == 2);
+        result(commands.get("LOCK_SELLER_DEPOSIT"), true);
+        receiveOne(DEPOSIT_EVENTS);
+        assertThat(alerts(commands)).as("the seller leg was never reported").hasSize(2);
+        JsonNode resolved = alerts(commands).get(1);
+        FrozenSchemas.assertCommand("escrowLegAlertRequested", resolved);
+        assertThat(resolved.at("/payload/stage").asText()).isEqualTo("RESOLVED");
+        assertThat(resolved.at("/payload/legStatus").asText()).isEqualTo("LOCKED");
+        assertThat(resolved.at("/payload/since")).isEqualTo(stuck.at("/payload/since"));
+        assertThat(resolved.at("/payload/bankCommandEventId")).isEqualTo(stuck.at("/payload/bankCommandEventId"));
+    }
+
+    /** D68: a return refused with no resend left is mailed to OPERATOR, not only logged. */
+    @Test
+    void returnOutOfResends_alertsTheOperatorOnce() throws Exception {
+        Map<String, JsonNode> commands = sign("20000000.00");
+        JsonNode buyer = commands.get("LOCK_BUYER_DEPOSIT");
+        result(buyer, true);
+        exhaust(commands.get("LOCK_SELLER_DEPOSIT"));
+        receiveOne(LOCK_FAILED_EVENTS);
+        admin.purgeQueue(LOCK_COMMANDS, false);
+        refundRequested(buyer, List.of("BUYER", "SELLER"), "BOTH_PARTIES");
+
+        JsonNode refund = receiveOne(LOCK_COMMANDS);
+        for (int failure = 1; failure <= 3; failure++) {
+            send(returnResult(refund, false));
+            assertThat(receiveOne(LOCK_COMMANDS)).as("resend " + failure).isEqualTo(refund);
+        }
+        assertThat(alerts(commands)).as("resends are left").isEmpty();
+        send(returnResult(refund, false));
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> alerts(commands).size() == 1);
+        JsonNode alert = alerts(commands).get(0);
+        FrozenSchemas.assertCommand("escrowLegAlertRequested", alert);
+        assertThat(alert.at("/payload/stage").asText()).isEqualTo("RETURN_EXHAUSTED");
+        assertThat(alert.at("/payload/legStatus").asText()).isEqualTo("RETURN_FAILED");
+        assertThat(alert.at("/payload/bankCommandEventId").asText()).isEqualTo(refund.get("eventId").asText());
+        assertThat(rabbit.receive(REFUND_COMPLETED_EVENTS, 500)).isNull();
+    }
+
     @Test
     void resultForARequestEscrowNeverSent_goesToTheDlq() throws Exception {
         Map<String, JsonNode> commands = sign("0.00");
@@ -593,6 +653,22 @@ class DepositLockResultFlowIntegrationTest {
             return !received.isEmpty();
         });
         return received.get(0);
+    }
+
+    /** As if the lock command had been sent an hour ago (threshold: PT5M). */
+    private void backdateWait(JsonNode command) {
+        assertThat(jdbc.update("UPDATE deposit_leg SET waiting_since = waiting_since - INTERVAL 1 HOUR"
+                + " WHERE request_event_id = ?", command.get("eventId").asText())).isEqualTo(1);
+    }
+
+    private List<JsonNode> alerts(Map<String, JsonNode> commands) throws Exception {
+        String contractId = commands.values().iterator().next().at("/payload/contractId").asText();
+        List<JsonNode> alerts = new ArrayList<>();
+        for (String envelope : jdbc.queryForList("SELECT envelope FROM event_outbox WHERE aggregate_id = ? AND"
+                + " event_type = 'notification.escrow_leg_alert_requested' ORDER BY id", String.class, contractId)) {
+            alerts.add(JSON.readTree(envelope));
+        }
+        return alerts;
     }
 
     private String status(JsonNode command) {

@@ -1,5 +1,6 @@
 package com.agricontract.escrow.application.port;
 
+import com.agricontract.escrow.domain.model.DepositLeg;
 import com.agricontract.escrow.domain.model.RemedyLeg;
 
 import java.time.Instant;
@@ -9,6 +10,23 @@ import java.time.Instant;
  * service mails notification.operatorEmail. Must run inside the caller's transaction.
  */
 public interface OperatorAlertPublisher {
+
+    /** notification.escrow_leg_alert_requested stages (D68). */
+    enum DepositLegStage {
+        /** The leg waits on the bank longer than escrow.leg-monitor.stuck-after. */
+        STUCK,
+        /** A leg alerted STUCK got its bank result. */
+        RESOLVED,
+        /** A return failed and no resend is left. */
+        RETURN_EXHAUSTED
+    }
+
+    /**
+     * notification.escrow_leg_alert_requested (D68). bankCommandEventId is what OPERATOR greps in the bank log; since
+     * is when the wait began, or the last failed return for RETURN_EXHAUSTED.
+     */
+    void depositLeg(DepositLeg leg, DepositLegStage stage, String bankCommandEventId, Instant since,
+                    String correlationId, String causationId);
 
     /**
      * notification.escrow_remedy_leg_alert_requested: the leg was refused with no resend left. party is the payee

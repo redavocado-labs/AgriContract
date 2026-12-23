@@ -4,5 +4,8 @@ escrow:
   deposit-lock:
     retry-backoff: [PT10S, PT20S, PT30S]
     retry-poll-interval: PT2S
+  leg-monitor:
+    stuck-after: PT1M
+    check-interval: PT15S
   clearance:
     check-interval: PT10S

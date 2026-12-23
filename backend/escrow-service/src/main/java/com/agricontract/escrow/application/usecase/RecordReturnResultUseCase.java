@@ -2,6 +2,7 @@ package com.agricontract.escrow.application.usecase;
 
 import com.agricontract.escrow.application.dto.ReturnResultCommand;
 import com.agricontract.escrow.application.port.DepositEventPublisher;
+import com.agricontract.escrow.application.port.OperatorAlertPublisher;
 import com.agricontract.escrow.domain.exception.InvalidDepositLegException;
 import com.agricontract.escrow.domain.model.ActivationDeposits;
 import com.agricontract.escrow.domain.model.DepositLeg;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A bank result for an activation deposit return (#247). Under the contract's row lock:
@@ -21,7 +23,7 @@ import java.util.List;
  *   <li>returned: the leg is RETURNED; the result that settles the last leg writes
  *       escrow.activation_refund_completed in the same transaction (exactly once);</li>
  *   <li>refused: the same return command is resent per the deposit-lock schedule; with no resend left the leg stays
- *       RETURN_FAILED, the contract stays ACTIVATION_REFUND_PENDING and the error log alerts OPERATOR.</li>
+ *       RETURN_FAILED, the contract stays ACTIVATION_REFUND_PENDING and OPERATOR is mailed (RETURN_EXHAUSTED, D68).</li>
  * </ul>
  * A result that matches no return, or not the leg it names, is refused (DLQ): a producer bug, not a retry case.
  */
@@ -32,6 +34,7 @@ public class RecordReturnResultUseCase {
 
     private final DepositLegRepository legs;
     private final DepositEventPublisher events;
+    private final OperatorAlertPublisher alerts;
     private final RetrySchedule retrySchedule;
     private final Clock clock;
 
@@ -50,6 +53,7 @@ public class RecordReturnResultUseCase {
         }
         boolean settledBefore = new ActivationDeposits(contractLegs).refundSettled();
         Instant now = clock.instant();
+        var alertedWait = leg.alertedWait();
 
         if (command.returned()) {
             if (!leg.markReturned(command.ledgerEntryId(), now)) {
@@ -57,6 +61,7 @@ public class RecordReturnResultUseCase {
                 return;
             }
             legs.update(leg);
+            resolved(leg, alertedWait, command);
             log.info("event=deposit_returned contractId={} leg={} ledgerEntryId={}", command.contractId(),
                     leg.getParty(), command.ledgerEntryId());
             ActivationDeposits deposits = new ActivationDeposits(contractLegs);
@@ -75,7 +80,10 @@ public class RecordReturnResultUseCase {
             return;
         }
         legs.update(leg);
+        resolved(leg, alertedWait, command);
         if (outcome == DepositLeg.ReturnOutcome.RETRIES_EXHAUSTED) {
+            alerts.depositLeg(leg, OperatorAlertPublisher.DepositLegStage.RETURN_EXHAUSTED, leg.getReturnRequestEventId(),
+                    now, command.correlationId(), command.eventId());
             log.error("event=deposit_return_failed_alert contractId={} leg={} amount={} reason={}: money still locked,"
                             + " contract stays ACTIVATION_REFUND_PENDING, OPERATOR must act", command.contractId(),
                     leg.getParty(), leg.getAmount().amount(), command.failureReason());
@@ -84,5 +92,11 @@ public class RecordReturnResultUseCase {
                     command.contractId(), leg.getParty(), leg.getFailedAttempts(), leg.getNextAttemptAt(),
                     command.failureReason());
         }
+    }
+
+    /** D68: the leg OPERATOR was told is stuck got its bank result. */
+    private void resolved(DepositLeg leg, Optional<DepositLeg.StuckWait> alertedWait, ReturnResultCommand command) {
+        alertedWait.ifPresent(wait -> alerts.depositLeg(leg, OperatorAlertPublisher.DepositLegStage.RESOLVED,
+                wait.bankCommandEventId(), wait.since(), command.correlationId(), command.eventId()));
     }
 }

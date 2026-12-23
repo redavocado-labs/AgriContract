@@ -27,6 +27,11 @@ escrow:
   deposit-lock:
     retry-backoff: [PT5M, PT30M, PT2H]
     retry-poll-interval: PT30S
+  # D68: a deposit leg the bank has not answered for this long is reported to the operator. The usual round trip is
+  # seconds; the threshold leaves room for a bank restart.
+  leg-monitor:
+    stuck-after: PT5M
+    check-interval: PT1M
   # escrow.contract_lock_cleared (#609, D93): how often the contracts whose remedy or settlement leg completed are
   # checked against the bank ledger.
   clearance:
