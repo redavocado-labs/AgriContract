@@ -18,8 +18,8 @@ public interface ContractRepository {
     List<Contract> findByStatus(ContractStatus status);
     /** D139: ids of OFFERED/NEGOTIATING contracts past offerExpiresAt, earliest first; replacement drafts excluded. */
     List<String> findExpiredOfferIds(Instant now, int limit);
-    List<Contract> findByBuyerId(String buyerId, ContractStatus status, PageQuery page);
-    List<Contract> findBySellerId(String sellerId, ContractStatus status, PageQuery page);
-    long countByBuyerId(String buyerId, ContractStatus status);
-    long countBySellerId(String sellerId, ContractStatus status);
+    List<Contract> find(ContractFilter filter, PageQuery page);
+    long count(ContractFilter filter);
+    /** Every match, newest first. */
+    List<ContractSummary> findSummaries(ContractFilter filter);
 }

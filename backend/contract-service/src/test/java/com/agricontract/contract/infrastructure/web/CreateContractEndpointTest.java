@@ -45,7 +45,7 @@ class CreateContractEndpointTest {
     @BeforeEach
     void setUp() {
         ContractController controller = new ContractController(useCase,
-                mock(GetContractUseCase.class), mock(ListContractsUseCase.class),
+                mock(GetContractUseCase.class), mock(ListContractsUseCase.class), mock(ExportContractsUseCase.class),
                 mock(UpdateContractTermsUseCase.class), mock(WithdrawOfferUseCase.class), canonicalizer);
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
         terms = canonicalizer.canonicalInputJson(input());

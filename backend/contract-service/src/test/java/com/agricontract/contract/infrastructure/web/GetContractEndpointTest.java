@@ -36,7 +36,7 @@ class GetContractEndpointTest {
     @BeforeEach
     void setUp() {
         ContractController controller = new ContractController(mock(CreateContractUseCase.class),
-                useCase, mock(ListContractsUseCase.class),
+                useCase, mock(ListContractsUseCase.class), mock(ExportContractsUseCase.class),
                 mock(UpdateContractTermsUseCase.class), mock(WithdrawOfferUseCase.class), new JcsTermsCanonicalizer());
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
