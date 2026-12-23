@@ -41,13 +41,17 @@ public class ListParticipantStatementUseCase {
     /** listMyEscrowEntries (#899): one page of the same lines, newest first; every filter may be null. */
     public ResultPage<StatementLine> page(UUID participantId, UUID contractId, Direction direction, Instant from,
                                           Instant to, int page, int size) {
-        List<StatementLine> lines = execute(participantId, from == null ? BEGINNING : from,
-                to == null ? clock.instant() : to).stream()
+        Instant start = from == null ? BEGINNING : from;
+        Instant end = to == null ? clock.instant() : to;
+        if (!start.isBefore(end)) { // Only one end was given and it lies outside the default: bank-service answers 400.
+            return new ResultPage<>(List.of(), page, size, 0);
+        }
+        List<StatementLine> lines = execute(participantId, start, end).stream()
                 .filter(line -> contractId == null || contractId.equals(line.entry().contractId()))
                 .filter(line -> direction == null || direction == line.direction())
                 .toList().reversed();
-        long start = Math.min((long) page * size, lines.size());
-        return new ResultPage<>(lines.subList((int) start, (int) Math.min(start + size, lines.size())), page, size,
+        long first = Math.min((long) page * size, lines.size());
+        return new ResultPage<>(lines.subList((int) first, (int) Math.min(first + size, lines.size())), page, size,
                 lines.size());
     }
 
