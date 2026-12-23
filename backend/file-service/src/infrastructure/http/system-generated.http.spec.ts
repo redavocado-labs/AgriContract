@@ -88,6 +88,8 @@ describe('POST /internal/v1/files/system-generated (storeSystemGenerated)', () =
       .set('X-Service-Id', serviceId)
       .set('Idempotency-Key', KEY)
       .set('Content-Type', contentType)
+      // superagent would JSON-encode a Buffer sent as +json.
+      .serialize((bytes: string) => bytes)
       .send(body);
 
   const expectEnvelope = (
@@ -149,6 +151,24 @@ describe('POST /internal/v1/files/system-generated (storeSystemGenerated)', () =
       const { fileId } = res.body as { fileId: string };
       expect(files.rows.get(fileId)?.uploadedBy).toBe('audit-service');
     });
+
+    it.each([
+      ['text/csv; charset=utf-8', 'text/csv'],
+      ['application/geo+json', 'application/geo+json'],
+    ])(
+      'stores %s and answers its type without parameters, also on a repeat',
+      async (sent, contentType) => {
+        const first = await post(pdf, { contentType: sent });
+        const repeat = await post(pdf);
+
+        expect(first.status).toBe(201);
+        expect(first.body).toMatchObject({ status: 'READY', contentType });
+        expect(repeat.body).toEqual(first.body);
+        const { fileId } = first.body as { fileId: string };
+        expect(files.rows.get(fileId)?.contentType).toBe(contentType);
+        expect(storage.objects.get(fileId)?.bytes).toEqual(pdf);
+      },
+    );
 
     it('takes a file of exactly 10 MiB', async () => {
       const res = await post(Buffer.alloc(10 * MiB, 7));
@@ -228,8 +248,8 @@ describe('POST /internal/v1/files/system-generated (storeSystemGenerated)', () =
       nothingKept();
     });
 
-    it.each(['image/png', 'image/jpeg', 'text/plain'])(
-      'Content-Type %s: application/pdf only',
+    it.each(['image/png', 'image/jpeg', 'text/plain', 'application/json'])(
+      'Content-Type %s: PDF, CSV and GeoJSON only',
       async (contentType) => {
         expectEnvelope(
           400,

@@ -27,7 +27,7 @@ export interface StoreSystemGeneratedRequest {
   /** X-Service-Id, exactly as listed: stored as uploaded_by. */
   serviceId: SystemServiceId;
   idempotencyKey: string;
-  /** As sent; normalized and checked (application/pdf only) by the store core. */
+  /** As sent; normalized and checked against the policy by the store core. */
   contentType: string;
   /** Content-Length; checked against the 10 MiB cap by the store core. */
   contentLength: number;

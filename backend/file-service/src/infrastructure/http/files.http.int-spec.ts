@@ -167,14 +167,53 @@ describe('POST /internal/v1/files on SeaweedFS and MySQL', () => {
       Buffer.alloc(200 * 1024, 5),
       Buffer.from('\n%%EOF\n'),
     ]);
-    const store = (key: string, body: Buffer = pdf) =>
+    const store = (
+      key: string,
+      body: Buffer = pdf,
+      contentType = 'application/pdf',
+    ) =>
       request(app!.getHttpServer() as App)
         .post(`${PATH}/system-generated`)
         .set('X-Internal-Secret', SECRET)
         .set('X-Service-Id', 'contract-service')
         .set('Idempotency-Key', systemKeyPrefix + key)
-        .set('Content-Type', 'application/pdf')
+        .set('Content-Type', contentType)
+        // superagent would JSON-encode a Buffer sent as +json.
+        .serialize((bytes: string) => bytes)
         .send(body);
+
+    it.each([
+      [
+        'text/csv',
+        'text/csv; charset=utf-8',
+        Buffer.from('seq,recordHash\r\n1,"Đắk Lắk"\r\n'),
+      ],
+      [
+        'application/geo+json',
+        'application/geo+json',
+        Buffer.from('{"type":"FeatureCollection","features":[]}'),
+      ],
+    ])(
+      'stores %s and GET serves the same bytes with that Content-Type (D166)',
+      async (contentType, sent, bytes) => {
+        const res = await store(contentType, bytes, sent);
+        expect(res.status).toBe(201);
+        expect(res.body).toMatchObject({ contentType });
+
+        const read = await request(app!.getHttpServer() as App)
+          .get(`${PATH}/${(res.body as { fileId: string }).fileId}`)
+          .set('X-Internal-Secret', SECRET)
+          .buffer(true)
+          .parse((r, done) => {
+            const parts: Buffer[] = [];
+            r.on('data', (c: Buffer) => parts.push(c));
+            r.on('end', () => done(null, Buffer.concat(parts)));
+          });
+        expect(read.status).toBe(200);
+        expect(read.headers['content-type']).toBe(contentType);
+        expect(read.body).toEqual(bytes);
+      },
+    );
 
     it('201: the row is READY and SYSTEM_GENERATED under the service id, and GET serves the bytes at once', async () => {
       const res = await store('1');
