@@ -46,6 +46,7 @@ import { DlqMonitor } from './infrastructure/messaging/dlq-monitor';
 import { ChainHeadAnchorJob } from './infrastructure/messaging/chain-head-anchor.job';
 import { MessagingModule } from './infrastructure/messaging/messaging.module';
 import { OutboxRelay } from './infrastructure/messaging/outbox-relay';
+import { ParkedEventPurgeJob } from './infrastructure/messaging/parked-event-purge.job';
 import { MysqlConversationStore } from './infrastructure/persistence/mysql-conversation.store';
 import { PersistenceModule } from './infrastructure/persistence/persistence.module';
 import { ConversationSocketServer } from './infrastructure/push/conversation-socket.server';
@@ -180,6 +181,7 @@ export class SocketLifecycle
         new AnchorChainHeads(store, clock),
     },
     ChainHeadAnchorJob,
+    ParkedEventPurgeJob,
     OutboxRelay,
     ConversationEventConsumer,
     DlqMonitor,

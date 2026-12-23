@@ -4,6 +4,7 @@ import { DependencyUnavailableError } from '../../src/application/errors';
 import type {
   ChainHead,
   Clock,
+  ContractLifecycle,
   ConversationFilter,
   ConversationStore,
   ConversationTx,
@@ -28,6 +29,8 @@ import type {
 interface State {
   conversations: Map<string, Conversation>;
   contracts: Map<string, LinkedContract>;
+  /** parked_contract_event, in id order. */
+  parked: Array<ContractLifecycle & { parkedAt: Date }>;
   messages: StoredMessage[];
   rfqs: Map<string, RfqReference>;
   markers: Map<string, number>;
@@ -49,6 +52,7 @@ export class InMemoryConversationStore implements ConversationStore {
   state: State = {
     conversations: new Map(),
     contracts: new Map(),
+    parked: [],
     messages: [],
     rfqs: new Map(),
     markers: new Map(),
@@ -175,6 +179,25 @@ class InMemoryTx implements ConversationTx {
   findContract(contractId: string): Promise<LinkedContract | null> {
     const found = this.s.contracts.get(contractId);
     return Promise.resolve(found ? copy(found) : null);
+  }
+
+  parkContractEvent(event: ContractLifecycle, now: Date): Promise<void> {
+    this.store.checkWrite();
+    this.s.parked.push({ ...copy(event), parkedAt: now });
+    return Promise.resolve();
+  }
+
+  takeParkedContractEvents(contractId: string): Promise<ContractLifecycle[]> {
+    const taken = this.s.parked.filter((e) => e.contractId === contractId);
+    this.s.parked = this.s.parked.filter((e) => e.contractId !== contractId);
+    return Promise.resolve(taken);
+  }
+
+  purgeParkedContractEvents(before: Date): Promise<number> {
+    const kept = this.s.parked.filter((e) => e.parkedAt >= before);
+    const purged = this.s.parked.length - kept.length;
+    this.s.parked = kept;
+    return Promise.resolve(purged);
   }
 
   contractsOf(conversationId: string): Promise<LinkedContract[]> {

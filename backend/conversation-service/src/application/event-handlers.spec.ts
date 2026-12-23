@@ -207,7 +207,7 @@ describe('ConversationEventHandlers (design §5)', () => {
       ['the buyer organization', { buyerOrganizationId: null }],
       ['the seller organization', { sellerOrganizationId: null }],
     ])(
-      'opens no chat for a contract without %s (D132 fields not sent yet), logs it, and ignores its later events',
+      'opens no chat for a contract without %s (D132 fields not sent yet), logs it, and shows none of its later events',
       async (_case, missing) => {
         expect(
           await run((h, tx) => h.contractCreated(tx, created(missing))),
@@ -272,11 +272,40 @@ describe('ConversationEventHandlers (design §5)', () => {
       expect(store.state.contracts.get(CONTRACT_ID)?.status).toBe('WITHDRAWN');
       expect(statusOf(CONTRACT_CONVERSATION)).toBe('READ_ONLY');
     });
+  });
 
-    it('ignores a contract this service never linked', async () => {
+  describe('lifecycle events before contract.created (#985)', () => {
+    it('are parked, then applied in order once the chat opens: the ended contract is READ_ONLY', async () => {
+      expect(await lifecycle('SIGNED', 'CONTRACT_SIGNED')).toEqual([]);
       expect(
-        await lifecycle('SIGNED', 'CONTRACT_SIGNED', CONTRACT_ID_2),
+        await run((h, tx) => h.termsRevised(tx, { contractId: CONTRACT_ID })),
       ).toEqual([]);
+      expect(await lifecycle('WITHDRAWN', 'OFFER_WITHDRAWN')).toEqual([]);
+      // contract.terminated of a withdrawal: a state, no message.
+      expect(await lifecycle('WITHDRAWN', null)).toEqual([]);
+      expect(await lifecycle('ACTIVE', null, CONTRACT_ID_2)).toEqual([]);
+      expect(store.state.conversations.size).toBe(0);
+
+      const pushes = await run((h, tx) => h.contractCreated(tx, created()));
+
+      expect(
+        store.messagesOf(CONTRACT_CONVERSATION).map((m) => m.systemEvent),
+      ).toEqual([
+        'OFFER_SENT',
+        'CONTRACT_SIGNED',
+        'TERMS_CHANGED',
+        'OFFER_WITHDRAWN',
+      ]);
+      expect(pushes.map((p) => p.sequence)).toEqual([1, 2, 3, 4]);
+      expect(store.state.contracts.get(CONTRACT_ID)?.status).toBe('WITHDRAWN');
+      expect(statusOf(CONTRACT_CONVERSATION)).toBe('READ_ONLY');
+      expect(
+        firstBrokenSequence(store.messagesOf(CONTRACT_CONVERSATION)),
+      ).toBeNull();
+      // Another contract's event keeps waiting for its own contract.created.
+      expect(store.state.parked.map((e) => e.contractId)).toEqual([
+        CONTRACT_ID_2,
+      ]);
     });
   });
 

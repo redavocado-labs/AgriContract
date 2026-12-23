@@ -1,13 +1,13 @@
 import { NonRetryableError, type EventEnvelope } from '@agricontract/eventing';
 import type {
   ContractCreated,
-  ContractLifecycle,
   ListingIntroduced,
   RfqClosed,
   RfqUpdated,
   TermsRevised,
 } from '../../application/event-handlers';
 import { termination } from '../../application/event-handlers';
+import type { ContractLifecycle } from '../../application/ports';
 import { isUuid } from '../../application/conversation.use-cases';
 
 /*

@@ -57,7 +57,7 @@ Errors are `ErrorEnvelope`. The codes this service uses:
 | `agricontract.rfq` | `rfq.listing_introduced`, `rfq.updated`, `rfq.closed` |
 
 - **Queues.** Each routing key gets a queue `conversation-svc.<key>`, dead-lettered to `agricontract.conversation.dlx`, with a DLQ `conversation-svc.<key>.dlq`. `DlqMonitor` warns every 5 minutes while a DLQ has messages.
-- **Dedup and order.** Events are deduplicated by `eventId` in `processed_event`, in the same transaction as the conversation changes. A late event never moves a contract back to an earlier state.
+- **Dedup and order.** Events are deduplicated by `eventId` in `processed_event`, in the same transaction as the conversation changes. A late event never moves a contract back to an earlier state. A lifecycle event that arrives before its `contract.created` waits in `parked_contract_event`; `contract.created` opens the chat and applies it (#985). `ParkedEventPurgeJob` drops what is still parked after 30 days.
 - **System messages.** Each event writes the system message for it:
   - `OFFER_SENT`
   - `CONTRACT_SIGNED`

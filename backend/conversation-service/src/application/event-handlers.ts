@@ -6,7 +6,13 @@ import {
 } from '../domain/conversation';
 import type { SystemEvent } from '../domain/message';
 import { appendMessage } from './append-message';
-import type { Clock, ConversationTx, IdGenerator, MessagePush } from './ports';
+import type {
+  Clock,
+  ContractLifecycle,
+  ConversationTx,
+  IdGenerator,
+  MessagePush,
+} from './ports';
 
 /*
  * What the consumed events do (design §5). Each handler runs inside the
@@ -37,13 +43,6 @@ export interface ContractCreated {
   rfqId: string | null;
   buyerOrganizationId: string | null;
   sellerOrganizationId: string | null;
-}
-
-/** What one contract.* lifecycle event means here. */
-export interface ContractLifecycle {
-  contractId: string;
-  status: ContractStatus;
-  systemEvent: SystemEvent | null;
 }
 
 export interface RfqUpdated {
@@ -179,7 +178,8 @@ export class ConversationEventHandlers {
   /**
    * contract.created (D151): every contract gets its own CONTRACT
    * conversation, whether or not the offer came from an RFQ conversation
-   * (conversationId is a reference only, nothing is copied); says OFFER_SENT.
+   * (conversationId is a reference only, nothing is copied); says OFFER_SENT,
+   * then applies the lifecycle events that arrived before it (#985).
    * The parties of the chat are organizations, so a contract sent without
    * them gets none, now or later (#980).
    */
@@ -233,21 +233,28 @@ export class ConversationEventHandlers {
       },
       now,
     );
-    return [push];
+    const pushes = [push];
+    for (const early of await tx.takeParkedContractEvents(event.contractId)) {
+      pushes.push(...(await this.contractLifecycle(tx, early)));
+    }
+    return pushes;
   }
 
   /**
    * contract.signed / activated / withdrawn / terminated / settled /
    * activation_failed: the system message, if the event has one, and the
-   * READ_ONLY rule again. A contract this service never linked (created
-   * before it ran, or without organization ids) is ignored.
+   * READ_ONLY rule again. An event of a contract not linked yet is parked:
+   * every routing key has its own queue, so it may overtake contract.created.
    */
   async contractLifecycle(
     tx: ConversationTx,
     event: ContractLifecycle,
   ): Promise<MessagePush[]> {
-    const link = await tx.findContract(event.contractId);
-    if (link === null) return [];
+    const link = await tx.findContract(event.contractId, true);
+    if (link === null) {
+      await tx.parkContractEvent(event, this.clock.now());
+      return [];
+    }
     const conversation = await tx.findConversation(link.conversationId, true);
     if (conversation === null) throw new Error('conversation vanished');
     const now = this.clock.now();
