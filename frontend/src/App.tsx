@@ -38,6 +38,12 @@ const ArbitratorReputationPage = lazy(() =>
 const AdminLevel2OrganisationsPage = lazy(() =>
   import("@/routes/admin-level2-organisations-page").then((module) => ({ default: module.AdminLevel2OrganisationsPage }))
 )
+const AdminStaffPage = lazy(() =>
+  import("@/routes/admin-staff-page").then((module) => ({ default: module.AdminStaffPage }))
+)
+const OperatorInspectorsPage = lazy(() =>
+  import("@/routes/operator-inspectors-page").then((module) => ({ default: module.OperatorInspectorsPage }))
+)
 const InspectorReportPage = lazy(() =>
   import("@/routes/inspector-report-page").then((module) => ({ default: module.InspectorReportPage }))
 )
@@ -177,6 +183,7 @@ function RouteContent() {
               <Route path="/operations/manual-price" element={<OperatorManualPricePage />} />
               <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
               <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />
+              <Route path="/operations/inspectors" element={<OperatorInspectorsPage />} />
             </Route>
             <Route element={<RequireRole roles={["INSPECTOR"]} />}>
               <Route path="/inspections" element={<InspectorReportPage />} />
@@ -186,6 +193,7 @@ function RouteContent() {
               <Route path="/admin/audit" element={<AdminAuditPage />} />
               <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
               <Route path="/admin/level2-organisations" element={<AdminLevel2OrganisationsPage />} />
+              <Route path="/admin/staff" element={<AdminStaffPage />} />
             </Route>
             <Route element={<RequireRole roles={["ARBITRATOR"]} />}>
               <Route path="/disputes" element={<DisputesPage />} />

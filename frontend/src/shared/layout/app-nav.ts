@@ -155,6 +155,12 @@ export function buildAppNavItems(
             active: pathname.startsWith("/operations/level2"),
           },
           {
+            label: "Giấy phép giám định viên",
+            icon: "assignment_turned_in",
+            href: "/operations/inspectors",
+            active: pathname.startsWith("/operations/inspectors"),
+          },
+          {
             label: "Quản trị uy tín",
             icon: "policy",
             href: "/operations/reputation",
@@ -187,6 +193,12 @@ export function buildAppNavItems(
             icon: "verified_user",
             href: "/admin/level2-organisations",
             active: pathname.startsWith("/admin/level2-organisations"),
+          },
+          {
+            label: "Tài khoản nhân viên",
+            icon: "admin_panel_settings",
+            href: "/admin/staff",
+            active: pathname.startsWith("/admin/staff"),
           },
         ]
       : []),

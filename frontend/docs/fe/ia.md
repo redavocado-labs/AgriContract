@@ -89,6 +89,8 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | `/operations/contracts/:id` ★ | Operator | `searchContractsForStaff`, `getContractForStaff` planned |
 | `/operations/milestone-funding`, `/operations/remedy` | Operator | `listMilestoneFundingFailures`, `retryMilestoneFunding`, `retryDepositLock`, `retryRemedyLegs` live · `listFailedMoneyLegs` planned |
 | `/operations/level2` | Operator | Level 2: not coded |
+| `/operations/inspectors` ★ | Operator | `searchAccounts`, `setInspectorLicence` live |
 | `/operations/reputation` | Operator | `listActiveReputationLocks`, `listElevatedRiskPairs` live · lock proposals not coded |
 | `/disputes(/:breachCaseId)`, `/disputes/force-majeure`, `/disputes/reputation-actions` | Arbitrator | `listBreachCasesForArbitration`, `reviewBreachCase`, `resolveBreachCase`, `listForceMajeureClaimsForArbitration`, `resolveForceMajeure` live · lock approvals not coded |
 | `/admin/audit`, `/admin/analytics`, `/admin/level2-organisations` | Admin | `listAuditRecordsForAdmin`, `verifyGlobalAuditChain` live · analytics and Level 2 not coded |
+| `/admin/staff` ★ | Admin | `searchAccounts`, `createStaffAccount`, `lockStaffAccount`, `unlockStaffAccount` live |
