@@ -113,7 +113,7 @@ readiness() {
   )
   for app in "${!patterns[@]}"; do
     pattern=${patterns[$app]}
-    until "${compose[@]}" logs --tail 200 "$app" 2>&1 | awk -v p="$pattern" 'index($0, p){found=1} END{exit !found}'; do
+    until "${compose[@]}" logs "$app" 2>&1 | awk -v p="$pattern" 'index($0, p){found=1} END{exit !found}'; do
       if ((SECONDS >= deadline)); then echo "$app did not report readiness"; return 1; fi
       sleep 2
     done
