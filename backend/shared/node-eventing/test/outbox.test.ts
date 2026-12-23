@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { AmqpConfirmPublisher } from '../src/amqp.js';
 import { createEnvelope, type EventEnvelope } from '../src/envelope.js';
 import { InvalidEnvelopeError } from '../src/errors.js';
 import { Outbox, OutboxPoller } from '../src/outbox.js';
-import { FakeOutboxStore, FakePublisher, InMemoryDb, silentLogger, type FakeTx } from './fakes.js';
+import { FakeConfirmChannel, FakeOutboxStore, FakePublisher, InMemoryDb, silentLogger, type FakeTx } from './fakes.js';
 
 const EXCHANGE = 'agricontract.analytics';
 
@@ -108,6 +109,27 @@ describe('transactional outbox', () => {
       publisher.sent.map((m) => m.messageId),
       [first.eventId, second.eventId],
     );
+  });
+
+  it('keeps an unroutable event PENDING and publishes it once a queue is bound', async () => {
+    const env = event('a-1');
+    await db.inTransaction((tx) => outbox.enqueue(tx, env));
+    const channel = new FakeConfirmChannel();
+    const unroutable = new OutboxPoller({
+      store,
+      transactions: db,
+      publisher: new AmqpConfirmPublisher(channel),
+      exchange: EXCHANGE,
+      logger: silentLogger,
+    });
+
+    assert.deepEqual(await unroutable.pollOnce(), { published: 0, failed: 1 });
+    assert.equal(db.committed.outbox[0]?.status, 'PENDING');
+    assert.equal(db.committed.outbox[0]?.lastError, `Unroutable: no queue bound for routing key ${env.eventType}`);
+
+    channel.boundKeys.add(env.eventType);
+    assert.deepEqual(await unroutable.pollOnce(), { published: 1, failed: 0 });
+    assert.equal(db.committed.outbox[0]?.status, 'PUBLISHED');
   });
 
   it('does not publish the same row twice once it is PUBLISHED', async () => {

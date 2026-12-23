@@ -9,6 +9,7 @@ import { consoleLogger, type EventPublisher, type Logger, type PublishMessage } 
  */
 
 export interface AmqpPublishOptions {
+  mandatory?: boolean;
   persistent?: boolean;
   contentType?: string;
   contentEncoding?: string;
@@ -27,6 +28,9 @@ export interface AmqpConfirmChannelLike {
     options: AmqpPublishOptions,
     callback: (err: unknown, ok?: unknown) => void,
   ): boolean;
+  /** `return`: a `mandatory` message no queue is bound for, sent back by the broker. */
+  on(event: 'return', listener: (message: AmqpMessageLike) => void): unknown;
+  removeListener(event: 'return', listener: (message: AmqpMessageLike) => void): unknown;
 }
 
 export interface AmqpMessageLike {
@@ -47,18 +51,36 @@ export interface AmqpChannelLike {
   cancel?(consumerTag: string): Promise<unknown>;
 }
 
-/** Publisher using RabbitMQ publisher confirms: resolves only when the broker acked. */
+/**
+ * Publisher using RabbitMQ publisher confirms: resolves only when the broker acked a message that reached a
+ * queue. The broker acks an unroutable message too, but returns it first because it is `mandatory`; that
+ * publish fails, as in the Java `OutboxPoller`.
+ */
 export class AmqpConfirmPublisher implements EventPublisher {
   constructor(private readonly channel: AmqpConfirmChannelLike) {}
 
   publish(message: PublishMessage): Promise<void> {
+    const { channel } = this;
     return new Promise((resolve, reject) => {
+      let returned = false;
+      const onReturn = (msg: AmqpMessageLike): void => {
+        if (msg.properties?.messageId === message.messageId) returned = true;
+      };
+      const settle = (err: unknown): void => {
+        channel.removeListener('return', onReturn);
+        if (err) reject(err instanceof Error ? err : new Error(String(err)));
+        else if (returned) reject(new Error(`Unroutable: no queue bound for routing key ${message.routingKey}`));
+        else resolve();
+      };
+      // Per publish, not in the constructor: services create a publisher per message on one long-lived channel.
+      channel.on('return', onReturn);
       try {
-        this.channel.publish(
+        channel.publish(
           message.exchange,
           message.routingKey,
           message.body,
           {
+            mandatory: true,
             persistent: true,
             contentType: 'application/json',
             contentEncoding: 'utf-8',
@@ -67,10 +89,10 @@ export class AmqpConfirmPublisher implements EventPublisher {
             timestamp: message.timestamp,
             headers: message.headers,
           },
-          (err) => (err ? reject(err instanceof Error ? err : new Error(String(err))) : resolve()),
+          settle,
         );
       } catch (err) {
-        reject(err);
+        settle(err);
       }
     });
   }
