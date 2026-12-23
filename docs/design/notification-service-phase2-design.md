@@ -179,7 +179,7 @@ Buyer/seller chỉ được báo tampering sau khi Admin khoanh vùng đúng con
 
 **Bổ sung 02/12/2026 (D132):** 2 command mới từ user-service — `notification.organization_authority_notice_requested` (gửi cả người đại diện theo pháp luật **chưa có tài khoản** qua **email** người nộp khai — không nhận SĐT, D149 09/12/2026: cấp quyền, ủy quyền sắp hết hạn 7 ngày/2 ngày, hết hạn, hợp đồng ký nhân danh công ty, tổ chức không còn người ký, gỡ thành viên; thư cho người đại diện kèm link "Không phải tôi ủy quyền / Thu hồi ngay") và `notification.organization_invitation_requested` (lời mời thành viên, hạn 7 ngày). Chưa có template — Hưng làm cùng conversation-service.
 
-**Bổ sung 02/12/2026 (D139):** offer tự hết hạn đi đường `WITHDRAW_OFFER` với `requestedBy = SYSTEM`; contract-service gửi `notification.contract_terminated_requested` cho **cả hai bên**, mẫu mail ghi "Offer đã hết hạn sau 5 ngày làm việc không có thay đổi" khi `requestedBy = SYSTEM`.
+**Bổ sung 02/12/2026 (D139):** offer tự hết hạn đi đường `WITHDRAW_OFFER` với `requestedBy = SYSTEM`; contract-service gửi `notification.contract_terminated_requested` cho **cả hai bên**, khi `requestedBy = SYSTEM` mẫu mail ghi đề nghị đã quá thời hạn hiệu lực mà chưa đủ chữ ký của hai bên, không ghi số ngày (sửa 23/12/2026: bên mua chọn được 1–5 ngày và command không mang số này).
 
 ## 5. Processing, Retry & Idempotency
 
