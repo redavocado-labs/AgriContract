@@ -94,7 +94,7 @@ describe('NotifyListingModerationUseCase', () => {
 
     expect(email.sent.map((m) => m.subject)).toEqual([
       `[AgriContract] Tin đăng "${LISTING_PRODUCT_NAME}" đang bị tạm ngưng`,
-      `[AgriContract] Tin đăng "${LISTING_PRODUCT_NAME}" đã được mở lại`,
+      `[AgriContract] Tin đăng "${LISTING_PRODUCT_NAME}" đã được bỏ tạm ngưng`,
     ]);
   });
 
@@ -140,7 +140,7 @@ describe('listingModerationRequestedBody (listing-moderation/v1)', () => {
   it('UNSUSPENDED: the listing is back as it was, with the reason too', () => {
     expect(listingModerationRequestedBody(unsuspended())).toBe(
       [
-        'Nhân viên vận hành AgriContract đã mở lại một tin đăng của bạn.',
+        'Nhân viên vận hành AgriContract đã bỏ tạm ngưng một tin đăng của bạn.',
         '',
         'Tin đăng:',
         `  ${LISTING_PRODUCT_NAME}`,
@@ -148,10 +148,10 @@ describe('listingModerationRequestedBody (listing-moderation/v1)', () => {
         'Lý do của nhân viên vận hành:',
         '  Bên bán đã tải lên giấy chứng nhận đúng.',
         '',
-        'Tin đăng trở lại như trước khi bị tạm ngưng: hiện lại trên sàn và nhận',
-        'đề nghị mới như trước.',
+        'Tin đăng trở về đúng trạng thái như trước khi bị tạm ngưng.',
+        'Bạn xem trạng thái tại trang của tin đăng trên AgriContract.',
         '',
-        'Thời điểm mở lại:',
+        'Thời điểm bỏ tạm ngưng:',
         '20/12/2026 09:30:00 (giờ Việt Nam)',
         '',
       ].join('\n'),
@@ -197,6 +197,17 @@ describe('listingModerationRequestedBody (listing-moderation/v1)', () => {
 });
 
 describe('listingModerationRequestedSubject', () => {
+  it('a blank product name, which the contract allows, gets a label in the subject and the body', () => {
+    const command = { ...listingModerationCommand(), productName: '  ' };
+
+    expect(listingModerationRequestedSubject(command)).toBe(
+      '[AgriContract] Tin đăng "(sản phẩm chưa có tên)" đang bị tạm ngưng',
+    );
+    expect(listingModerationRequestedBody(command)).toContain(
+      'Tin đăng:\n  (sản phẩm chưa có tên)\n',
+    );
+  });
+
   it('keeps a product name with line breaks on one line', () => {
     expect(
       listingModerationRequestedSubject({

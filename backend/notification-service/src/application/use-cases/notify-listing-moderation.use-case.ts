@@ -13,8 +13,8 @@ import { wrap } from '../wrap';
  * stops new offers, while offers and contracts already holding quantity go
  * on; an unsuspension puts the listing back as it was. Both quote the
  * OPERATOR's reason. Mails are plain text, so the reason and the product
- * name, both free text, can never become HTML. Email only: the type is not
- * in the in-app allow list (notification design §11.2).
+ * name, both free text, can never become HTML. Also on the in-app bell
+ * (notification design §11.2, D161).
  */
 
 const KIND = COMMAND_KINDS.listingModeration;
@@ -34,9 +34,11 @@ const TEXT: Record<
     at: 'Thời điểm tạm ngưng:',
   },
   UNSUSPENDED: {
-    subject: (name) => `[AgriContract] Tin đăng "${name}" đã được mở lại`,
-    intro: ['Nhân viên vận hành AgriContract đã mở lại một tin đăng của bạn.'],
-    at: 'Thời điểm mở lại:',
+    subject: (name) => `[AgriContract] Tin đăng "${name}" đã được bỏ tạm ngưng`,
+    intro: [
+      'Nhân viên vận hành AgriContract đã bỏ tạm ngưng một tin đăng của bạn.',
+    ],
+    at: 'Thời điểm bỏ tạm ngưng:',
   },
 };
 
@@ -49,13 +51,19 @@ const WHILE_SUSPENDED = [
   'Bạn xem trạng thái và lý do tại trang của tin đăng trên AgriContract.',
 ];
 
+// The command carries no listing status: a listing that was closed or paused
+// before the suspension is so again, so nothing more is promised (D158).
 const AFTER_UNSUSPENDED = [
-  'Tin đăng trở lại như trước khi bị tạm ngưng: hiện lại trên sàn và nhận',
-  'đề nghị mới như trước.',
+  'Tin đăng trở về đúng trạng thái như trước khi bị tạm ngưng.',
+  'Bạn xem trạng thái tại trang của tin đăng trên AgriContract.',
 ];
 
-/** The product name on one line: free text must not break the subject. */
-const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+/**
+ * The product name on one line: free text must not break the subject. The
+ * contract's minLength 1 lets a blank name through.
+ */
+const productLabel = (productName: string): string =>
+  productName.replace(/\s+/g, ' ').trim() || '(sản phẩm chưa có tên)';
 
 export class NotifyListingModerationUseCase {
   constructor(private readonly sender: NotificationSender) {}
@@ -66,7 +74,7 @@ export class NotifyListingModerationUseCase {
    */
   async execute(command: ListingModerationRequestedCommand): Promise<void> {
     await this.sender.send(
-      command.eventId,
+      command,
       KIND,
       command.recipientEmail,
       listingModerationRequestedSubject(command),
@@ -79,7 +87,7 @@ export class NotifyListingModerationUseCase {
 export function listingModerationRequestedSubject(
   command: ListingModerationRequestedCommand,
 ): string {
-  return TEXT[command.action].subject(oneLine(command.productName));
+  return TEXT[command.action].subject(productLabel(command.productName));
 }
 
 /**
@@ -95,7 +103,7 @@ export function listingModerationRequestedBody(
     ...text.intro,
     '',
     'Tin đăng:',
-    `  ${oneLine(command.productName)}`,
+    `  ${productLabel(command.productName)}`,
     '',
     'Lý do của nhân viên vận hành:',
     ...wrap(command.reason.trim(), REASON_WIDTH).map((line) =>
