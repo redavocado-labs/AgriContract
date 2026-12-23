@@ -43,6 +43,7 @@ export const IN_APP_TYPES: ReadonlySet<string> = new Set([
   'PLOT_EVIDENCE_REQUESTED',
   'CATEGORY_APPROVED',
   'CATEGORY_REJECTED',
+  'LISTING_MODERATION',
 ]);
 
 export const EMAIL_GROUPS = [

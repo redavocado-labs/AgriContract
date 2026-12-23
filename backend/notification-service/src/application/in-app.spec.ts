@@ -85,6 +85,14 @@ describe('in-app notifications and email preferences (design §11, D147)', () =>
       },
     );
 
+    it('shows a listing suspension on the bell, and its email cannot be switched off (D161)', async () => {
+      await send(COMMAND_KINDS.listingModeration);
+
+      expect(logs.inApp.rows).toHaveLength(1);
+      expect(logs.inApp.rows[0].notificationType).toBe('LISTING_MODERATION');
+      expect(emailGroupOf('LISTING_MODERATION')).toBeNull();
+    });
+
     it('never shows an OTP on the bell', () => {
       expect([...IN_APP_TYPES].some((t) => t.includes('OTP'))).toBe(false);
     });

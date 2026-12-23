@@ -303,7 +303,7 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   offers, and that offers and contracts already holding quantity go on; `UNSUSPENDED` says it is back as it was.
   Both quote the OPERATOR's `reason` (required for both) and give the time in Vietnam time.
 - One type for both actions, as the contract's dedup key is `eventId + recipientEmail + LISTING_MODERATION`; every
-  suspension and every unsuspension is a new command and a new email. Email only: not on the in-app bell (design §11.2).
+  suspension and every unsuspension is a new command and a new email. It is also on the in-app bell (design §11.2, D161).
 - Mails are plain text, so the reason and the product name, both free text, are quoted as typed and never become
   HTML; the product name is kept on one line in the subject. Neither, nor the address, is logged.
   `test/contract/listing-moderation-requested.contract.spec.ts` checks the parser against the contract in both

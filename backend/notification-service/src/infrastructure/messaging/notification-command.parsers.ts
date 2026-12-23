@@ -1476,7 +1476,7 @@ export function parseListingModerationRequested(
   payload.only(LISTING_MODERATION_FIELDS);
 
   return {
-    eventId: envelope.eventId,
+    ...fromEnvelope(envelope),
     listingId: payload.uuid('listingId'),
     productName: payload.nonEmptyText('productName'),
     userId: payload.uuid('userId'),
