@@ -1,4 +1,6 @@
+import type { AppRole } from "@/shared/auth/auth-store"
 import type { NotificationItem } from "../api/notifications"
+import { notificationTarget } from "./presentation"
 
 export interface NotificationAvailableActions {
   canMarkRead: boolean
@@ -6,11 +8,12 @@ export interface NotificationAvailableActions {
 }
 
 export function getNotificationAvailableActions(
-  item: Pick<NotificationItem, "readAt" | "contractId">,
-  authenticated: boolean
+  item: Pick<NotificationItem, "type" | "readAt" | "contractId" | "milestoneId">,
+  authenticated: boolean,
+  viewerRoles: readonly AppRole[] = []
 ): NotificationAvailableActions {
   return {
     canMarkRead: authenticated && item.readAt === null,
-    canOpenTarget: Boolean(item.contractId),
+    canOpenTarget: notificationTarget(item, viewerRoles) !== null,
   }
 }
