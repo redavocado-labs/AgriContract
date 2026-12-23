@@ -188,12 +188,6 @@ export function buildAppNavItems(
             href: "/admin/level2-organisations",
             active: pathname.startsWith("/admin/level2-organisations"),
           },
-          {
-            label: "Phân quyền tài khoản",
-            icon: "admin_panel_settings",
-            href: "/admin/roles",
-            active: pathname.startsWith("/admin/roles"),
-          },
         ]
       : []),
     {
