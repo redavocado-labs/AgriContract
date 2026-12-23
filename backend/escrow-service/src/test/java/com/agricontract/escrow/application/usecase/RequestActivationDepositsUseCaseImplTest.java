@@ -10,8 +10,10 @@ import com.agricontract.escrow.domain.model.DepositLeg;
 import com.agricontract.escrow.domain.model.StuckLeg;
 import com.agricontract.escrow.domain.model.DepositLegParty;
 import com.agricontract.escrow.domain.model.DepositLegStatus;
+import com.agricontract.escrow.domain.model.EscrowContract;
 import com.agricontract.escrow.domain.model.Money;
 import com.agricontract.escrow.domain.repository.DepositLegRepository;
+import com.agricontract.escrow.domain.repository.EscrowContractRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -31,6 +33,7 @@ class RequestActivationDepositsUseCaseImplTest {
     private static final String BUYER_ID = UUID.randomUUID().toString();
     private static final String SELLER_ID = UUID.randomUUID().toString();
 
+    private final List<EscrowContract> stored = new ArrayList<>();
     private final List<DepositLeg> inserted = new ArrayList<>();
     private final List<String> published = new ArrayList<>();  // "legId|correlationId|causationId", in call order
     private RequestActivationDepositsUseCaseImpl useCase;
@@ -91,7 +94,18 @@ class RequestActivationDepositsUseCaseImplTest {
                 throw new UnsupportedOperationException("requesting deposits never returns money");
             }
         };
-        useCase = new RequestActivationDepositsUseCaseImpl(legs, publisher, Clock.fixed(NOW, ZoneOffset.UTC));
+        EscrowContractRepository contracts = new EscrowContractRepository() {
+            @Override
+            public void insert(EscrowContract contract) {
+                stored.add(contract);
+            }
+
+            @Override
+            public List<String> findWithSeizurePaidToOther(String userId) {
+                throw new UnsupportedOperationException("requesting deposits reads no statement");
+            }
+        };
+        useCase = new RequestActivationDepositsUseCaseImpl(contracts, legs, publisher, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
