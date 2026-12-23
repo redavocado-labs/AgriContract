@@ -1,0 +1,18 @@
+{
+ "round": "e2e-20261223-2",
+ "date": "23/12/2026",
+ "tester": "Nguyen Minh Cuong",
+ "commit": "local merge of main 6b29ab54 and PRs #1038-#1047",
+ "run": "run-20261223-1727",
+ "source": "tests/scripts/run-e2e-full.sh (Bruno CLI 3.4.2, Docker Compose, Fedora Linux 44); service logs: ~/agricontract-e2e/run-20261223-1727/logs/",
+ "defects": {
+  "BF01-040": "DEF-24",
+  "BF03-DLQ": "DEF-25",
+  "BF04-DLQ": "DEF-25",
+  "BF05-DLQ": "DEF-25",
+  "BF06-DLQ": "DEF-25",
+  "BF07-DLQ": "DEF-25",
+  "Security-DLQ": "DEF-25"
+ },
+ "note": "Second run of 23/12, after ten pull requests, before they were merged. Every case has the result of Round 4: the pull requests added since then broke nothing. The failures are DEF-24 (no business licence in the test data) and DEF-25 (one dead-letter queue of conversation-service)."
+}
