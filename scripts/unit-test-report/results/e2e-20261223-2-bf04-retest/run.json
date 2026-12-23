@@ -1,0 +1,12 @@
+{
+  "round": "e2e-20261223-2-bf04-retest",
+  "date": "23/12/2026",
+  "tester": "Nguyen Minh Cuong",
+  "commit": "local merge of main 6b29ab54 and PRs #1038-#1048, with 648fc8bc",
+  "run": "run-20261223-1802",
+  "source": "tests/scripts/run-e2e-full.sh (Bruno CLI 3.4.2, Docker Compose, Fedora Linux 44); service logs: ~/agricontract-e2e/run-20261223-1802/logs/",
+  "note": "Re-test of DEF-26, BF04 only.",
+  "defects": {
+    "BF04-DLQ": "DEF-25"
+  }
+}

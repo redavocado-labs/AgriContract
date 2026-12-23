@@ -1,0 +1,848 @@
+[
+  {
+    "iterationIndex": 0,
+    "results": [
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/010-create-offer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts",
+          "headers": {}
+        },
+        "response": {
+          "status": 201,
+          "statusText": "Created",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+            "reservedQuantity": 1000,
+            "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+            "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+            "status": "OFFERED",
+            "terms": {
+              "agreedPrice": "95000.00",
+              "buyerConfirmWindowDays": 3,
+              "buyerDepositRate": 0.05,
+              "buyerPenaltyRate": 0.08,
+              "coffeeQualityProfileVersion": "1.0",
+              "contractTemplateCode": "VN_COFFEE_B2B",
+              "contractTemplateHash": "96876467dbe1535e2a7e9c646459924b7a4ac63ff17d82e79e8db39b7ceeaa18",
+              "contractTemplateVersion": "1.0",
+              "currency": "VND",
+              "deliveryTerms": {
+                "deliveryResponsibility": "SELLER_DELIVERS",
+                "riskTransferPoint": "BUYER_RECEIPT",
+                "titleTransferPoint": "FULL_PAYMENT",
+                "transportCostBearer": "SELLER",
+                "unloadingCostBearer": "BUYER"
+              },
+              "disputeFloorReleaseRate": 0.5,
+              "forceMajeureReportWindowDays": 7,
+              "fundingLeadBusinessDays": 3,
+              "goodsTerms": {
+                "categoryId": "5b0c1a4e-7d2f-4c61-9a3b-0e8f2d6c1a02",
+                "categoryName": "Cà phê",
+                "commodity": "COFFEE",
+                "cropYear": 2026,
+                "harvestSeason": "2026/27",
+                "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                "originSnapshot": {
+                  "plotRefs": [
+                    {
+                      "geometryHash": "e1d88aa200411f98308f1939382175e1ff086651af12d330a7bb865186454075",
+                      "geometryType": "POINT",
+                      "householdLabel": "Bruno my008qm4-0hip8w2",
+                      "registryEntryId": "138c1753-ee0b-4cad-98a1-458c3215cb8d",
+                      "verificationLevel": "SELF_DECLARED"
+                    }
+                  ],
+                  "regionText": "Buon Ma Thuot, Dak Lak"
+                },
+                "productId": "cad8f3d8-62fe-4a31-9b66-2d779154d995",
+                "productName": "Robusta Bruno my008qm4-0hip8w2",
+                "traceabilitySnapshot": null,
+                "unitOfMeasure": "KG"
+              },
+              "inspectionTerms": {
+                "inspectionCostResponsibility": "LOSER_PAYS",
+                "reportDueBusinessDays": 5,
+                "requiredTier": "LEVEL_1_5",
+                "requirement": "NONE_UNLESS_DISPUTED"
+              },
+              "legalProfile": {
+                "contractType": "COFFEE_SALE",
+                "damagesPolicy": "COMMERCIAL_CUMULATIVE_IF_PROVEN",
+                "governingLaw": "VN_COMMERCIAL_LAW",
+                "maxContractualPenaltyRate": 0.08
+              },
+              "level2InspectorOrg": null,
+              "milestoneSchedule": [
+                {
+                  "committedQuantity": 1000,
+                  "expectedDeliveryDate": "2026-12-28",
+                  "graceDays": 2,
+                  "milestoneIndex": 1
+                }
+              ],
+              "priceAdjustmentRule": {
+                "acceptanceMode": "BOTH_ACCEPT",
+                "cutoff": "BEFORE_FUNDING_REQUEST",
+                "maximumAcceptedAdjustmentsPerMilestone": 1
+              },
+              "priceBand": {
+                "maximumUnitPrice": "100000.00",
+                "minimumUnitPrice": "90000.00"
+              },
+              "qualityTerms": {
+                "committedSpec": {
+                  "blackBrokenBeansPercent": 5,
+                  "commodity": "COFFEE",
+                  "foreignMatterPercent": 0.5,
+                  "moisturePercent": 12.5,
+                  "type": "ROBUSTA"
+                },
+                "commodity": "COFFEE",
+                "deviationPolicy": {
+                  "blackBrokenBeansPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "foreignMatterPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "moisturePercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "type": {
+                    "rejectOnMismatch": true
+                  }
+                }
+              },
+              "sellerDepositRate": 0.03,
+              "sellerPenaltyRate": 0.06,
+              "shortfallPenaltyThreshold": 0.05,
+              "toleranceRate": 0.05,
+              "totalContractValue": "95000000.00"
+            },
+            "signedContentHash": "028343aaf10c4d21e7aa0c1227b66f58bceaeeea14f566b646466856e8828faf",
+            "milestones": [],
+            "replacesContractId": null,
+            "supersededByContractId": null,
+            "offerExpiresAt": "2026-12-30T16:59:59.999Z"
+          },
+          "url": "http://localhost/api/v1/contracts",
+          "responseTime": 204,
+          "duration": 204,
+          "size": 3073
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "Tb88qHMMSRbYYPsaMRS-v"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.447010607,
+        "name": "BF03-010 Create a coffee offer",
+        "path": "e2e/bf03-signing-activation/happy/010-create-offer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/020-reservation.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/listings/5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+            "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+            "productId": "cad8f3d8-62fe-4a31-9b66-2d779154d995",
+            "productName": "Robusta Bruno my008qm4-0hip8w2",
+            "unitOfMeasure": "KG",
+            "offeredQuantity": 5500,
+            "quantityAvailable": 4500,
+            "minOrderQuantity": 100,
+            "askingUnitPrice": "95000.00",
+            "status": "PARTIALLY_COMMITTED",
+            "listingVersionToken": "2026-12-23T10:43:39.750621Z",
+            "registryEntryIds": [
+              "138c1753-ee0b-4cad-98a1-458c3215cb8d"
+            ],
+            "categoryId": "5b0c1a4e-7d2f-4c61-9a3b-0e8f2d6c1a02",
+            "commodity": "COFFEE",
+            "regionText": "Buon Ma Thuot, Dak Lak",
+            "declaredQualitySpec": {
+              "commodity": "COFFEE",
+              "type": "ROBUSTA",
+              "moisturePercent": 12.5,
+              "foreignMatterPercent": 0.5,
+              "blackBrokenBeansPercent": 5
+            },
+            "legacyQualitySpecMissing": false,
+            "cropYear": 2026,
+            "harvestSeason": "2026/27",
+            "certifications": [],
+            "packagingDeclaration": "Bao day 60 kg",
+            "warehouseLocation": null,
+            "estimatedAvailabilityDate": null,
+            "traceabilityEvidencePackageId": null,
+            "plots": [
+              {
+                "registryEntryId": "138c1753-ee0b-4cad-98a1-458c3215cb8d",
+                "householdLabel": "Bruno my008qm4-0hip8w2",
+                "geometryType": "POINT",
+                "areaHectares": 1.5,
+                "verificationLevel": "SELF_DECLARED",
+                "geoRiskLevel": null,
+                "fieldPhotoVerified": false,
+                "reviewOutcome": null
+              }
+            ]
+          },
+          "url": "http://localhost/api/v1/listings/5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+          "responseTime": 25,
+          "duration": 25,
+          "size": 1221
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "jP3sIingy1k1sELMWcYXh"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.027994412,
+        "name": "BF03-020 Confirm listing quantity is reserved",
+        "path": "e2e/bf03-signing-activation/happy/020-reservation",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/030-edit-terms.bru"
+        },
+        "request": {
+          "method": "PATCH",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/terms",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+            "reservedQuantity": 1000,
+            "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+            "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+            "status": "NEGOTIATING",
+            "terms": {
+              "agreedPrice": "96000.00",
+              "buyerConfirmWindowDays": 3,
+              "buyerDepositRate": 0.05,
+              "buyerPenaltyRate": 0.08,
+              "coffeeQualityProfileVersion": "1.0",
+              "contractTemplateCode": "VN_COFFEE_B2B",
+              "contractTemplateHash": "96876467dbe1535e2a7e9c646459924b7a4ac63ff17d82e79e8db39b7ceeaa18",
+              "contractTemplateVersion": "1.0",
+              "currency": "VND",
+              "deliveryTerms": {
+                "deliveryResponsibility": "SELLER_DELIVERS",
+                "riskTransferPoint": "BUYER_RECEIPT",
+                "titleTransferPoint": "FULL_PAYMENT",
+                "transportCostBearer": "SELLER",
+                "unloadingCostBearer": "BUYER"
+              },
+              "disputeFloorReleaseRate": 0.5,
+              "forceMajeureReportWindowDays": 7,
+              "fundingLeadBusinessDays": 3,
+              "goodsTerms": {
+                "categoryId": "5b0c1a4e-7d2f-4c61-9a3b-0e8f2d6c1a02",
+                "categoryName": "Cà phê",
+                "commodity": "COFFEE",
+                "cropYear": 2026,
+                "harvestSeason": "2026/27",
+                "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                "originSnapshot": {
+                  "plotRefs": [
+                    {
+                      "geometryHash": "e1d88aa200411f98308f1939382175e1ff086651af12d330a7bb865186454075",
+                      "geometryType": "POINT",
+                      "householdLabel": "Bruno my008qm4-0hip8w2",
+                      "registryEntryId": "138c1753-ee0b-4cad-98a1-458c3215cb8d",
+                      "verificationLevel": "SELF_DECLARED"
+                    }
+                  ],
+                  "regionText": "Buon Ma Thuot, Dak Lak"
+                },
+                "productId": "cad8f3d8-62fe-4a31-9b66-2d779154d995",
+                "productName": "Robusta Bruno my008qm4-0hip8w2",
+                "traceabilitySnapshot": null,
+                "unitOfMeasure": "KG"
+              },
+              "inspectionTerms": {
+                "inspectionCostResponsibility": "LOSER_PAYS",
+                "reportDueBusinessDays": 5,
+                "requiredTier": "LEVEL_1_5",
+                "requirement": "NONE_UNLESS_DISPUTED"
+              },
+              "legalProfile": {
+                "contractType": "COFFEE_SALE",
+                "damagesPolicy": "COMMERCIAL_CUMULATIVE_IF_PROVEN",
+                "governingLaw": "VN_COMMERCIAL_LAW",
+                "maxContractualPenaltyRate": 0.08
+              },
+              "level2InspectorOrg": null,
+              "milestoneSchedule": [
+                {
+                  "committedQuantity": 1000,
+                  "expectedDeliveryDate": "2026-12-28",
+                  "graceDays": 2,
+                  "milestoneIndex": 1
+                }
+              ],
+              "priceAdjustmentRule": {
+                "acceptanceMode": "BOTH_ACCEPT",
+                "cutoff": "BEFORE_FUNDING_REQUEST",
+                "maximumAcceptedAdjustmentsPerMilestone": 1
+              },
+              "priceBand": {
+                "maximumUnitPrice": "100000.00",
+                "minimumUnitPrice": "90000.00"
+              },
+              "qualityTerms": {
+                "committedSpec": {
+                  "blackBrokenBeansPercent": 5,
+                  "commodity": "COFFEE",
+                  "foreignMatterPercent": 0.5,
+                  "moisturePercent": 12.5,
+                  "type": "ROBUSTA"
+                },
+                "commodity": "COFFEE",
+                "deviationPolicy": {
+                  "blackBrokenBeansPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "foreignMatterPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "moisturePercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "type": {
+                    "rejectOnMismatch": true
+                  }
+                }
+              },
+              "sellerDepositRate": 0.03,
+              "sellerPenaltyRate": 0.06,
+              "shortfallPenaltyThreshold": 0.05,
+              "toleranceRate": 0.05,
+              "totalContractValue": "96000000.00"
+            },
+            "signedContentHash": "b9baa53e03f0a8fef2ed15fde7e906943bde629105000bc86f57dafaa7cb8b0a",
+            "milestones": [],
+            "replacesContractId": null,
+            "supersededByContractId": null,
+            "offerExpiresAt": "2026-12-30T16:59:59.999Z"
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/terms",
+          "responseTime": 45,
+          "duration": 45,
+          "size": 3081
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "cVCPje5ZEkm1u_CJsr00I"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.050774155,
+        "name": "BF03-030 Revise the offered unit price",
+        "path": "e2e/bf03-signing-activation/happy/030-edit-terms",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/040-initiate-buyer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/initiate",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "otpId": "d55678ab-69d0-488b-87ae-65c09af39b0e",
+            "expiresAt": "2026-12-23T10:48:41.990097Z"
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/initiate",
+          "responseTime": 52,
+          "duration": 52,
+          "size": 90
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "Xm03ojx0TRsftfDi4i8Jr"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.269525467,
+        "name": "BF03-040 Request signing code as buyer",
+        "path": "e2e/bf03-signing-activation/happy/040-initiate-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/050-sign-buyer.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/verify",
+          "headers": {}
+        },
+        "response": {
+          "status": 204,
+          "statusText": "No Content",
+          "headers": {},
+          "data": "",
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/verify",
+          "responseTime": 37,
+          "duration": 37,
+          "size": 0
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "fg80uOGmzU5NJfagKXTLp"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.044147774,
+        "name": "BF03-050 Sign offer as buyer",
+        "path": "e2e/bf03-signing-activation/happy/050-sign-buyer",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/060-initiate-seller.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/initiate",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "otpId": "fd007e61-3cc4-457d-ae8d-ecd207f7f3e1",
+            "expiresAt": "2026-12-23T10:48:42.286687Z"
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/initiate",
+          "responseTime": 36,
+          "duration": 36,
+          "size": 90
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "RwUAAcavENbAIDlAOAzXs"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.239672913,
+        "name": "BF03-060 Request signing code as seller",
+        "path": "e2e/bf03-signing-activation/happy/060-initiate-seller",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/070-sign-seller.bru"
+        },
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/verify",
+          "headers": {}
+        },
+        "response": {
+          "status": 204,
+          "statusText": "No Content",
+          "headers": {},
+          "data": "",
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c/sign/verify",
+          "responseTime": 39,
+          "duration": 39,
+          "size": 0
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "zWigJKLAqkZultO6mRU-S"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.045060816,
+        "name": "BF03-070 Sign offer as seller",
+        "path": "e2e/bf03-signing-activation/happy/070-sign-seller",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/080-active.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+            "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+            "reservedQuantity": 1000,
+            "buyerId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+            "sellerId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+            "status": "ACTIVE",
+            "terms": {
+              "agreedPrice": "96000.00",
+              "buyerConfirmWindowDays": 3,
+              "buyerDepositRate": 0.05,
+              "buyerPenaltyRate": 0.08,
+              "coffeeQualityProfileVersion": "1.0",
+              "contractTemplateCode": "VN_COFFEE_B2B",
+              "contractTemplateHash": "96876467dbe1535e2a7e9c646459924b7a4ac63ff17d82e79e8db39b7ceeaa18",
+              "contractTemplateVersion": "1.0",
+              "currency": "VND",
+              "deliveryTerms": {
+                "deliveryResponsibility": "SELLER_DELIVERS",
+                "riskTransferPoint": "BUYER_RECEIPT",
+                "titleTransferPoint": "FULL_PAYMENT",
+                "transportCostBearer": "SELLER",
+                "unloadingCostBearer": "BUYER"
+              },
+              "disputeFloorReleaseRate": 0.5,
+              "forceMajeureReportWindowDays": 7,
+              "fundingLeadBusinessDays": 3,
+              "goodsTerms": {
+                "categoryId": "5b0c1a4e-7d2f-4c61-9a3b-0e8f2d6c1a02",
+                "categoryName": "Cà phê",
+                "commodity": "COFFEE",
+                "cropYear": 2026,
+                "harvestSeason": "2026/27",
+                "listingId": "5483c7f6-b4be-4e38-9a7c-66a5a56afedc",
+                "originSnapshot": {
+                  "plotRefs": [
+                    {
+                      "geometryHash": "e1d88aa200411f98308f1939382175e1ff086651af12d330a7bb865186454075",
+                      "geometryType": "POINT",
+                      "householdLabel": "Bruno my008qm4-0hip8w2",
+                      "registryEntryId": "138c1753-ee0b-4cad-98a1-458c3215cb8d",
+                      "verificationLevel": "SELF_DECLARED"
+                    }
+                  ],
+                  "regionText": "Buon Ma Thuot, Dak Lak"
+                },
+                "productId": "cad8f3d8-62fe-4a31-9b66-2d779154d995",
+                "productName": "Robusta Bruno my008qm4-0hip8w2",
+                "traceabilitySnapshot": null,
+                "unitOfMeasure": "KG"
+              },
+              "inspectionTerms": {
+                "inspectionCostResponsibility": "LOSER_PAYS",
+                "reportDueBusinessDays": 5,
+                "requiredTier": "LEVEL_1_5",
+                "requirement": "NONE_UNLESS_DISPUTED"
+              },
+              "legalProfile": {
+                "contractType": "COFFEE_SALE",
+                "damagesPolicy": "COMMERCIAL_CUMULATIVE_IF_PROVEN",
+                "governingLaw": "VN_COMMERCIAL_LAW",
+                "maxContractualPenaltyRate": 0.08
+              },
+              "level2InspectorOrg": null,
+              "milestoneSchedule": [
+                {
+                  "committedQuantity": 1000,
+                  "expectedDeliveryDate": "2026-12-28",
+                  "graceDays": 2,
+                  "milestoneIndex": 1
+                }
+              ],
+              "priceAdjustmentRule": {
+                "acceptanceMode": "BOTH_ACCEPT",
+                "cutoff": "BEFORE_FUNDING_REQUEST",
+                "maximumAcceptedAdjustmentsPerMilestone": 1
+              },
+              "priceBand": {
+                "maximumUnitPrice": "100000.00",
+                "minimumUnitPrice": "90000.00"
+              },
+              "qualityTerms": {
+                "committedSpec": {
+                  "blackBrokenBeansPercent": 5,
+                  "commodity": "COFFEE",
+                  "foreignMatterPercent": 0.5,
+                  "moisturePercent": 12.5,
+                  "type": "ROBUSTA"
+                },
+                "commodity": "COFFEE",
+                "deviationPolicy": {
+                  "blackBrokenBeansPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "foreignMatterPercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "moisturePercent": {
+                    "direction": "MAXIMUM",
+                    "discountRate": 0.02,
+                    "penalty": 1,
+                    "reject": 2,
+                    "tolerance": 0.5
+                  },
+                  "type": {
+                    "rejectOnMismatch": true
+                  }
+                }
+              },
+              "sellerDepositRate": 0.03,
+              "sellerPenaltyRate": 0.06,
+              "shortfallPenaltyThreshold": 0.05,
+              "toleranceRate": 0.05,
+              "totalContractValue": "96000000.00"
+            },
+            "signedContentHash": "b9baa53e03f0a8fef2ed15fde7e906943bde629105000bc86f57dafaa7cb8b0a",
+            "milestones": [
+              {
+                "milestoneId": "2ce47229-8c9d-481c-871e-5373acacd0f2",
+                "milestoneIndex": 1,
+                "status": "CREATED",
+                "fundingStatus": "FUNDING_PENDING",
+                "fundingScheduledDate": "2026-12-23",
+                "committedQuantity": 1000,
+                "batchAmount": "96000000.00",
+                "effectiveUnitPrice": "96000.00",
+                "acceptedPriceAdjustment": null,
+                "expectedDeliveryDate": "2026-12-28",
+                "graceDays": 2,
+                "fundingDelayBusinessDays": 0,
+                "effectiveDeliveryDeadline": "2026-12-30",
+                "fundingFailureReason": null,
+                "fundingCure": null
+              }
+            ],
+            "mutualTerminationProposalsUsed": {
+              "BUYER": 0,
+              "SELLER": 0
+            },
+            "terminationRights": [],
+            "replacesContractId": null,
+            "supersededByContractId": null,
+            "replacementProposalsUsed": {
+              "BUYER": 0,
+              "SELLER": 0
+            },
+            "offerExpiresAt": null
+          },
+          "url": "http://localhost/api/v1/contracts/3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "responseTime": 15,
+          "duration": 15,
+          "size": 3628
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "wy_elkud40dlj7ejqQDWI"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 4.084408191,
+        "name": "BF03-080 Wait for ACTIVE",
+        "path": "e2e/bf03-signing-activation/happy/080-active",
+        "iterationIndex": 0
+      },
+      {
+        "test": {
+          "filename": "e2e/bf03-signing-activation/happy/090-deposit-ledger.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8086/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "",
+          "headers": {},
+          "data": [
+            {
+              "entryId": "4fff38a1-5936-4d48-ad7a-3b90722ef09b",
+              "sourceEventId": "8ddbae84-2944-4ff8-883a-e66bb489b3c4",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1de004cd-8493-463c-8f32-6c7b75bcbf16",
+              "entryType": "LOCK_BUYER_DEPOSIT",
+              "fundType": "BUYER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "4800000.00",
+              "createdAt": "2026-12-23T10:43:43.596153Z"
+            },
+            {
+              "entryId": "49a00e20-6663-4a3f-9c14-7080d49394cd",
+              "sourceEventId": "fddae600-f518-4e55-967f-704dfc6174c0",
+              "contractId": "3657e112-89c3-412d-bf8e-8357ac15f99c",
+              "milestoneId": null,
+              "userId": "1a5a2ddd-56b9-492a-b966-99f436e0fc85",
+              "entryType": "LOCK_SELLER_DEPOSIT",
+              "fundType": "SELLER_DEPOSIT",
+              "remedyDecisionId": null,
+              "remedyLegId": null,
+              "amount": "2880000.00",
+              "createdAt": "2026-12-23T10:43:43.605675Z"
+            }
+          ],
+          "url": "http://localhost/internal/v1/bank/ledger?contractId=3657e112-89c3-412d-bf8e-8357ac15f99c",
+          "responseTime": 11,
+          "duration": 11,
+          "size": 787
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "YTjC9iRki5FufhYp-_edN"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.014901936,
+        "name": "BF03-090 Verify the two deposit locks",
+        "path": "e2e/bf03-signing-activation/happy/090-deposit-ledger",
+        "iterationIndex": 0
+      }
+    ],
+    "summary": {
+      "totalRequests": 9,
+      "passedRequests": 9,
+      "failedRequests": 0,
+      "errorRequests": 0,
+      "skippedRequests": 0,
+      "totalAssertions": 0,
+      "passedAssertions": 0,
+      "failedAssertions": 0,
+      "totalTests": 9,
+      "passedTests": 9,
+      "failedTests": 0,
+      "totalPreRequestTests": 0,
+      "passedPreRequestTests": 0,
+      "failedPreRequestTests": 0,
+      "totalPostResponseTests": 0,
+      "passedPostResponseTests": 0,
+      "failedPostResponseTests": 0
+    }
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "iterationIndex": 0,
+    "results": [
+      {
+        "test": {
+          "filename": "e2e/bf05-breach-force-majeure/010-arbitration-queue.bru"
+        },
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:8080/api/v1/arbitration/breach-cases?size=10",
+          "headers": {}
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "headers": {},
+          "data": {
+            "content": [
+              {
+                "breachCaseId": "67611beb-40fe-4eeb-922b-e01a13b29046",
+                "contractId": "641fd9ac-453c-47c6-b72c-491be9021a53",
+                "milestoneId": "f3cb974a-6308-4d2f-91c6-bf32cd7feba5",
+                "requestedBy": "BUYER",
+                "allegedBreachingRole": "SELLER",
+                "breachReasonCode": "QUALITY_BELOW_COMMITTED",
+                "severity": "MINOR",
+                "evidenceFileIds": [
+                  "40bbf78a-a558-4c50-8300-b93560c2380b",
+                  "da6d763b-e2fa-41a6-a79d-630e0dfbf04e"
+                ],
+                "finalBreachingRole": null,
+                "decisionSource": null,
+                "status": "REPORTED",
+                "contestStatus": "NOT_APPLICABLE",
+                "contestDeadline": null,
+                "computedResolution": null,
+                "reportedAt": "2026-12-23T10:45:49.631964Z",
+                "resolvedAt": null,
+                "resolvedBy": null
+              }
+            ],
+            "page": 0,
+            "size": 10,
+            "totalElements": 1,
+            "totalPages": 1
+          },
+          "url": "http://localhost/api/v1/arbitration/breach-cases?size=10",
+          "responseTime": 14,
+          "duration": 14,
+          "size": 671
+        },
+        "error": null,
+        "status": "pass",
+        "assertionResults": [],
+        "testResults": [
+          {
+            "description": "status and response contract",
+            "status": "pass",
+            "uid": "FBsnoB4ISe3lo21O7aKyJ"
+          }
+        ],
+        "preRequestTestResults": [],
+        "postResponseTestResults": [],
+        "shouldStopRunnerExecution": false,
+        "runDuration": 0.225693518,
+        "name": "BF05-010 Read the Arbitrator breach queue",
+        "path": "e2e/bf05-breach-force-majeure/010-arbitration-queue",
+        "iterationIndex": 0
+      }
+    ],
+    "summary": {
+      "totalRequests": 1,
+      "passedRequests": 1,
+      "failedRequests": 0,
+      "errorRequests": 0,
+      "skippedRequests": 0,
+      "totalAssertions": 0,
+      "passedAssertions": 0,
+      "failedAssertions": 0,
+      "totalTests": 1,
+      "passedTests": 1,
+      "failedTests": 0,
+      "totalPreRequestTests": 0,
+      "passedPreRequestTests": 0,
+      "failedPreRequestTests": 0,
+      "totalPostResponseTests": 0,
+      "passedPostResponseTests": 0,
+      "failedPostResponseTests": 0
+    }
+  }
+]
