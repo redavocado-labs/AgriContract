@@ -37,10 +37,10 @@ public interface AuditRecordRepository {
     /** Same as {@link #findAfter} restricted to one subject. */
     List<StoredAuditRecord> findAfter(SubjectType subjectType, String subjectId, long afterSeq, int limit);
 
-    /** Contract records in chain order, optionally filtered by source and half-open creation time range. */
     /** Contracts with a record of this source type created in [from, to), ascending. */
     List<String> findContractIds(String sourceType, Instant from, Instant to);
 
+    /** Contract records in chain order, optionally filtered by source and half-open creation time range. */
     List<StoredAuditRecord> findContractRecords(String contractId, String sourceType, Instant from, Instant to);
 
     /** D97: one page of the global chain, newest first (global_seq descending), narrowed by the filter. */
