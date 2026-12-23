@@ -1426,7 +1426,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: searchAccounts
-      x-implementation: planned
       x-roles: [ADMIN, OPERATOR, ARBITRATOR]
       description: >-
         Staff lookup by organisation name, so no staff screen asks for a UUID. No contact data. ADMIN uses it to find
@@ -1507,7 +1506,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: createStaffAccount
-      x-implementation: planned
       x-roles: [ADMIN]
       description: >-
         D141 (user-service design 13). Creates an OPERATOR, ARBITRATOR or INSPECTOR account: Keycloak user with exactly one
@@ -1521,7 +1519,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: lockStaffAccount
-      x-implementation: planned
       x-roles: [ADMIN]
       description: >-
         D141. Keycloak disabled and every live session revoked; the account fails getInternalUserInfo and leaves
@@ -1535,7 +1532,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: unlockStaffAccount
-      x-implementation: planned
       x-roles: [ADMIN]
       description: D141. Re-enables the account; restores nothing that the lock cancelled or reassigned. Publishes user.staff_account_changed (UNLOCKED).
       parameters: [{name: userId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
@@ -1545,7 +1541,6 @@ paths:
     x-service-owner: user-service
     put:
       operationId: setInspectorLicence
-      x-implementation: planned
       x-roles: [OPERATOR]
       description: >-
         D141. OPERATOR enters the INSPECTOR licence expiry after checking the licence (value from the licence, or explicit
@@ -1659,7 +1654,6 @@ paths:
     x-service-owner: notification-service
     post:
       x-internal: true
-      x-implementation: planned
       operationId: sendOtpSms
       security: [{serviceAuth: []}]
       description: >-
@@ -1672,12 +1666,11 @@ paths:
     x-service-owner: audit-service
     get:
       operationId: getDocumentSigningCertificate
-      x-implementation: planned
       security: []
       description: >-
         D141 (hash-chain design 4.7). The platform certificate that signs every exported PDF, its SHA-256 fingerprint and
         the recordHash of the DOCUMENT_SIGNING_KEY_REGISTERED record, for the public "verify document signature" page.
-      responses: {'200': {description: Current certificate., content: {application/json: {schema: {$ref: '#/components/schemas/DocumentSigningCertificate'}}}}}
+      responses: {'200': {description: Current certificate., content: {application/json: {schema: {$ref: '#/components/schemas/DocumentSigningCertificate'}}}}, '503': {description: 'SIGNING_CERTIFICATE_UNAVAILABLE: the chain has not recorded this key yet, or recorded another one (D165).', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /internal/v1/users/inspectors/eligible:
     x-service-owner: user-service
     get:
@@ -1822,10 +1815,10 @@ paths:
         GLOBAL, the filter and page) in the same transaction.
       parameters:
         - {name: subjectType, in: query, required: false, schema: {enum: [CONTRACT, USER_PAIR, SYSTEM, USER]}}
-        - {name: contractId, in: query, required: false, x-implementation: planned, schema: {type: string, format: uuid}}
-        - {name: eventType, in: query, required: false, x-implementation: planned, schema: {type: string, maxLength: 100}}
-        - {name: from, in: query, required: false, x-implementation: planned, schema: {type: string, format: date-time}}
-        - {name: to, in: query, required: false, x-implementation: planned, schema: {type: string, format: date-time}}
+        - {name: contractId, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: eventType, in: query, required: false, schema: {type: string, maxLength: 100}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -5783,9 +5776,8 @@ components:
       description: "Final amounts of a SETTLED milestone, computed by the server; sellerAmount + buyerRefundAmount = the milestone's locked batch amount."
       properties:
         path:
-          enum: [CLEAN_CONFIRMED, CLEAN_AUTO_CONFIRMED, SELLER_SILENT_QUANTITY, INSPECTION_RESOLVED, CONCEDED, MUTUAL_SETTLEMENT]
-          x-planned-values: {values: [FORCE_MAJEURE, BREACH_DECISION], decision: D164, note: 'Two settlements the enum predates, shipped with #872. FORCE_MAJEURE: a final force majeure approval left nothing to deliver, the locked batch goes back to the buyer (D127). BREACH_DECISION: the RemedyDecision of a NON_DELIVERY or FAILURE_TO_RECEIVE case settled a milestone that was never received (D125).'}
-          description: "CLEAN_*: D77 formula; SELLER_SILENT_QUANTITY: buyer weight, no tolerance (D82); INSPECTION_RESOLVED: the confirmed inspection report decided it, a mandatory inspection found the goods conforming or the RemedyDecision of a contested milestone applied computedResolution (D77, D81/D83); CONCEDED / MUTUAL_SETTLEMENT: D57."
+          enum: [CLEAN_CONFIRMED, CLEAN_AUTO_CONFIRMED, SELLER_SILENT_QUANTITY, INSPECTION_RESOLVED, CONCEDED, MUTUAL_SETTLEMENT, FORCE_MAJEURE, BREACH_DECISION]
+          description: "CLEAN_*: D77 formula; SELLER_SILENT_QUANTITY: buyer weight, no tolerance (D82); INSPECTION_RESOLVED: the confirmed inspection report decided it, a mandatory inspection found the goods conforming or the RemedyDecision of a contested milestone applied computedResolution (D77, D81/D83); CONCEDED / MUTUAL_SETTLEMENT: D57; FORCE_MAJEURE: a final force majeure approval left nothing to deliver, the locked batch goes back to the buyer (D127); BREACH_DECISION: the RemedyDecision of a NON_DELIVERY or FAILURE_TO_RECEIVE case settled a milestone that was never received (D125)."
         billableQuantityKg: {type: [number, 'null'], minimum: 0, description: Quantity the seller is paid for; null when the path pays by amount only.}
         sellerAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19}
         buyerRefundAmount: {type: string, pattern: '^[0-9]+\.00$', maxLength: 19}
@@ -5933,8 +5925,7 @@ components:
       properties:
         subjectLabel:
           type: [string, 'null']
-          description: Product or organisation name of the subject when the caller may read it.
-          x-implementation: planned
+          description: Always null in Phase 2 (D165); the chain holds no names.
         recordId: {type: string, format: uuid}
         globalSeq: {type: integer, minimum: 1}
         subjectType:
@@ -6198,7 +6189,7 @@ components:
       properties:
         organizationName: {type: [string, 'null'], description: 'Planned. Legal name from the application or the existing organization.'}
         applicantDisplayName: {type: [string, 'null'], description: Planned.}
-        submission: {x-implementation: planned, description: 'What the applicant submitted, for the OPERATOR to compare with the documents. Fields not used by the review kind are null.', type: object, additionalProperties: false, properties: {organizationType: {type: ['string', 'null']}, tradingRole: {type: ['string', 'null']}, applicantCapacity: {type: ['string', 'null']}, legalRepresentativeName: {type: ['string', 'null']}, legalRepresentativeContact: {type: ['string', 'null']}, requestedPermissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}, authorizationExpiresOn: {type: ['string', 'null'], format: date}, memberUserId: {type: ['string', 'null'], format: uuid}, letterNumber: {type: ['string', 'null']}, newRepresentativeName: {type: ['string', 'null']}, maskedBankAccount: {type: ['string', 'null'], description: 'D142. Last 4 digits.'}, bankCode: {type: ['string', 'null']}, accountHolderName: {type: ['string', 'null'], description: 'D142. Name returned by the bank lookup.'}, accountHolderMatchesLegalName: {type: ['boolean', 'null']}}}
+        submission: {x-implementation: planned, description: 'What the applicant submitted, for the OPERATOR to compare with the documents. Fields not used by the review kind are null.', type: object, additionalProperties: false, properties: {organizationType: {type: ['string', 'null']}, tradingRole: {type: ['string', 'null']}, applicantCapacity: {type: ['string', 'null']}, legalRepresentativeName: {type: ['string', 'null']}, legalRepresentativeContact: {type: ['string', 'null']}, requestedPermissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}, authorizationExpiresOn: {type: ['string', 'null'], format: date}, memberUserId: {type: ['string', 'null'], format: uuid}, requestType: {type: ['string', 'null'], enum: [REVOKE_AUTHORIZATION, DENY_AUTHORIZATION, SUSPEND_MEMBER, null], description: 'REPRESENTATIVE_REQUEST only.'}, memberName: {type: ['string', 'null'], maxLength: 200, description: 'REPRESENTATIVE_REQUEST only. The member the request is about, as typed; memberUserId is set only when it came from a notice link.'}, letterNumber: {type: ['string', 'null']}, newRepresentativeName: {type: ['string', 'null']}, maskedBankAccount: {type: ['string', 'null'], description: 'D142. Last 4 digits.'}, bankCode: {type: ['string', 'null']}, accountHolderName: {type: ['string', 'null'], description: 'D142. Name returned by the bank lookup.'}, accountHolderMatchesLegalName: {type: ['boolean', 'null']}}}
         reviewId: {type: string, format: uuid}
         kind: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST], x-planned-values: {values: [PROFILE_CHANGE, AUTHORIZATION_RENEWAL], decision: review 02/12, note: 'requestProfileChange and renewMyAuthorization land in the same OPERATOR review queue (maker-checker unchanged).'}}
         stage: {enum: [WAITING_MAKER, WAITING_CHECKER, NEEDS_MORE_DOCUMENTS, ENHANCED_REVIEW, APPROVED, REJECTED]}

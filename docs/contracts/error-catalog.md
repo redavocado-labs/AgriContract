@@ -78,9 +78,16 @@ Current explicit `409` codes occupy these slots:
 | `RFQ_NOT_OPEN` | `*_STATE_CONFLICT` (openRfqConversation on a CLOSED RFQ) |
 | `OWN_LISTING` | `*_STATE_CONFLICT` (a buyer opens an RFQ conversation for its own organization's listing) |
 | `NO_OPEN_DISPUTE` | `*_STATE_CONFLICT` (readConversationForDispute on an RFQ conversation, or on a CONTRACT conversation whose contract has no open dispute) |
-| `IDEMPOTENCY_KEY_REUSED` | `*_STATE_CONFLICT` (sendConversationMessage: same Idempotency-Key with a different body) |
+| `IDEMPOTENCY_KEY_REUSED` | `*_STATE_CONFLICT` (sendConversationMessage, user-service writes: same Idempotency-Key with a different body) |
+| `ORGANIZATION_REVIEW_STATE_CONFLICT` | `*_STATE_CONFLICT` (the review is not at the step the action needs, e.g. the maker's proposal was cancelled; or its approval is no longer possible: the letter has ended, the tax code has no organization, the member may not be suspended on this review; #836) |
+| `ORGANIZATION_REVIEW_VERSION_MISMATCH` | `*_VERSION_MISMATCH` (another approval created the organization of this tax code meanwhile; reload the review, it is now a join) |
+| `SAME_OPERATOR` | `*_STATE_CONFLICT` (approveOrganizationReview by the OPERATOR who proposed) |
+| `ORGANIZATION_APPLICATION_STATE_CONFLICT` | `*_STATE_CONFLICT` (the account is already in an organization or has an open application) |
+| `DOCUMENT_IN_USE` | `*_STATE_CONFLICT` (deleteMyKycDocument: the file belongs to an application or a change of representative that is not REJECTED) |
 
 conversation-service also returns `403 NOT_RFQ_OWNER`, `403 LISTING_NOT_OWNED` and `404 CONVERSATION_NOT_FOUND` (a conversation the caller's organization may not see is a 404, so its existence is not revealed).
+
+user-service also returns `403 TRADING_ROLE_MISMATCH` (the realm role differs from the application's `tradingRole`), `403 ORGANIZATION_PERMISSION_REQUIRED`, and `404 ORGANIZATION_NOT_FOUND`, `ORGANIZATION_APPLICATION_NOT_FOUND`, `ORGANIZATION_REVIEW_NOT_FOUND`, `ORGANIZATION_MEMBER_NOT_FOUND`, `ORGANIZATION_REVIEW_DOCUMENT_NOT_FOUND`. audit-service returns `503 SIGNING_CERTIFICATE_UNAVAILABLE` (D165).
 
 All current catalog scenarios that can return `409` without naming a canonical code are `*_STATE_CONFLICT`: immutable terms after the first signature; stale or no-longer-acceptable price proposals; funding already requested; an adjustment already accepted; a milestone already `SETTLED` or `WITHDRAWN`; a case already resolved; OTP/challenge binding or superseded-challenge conflicts; reservation replay with different payload; pending supersede/refund transitions; maker-checker conflicts; and mandatory-inspection state conflicts. The same classification applies to any other state-transition or duplicate-with-different-state conflict in this catalog. If a `409` code is ambiguous, classify it as `*_STATE_CONFLICT`; refreshing instead of blindly retrying is the safer default.
 
