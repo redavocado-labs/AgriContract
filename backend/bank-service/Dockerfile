@@ -1,4 +1,4 @@
-FROM maven:3.9-eclipse-temurin-21 AS builder
+FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS builder
 WORKDIR /app
 # ~/.m2 is a BuildKit cache mount, so a dropped download resumes on the next build instead of starting over.
 # Named file locks keep services that build in parallel from corrupting the shared local repository.
@@ -29,7 +29,7 @@ COPY shared/java-arch-rules/src ./shared/java-arch-rules/src
 COPY bank-service/src ./bank-service/src
 RUN --mount=type=cache,target=/root/.m2 mvn $MVN_OPTS clean package -pl bank-service -am -DskipTests -q
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 WORKDIR /app
 COPY --from=builder /app/bank-service/target/*.jar app.jar
 ENTRYPOINT ["java", "-jar", "app.jar"]

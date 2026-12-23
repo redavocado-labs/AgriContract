@@ -1,11 +1,11 @@
-FROM node:22-alpine AS builder
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS builder
 WORKDIR /app/pricing-service
 COPY pricing-service/package.json pricing-service/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY pricing-service/ ./
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
-FROM node:22-alpine AS runtime
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app/pricing-service
 COPY --from=builder /app/pricing-service/package.json ./package.json
