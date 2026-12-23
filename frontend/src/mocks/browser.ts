@@ -3,6 +3,7 @@ import { bf04Handlers, installBf04AuthSession } from "./handlers/bf04"
 import { contractSignatureHandlers } from "./handlers/contract-signatures"
 import { notificationHandlers } from "./handlers/notifications"
 import { plannedHandlers } from "./handlers/planned"
+import { staffHandlers } from "./handlers/staff"
 
 export type MockMode = "bf04" | "planned"
 
@@ -16,7 +17,12 @@ export type MockMode = "bf04" | "planned"
 export async function startMocks(mode: MockMode): Promise<void> {
   const handlers =
     mode === "bf04"
-      ? [...plannedHandlers, ...notificationHandlers, ...bf04Handlers]
+      ? [
+          ...plannedHandlers,
+          ...notificationHandlers,
+          ...staffHandlers,
+          ...bf04Handlers,
+        ]
       : // contract-signatures passes reads through to the real backend, so never with the offline bf04 mock
         [...plannedHandlers, ...contractSignatureHandlers]
 
