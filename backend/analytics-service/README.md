@@ -118,6 +118,12 @@ settled a moment ago is in the report. The arithmetic is in `domain/reports.ts`:
 rounded half up to 4 decimals and `null` when there is nothing to divide, money as exact two-decimal strings.
 Bad `year`/`month` is 400 `VALIDATION_ERROR`; before MySQL is reachable the reports answer 503.
 
+## Retention of raw events (issue #853, data-governance §8)
+
+At start-up and then every `EVENT_RETENTION_INTERVAL_MS` (24 h) the `DeleteExpiredEvents` use case deletes the rows of
+`analytics_ingested_event` ingested more than `EVENT_RETENTION_YEARS` (2) ago, 1000 per transaction. Facts, dimensions
+and the idempotency log stay. A value that is not a whole number of years stops the start-up.
+
 ## AML structuring scan (issue #271, design §3.5)
 
 `AmlScanJob` (`infrastructure/amlScanJob.ts`) runs the `ScanAmlPatterns` use case at start-up and then every
@@ -172,7 +178,8 @@ npm start            # nest start; health: GET http://localhost:8093/health
 Environment: `SERVER_PORT` (8093), `DB_HOST`, `DB_PORT`, `DB_NAME` (`analytics_db`), `DB_USERNAME`, `DB_PASSWORD`,
 `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` (or `AMQP_URL`), `ANALYTICS_PREFETCH` (20),
 `DLQ_MONITOR_INTERVAL_MS` (30000), `SHUTDOWN_TIMEOUT_MS` (25000), `GATEWAY_INTERNAL_SECRET` (empty: every report
-request is refused), `AML_SCAN_ENABLED` (`true`), `AML_SCAN_INTERVAL_MS` (86400000), `OUTBOX_POLL_INTERVAL_MS` (1000).
+request is refused), `AML_SCAN_ENABLED` (`true`), `AML_SCAN_INTERVAL_MS` (86400000), `OUTBOX_POLL_INTERVAL_MS` (1000),
+`EVENT_RETENTION_YEARS` (2), `EVENT_RETENTION_INTERVAL_MS` (86400000).
 If MySQL or RabbitMQ is down at startup the service keeps retrying; if the broker connection or the consume channel
 drops it exits so the orchestrator restarts it (unacked messages are redelivered and deduped).
 

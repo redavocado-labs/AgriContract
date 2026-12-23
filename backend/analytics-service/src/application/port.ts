@@ -35,6 +35,12 @@ export interface IngestedEventStore<Tx> {
   record(tx: Tx, command: IngestEventCommand): Promise<void>;
 }
 
+/** Ageing out of analytics_ingested_event (data-governance §8). */
+export interface IngestedEventRetention<Tx> {
+  /** Deletes up to `limit` events ingested before that instant, oldest first. Returns how many went. */
+  deleteReceivedBefore(tx: Tx, before: Date, limit: number): Promise<number>;
+}
+
 /**
  * Projection work for one event type (fact and dimension tables). Runs in the same transaction as the
  * ingest write. Registered by #133 and #148; event types without a handler are still ingested.
