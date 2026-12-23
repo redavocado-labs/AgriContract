@@ -121,6 +121,19 @@ describe('POST /internal/v1/notifications/otp-email', () => {
     expect(email.sent).toHaveLength(1);
   });
 
+  it("answers with the caller's X-Correlation-Id as traceId, or a new UUID without one", async () => {
+    const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+    const post401 = () => request(app.getHttpServer() as App).post(PATH);
+
+    const named = await post401().set('X-Correlation-Id', id).send(body);
+    const unnamed = await post401().set('X-Correlation-Id', ' ').send(body);
+
+    expect(expectEnvelope(named, 401, 'UNAUTHORIZED').traceId).toBe(id);
+    expect(expectEnvelope(unnamed, 401, 'UNAUTHORIZED').traceId).toMatch(
+      /^[0-9a-f-]{36}$/,
+    );
+  });
+
   it.each([
     ['no secret', undefined],
     ['a wrong secret', 'wrong'],

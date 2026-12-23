@@ -159,6 +159,15 @@ describe('conversation HTTP routes', () => {
     expect(bodyOf(res).traceId).toEqual(expect.any(String));
   });
 
+  it("answers with the gateway's X-Correlation-Id as traceId", async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/conversations/unread-count')
+      .set('X-Correlation-Id', IDEMPOTENCY_KEY)
+      .expect(401);
+
+    expect(bodyOf(res).traceId).toBe(IDEMPOTENCY_KEY);
+  });
+
   it.each([
     ['without Idempotency-Key', {}, { type: 'TEXT', text: 'x' }],
     [
