@@ -22,7 +22,9 @@ describe('AnchorChainHeads (design §2.4, D151)', () => {
 
   beforeEach(async () => {
     store = new InMemoryConversationStore();
-    handlers = new ConversationEventHandlers(clock, new SequentialIds());
+    handlers = new ConversationEventHandlers(clock, new SequentialIds(), {
+      log: jest.fn(),
+    });
     anchor = new AnchorChainHeads(store, clock);
     await store.inTransaction((tx) =>
       handlers.contractCreated(tx, {

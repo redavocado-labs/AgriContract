@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import {
   Inject,
   Injectable,
+  Logger,
   Module,
   type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
@@ -166,7 +167,11 @@ export class SocketLifecycle
       provide: ConversationEventHandlers,
       inject: [CLOCK, ID_GENERATOR],
       useFactory: (clock: Clock, ids: IdGenerator) =>
-        new ConversationEventHandlers(clock, ids),
+        new ConversationEventHandlers(
+          clock,
+          ids,
+          new Logger(ConversationEventHandlers.name),
+        ),
     },
     {
       provide: AnchorChainHeads,

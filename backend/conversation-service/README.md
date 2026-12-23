@@ -69,9 +69,7 @@ Errors are `ErrorEnvelope`. The codes this service uses:
   - `RFQ_UPDATED`
 
   `contract.activation_failed` writes `CONTRACT_TERMINATED`: contract-service publishes only that event when an activation fails. `contract.terminated` with `ACTIVATION_FAILURE` therefore writes none. `rfq.closed` writes no message; it makes the RFQ's conversations `READ_ONLY`.
-- **Payload checks.** Parsers check only the fields they read, so a producer that starts sending a planned field does not dead-letter its events. An event that contradicts what the service knows goes to the DLQ. Examples:
-  - an introduction for another buyer
-  - a contract without the D132 organization ids
+- **Payload checks.** Parsers check only the fields they read, so a producer that starts sending a planned field does not dead-letter its events. An event that contradicts what the service knows, such as an introduction for another buyer, goes to the DLQ. A `contract.created` without the D132 organization ids does not: it is acked, logged as `CONTRACT_CHAT_SKIPPED_NO_ORGANIZATION`, and that contract gets no chat.
 
 ## Events published
 
