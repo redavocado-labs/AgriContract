@@ -166,17 +166,28 @@ fi
 bru_opts=(--env local -r --sandbox developer --bail --reporter-skip-all-headers --reporter-skip-request-body
   --env-var "gateway_secret=$GATEWAY_INTERNAL_SECRET" --env-var "service_internal_secret=$SERVICE_INTERNAL_SECRET"
   --env-var "rabbitmq_username=$rabbit_user" --env-var "rabbitmq_password=$rabbit_password")
-if [[ -n ${VIETNAM_HOLIDAYS:-} ]]; then bru_opts+=(--env-var "vietnam_holidays=$VIETNAM_HOLIDAYS"); fi
+# The calendar contract-service runs with, so the dates picked here are the ones it computes.
+holidays=$("${compose[@]}" exec -T contract-service printenv VIETNAM_HOLIDAYS)
+bru_opts+=(--env-var "vietnam_holidays=$holidays")
+# DEF-19: on a day that is not a business day the cases that need an ACTIVE contract are not run (closed_day.py says
+# why) and report.py records them Pending with this reason.
+closed=$(python3 "$here/closed_day.py" reason "$holidays")
+report_opts=()
+if [[ -n $closed ]]; then
+  echo "$closed"
+  report_opts=(--closed-day "$closed")
+fi
 listing_id=
 contract_id=
 clean_id=
 
 run_bru() {
-  local name=$1 folder=$2
+  local name=$1 folder=$2  # folder: one path, or several separated by spaces
   shift 2
   (
     cd "$api"
-    bru run "$folder" "${bru_opts[@]}" "$@" \
+    # shellcheck disable=SC2086  # paths have no spaces
+    bru run $folder "${bru_opts[@]}" "$@" \
       --reporter-json "$round/bruno-$name.json" --reporter-html "$round/bruno-$name.html"
   ) > "$round/bruno-$name.log" 2>&1 || true
 }
@@ -211,23 +222,28 @@ for suite in "${suites[@]}"; do
       listing_id=$(get_id "$round/bruno-bf02.json" BF02-070 listingId)
       ;;
     BF03)
-      run_bru bf03-happy "$folder/happy" "${shared_listing[@]}"
+      if [[ -z $closed ]]; then run_bru bf03-happy "$folder/happy" "${shared_listing[@]}"; fi
       run_bru bf03-unhappy "$folder/unhappy" "${shared_listing[@]}"
       merge_reports bf03 bf03-happy bf03-unhappy
       contract_id=$(get_id "$round/bruno-bf03.json" BF03-080 contractId)
       ;;
     BF04)
-      run_bru bf04-clean "$folder/clean" "${shared_listing[@]}" --env-var "shared_contract_id=$contract_id"
-      clean_id=$(get_id "$round/bruno-bf04-clean.json" BF04-070 contractId)
-      run_bru bf04-completion "$folder/completion" --env-var "shared_clean_contract_id=$clean_id"
-      run_bru bf04-dispute "$folder/dispute" "${shared_listing[@]}"
-      merge_reports bf04 bf04-clean bf04-completion bf04-dispute
+      if [[ -z $closed ]]; then
+        run_bru bf04-clean "$folder/clean" "${shared_listing[@]}" --env-var "shared_contract_id=$contract_id"
+        clean_id=$(get_id "$round/bruno-bf04-clean.json" BF04-070 contractId)
+        run_bru bf04-completion "$folder/completion" --env-var "shared_clean_contract_id=$clean_id"
+        run_bru bf04-dispute "$folder/dispute" "${shared_listing[@]}"
+        merge_reports bf04 bf04-clean bf04-completion bf04-dispute
+      fi
       ;;
     BF06) ;;
-    Security) run_bru "$name" "$folder" --no-bail ;;
+    Security)
+      if [[ -n $closed ]]; then folder=$(python3 "$here/closed_day.py" runnable "$api" "$folder"); fi
+      run_bru "$name" "$folder" --no-bail
+      ;;
     *) run_bru "$name" "$folder" ;;
   esac
   queues "$round/queues-$name.json" 2>> "$round/stack.log" || true
 done
 
-python3 "$here/report.py" "$round" "$api" "${suites[@]}"
+python3 "$here/report.py" "$round" "$api" "${report_opts[@]}" "${suites[@]}"
