@@ -1,5 +1,6 @@
 package com.agricontract.audit.infrastructure.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,6 +23,7 @@ import com.agricontract.audit.domain.model.ChainedAuditRecord;
 import com.agricontract.audit.domain.model.StoredAuditRecord;
 import com.agricontract.audit.domain.model.SubjectType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -30,6 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -39,6 +42,7 @@ class AuditTrailControllerTest {
     private static final String SECRET = "test-gateway-secret";
     private static final String CONTRACT = UUID.randomUUID().toString();
     private static final String USER = UUID.randomUUID().toString();
+    private static final String RANGE = "from=2026-11-24T00:00:00Z&to=2026-11-25T00:00:00Z";
 
     private final ReadAuditTrailUseCase trails = mock(ReadAuditTrailUseCase.class);
     private MockMvc mvc;
@@ -72,11 +76,13 @@ class AuditTrailControllerTest {
         }
         for (String role : List.of("BUYER", "SELLER", "OPERATOR", "ARBITRATOR")) {
             mvc.perform(as(role, "/api/v1/admin/audit/records")).andExpect(status().isForbidden());
+            mvc.perform(as(role, "/api/v1/admin/audit/export?" + RANGE)).andExpect(status().isForbidden());
             mvc.perform(as(role, "/api/v1/admin/audit/verification")).andExpect(status().isForbidden());
             mvc.perform(as(role, "/api/v1/admin/audit/contracts/" + CONTRACT + "/records"))
                     .andExpect(status().isForbidden());
         }
         verify(trails, never()).globalForAdmin(any(), anyInt(), anyInt(), any());
+        verify(trails, never()).exportForAdmin(any(), any());
     }
 
     @Test
@@ -113,6 +119,44 @@ class AuditTrailControllerTest {
         verify(trails).globalForAdmin(eq(new AdminRecordsQuery(null, CONTRACT, "milestone.settled",
                 Instant.parse("2026-11-24T03:00:00Z"), Instant.parse("2026-11-25T00:00:00Z"))), eq(0), eq(20),
                 eq(USER));
+    }
+
+    /** #857: same filters as the list; the content column is the JSON the record hash covers, quoted for CSV. */
+    @Test
+    void theExportIsACsvOfTheFilteredRecords_andATamperedRowKeepsItsChainColumns() throws Exception {
+        StoredAuditRecord record = stored();
+        when(trails.exportForAdmin(any(), any())).thenReturn(List.of(record,
+                new StoredAuditRecord("r-2", 6, "a".repeat(64), "b".repeat(64), null, null)));
+
+        MockHttpServletResponse response = mvc.perform(as("ADMIN", "/api/v1/admin/audit/export")
+                        .param("contractId", CONTRACT).param("subjectType", "CONTRACT")
+                        .param("eventType", "milestone.seller_weighed").param("from", "2026-11-24T10:00:00+07:00")
+                        .param("to", "2026-11-25T00:00:00Z"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+
+        verify(trails).exportForAdmin(new AdminRecordsQuery(SubjectType.CONTRACT, CONTRACT, "milestone.seller_weighed",
+                Instant.parse("2026-11-24T03:00:00Z"), Instant.parse("2026-11-25T00:00:00Z")), USER);
+        assertThat(response.getContentType()).isEqualTo("text/csv;charset=UTF-8");
+        assertThat(response.getHeader("Content-Disposition"))
+                .isEqualTo("attachment; filename=\"nhat-ky-bang-chung-2026-11-24_2026-11-25.csv\"");
+        assertThat(new String(response.getContentAsByteArray(), StandardCharsets.UTF_8)).isEqualTo(
+                "\uFEFFglobal_seq,record_id,created_at,occurred_at,subject_type,subject_id,source_type,"
+                + "source_event_type,source_event_id,content,record_hash,prev_hash_subject,prev_hash_global\r\n"
+                + "7," + record.recordId() + ",2026-11-24T02:00:01Z,2026-11-24T02:00:00Z,CONTRACT," + CONTRACT
+                + ",MILESTONE_EVENT,milestone.seller_weighed," + record.record().sourceEventId()
+                + ",\"{\"\"contractId\"\":\"\"" + CONTRACT + "\"\",\"\"sellerDeclaredWeight\"\":\"\"10000\"\"}\","
+                + record.recordHash() + "," + "c".repeat(64) + "," + "b".repeat(64) + "\r\n"
+                + "6,r-2,,,,,,,,," + "a".repeat(64) + ",," + "b".repeat(64) + "\r\n");
+    }
+
+    @Test
+    void theExportNeedsBothEndsOfTheRange() throws Exception {
+        for (String q : List.of("", "from=2026-11-24T00:00:00Z", "to=2026-11-24T00:00:00Z",
+                "from=2026-11-25T00:00:00Z&to=2026-11-24T00:00:00Z", RANGE + "&subjectType=X")) {
+            mvc.perform(as("ADMIN", "/api/v1/admin/audit/export?" + q)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        verify(trails, never()).exportForAdmin(any(), any());
     }
 
     @Test

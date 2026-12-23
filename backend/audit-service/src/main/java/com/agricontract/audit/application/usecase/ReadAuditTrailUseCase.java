@@ -87,14 +87,7 @@ public class ReadAuditTrailUseCase {
         GlobalRecordFilter filter = new GlobalRecordFilter(query.subjectType(), query.contractId(), query.eventType(),
                 query.from(), query.to());
         return transactions.inTransaction(() -> {
-            Map<String, Object> content = new LinkedHashMap<>();
-            content.put("adminUserId", adminUserId);
-            content.put("scope", "GLOBAL");
-            content.put("subjectTypeFilter", filter.subjectType() == null ? null : filter.subjectType().name());
-            content.put("contractIdFilter", filter.contractId());
-            content.put("eventTypeFilter", filter.sourceEventType());
-            content.put("fromFilter", filter.from() == null ? null : filter.from().toString());
-            content.put("toFilter", filter.to() == null ? null : filter.to().toString());
+            Map<String, Object> content = globalView(filter, adminUserId);
             content.put("page", Integer.toString(page));
             recordView(content);
             return new AuditRecordPage(records.findNewestFirst(filter, page * size, size), page, size,
@@ -102,8 +95,32 @@ public class ReadAuditTrailUseCase {
         });
     }
 
+    /** exportAuditRecords (#857): every record {@link #globalForAdmin} pages over; one AUDIT_VIEWED per export. */
+    public List<StoredAuditRecord> exportForAdmin(AdminRecordsQuery query, String adminUserId) {
+        GlobalRecordFilter filter = new GlobalRecordFilter(query.subjectType(), query.contractId(), query.eventType(),
+                query.from(), query.to());
+        return transactions.inTransaction(() -> {
+            Map<String, Object> content = globalView(filter, adminUserId);
+            content.put("export", "CSV");
+            recordView(content);
+            return records.findNewestFirst(filter, 0, Integer.MAX_VALUE);
+        });
+    }
+
     public ChainVerificationResult verifyGlobal() {
         return verify.verifyGlobal();
+    }
+
+    private static Map<String, Object> globalView(GlobalRecordFilter filter, String adminUserId) {
+        Map<String, Object> content = new LinkedHashMap<>();
+        content.put("adminUserId", adminUserId);
+        content.put("scope", "GLOBAL");
+        content.put("subjectTypeFilter", filter.subjectType() == null ? null : filter.subjectType().name());
+        content.put("contractIdFilter", filter.contractId());
+        content.put("eventTypeFilter", filter.sourceEventType());
+        content.put("fromFilter", filter.from() == null ? null : filter.from().toString());
+        content.put("toFilter", filter.to() == null ? null : filter.to().toString());
+        return content;
     }
 
     private AuditTrailView trail(String contractId) {
