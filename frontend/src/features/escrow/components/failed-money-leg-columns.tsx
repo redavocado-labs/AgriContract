@@ -27,7 +27,7 @@ export function buildFailedMoneyLegColumns(options: {
     {
       key: "contract",
       header: "Lệnh & hợp đồng",
-      width: "minmax(185px, 1.15fr)",
+      width: "minmax(160px, 1.05fr)",
       render: (row) => {
         const meta = failedLegKindMeta(row.kind)
         const isHighlighted =
@@ -61,14 +61,14 @@ export function buildFailedMoneyLegColumns(options: {
     {
       key: "amount",
       header: "Số tiền",
-      width: "minmax(155px, 0.9fr)",
+      width: "minmax(145px, 0.9fr)",
       align: "right",
       render: (row) => <MoneyDisplay amount={row.amount} />,
     },
     {
       key: "attempts",
       header: "Thử lại",
-      width: "minmax(175px, 1.05fr)",
+      width: "minmax(165px, 1fr)",
       render: (row) => (
         <div className="space-y-0.5">
           <p className="whitespace-nowrap font-medium tabular-nums text-text-primary">
@@ -85,7 +85,7 @@ export function buildFailedMoneyLegColumns(options: {
     {
       key: "reason",
       header: "Nguyên nhân",
-      width: "minmax(180px, 1.15fr)",
+      width: "minmax(160px, 1.15fr)",
       render: (row) => (
         <span className="text-caption text-text-secondary">
           {failedLegReasonLabel(row.failureReason)}
@@ -95,7 +95,7 @@ export function buildFailedMoneyLegColumns(options: {
     {
       key: "action",
       header: "Thao tác",
-      width: "minmax(150px, 0.85fr)",
+      width: "minmax(130px, 0.85fr)",
       align: "right",
       render: (row) => {
         const actions = getFailedMoneyLegActions(row, viewerRoles)
