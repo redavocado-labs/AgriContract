@@ -270,7 +270,7 @@ describe("BF-04 roles and contest window", () => {
         </MemoryRouter>
       )
       expect(
-        !!screen.queryByRole("button", { name: "Gửi lại lệnh tiền lỗi" })
+        !!screen.queryByRole("heading", { name: "Hàng đợi lệnh tiền lỗi" })
       ).toBe(role === "OPERATOR")
     }
   )
