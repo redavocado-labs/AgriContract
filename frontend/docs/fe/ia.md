@@ -38,7 +38,7 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | Route | Page | API |
 |---|---|---|
 | `/workspace` (currently points at `AccountPage`) | To-do · S-03 | `listMyContractTasks`, `getMyEligibility`, `getMyEscrowSummary` planned |
-| `/contracts?status=&q=&page=` | Contract list | `listContracts` live · `exportMyContracts` planned |
+| `/contracts?status=&q=&page=` | Contract list | `listContracts`, `exportMyContracts` live |
 | `/contracts/new?listingId=` | Send offer (uses `QuotePanel`) | `quoteContractTerms` planned · `createContract` live |
 | `/contracts/:id` | Contract overview · S-04 | `getContract`, `getContractEscrow` live |
 | `/contracts/:id/sign` ★ | Review and sign | `previewContractDocument`, `initiateSign`, `verifyOtpAndSign`, `updateContractTerms`, `withdrawOffer` live |

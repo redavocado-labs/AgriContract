@@ -1,34 +1,11 @@
 import { http, HttpResponse } from "msw"
 
 // TODO(api): wave6-exports
-// Planned endpoints:
-// - GET /api/v1/contracts/export
+// Remaining planned endpoints (contracts/export and admin/audit/export are live):
 // - GET /api/v1/contracts/purchase-listings
-// - GET /api/v1/admin/audit/export
 // - GET /api/v1/reputation/me/credit-export
 
-const UTF8_BOM = "\uFEFF"
-
 export const exportHandlers = [
-  // TODO(api): export-my-contracts
-  http.get("*/api/v1/contracts/export", () => {
-    const csv =
-      UTF8_BOM +
-      [
-        "MaHopDong,TrangThai,SanPham,KhoiLuongKg,TongGiaTriVND",
-        "c-demo-001,ACTIVE,Cà phê Robusta nhân xô Đắk Lắk,5000,475000000.00",
-        "c-demo-002,SETTLED,Cà phê Arabica Cầu Đất,2000,260000000.00",
-      ].join("\n")
-
-    return new HttpResponse(csv, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="hop-dong-agricontract.csv"',
-      },
-    })
-  }),
-
   // TODO(api): purchase-listing-02-tndn
   http.get("*/api/v1/contracts/purchase-listings", ({ request }) => {
     const url = new URL(request.url)
@@ -52,25 +29,6 @@ export const exportHandlers = [
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="bang-ke-02-tndn-${from}_${to}.xlsx"`,
-      },
-    })
-  }),
-
-  // TODO(api): export-audit-records
-  http.get("*/api/v1/admin/audit/export", () => {
-    const csv =
-      UTF8_BOM +
-      [
-        "GlobalSeq,SubjectType,SourceEventType,RecordHash,CreatedAt",
-        "1,CONTRACT,contract.signed,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,2026-11-28T03:00:00Z",
-        "2,CONTRACT,escrow.deposit_locked,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,2026-11-28T03:05:00Z",
-      ].join("\n")
-
-    return new HttpResponse(csv, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="nhat-ky-bang-chung.csv"',
       },
     })
   }),
