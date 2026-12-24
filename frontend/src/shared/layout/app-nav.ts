@@ -206,6 +206,12 @@ export function buildAppNavItems(
             href: "/admin/staff",
             active: pathname.startsWith("/admin/staff"),
           },
+          {
+            label: "Khoá khẩn cấp",
+            icon: "lock",
+            href: "/admin/security",
+            active: pathname.startsWith("/admin/security"),
+          },
         ]
       : []),
     {
