@@ -22,20 +22,22 @@ public record OrganizationReviewResponse(String reviewId, String kind, String st
                                          ReviewProposal proposal, String checkerOperatorId, Instant createdAt,
                                          Instant decidedAt) {
 
+    /** requestType and memberName (as typed in the form) are filled for a REPRESENTATIVE_REQUEST only. */
     public record Submission(String organizationType, String tradingRole, String applicantCapacity,
                              String legalRepresentativeName, String legalRepresentativeContact,
                              List<String> requestedPermissions, LocalDate authorizationExpiresOn,
-                             String memberUserId, String letterNumber, String newRepresentativeName,
+                             String memberUserId, String requestType, String memberName, String letterNumber,
+                             String newRepresentativeName,
                              String maskedBankAccount, String bankCode, String accountHolderName,
                              Boolean accountHolderMatchesLegalName) {
         public static Submission of(RepresentativeRequest r) {
             return new Submission(null, null, null, r.representativeName(), r.contact(), List.of(), null,
-                    r.memberUserId(), null, null, null, null, null, null);
+                    r.memberUserId(), r.type().name(), r.memberName(), null, null, null, null, null, null);
         }
 
         public static Submission of(RepresentativeChange c) {
             return new Submission(null, null, null, null, c.newRepresentativeContact(), List.of(), null,
-                    c.newRepresentativeUserId(), null, c.newRepresentativeName(), null, null, null, null);
+                    c.newRepresentativeUserId(), null, null, null, c.newRepresentativeName(), null, null, null, null);
         }
 
         public static Submission of(OrganizationApplication a) {
@@ -43,8 +45,8 @@ public record OrganizationReviewResponse(String reviewId, String kind, String st
                     a.getApplicantCapacity().name(), a.getLegalRepresentativeName(),
                     a.getLegalRepresentativeContact(),
                     a.getRequestedPermissions().stream().sorted().map(Enum::name).toList(),
-                    a.getAuthorizationExpiresOn(), null, null, null, a.maskedBankAccount(), a.getBankCode(), null,
-                    null);
+                    a.getAuthorizationExpiresOn(), null, null, null, null, null, a.maskedBankAccount(),
+                    a.getBankCode(), null, null);
         }
     }
 

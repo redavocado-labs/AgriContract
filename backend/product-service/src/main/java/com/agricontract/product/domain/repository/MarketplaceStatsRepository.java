@@ -15,4 +15,7 @@ public interface MarketplaceStatsRepository {
 
     /** Distinct region texts containing {@code text} (case-insensitive), alphabetical, at most {@code limit}. */
     List<String> regionsContaining(String text, int limit);
+
+    /** Distinct seller organization names containing {@code text}, as {@link #productNamesContaining}. */
+    List<String> sellerOrganizationsContaining(String text, int limit);
 }

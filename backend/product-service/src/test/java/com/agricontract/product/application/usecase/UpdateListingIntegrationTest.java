@@ -1,11 +1,15 @@
 package com.agricontract.product.application.usecase;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import com.agricontract.product.common.exception.ActorNotEligibleException;
 import com.agricontract.product.application.dto.CoffeeQualitySpecDto;
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.ListingResponse;
 import com.agricontract.product.application.dto.ReleaseListingReservationRequest;
 import com.agricontract.product.application.dto.ReserveListingQuantityRequest;
 import com.agricontract.product.application.dto.UserEligibility;
+import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserEligibilityPort;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.NotListingSellerException;
@@ -96,6 +100,7 @@ class UpdateListingIntegrationTest {
     @Autowired private ListingRepository listingRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
     @MockBean private UserEligibilityPort userEligibilityPort;
+    @MockBean private SellerOrganizationPort organizationPort;
     @SpyBean private ReservationRepository reservationRepository;
 
     private final AtomicInteger keys = new AtomicInteger();
@@ -250,6 +255,30 @@ class UpdateListingIntegrationTest {
                 .isInstanceOf(PlotNotEligibleException.class);
         assertThatThrownBy(() -> edit("50000", "plot-other"))
                 .isInstanceOf(PlotNotOwnedException.class);
+    }
+
+    private void memberOf(boolean suspended, String organizationStatus) {
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "HTX Ea Tu"), suspended,
+                organizationStatus)));
+    }
+
+    // D132 (#836): the same organization check as createListing
+    @ParameterizedTest
+    @CsvSource({"true, VERIFIED", "false, SUSPENDED"})
+    void aMemberNotInGoodStanding_is403_andNothingChanges(boolean suspended, String organizationStatus) {
+        Map<String, Object> before = row();
+        String token = token();
+        memberOf(suspended, organizationStatus);
+
+        assertThatThrownBy(() -> edit("60000")).isInstanceOf(ActorNotEligibleException.class);
+
+        assertThat(row()).isEqualTo(before);
+        assertThat(token()).isEqualTo(token);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM listing_edit_keys", Integer.class)).isZero();
+
+        memberOf(false, "VERIFIED");
+        assertThat(edit("60000").offeredQuantity()).isEqualByComparingTo("60000");
     }
 
     @Test

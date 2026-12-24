@@ -1,6 +1,5 @@
 -- #836, user-service design §10.1, §10.5-§10.7 (D132): organizations, applications by tax code, the OPERATOR
--- maker-checker review queue, membership and the audit trail. Additive only. V16: V13/V14 are #875 (this branch's
--- base), V15 is #993.
+-- maker-checker review queue, membership and the audit trail. Additive only.
 
 -- Written when two OPERATORs approve the first application of a tax code. tax_code is UNIQUE, so two approvals of
 -- the same tax code at once leave one organization and the other becomes a join.
@@ -126,8 +125,10 @@ CREATE TABLE organization_membership
     status                   VARCHAR(20)  NOT NULL,
     suspended_at             DATETIME(6)  NULL,
     suspension_reason        VARCHAR(1000) NULL,
-    -- the review of the emergency suspension; a REPRESENTATIVE_CHANGE ends its suspensions when it is decided
+    -- the review of the emergency suspension; a REPRESENTATIVE_CHANGE ends its suspensions when it is decided,
+    -- unless a verified REPRESENTATIVE_REQUEST has taken the suspension over
     suspension_review_id     CHAR(36)     NULL,
+    suspension_review_kind   VARCHAR(30)  NULL,
     joined_at                DATETIME(6)  NOT NULL,
 
     PRIMARY KEY (user_id),
