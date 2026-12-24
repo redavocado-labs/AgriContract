@@ -1,3 +1,4 @@
+export { retryDepositLock } from "./api/activation"
 export { capabilities } from "./api/capabilities"
 export {
   mapMilestone,
