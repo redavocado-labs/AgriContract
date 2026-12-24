@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom"
 
 import { useOpenRfqConversation } from "@/features/conversations"
+import { provinceNameByCode, useProvinces } from "@/features/listings"
 import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
@@ -11,7 +12,6 @@ import {
   eudrStatusMeta,
   formatKg,
   MATCH_CRITERION_LABEL,
-  provinceLabel,
   rfqError,
 } from "../lib/presentation"
 
@@ -24,6 +24,7 @@ export function RfqMatchList({ rfqId, matches }: RfqMatchListProps) {
   const navigate = useNavigate()
   const toast = useToast()
   const openChat = useOpenRfqConversation()
+  const provincesQuery = useProvinces()
 
   async function handleStartChat(listingId: string) {
     try {
@@ -52,7 +53,7 @@ export function RfqMatchList({ rfqId, matches }: RfqMatchListProps) {
           String(match.listing.askingUnitPrice)
         )} ₫/kg`
         const provinces = match.listing.plotProvinceCodes
-          .map(provinceLabel)
+          .map((code) => provinceNameByCode(provincesQuery.data, code))
           .join(", ")
         const scoreLabel = `Phù hợp ${match.displayScore.toLocaleString("vi-VN", {
           maximumFractionDigits: 1,

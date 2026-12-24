@@ -60,22 +60,6 @@ export function eudrStatusMeta(status: EudrStatus): {
   }
 }
 
-export const VIETNAM_COFFEE_PROVINCES = [
-  { code: "DAK_LAK", label: "Đắk Lắk" },
-  { code: "LAM_DONG", label: "Lâm Đồng" },
-  { code: "GIA_LAI", label: "Gia Lai" },
-  { code: "DAK_NONG", label: "Đắk Nông" },
-  { code: "KON_TUM", label: "Kon Tum" },
-  { code: "SON_LA", label: "Sơn La" },
-  { code: "QUANG_TRI", label: "Quảng Trị" },
-] as const
-
-export function provinceLabel(code: string): string {
-  return (
-    VIETNAM_COFFEE_PROVINCES.find((item) => item.code === code)?.label ?? code
-  )
-}
-
 export function formatKg(value: number): string {
   return `${value.toLocaleString("vi-VN")} kg`
 }

@@ -9,7 +9,11 @@ const client = axios.create({
 })
 
 export async function readPublicCatalog(
-  path: "/api/v1/listings" | `/api/v1/listings/${string}` | `/api/v1/prices/COFFEE/${string}`,
+  path:
+    | "/api/v1/listings"
+    | `/api/v1/listings/${string}`
+    | `/api/v1/prices/COFFEE/${string}`
+    | "/api/v1/reference/provinces",
   signal?: AbortSignal,
   params?: Record<string, string | number | undefined>
 ): Promise<unknown> {

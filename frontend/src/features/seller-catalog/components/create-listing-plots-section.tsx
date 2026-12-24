@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom"
 
+import { provinceNameByCode, useProvinces } from "@/features/listings"
 import { Banner } from "@/shared/ui/banner"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { PlotRegistryItem } from "../api/catalog"
-import { declaredProvinceLabel } from "../lib/provinces"
 
 export interface CreateListingPlotsSectionProps {
   eligiblePlots: PlotRegistryItem[]
@@ -18,6 +18,7 @@ export function CreateListingPlotsSection({
   onTogglePlot,
   busy,
 }: CreateListingPlotsSectionProps) {
+  const provincesQuery = useProvinces()
   return (
     <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -57,7 +58,7 @@ export function CreateListingPlotsSection({
                         {plot.householdLabel}
                       </span>
                       <span className="block text-caption text-text-secondary">
-                        {`${declaredProvinceLabel(plot.declaredProvince)} · ${plot.areaHectares ?? "—"} ha`}
+                        {`${provinceNameByCode(provincesQuery.data, plot.declaredProvince)} · ${plot.areaHectares ?? "—"} ha`}
                       </span>
                     </span>
                   </span>

@@ -1,6 +1,9 @@
+import { useProvinces } from "@/features/listings"
+import { Banner } from "@/shared/ui/banner"
+import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
+import { Skeleton } from "@/shared/ui/skeleton"
 import { TextInput } from "@/shared/ui/text-input"
-import { VIETNAM_COFFEE_PROVINCES } from "../lib/presentation"
 
 interface RfqQualityAndOriginFieldsProps {
   maxMoisture: string
@@ -27,6 +30,8 @@ export function RfqQualityAndOriginFields({
   onToggleProvince,
   onRequireEudrPassChange,
 }: RfqQualityAndOriginFieldsProps) {
+  const provincesQuery = useProvinces()
+
   return (
     <>
       <div className="space-y-2">
@@ -68,26 +73,43 @@ export function RfqQualityAndOriginFields({
         <div className="text-body-sm font-medium text-text-primary">
           Tỉnh nguồn hàng ưu tiên (bỏ trống nếu nhận mọi tỉnh)
         </div>
-        <div className="flex flex-wrap gap-2">
-          {VIETNAM_COFFEE_PROVINCES.map((province) => {
-            const checked = selectedProvinces.includes(province.code)
-            return (
-              <button
-                key={province.code}
+        {provincesQuery.isPending ? (
+          <Skeleton className="h-11" />
+        ) : provincesQuery.isError ? (
+          <Banner role="alert" variant="danger">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>Không tải được danh sách tỉnh thành.</span>
+              <Button
                 type="button"
-                aria-pressed={checked}
-                onClick={() => onToggleProvince(province.code)}
-                className={
-                  checked
-                    ? "min-h-11 cursor-pointer rounded-full border border-primary bg-primary-tint px-4 text-caption font-semibold text-primary"
-                    : "min-h-11 cursor-pointer rounded-full border border-border-strong bg-surface px-4 text-caption font-medium text-text-secondary hover:bg-surface-muted"
-                }
+                variant="outline"
+                onClick={() => void provincesQuery.refetch()}
               >
-                <span>{province.label}</span>
-              </button>
-            )
-          })}
-        </div>
+                <span>Thử lại</span>
+              </Button>
+            </div>
+          </Banner>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {provincesQuery.data.map((province) => {
+              const checked = selectedProvinces.includes(province.code)
+              return (
+                <button
+                  key={province.code}
+                  type="button"
+                  aria-pressed={checked}
+                  onClick={() => onToggleProvince(province.code)}
+                  className={
+                    checked
+                      ? "min-h-11 cursor-pointer rounded-full border border-primary bg-primary-tint px-4 text-caption font-semibold text-primary"
+                      : "min-h-11 cursor-pointer rounded-full border border-border-strong bg-surface px-4 text-caption font-medium text-text-secondary hover:bg-surface-muted"
+                  }
+                >
+                  <span>{province.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       <Checkbox

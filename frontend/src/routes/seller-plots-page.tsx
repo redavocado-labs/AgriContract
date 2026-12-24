@@ -1,11 +1,11 @@
 import { useState } from "react"
 
+import { provinceNameByCode, useProvinces } from "@/features/listings"
 import { PlotRow, type PlotEudrStatus } from "@/features/plots"
 import type { PlotRegistryItem } from "@/features/seller-catalog/api/catalog"
 import { AddPlotModal } from "@/features/seller-catalog/components/add-plot-modal"
 import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { plotStatusLabels } from "@/features/seller-catalog/lib/plot-labels"
-import { declaredProvinceLabel } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { cn } from "@/shared/lib/utils"
 import { BottomSheet } from "@/shared/ui/bottom-sheet"
@@ -44,13 +44,17 @@ export function SellerPlotsPage() {
   const [filterOpen, setFilterOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const query = useMyPlots(page)
+  const provincesQuery = useProvinces()
 
   const allItems = query.data?.content ?? []
   const normalizedSearch = search.trim().toLowerCase()
   const items = allItems.filter((item) => {
     if (filter !== "ALL" && mapPlotEudr(item) !== filter) return false
     if (!normalizedSearch) return true
-    const provinceLabel = declaredProvinceLabel(item.declaredProvince)
+    const provinceLabel = provinceNameByCode(
+      provincesQuery.data,
+      item.declaredProvince
+    )
     return (
       item.householdLabel.toLowerCase().includes(normalizedSearch) ||
       item.registryEntryId.toLowerCase().includes(normalizedSearch) ||
@@ -191,7 +195,10 @@ export function SellerPlotsPage() {
               <PlotRow
                 key={item.registryEntryId}
                 name={item.householdLabel}
-                province={declaredProvinceLabel(item.declaredProvince)}
+                province={provinceNameByCode(
+                  provincesQuery.data,
+                  item.declaredProvince
+                )}
                 areaHectares={item.areaHectares}
                 eudrStatus={mapPlotEudr(item)}
                 sourceLabel={item.source === "KML_IMPORT" ? "Đa giác KML" : "Ghim GPS"}

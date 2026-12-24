@@ -1,11 +1,11 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 
+import { provinceNameByCode, useProvinces } from "@/features/listings"
 import {
   COFFEE_TYPE_LABEL,
   formatKg,
   getRfqAvailableActions,
-  provinceLabel,
   rfqCloseReasonLabel,
   RfqDetailAside,
   rfqError,
@@ -34,6 +34,7 @@ import { useToast } from "@/shared/ui/toast"
 
 export function RfqDetailPage() {
   const { rfqId = "" } = useParams()
+  const provincesQuery = useProvinces()
   const navigate = useNavigate()
   const toast = useToast()
   const [editing, setEditing] = useState(false)
@@ -90,7 +91,9 @@ export function RfqDetailPage() {
   const title = `${COFFEE_TYPE_LABEL[rfq.coffeeType]} · ${formatKg(rfq.quantityKg)}`
   const provincesText =
     rfq.sourceProvinceCodes.length > 0
-      ? rfq.sourceProvinceCodes.map(provinceLabel).join(", ")
+      ? rfq.sourceProvinceCodes
+          .map((code) => provinceNameByCode(provincesQuery.data, code))
+          .join(", ")
       : "Mọi tỉnh"
 
   async function handleUpdate(input: RfqInput) {

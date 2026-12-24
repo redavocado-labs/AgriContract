@@ -8,13 +8,13 @@ import {
   sellerResponsibilityMeta,
   usePlotEudrAssessment,
 } from "@/features/eudr"
+import { provinceNameByCode, useProvinces } from "@/features/listings"
 import {
   PlotEditPanel,
   PlotEvidencePanel,
 } from "@/features/seller-catalog/components/plot-actions-panel"
 import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { hasOpenReview } from "@/features/seller-catalog/lib/plot-labels"
-import { declaredProvinceLabel } from "@/features/seller-catalog/lib/provinces"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { TwoColumn } from "@/shared/layout"
 import { Button } from "@/shared/ui/button"
@@ -29,6 +29,7 @@ export function SellerPlotDetailPage() {
   const { id = "" } = useParams()
   const [editing, setEditing] = useState(false)
   const query = useMyPlots(0)
+  const provincesQuery = useProvinces()
   const plot = query.data?.content.find((item) => item.registryEntryId === id)
   const eudrQuery = usePlotEudrAssessment(
     plot?.registryEntryId ?? "",
@@ -74,7 +75,10 @@ export function SellerPlotDetailPage() {
   // D111: an open UC12 review locks the shape like a pending forest check; the server answers 409 PLOT_UNDER_REVIEW
   const underReview = plot.geoVerificationStatus === "PENDING" || hasOpenReview(plot)
   const needsEvidence = plot.review?.status === "NEEDS_EVIDENCE"
-  const provinceLabel = declaredProvinceLabel(plot.declaredProvince)
+  const provinceLabel = provinceNameByCode(
+    provincesQuery.data,
+    plot.declaredProvince
+  )
   const eudrLabels = eudrQuery.data?.labels
   const overallMeta = eudrLabels
     ? eudrStatusMeta(eudrLabels.eudrStatus)
