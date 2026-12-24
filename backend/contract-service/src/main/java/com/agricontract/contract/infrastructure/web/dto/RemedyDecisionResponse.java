@@ -1,6 +1,6 @@
 package com.agricontract.contract.infrastructure.web.dto;
 
-import com.agricontract.contract.domain.model.remedy.RemedyDecision;
+import com.agricontract.contract.application.dto.RemedyDecisionView;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
@@ -16,7 +16,7 @@ public record RemedyDecisionResponse(String remedyDecisionId, String status, Str
     public record Leg(String remedyLegId, String remedyType, String fundType, String role, String amount) {
     }
 
-    public static RemedyDecisionResponse from(RemedyDecision d) {
+    public static RemedyDecisionResponse from(RemedyDecisionView d) {
         return new RemedyDecisionResponse(d.remedyDecisionId(), d.status().name(), d.decisionSource().name(),
                 name(d.finalBreachingRole()), name(d.breachReasonCode()), name(d.qualityDisposition()),
                 d.penaltyAmount().wire(), d.penaltyDebtAmount().wire(), name(d.inspectionFeeParty()),

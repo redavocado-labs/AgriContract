@@ -9,8 +9,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /** listActiveActionConsentStatements (#849): the same sentences for everyone, no contract data in them. */
 @RestController
@@ -22,12 +20,7 @@ public class ConsentStatementController {
     @GetMapping("/api/v1/contracts/consent-statements")
     public List<Response> listActiveActionConsentStatements(@RequestParam(required = false) String action,
                                                            Authentication caller) {
-        return statements.execute(action, roles(caller)).stream().map(Response::from).toList();
-    }
-
-    private static Set<String> roles(Authentication caller) {
-        return caller.getAuthorities().stream().map(a -> a.getAuthority().replaceFirst("^ROLE_", ""))
-                .collect(Collectors.toSet());
+        return statements.execute(action, CallerRoles.of(caller)).stream().map(Response::from).toList();
     }
 
     public record Response(String code, String actionType, String role, String statementVersion, String text,

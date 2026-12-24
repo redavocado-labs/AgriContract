@@ -1,9 +1,9 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.*;
 import com.agricontract.contract.application.usecase.*;
 import com.agricontract.contract.common.PaginatedResponse;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.infrastructure.terms.JcsTermsCanonicalizer;
 import com.agricontract.contract.infrastructure.web.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,7 +14,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
@@ -43,12 +42,7 @@ public class ContractController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        boolean buyerOrSeller = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
-        if (!buyerOrSeller) {
-            throw new UnauthorizedContractActionException("Only BUYER or SELLER can revise contract terms.");
-        }
+        ContractAction.REVISE_TERMS.requireAllowed(CallerRoles.of(auth));
         CoffeeContractView view = updateContractTermsUseCase.execute(new UpdateContractTermsCommand(
                 contractId.toString(), auth.getName(), idempotencyKey, termsReader.readInput(body)));
         return ResponseEntity.ok(CoffeeContractResponse.from(view));
@@ -64,12 +58,7 @@ public class ContractController {
             @PathVariable UUID contractId,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             Authentication auth) {
-        boolean buyerOrSeller = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
-        if (!buyerOrSeller) {
-            throw new UnauthorizedContractActionException("Only BUYER or SELLER can withdraw an offer.");
-        }
+        ContractAction.WITHDRAW_OFFER.requireAllowed(CallerRoles.of(auth));
         withdrawOfferUseCase.execute(new WithdrawOfferCommand(contractId.toString(), auth.getName(), idempotencyKey));
         return ResponseEntity.noContent().build();
     }
@@ -85,12 +74,7 @@ public class ContractController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        boolean buyer = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch("ROLE_BUYER"::equals);
-        if (!buyer) {
-            throw new UnauthorizedContractActionException("Only a BUYER can offer a contract.");
-        }
+        ContractAction.OFFER_CONTRACT.requireAllowed(CallerRoles.of(auth));
         CreateContractRequest request = termsReader.readStrict(body, CreateContractRequest.class).requireComplete();
         CreateContractUseCase.Result result = createContractUseCase.execute(new CreateContractCommand(
                 auth.getName(), idempotencyKey, request.listingId().toString(), request.listingVersionToken(),
@@ -109,10 +93,7 @@ public class ContractController {
     public ResponseEntity<?> getContract(
             @PathVariable String contractId,
             Authentication auth) {
-        boolean isAdmin = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch("ROLE_ADMIN"::equals);
-        ContractDetail detail = getContractUseCase.execute(contractId, auth.getName(), isAdmin);
+        ContractDetail detail = getContractUseCase.execute(contractId, auth.getName(), CallerRoles.of(auth));
         return detail.isCoffee()
                 ? ResponseEntity.ok(CoffeeContractResponse.from(detail.coffee()))
                 : ResponseEntity.ok(detail.legacy());
@@ -134,12 +115,7 @@ public class ContractController {
     public ResponseEntity<byte[]> exportMyContracts(
             @ModelAttribute @Valid ExportContractsRequest request,
             Authentication auth) {
-        boolean buyerOrSeller = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
-        if (!buyerOrSeller) {
-            throw new UnauthorizedContractActionException("Only BUYER or SELLER can export contracts.");
-        }
+        ContractAction.EXPORT_CONTRACTS.requireAllowed(CallerRoles.of(auth));
         byte[] csv = ContractCsv.of(auth.getName(), exportContractsUseCase.execute(request.toFilter(auth.getName())));
         String filename = "hop-dong-" + LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) + ".csv";
         return ResponseEntity.ok()
@@ -148,5 +124,4 @@ public class ContractController {
                         ContentDisposition.attachment().filename(filename).build().toString())
                 .body(csv);
     }
-
 }

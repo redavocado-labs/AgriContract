@@ -1,5 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.application.dto.BreachCaseView;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.dto.BreachCaseCommands;
 import com.agricontract.contract.application.exception.BreachCaseNotFoundException;
@@ -85,10 +86,10 @@ public class ReportBreachCaseUseCase {
     private final TransactionRunner transactions;
     private final Clock clock;
 
-    public BreachCase execute(BreachCaseCommands.Report command) {
+    public BreachCaseView execute(BreachCaseCommands.Report command) {
         Result result = transactions.inTransaction(() -> report(command));
         attachment.confirmNow(result.named());
-        return result.breachCase();
+        return BreachCaseView.from(result.breachCase());
     }
 
     private record Result(BreachCase breachCase, List<String> named) {

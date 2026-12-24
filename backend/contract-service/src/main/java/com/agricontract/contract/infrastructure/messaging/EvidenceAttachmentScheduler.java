@@ -1,6 +1,6 @@
 package com.agricontract.contract.infrastructure.messaging;
 
-import com.agricontract.contract.application.service.EvidenceAttachment;
+import com.agricontract.contract.application.usecase.RetryEvidenceAttachmentsUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,12 +11,12 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class EvidenceAttachmentScheduler {
-    private final EvidenceAttachment attachment;
+    private final RetryEvidenceAttachmentsUseCase retryAttachments;
 
     @Scheduled(fixedDelayString = "${contract.milestone.evidence-attach-retry-interval:PT5M}")
     public void retry() {
         try {
-            int confirmed = attachment.retryPending();
+            int confirmed = retryAttachments.execute();
             if (confirmed > 0) {
                 log.info("event=evidence_confirm_attached_retried count={}", confirmed);
             }

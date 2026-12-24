@@ -1,5 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.application.dto.RemedyDecisionView;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.dto.MilestoneDetailView;
 import com.agricontract.contract.application.dto.MilestoneSummary;
@@ -60,7 +61,7 @@ public class GetMilestoneDetailUseCase {
                     summary.effectiveDeliveryDeadline(), summary.fundingCure(), sellerDeclaration(milestone),
                     buyerReceipt(milestone, readable.contract()), flag(milestone),
                     evidence.findByMilestoneId(milestoneId), disputeExit(readable.contract(), milestone),
-                    remedyDecisions.findCurrentByMilestoneId(milestoneId).orElse(null),
+                    remedyDecisions.findCurrentByMilestoneId(milestoneId).map(RemedyDecisionView::from).orElse(null),
                     breachCases.findByMilestoneId(milestoneId).map(c -> c.breachCaseId()).orElse(null),
                     latestClaim(claims), com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim
                             .claimsLeft(claims));

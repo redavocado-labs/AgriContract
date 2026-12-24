@@ -1,6 +1,5 @@
 package com.agricontract.contract.application.dto;
 
-import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.breach.DecisionSource;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 
@@ -43,7 +42,7 @@ public final class BreachCaseCommands {
     }
 
     /** One page of the Arbitrator queue. */
-    public record BreachCasePageView(List<BreachCase> content, int page, int size, long totalElements,
+    public record BreachCasePageView(List<BreachCaseView> content, int page, int size, long totalElements,
                                      int totalPages) {
     }
 }

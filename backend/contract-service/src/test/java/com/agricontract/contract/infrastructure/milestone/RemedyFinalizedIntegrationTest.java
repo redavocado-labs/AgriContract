@@ -28,7 +28,7 @@ import com.agricontract.contract.application.dto.BreachCaseCommands;
 import com.agricontract.contract.application.usecase.GetBreachCaseUseCase;
 import com.agricontract.contract.application.usecase.ContestBreachDecisionUseCase;
 import com.agricontract.contract.application.usecase.ExpireContestWindowsUseCase;
-import com.agricontract.contract.application.usecase.FinalizeRemedyDecisionUseCase;
+import com.agricontract.contract.application.service.RemedyDecisionFinalizer;
 import com.agricontract.contract.application.usecase.ListBreachCasesForArbitrationUseCase;
 import com.agricontract.contract.application.usecase.ResolveBreachCaseUseCase;
 import com.agricontract.contract.application.usecase.ReviewBreachCaseUseCase;
@@ -151,7 +151,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         RecordSellerWeighedUseCase.class, RecordBuyerReceiptUseCase.class, ConfirmMilestoneCleanUseCase.class,
         AutoConfirmMilestonesUseCase.class, MilestoneCleanSettlement.class, EvidenceAttachment.class, RecordFileScanResultUseCase.class,
         MilestoneReadAccess.class, GetMilestoneDetailUseCase.class, ReadMilestoneEvidenceUseCase.class,
-        FileScanResultConsumer.class, ApplyInspectionReportUseCase.class, FinalizeRemedyDecisionUseCase.class, InspectionReportConfirmedConsumer.class,
+        FileScanResultConsumer.class, ApplyInspectionReportUseCase.class, RemedyDecisionFinalizer.class, InspectionReportConfirmedConsumer.class,
         ContestBreachDecisionUseCase.class, ExpireContestWindowsUseCase.class, RemedyFinalizedIntegrationTest.Fakes.class})
 @Testcontainers
 class RemedyFinalizedIntegrationTest {
@@ -219,7 +219,7 @@ class RemedyFinalizedIntegrationTest {
     @Autowired JdbcBreachCaseRepository breachCases;
     @Autowired ReviewBreachCaseUseCase reviewCase;
     @Autowired ResolveBreachCaseUseCase resolveCase;
-    @Autowired FinalizeRemedyDecisionUseCase finalizeRemedy;
+    @Autowired RemedyDecisionFinalizer finalizeRemedy;
     @Autowired com.agricontract.contract.application.usecase.SendMilestoneRemindersUseCase reminders;
     @Autowired com.agricontract.contract.application.usecase.RecordMilestoneFundingResultUseCase fundingResults;
     @Autowired com.agricontract.contract.application.usecase.CommitTerminalAfterLockClearedUseCase commitTerminal;
@@ -670,7 +670,7 @@ class RemedyFinalizedIntegrationTest {
         assertThat(waiting.getPendingTerminalStatus().name()).isEqualTo("SETTLED");
         assertThat(events("contract.settled")).isEmpty();
         // D99: the contract detail lists its milestones and shows the deposit return as waiting for the money.
-        var view = getContract.execute(id(), BUYER, false).coffee();
+        var view = getContract.execute(id(), BUYER, java.util.Set.of("BUYER")).coffee();
         assertThat(view.milestones()).extracting(m -> m.milestone().milestoneIndex()).containsExactly(1, 2);
         assertThat(view.milestones()).allMatch(m -> m.milestone().status() == MilestoneStatus.SETTLED);
         assertThat(view.terminalDecision().moneyCleared()).isFalse();
@@ -693,7 +693,7 @@ class RemedyFinalizedIntegrationTest {
             return null;
         });
         assertThat(contracts.findById(contract.getContractId()).orElseThrow().getStatus().name()).isEqualTo("SETTLED");
-        assertThat(getContract.execute(id(), SELLER, false).coffee().terminalDecision().moneyCleared()).isTrue();
+        assertThat(getContract.execute(id(), SELLER, java.util.Set.of("SELLER")).coffee().terminalDecision().moneyCleared()).isTrue();
         assertThat(events("contract.settled")).hasSize(1);
         FrozenSchemas.assertEvent("contractSettled", events("contract.settled").get(0));
     }

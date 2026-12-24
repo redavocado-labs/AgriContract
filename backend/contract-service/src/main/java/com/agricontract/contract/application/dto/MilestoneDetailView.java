@@ -31,7 +31,7 @@ public record MilestoneDetailView(String contractId, Milestone milestone, VndAmo
                                   SellerDeclaration sellerDeclaration,
                                   BuyerReceiptBlock buyerReceipt, FlagBlock flag,
                                   List<MilestoneEvidenceFile> evidence, DisputeExitBlock disputeExit,
-                                  com.agricontract.contract.domain.model.remedy.RemedyDecision remedyDecision,
+                                  RemedyDecisionView remedyDecision,
                                   String breachCaseId, ForceMajeureCommands.ClaimView forceMajeure,
                                   int forceMajeureClaimsLeft) {
 

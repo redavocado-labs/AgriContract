@@ -1,5 +1,7 @@
 package com.agricontract.audit.application.usecase;
 
+import com.agricontract.audit.application.service.AuditChainAppender;
+import com.agricontract.audit.domain.model.AuditRecord;
 import com.agricontract.audit.application.dto.AuditIngestCommand;
 import com.agricontract.audit.application.dto.AdminRecordsQuery;
 import com.agricontract.audit.application.dto.AuditRecordPage;
@@ -36,15 +38,15 @@ public class ReadAuditTrailUseCase {
 
     private final AuditRecordRepository records;
     private final VerifyAuditChainUseCase verify;
-    private final IngestAuditEventUseCase ingest;
+    private final AuditChainAppender chain;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     public ReadAuditTrailUseCase(AuditRecordRepository records, VerifyAuditChainUseCase verify,
-                                 IngestAuditEventUseCase ingest, TransactionRunner transactions, Clock clock) {
+                                 TransactionRunner transactions, Clock clock) {
         this.records = records;
         this.verify = verify;
-        this.ingest = ingest;
+        this.chain = new AuditChainAppender(records, transactions, clock);
         this.transactions = transactions;
         this.clock = clock;
     }
@@ -65,7 +67,7 @@ public class ReadAuditTrailUseCase {
 
     /** The contract's chain for ADMIN; the read is recorded (AUDIT_VIEWED) or nothing is returned. */
     public AuditTrailView forAdmin(String contractId, String adminUserId) {
-        // The view is written first: the ingest takes the chain lock, which must be the transaction's first statement.
+        // The view is written first: the append takes the chain lock, which must be the transaction's first statement.
         // No such contract rolls the view back with the 404.
         return transactions.inTransaction(() -> {
             Map<String, Object> content = new LinkedHashMap<>();
@@ -151,7 +153,9 @@ public class ReadAuditTrailUseCase {
     }
 
     private void recordView(Map<String, Object> content) {
-        ingest.execute(new AuditIngestCommand(SubjectType.SYSTEM, "SYSTEM", VIEWED_SOURCE_TYPE, VIEWED_EVENT_TYPE,
-                UUID.randomUUID().toString(), null, null, null, clock.instant(), content));
+        AuditRecord viewed = chain.append(new AuditIngestCommand(SubjectType.SYSTEM, "SYSTEM", VIEWED_SOURCE_TYPE,
+                VIEWED_EVENT_TYPE, UUID.randomUUID().toString(), null, null, null, clock.instant(), content)).record();
+        log.info("event=audit_record_ingested sourceType={} sourceEventId={} subjectType={} subjectId={}",
+                viewed.sourceType(), viewed.sourceEventId(), viewed.subjectType(), viewed.subjectId());
     }
 }

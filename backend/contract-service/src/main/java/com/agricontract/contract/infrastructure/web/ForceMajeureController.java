@@ -1,10 +1,10 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.ForceMajeureCommands;
 import com.agricontract.contract.application.usecase.ClaimForceMajeureUseCase;
 import com.agricontract.contract.application.usecase.ListForceMajeureClaimsForArbitrationUseCase;
 import com.agricontract.contract.application.usecase.ResolveForceMajeureUseCase;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.infrastructure.web.dto.ForceMajeureClaimResponse;
 import com.agricontract.contract.infrastructure.web.dto.ForceMajeureRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,7 +44,7 @@ public class ForceMajeureController {
     public ResponseEntity<Void> claimForceMajeure(@PathVariable UUID contractId, @PathVariable UUID milestoneId,
                                                   @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                                                   @RequestBody String body, Authentication auth) {
-        requireRole(auth, "ROLE_SELLER", "Only the SELLER can claim force majeure.");
+        ContractAction.CLAIM_FORCE_MAJEURE.requireAllowed(CallerRoles.of(auth));
         claim.requireSellerOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
         ForceMajeureRequest.Claim request = ForceMajeureRequest.Claim.parse(objectMapper, body);
         claim.execute(new ForceMajeureCommands.Claim(contractId.toString(), milestoneId.toString(), auth.getName(),
@@ -61,7 +60,7 @@ public class ForceMajeureController {
     public ResponseEntity<Void> resolveForceMajeure(@PathVariable UUID contractId, @PathVariable UUID milestoneId,
                                                     @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                                                     @RequestBody String body, Authentication auth) {
-        requireRole(auth, "ROLE_ARBITRATOR", "Only an ARBITRATOR can decide a force majeure claim.");
+        ContractAction.RESOLVE_FORCE_MAJEURE.requireAllowed(CallerRoles.of(auth));
         resolve.requireMilestoneOfContract(contractId.toString(), milestoneId.toString());
         ForceMajeureRequest.Resolve request = ForceMajeureRequest.Resolve.parse(objectMapper, body);
         resolve.execute(new ForceMajeureCommands.Resolve(contractId.toString(), milestoneId.toString(),
@@ -76,14 +75,7 @@ public class ForceMajeureController {
     public ResponseEntity<ForceMajeureClaimResponse.Page> listForceMajeureClaimsForArbitration(
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
             Authentication auth) {
-        requireRole(auth, "ROLE_ARBITRATOR", "Only an ARBITRATOR can read the force majeure queue.");
+        ContractAction.READ_FORCE_MAJEURE_QUEUE.requireAllowed(CallerRoles.of(auth));
         return ResponseEntity.ok(ForceMajeureClaimResponse.Page.from(list.execute(page, size)));
-    }
-
-    private static void requireRole(Authentication auth, String role, String message) {
-        boolean has = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).anyMatch(role::equals);
-        if (!has) {
-            throw new UnauthorizedContractActionException(message);
-        }
     }
 }
