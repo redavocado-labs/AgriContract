@@ -155,16 +155,18 @@ export async function verifyGlobalAuditChain(
 
 export async function exportAuditRecordsCsv(params: {
   contractId?: string
+  subjectType?: AuditSubjectType
   from: string
   to: string
 }): Promise<void> {
   const response = await apiClient.get("/api/v1/admin/audit/export", {
     params: {
       ...(params.contractId ? { contractId: params.contractId } : {}),
+      ...(params.subjectType ? { subjectType: params.subjectType } : {}),
       from: params.from,
       to: params.to,
     },
-    responseType: "blob",
+    responseType: "arraybuffer",
   })
   const blob =
     response.data instanceof Blob
