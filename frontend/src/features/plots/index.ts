@@ -8,4 +8,8 @@ export {
   plotReviewStatusVariant,
   verificationLevelLabel,
 } from "./lib/presentation"
-export { plotReviewStatuses } from "./api/plot-reviews"
+export {
+  plotReviewStatuses,
+  type PlotGeoJson,
+  type PlotGeometryView,
+} from "./api/plot-reviews"
