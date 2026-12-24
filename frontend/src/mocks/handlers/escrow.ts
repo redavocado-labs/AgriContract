@@ -3,8 +3,13 @@ import type {
   ContractEscrow,
   EscrowEntry,
   EscrowSummary,
+  FailedMoneyLeg,
 } from "@/features/escrow"
-import { CONTRACT_2_ID, CONTRACT_ID } from "../fixtures/bf04"
+import {
+  CONTRACT_2_ID,
+  CONTRACT_ID,
+  PENDING_CONTRACT_ID,
+} from "../fixtures/bf04"
 
 const MILESTONE_1_ID = "a1100000-0000-4000-8000-000000000001"
 const MILESTONE_2_ID = "a1100000-0000-4000-8000-000000000002"
@@ -117,7 +122,74 @@ export function mockContractEscrow(contractId: string): ContractEscrow {
   }
 }
 
+export const MOCK_FAILED_MONEY_LEGS: FailedMoneyLeg[] = [
+  {
+    kind: "DEPOSIT_LOCK",
+    contractId: PENDING_CONTRACT_ID,
+    milestoneId: null,
+    amount: "77500000.00",
+    failureReason: "INSUFFICIENT_BALANCE",
+    failedAttempts: 3,
+    nextAttemptAt: null,
+    buyerOrgName: null,
+    sellerOrgName: null,
+  },
+  {
+    kind: "REMEDY_LEG",
+    contractId: CONTRACT_ID,
+    milestoneId: MILESTONE_1_ID,
+    amount: "15000000.00",
+    failureReason: "SYSTEM_LOCKED",
+    failedAttempts: 5,
+    nextAttemptAt: null,
+    buyerOrgName: null,
+    sellerOrgName: null,
+  },
+  {
+    kind: "SETTLEMENT_LEG",
+    contractId: CONTRACT_2_ID,
+    milestoneId: MILESTONE_2_ID,
+    amount: "190000000.00",
+    failureReason: "RAW_UPSTREAM_TIMEOUT",
+    failedAttempts: 2,
+    nextAttemptAt: "2026-12-24T06:00:00Z",
+    buyerOrgName: null,
+    sellerOrgName: null,
+  },
+]
+
 export const escrowHandlers = [
+  http.get("*/api/v1/escrows/failed-legs", ({ request }) => {
+    const url = new URL(request.url)
+    const kind = url.searchParams.get("kind")
+    const page = Math.max(0, Number(url.searchParams.get("page") ?? "0") || 0)
+    const size = Math.min(
+      100,
+      Math.max(1, Number(url.searchParams.get("size") ?? "20") || 20)
+    )
+    const filtered = kind
+      ? MOCK_FAILED_MONEY_LEGS.filter((item) => item.kind === kind)
+      : MOCK_FAILED_MONEY_LEGS
+    const start = page * size
+    return HttpResponse.json({
+      content: filtered.slice(start, start + size),
+      page,
+      size,
+      totalElements: filtered.length,
+      totalPages: Math.ceil(filtered.length / size),
+    })
+  }),
+
+  http.post(
+    "*/api/v1/contracts/:contractId/activation/retry-deposit-lock",
+    () => new HttpResponse(null, { status: 204 })
+  ),
+
+  http.post(
+    "*/api/v1/contracts/:contractId/remedy/retry-legs",
+    () => new HttpResponse(null, { status: 204 })
+  ),
+
   http.get("*/api/v1/escrows/summary", () => {
     return HttpResponse.json(MOCK_ESCROW_SUMMARY)
   }),
