@@ -85,7 +85,7 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | `/operations` ★ | Operator | Today's queues (S-08), counts from the queues below |
 | `/operations/kyc` | Operator | `listPendingUsers`, `getKycProfile`, `verifyUser`, `rejectUser` live · KYC documents planned |
 | `/operations/plot-reviews(/:reviewId)` | Operator | `listPlotReviews`, `getPlotReview`, `decidePlotReview` live |
-| `/operations/listings` ★, `/operations/categories` ★ | Operator | `searchListingsForStaff`, `suspendListing` planned · `approveCategory`, `rejectCategory`, `assignCategoryCommodity` live |
+| `/operations/listings` ★, `/operations/categories` ★ | Operator | `searchListingsForStaff`, `suspendListing`, `unsuspendListing`, `listCategoriesForReview`, `approveCategory`, `rejectCategory`, `assignCategoryCommodity`, `renameCategory`, `archiveCategory`, `unarchiveCategory` live |
 | `/operations/contracts/:id` ★ | Operator | `searchContractsForStaff`, `getContractForStaff` planned |
 | `/operations/milestone-funding`, `/operations/remedy` | Operator | `listMilestoneFundingFailures`, `retryMilestoneFunding`, `retryDepositLock`, `retryRemedyLegs`, `listFailedMoneyLegs` live |
 | `/operations/level2` | Operator | Level 2: not coded |

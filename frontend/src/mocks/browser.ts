@@ -3,6 +3,7 @@ import { bf04Handlers, installBf04AuthSession } from "./handlers/bf04"
 import { bf04ExportHandlers } from "./handlers/bf04-exports"
 import { contractSignatureHandlers } from "./handlers/contract-signatures"
 import { escrowHandlers } from "./handlers/escrow"
+import { moderationHandlers } from "./handlers/moderation"
 import { notificationHandlers } from "./handlers/notifications"
 import { plannedHandlers } from "./handlers/planned"
 import { securityHandlers } from "./handlers/security"
@@ -27,6 +28,7 @@ export async function startMocks(mode: MockMode): Promise<void> {
           ...escrowHandlers,
           ...bf04ExportHandlers,
           ...securityHandlers,
+          ...moderationHandlers,
           ...bf04Handlers,
         ]
       : // contract-signatures passes reads through to the real backend, so never with the offline bf04 mock
