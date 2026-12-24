@@ -227,10 +227,14 @@ export function offerWithdrawnBody(
   ].join('\n');
 }
 
-/** Shared by every termination nobody is at fault for. */
+/**
+ * Shared by every termination nobody is at fault for. It speaks of this
+ * termination only: an earlier breach decision may already have forfeited part
+ * of a deposit, and the command does not carry that (#1090).
+ */
 const NO_FAULT_LINES = [
-  'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
-  'của hai bên không bị ảnh hưởng.',
+  'Không bên nào có lỗi: không áp dụng phạt, không mất thêm tiền cọc vì việc',
+  'chấm dứt này, và uy tín của hai bên không bị ảnh hưởng.',
 ];
 
 /** The money legs under `heading`, told as done; `none` when nothing moved. */
@@ -281,7 +285,7 @@ function endedMilestoneLines(
 }
 
 /**
- * The email text of `contract-mutual-termination/v2`. Changing it is a new
+ * The email text of `contract-mutual-termination/v3`. Changing it is a new
  * template version: rows already written name the text they sent. Neutral
  * wording: it names neither party, and never who proposed or confirmed. Lines
  * stay within 76 characters.
@@ -303,7 +307,7 @@ export function mutualTerminationBody(
 }
 
 /**
- * The email text of `contract-mutual-replacement/v1`. Changing it is a new
+ * The email text of `contract-mutual-replacement/v2`. Changing it is a new
  * template version. Neutral wording: it names neither party. The new contract
  * locks its own deposits from zero (§6.6), so the reader must not expect the
  * old ones to be carried over. Lines stay within 76 characters.
@@ -331,7 +335,7 @@ export function mutualReplacementBody(
 }
 
 /**
- * The email text of `contract-terminated-for-force-majeure/v1`. Changing it
+ * The email text of `contract-terminated-for-force-majeure/v2`. Changing it
  * is a new template version. Lines stay within 76 characters.
  */
 export function terminationForForceMajeureBody(
@@ -349,8 +353,8 @@ export function terminationForForceMajeureBody(
     ...moneyLines(
       command,
       [
-        'Tiền của đợt (nếu có) được chia theo khối lượng thực giao; tiền cọc được',
-        'trả lại cho bên đã nộp (mỗi dòng ghi bên nhận):',
+        'Tiền của đợt (nếu có) được chia theo khối lượng thực giao; tiền cọc còn lại',
+        'được trả lại cho bên đã nộp (mỗi dòng ghi bên nhận):',
       ],
       ['Việc chấm dứt này không làm chuyển khoản tiền nào.'],
     ),
@@ -359,7 +363,7 @@ export function terminationForForceMajeureBody(
 }
 
 /**
- * The email text of `contract-terminated-for-activation-failure/v1`. Changing
+ * The email text of `contract-terminated-for-activation-failure/v2`. Changing
  * it is a new template version. No milestone lines: the contract never became
  * ACTIVE. Lines stay within 76 characters.
  */
