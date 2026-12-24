@@ -14,6 +14,7 @@ import com.agricontract.product.application.dto.StaffListingRow;
 import com.agricontract.product.application.dto.UserEligibility;
 import com.agricontract.product.application.port.SellerReputationPort;
 import com.agricontract.product.application.port.UserContactPort;
+import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserEligibilityPort;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ListingNotFoundException;
@@ -144,6 +145,7 @@ class ListingModerationIntegrationTest {
     @Autowired private ListingRepository listingRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
     @MockBean private UserEligibilityPort userEligibilityPort;
+    @MockBean private SellerOrganizationPort organizationPort;
     @MockBean private UserContactPort userContactPort;
     @MockBean private SellerReputationPort sellerReputationPort;
 
@@ -311,6 +313,8 @@ class ListingModerationIntegrationTest {
             jdbcTemplate.update("UPDATE listings SET created_at = ? WHERE listing_id = ?",
                     "2026-12-01 0" + i + ":00:00", "listing-" + i);
         }
+        jdbcTemplate.update("UPDATE listings SET seller_organization_id = '6f1c2a5e-0000-4000-8000-000000000001', "
+                + "seller_org_name = 'HTX Ea Tu' WHERE listing_id = 'listing-1'");
         closeUseCase.execute(SELLER, OTHER_ID.value(), key());
         suspend(key());
 
@@ -318,7 +322,7 @@ class ListingModerationIntegrationTest {
         assertThat(all.content()).extracting(StaffListingRow::listingId)
                 .containsExactly("listing-3", "listing-2", "listing-1");
         assertThat(all.content().get(2).suspended()).isTrue();
-        assertThat(all.content().get(0).sellerOrgName()).isNull();
+        assertThat(all.content()).extracting(StaffListingRow::sellerOrgName).containsExactly(null, null, "HTX Ea Tu");
         assertThat(all.content().get(0).createdAt()).isNotNull();
 
         assertThat(staffSearch.execute(new StaffListingFilter(null, null, true), PAGE).content())

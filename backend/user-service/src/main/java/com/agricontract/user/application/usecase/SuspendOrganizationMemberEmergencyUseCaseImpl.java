@@ -35,8 +35,9 @@ import java.util.Objects;
  * suspendOrganizationMemberEmergency (design §10.5): one OPERATOR suspends a member at once, on a REPRESENTATIVE_REQUEST
  * the OPERATOR verified (APPROVED) or while a REPRESENTATIVE_CHANGE of that organization is in review. It only reduces
  * rights, so no checker. A change suspends only the current representative and its decision ends the suspension; a
- * request from a notice link suspends only the member it names (409 otherwise). Already suspended is a no-op; audited
- * with the request reference and the reason.
+ * request from a notice link suspends only the member it names (409 otherwise). Already suspended is a no-op, except
+ * that a request takes over a suspension made on a change, so the change no longer ends it; audited with the request
+ * reference and the reason.
  */
 @Slf4j
 @Service
@@ -83,7 +84,7 @@ public class SuspendOrganizationMemberEmergencyUseCaseImpl implements SuspendOrg
                     .filter(m -> m.getOrganizationId().equals(c.organizationId()))
                     .orElseThrow(() -> OrganizationNotFoundException.member(c.organizationId(), c.userId()));
             Instant now = OrganizationClock.now(clock);
-            if (!member.suspend(c.reason().trim(), review.getReviewId(), now)) {
+            if (!member.suspend(c.reason().trim(), review.getReviewId(), review.getKind(), now)) {
                 return;
             }
             memberships.update(member);

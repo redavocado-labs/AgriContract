@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.persistence.entity;
 
+import com.agricontract.user.domain.model.vo.OrganizationReviewKind;
 import com.agricontract.user.domain.model.vo.MembershipStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -54,6 +55,10 @@ public class OrganizationMembershipJpaEntity {
 
     @Column(name = "suspension_review_id", length = 36, columnDefinition = "CHAR(36)")
     private String suspensionReviewId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "suspension_review_kind", length = 30)
+    private OrganizationReviewKind suspensionReviewKind;
 
     @Column(name = "joined_at", nullable = false)
     private Instant joinedAt;

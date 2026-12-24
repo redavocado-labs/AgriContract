@@ -86,8 +86,8 @@ class CreateListingUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new CreateListingUseCaseImpl(listingRepository, productRepository, categoryRepository,
-                new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, clock),
-                new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)), organizationPort);
+                new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, organizationPort, clock),
+                new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)));
         lenient().when(userEligibilityPort.load(SELLER)).thenReturn(Optional.of(
                 new UserEligibility(SELLER, "VERIFIED", null, null)));
     }
@@ -177,26 +177,17 @@ class CreateListingUseCaseImplTest {
     @ParameterizedTest
     @CsvSource({"true, VERIFIED", "false, SUSPENDED", "false, PENDING_REVIEW"})
     void execute_suspendedMemberOrUnverifiedOrganization_is403_andSavesNothing(boolean suspended, String status) {
-        productExists();
-        when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
-                plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
         when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
                 new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe"), suspended, status)));
 
-        assertThatThrownBy(() -> create(request(List.of("plot-1")))).isInstanceOf(ActorNotEligibleException.class);
-        verify(listingRepository, never()).save(any(), any());
+        assertRejectedBeforeAnyLookup(ActorNotEligibleException.class);
     }
 
     @Test
     void execute_organizationUnreadable_failsClosedAndSavesNothing() {
-        productExists();
-        when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
-                plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
         when(organizationPort.membershipOf(SELLER)).thenThrow(new UserServiceUnavailableException("down", null));
 
-        assertThatThrownBy(() -> create(request(List.of("plot-1"))))
-                .isInstanceOf(UserServiceUnavailableException.class);
-        verify(listingRepository, never()).save(any(), any());
+        assertRejectedBeforeAnyLookup(UserServiceUnavailableException.class);
     }
 
     @Test

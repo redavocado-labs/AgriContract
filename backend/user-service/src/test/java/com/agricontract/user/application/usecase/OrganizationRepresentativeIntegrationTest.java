@@ -1,5 +1,7 @@
 package com.agricontract.user.application.usecase;
 
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import com.agricontract.user.application.dto.ApproveOrganizationReviewCommand;
 import com.agricontract.user.application.dto.EmergencySuspensionCommand;
 import com.agricontract.user.application.dto.KycDocumentFile;
@@ -183,6 +185,9 @@ class OrganizationRepresentativeIntegrationTest {
         assertThat(review.existingOrganizationId()).isEqualTo(organizationId);
         assertThat(review.documentIds()).hasSize(2);
         assertThat(review.submission().legalRepresentativeName()).isEqualTo("Nguyễn Văn Hùng");
+        assertThat(review.submission().requestType()).isEqualTo("REVOKE_AUTHORIZATION");
+        assertThat(review.submission().memberName()).isEqualTo("Nam");
+        assertThat(review.submission().memberUserId()).isNull();
         EmergencySuspensionCommand suspension = new EmergencySuspensionCommand(operatorA, UUID.randomUUID(),
                 organizationId, employee, reviewId, "Công văn thu hồi ủy quyền ngày 22/12");
         assertThatThrownBy(() -> suspend.execute(suspension)).isInstanceOf(OrganizationReviewConflictException.class);
@@ -328,6 +333,86 @@ class OrganizationRepresentativeIntegrationTest {
         assertThat(myOrganization.execute(representative).myPermissions())
                 .containsExactly("TRADE", "SIGN", "ADMINISTER");
         assertThat(myOrganization.execute(representative).isLegalRepresentative()).isTrue();
+    }
+
+    // Review round 2, Task 1: a verified request takes the suspension over, so rejecting the change leaves it. Both
+    // ways a request suspends: suspendOrganizationMemberEmergency, and the verification of a notice-link request.
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aVerifiedRequest_takesOverASuspensionMadeOnAChange(boolean namesTheMember) {
+        String changeReview = changeInReviewBy(trader("Nam"));
+        suspendRepresentative(changeReview, "Công ty yêu cầu tạm khoá người đại diện cũ");
+
+        String requestReview = verifiedRequest(namesTheMember);
+        if (!namesTheMember) {
+            suspendRepresentative(requestReview, "Công văn yêu cầu khoá");
+        }
+        assertThat(suspensionReview()).isEqualTo(requestReview);
+        rejectChange(changeReview);
+
+        assertThat(jdbc.queryForObject("SELECT status FROM organization_membership WHERE user_id = ?", String.class,
+                representative)).isEqualTo("SUSPENDED");
+        assertThat(myOrganization.execute(representative).myPermissions()).isEmpty();
+        assertThat(jdbc.queryForList("SELECT review_id FROM organization_audit_event"
+                + " WHERE action = 'MEMBER_SUSPENDED_EMERGENCY' ORDER BY id", String.class))
+                .containsExactly(changeReview, requestReview);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_audit_event"
+                + " WHERE action = 'MEMBER_SUSPENSION_ENDED'", Integer.class)).isZero();
+    }
+
+    @Test
+    void aChange_doesNotTakeOverASuspensionMadeOnARequest() {
+        String changeReview = changeInReviewBy(trader("Nam"));
+        String requestReview = verifiedRequest(false);
+        suspendRepresentative(requestReview, "Công văn yêu cầu khoá");
+
+        suspendRepresentative(changeReview, "Công ty yêu cầu tạm khoá người đại diện cũ");
+        assertThat(suspensionReview()).isEqualTo(requestReview);
+        rejectChange(changeReview);
+
+        assertThat(suspensionReview()).isEqualTo(requestReview);
+        assertThat(myOrganization.execute(representative).myPermissions()).isEmpty();
+        assertThat(jdbc.queryForList("SELECT review_id FROM organization_audit_event"
+                + " WHERE action = 'MEMBER_SUSPENDED_EMERGENCY'", String.class)).containsExactly(requestReview);
+    }
+
+    private String changeInReviewBy(String member) {
+        approveFully(submit.execute(application(member, ApplicantCapacity.AUTHORIZED_PERSON,
+                Set.of(OrganizationPermission.TRADE))));
+        OrganizationApplicationReceipt receipt = representativeChange.execute(new RepresentativeChangeCommand(member,
+                UUID.randomUUID(), "Lê Văn Nam", member, null,
+                List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, member))));
+        return jdbc.queryForObject("SELECT review_id FROM organization_representative_change WHERE change_id = ?",
+                String.class, receipt.applicationId());
+    }
+
+    // namesTheMember: as if the request came from a notice link about the representative
+    private String verifiedRequest(boolean namesTheMember) {
+        representativeRequest.execute(publicRequest(TAX_CODE, null));
+        if (namesTheMember) {
+            jdbc.update("UPDATE organization_representative_request SET member_user_id = ?", representative);
+        }
+        String reviewId = jdbc.queryForObject("SELECT review_id FROM organization_representative_request",
+                String.class);
+        propose.execute(new ProposeOrganizationReviewCommand(operatorA, UUID.randomUUID(), reviewId,
+                proposal(ReviewOutcome.APPROVE)));
+        return reviewId;
+    }
+
+    private void suspendRepresentative(String reviewId, String reason) {
+        suspend.execute(new EmergencySuspensionCommand(operatorA, UUID.randomUUID(), organizationId, representative,
+                reviewId, reason));
+    }
+
+    private void rejectChange(String reviewId) {
+        propose.execute(new ProposeOrganizationReviewCommand(operatorB, UUID.randomUUID(), reviewId,
+                new ReviewProposal(ReviewOutcome.REJECT, proposal(ReviewOutcome.APPROVE).checks(), null,
+                        "ĐKKD mới là giả")));
+    }
+
+    private String suspensionReview() {
+        return jdbc.queryForObject("SELECT suspension_review_id FROM organization_membership WHERE user_id = ?",
+                String.class, representative);
     }
 
     // Task 5: a new representative suspended meanwhile cannot take the root position.

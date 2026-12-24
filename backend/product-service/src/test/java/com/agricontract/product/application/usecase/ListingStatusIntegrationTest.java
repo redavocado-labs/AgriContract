@@ -1,5 +1,8 @@
 package com.agricontract.product.application.usecase;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import com.agricontract.product.common.exception.ActorNotEligibleException;
 import com.agricontract.product.application.dto.CoffeeQualitySpecDto;
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.ListingResponse;
@@ -7,6 +10,7 @@ import com.agricontract.product.application.dto.ReleaseListingReservationRequest
 import com.agricontract.product.application.dto.ReserveListingQuantityRequest;
 import com.agricontract.product.application.dto.SellerListingPage;
 import com.agricontract.product.application.dto.UserEligibility;
+import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserEligibilityPort;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ListingNotFoundException;
@@ -104,6 +108,7 @@ class ListingStatusIntegrationTest {
     @Autowired private ListingRepository listingRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
     @MockBean private UserEligibilityPort userEligibilityPort;
+    @MockBean private SellerOrganizationPort organizationPort;
 
     private final AtomicInteger keys = new AtomicInteger();
 
@@ -208,6 +213,33 @@ class ListingStatusIntegrationTest {
         assertThatThrownBy(() -> reopenUseCase.execute(SELLER, LISTING_ID.value(), key()))
                 .isInstanceOf(ReservationConflictException.class)
                 .extracting("code").isEqualTo(ReservationConflictException.LISTING_STATE_CONFLICT);
+    }
+
+    private void memberOf(boolean suspended, String organizationStatus) {
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "HTX Ea Tu"), suspended,
+                organizationStatus)));
+    }
+
+    // D132 (#836): a suspended member, or one of an organization that is not VERIFIED, can stop selling, not start
+    @ParameterizedTest
+    @CsvSource({"true, VERIFIED", "false, SUSPENDED"})
+    void reopen_byAMemberNotInGoodStanding_is403_andChangesNothing_closeStaysAllowed(boolean suspended,
+                                                                                     String organizationStatus) {
+        memberOf(suspended, organizationStatus);
+        closeUseCase.execute(SELLER, LISTING_ID.value(), key());
+        String token = listingRepository.findById(LISTING_ID).orElseThrow().getVersionToken();
+        String reopenKey = key();
+
+        assertThatThrownBy(() -> reopenUseCase.execute(SELLER, LISTING_ID.value(), reopenKey))
+                .isInstanceOf(ActorNotEligibleException.class);
+
+        assertThat(row()).containsEntry("status", "CLOSED").containsEntry("close_reason", "SELLER_CLOSED");
+        assertThat(listingRepository.findById(LISTING_ID).orElseThrow().getVersionToken()).isEqualTo(token);
+        // the refused request did not use up its key
+        memberOf(false, "VERIFIED");
+        reopenUseCase.execute(SELLER, LISTING_ID.value(), reopenKey);
+        assertThat(row()).containsEntry("status", "AVAILABLE");
     }
 
     @Test
