@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom"
 
 import { TwoColumn } from "@/shared/layout"
+import { cn } from "@/shared/lib/utils"
+import { IconButton } from "@/shared/ui/icon-button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
@@ -20,9 +22,13 @@ const UNKNOWN_TEXT = "Chưa có thông tin"
 export function ListingDetailView({
   listing,
   createEnabled,
+  saved = false,
+  onToggleSave,
 }: {
   listing: Listing
   createEnabled: boolean
+  saved?: boolean
+  onToggleSave?: () => void
 }) {
   const spec = listing.declaredQualitySpec
   const title = listing.productName ?? "Nguồn hàng"
@@ -41,6 +47,21 @@ export function ListingDetailView({
         ]}
         title={title}
         subtitle={listing.regionText ?? undefined}
+        action={
+          onToggleSave ? (
+            <IconButton
+              icon="bookmark"
+              aria-label={saved ? "Bỏ lưu" : "Lưu tin"}
+              aria-pressed={saved}
+              onClick={onToggleSave}
+              className={cn(
+                saved
+                  ? "border-primary bg-primary-tint text-primary hover:bg-primary-tint"
+                  : undefined
+              )}
+            />
+          ) : undefined
+        }
       />
 
       <TwoColumn
