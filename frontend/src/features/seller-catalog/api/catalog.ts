@@ -2,7 +2,6 @@ import { z } from "zod"
 import { apiClient, newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
 import { plotReviewStatuses } from "@/features/plots"
-import type { ProvinceCode } from "../lib/provinces"
 
 const numOrDecimal = z
   .union([z.number(), z.string().regex(/^\d+(?:\.\d+)?$/)])
@@ -104,7 +103,7 @@ export interface AddPlotManuallyInput {
   longitude: number
   areaHectares: number
   accuracyMeters?: number
-  declaredProvince: ProvinceCode
+  declaredProvince: string
 }
 
 export async function listMyPlots(
@@ -143,7 +142,7 @@ export async function addPlotManually(
 }
 
 export async function importPlotsKml(
-  declaredProvince: ProvinceCode,
+  declaredProvince: string,
   kmlContent: string,
   idempotencyKey: string
 ): Promise<PlotImportResult> {
@@ -170,7 +169,7 @@ export interface UpdatePlotPinInput {
   longitude: number
   areaHectares: number
   accuracyMeters?: number
-  declaredProvince: ProvinceCode
+  declaredProvince: string
 }
 
 export async function updatePlotWithPin(
@@ -203,7 +202,7 @@ export async function updatePlotWithPin(
 
 export async function updatePlotWithKml(
   registryEntryId: string,
-  declaredProvince: ProvinceCode,
+  declaredProvince: string,
   kmlContent: string,
   idempotencyKey: string
 ): Promise<PlotRegistryItem> {

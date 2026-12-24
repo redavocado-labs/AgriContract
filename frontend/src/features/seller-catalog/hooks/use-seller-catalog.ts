@@ -20,7 +20,6 @@ import {
   type CreateProductInput,
   type UpdatePlotPinInput,
 } from "../api/catalog"
-import type { ProvinceCode } from "../lib/provinces"
 
 export function useMyPlots(page: number) {
   return useQuery({
@@ -53,7 +52,7 @@ export function useImportPlotsKml() {
       kmlContent,
       idempotencyKey,
     }: {
-      declaredProvince: ProvinceCode
+      declaredProvince: string
       kmlContent: string
       idempotencyKey: string
     }) => importPlotsKml(declaredProvince, kmlContent, idempotencyKey),
@@ -163,7 +162,7 @@ export function useUpdatePlotWithKml() {
       idempotencyKey,
     }: {
       registryEntryId: string
-      declaredProvince: ProvinceCode
+      declaredProvince: string
       kmlContent: string
       idempotencyKey: string
     }) => updatePlotWithKml(registryEntryId, declaredProvince, kmlContent, idempotencyKey),

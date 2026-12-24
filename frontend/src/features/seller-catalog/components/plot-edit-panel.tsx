@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react"
 import { useNavigate } from "react-router-dom"
 
+import { ProvinceSelect } from "@/features/listings"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import { catalogErrorMessage, type PlotRegistryItem } from "../api/catalog"
@@ -14,7 +14,6 @@ import {
   useUpdatePlotWithKml,
   useUpdatePlotWithPin,
 } from "../hooks/use-seller-catalog"
-import { PROVINCES, type ProvinceCode } from "../lib/provinces"
 
 export function PlotEditPanel({
   plot,
@@ -32,9 +31,7 @@ export function PlotEditPanel({
   const removePlot = useDeletePlot()
 
   const [mode, setMode] = useState<"pin" | "kml">("pin")
-  const [province, setProvince] = useState<ProvinceCode>(
-    (plot.declaredProvince as ProvinceCode) || "DAK_LAK"
-  )
+  const [province, setProvince] = useState(plot.declaredProvince || "DAK_LAK")
   const [latitude, setLatitude] = useState("")
   const [longitude, setLongitude] = useState("")
   const [areaHectares, setAreaHectares] = useState(
@@ -116,14 +113,11 @@ export function PlotEditPanel({
       </div>
 
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-        <SelectDropdown
+        <ProvinceSelect
           id="edit-plot-province"
           label="Tỉnh / thành phố"
           value={province}
-          onChange={(v) => {
-            if (v) setProvince(v as ProvinceCode)
-          }}
-          options={PROVINCES.map((p) => ({ value: p.value, label: p.label }))}
+          onChange={setProvince}
           disabled={disabled || busy}
         />
 

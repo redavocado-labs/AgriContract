@@ -1,11 +1,11 @@
 import { useState } from "react"
 
+import { ProvinceSelect } from "@/features/listings"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { Modal } from "@/shared/ui/modal"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import { catalogErrorMessage, type PlotImportResult } from "../api/catalog"
@@ -13,7 +13,6 @@ import {
   useAddPlotManually,
   useImportPlotsKml,
 } from "../hooks/use-seller-catalog"
-import { PROVINCES, type ProvinceCode } from "../lib/provinces"
 
 export function AddPlotModal({
   open,
@@ -28,7 +27,7 @@ export function AddPlotModal({
 
   const [mode, setMode] = useState<"kml" | "pin">("kml")
   const [householdLabel, setHouseholdLabel] = useState("")
-  const [province, setProvince] = useState<ProvinceCode>("DAK_LAK")
+  const [province, setProvince] = useState("DAK_LAK")
   const [latitude, setLatitude] = useState("12.6667")
   const [longitude, setLongitude] = useState("108.0500")
   const [areaHectares, setAreaHectares] = useState("2.5")
@@ -118,14 +117,11 @@ export function AddPlotModal({
           ]}
         />
 
-        <SelectDropdown
+        <ProvinceSelect
           id="add-plot-province"
           label="Tỉnh khai báo"
           value={province}
-          options={PROVINCES.map((p) => ({ value: p.value, label: p.label }))}
-          onChange={(v) => {
-            if (v) setProvince(v as ProvinceCode)
-          }}
+          onChange={setProvince}
           disabled={busy}
         />
 
