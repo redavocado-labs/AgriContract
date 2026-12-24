@@ -143,6 +143,18 @@ export function buildAppNavItems(
             active: pathname.startsWith("/operations/plot-reviews"),
           },
           {
+            label: "Danh mục",
+            icon: "inventory_2",
+            href: "/operations/categories",
+            active: pathname.startsWith("/operations/categories"),
+          },
+          {
+            label: "Kiểm duyệt tin bán",
+            icon: "storefront",
+            href: "/operations/listings",
+            active: pathname.startsWith("/operations/listings"),
+          },
+          {
             label: "Đợt khoá tiền lỗi",
             icon: "account_balance_wallet",
             href: "/operations/milestone-funding",
