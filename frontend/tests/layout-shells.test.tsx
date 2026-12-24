@@ -14,9 +14,11 @@ describe("G2 page shells and app navigation", () => {
     expect(buyerItems.map((i) => i.href)).toEqual([
       "/workspace",
       "/contracts",
+      "/workspace/money",
       "/listings",
       "/workspace/messages",
       "/workspace/organization",
+      "/workspace/saved",
       "/workspace/rfq",
       "/notifications",
       "/account",
@@ -29,15 +31,30 @@ describe("G2 page shells and app navigation", () => {
       "/operations/kyc",
       "/operations/organizations",
       "/operations/plot-reviews",
+      "/operations/categories",
+      "/operations/listings",
       "/operations/milestone-funding",
       "/operations/remedy",
       "/operations/level2",
+      "/operations/inspectors",
       "/operations/reputation",
       "/operations/manual-price",
       "/notifications",
       "/account",
     ])
     expect(operatorItems[3]?.active).toBe(true)
+
+    const adminItems = buildAppNavItems(["ADMIN"], "/admin/security")
+    expect(adminItems.map((i) => i.href)).toEqual([
+      "/admin/audit",
+      "/admin/analytics",
+      "/admin/level2-organisations",
+      "/admin/staff",
+      "/admin/security",
+      "/notifications",
+      "/account",
+    ])
+    expect(adminItems[4]?.active).toBe(true)
 
     expect(isConsoleRoute("/operations/remedy")).toBe(true)
     expect(isConsoleRoute("/disputes")).toBe(true)
