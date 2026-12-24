@@ -1,5 +1,6 @@
 package com.agricontract.contract.infrastructure.milestone;
 
+import com.agricontract.contract.application.dto.BreachCaseView;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.goods;
 import static com.agricontract.contract.domain.model.terms.CoffeeTermsFixtures.input;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -421,20 +422,20 @@ class BreachCaseReviewIntegrationTest {
         String resolvedWithComputed = contractLevelCase("2036-01-04 00:00:00.000000", "RESOLVED", true);
 
         BreachCaseCommands.BreachCasePageView all = listCases.execute(null, false, 0, 20);
-        assertThat(all.content()).extracting(BreachCase::breachCaseId)
+        assertThat(all.content()).extracting(BreachCaseView::breachCaseId)
                 .containsExactly(resolvedWithComputed, newest, middle, oldest);
         assertThat(all.totalElements()).isEqualTo(4);
         assertThat(all.totalPages()).isEqualTo(1);
 
         assertThat(listCases.execute(BreachCaseStatus.REPORTED, false, 0, 20).content())
-                .extracting(BreachCase::breachCaseId).containsExactly(newest, oldest);
-        assertThat(listCases.execute(null, true, 0, 20).content()).extracting(BreachCase::breachCaseId)
+                .extracting(BreachCaseView::breachCaseId).containsExactly(newest, oldest);
+        assertThat(listCases.execute(null, true, 0, 20).content()).extracting(BreachCaseView::breachCaseId)
                 .containsExactly(newest, middle);
         assertThat(listCases.execute(BreachCaseStatus.REPORTED, true, 0, 20).content())
-                .extracting(BreachCase::breachCaseId).containsExactly(newest);
+                .extracting(BreachCaseView::breachCaseId).containsExactly(newest);
 
         BreachCaseCommands.BreachCasePageView second = listCases.execute(null, false, 1, 3);
-        assertThat(second.content()).extracting(BreachCase::breachCaseId).containsExactly(oldest);
+        assertThat(second.content()).extracting(BreachCaseView::breachCaseId).containsExactly(oldest);
         assertThat(second.page()).isEqualTo(1);
         assertThat(second.size()).isEqualTo(3);
         assertThat(second.totalElements()).isEqualTo(4);

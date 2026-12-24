@@ -1,7 +1,7 @@
 package com.agricontract.contract.infrastructure.web.dto;
 
+import com.agricontract.contract.application.dto.BreachCaseView;
 import com.agricontract.contract.application.dto.BreachCaseCommands;
-import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.breach.BreachCaseStatus;
 import com.agricontract.contract.domain.model.breach.DecisionSource;
 import com.agricontract.contract.domain.model.breach.BreachCaseComputedResolution;
@@ -22,7 +22,7 @@ public record BreachCaseResponse(String breachCaseId, String contractId, String 
                                  ComputedResolutionView computedResolution, String reportedAt, String resolvedAt,
                                  String resolvedBy) {
 
-    public static BreachCaseResponse from(BreachCase c) {
+    public static BreachCaseResponse from(BreachCaseView c) {
         return new BreachCaseResponse(c.breachCaseId(), c.contractId(), c.milestoneId(), c.requestedBy().name(),
                 name(c.allegedBreachingRole()), c.breachReasonCode().name(), c.severity().name(),
                 c.evidenceFileIds(), name(c.finalBreachingRole()), name(c.decisionSource()), c.status().name(),

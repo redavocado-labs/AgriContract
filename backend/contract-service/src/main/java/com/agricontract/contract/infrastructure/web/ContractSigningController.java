@@ -1,8 +1,8 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.InitiateSignCommand;
 import com.agricontract.contract.application.dto.VerifySignCommand;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.application.usecase.InitiateSignUseCase;
 import com.agricontract.contract.application.usecase.VerifyOtpAndSignUseCase;
 import com.agricontract.contract.infrastructure.config.GatewayAuthDetails;
@@ -17,7 +17,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -57,7 +56,7 @@ public class ContractSigningController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireBuyerOrSeller(auth);
+        ContractAction.SIGN_CONTRACT.requireAllowed(CallerRoles.of(auth));
         InitiateSignRequest request = read(initiateReader, body, "InitiateSignRequest");
         Instant authTime = authTime(auth);
         var view = initiateSignUseCase.execute(new InitiateSignCommand(contractId.toString(), auth.getName(),
@@ -75,20 +74,11 @@ public class ContractSigningController {
             @RequestBody String body,
             HttpServletRequest httpRequest,
             Authentication auth) {
-        requireBuyerOrSeller(auth);
+        ContractAction.SIGN_CONTRACT.requireAllowed(CallerRoles.of(auth));
         VerifyOtpAndSignRequest request = read(verifyReader, body, "VerifyOtpAndSignRequest");
         verifyUseCase.execute(new VerifySignCommand(contractId.toString(), auth.getName(), idempotencyKey,
                 request.otpId(), request.otpCode(), authTime(auth), clientIp.resolve(httpRequest)));
         return ResponseEntity.noContent().build();
-    }
-
-    private static void requireBuyerOrSeller(Authentication auth) {
-        boolean buyerOrSeller = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
-        if (!buyerOrSeller) {
-            throw new UnauthorizedContractActionException("Only BUYER or SELLER can sign a contract.");
-        }
     }
 
     private static Instant authTime(Authentication auth) {

@@ -1,13 +1,12 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.RetryRemedyLegsCommand;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.application.usecase.RetryRemedyLegsUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -31,12 +30,7 @@ public class RemedyRecoveryController {
             @PathVariable UUID contractId,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             Authentication auth) {
-        boolean operator = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch("ROLE_OPERATOR"::equals);
-        if (!operator) {
-            throw new UnauthorizedContractActionException("Only OPERATOR can retry remedy legs.");
-        }
+        ContractAction.RETRY_REMEDY_LEGS.requireAllowed(CallerRoles.of(auth));
         retryRemedyLegs.execute(new RetryRemedyLegsCommand(contractId.toString(), auth.getName(), idempotencyKey));
         return ResponseEntity.noContent().build();
     }

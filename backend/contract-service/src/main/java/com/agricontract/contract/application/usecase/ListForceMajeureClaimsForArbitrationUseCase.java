@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * listForceMajeureClaimsForArbitration (D127): the force majeure claims across all contracts that wait for an
- * ARBITRATOR (REPORTED, UNDER_REVIEW, contested ones included), oldest claimedAt first. Role checked at the endpoint.
+ * ARBITRATOR (REPORTED, UNDER_REVIEW, contested ones included), oldest claimedAt first. Role: ContractAction.
  */
 @Service
 @RequiredArgsConstructor

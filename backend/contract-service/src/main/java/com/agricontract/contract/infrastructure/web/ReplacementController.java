@@ -1,5 +1,6 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.ReplacementCommand;
 import com.agricontract.contract.application.usecase.ReplacementUseCases;
 import com.agricontract.contract.infrastructure.terms.JcsTermsCanonicalizer;
@@ -33,7 +34,7 @@ public class ReplacementController {
     public ResponseEntity<CoffeeContractResponse> propose(@PathVariable UUID contractId,
                                                           @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                                                           @RequestBody String body, Authentication auth) {
-        TerminationController.requireParty(auth);
+        ContractAction.END_CONTRACT.requireAllowed(CallerRoles.of(auth));
         ReplacementProposalRequest request = termsReader.readStrict(body, ReplacementProposalRequest.class)
                 .requireComplete();
         ReplacementUseCases.Result result = replacements.propose(new ReplacementCommand(contractId.toString(),
@@ -46,7 +47,7 @@ public class ReplacementController {
     @Operation(summary = "Party: confirm the other party's replacement proposal")
     public ResponseEntity<Void> confirm(@PathVariable UUID contractId,
                                         @RequestHeader("Idempotency-Key") UUID idempotencyKey, Authentication auth) {
-        TerminationController.requireParty(auth);
+        ContractAction.END_CONTRACT.requireAllowed(CallerRoles.of(auth));
         replacements.confirm(ReplacementCommand.confirm(contractId.toString(), auth.getName(), idempotencyKey));
         return ResponseEntity.noContent().build();
     }

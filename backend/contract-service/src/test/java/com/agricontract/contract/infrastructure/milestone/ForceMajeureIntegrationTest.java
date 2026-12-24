@@ -1,5 +1,6 @@
 package com.agricontract.contract.infrastructure.milestone;
 
+import com.agricontract.contract.application.dto.BreachCaseView;
 import com.agricontract.contract.application.dto.BreachCaseCommands;
 import com.agricontract.contract.application.dto.ForceMajeureCommands;
 import com.agricontract.contract.domain.model.forcemajeure.ForceMajeureClaim;
@@ -11,7 +12,7 @@ import com.agricontract.contract.application.usecase.ResolveBreachCaseUseCase;
 import com.agricontract.contract.application.usecase.ReviewBreachCaseUseCase;
 import com.agricontract.contract.application.usecase.ContestBreachDecisionUseCase;
 import com.agricontract.contract.application.usecase.ExpireContestWindowsUseCase;
-import com.agricontract.contract.application.usecase.FinalizeRemedyDecisionUseCase;
+import com.agricontract.contract.application.service.RemedyDecisionFinalizer;
 import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.breach.BreachCaseStatus;
 import com.agricontract.contract.domain.model.breach.BreachReasonCode;
@@ -139,7 +140,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         MilestoneReadAccess.class, GetMilestoneDetailUseCase.class, ReadMilestoneEvidenceUseCase.class,
         FileScanResultConsumer.class, ReportBreachCaseUseCase.class, ResolveBreachCaseUseCase.class,
         ReviewBreachCaseUseCase.class, ContestBreachDecisionUseCase.class, ExpireContestWindowsUseCase.class,
-        FinalizeRemedyDecisionUseCase.class, com.agricontract.contract.application.service.DeliveryBreachSettlement.class,
+        RemedyDecisionFinalizer.class, com.agricontract.contract.application.service.DeliveryBreachSettlement.class,
         com.agricontract.contract.application.service.RemedySettlement.class, ForceMajeureIntegrationTest.Fakes.class, com.agricontract.contract.infrastructure.persistence.forcemajeure.JdbcForceMajeureClaimRepository.class, com.agricontract.contract.application.service.ForceMajeureOutcome.class, com.agricontract.contract.application.usecase.ClaimForceMajeureUseCase.class, com.agricontract.contract.application.usecase.ResolveForceMajeureUseCase.class, com.agricontract.contract.application.usecase.ListForceMajeureClaimsForArbitrationUseCase.class, com.agricontract.contract.application.usecase.ApplyForceMajeureDecisionsUseCase.class, com.agricontract.contract.application.usecase.ListBreachCasesForArbitrationUseCase.class})
 @Testcontainers
 class ForceMajeureIntegrationTest {
@@ -349,7 +350,7 @@ class ForceMajeureIntegrationTest {
     @Test
     void aClaimHoldsTheNonDeliveryDecision_andARejectionLetsItRunOnWithItsWindowOpenAgain() throws Exception {
         overdue(first);
-        BreachCase nonDelivery = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.NON_DELIVERY,
+        BreachCaseView nonDelivery = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.NON_DELIVERY,
                 List.of()));
         String claimId = claim(first, LocalDate.now(ICT), BigDecimal.ZERO, null);
         assertThat(fmClaims.findById(claimId).orElseThrow().heldBreachCaseId()).isEqualTo(nonDelivery.breachCaseId());
@@ -382,7 +383,7 @@ class ForceMajeureIntegrationTest {
     @Test
     void anApprovalSupersedesTheHeldNonDeliveryDecision() throws Exception {
         overdue(first);
-        BreachCase nonDelivery = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.NON_DELIVERY,
+        BreachCaseView nonDelivery = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.NON_DELIVERY,
                 List.of()));
         String pendingId = remedyDecisions.findByBreachCaseId(nonDelivery.breachCaseId()).orElseThrow()
                 .remedyDecisionId();
@@ -489,6 +490,10 @@ class ForceMajeureIntegrationTest {
     }
 
     private BreachCaseCommands.Resolve resolveCommand(BreachCase c, String arbitrator, SignerRole role) {
+        return resolveCommand(BreachCaseView.from(c), arbitrator, role);
+    }
+
+    private BreachCaseCommands.Resolve resolveCommand(BreachCaseView c, String arbitrator, SignerRole role) {
         return new BreachCaseCommands.Resolve(id(), c.breachCaseId(), arbitrator, UUID.randomUUID(), role,
                 DecisionSource.ARBITRATOR, List.of("record reviewed"));
     }
@@ -525,6 +530,10 @@ class ForceMajeureIntegrationTest {
     }
 
     private void closeWindow(BreachCase c) {
+        closeWindow(BreachCaseView.from(c));
+    }
+
+    private void closeWindow(BreachCaseView c) {
         jdbc.update("UPDATE breach_case SET contest_deadline = ? WHERE breach_case_id = ?",
                 Timestamp.from(Instant.now().minusSeconds(60)), c.breachCaseId());
     }

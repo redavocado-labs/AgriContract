@@ -1,5 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.application.dto.RemedyDecisionView;
 import com.agricontract.contract.application.dto.ActivationRecoveryView;
 import com.agricontract.contract.application.dto.CoffeeContractView;
 import com.agricontract.contract.application.dto.ContractDetail;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 import java.time.Clock;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.dto.TerminationView;
@@ -44,11 +46,16 @@ public class GetContractUseCase {
     private final VietnamBusinessDays calendar;
     private final Clock clock;
 
-    public ContractDetail execute(String contractId, String requesterId, boolean isAdmin) {
+    /**
+     * The parties read their own contract; ADMIN reads any (getContract x-roles). That is a read only, not a fallback:
+     * ADMIN still cannot act for OPERATOR or ARBITRATOR ({@code ContractAction}).
+     */
+    public ContractDetail execute(String contractId, String requesterId, Set<String> roles) {
         Contract contract = contractRepository.findById(new ContractId(contractId))
                 .orElseThrow(() -> new ContractNotFoundException(contractId));
 
-        if (!isAdmin && !requesterId.equals(contract.getBuyerId()) && !requesterId.equals(contract.getSellerId())) {
+        if (!roles.contains("ADMIN") && !requesterId.equals(contract.getBuyerId())
+                && !requesterId.equals(contract.getSellerId())) {
             throw new UnauthorizedContractActionException("Access denied");
         }
 
@@ -68,7 +75,8 @@ public class GetContractUseCase {
         TerminalDecisionView terminal = contract.getPendingTerminalDecisionId() == null ? null
                 : remedyDecisions.findById(contract.getPendingTerminalDecisionId())
                         .map(d -> new TerminalDecisionView(contract.getPendingTerminalStatus(),
-                                contract.getStatus() == contract.getPendingTerminalStatus(), d))
+                                contract.getStatus() == contract.getPendingTerminalStatus(),
+                                RemedyDecisionView.from(d)))
                         .orElse(null);
         boolean operating = contract.getStatus() == ContractStatus.ACTIVE && contract.getPendingTerminalDecisionId() == null;
         var now = clock.instant();

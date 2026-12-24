@@ -1,7 +1,7 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.MilestoneEvidenceCommands;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.application.dto.EvidenceFileContent;
 import com.agricontract.contract.application.usecase.ConfirmMilestoneCleanUseCase;
 import com.agricontract.contract.application.usecase.FlagMilestoneUseCase;
@@ -30,7 +30,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,9 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Milestone delivery actions of the parties (milestone-escrow design §3.2.1): evidence upload (D71), the seller's
@@ -102,7 +99,7 @@ public class MilestoneDeliveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             HttpServletRequest request,
             Authentication auth) throws IOException {
-        requireRole(auth, Set.of("ROLE_BUYER", "ROLE_SELLER"), "Only BUYER or SELLER can upload milestone evidence.");
+        ContractAction.UPLOAD_EVIDENCE.requireAllowed(CallerRoles.of(auth));
         var uploaded = upload.execute(new MilestoneEvidenceCommands.Upload(contractId.toString(),
                 milestoneId.toString(), auth.getName(), idempotencyKey, request.getContentType(),
                 request.getContentLengthLong()), request.getInputStream());
@@ -118,7 +115,7 @@ public class MilestoneDeliveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireRole(auth, Set.of("ROLE_SELLER"), "Only the SELLER can declare the weight.");
+        ContractAction.DECLARE_WEIGHT.requireAllowed(CallerRoles.of(auth));
         // API order: party (403), milestone (404), then the body (400).
         weigh.requireSellerOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
         SellerWeighedRequest request = read(weighReader, body, SellerWeighedRequest.class);
@@ -139,7 +136,7 @@ public class MilestoneDeliveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireRole(auth, Set.of("ROLE_BUYER"), "Only the BUYER can record the receipt.");
+        ContractAction.RECORD_RECEIPT.requireAllowed(CallerRoles.of(auth));
         // API order: party (403), milestone (404), then the body (400).
         receive.requireBuyerOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
         BuyerReceivedRequest request = read(receiveReader, body, BuyerReceivedRequest.class);
@@ -160,7 +157,7 @@ public class MilestoneDeliveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireRole(auth, Set.of("ROLE_BUYER"), "Only the BUYER can confirm the receipt.");
+        ContractAction.CONFIRM_RECEIPT.requireAllowed(CallerRoles.of(auth));
         // API order: party (403), milestone (404), then the body (400).
         confirm.requireBuyerOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
         ConsentInput consent = read(confirmReader, body, ConsentInput.class);
@@ -178,7 +175,7 @@ public class MilestoneDeliveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireRole(auth, Set.of("ROLE_BUYER"), "Only the BUYER can flag a milestone.");
+        ContractAction.FLAG_MILESTONE.requireAllowed(CallerRoles.of(auth));
         // API order: party (403), milestone (404), then the body (400).
         flag.requireBuyerOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
         MilestoneFlagRequest request = read(flagReader, body, MilestoneFlagRequest.class);
@@ -197,7 +194,7 @@ public class MilestoneDeliveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireRole(auth, Set.of("ROLE_SELLER"), "Only the SELLER can respond to a flag.");
+        ContractAction.RESPOND_TO_FLAG.requireAllowed(CallerRoles.of(auth));
         // API order: party (403), milestone (404), then the body (400).
         respond.requireSellerOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
         ConsentInput consent = read(confirmReader, body, ConsentInput.class);
@@ -213,7 +210,7 @@ public class MilestoneDeliveryController {
                                                                 @PathVariable UUID milestoneId,
                                                                 Authentication auth) {
         return ResponseEntity.ok(MilestoneDetailResponse.from(detail.execute(contractId.toString(),
-                milestoneId.toString(), auth.getName(), roles(auth))));
+                milestoneId.toString(), auth.getName(), CallerRoles.of(auth))));
     }
 
     /** D84: streams a READY evidence file of this milestone; Cache-Control private, no-store. */
@@ -223,7 +220,7 @@ public class MilestoneDeliveryController {
                              @PathVariable UUID fileId, Authentication auth, HttpServletResponse response)
             throws IOException {
         EvidenceFileContent content = readEvidence.execute(contractId.toString(), milestoneId.toString(),
-                fileId.toString(), auth.getName(), roles(auth));
+                fileId.toString(), auth.getName(), CallerRoles.of(auth));
         try (InputStream body = content.body()) {
             response.setStatus(HttpServletResponse.SC_OK);
             response.setContentType(content.contentType());
@@ -232,19 +229,6 @@ public class MilestoneDeliveryController {
             }
             response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-store");
             body.transferTo(response.getOutputStream());
-        }
-    }
-
-    /** The JWT roles without the ROLE_ prefix. */
-    private static Set<String> roles(Authentication auth) {
-        return auth.getAuthorities().stream().map(GrantedAuthority::getAuthority)
-                .filter(a -> a.startsWith("ROLE_")).map(a -> a.substring(5)).collect(Collectors.toSet());
-    }
-
-    private static void requireRole(Authentication auth, Set<String> roles, String message) {
-        boolean allowed = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).anyMatch(roles::contains);
-        if (!allowed) {
-            throw new UnauthorizedContractActionException(message);
         }
     }
 

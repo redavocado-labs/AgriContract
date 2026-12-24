@@ -1,7 +1,7 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.DisputeExitCommands;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.application.usecase.DisputeExitUseCases;
 import com.agricontract.contract.domain.model.dispute.DisputeExitType;
 import com.agricontract.contract.domain.model.terms.VndAmount;
@@ -18,7 +18,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -123,12 +122,7 @@ public class MilestoneDisputeExitController {
     }
 
     private void requireParty(Authentication auth, UUID contractId, UUID milestoneId) {
-        boolean party = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
-        if (!party) {
-            throw new UnauthorizedContractActionException("Only BUYER or SELLER can end a milestone dispute.");
-        }
+        ContractAction.END_DISPUTE.requireAllowed(CallerRoles.of(auth));
         exits.requirePartyOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
     }
 

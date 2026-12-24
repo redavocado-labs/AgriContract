@@ -210,7 +210,7 @@ class ActivationCancelIntegrationTest {
         lockFailed();
         request(SELLER, SignerRole.SELLER);
         assertThat(startDue.execute()).as("window not reached").isZero();
-        assertThat(getContract.execute(id(), BUYER, false).coffee().activationRecovery().cancelRequestedBy())
+        assertThat(getContract.execute(id(), BUYER, java.util.Set.of("BUYER")).coffee().activationRecovery().cancelRequestedBy())
                 .containsExactly("SELLER");
 
         moveWindowToThePast();
