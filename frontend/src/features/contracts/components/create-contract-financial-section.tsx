@@ -101,7 +101,7 @@ export function CreateContractFinancialSection({
             inputMode="numeric"
             {...register("offerValidityBusinessDays")}
             error={errors.offerValidityBusinessDays?.message}
-            hint="1–5 ngày làm việc (tự huỷ nếu quá hạn)"
+            hint="Hết thời hạn mà chưa đủ hai chữ ký, đề nghị tự hết hiệu lực. Mỗi lần sửa điều khoản, thời hạn tính lại từ đầu."
           />
         ) : null}
         <Controller
