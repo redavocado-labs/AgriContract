@@ -175,7 +175,7 @@ describe('offer-withdrawn email on real MySQL and MailHog', () => {
         expect.objectContaining({
           recipient_email: email,
           notification_type: 'CONTRACT_MUTUAL_REPLACEMENT',
-          template_version: 'contract-mutual-replacement/v1',
+          template_version: 'contract-mutual-replacement/v2',
           status: 'SENT',
         }),
       );

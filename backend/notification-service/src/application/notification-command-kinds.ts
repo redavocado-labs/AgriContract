@@ -47,27 +47,27 @@ export const COMMAND_KINDS = {
   mutualTermination: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'CONTRACT_MUTUAL_TERMINATION',
-    templateVersion: 'contract-mutual-termination/v2',
+    templateVersion: 'contract-mutual-termination/v3',
   },
   // terminationType MUTUAL_REPLACEMENT (milestone-escrow §6.6, D128): the
   // contract is closed because a new one, signed by both, replaces it.
   mutualReplacement: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'CONTRACT_MUTUAL_REPLACEMENT',
-    templateVersion: 'contract-mutual-replacement/v1',
+    templateVersion: 'contract-mutual-replacement/v2',
   },
   // terminationType TERMINATION_FOR_FORCE_MAJEURE (milestone-escrow §5).
   terminationForForceMajeure: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'CONTRACT_TERMINATED_FOR_FORCE_MAJEURE',
-    templateVersion: 'contract-terminated-for-force-majeure/v1',
+    templateVersion: 'contract-terminated-for-force-majeure/v2',
   },
   // terminationType ACTIVATION_FAILURE (milestone-escrow §3.1): the end of the
   // contract, unlike contractActivationFailed, which says it may be retried.
   terminationForActivationFailure: {
     eventType: 'notification.contract_terminated_requested',
     notificationType: 'CONTRACT_TERMINATED_FOR_ACTIVATION_FAILURE',
-    templateVersion: 'contract-terminated-for-activation-failure/v1',
+    templateVersion: 'contract-terminated-for-activation-failure/v2',
   },
   // terminationType TERMINATION_FOR_BREACH (milestone-escrow §6.3, D105): the
   // party at fault is finalBreachingRole, never requestedBy.
