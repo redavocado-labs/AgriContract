@@ -87,7 +87,7 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | `/operations/plot-reviews(/:reviewId)` | Operator | `listPlotReviews`, `getPlotReview`, `decidePlotReview` live |
 | `/operations/listings` ★, `/operations/categories` ★ | Operator | `searchListingsForStaff`, `suspendListing` planned · `approveCategory`, `rejectCategory`, `assignCategoryCommodity` live |
 | `/operations/contracts/:id` ★ | Operator | `searchContractsForStaff`, `getContractForStaff` planned |
-| `/operations/milestone-funding`, `/operations/remedy` | Operator | `listMilestoneFundingFailures`, `retryMilestoneFunding`, `retryDepositLock`, `retryRemedyLegs` live · `listFailedMoneyLegs` planned |
+| `/operations/milestone-funding`, `/operations/remedy` | Operator | `listMilestoneFundingFailures`, `retryMilestoneFunding`, `retryDepositLock`, `retryRemedyLegs`, `listFailedMoneyLegs` live |
 | `/operations/level2` | Operator | Level 2: not coded |
 | `/operations/inspectors` ★ | Operator | `searchAccounts`, `setInspectorLicence` live |
 | `/operations/reputation` | Operator | `listActiveReputationLocks`, `listElevatedRiskPairs` live · lock proposals not coded |

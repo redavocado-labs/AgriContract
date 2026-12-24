@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
 
+import { listFailedMoneyLegs } from "@/features/escrow"
 import { listFailedMilestoneFundings } from "@/features/milestones"
 import { listPlotReviews } from "@/features/plots/api/plot-reviews"
 import { plotReviewReasonLabel } from "@/features/plots/lib/presentation"
@@ -26,9 +27,15 @@ export function OperationsPage() {
     queryFn: ({ signal }) => listFailedMilestoneFundings(0, signal),
     retry: false,
   })
+  const failedLegsQuery = useQuery({
+    queryKey: ["operations-overview", "failed-legs"],
+    queryFn: ({ signal }) => listFailedMoneyLegs({ page: 0, size: 1 }, signal),
+    retry: false,
+  })
 
   const openPlotReviewsCount = plotReviewsQuery.data?.totalElements ?? 0
   const failedFundingCount = failedFundingQuery.data?.totalElements ?? 0
+  const failedLegsCount = failedLegsQuery.data?.totalElements ?? 0
   const oldestItems = plotReviewsQuery.data?.content ?? []
 
   return (
@@ -43,7 +50,7 @@ export function OperationsPage() {
             variant="outline"
             onClick={() => navigate("/operations/remedy")}
           >
-            <span>Tìm hợp đồng</span>
+            <span>Lệnh tiền lỗi</span>
           </Button>
         }
       />
@@ -60,8 +67,15 @@ export function OperationsPage() {
         <Link to="/operations/remedy" className="block">
           <StatTile
             label="Lệnh tiền cần gửi lại"
-            value="—"
-            note="Tra theo mã hợp đồng"
+            value={
+              failedLegsQuery.isPending
+                ? "…"
+                : failedLegsQuery.isError
+                  ? "—"
+                  : failedLegsCount
+            }
+            tone={failedLegsCount > 0 ? "fail" : "ok"}
+            note="Mở hàng đợi lệnh tiền lỗi"
           />
         </Link>
         <Link to="/operations/kyc" className="block">
