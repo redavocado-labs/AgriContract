@@ -5,6 +5,7 @@ import { contractSignatureHandlers } from "./handlers/contract-signatures"
 import { escrowHandlers } from "./handlers/escrow"
 import { notificationHandlers } from "./handlers/notifications"
 import { plannedHandlers } from "./handlers/planned"
+import { securityHandlers } from "./handlers/security"
 import { staffHandlers } from "./handlers/staff"
 
 export type MockMode = "bf04" | "planned"
@@ -25,6 +26,7 @@ export async function startMocks(mode: MockMode): Promise<void> {
           ...staffHandlers,
           ...escrowHandlers,
           ...bf04ExportHandlers,
+          ...securityHandlers,
           ...bf04Handlers,
         ]
       : // contract-signatures passes reads through to the real backend, so never with the offline bf04 mock
