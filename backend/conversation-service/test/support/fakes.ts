@@ -188,7 +188,9 @@ class InMemoryTx implements ConversationTx {
   }
 
   takeParkedContractEvents(contractId: string): Promise<ContractLifecycle[]> {
-    const taken = this.s.parked.filter((e) => e.contractId === contractId);
+    const taken = this.s.parked
+      .filter((e) => e.contractId === contractId)
+      .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
     this.s.parked = this.s.parked.filter((e) => e.contractId !== contractId);
     return Promise.resolve(taken);
   }

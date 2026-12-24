@@ -362,7 +362,7 @@ describe.each([
     mutualCommand,
     COMMAND_KINDS.mutualTermination,
     'CONTRACT_MUTUAL_TERMINATION',
-    'contract-mutual-termination/v2',
+    'contract-mutual-termination/v3',
     (id: string) => `[AgriContract] Hợp đồng ${id} chấm dứt theo thoả thuận`,
   ],
   [
@@ -378,7 +378,7 @@ describe.each([
     replacementCommand,
     COMMAND_KINDS.mutualReplacement,
     'CONTRACT_MUTUAL_REPLACEMENT',
-    'contract-mutual-replacement/v1',
+    'contract-mutual-replacement/v2',
     (id: string) => `[AgriContract] Hợp đồng ${id} được thay bằng hợp đồng mới`,
   ],
   [
@@ -386,7 +386,7 @@ describe.each([
     forceMajeureCommand,
     COMMAND_KINDS.terminationForForceMajeure,
     'CONTRACT_TERMINATED_FOR_FORCE_MAJEURE',
-    'contract-terminated-for-force-majeure/v1',
+    'contract-terminated-for-force-majeure/v2',
     (id: string) => `[AgriContract] Hợp đồng ${id} chấm dứt do bất khả kháng`,
   ],
   [
@@ -394,7 +394,7 @@ describe.each([
     activationCommand,
     COMMAND_KINDS.terminationForActivationFailure,
     'CONTRACT_TERMINATED_FOR_ACTIVATION_FAILURE',
-    'contract-terminated-for-activation-failure/v1',
+    'contract-terminated-for-activation-failure/v2',
     (id: string) =>
       `[AgriContract] Hợp đồng ${id} chấm dứt: chưa phong tỏa được tiền cọc`,
   ],
@@ -527,7 +527,7 @@ describe('unsupportedTermination, a decided termination', () => {
   });
 });
 
-describe('mutualTerminationBody (contract-mutual-termination/v2)', () => {
+describe('mutualTerminationBody (contract-mutual-termination/v3)', () => {
   it('says nobody is at fault, what ends, and that each lock goes back to its owner', () => {
     const command = mutualCommand();
 
@@ -536,8 +536,8 @@ describe('mutualTerminationBody (contract-mutual-termination/v2)', () => {
         'Hai bên đã thoả thuận chấm dứt hợp đồng trên AgriContract',
         `${command.contractId}.`,
         '',
-        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
-        'của hai bên không bị ảnh hưởng.',
+        'Không bên nào có lỗi: không áp dụng phạt, không mất thêm tiền cọc vì việc',
+        'chấm dứt này, và uy tín của hai bên không bị ảnh hưởng.',
         '',
         'Chấm dứt: mọi đợt của hợp đồng chưa tất toán',
         'Các đợt đã tất toán giữ nguyên.',
@@ -588,7 +588,7 @@ describe('mutualTerminationBody (contract-mutual-termination/v2)', () => {
   });
 });
 
-describe('mutualReplacementBody (contract-mutual-replacement/v1)', () => {
+describe('mutualReplacementBody (contract-mutual-replacement/v2)', () => {
   it('names both contracts, nobody at fault, the money returned, and that nothing is carried over', () => {
     const command = replacementCommand();
 
@@ -600,8 +600,8 @@ describe('mutualReplacementBody (contract-mutual-replacement/v1)', () => {
         `Hợp đồng:     ${command.contractId}`,
         `Hợp đồng mới: ${NEW_CONTRACT_ID}`,
         '',
-        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
-        'của hai bên không bị ảnh hưởng.',
+        'Không bên nào có lỗi: không áp dụng phạt, không mất thêm tiền cọc vì việc',
+        'chấm dứt này, và uy tín của hai bên không bị ảnh hưởng.',
         '',
         'Chấm dứt: mọi đợt của hợp đồng chưa tất toán',
         'Các đợt đã tất toán giữ nguyên.',
@@ -626,7 +626,7 @@ describe('mutualReplacementBody (contract-mutual-replacement/v1)', () => {
   });
 });
 
-describe('terminationForForceMajeureBody (contract-terminated-for-force-majeure/v1)', () => {
+describe('terminationForForceMajeureBody (contract-terminated-for-force-majeure/v2)', () => {
   it('says nobody is at fault or owes compensation, pays what was delivered and returns the deposits', () => {
     const command = forceMajeureCommand();
 
@@ -635,16 +635,16 @@ describe('terminationForForceMajeureBody (contract-terminated-for-force-majeure/
         'Hợp đồng dưới đây đã chấm dứt do sự kiện bất khả kháng đã được công nhận:',
         `${command.contractId}.`,
         '',
-        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
-        'của hai bên không bị ảnh hưởng.',
+        'Không bên nào có lỗi: không áp dụng phạt, không mất thêm tiền cọc vì việc',
+        'chấm dứt này, và uy tín của hai bên không bị ảnh hưởng.',
         'Không bên nào phải bồi thường cho bên kia.',
         '',
         'Các đợt bị chấm dứt:',
         `- ${MILESTONE_ID}`,
         'Các đợt đã tất toán giữ nguyên.',
         '',
-        'Tiền của đợt (nếu có) được chia theo khối lượng thực giao; tiền cọc được',
-        'trả lại cho bên đã nộp (mỗi dòng ghi bên nhận):',
+        'Tiền của đợt (nếu có) được chia theo khối lượng thực giao; tiền cọc còn lại',
+        'được trả lại cho bên đã nộp (mỗi dòng ghi bên nhận):',
         '- 15.000.000,00 ₫ cho bên mua:',
         '  hoàn tiền, từ tiền cọc của bên mua',
         '- 5.000.000,00 ₫ cho bên bán:',
@@ -662,7 +662,7 @@ describe('terminationForForceMajeureBody (contract-terminated-for-force-majeure/
   });
 });
 
-describe('activationFailureBody (contract-terminated-for-activation-failure/v1)', () => {
+describe('activationFailureBody (contract-terminated-for-activation-failure/v2)', () => {
   it('says the contract never started, nobody is at fault, and the locked deposit went back', () => {
     const command = activationCommand();
 
@@ -674,8 +674,8 @@ describe('activationFailureBody (contract-terminated-for-activation-failure/v1)'
         'Hợp đồng đã ký nhưng chưa bắt đầu thực hiện, nên không có đợt giao hàng',
         'nào diễn ra.',
         '',
-        'Không bên nào có lỗi: không áp dụng phạt, không mất tiền cọc và uy tín',
-        'của hai bên không bị ảnh hưởng.',
+        'Không bên nào có lỗi: không áp dụng phạt, không mất thêm tiền cọc vì việc',
+        'chấm dứt này, và uy tín của hai bên không bị ảnh hưởng.',
         '',
         'Tiền cọc và tiền đợt đang phong tỏa (nếu có) đã được trả lại cho bên đã nộp',
         '(mỗi dòng ghi bên nhận):',
@@ -779,6 +779,32 @@ describe('terminationForBreachBody (contract-terminated-for-breach/v2)', () => {
       }),
     ).toThrow('needs finalBreachingRole');
   });
+});
+
+describe('no-fault bodies after an earlier forfeiture (#1090)', () => {
+  // The seller deposited 22.500.000 and lost 10.000.000 on milestone 1: what is left goes back.
+  const partlyForfeited = (
+    command: ContractTerminatedRequestedCommand,
+  ): ContractTerminatedRequestedCommand => ({
+    ...command,
+    remedyLegs: [{ ...mutualCommand().remedyLegs[1], amount: '12500000.00' }],
+  });
+
+  it.each([
+    ['mutual termination', mutualTerminationBody, mutualCommand],
+    ['replacement', mutualReplacementBody, replacementCommand],
+  ] as const)(
+    'a %s returns what is left and claims only that it takes no further deposit',
+    (_case, bodyOf, command) => {
+      const body = bodyOf(partlyForfeited(command()));
+
+      expect(body).toContain(
+        '\n- 12.500.000,00 ₫ cho bên bán:\n  hoàn tiền, từ tiền cọc của bên bán\n',
+      );
+      expect(body).toContain('không mất thêm tiền cọc vì việc\nchấm dứt này');
+      expect(body).not.toContain('không mất tiền cọc');
+    },
+  );
 });
 
 describe('termination bodies', () => {

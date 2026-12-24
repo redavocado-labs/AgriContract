@@ -58,6 +58,7 @@ export interface RfqClosed {
 
 export interface TermsRevised {
   contractId: string;
+  occurredAt: Date;
 }
 
 const TERMINATION: Record<
@@ -289,6 +290,7 @@ export class ConversationEventHandlers {
       contractId: event.contractId,
       status: 'OFFERED',
       systemEvent: 'TERMS_CHANGED',
+      occurredAt: event.occurredAt,
     });
   }
 
