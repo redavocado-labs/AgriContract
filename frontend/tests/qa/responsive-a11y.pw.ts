@@ -84,6 +84,21 @@ function commonResponsiveApiHandler(
       },
     ])
   }
+  if (path === "/api/v1/reference/provinces") {
+    return json(200, [
+      { code: "DAK_LAK", name: "Đắk Lắk" },
+      { code: "LAM_DONG", name: "Lâm Đồng" },
+    ])
+  }
+  if (path === "/api/v1/listings/saved") {
+    return json(200, {
+      content: [],
+      page: 0,
+      totalElements: 0,
+      totalPages: 0,
+      reputationStatus: "AVAILABLE",
+    })
+  }
   if (path === "/api/v1/listings") {
     return json(200, {
       content: [

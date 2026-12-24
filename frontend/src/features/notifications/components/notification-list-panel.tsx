@@ -186,10 +186,13 @@ export function NotificationListPanel() {
                   <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
                     <div className="flex items-center gap-2">
                       {unread ? (
-                        <span
-                          aria-label="Chưa đọc"
-                          className="size-2 shrink-0 rounded-full bg-primary"
-                        />
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="size-2 shrink-0 rounded-full bg-primary"
+                          />
+                          <span className="sr-only">Chưa đọc</span>
+                        </>
                       ) : null}
                       <h3 className="text-h3 font-bold text-text-primary">
                         {copy.title}
