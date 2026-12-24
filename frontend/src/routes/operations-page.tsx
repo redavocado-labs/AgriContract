@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom"
 
 import { listFailedMoneyLegs } from "@/features/escrow"
 import { listFailedMilestoneFundings } from "@/features/milestones"
+import { listCategoriesForReview } from "@/features/moderation"
 import { listPlotReviews } from "@/features/plots/api/plot-reviews"
 import { plotReviewReasonLabel } from "@/features/plots/lib/presentation"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
@@ -32,10 +33,17 @@ export function OperationsPage() {
     queryFn: ({ signal }) => listFailedMoneyLegs({ page: 0, size: 1 }, signal),
     retry: false,
   })
+  const pendingCategoriesQuery = useQuery({
+    queryKey: ["operations-overview", "pending-categories"],
+    queryFn: ({ signal }) =>
+      listCategoriesForReview({ status: "PENDING", page: 0, size: 1 }, signal),
+    retry: false,
+  })
 
   const openPlotReviewsCount = plotReviewsQuery.data?.totalElements ?? 0
   const failedFundingCount = failedFundingQuery.data?.totalElements ?? 0
   const failedLegsCount = failedLegsQuery.data?.totalElements ?? 0
+  const pendingCategoriesCount = pendingCategoriesQuery.data?.totalElements ?? 0
   const oldestItems = plotReviewsQuery.data?.content ?? []
 
   return (
@@ -55,13 +63,27 @@ export function OperationsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Link to="/operations/plot-reviews" className="block">
           <StatTile
             label="Review lô đất chờ duyệt"
             value={plotReviewsQuery.isPending ? "…" : openPlotReviewsCount}
             tone={openPlotReviewsCount > 0 ? "warn" : "ok"}
             note="Mở hàng đợi lô đất"
+          />
+        </Link>
+        <Link to="/operations/categories" className="block">
+          <StatTile
+            label="Danh mục chờ duyệt"
+            value={
+              pendingCategoriesQuery.isPending
+                ? "…"
+                : pendingCategoriesQuery.isError
+                  ? "—"
+                  : pendingCategoriesCount
+            }
+            tone={pendingCategoriesCount > 0 ? "warn" : "ok"}
+            note="Mở hàng đợi danh mục"
           />
         </Link>
         <Link to="/operations/remedy" className="block">

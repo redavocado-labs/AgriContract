@@ -108,6 +108,12 @@ const OrganizationTeamPage = lazy(() =>
 const OperatorOrganizationsPage = lazy(() =>
   import("@/routes/operator-organizations-page").then((module) => ({ default: module.OperatorOrganizationsPage }))
 )
+const OperatorCategoriesPage = lazy(() =>
+  import("@/routes/operator-categories-page").then((module) => ({ default: module.OperatorCategoriesPage }))
+)
+const OperatorListingsPage = lazy(() =>
+  import("@/routes/operator-listings-page").then((module) => ({ default: module.OperatorListingsPage }))
+)
 const SellerPlotsPage = lazy(() =>
   import("@/routes/seller-plots-page").then((module) => ({ default: module.SellerPlotsPage }))
 )
@@ -190,6 +196,8 @@ function RouteContent() {
               <Route path="/operations/plot-reviews" element={<PlotReviewsPage />} />
               <Route path="/operations/plot-reviews/:reviewId" element={<PlotReviewsPage />} />
               <Route path="/operations/inspectors" element={<OperatorInspectorsPage />} />
+              <Route path="/operations/categories" element={<OperatorCategoriesPage />} />
+              <Route path="/operations/listings" element={<OperatorListingsPage />} />
             </Route>
             <Route element={<RequireRole roles={["INSPECTOR"]} />}>
               <Route path="/inspections" element={<InspectorReportPage />} />
