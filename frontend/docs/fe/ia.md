@@ -64,11 +64,11 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 
 | Route | Page | API |
 |---|---|---|
-| `/seller/plots` | Plot list · S-06 | `listMyPlots` live · `previewPlotImport` planned |
+| `/seller/plots` | Plot list · S-06 | `listMyPlots`, `previewPlotImport` live |
 | `/seller/plots/new` ★ | Add plot (KML or pin) | `registerPlot` live |
-| `/seller/plots/:id` ★ | One plot · S-07 | `getMyPlot` planned · `updatePlot`, `deletePlot`, `uploadCadastralExtract`, `submitFieldPhoto` live · `listMyPlotFiles` planned · three-layer EUDR no API |
+| `/seller/plots/:id` ★ | One plot · S-07 | `getMyPlot` planned · `updatePlot`, `deletePlot`, `uploadCadastralExtract`, `submitFieldPhoto`, `listMyPlotFiles`, `downloadMyPlotFile` live · three-layer EUDR no API |
 | `/seller/products` ★ | Products | `createProduct` live · `listMyProducts`, `updateProduct`, `archiveProduct`, `uploadProductImage` planned |
-| `/seller/listings` | Listings | `listSellerListings`, `createListing` live · `updateListing` not coded · `closeListing`, `reopenListing` planned |
+| `/seller/listings` | Listings | `listSellerListings`, `createListing`, `closeListing`, `reopenListing`, `listMyCategoryProposals` live · `updateListing` not coded |
 | `/seller/listings/:id` ★ | One listing | same as above |
 
 ## 4. Inspection
