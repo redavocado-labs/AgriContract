@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 
-import { ListingCard, PriceStrip } from "@/features/listings"
+import { ListingCard } from "@/features/listings/components/listing-card"
+import { PriceStrip } from "@/features/listings/components/price-strip"
 import { searchMarketplace } from "@/features/listings/api/listings"
 import { useRegionalCoffeePrices } from "@/features/listings/hooks/use-reference-prices"
 import {

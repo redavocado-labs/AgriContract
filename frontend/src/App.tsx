@@ -2,17 +2,35 @@ import { lazy, Suspense } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { RenderErrorBoundary } from "@/shared/ui/render-error-boundary"
 
-import { AuthPage } from "@/routes/auth-page"
-import { HomePage } from "@/routes/home-page"
-import { NotFoundPage } from "@/routes/not-found-page"
 import { ToastProvider } from "@/shared/ui/toast"
 import {
   RequireAuth,
   RequireRole,
 } from "@/features/auth/components/auth-guards"
-import { NotificationSocketBridge } from "@/features/notifications"
 import { APP_ROLES } from "@/shared/auth/auth-store"
-import { RequireOrganizationProfile } from "@/features/organization/components/organization-guards"
+
+const NotFoundPage = lazy(() =>
+  import("@/routes/not-found-page").then((module) => ({
+    default: module.NotFoundPage,
+  }))
+)
+
+const NotificationSocketBridge = lazy(() =>
+  import("@/features/notifications/components/notification-socket-bridge").then(
+    (module) => ({ default: module.NotificationSocketBridge })
+  )
+)
+const RequireOrganizationProfile = lazy(() =>
+  import("@/features/organization/components/organization-guards").then(
+    (module) => ({ default: module.RequireOrganizationProfile })
+  )
+)
+const HomePage = lazy(() =>
+  import("@/routes/home-page").then((module) => ({ default: module.HomePage }))
+)
+const AuthPage = lazy(() =>
+  import("@/routes/auth-page").then((module) => ({ default: module.AuthPage }))
+)
 
 const OperationsPage = lazy(() =>
   import("@/routes/operations-page").then((module) => ({ default: module.OperationsPage }))
@@ -290,7 +308,9 @@ export default function App() {
     <RenderErrorBoundary scope="app">
       <ToastProvider>
         <BrowserRouter>
-          <NotificationSocketBridge />
+          <Suspense fallback={null}>
+        <NotificationSocketBridge />
+      </Suspense>
           <RouteContent />
         </BrowserRouter>
       </ToastProvider>
