@@ -78,6 +78,7 @@ export function useProposeCategory() {
         : proposeCategory(arg.name, arg.idempotencyKey),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ["approved-categories"] })
+      void cache.invalidateQueries({ queryKey: ["my-category-proposals"] })
     },
   })
 }

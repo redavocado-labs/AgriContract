@@ -422,6 +422,10 @@ export const sellerListingSchema = z.object({
   warehouseLocation: z.string().nullish(),
   estimatedAvailabilityDate: z.string().nullish(),
   traceabilityEvidencePackageId: z.string().nullish(),
+  suspended: z.boolean().optional().default(false),
+  suspendedReason: z.string().nullish(),
+  closeReason: z.string().nullish(),
+  reservedOffers: z.number().int().min(0).optional(),
 })
 export type SellerListing = z.infer<typeof sellerListingSchema>
 
