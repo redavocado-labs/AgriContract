@@ -6,6 +6,7 @@ import { setupServer } from "msw/node"
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { ToastProvider } from "@/shared/ui/toast"
 
 const session = vi.hoisted(() => ({
   keycloak: { authenticated: false },
@@ -32,6 +33,18 @@ const server = setupServer(
       size: 1,
       totalElements: 0,
       totalPages: 0,
+    })
+  ),
+  http.get(`${gateway}/api/v1/reference/provinces`, () =>
+    HttpResponse.json([{ code: "DAK_LAK", name: "Đắk Lắk" }])
+  ),
+  http.get(`${gateway}/api/v1/listings/saved`, () =>
+    HttpResponse.json({
+      content: [],
+      page: 0,
+      totalPages: 0,
+      totalElements: 0,
+      reputationStatus: "AVAILABLE",
     })
   )
 )
@@ -77,19 +90,21 @@ afterAll(() => {
 function open(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Link to={`/listings/${second}`}>Mở lô thứ hai</Link>
-        <Link to={`/listings/${unknown}`}>Mở lô chưa biết</Link>
-        <Link to={`/reputation/${second}`}>Mở hồ sơ thứ hai</Link>
-        <Routes>
-          <Route path="/listing" element={<MarketplacePage />} />
-          <Route path="/listings/:id" element={<ListingDetailPage />} />
-          <Route path="/prices" element={<PricesPage />} />
-          <Route path="/reputation/:userId" element={<PublicReputationPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <ToastProvider>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <Link to={`/listings/${second}`}>Mở lô thứ hai</Link>
+          <Link to={`/listings/${unknown}`}>Mở lô chưa biết</Link>
+          <Link to={`/reputation/${second}`}>Mở hồ sơ thứ hai</Link>
+          <Routes>
+            <Route path="/listing" element={<MarketplacePage />} />
+            <Route path="/listings/:id" element={<ListingDetailPage />} />
+            <Route path="/prices" element={<PricesPage />} />
+            <Route path="/reputation/:userId" element={<PublicReputationPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ToastProvider>,
   )
 }
 

@@ -25,7 +25,7 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | Route | Page | API |
 |---|---|---|
 | `/` | Home | `getPlatformStats`, `listPriceOverview`, `suggestListings` planned |
-| `/listings` ★ (replaces `/listing`, keep a redirect) | Marketplace · S-01 | `searchListings` live (new filters planned) · `listProvinces` planned |
+| `/listings` ★ (replaces `/listing`, keep a redirect) | Marketplace · S-01 | `searchListings`, `suggestListings`, `listProvinces`, `listSavedListings`, `saveListing`, `unsaveListing` live |
 | `/listings/:id` | Listing detail · S-02 | `getListing`, `getPublicUser`, `getPublicReputationSummary` live · `getPriceHistory` planned · `getPriceQuote` not coded |
 | `/prices` | Reference prices | `listPriceOverview`, `getPriceHistory` planned · `listPriceItems` not coded |
 | `/reputation/:userId` | Seller reputation | `getPublicUser`, `getPublicReputationSummary` live |
@@ -54,7 +54,7 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | `/workspace/disputes` ★ | My disputes | `listMyDisputes` planned |
 | `/workspace/money` ★ | Money and escrow | `getMyEscrowSummary`, `listMyEscrowEntries`, `exportEscrowStatement` live · `getMyBankAccount` planned |
 | `/workspace/files` ★ | Documents | `listMyFiles` planned |
-| `/workspace/saved` ★ (buyer) | Saved listings | `listSavedListings`, `saveListing`, `unsaveListing` planned |
+| `/workspace/saved` ★ (buyer) | Saved listings | `listSavedListings`, `saveListing`, `unsaveListing` live |
 | `/account` (4 tabs: profile, KYC, reputation, notifications) | Account | `getMyProfile` live · the rest planned |
 | `/onboarding` | Organisation | no API for invitations, permission scopes, signing authority (decisions §3, §6, §7) |
 | `/workspace/rfq` ★ (buyer) | Requests for quotation | no API (decisions §1, §2) |
