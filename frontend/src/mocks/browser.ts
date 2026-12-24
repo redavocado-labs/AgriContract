@@ -1,6 +1,7 @@
 import { setupWorker } from "msw/browser"
 import { bf04Handlers, installBf04AuthSession } from "./handlers/bf04"
 import { contractSignatureHandlers } from "./handlers/contract-signatures"
+import { escrowHandlers } from "./handlers/escrow"
 import { notificationHandlers } from "./handlers/notifications"
 import { plannedHandlers } from "./handlers/planned"
 import { staffHandlers } from "./handlers/staff"
@@ -21,6 +22,7 @@ export async function startMocks(mode: MockMode): Promise<void> {
           ...plannedHandlers,
           ...notificationHandlers,
           ...staffHandlers,
+          ...escrowHandlers,
           ...bf04Handlers,
         ]
       : // contract-signatures passes reads through to the real backend, so never with the offline bf04 mock
