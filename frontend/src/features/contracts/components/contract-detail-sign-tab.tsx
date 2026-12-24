@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { TwoColumn } from "@/shared/layout"
 import { formatDecimalVnd } from "@/shared/lib/decimal-display"
+import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
@@ -63,6 +64,16 @@ export function ContractDetailSignTab({
                       : "—",
                   tone: "primary",
                 },
+                ...((contract.status === "OFFERED" ||
+                  contract.status === "NEGOTIATING") &&
+                contract.offerExpiresAt
+                  ? [
+                      {
+                        label: "Hạn hiệu lực đề nghị",
+                        value: vietnamTime(contract.offerExpiresAt),
+                      },
+                    ]
+                  : []),
               ]}
             />
           </div>
