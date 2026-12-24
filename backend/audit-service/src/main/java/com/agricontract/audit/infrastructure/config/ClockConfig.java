@@ -38,9 +38,8 @@ public class ClockConfig {
 
     @Bean
     ReadAuditTrailUseCase readAuditTrailUseCase(AuditRecordRepository records, VerifyAuditChainUseCase verify,
-                                                IngestAuditEventUseCase ingest, TransactionRunner transactions,
-                                                Clock clock) {
-        return new ReadAuditTrailUseCase(records, verify, ingest, transactions, clock);
+                                                TransactionRunner transactions, Clock clock) {
+        return new ReadAuditTrailUseCase(records, verify, transactions, clock);
     }
 
     @Bean
