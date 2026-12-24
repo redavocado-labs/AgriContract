@@ -14,6 +14,7 @@ import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
 import com.agricontract.product.domain.model.vo.ProductId;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
@@ -38,7 +39,7 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
     @Override
     public CreatedListing execute(String sellerId, String idempotencyKey, CreateListingRequest request) {
         ListingRequests.requireIdempotencyKey(idempotencyKey);
-        tradingGate.assertEligible(sellerId);
+        Optional<SellerOrganization> organization = tradingGate.assertEligible(sellerId);
 
         Optional<ListingResponse> replayed = replayOf(sellerId, idempotencyKey, request);
         if (replayed.isPresent()) {
@@ -69,6 +70,9 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
                         product.getCertifications(),
                         null, null, null, null, null, null), request)
         );
+        // D132: the listing belongs to the seller's organization, which conversation-service checks ownership by; a
+        // seller in no organization yet keeps a null owner.
+        organization.ifPresent(listing::belongsTo);
 
         Listing saved;
         try {

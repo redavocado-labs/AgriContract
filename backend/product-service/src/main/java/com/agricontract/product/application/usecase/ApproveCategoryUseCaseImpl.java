@@ -33,6 +33,7 @@ public class ApproveCategoryUseCaseImpl implements ApproveCategoryUseCase {
                 .status(category.getStatus())
                 .rejectionReason(category.getRejectionReason())
                 .proposedBy(category.getProposedBy())
+                .proposedByOrgName(category.getProposedByOrgName())
                 .commodity(category.getCommodity())
                 .build();
     }

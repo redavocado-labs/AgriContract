@@ -4,6 +4,7 @@ import com.agricontract.product.application.dto.UserEligibility;
 import com.agricontract.product.common.exception.EligibilityUnavailableException;
 import com.agricontract.product.common.exception.UserProfileNotFoundException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -187,5 +188,48 @@ class InternalUserClientTest {
     void getEmail_malformedMissingOrMismatchedBody_isUnavailable(String malformed) {
         body = malformed;
         assertThatThrownBy(() -> client.getEmail(ID)).isInstanceOf(UserServiceUnavailableException.class);
+    }
+
+    @Test
+    void organizationOf_readsTheMembershipEndpoint_andCarriesTheName() {
+        body = """
+                {"userId":"%s","organizationId":"6f1c2a5e-0000-4000-8000-000000000001","organizationName":"HTX Ea Tu",
+                 "tradingRole":"SELLER","organizationStatus":"VERIFIED","lockedUntil":null,"permissions":["TRADE"],
+                 "suspended":false}
+                """.formatted(ID);
+
+        assertThat(client.organizationOf(ID)).contains(new SellerOrganization(
+                "6f1c2a5e-0000-4000-8000-000000000001", "HTX Ea Tu"));
+        assertThat(requestedPath.get()).isEqualTo("/internal/v1/organizations/members/" + ID);
+    }
+
+    @Test
+    void membershipOf_carriesSuspendedAndTheOrganizationStatus_andAMissingSuspendedIsAFailure() {
+        body = """
+                {"userId":"%s","organizationId":"6f1c2a5e-0000-4000-8000-000000000001","organizationName":"HTX Ea Tu",
+                 "tradingRole":"SELLER","organizationStatus":"VERIFIED","lockedUntil":null,"permissions":[],
+                 "suspended":true}
+                """.formatted(ID);
+        assertThat(client.membershipOf(ID)).hasValueSatisfying(m -> {
+            assertThat(m.suspended()).isTrue();
+            assertThat(m.organizationStatus()).isEqualTo("VERIFIED");
+            assertThat(m.inGoodStanding()).isFalse();
+        });
+
+        body = """
+                {"userId":"%s","organizationId":"6f1c2a5e-0000-4000-8000-000000000001","organizationStatus":"VERIFIED"}
+                """.formatted(ID);
+        assertThatThrownBy(() -> client.membershipOf(ID)).isInstanceOf(UserServiceUnavailableException.class);
+    }
+
+    @Test
+    void organizationOf_noMembership_isEmpty_andAnotherUsersAnswerIsAFailure() {
+        status = 404;
+        body = "{}";
+        assertThat(client.organizationOf(ID)).isEmpty();
+
+        status = 200;
+        body = "{\"userId\":\"someone-else\",\"organizationId\":\"6f1c2a5e-0000-4000-8000-000000000001\"}";
+        assertThatThrownBy(() -> client.organizationOf(ID)).isInstanceOf(UserServiceUnavailableException.class);
     }
 }

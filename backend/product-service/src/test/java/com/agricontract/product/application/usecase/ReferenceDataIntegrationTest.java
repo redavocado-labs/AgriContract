@@ -182,6 +182,24 @@ class ReferenceDataIntegrationTest {
         assertThatThrownBy(() -> suggest.execute("c")).isInstanceOf(IllegalArgumentException.class);
     }
 
+    // #836: organization names come after products and regions, only from listings a buyer can reserve from
+    @Test
+    void suggestions_sellerOrganizations_openOnly_afterProductsAndRegions() {
+        listing("l-1", "seller-a", "plot-a", "Ca phe Ea Tu");
+        listing("l-2", "seller-a", "plot-a", "Ca phe Robusta");
+        listing("l-3", "seller-b", "plot-b", "Ca phe Arabica");
+        listing("l-4", "seller-c", "plot-c", "Ca phe Culi");
+        jdbcTemplate.update("UPDATE listings SET seller_org_name = 'HTX Ea Tu' WHERE listing_id IN ('l-1', 'l-2')");
+        jdbcTemplate.update("UPDATE listings SET seller_org_name = 'Cty Ea Tul', status = 'CLOSED', "
+                + "close_reason = 'SELLER_CLOSED' WHERE listing_id = 'l-3'");
+        jdbcTemplate.update("UPDATE listings SET seller_org_name = 'Cty Ea Tung' WHERE listing_id = 'l-4'");
+        moderate.execute("operator-1", "l-4", "k-1", ListingModerationAction.SUSPEND, "Sai anh");
+
+        assertThat(suggest.execute("ea tu")).containsExactly(
+                new ListingSuggestion("Ca phe Ea Tu", ListingSuggestion.Kind.PRODUCT),
+                new ListingSuggestion("HTX Ea Tu", ListingSuggestion.Kind.SELLER));
+    }
+
     @Test
     void provinces_all34_sortedByVietnameseName() {
         List<ProvinceRow> rows = referenceData.provinces();

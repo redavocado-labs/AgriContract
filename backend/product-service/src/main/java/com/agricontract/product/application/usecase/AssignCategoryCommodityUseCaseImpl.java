@@ -33,6 +33,7 @@ public class AssignCategoryCommodityUseCaseImpl implements AssignCategoryCommodi
                 .status(category.getStatus())
                 .rejectionReason(category.getRejectionReason())
                 .proposedBy(category.getProposedBy())
+                .proposedByOrgName(category.getProposedByOrgName())
                 .commodity(category.getCommodity())
                 .build();
     }

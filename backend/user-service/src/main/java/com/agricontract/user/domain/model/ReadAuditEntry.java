@@ -28,4 +28,11 @@ public record ReadAuditEntry(
                                                  Instant accessedAt) {
         return new ReadAuditEntry(actorId, actorRole, AuditResourceType.KYC_DOCUMENT, documentId, null, accessedAt);
     }
+
+    // One opened organization review file (#836): resourceId is the reviewId.
+    public static ReadAuditEntry organizationReviewRead(String actorId, String actorRole, String reviewId,
+                                                        Instant accessedAt) {
+        return new ReadAuditEntry(actorId, actorRole, AuditResourceType.ORGANIZATION_REVIEW, reviewId, null,
+                accessedAt);
+    }
 }

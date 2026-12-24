@@ -155,6 +155,21 @@ class ListingSearchControllerTest {
     }
 
     @Test
+    void sellerOrganizationId_isPassedLowercased_andMustBeAUuid() throws Exception {
+        when(listActiveListingsUseCase.execute(any()))
+                .thenReturn(result(new SellerReputation(88, false), ReputationStatus.AVAILABLE));
+
+        mockMvc.perform(get("/api/v1/listings").param("sellerOrganizationId", "6F1C2A5E-0000-4000-8000-000000000001")
+                        .header("X-Gateway-Secret", "gw-secret"))
+                .andExpect(status().isOk());
+        assertThat(captured().filter().sellerOrganizationId()).isEqualTo("6f1c2a5e-0000-4000-8000-000000000001");
+
+        mockMvc.perform(get("/api/v1/listings").param("sellerOrganizationId", "not-a-uuid")
+                        .header("X-Gateway-Secret", "gw-secret"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void minSellerScore_outOfRange_is400() throws Exception {
         mockMvc.perform(get("/api/v1/listings").param("minSellerScore", "101")
                         .header("X-Gateway-Secret", "gw-secret"))
@@ -188,7 +203,7 @@ class ListingSearchControllerTest {
 
         assertThat(captured().filter()).isEqualTo(new ListingSearchFilter("robusta", Province.DAK_LAK,
                 CoffeeType.ROBUSTA, new BigDecimal("50000.00"), new BigDecimal("70000.00"), new BigDecimal("1000"),
-                LocalDate.of(2026, 12, 31), true, "seller-1", ListingSearchFilter.Sort.PRICE_ASC));
+                LocalDate.of(2026, 12, 31), true, "seller-1", null, ListingSearchFilter.Sort.PRICE_ASC));
     }
 
     @Test

@@ -44,7 +44,28 @@ public class SecurityConfig {
                         // searchAccounts (contract x-roles)
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/accounts")
                         .hasAnyRole("ADMIN", "OPERATOR", "ARBITRATOR")
+                        // Organization review queue, maker and checker steps (#836, design §10.4/§10.6)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/organizations/reviews",
+                                "/api/v1/admin/organizations/reviews/*").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/organizations/reviews/*/documents/*")
+                                .hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/organizations/reviews/*/proposal",
+                                "/api/v1/admin/organizations/reviews/*/approval",
+                                "/api/v1/admin/organizations/*/members/*/emergency-suspension").hasRole("OPERATOR")
                         .requestMatchers("/api/v1/admin/**").denyAll()
+                        // Organization applications and the caller's own organization (#836)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/organizations/applications",
+                                "/api/v1/organizations/applications/*/documents",
+                                "/api/v1/organizations/me/representative-changes").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/organizations/applications/mine",
+                                "/api/v1/organizations/me").hasAnyRole("BUYER", "SELLER")
+                        // Counterparty page (getPublicOrganization)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/organizations/*")
+                                .hasAnyRole("BUYER", "SELLER", "OPERATOR", "ARBITRATOR")
+                        .requestMatchers("/api/v1/organizations/**").denyAll()
+                        // A legal representative without an account (design §10.5); rate limited at the gateway
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/organizations/representative-requests")
+                                .permitAll()
                         // The caller's own KYC documents and resubmission, every method (#748)
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",
                                 "/api/v1/users/me/kyc/resubmit").hasAnyRole("BUYER", "SELLER")

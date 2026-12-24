@@ -1,11 +1,13 @@
 package com.agricontract.product.infrastructure.client;
 
 import com.agricontract.product.application.dto.UserEligibility;
+import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserContactPort;
 import com.agricontract.product.application.port.UserEligibilityPort;
 import com.agricontract.product.common.exception.EligibilityUnavailableException;
 import com.agricontract.product.common.exception.UserProfileNotFoundException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,12 +29,13 @@ import java.time.format.DateTimeParseException;
 import java.util.Optional;
 
 /**
- * The only reader of {@code GET /internal/v1/users/{userId}} in product-service, behind both user ports. The read is
+ * The only reader of {@code GET /internal/v1/users/{userId}} and {@code GET /internal/v1/organizations/members/{userId}}
+ * in product-service, behind the user ports. The read is
  * fail-closed: only a well-formed 2xx body or a 404 (no profile) is an answer; timeouts, other statuses and malformed
  * bodies are failures, mapped to the exception each port declares.
  */
 @Component
-public class InternalUserClient implements UserEligibilityPort, UserContactPort {
+public class InternalUserClient implements UserEligibilityPort, UserContactPort, SellerOrganizationPort {
     private static final Logger LOG = LoggerFactory.getLogger(InternalUserClient.class);
     private static final MediaType JSON_SUFFIX = new MediaType("application", "*+json");
 
@@ -81,11 +84,37 @@ public class InternalUserClient implements UserEligibilityPort, UserContactPort 
         }
     }
 
+    @Override
+    public Optional<SellerMembership> membershipOf(String userId) {
+        try {
+            return read("/internal/v1/organizations/members/{userId}", userId).map(body -> {
+                requireIdentity(userId, body);
+                JsonNode name = body.get("organizationName");
+                // suspended is always written; a missing key must not read as "not suspended".
+                JsonNode suspended = body.get("suspended");
+                if (suspended == null || !suspended.isBoolean()) {
+                    throw new InvalidAnswer("malformed_response");
+                }
+                return new SellerMembership(new SellerOrganization(requiredText(body, "organizationId"),
+                        name != null && name.isTextual() && !name.textValue().isBlank() ? name.textValue() : null),
+                        suspended.booleanValue(), requiredText(body, "organizationStatus"));
+            });
+        } catch (InvalidAnswer failure) {
+            LOG.warn("organization_dependency_failure category={}", failure.category);
+            throw new UserServiceUnavailableException("user-service organization lookup failed: "
+                    + failure.category, null);
+        }
+    }
+
     // Empty = 404 (no profile). Every other failure is an InvalidAnswer carrying a bounded category, so callers never
     // log the user id, the remote body or the raw exception.
     private Optional<JsonNode> read(String userId) {
+        return read("/internal/v1/users/{userId}", userId);
+    }
+
+    private Optional<JsonNode> read(String uri, String userId) {
         try {
-            JsonNode body = client.get().uri("/internal/v1/users/{userId}", userId)
+            JsonNode body = client.get().uri(uri, userId)
                     .exchange((request, response) -> {
                         if (response.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
                             return null;

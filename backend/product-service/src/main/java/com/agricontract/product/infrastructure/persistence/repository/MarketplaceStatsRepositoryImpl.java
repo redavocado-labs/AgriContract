@@ -41,7 +41,12 @@ public class MarketplaceStatsRepositoryImpl implements MarketplaceStatsRepositor
         return distinctContaining("l.region_text", text, limit);
     }
 
-    // column is one of the two constants above, never caller input
+    @Override
+    public List<String> sellerOrganizationsContaining(String text, int limit) {
+        return distinctContaining("l.seller_org_name", text, limit);
+    }
+
+    // column is one of the three constants above, never caller input
     private List<String> distinctContaining(String column, String text, int limit) {
         return jdbcTemplate.queryForList("""
                 SELECT DISTINCT %1$s FROM listings l

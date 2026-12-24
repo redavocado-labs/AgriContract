@@ -38,9 +38,15 @@ import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.agricontract.product.application.port.SellerOrganizationPort;
+import com.agricontract.product.common.exception.UserServiceUnavailableException;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -67,6 +73,7 @@ class CreateListingUseCaseImplTest {
     @Mock private PlotReviewRepository plotReviewRepository;
     @Mock private CategoryRepository categoryRepository;
     @Mock private UserEligibilityPort userEligibilityPort;
+    @Mock private SellerOrganizationPort organizationPort;
 
     private static final Instant NOW = Instant.parse("2026-11-02T03:00:00Z");
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
@@ -79,7 +86,7 @@ class CreateListingUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new CreateListingUseCaseImpl(listingRepository, productRepository, categoryRepository,
-                new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, clock),
+                new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, organizationPort, clock),
                 new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)));
         lenient().when(userEligibilityPort.load(SELLER)).thenReturn(Optional.of(
                 new UserEligibility(SELLER, "VERIFIED", null, null)));
@@ -148,6 +155,39 @@ class CreateListingUseCaseImplTest {
         assertThat(saved.getValue().getPlots()).extracting(p -> p.householdLabel())
                 .containsExactly("Ho plot-1", "Ho plot-2");
         assertThat(saved.getValue().getPlots().get(0).geometry()).isEqualTo(PlotFixtures.point());
+    }
+
+    @Test
+    void execute_sellerInAnOrganization_theListingBelongsToIt() {
+        productExists();
+        when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
+                plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe Tay Nguyen"), false,
+                "VERIFIED")));
+        when(listingRepository.save(any(), any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ListingResponse response = create(request(List.of("plot-1")));
+
+        assertThat(response.sellerOrganizationId()).isEqualTo("6f1c2a5e-0000-4000-8000-000000000001");
+        assertThat(response.sellerOrgName()).isEqualTo("Cty Ca Phe Tay Nguyen");
+    }
+
+    // #836 Task 13: a suspended member, or a member of an organization that is not VERIFIED, lists nothing.
+    @ParameterizedTest
+    @CsvSource({"true, VERIFIED", "false, SUSPENDED", "false, PENDING_REVIEW"})
+    void execute_suspendedMemberOrUnverifiedOrganization_is403_andSavesNothing(boolean suspended, String status) {
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe"), suspended, status)));
+
+        assertRejectedBeforeAnyLookup(ActorNotEligibleException.class);
+    }
+
+    @Test
+    void execute_organizationUnreadable_failsClosedAndSavesNothing() {
+        when(organizationPort.membershipOf(SELLER)).thenThrow(new UserServiceUnavailableException("down", null));
+
+        assertRejectedBeforeAnyLookup(UserServiceUnavailableException.class);
     }
 
     @Test

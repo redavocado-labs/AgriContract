@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 /**
  * reopenListing (#901 Q1): only from CLOSED with SELLER_CLOSED and quantityAvailable > 0, else 409
  * LISTING_STATE_CONFLICT. The status is recomputed as updateListing does (design §8b.1, D48). The listing becomes
- * sellable again, so the seller must be eligible to trade, as for updateListing.
+ * sellable again, so the seller and their organization must be eligible to trade, as for updateListing.
  */
 @Service
 @RequiredArgsConstructor

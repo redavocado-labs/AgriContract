@@ -222,7 +222,7 @@ class CategoryControllerTest {
 
     private static CategoryDetail detail(CategoryStatus status, String rejectionReason) {
         return new CategoryDetail("0b6f7a2e-5c1d-4f4e-9a51-2a8d3c1e9f01", "Cà phê Arabica", status, rejectionReason,
-                "user-1", null, Instant.parse("2026-12-01T03:00:00Z"), 0);
+                "user-1", "HTX Ea Tu", null, Instant.parse("2026-12-01T03:00:00Z"), 0);
     }
 
     @Test
@@ -234,6 +234,7 @@ class CategoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("REJECTED"))
                 .andExpect(jsonPath("$[0].rejectionReason").value("Trùng danh mục"))
+                .andExpect(jsonPath("$[0].proposedByOrgName").value("HTX Ea Tu"))
                 .andExpect(jsonPath("$[0].productCount").value(0))
                 .andReturn().getResponse().getContentAsString();
         for (JsonNode item : objectMapper.readTree(body)) {

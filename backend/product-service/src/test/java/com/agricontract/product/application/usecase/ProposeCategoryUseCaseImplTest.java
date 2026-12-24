@@ -2,7 +2,9 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.CategoryResponse;
 import com.agricontract.product.application.dto.ProposeCategoryRequest;
+import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserContactPort;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.common.exception.DuplicateCategoryException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.domain.model.Category;
@@ -26,12 +28,13 @@ class ProposeCategoryUseCaseImplTest {
 
     @Mock private CategoryRepository categoryRepository;
     @Mock private UserContactPort userContactPort;
+    @Mock private SellerOrganizationPort organizationPort;
 
     private ProposeCategoryUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new ProposeCategoryUseCaseImpl(categoryRepository, userContactPort);
+        useCase = new ProposeCategoryUseCaseImpl(categoryRepository, userContactPort, organizationPort);
     }
 
     @Test
@@ -47,6 +50,21 @@ class ProposeCategoryUseCaseImplTest {
         ArgumentCaptor<Category> saved = ArgumentCaptor.forClass(Category.class);
         verify(categoryRepository).save(saved.capture());
         assertThat(saved.getValue().getProposedByEmail()).isEqualTo("seller@test.com");
+    }
+
+    @Test
+    void execute_copiesTheProposersOrganizationName_andAnOutageLeavesItNull() {
+        when(categoryRepository.findByNormalizedName(any())).thenReturn(Optional.empty());
+        when(userContactPort.getEmail("seller-1")).thenReturn("seller@test.com");
+        when(categoryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(organizationPort.organizationOf("seller-1")).thenReturn(Optional.of(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe")))
+                .thenThrow(new UserServiceUnavailableException("down", null));
+
+        assertThat(useCase.execute(new ProposeCategoryRequest(null, "Ca phe A"), "seller-1").proposedByOrgName())
+                .isEqualTo("Cty Ca Phe");
+        assertThat(useCase.execute(new ProposeCategoryRequest(null, "Ca phe B"), "seller-1").proposedByOrgName())
+                .isNull();
     }
 
     @Test

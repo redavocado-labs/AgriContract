@@ -2,6 +2,7 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.CategoryDetail;
 import com.agricontract.product.application.dto.ProposeCategoryRequest;
+import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserContactPort;
 import com.agricontract.product.common.exception.CategoryNotFoundException;
 import com.agricontract.product.common.exception.DuplicateCategoryException;
@@ -46,6 +47,7 @@ class CategoryModerationIntegrationTest {
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
 
     @MockBean private UserContactPort userContactPort;
+    @MockBean private SellerOrganizationPort organizationPort;
     @Autowired private RenameCategoryUseCase rename;
     @Autowired private ArchiveCategoryUseCase archive;
     @Autowired private UnarchiveCategoryUseCase unarchive;
@@ -79,7 +81,9 @@ class CategoryModerationIntegrationTest {
 
     @Test
     void archiveThenUnarchive_keepsTheIdAndItsProducts() {
+        jdbcTemplate.update("UPDATE categories SET proposed_by_org_name = 'HTX Ea Tu' WHERE category_id = 'cat-1'");
         CategoryDetail archived = archive.execute("cat-1");
+        assertThat(archived.proposedByOrgName()).isEqualTo("HTX Ea Tu");
         assertThat(archived.status()).isEqualTo(CategoryStatus.ARCHIVED);
         assertThat(archived.productCount()).isEqualTo(1);
         assertThat(categoryRepository.findAllApprovedOrderByName()).isEmpty();

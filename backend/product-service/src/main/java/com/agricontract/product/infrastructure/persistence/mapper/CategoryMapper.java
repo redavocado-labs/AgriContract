@@ -17,13 +17,14 @@ public interface CategoryMapper {
                 .rejectionReason(domain.getRejectionReason())
                 .proposedBy(domain.getProposedBy())
                 .proposedByEmail(domain.getProposedByEmail())
+                .proposedByOrgName(domain.getProposedByOrgName())
                 .commodity(domain.getCommodity())
                 .version(domain.getVersion())
                 .build();
     }
 
     default Category toDomain(CategoryJpaEntity entity) {
-        return Category.reconstruct(
+        Category category = Category.reconstruct(
                 new CategoryId(entity.getCategoryId()),
                 entity.getName(),
                 entity.getNormalizedName(),
@@ -34,5 +35,7 @@ public interface CategoryMapper {
                 entity.getCommodity(),
                 entity.getVersion()
         );
+        category.proposedByOrganization(entity.getProposedByOrgName());
+        return category;
     }
 }

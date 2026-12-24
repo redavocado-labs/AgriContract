@@ -9,16 +9,18 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 
 /**
- * CategoryDetail (supplementary-services-api.yaml, #901). proposedByOrgName (planned) is left out until organizations
- * exist (#836).
+ * CategoryDetail (supplementary-services-api.yaml, #901). proposedByOrgName: the proposer's organization when the
+ * category was proposed, null when unknown (#836).
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record CategoryDetail(String categoryId, String name, CategoryStatus status, String rejectionReason,
-                             String proposedBy, Commodity commodity, Instant createdAt, long productCount) {
+                             String proposedBy, String proposedByOrgName, Commodity commodity,
+                             Instant createdAt, long productCount) {
 
     public static CategoryDetail from(CategoryListing listing) {
         Category c = listing.category();
         return new CategoryDetail(c.getCategoryId().value(), c.getName(), c.getStatus(), c.getRejectionReason(),
-                c.getProposedBy(), c.getCommodity(), listing.createdAt(), listing.productCount());
+                c.getProposedBy(), c.getProposedByOrgName(), c.getCommodity(), listing.createdAt(),
+                listing.productCount());
     }
 }
