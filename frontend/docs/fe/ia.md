@@ -94,3 +94,4 @@ Menu items per role live in `src/routes/layouts/app-nav.ts`.
 | `/disputes(/:breachCaseId)`, `/disputes/force-majeure`, `/disputes/reputation-actions` | Arbitrator | `listBreachCasesForArbitration`, `reviewBreachCase`, `resolveBreachCase`, `listForceMajeureClaimsForArbitration`, `resolveForceMajeure` live · lock approvals not coded |
 | `/admin/audit`, `/admin/analytics`, `/admin/level2-organisations` | Admin | `listAuditRecordsForAdmin`, `verifyGlobalAuditChain` live · analytics and Level 2 not coded |
 | `/admin/staff` ★ | Admin | `searchAccounts`, `createStaffAccount`, `lockStaffAccount`, `unlockStaffAccount` live |
+| `/admin/security` ★ | Admin | `getSystemLockStatus` live |
