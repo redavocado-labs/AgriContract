@@ -1,5 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
+import java.util.Set;
 import com.agricontract.contract.application.dto.ContractResponse;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
 import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
@@ -60,7 +61,7 @@ class GetContractUseCaseTest {
     void execute_contractNotFound_throws() {
         when(contractRepository.findById(new ContractId("contract-1"))).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute("contract-1", "buyer-1", false))
+        assertThatThrownBy(() -> useCase.execute("contract-1", "buyer-1", Set.of("BUYER")))
                 .isInstanceOf(ContractNotFoundException.class);
     }
 
@@ -69,7 +70,7 @@ class GetContractUseCaseTest {
         Contract contract = offeredContract();
         when(contractRepository.findById(new ContractId("contract-1"))).thenReturn(Optional.of(contract));
 
-        ContractResponse response = useCase.execute("contract-1", "buyer-1", false).legacy();
+        ContractResponse response = useCase.execute("contract-1", "buyer-1", Set.of("BUYER")).legacy();
 
         assertThat(response.contractId()).isEqualTo("contract-1");
         assertThat(response.buyerId()).isEqualTo("buyer-1");
@@ -80,7 +81,7 @@ class GetContractUseCaseTest {
         Contract contract = offeredContract();
         when(contractRepository.findById(new ContractId("contract-1"))).thenReturn(Optional.of(contract));
 
-        ContractResponse response = useCase.execute("contract-1", "seller-1", false).legacy();
+        ContractResponse response = useCase.execute("contract-1", "seller-1", Set.of("SELLER")).legacy();
 
         assertThat(response.sellerId()).isEqualTo("seller-1");
     }
@@ -90,7 +91,7 @@ class GetContractUseCaseTest {
         Contract contract = offeredContract();
         when(contractRepository.findById(new ContractId("contract-1"))).thenReturn(Optional.of(contract));
 
-        ContractResponse response = useCase.execute("contract-1", "admin-99", true).legacy();
+        ContractResponse response = useCase.execute("contract-1", "admin-99", Set.of("ADMIN")).legacy();
 
         assertThat(response.contractId()).isEqualTo("contract-1");
     }
@@ -100,7 +101,7 @@ class GetContractUseCaseTest {
         Contract contract = offeredContract();
         when(contractRepository.findById(new ContractId("contract-1"))).thenReturn(Optional.of(contract));
 
-        assertThatThrownBy(() -> useCase.execute("contract-1", "stranger-99", false))
+        assertThatThrownBy(() -> useCase.execute("contract-1", "stranger-99", Set.of("BUYER")))
                 .isInstanceOf(UnauthorizedContractActionException.class);
     }
 
@@ -110,7 +111,7 @@ class GetContractUseCaseTest {
         Contract contract = offeredContract();  // buyer-1, seller-1
         when(contractRepository.findById(new ContractId("contract-1"))).thenReturn(Optional.of(contract));
 
-        assertThatThrownBy(() -> useCase.execute("contract-1", "buyer-2", false))
+        assertThatThrownBy(() -> useCase.execute("contract-1", "buyer-2", Set.of("BUYER")))
                 .isInstanceOf(UnauthorizedContractActionException.class);
     }
 }

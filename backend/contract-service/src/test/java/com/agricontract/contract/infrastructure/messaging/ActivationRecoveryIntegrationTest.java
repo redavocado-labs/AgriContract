@@ -235,11 +235,11 @@ class ActivationRecoveryIntegrationTest {
 
     @Test
     void getContract_showsActivationRecoveryOnlyAfterAFailure() throws Exception {
-        assertThat(getContract.execute(id(), BUYER, false).coffee().activationRecovery()).isNull();
+        assertThat(getContract.execute(id(), BUYER, java.util.Set.of("BUYER")).coffee().activationRecovery()).isNull();
 
         consumer.onDepositLockFailed(message(lockFailed("SELLER")));
 
-        var recovery = getContract.execute(id(), BUYER, false).coffee().activationRecovery();
+        var recovery = getContract.execute(id(), BUYER, java.util.Set.of("BUYER")).coffee().activationRecovery();
         assertThat(recovery.oneSidedCancelAllowedFrom())
                 .isEqualTo(((Timestamp) recovery().get("one_sided_cancel_allowed_from")).toInstant());
         assertThat(recovery.cancelRequestedBy()).isEmpty();

@@ -1,5 +1,6 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.RetryDepositLockCommand;
 import com.agricontract.contract.application.dto.ActivationCancelCommands;
 import com.agricontract.contract.application.usecase.ActivationCancelUseCases;
@@ -15,12 +16,10 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import java.time.Instant;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.application.usecase.RetryDepositLockUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -59,12 +58,7 @@ public class ActivationRecoveryController {
             @PathVariable UUID contractId,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             Authentication auth) {
-        boolean operator = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch("ROLE_OPERATOR"::equals);
-        if (!operator) {
-            throw new UnauthorizedContractActionException("Only OPERATOR can retry a deposit lock.");
-        }
+        ContractAction.RETRY_DEPOSIT_LOCK.requireAllowed(CallerRoles.of(auth));
         retryDepositLock.execute(new RetryDepositLockCommand(contractId.toString(), auth.getName(), idempotencyKey));
         return ResponseEntity.noContent().build();
     }
@@ -77,7 +71,7 @@ public class ActivationRecoveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireParty(auth);
+        ContractAction.CANCEL_ACTIVATION.requireAllowed(CallerRoles.of(auth));
         InitiateActivationCancelRequest request = read(initiateReader, body, "InitiateActivationCancelRequest");
         var view = cancel.initiate(new ActivationCancelCommands.Initiate(contractId.toString(), auth.getName(),
                 idempotencyKey, request.requesterRole(), request.consentStatementVersion(),
@@ -93,7 +87,7 @@ public class ActivationRecoveryController {
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body,
             Authentication auth) {
-        requireParty(auth);
+        ContractAction.CANCEL_ACTIVATION.requireAllowed(CallerRoles.of(auth));
         VerifyOtpAndSignRequest request = read(verifyReader, body, "VerifyOtpAndSignRequest");
         cancel.verify(new ActivationCancelCommands.Verify(contractId.toString(), auth.getName(), idempotencyKey,
                 request.otpId(), request.otpCode(), authTime(auth)));
@@ -107,18 +101,9 @@ public class ActivationRecoveryController {
             @PathVariable UUID contractId,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             Authentication auth) {
-        requireParty(auth);
+        ContractAction.CANCEL_ACTIVATION.requireAllowed(CallerRoles.of(auth));
         cancel.withdraw(new ActivationCancelCommands.Withdraw(contractId.toString(), auth.getName(), idempotencyKey));
         return ResponseEntity.noContent().build();
-    }
-
-    private static void requireParty(Authentication auth) {
-        boolean party = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
-        if (!party) {
-            throw new UnauthorizedContractActionException("Only BUYER or SELLER can cancel a contract.");
-        }
     }
 
     private static Instant authTime(Authentication auth) {

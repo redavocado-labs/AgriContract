@@ -1,12 +1,13 @@
 package com.agricontract.contract.infrastructure.milestone;
 
+import com.agricontract.contract.application.dto.BreachCaseView;
 import com.agricontract.contract.application.dto.BreachCaseCommands;
 import com.agricontract.contract.application.usecase.ReportBreachCaseUseCase;
 import com.agricontract.contract.application.usecase.ResolveBreachCaseUseCase;
 import com.agricontract.contract.application.usecase.ReviewBreachCaseUseCase;
 import com.agricontract.contract.application.usecase.ContestBreachDecisionUseCase;
 import com.agricontract.contract.application.usecase.ExpireContestWindowsUseCase;
-import com.agricontract.contract.application.usecase.FinalizeRemedyDecisionUseCase;
+import com.agricontract.contract.application.service.RemedyDecisionFinalizer;
 import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.breach.BreachCaseStatus;
 import com.agricontract.contract.domain.model.breach.BreachReasonCode;
@@ -134,7 +135,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         MilestoneReadAccess.class, GetMilestoneDetailUseCase.class, ReadMilestoneEvidenceUseCase.class,
         FileScanResultConsumer.class, ReportBreachCaseUseCase.class, ResolveBreachCaseUseCase.class,
         ReviewBreachCaseUseCase.class, ContestBreachDecisionUseCase.class, ExpireContestWindowsUseCase.class,
-        FinalizeRemedyDecisionUseCase.class, com.agricontract.contract.application.service.DeliveryBreachSettlement.class,
+        RemedyDecisionFinalizer.class, com.agricontract.contract.application.service.DeliveryBreachSettlement.class,
         com.agricontract.contract.application.service.RemedySettlement.class, DeliveryBreachIntegrationTest.Fakes.class})
 @Testcontainers
 class DeliveryBreachIntegrationTest {
@@ -253,7 +254,7 @@ class DeliveryBreachIntegrationTest {
     void nonDeliveryAfterTheDeadline_isDecidedBySystem_holdsTheWeighing_andFinalizesToRefundAndPenalty() throws Exception {
         overdue(first);
 
-        BreachCase decided = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.NON_DELIVERY,
+        BreachCaseView decided = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.NON_DELIVERY,
                 List.of()));
 
         assertThat(decided.status()).isEqualTo(BreachCaseStatus.RESOLVED);
@@ -291,7 +292,7 @@ class DeliveryBreachIntegrationTest {
         weighedWithCertificate(first);
         receiveWindowPassed(first);
 
-        BreachCase decided = report.execute(reportCommand(SELLER, SignerRole.BUYER,
+        BreachCaseView decided = report.execute(reportCommand(SELLER, SignerRole.BUYER,
                 BreachReasonCode.FAILURE_TO_RECEIVE, List.of()));
         assertThat(decided.decisionSource()).isEqualTo(DecisionSource.SYSTEM);
         assertThat(decided.finalBreachingRole()).isEqualTo(SignerRole.BUYER);
@@ -328,7 +329,7 @@ class DeliveryBreachIntegrationTest {
         weighedByTheSeller(first);
         receiveWindowPassed(first);
 
-        BreachCase reported = report.execute(reportCommand(SELLER, SignerRole.BUYER,
+        BreachCaseView reported = report.execute(reportCommand(SELLER, SignerRole.BUYER,
                 BreachReasonCode.FAILURE_TO_RECEIVE, List.of()));
         assertThat(reported.status()).isEqualTo(BreachCaseStatus.REPORTED);
         review.execute(new BreachCaseCommands.Review(id(), reported.breachCaseId(), ARBITRATOR, UUID.randomUUID()));
@@ -385,7 +386,7 @@ class DeliveryBreachIntegrationTest {
         receivedByTheBuyer(first, "9500");
         confirm.execute(confirmCommand(first, BUYER, UUID.randomUUID()));
 
-        BreachCase late = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.LATE_DELIVERY,
+        BreachCaseView late = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.LATE_DELIVERY,
                 List.of()));
         assertThat(late.status()).isEqualTo(BreachCaseStatus.REPORTED);
         assertThat(MilestoneDetailResponse.from(detail.execute(id(), first.milestoneId(), BUYER,
@@ -426,8 +427,8 @@ class DeliveryBreachIntegrationTest {
         var command = new BreachCaseCommands.Report(id(), BUYER, key, first.milestoneId(), SignerRole.SELLER,
                 BreachReasonCode.NON_DELIVERY, BreachSeverity.MATERIAL, List.of());
 
-        BreachCase once = report.execute(command);
-        BreachCase again = report.execute(command);
+        BreachCaseView once = report.execute(command);
+        BreachCaseView again = report.execute(command);
 
         assertThat(again.breachCaseId()).isEqualTo(once.breachCaseId());
         assertThat(breachCases.findAllByMilestoneId(first.milestoneId())).hasSize(1);
@@ -440,6 +441,10 @@ class DeliveryBreachIntegrationTest {
     }
 
     private BreachCaseCommands.Resolve resolveCommand(BreachCase c, String arbitrator, SignerRole role) {
+        return resolveCommand(BreachCaseView.from(c), arbitrator, role);
+    }
+
+    private BreachCaseCommands.Resolve resolveCommand(BreachCaseView c, String arbitrator, SignerRole role) {
         return new BreachCaseCommands.Resolve(id(), c.breachCaseId(), arbitrator, UUID.randomUUID(), role,
                 DecisionSource.ARBITRATOR, List.of("record reviewed"));
     }
@@ -476,6 +481,10 @@ class DeliveryBreachIntegrationTest {
     }
 
     private void closeWindow(BreachCase c) {
+        closeWindow(BreachCaseView.from(c));
+    }
+
+    private void closeWindow(BreachCaseView c) {
         jdbc.update("UPDATE breach_case SET contest_deadline = ? WHERE breach_case_id = ?",
                 Timestamp.from(Instant.now().minusSeconds(60)), c.breachCaseId());
     }
