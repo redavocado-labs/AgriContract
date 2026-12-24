@@ -32,6 +32,7 @@ public interface OrganizationMembershipMapper {
         e.setSuspendedAt(d.getSuspendedAt());
         e.setSuspensionReason(d.getSuspensionReason());
         e.setSuspensionReviewId(d.getSuspensionReviewId());
+        e.setSuspensionReviewKind(d.getSuspensionReviewKind());
     }
 
     default OrganizationMembership toDomain(OrganizationMembershipJpaEntity e) {
@@ -47,6 +48,6 @@ public interface OrganizationMembershipMapper {
         }
         return OrganizationMembership.reconstitute(e.getOrganizationId(), e.getUserId(), e.isLegalRepresentative(),
                 permissions, e.getAuthorizationExpiresAt(), e.getJoinedAt(), e.getStatus(), e.getSuspendedAt(),
-                e.getSuspensionReason(), e.getSuspensionReviewId());
+                e.getSuspensionReason(), e.getSuspensionReviewId(), e.getSuspensionReviewKind());
     }
 }

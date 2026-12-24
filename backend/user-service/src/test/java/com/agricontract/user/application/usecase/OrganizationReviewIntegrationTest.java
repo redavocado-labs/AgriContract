@@ -456,6 +456,8 @@ class OrganizationReviewIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM kyc_read_audit", Integer.class)).isZero();
         OrganizationReviewResponse detail = getReview.execute(operatorA, "OPERATOR", reviewId);
         assertThat(detail.submission().legalRepresentativeContact()).isEqualTo("giamdoc@example.test");
+        assertThat(detail.submission().requestType()).isNull();
+        assertThat(detail.submission().memberName()).isNull();
         assertThat(detail.documentIds()).hasSize(2);
     }
 

@@ -1,5 +1,6 @@
 package com.agricontract.user.domain.model;
 
+import com.agricontract.user.domain.model.vo.OrganizationReviewKind;
 import com.agricontract.user.domain.model.vo.MembershipStatus;
 import com.agricontract.user.domain.model.vo.OrganizationPermission;
 import lombok.Getter;
@@ -29,11 +30,13 @@ public class OrganizationMembership {
     private String suspensionReason;
     // The review the emergency suspension was made on; a REPRESENTATIVE_CHANGE ends it when it is decided (§10.5).
     private String suspensionReviewId;
+    private OrganizationReviewKind suspensionReviewKind;
 
     private OrganizationMembership(String organizationId, String userId, boolean legalRepresentative,
                                    Set<OrganizationPermission> permissions, Instant authorizationExpiresAt,
                                    Instant joinedAt, MembershipStatus status, Instant suspendedAt,
-                                   String suspensionReason, String suspensionReviewId) {
+                                   String suspensionReason, String suspensionReviewId,
+                                   OrganizationReviewKind suspensionReviewKind) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.userId = Objects.requireNonNull(userId, "userId");
         this.legalRepresentative = legalRepresentative;
@@ -45,18 +48,20 @@ public class OrganizationMembership {
         this.suspendedAt = suspendedAt;
         this.suspensionReason = suspensionReason;
         this.suspensionReviewId = suspensionReviewId;
+        this.suspensionReviewKind = suspensionReviewKind;
     }
 
     public static OrganizationMembership legalRepresentative(String organizationId, String userId, Instant at) {
         return new OrganizationMembership(organizationId, userId, true, Set.of(), null, at, MembershipStatus.ACTIVE,
-                null, null, null);
+                null, null, null, null);
     }
 
     public static OrganizationMembership authorized(String organizationId, String userId,
                                                     Set<OrganizationPermission> permissions, Instant expiresAt,
                                                     Instant at) {
         return new OrganizationMembership(organizationId, userId, false, permissions,
-                Objects.requireNonNull(expiresAt, "expiresAt"), at, MembershipStatus.ACTIVE, null, null, null);
+                Objects.requireNonNull(expiresAt, "expiresAt"), at, MembershipStatus.ACTIVE, null, null, null,
+                null);
     }
 
     public static OrganizationMembership reconstitute(String organizationId, String userId,
@@ -64,9 +69,11 @@ public class OrganizationMembership {
                                                       Set<OrganizationPermission> permissions,
                                                       Instant authorizationExpiresAt, Instant joinedAt,
                                                       MembershipStatus status, Instant suspendedAt,
-                                                      String suspensionReason, String suspensionReviewId) {
+                                                      String suspensionReason, String suspensionReviewId,
+                                                      OrganizationReviewKind suspensionReviewKind) {
         return new OrganizationMembership(organizationId, userId, legalRepresentative, permissions,
-                authorizationExpiresAt, joinedAt, status, suspendedAt, suspensionReason, suspensionReviewId);
+                authorizationExpiresAt, joinedAt, status, suspendedAt, suspensionReason, suspensionReviewId,
+                suspensionReviewKind);
     }
 
     /**
@@ -107,18 +114,29 @@ public class OrganizationMembership {
     }
 
     /**
-     * Emergency suspension (design §10.5) on the review {@code reviewId}.
+     * Emergency suspension (design §10.5) on a review. A verified REPRESENTATIVE_REQUEST takes over a suspension made
+     * on a REPRESENTATIVE_CHANGE, so the decision of the change no longer ends it; suspendedAt keeps the first
+     * suspension's time. Every other suspension of a suspended member is a no-op.
      *
-     * @return false when already suspended
+     * @return false when nothing changed
      */
-    public boolean suspend(String reason, String reviewId, Instant at) {
-        if (status == MembershipStatus.SUSPENDED) {
+    public boolean suspend(String reason, String reviewId, OrganizationReviewKind reviewKind, Instant at) {
+        Objects.requireNonNull(reason, "reason");
+        Objects.requireNonNull(reviewId, "reviewId");
+        Objects.requireNonNull(reviewKind, "reviewKind");
+        Objects.requireNonNull(at, "at");
+        boolean takesOver = suspensionReviewKind == OrganizationReviewKind.REPRESENTATIVE_CHANGE
+                && reviewKind == OrganizationReviewKind.REPRESENTATIVE_REQUEST;
+        if (isSuspended() && !takesOver) {
             return false;
         }
-        status = MembershipStatus.SUSPENDED;
-        suspendedAt = Objects.requireNonNull(at, "at");
-        suspensionReason = Objects.requireNonNull(reason, "reason");
-        suspensionReviewId = Objects.requireNonNull(reviewId, "reviewId");
+        if (!isSuspended()) {
+            status = MembershipStatus.SUSPENDED;
+            suspendedAt = at;
+        }
+        suspensionReason = reason;
+        suspensionReviewId = reviewId;
+        suspensionReviewKind = reviewKind;
         return true;
     }
 
@@ -128,6 +146,7 @@ public class OrganizationMembership {
         suspendedAt = null;
         suspensionReason = null;
         suspensionReviewId = null;
+        suspensionReviewKind = null;
     }
 
     public boolean isSuspended() {

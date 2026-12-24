@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Product names first, then regions, from listings a buyer can reserve from now (suspended ones never show, D158).
- * SELLER suggestions wait for organization names (#836).
+ * Product names first, then regions, then the sellers' organization names (#836), from listings a buyer can reserve
+ * from now (suspended ones never show, D158).
  */
 @Service
 @RequiredArgsConstructor
@@ -27,10 +27,13 @@ public class SuggestListingsUseCaseImpl implements SuggestListingsUseCase {
         List<ListingSuggestion> suggestions = new ArrayList<>();
         statsRepository.productNamesContaining(q, MAX_SUGGESTIONS)
                 .forEach(name -> suggestions.add(new ListingSuggestion(name, Kind.PRODUCT)));
-        int left = MAX_SUGGESTIONS - suggestions.size();
-        if (left > 0) {
-            statsRepository.regionsContaining(q, left)
+        if (suggestions.size() < MAX_SUGGESTIONS) {
+            statsRepository.regionsContaining(q, MAX_SUGGESTIONS - suggestions.size())
                     .forEach(region -> suggestions.add(new ListingSuggestion(region, Kind.REGION)));
+        }
+        if (suggestions.size() < MAX_SUGGESTIONS) {
+            statsRepository.sellerOrganizationsContaining(q, MAX_SUGGESTIONS - suggestions.size())
+                    .forEach(seller -> suggestions.add(new ListingSuggestion(seller, Kind.SELLER)));
         }
         return List.copyOf(suggestions);
     }

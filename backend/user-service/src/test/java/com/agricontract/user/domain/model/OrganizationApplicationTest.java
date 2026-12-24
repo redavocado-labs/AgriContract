@@ -1,5 +1,6 @@
 package com.agricontract.user.domain.model;
 
+import com.agricontract.user.domain.model.vo.OrganizationReviewKind;
 import com.agricontract.user.domain.model.vo.ApplicantCapacity;
 import com.agricontract.user.domain.model.vo.MembershipStatus;
 import com.agricontract.user.domain.model.vo.OrganizationPermission;
@@ -80,11 +81,20 @@ class OrganizationApplicationTest {
         OrganizationMembership root = OrganizationMembership.legalRepresentative("org", "r", NOW);
         assertThat(root.permissionsInEffect(NOW.plusSeconds(10L * 365 * 24 * 3600)))
                 .isEqualTo(EnumSet.allOf(OrganizationPermission.class));
-        assertThat(root.suspend("Yêu cầu khẩn cấp của người đại diện", "review-1", NOW)).isTrue();
+        assertThat(root.suspend("Yêu cầu khẩn cấp của người đại diện", "review-1",
+                OrganizationReviewKind.REPRESENTATIVE_CHANGE, NOW)).isTrue();
         assertThat(root.getStatus()).isEqualTo(MembershipStatus.SUSPENDED);
         assertThat(root.getSuspensionReviewId()).isEqualTo("review-1");
         assertThat(root.permissionsInEffect(NOW)).isEmpty();
-        assertThat(root.suspend("again", "review-2", NOW)).isFalse();
+        assertThat(root.suspend("again", "review-2", OrganizationReviewKind.REPRESENTATIVE_CHANGE, NOW)).isFalse();
+        assertThat(root.suspend("Công văn thu hồi", "review-3", OrganizationReviewKind.REPRESENTATIVE_REQUEST,
+                NOW.plusSeconds(60))).isTrue();
+        assertThat(root.getSuspensionReviewId()).isEqualTo("review-3");
+        assertThat(root.getSuspensionReason()).isEqualTo("Công văn thu hồi");
+        assertThat(root.getSuspendedAt()).isEqualTo(NOW);
+        assertThat(root.suspend("again", "review-4", OrganizationReviewKind.REPRESENTATIVE_CHANGE, NOW)).isFalse();
+        assertThat(root.suspend("again", "review-5", OrganizationReviewKind.REPRESENTATIVE_REQUEST, NOW)).isFalse();
+        assertThat(root.getSuspensionReviewId()).isEqualTo("review-3");
         root.endSuspension();
         assertThat(root.getSuspensionReviewId()).isNull();
         assertThat(root.permissionsInEffect(NOW)).isEqualTo(EnumSet.allOf(OrganizationPermission.class));

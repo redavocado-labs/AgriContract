@@ -193,7 +193,7 @@ public class OrganizationReviewDecisions {
         }
         String reason = Optional.ofNullable(review.getProposal().reason()).filter(r -> !r.isBlank())
                 .orElse("Representative request " + request.type().name());
-        if (member.get().suspend(reason, review.getReviewId(), now)) {
+        if (member.get().suspend(reason, review.getReviewId(), review.getKind(), now)) {
             memberships.update(member.get());
             audit.append(new OrganizationAuditEvent(operatorId, "OPERATOR", "MEMBER_SUSPENDED_EMERGENCY",
                     organization.getOrganizationId(), null, review.getReviewId(), reason,
