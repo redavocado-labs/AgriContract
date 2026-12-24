@@ -23,9 +23,44 @@ export default defineConfig({
               priority: 25,
             },
             {
+              name: 'shared-shell',
+              test: /src\/shared\/(?:api|auth|lib|layout|ui\/(?:button|banner|error-state|toast|app-sidebar|brand-logo|drawer|render-error-boundary|status-badge|skeleton|icon-button))/,
+              priority: 22,
+            },
+            {
               name: 'vendor-keycloak',
               test: /node_modules\/keycloak-js\//,
               priority: 20,
+            },
+            {
+              name: 'vendor-base-ui',
+              test: /node_modules\/(@base-ui|@floating-ui)\//,
+              priority: 18,
+            },
+            {
+              name: 'vendor-leaflet',
+              test: /node_modules\/(leaflet|react-leaflet|@react-leaflet)\//,
+              priority: 15,
+            },
+            {
+              name: 'feat-admin',
+              test: /src\/features\/(audit|security|staff)\//,
+              priority: 10,
+            },
+            {
+              name: 'feat-moderation',
+              test: /src\/features\/(moderation|level2-inspection|reputation)\//,
+              priority: 10,
+            },
+            {
+              name: 'feat-seller',
+              test: /src\/features\/(seller-catalog|eudr)\//,
+              priority: 10,
+            },
+            {
+              name: 'feat-workspace',
+              test: /src\/features\/(rfq|conversations|escrow)\//,
+              priority: 10,
             },
           ],
         },

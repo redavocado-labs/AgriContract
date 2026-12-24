@@ -1,7 +1,13 @@
-import { PlotMap, type PlotGeoJson, type PlotGeometryView } from "@/features/plots"
+import { lazy, Suspense } from "react"
+import type { PlotGeoJson, PlotGeometryView } from "@/features/plots"
 import { Banner } from "@/shared/ui/banner"
+import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { PlotImportPreview, PlotImportPreviewItem } from "../api/inventory"
+
+const LazyPlotMap = lazy(() =>
+  import("@/features/plots").then((m) => ({ default: m.PlotMap }))
+)
 
 function toPlotGeoJson(raw: Record<string, unknown> | null): PlotGeoJson | null {
   if (!raw) return null
@@ -89,11 +95,13 @@ export function KmlPreviewSection({
       </div>
 
       {primary ? (
-        <PlotMap
-          plot={primary}
-          others={others}
-          caption="Bản đồ xem trước ranh giới KML. Chưa có lô đất nào được lưu cho tới khi bạn xác nhận."
-        />
+        <Suspense fallback={<Skeleton className="h-64" />}>
+          <LazyPlotMap
+            plot={primary}
+            others={others}
+            caption="Bản đồ xem trước ranh giới KML. Chưa có lô đất nào được lưu cho tới khi bạn xác nhận."
+          />
+        </Suspense>
       ) : null}
 
       {preview.plots.length === 0 ? (
