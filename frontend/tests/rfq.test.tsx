@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 
 import { getRfqAvailableActions, type RfqResponse } from "@/features/rfq"
@@ -27,7 +28,16 @@ vi.mock("@/shared/auth/keycloak", () => ({
   refreshAccessToken: vi.fn().mockResolvedValue("test-token"),
 }))
 
-const server = setupServer(...rfqHandlers)
+const server = setupServer(
+  ...rfqHandlers,
+  http.get("*/api/v1/reference/provinces", () =>
+    HttpResponse.json([
+      { code: "DAK_LAK", name: "Đắk Lắk" },
+      { code: "DAK_NONG", name: "Đắk Nông" },
+      { code: "LAM_DONG", name: "Lâm Đồng" },
+    ])
+  )
+)
 
 beforeAll(() => {
   vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")

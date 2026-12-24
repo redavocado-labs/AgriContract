@@ -16,6 +16,7 @@ import {
 } from "vitest"
 
 import { terminalDecisionSchema } from "@/features/contracts/api/remedy"
+import { provinceNameByCode } from "@/features/listings"
 import { ManualPriceForm } from "@/features/listings/components/manual-price-form"
 import {
   CATEGORY_STATUS_LABEL,
@@ -24,7 +25,6 @@ import {
   plotRegistryItemSchema,
   proposeCategory,
 } from "@/features/seller-catalog/api/catalog"
-import { declaredProvinceLabel } from "@/features/seller-catalog/lib/provinces"
 import { ErrorState } from "@/shared/ui/error-state"
 import { ToastProvider } from "@/shared/ui/toast"
 
@@ -74,8 +74,9 @@ describe("Frontend audit checklist (#997)", () => {
       importedAt: "2026-12-01T00:00:00Z",
     })
     expect(parsed.declaredProvince).toBeNull()
-    expect(declaredProvinceLabel(parsed.declaredProvince)).toBe("Chưa khai báo")
-    expect(declaredProvinceLabel("DAK_LAK")).toBe("Đắk Lắk")
+    const provinces = [{ code: "DAK_LAK", name: "Đắk Lắk" }]
+    expect(provinceNameByCode(provinces, parsed.declaredProvince)).toBe("Chưa khai báo")
+    expect(provinceNameByCode(provinces, "DAK_LAK")).toBe("Đắk Lắk")
   })
 
   it("proposeCategory and createProduct send Idempotency-Key header (#997 item 3, D-03)", async () => {
