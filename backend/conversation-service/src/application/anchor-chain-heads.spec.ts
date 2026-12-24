@@ -60,6 +60,7 @@ describe('AnchorChainHeads (design §2.4, D151)', () => {
         contractId: CONTRACT_ID,
         status: 'SIGNED',
         systemEvent: 'CONTRACT_SIGNED',
+        occurredAt: clock.now(),
       }),
     );
 

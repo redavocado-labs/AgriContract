@@ -24,6 +24,8 @@ export interface ContractLifecycle {
   contractId: string;
   status: ContractStatus;
   systemEvent: SystemEvent | null;
+  /** The envelope's occurredAt: the order parked events are applied in (#1090). */
+  occurredAt: Date;
 }
 
 export interface StoredMessage extends Message {
@@ -120,7 +122,7 @@ export interface ConversationTx {
 
   /** Keeps an event of a contract not linked yet, for its contract.created (#985). */
   parkContractEvent(event: ContractLifecycle, now: Date): Promise<void>;
-  /** Removes and returns the parked events of a contract this transaction has linked, oldest first. */
+  /** Removes and returns the parked events of a contract this transaction has linked, by occurredAt. */
   takeParkedContractEvents(contractId: string): Promise<ContractLifecycle[]>;
   /** Drops the events parked before `before`; answers how many. */
   purgeParkedContractEvents(before: Date): Promise<number>;

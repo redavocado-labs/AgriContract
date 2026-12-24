@@ -129,19 +129,24 @@ export function parseContractLifecycle(
 ): ContractLifecycle {
   const p = PayloadReader.of(envelope);
   const contractId = p.uuid('contractId');
+  const occurredAt = new Date(envelope.occurredAt);
   if (envelope.eventType === 'contract.terminated') {
     return {
       contractId,
+      occurredAt,
       ...termination(p.matching('terminationType', TERMINATION_TYPES)),
     };
   }
   const meaning = LIFECYCLE[envelope.eventType];
   if (!meaning) throw p.error('not a contract lifecycle event');
-  return { contractId, ...meaning };
+  return { contractId, occurredAt, ...meaning };
 }
 
 export function parseTermsRevised(envelope: EventEnvelope): TermsRevised {
-  return { contractId: PayloadReader.of(envelope).uuid('contractId') };
+  return {
+    contractId: PayloadReader.of(envelope).uuid('contractId'),
+    occurredAt: new Date(envelope.occurredAt),
+  };
 }
 
 export function parseRfqUpdated(envelope: EventEnvelope): RfqUpdated {
