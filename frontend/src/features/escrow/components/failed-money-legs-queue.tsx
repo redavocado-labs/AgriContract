@@ -177,7 +177,7 @@ export function FailedMoneyLegsQueue({
                     ? "bg-info-tint/60"
                     : undefined
                 }
-                className="w-max min-w-full"
+                className="w-max min-w-full lg:w-full"
               />
             </div>
 
