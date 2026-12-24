@@ -15,6 +15,7 @@ interface DataTableProps<T> {
   columns: DataTableColumn<T>[]
   rows: T[]
   rowKey: (row: T) => string
+  rowClassName?: (row: T) => string | undefined
   /** Vằn xen kẽ hàng lẻ. Ledger table thường tắt (mockup vẫn để mặc định bật). */
   zebra?: boolean
   className?: string
@@ -24,7 +25,14 @@ interface DataTableProps<T> {
  * Dùng chung cho Data table lẫn Ledger table — khác biệt duy nhất giữa 2 loại
  * là bộ columns caller truyền vào (ledger không có cột thao tác), không cần 2 component.
  */
-function DataTable<T>({ columns, rows, rowKey, zebra = true, className }: DataTableProps<T>) {
+function DataTable<T>({
+  columns,
+  rows,
+  rowKey,
+  rowClassName,
+  zebra = true,
+  className,
+}: DataTableProps<T>) {
   const gridTemplateColumns = columns.map((column) => column.width ?? "1fr").join(" ")
 
   return (
@@ -47,7 +55,8 @@ function DataTable<T>({ columns, rows, rowKey, zebra = true, className }: DataTa
           key={rowKey(row)}
           className={cn(
             "grid items-center border-t-[0.5px] border-border px-5 py-3 text-sm",
-            zebra && index % 2 === 1 && "bg-page-bg"
+            zebra && index % 2 === 1 && "bg-page-bg",
+            rowClassName?.(row)
           )}
           style={{ gridTemplateColumns }}
         >
