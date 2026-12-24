@@ -61,7 +61,10 @@ export function AdminAuditPage() {
         scrollable
       />
       {tab === "global" ? (
-        <AdminGlobalAuditPanel onOpenContract={openContract} />
+        <AdminGlobalAuditPanel
+          onOpenContract={openContract}
+          openContractId={contractId}
+        />
       ) : (
         <AdminContractAuditPanel
           contractId={contractId}

@@ -24,8 +24,10 @@ const SUBJECT_OPTIONS: { value: AuditSubjectType | "ALL"; label: string }[] = [
 
 export function AdminGlobalAuditPanel({
   onOpenContract,
+  openContractId,
 }: {
   onOpenContract: (contractId: string) => void
+  openContractId?: string
 }) {
   const [subjectType, setSubjectType] = useState<AuditSubjectType | "ALL">("ALL")
   const [page, setPage] = useState(0)
@@ -73,7 +75,12 @@ export function AdminGlobalAuditPanel({
         </div>
       </div>
 
-      <AuditExportModal open={exportOpen} onOpenChange={setExportOpen} />
+      <AuditExportModal
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        subjectType={subjectType === "ALL" ? undefined : subjectType}
+        openContractId={openContractId}
+      />
 
       {verify.isError && (
         <Banner role="alert" variant="danger">
