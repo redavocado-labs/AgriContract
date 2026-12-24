@@ -236,9 +236,15 @@ export class MysqlConversationTx implements ConversationTx {
 
   parkContractEvent(event: ContractLifecycle, now: Date): Promise<void> {
     return this.run(
-      `INSERT INTO parked_contract_event (contract_id, status, system_event, parked_at)
-       VALUES (?, ?, ?, ?)`,
-      [event.contractId, event.status, event.systemEvent, now],
+      `INSERT INTO parked_contract_event (contract_id, status, system_event, occurred_at, parked_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        event.contractId,
+        event.status,
+        event.systemEvent,
+        event.occurredAt,
+        now,
+      ],
     );
   }
 
@@ -246,10 +252,10 @@ export class MysqlConversationTx implements ConversationTx {
     contractId: string,
   ): Promise<ContractLifecycle[]> {
     // FOR UPDATE reads what is committed now, not this transaction's snapshot: an event that was being
-    // parked when linkContract waited for it is seen.
+    // parked when linkContract waited for it is seen. Rows parked before V4 have no occurred_at.
     const rows = await this.rows(
-      `SELECT contract_id, status, system_event FROM parked_contract_event
-       WHERE contract_id = ? ORDER BY id FOR UPDATE`,
+      `SELECT contract_id, status, system_event, COALESCE(occurred_at, parked_at) AS happened_at
+       FROM parked_contract_event WHERE contract_id = ? ORDER BY happened_at, id FOR UPDATE`,
       [contractId],
     );
     if (rows.length > 0) {
@@ -262,6 +268,7 @@ export class MysqlConversationTx implements ConversationTx {
       contractId: row.contract_id as string,
       status: row.status as ContractStatus,
       systemEvent: row.system_event as ContractLifecycle['systemEvent'],
+      occurredAt: row.happened_at as Date,
     }));
   }
 

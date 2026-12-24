@@ -20,7 +20,7 @@ import { membership } from '../../../test/support/fixtures';
 import { AnchorChainHeads } from '../../application/anchor-chain-heads';
 import { ConversationUseCases } from '../../application/conversation.use-cases';
 import { ConversationEventHandlers } from '../../application/event-handlers';
-import type { MessageRange } from '../../application/ports';
+import type { ContractLifecycle, MessageRange } from '../../application/ports';
 import { PurgeParkedEvents } from '../../application/purge-parked-events';
 import { StaffUseCases } from '../../application/staff.use-cases';
 import { validate } from '../../config/env.validation';
@@ -28,6 +28,7 @@ import { firstBrokenSequence } from '../../domain/message';
 import type { AmqpService } from '../messaging/amqp.provider';
 import { ConversationEventConsumer } from '../messaging/conversation-event.consumer';
 import { ParkedEventPurgeJob } from '../messaging/parked-event-purge.job';
+import type { RoutingKey } from '../messaging/topology';
 import { MysqlConversationStore } from './mysql-conversation.store';
 
 const db = validate({
@@ -294,6 +295,7 @@ describe('MysqlConversationStore on real MySQL', () => {
         contractId,
         status: 'ACTIVATION_FAILED',
         systemEvent: 'CONTRACT_TERMINATED',
+        occurredAt: clock.now(),
       }),
     );
     const ended = await useCases.get(buyer(), contractChat.conversationId);
@@ -408,7 +410,10 @@ describe('MysqlConversationStore on real MySQL', () => {
           sellerOrganizationId: sellerOrg,
         }),
       );
-    const expectEndedChat = async (contractId: string) => {
+    const expectEndedChat = async (
+      contractId: string,
+      systemEvents = ['OFFER_SENT', 'OFFER_WITHDRAWN'],
+    ) => {
       const [chat] = (
         await useCases.list(buyer(), { rfqId: null, contractId }, 0, 20)
       ).content;
@@ -416,10 +421,7 @@ describe('MysqlConversationStore on real MySQL', () => {
       const messages = await store.read((tx) =>
         tx.messages(chat.conversationId, ALL),
       );
-      expect(messages.map((m) => m.systemEvent)).toEqual([
-        'OFFER_SENT',
-        'OFFER_WITHDRAWN',
-      ]);
+      expect(messages.map((m) => m.systemEvent)).toEqual(systemEvents);
       expect(firstBrokenSequence(messages)).toBeNull();
       const [parked] = (await pool.query(
         'SELECT COUNT(*) AS n FROM parked_contract_event WHERE contract_id = ?',
@@ -428,8 +430,7 @@ describe('MysqlConversationStore on real MySQL', () => {
       expect(Number(parked[0].n)).toBe(0);
     };
 
-    it('consumed first, contract.withdrawn and contract.terminated close the chat as it opens', async () => {
-      const contractId = randomUUID();
+    const deliveryOf = (contractId: string) => {
       const consumer = new ConversationEventConsumer(
         {} as AmqpService,
         pool,
@@ -438,10 +439,10 @@ describe('MysqlConversationStore on real MySQL', () => {
         push,
       );
       const channel = { consume: jest.fn(), ack: jest.fn(), nack: jest.fn() };
-      const deliver = (
-        eventType:
-          'contract.created' | 'contract.withdrawn' | 'contract.terminated',
+      return (
+        eventType: RoutingKey,
         payload: Record<string, unknown>,
+        occurredAt = clock.now(),
       ) =>
         handleDelivery(
           {
@@ -451,6 +452,7 @@ describe('MysqlConversationStore on real MySQL', () => {
                   eventType,
                   producer: 'contract-service',
                   aggregateId: contractId,
+                  occurredAt,
                   payload: { contractId, ...payload },
                 }),
               ),
@@ -462,6 +464,11 @@ describe('MysqlConversationStore on real MySQL', () => {
             consumer: consumer.consumerOf(eventType),
           },
         );
+    };
+
+    it('consumed first, contract.withdrawn and contract.terminated close the chat as it opens', async () => {
+      const contractId = randomUUID();
+      const deliver = deliveryOf(contractId);
 
       expect([
         await deliver('contract.withdrawn', {}),
@@ -478,6 +485,67 @@ describe('MysqlConversationStore on real MySQL', () => {
       expect(push.pushed.map((p) => p.sequence)).toEqual([1, 2]);
     });
 
+    it('consumed in the reverse of their occurredAt, are written in the order they happened (#1090)', async () => {
+      const contractId = randomUUID();
+      const deliver = deliveryOf(contractId);
+      const minute = (n: number) =>
+        new Date(clock.now().getTime() - (10 - n) * 60_000);
+
+      expect([
+        await deliver(
+          'contract.terminated',
+          { terminationType: 'MUTUAL_TERMINATION' },
+          minute(4),
+        ),
+        await deliver('contract.activated', {}, minute(3)),
+        await deliver('contract.signed', {}, minute(2)),
+        await deliver('contract.terms_revised', {}, minute(1)),
+        await deliver(
+          'contract.created',
+          { buyerOrganizationId: buyerOrg, sellerOrganizationId: sellerOrg },
+          minute(0),
+        ),
+      ]).toEqual(Array(5).fill('ACK_PROCESSED'));
+
+      await expectEndedChat(contractId, [
+        'OFFER_SENT',
+        'TERMS_CHANGED',
+        'CONTRACT_SIGNED',
+        'CONTRACT_ACTIVATED',
+        'CONTRACT_TERMINATED',
+      ]);
+    });
+
+    it('sort a row parked before V4 by parked_at, and equal times by id', async () => {
+      const contractId = randomUUID();
+      const now = clock.now();
+      const second = (n: number) => new Date(now.getTime() + n * 1_000);
+      const event = (
+        status: ContractLifecycle['status'],
+        occurredAt: Date,
+      ) => ({ contractId, status, systemEvent: null, occurredAt });
+      await store.inTransaction(async (tx) => {
+        await tx.parkContractEvent(event('SETTLED', second(3)), now);
+        await tx.parkContractEvent(event('SIGNED', second(1)), now);
+        await tx.parkContractEvent(event('ACTIVE', second(1)), now);
+      });
+      await pool.query(
+        "INSERT INTO parked_contract_event (contract_id, status, parked_at) VALUES (?, 'TERMINATED', ?)",
+        [contractId, second(2)],
+      );
+
+      expect(
+        await store.inTransaction((tx) =>
+          tx.takeParkedContractEvents(contractId),
+        ),
+      ).toEqual([
+        event('SIGNED', second(1)),
+        event('ACTIVE', second(1)),
+        event('TERMINATED', second(2)),
+        event('SETTLED', second(3)),
+      ]);
+    });
+
     it('are purged after 30 days when the contract never gets a chat', async () => {
       const contractId = randomUUID();
       const day = 24 * 60 * 60 * 1_000;
@@ -486,6 +554,7 @@ describe('MysqlConversationStore on real MySQL', () => {
         contractId,
         status: 'SIGNED',
         systemEvent: 'CONTRACT_SIGNED',
+        occurredAt: clock.now(),
       } as const;
       await store.inTransaction(async (tx) => {
         await tx.parkContractEvent(signed, new Date(now - 31 * day));
@@ -502,7 +571,7 @@ describe('MysqlConversationStore on real MySQL', () => {
           tx.takeParkedContractEvents(contractId),
         ),
       ).toEqual([
-        { contractId, status: 'WITHDRAWN', systemEvent: 'OFFER_WITHDRAWN' },
+        { ...signed, status: 'WITHDRAWN', systemEvent: 'OFFER_WITHDRAWN' },
       ]);
     });
 
@@ -524,6 +593,7 @@ describe('MysqlConversationStore on real MySQL', () => {
           contractId,
           status: 'WITHDRAWN',
           systemEvent: 'OFFER_WITHDRAWN',
+          occurredAt: clock.now(),
         });
       });
       await afterLookup;

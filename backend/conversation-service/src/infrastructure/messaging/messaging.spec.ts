@@ -27,11 +27,13 @@ import {
   routingKeys,
 } from './topology';
 
+const OCCURRED_AT = new Date('2026-12-03T00:00:00.000Z');
 const envelope = (eventType: string, payload: Record<string, unknown>) =>
   createEnvelope({
     eventType,
     producer: eventType.startsWith('rfq.') ? 'rfq-service' : 'contract-service',
     aggregateId: 'x',
+    occurredAt: OCCURRED_AT,
     payload: payload as never,
   });
 
@@ -135,6 +137,7 @@ describe('event parsers', () => {
       contractId: CONTRACT_ID,
       status: 'ACTIVATION_FAILED',
       systemEvent: 'CONTRACT_TERMINATED',
+      occurredAt: OCCURRED_AT,
     });
   });
 
@@ -151,6 +154,7 @@ describe('event parsers', () => {
       contractId: CONTRACT_ID,
       status: 'SUPERSEDED',
       systemEvent: 'CONTRACT_TERMINATED',
+      occurredAt: OCCURRED_AT,
     });
     expect(
       parseContractLifecycle(
@@ -163,6 +167,7 @@ describe('event parsers', () => {
       contractId: CONTRACT_ID,
       status: 'SETTLED',
       systemEvent: 'CONTRACT_SETTLED',
+      occurredAt: OCCURRED_AT,
     });
   });
 

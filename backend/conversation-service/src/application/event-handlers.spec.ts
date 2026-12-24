@@ -132,6 +132,7 @@ describe('ConversationEventHandlers (design §5)', () => {
 
   /** The CONTRACT conversation handlers open: the first id SequentialIds gives. */
   const CONTRACT_CONVERSATION = '00000000-0000-4000-8000-000000000001';
+  const occurredAt = new FixedClock().now();
   const lifecycle = (
     status: Parameters<
       ConversationEventHandlers['contractLifecycle']
@@ -142,7 +143,7 @@ describe('ConversationEventHandlers (design §5)', () => {
     contractId = CONTRACT_ID,
   ) =>
     run((h, tx) =>
-      h.contractLifecycle(tx, { contractId, status, systemEvent }),
+      h.contractLifecycle(tx, { contractId, status, systemEvent, occurredAt }),
     );
   const statusOf = (id: string) => store.state.conversations.get(id)?.status;
 
@@ -229,7 +230,9 @@ describe('ConversationEventHandlers (design §5)', () => {
     it('writes the system message of each event, and READ_ONLY once the contract is final', async () => {
       await lifecycle('SIGNED', 'CONTRACT_SIGNED');
       await lifecycle('ACTIVE', 'CONTRACT_ACTIVATED');
-      await run((h, tx) => h.termsRevised(tx, { contractId: CONTRACT_ID }));
+      await run((h, tx) =>
+        h.termsRevised(tx, { contractId: CONTRACT_ID, occurredAt }),
+      );
       expect(statusOf(CONTRACT_CONVERSATION)).toBe('OPEN');
 
       await lifecycle('SETTLED', 'CONTRACT_SETTLED');
@@ -278,7 +281,9 @@ describe('ConversationEventHandlers (design §5)', () => {
     it('are parked, then applied in order once the chat opens: the ended contract is READ_ONLY', async () => {
       expect(await lifecycle('SIGNED', 'CONTRACT_SIGNED')).toEqual([]);
       expect(
-        await run((h, tx) => h.termsRevised(tx, { contractId: CONTRACT_ID })),
+        await run((h, tx) =>
+          h.termsRevised(tx, { contractId: CONTRACT_ID, occurredAt }),
+        ),
       ).toEqual([]);
       expect(await lifecycle('WITHDRAWN', 'OFFER_WITHDRAWN')).toEqual([]);
       // contract.terminated of a withdrawal: a state, no message.
