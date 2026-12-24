@@ -1,8 +1,17 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useSearchParams } from "react-router-dom"
 
-import { ListingCard } from "@/features/listings"
+import {
+  ListingCard,
+  MarketplaceFilterSheet,
+  MarketplaceSearchBar,
+  provinceNameByCode,
+  useCanSaveListings,
+  useProvinces,
+  useSavedListingIds,
+  useToggleSaveListing,
+} from "@/features/listings"
 import { searchMarketplace } from "@/features/listings/api/listings"
 import {
   listingPriceUnit,
@@ -12,14 +21,10 @@ import {
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { PublicShell } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
-import { BottomSheet } from "@/shared/ui/bottom-sheet"
-import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
-import { FilterBar, type FilterChip } from "@/shared/ui/filter-bar"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
-import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { PublicHeader } from "./layouts/public-header"
 
@@ -29,9 +34,21 @@ export function MarketplacePage() {
   const viewerId = useAuthStore((state) =>
     state.authenticated ? state.userId : undefined
   )
+  const canSave = useCanSaveListings()
+  const { savedIds } = useSavedListingIds()
+  const toggleSave = useToggleSaveListing()
+  const provincesQuery = useProvinces()
+
   const [params, setParams] = useSearchParams()
-  const [search, setSearch] = useState("")
+  const urlQ = params.get("q") ?? ""
+  const province = params.get("province") ?? ""
+  const [searchInput, setSearchInput] = useState(urlQ)
   const [filterOpen, setFilterOpen] = useState(false)
+
+  useEffect(() => {
+    setSearchInput(urlQ)
+  }, [urlQ])
+
   const requestedPage = Number(params.get("page") ?? "1")
   const page =
     Number.isInteger(requestedPage) &&
@@ -43,37 +60,63 @@ export function MarketplacePage() {
   const score =
     viewerId && SCORE_OPTIONS.includes(requestedScore) ? requestedScore : ""
 
+  function setFilter(next: {
+    page?: number
+    score?: string
+    q?: string
+    province?: string
+  }) {
+    const p = next.page ?? page
+    const s = next.score !== undefined ? next.score : score
+    const q = next.q !== undefined ? next.q : urlQ
+    const prov = next.province !== undefined ? next.province : province
+    const updated = new URLSearchParams()
+    if (p > 1) updated.set("page", String(p))
+    if (s) updated.set("minSellerScore", s)
+    if (q) updated.set("q", q)
+    if (prov) updated.set("province", prov)
+    setParams(updated, { replace: true })
+  }
+
+  useEffect(() => {
+    const trimmed = searchInput.trim().slice(0, 100)
+    if (trimmed === urlQ) return
+    const timer = setTimeout(() => {
+      setFilter({ page: 1, q: trimmed })
+    }, 300)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput, urlQ])
+
   const query = useQuery({
-    queryKey: ["marketplace", viewerId, page, score],
+    queryKey: ["marketplace", viewerId, page, score, urlQ, province],
     queryFn: ({ signal }) =>
       searchMarketplace(
         page - 1,
         viewerId,
         score === "" ? undefined : Number(score),
-        signal
+        signal,
+        { q: urlQ || undefined, province: province || undefined }
       ),
     retry: false,
   })
 
-  function setFilter(nextPage: number, nextScore: string) {
-    const next = new URLSearchParams()
-    if (nextPage > 1) next.set("page", String(nextPage))
-    if (nextScore) next.set("minSellerScore", nextScore)
-    setParams(next)
-  }
+  const visibleListings = query.data?.content ?? []
+  const activeFilterCount = (score ? 1 : 0) + (province ? 1 : 0)
 
-  const normalizedSearch = search.trim().toLowerCase()
-  const visibleListings = (query.data?.content ?? []).filter((item) => {
-    if (!normalizedSearch) return true
-    return (
-      (item.productName ?? "").toLowerCase().includes(normalizedSearch) ||
-      (item.regionText ?? "").toLowerCase().includes(normalizedSearch)
-    )
-  })
-
-  const chips: FilterChip[] = score
-    ? [{ key: "score", label: `Điểm uy tín ≥ ${score}`, removable: true }]
-    : []
+  const chips: { key: "score" | "province"; label: string }[] = [
+    ...(score
+      ? [{ key: "score" as const, label: `Điểm uy tín ≥ ${score}` }]
+      : []),
+    ...(province
+      ? [
+          {
+            key: "province" as const,
+            label: `Tỉnh: ${provinceNameByCode(provincesQuery.data, province)}`,
+          },
+        ]
+      : []),
+  ]
 
   return (
     <PublicShell header={<PublicHeader />}>
@@ -95,57 +138,38 @@ export function MarketplacePage() {
         </Banner>
       ) : null}
 
-      <FilterBar
-        searchPlaceholder="Tìm theo tên nguồn hàng hoặc vùng trồng..."
-        searchValue={search}
-        onSearchChange={setSearch}
-        activeFilterCount={score ? 1 : 0}
-        onFilterClick={viewerId ? () => setFilterOpen(true) : undefined}
+      <MarketplaceSearchBar
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        onSelectSuggestion={(item) => {
+          setSearchInput(item.text)
+          setFilter({ page: 1, q: item.text })
+        }}
+        activeFilterCount={activeFilterCount}
+        onOpenFilter={() => setFilterOpen(true)}
         chips={chips}
-        onChipRemove={(key) => {
-          if (key === "score") setFilter(1, "")
+        onRemoveChip={(key) => {
+          if (key === "score") setFilter({ page: 1, score: "" })
+          if (key === "province") setFilter({ page: 1, province: "" })
         }}
         resultsSummary={
           query.data
-            ? `Hiển thị ${visibleListings.length} / ${query.data.content.length} nguồn hàng trên trang này`
+            ? `Hiển thị ${visibleListings.length} / ${query.data.totalElements} nguồn hàng`
             : undefined
         }
       />
 
-      {viewerId ? (
-        <BottomSheet
-          open={filterOpen}
-          onOpenChange={setFilterOpen}
-          title="Lọc nguồn hàng"
-          description="Bộ lọc áp dụng trên từng trang. Nguồn hàng chưa có điểm uy tín vẫn xuất hiện."
-        >
-          <div className="space-y-4">
-            <SelectDropdown
-              id="marketplace-score"
-              label="Điểm uy tín tối thiểu"
-              value={score || "ALL"}
-              options={[
-                { value: "ALL", label: "Tất cả" },
-                ...SCORE_OPTIONS.map((value) => ({
-                  value,
-                  label: `Từ ${value} điểm trở lên`,
-                })),
-              ]}
-              onChange={(value) => setFilter(1, value === "ALL" ? "" : (value ?? ""))}
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              {score ? (
-                <Button variant="outline" onClick={() => setFilter(1, "")}>
-                  <span>Xoá lọc</span>
-                </Button>
-              ) : null}
-              <Button onClick={() => setFilterOpen(false)}>
-                <span>Áp dụng</span>
-              </Button>
-            </div>
-          </div>
-        </BottomSheet>
-      ) : null}
+      <MarketplaceFilterSheet
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        signedIn={Boolean(viewerId)}
+        province={province}
+        score={score}
+        activeFilterCount={activeFilterCount}
+        onProvinceChange={(next) => setFilter({ page: 1, province: next })}
+        onScoreChange={(next) => setFilter({ page: 1, score: next })}
+        onClearAll={() => setFilter({ page: 1, score: "", province: "" })}
+      />
 
       {query.isPending ? (
         <div role="status" aria-label="Đang tải nguồn hàng" className="space-y-4">
@@ -180,6 +204,7 @@ export function MarketplacePage() {
             <div className="space-y-4">
               {visibleListings.map((listing) => {
                 const rep = viewerId ? listing.sellerReputation : null
+                const isSaved = canSave && savedIds.has(listing.listingId)
                 return (
                   <ListingCard
                     key={listing.listingId}
@@ -195,8 +220,17 @@ export function MarketplacePage() {
                     reputationScore={rep?.score ?? null}
                     reputationLocked={Boolean(rep?.locked)}
                     reputationUnknown={Boolean(rep && rep.score === null)}
-                    isOwnOrganization={Boolean(viewerId && listing.sellerId === viewerId)}
                     sellerReputationHref={`/reputation/${encodeURIComponent(listing.sellerId)}`}
+                    saved={isSaved}
+                    onToggleSave={
+                      canSave
+                        ? () =>
+                            toggleSave.mutate({
+                              listingId: listing.listingId,
+                              currentlySaved: isSaved,
+                            })
+                        : undefined
+                    }
                   />
                 )
               })}
@@ -204,24 +238,27 @@ export function MarketplacePage() {
           ) : (
             <EmptyState
               title={
-                score
+                activeFilterCount > 0 || urlQ
                   ? "Không có tin phù hợp với bộ lọc."
                   : "Chưa có nguồn hàng trên trang này"
               }
               description={
-                score
-                  ? "Thử trang khác hoặc chọn mức điểm thấp hơn."
+                activeFilterCount > 0 || urlQ
+                  ? "Thử từ khoá khác hoặc xoá bộ lọc hiện tại."
                   : "Khi có nguồn hàng mở bán, thông tin sẽ xuất hiện tại đây."
               }
-              {...(score
+              {...(activeFilterCount > 0 || urlQ
                 ? {
                     actionLabel: "Xoá lọc",
-                    onAction: () => setFilter(1, ""),
+                    onAction: () => {
+                      setSearchInput("")
+                      setFilter({ page: 1, score: "", province: "", q: "" })
+                    },
                   }
                 : page > 1
                   ? {
                       actionLabel: "Về trang đầu",
-                      onAction: () => setFilter(1, score),
+                      onAction: () => setFilter({ page: 1 }),
                     }
                   : {})}
             />
@@ -231,7 +268,7 @@ export function MarketplacePage() {
             <Pagination
               page={page}
               totalPages={query.data.totalPages}
-              onPageChange={(next) => setFilter(next, score)}
+              onPageChange={(next) => setFilter({ page: next })}
             />
           ) : null}
         </div>

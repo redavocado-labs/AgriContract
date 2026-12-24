@@ -3,6 +3,11 @@ import { Link, useParams } from "react-router-dom"
 import { z } from "zod"
 
 import { capabilities } from "@/features/contracts"
+import {
+  useCanSaveListings,
+  useSavedListingIds,
+  useToggleSaveListing,
+} from "@/features/listings"
 import { getPublicListing } from "@/features/listings/api/listings"
 import { ListingDetailView } from "@/features/listings/components/listing-detail-view"
 import { parseApiError } from "@/shared/api/errors"
@@ -14,6 +19,9 @@ import { PublicHeader } from "./layouts/public-header"
 export function ListingDetailPage() {
   const { id = "" } = useParams()
   const validId = z.guid().safeParse(id).success
+  const canSave = useCanSaveListings()
+  const { savedIds } = useSavedListingIds()
+  const toggleSave = useToggleSaveListing()
   const query = useQuery({
     queryKey: ["public-listing", id],
     queryFn: ({ signal }) => getPublicListing(id, signal),
@@ -68,6 +76,16 @@ export function ListingDetailPage() {
         <ListingDetailView
           listing={query.data}
           createEnabled={capabilities.create.enabled}
+          saved={canSave && savedIds.has(query.data.listingId)}
+          onToggleSave={
+            canSave
+              ? () =>
+                  toggleSave.mutate({
+                    listingId: query.data.listingId,
+                    currentlySaved: savedIds.has(query.data.listingId),
+                  })
+              : undefined
+          }
         />
       ) : null}
     </PublicShell>

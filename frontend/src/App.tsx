@@ -99,6 +99,9 @@ const RfqNewPage = lazy(() =>
 const RfqDetailPage = lazy(() =>
   import("@/routes/rfq-detail-page").then((module) => ({ default: module.RfqDetailPage }))
 )
+const SavedListingsPage = lazy(() =>
+  import("@/routes/saved-listings-page").then((module) => ({ default: module.SavedListingsPage }))
+)
 const MessagesPage = lazy(() =>
   import("@/routes/messages-page").then((module) => ({ default: module.MessagesPage }))
 )
@@ -230,6 +233,7 @@ function RouteContent() {
               </Route>
               <Route element={<RequireRole roles={["BUYER"]} />}>
                 <Route path="/contracts/new" element={<CreateContractPage />} />
+                <Route path="/workspace/saved" element={<SavedListingsPage />} />
                 <Route path="/workspace/rfq" element={<RfqsPage />} />
                 <Route path="/workspace/rfq/new" element={<RfqNewPage />} />
                 <Route path="/workspace/rfq/:rfqId" element={<RfqDetailPage />} />

@@ -57,6 +57,12 @@ export function buildAppNavItems(
     ...(roles.includes("BUYER")
       ? [
           {
+            label: "Tin đã lưu",
+            icon: "bookmark",
+            href: "/workspace/saved",
+            active: pathname.startsWith("/workspace/saved"),
+          },
+          {
             label: "Yêu cầu báo giá",
             icon: "request_quote",
             href: "/workspace/rfq",

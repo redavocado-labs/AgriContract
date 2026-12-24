@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
-import { Button, buttonVariants } from "@/shared/ui/button"
+import { buttonVariants } from "@/shared/ui/button"
+import { IconButton } from "@/shared/ui/icon-button"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { StatusBadge } from "@/shared/ui/status-badge"
 
@@ -158,27 +159,33 @@ function ListingCard({
           </span>
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
           <Link
             to={detailHref}
             aria-label={`Xem chi tiết ${title}`}
-            className={buttonVariants({
-              variant: "default",
-              size: "default",
-              fullWidth: true,
-            })}
+            className={cn(
+              buttonVariants({
+                variant: "default",
+                size: "default",
+              }),
+              "min-w-0 flex-1"
+            )}
           >
             <span>Xem chi tiết</span>
           </Link>
           {onToggleSave ? (
-            <Button
-              type="button"
-              variant="outline"
-              fullWidth
+            <IconButton
+              icon="bookmark"
+              aria-label={saved ? "Bỏ lưu" : "Lưu tin"}
+              aria-pressed={saved}
               onClick={onToggleSave}
-            >
-              <span>{saved ? "Đã lưu tin" : "Lưu tin"}</span>
-            </Button>
+              className={cn(
+                "shrink-0",
+                saved
+                  ? "border-primary bg-primary-tint text-primary hover:bg-primary-tint"
+                  : undefined
+              )}
+            />
           ) : null}
         </div>
       </div>

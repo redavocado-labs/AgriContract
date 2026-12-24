@@ -62,7 +62,7 @@ const listingPageSchema = z.object({
   totalElements: z.number().int().nonnegative(),
 })
 
-const marketplacePageSchema = listingPageSchema.extend({
+export const marketplacePageSchema = listingPageSchema.extend({
   content: z.array(listingSchema.extend({
     sellerReputation: z.object({
       score: z.number().int().min(0).max(100).nullable(),
@@ -106,10 +106,18 @@ export async function searchMarketplace(
   page: number,
   viewerId: string | undefined,
   minSellerScore: number | undefined,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  extra?: { q?: string; province?: string }
 ) {
   const path = "/api/v1/listings"
-  const params = { page, size: 12, minSellerScore: viewerId ? minSellerScore : undefined }
+  const trimmedQ = extra?.q?.trim()
+  const params = {
+    page,
+    size: 12,
+    minSellerScore: viewerId ? minSellerScore : undefined,
+    ...(trimmedQ ? { q: trimmedQ.slice(0, 100) } : {}),
+    ...(extra?.province ? { province: extra.province } : {}),
+  }
   const data = viewerId
     ? (await apiClient.get<unknown>(path, { params, signal })).data
     : await readPublicCatalog(path, signal, params)
