@@ -31,9 +31,17 @@ function currentMonthBounds(): { from: string; to: string } {
 export function ContractExportsActions({
   role,
   status,
+  q,
+  needsMySignature,
+  filterFrom,
+  filterTo,
 }: {
   role: ParticipantRole
   status: string
+  q?: string
+  needsMySignature?: boolean
+  filterFrom?: string
+  filterTo?: string
 }) {
   const roles = useAuthStore((state) => state.roles)
   const isBuyer = roles.includes("BUYER")
@@ -52,7 +60,14 @@ export function ContractExportsActions({
     if (csvBusy) return
     setCsvBusy(true)
     try {
-      await exportMyContractsCsv({ role, status: status || undefined })
+      await exportMyContractsCsv({
+        role,
+        status: status || undefined,
+        q: q || undefined,
+        needsMySignature: needsMySignature || undefined,
+        from: filterFrom || undefined,
+        to: filterTo || undefined,
+      })
       toast.add({
         title: "Đã tải xuống tệp CSV danh sách hợp đồng",
         type: "success",

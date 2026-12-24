@@ -1,24 +1,32 @@
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useAuthStore } from "@/shared/auth/auth-store"
-import { getContract, listContracts } from "../api/contracts"
+import { getContract, listContracts, type ListContractsFilter } from "../api/contracts"
 import { pollInterval } from "../types/presentation"
-import type { ParticipantRole } from "../types/contract"
 
-export function useContracts(
-  role: ParticipantRole,
-  status: string,
-  page: number
-) {
+export function useContracts(filter: ListContractsFilter, enabled = true) {
   const { authenticated, status: authStatus, userId, roles } = useAuthStore()
+  const trimmedQ = filter.q?.trim() ?? ""
   return useQuery({
-    queryKey: ["contracts", userId, role, status, page],
-    queryFn: ({ signal }) => listContracts(userId!, role, status, page, signal),
+    queryKey: [
+      "contracts",
+      userId,
+      filter.role,
+      filter.status ?? "",
+      trimmedQ,
+      Boolean(filter.needsMySignature),
+      filter.from ?? "",
+      filter.to ?? "",
+      filter.page ?? 0,
+    ],
+    queryFn: ({ signal }) =>
+      listContracts(userId!, { ...filter, q: trimmedQ || undefined }, signal),
     enabled:
+      enabled &&
       authenticated &&
       authStatus === "ready" &&
       !!userId &&
-      roles.includes(role),
+      roles.includes(filter.role),
     retry: false,
   })
 }
