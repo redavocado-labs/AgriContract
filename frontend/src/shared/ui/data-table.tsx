@@ -41,7 +41,7 @@ function DataTable<T>({
       className={cn("overflow-hidden rounded-md border-[0.5px] border-border bg-surface", className)}
     >
       <div
-        className="grid items-center bg-surface-muted px-5 py-2.5 text-caption text-text-secondary"
+        className="grid items-center gap-x-4 bg-surface-muted px-5 py-2.5 text-caption text-text-secondary"
         style={{ gridTemplateColumns }}
       >
         {columns.map((column) => (
@@ -54,7 +54,7 @@ function DataTable<T>({
         <div
           key={rowKey(row)}
           className={cn(
-            "grid items-center border-t-[0.5px] border-border px-5 py-3 text-sm",
+            "grid items-center gap-x-4 border-t-[0.5px] border-border px-5 py-3 text-sm",
             zebra && index % 2 === 1 && "bg-page-bg",
             rowClassName?.(row)
           )}
