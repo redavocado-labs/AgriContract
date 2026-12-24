@@ -43,7 +43,7 @@ export function WorkspacePage() {
   const isParty = isBuyer || isSeller
   const activeRole = isBuyer ? "BUYER" : "SELLER"
 
-  const contractsQuery = useContracts(activeRole, "", 0)
+  const contractsQuery = useContracts({ role: activeRole, page: 0 })
 
   if (!isParty) {
     const target = roles.includes("OPERATOR")

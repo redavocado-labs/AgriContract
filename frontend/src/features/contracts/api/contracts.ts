@@ -203,18 +203,53 @@ export function mapContractPage(
   }
 }
 const path = (id: string) => `/api/v1/contracts/${encodeURIComponent(id)}`
+export interface ListContractsFilter {
+  role: ParticipantRole
+  status?: string
+  q?: string
+  needsMySignature?: boolean
+  from?: string
+  to?: string
+  page?: number
+  size?: number
+}
+
 export async function listContracts(
   userId: string,
-  role: ParticipantRole,
-  status: string,
-  page: number,
+  filterOrRole: ListContractsFilter | ParticipantRole,
+  statusOrSignal?: string | AbortSignal,
+  page = 0,
   signal?: AbortSignal
 ) {
+  const filter: ListContractsFilter =
+    typeof filterOrRole === "string"
+      ? {
+          role: filterOrRole,
+          status: typeof statusOrSignal === "string" ? statusOrSignal : undefined,
+          page,
+        }
+      : filterOrRole
+  const effectiveSignal =
+    typeof filterOrRole === "string"
+      ? signal
+      : statusOrSignal instanceof AbortSignal
+        ? statusOrSignal
+        : signal
+  const trimmedQ = filter.q?.trim()
   const response = await apiClient.get("/api/v1/contracts", {
-    params: { role, status: status || undefined, page, size: 20 },
-    signal,
+    params: {
+      role: filter.role,
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(trimmedQ ? { q: trimmedQ.slice(0, 100) } : {}),
+      ...(filter.needsMySignature ? { needsMySignature: true } : {}),
+      ...(filter.from ? { from: filter.from } : {}),
+      ...(filter.to ? { to: filter.to } : {}),
+      page: filter.page ?? 0,
+      size: filter.size ?? 20,
+    },
+    signal: effectiveSignal,
   })
-  return mapContractPage(response.data, userId, role)
+  return mapContractPage(response.data, userId, filter.role)
 }
 export async function getContract(
   id: string,
