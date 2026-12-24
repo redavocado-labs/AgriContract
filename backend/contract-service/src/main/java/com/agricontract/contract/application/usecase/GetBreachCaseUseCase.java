@@ -1,11 +1,11 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.application.dto.BreachCaseView;
 import com.agricontract.contract.application.exception.BreachCaseNotFoundException;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.domain.exception.UnauthorizedContractAccessException;
 import com.agricontract.contract.domain.model.Contract;
-import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.repository.BreachCaseRepository;
 import com.agricontract.contract.domain.repository.ContractRepository;
@@ -25,7 +25,7 @@ public class GetBreachCaseUseCase {
     private final BreachCaseRepository breachCases;
     private final TransactionRunner transactions;
 
-    public BreachCase execute(String contractId, String breachCaseId, String actorId, Set<String> roles) {
+    public BreachCaseView execute(String contractId, String breachCaseId, String actorId, Set<String> roles) {
         return transactions.inTransaction(() -> {
             boolean arbitrator = roles.contains("ARBITRATOR");
             boolean party = roles.contains("BUYER") || roles.contains("SELLER");
@@ -40,6 +40,7 @@ public class GetBreachCaseUseCase {
                 throw new ContractNotFoundException(contractId);
             }
             return breachCases.findById(breachCaseId).filter(c -> c.contractId().equals(contractId))
+                    .map(BreachCaseView::from)
                     .orElseThrow(() -> new BreachCaseNotFoundException(contractId, breachCaseId));
         });
     }

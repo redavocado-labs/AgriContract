@@ -1,7 +1,7 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.TerminationCommands;
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.application.usecase.ExecuteTerminationUseCase;
 import com.agricontract.contract.application.usecase.MutualTerminationUseCases;
 import com.agricontract.contract.infrastructure.config.GatewayAuthDetails;
@@ -16,7 +16,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -52,7 +51,7 @@ public class TerminationController {
     public ResponseEntity<Void> proposeMutual(@PathVariable UUID contractId,
                                               @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                                               @RequestBody String body, Authentication auth) {
-        requireParty(auth);
+        ContractAction.END_CONTRACT.requireAllowed(CallerRoles.of(auth));
         ContractConsentInput request = read(body, ContractConsentInput.class);
         mutual.propose(new TerminationCommands.ProposeMutual(contractId.toString(), auth.getName(), idempotencyKey,
                 consent(request.consentStatementVersion(), request.presentedContentHash())));
@@ -65,7 +64,7 @@ public class TerminationController {
     public ResponseEntity<InitiateSignResponse> initiateConfirmMutual(
             @PathVariable UUID contractId, @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body, Authentication auth) {
-        requireParty(auth);
+        ContractAction.END_CONTRACT.requireAllowed(CallerRoles.of(auth));
         ContractConsentInput request = read(body, ContractConsentInput.class);
         return ResponseEntity.ok(InitiateSignResponse.from(mutual.initiateConfirm(
                 new TerminationCommands.InitiateConfirmMutual(contractId.toString(), auth.getName(), idempotencyKey,
@@ -80,7 +79,7 @@ public class TerminationController {
     public ResponseEntity<Void> confirmMutual(@PathVariable UUID contractId,
                                               @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                                               @RequestBody String body, Authentication auth) {
-        requireParty(auth);
+        ContractAction.END_CONTRACT.requireAllowed(CallerRoles.of(auth));
         VerifyOtpAndSignRequest request = read(body, VerifyOtpAndSignRequest.class);
         mutual.confirm(new TerminationCommands.ConfirmMutual(contractId.toString(), auth.getName(), idempotencyKey,
                 new TerminationCommands.Code(request.otpId(), request.otpCode(), authTime(auth))));
@@ -104,7 +103,7 @@ public class TerminationController {
     public ResponseEntity<InitiateSignResponse> initiateExecute(
             @PathVariable UUID contractId, @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @RequestBody String body, Authentication auth) {
-        requireParty(auth);
+        ContractAction.END_CONTRACT.requireAllowed(CallerRoles.of(auth));
         InitiateExecuteRequest request = read(body, InitiateExecuteRequest.class);
         return ResponseEntity.ok(InitiateSignResponse.from(breach.initiate(
                 new TerminationCommands.InitiateExecute(contractId.toString(), auth.getName(), idempotencyKey,
@@ -134,21 +133,12 @@ public class TerminationController {
             summary = "Injured party: terminate based on a final fault decision with the emailed code")
     public ResponseEntity<Void> execute(@PathVariable UUID contractId, @RequestHeader("Idempotency-Key") UUID key,
                                         @RequestBody String body, Authentication auth) {
-        requireParty(auth);
+        ContractAction.END_CONTRACT.requireAllowed(CallerRoles.of(auth));
         ExecuteRequest request = read(body, ExecuteRequest.class);
         breach.execute(new TerminationCommands.Execute(contractId.toString(), auth.getName(), key,
                 request.attributionDecisionId().toString(), text(request.breachCaseId()),
                 new TerminationCommands.Code(request.otpId(), request.otpCode(), authTime(auth))));
         return ResponseEntity.noContent().build();
-    }
-
-    static void requireParty(Authentication auth) {
-        boolean party = auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(role -> role.equals("ROLE_BUYER") || role.equals("ROLE_SELLER"));
-        if (!party) {
-            throw new UnauthorizedContractActionException("Only BUYER or SELLER can end a contract.");
-        }
     }
 
     private static TerminationCommands.Consent consent(String version, String hash) {

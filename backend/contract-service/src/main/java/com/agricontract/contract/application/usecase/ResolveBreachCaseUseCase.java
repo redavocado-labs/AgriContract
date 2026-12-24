@@ -45,7 +45,7 @@ import java.util.UUID;
  * milestone.dispute_resolved are written. Fault: the decision waits as PENDING_CONTEST, with no event and the
  * milestone still CONTESTED, and the contest window opens (GB-50: 2 business days from the decision, contestStatus
  * OPEN) until the window expires without a contest ({@link ExpireContestWindowsUseCase}) and
- * {@link FinalizeRemedyDecisionUseCase} runs. The decision of a contested case (its second Level 1.5 report, D91) is
+ * RemedyDecisionFinalizer runs. The decision of a contested case (its second Level 1.5 report, D91) is
  * final at once. A case without a computed resolution gets no RemedyDecision here (system-decided remedies are #240).
  */
 @Slf4j

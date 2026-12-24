@@ -1,9 +1,8 @@
 package com.agricontract.contract.infrastructure.web;
 
-import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
+import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.usecase.ListMilestoneFundingFailuresUseCase;
 import com.agricontract.contract.application.usecase.RetryMilestoneFundingUseCase;
-import com.agricontract.contract.domain.repository.FundingCureRepository;
 import com.agricontract.contract.infrastructure.web.dto.MilestoneDetailResponse.FundingCureView;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,7 +29,7 @@ public class MilestoneFundingController {
     @Operation(summary = "Operator: retry the failed milestone funding lock")
     public ResponseEntity<Void> retry(@PathVariable UUID contractId, @PathVariable UUID milestoneId,
                                       @RequestHeader("Idempotency-Key") UUID key, Authentication actor) {
-        requireOperator(actor, "Only OPERATOR can retry milestone funding.");
+        ContractAction.RETRY_MILESTONE_FUNDING.requireAllowed(CallerRoles.of(actor));
         retry.execute(contractId.toString(), milestoneId.toString(), actor.getName(), key);
         return ResponseEntity.noContent().build();
     }
@@ -39,16 +38,10 @@ public class MilestoneFundingController {
     @Operation(operationId = "listMilestoneFundingFailures", summary = "OPERATOR: the failed milestone funding queue")
     public ResponseEntity<Page> list(@RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "20") int size, Authentication actor) {
-        requireOperator(actor, "Only OPERATOR can read the failed milestone funding queue.");
+        ContractAction.READ_FUNDING_FAILURES.requireAllowed(CallerRoles.of(actor));
         var view = failures.execute(page, size);
         return ResponseEntity.ok(new Page(view.content().stream().map(Item::from).toList(), view.page(),
                 view.size(), view.totalElements(), view.totalPages()));
-    }
-
-    private static void requireOperator(Authentication actor, String message) {
-        if (actor.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_OPERATOR"))) {
-            throw new UnauthorizedContractActionException(message);
-        }
     }
 
     /** MilestoneFundingFailurePage (golden-flow-api.yaml, #239). */
@@ -59,7 +52,7 @@ public class MilestoneFundingController {
     public record Item(String contractId, String milestoneId, int milestoneIndex, String buyerOrgName,
                        String sellerOrgName, String batchAmount, String fundingFailureReason,
                        FundingCureView fundingCure) {
-        static Item from(FundingCureRepository.Failure f) {
+        static Item from(ListMilestoneFundingFailuresUseCase.FailureView f) {
             return new Item(f.contractId(), f.milestoneId(), f.milestoneIndex(), f.buyerOrgName(),
                     f.sellerOrgName(), f.batchAmount().wire(), f.failureReason(), FundingCureView.from(f.cure()));
         }

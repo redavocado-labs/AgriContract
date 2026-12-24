@@ -1,6 +1,6 @@
 package com.agricontract.contract.infrastructure.web;
 
-import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -44,7 +44,7 @@ class GetContractEndpointTest {
     @Test
     void coffeeContractIsTheFrozenContractResponseWithItsHashAndNoWrapper() throws Exception {
         String id = UUID.randomUUID().toString();
-        when(useCase.execute(anyString(), anyString(), anyBoolean())).thenReturn(new ContractDetail(
+        when(useCase.execute(anyString(), anyString(), anySet())).thenReturn(new ContractDetail(
                 new CoffeeContractView(id, "listing-1", new BigDecimal("2500.5"), "buyer-1", "seller-1",
                         ContractStatus.OFFERED, TERMS_JSON, "d".repeat(64)), null));
 
@@ -64,11 +64,11 @@ class GetContractEndpointTest {
         String id = UUID.randomUUID().toString();
         CoffeeContractView view = new CoffeeContractView(id, "listing-1", new BigDecimal("2500.5"), "buyer-1",
                 "seller-1", ContractStatus.SIGNED, TERMS_JSON, "d".repeat(64));
-        when(useCase.execute(anyString(), anyString(), anyBoolean())).thenReturn(new ContractDetail(view, null));
+        when(useCase.execute(anyString(), anyString(), anySet())).thenReturn(new ContractDetail(view, null));
         mvc.perform(get("/api/v1/contracts/{id}", id).principal(buyer()))
                 .andExpect(jsonPath("$.activationRecovery").doesNotExist());
 
-        when(useCase.execute(anyString(), anyString(), anyBoolean())).thenReturn(new ContractDetail(
+        when(useCase.execute(anyString(), anyString(), anySet())).thenReturn(new ContractDetail(
                 view.withActivationRecovery(new ActivationRecoveryView(Instant.parse("2026-11-09T03:00:00Z"),
                         Instant.parse("2026-11-16T17:00:00Z"), List.of())), null));
         mvc.perform(get("/api/v1/contracts/{id}", id).principal(buyer()))
@@ -80,7 +80,7 @@ class GetContractEndpointTest {
 
     @Test
     void phaseOneRowWithoutCoffeeTermsAnswersItsOldBodyUnwrapped() throws Exception {
-        when(useCase.execute(anyString(), anyString(), anyBoolean()))
+        when(useCase.execute(anyString(), anyString(), anySet()))
                 .thenReturn(new ContractDetail(null, legacyResponse()));
 
         mvc.perform(get("/api/v1/contracts/{id}", "seed-ctr-offered").principal(buyer()))

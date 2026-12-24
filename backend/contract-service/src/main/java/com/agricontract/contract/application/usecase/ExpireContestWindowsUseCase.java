@@ -1,6 +1,7 @@
 package com.agricontract.contract.application.usecase;
 
 import com.agricontract.contract.application.port.TransactionRunner;
+import com.agricontract.contract.application.service.RemedyDecisionFinalizer;
 import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.breach.BreachCase;
 import com.agricontract.contract.domain.model.breach.ContestStatus;
@@ -20,7 +21,7 @@ import java.util.List;
 
 /**
  * GB-50, D85: a decision with fault whose contest window (contestStatus OPEN) has passed with no contest becomes
- * EXPIRED and its RemedyDecision is finalized ({@link FinalizeRemedyDecisionUseCase}: the milestone is SETTLED,
+ * EXPIRED and its RemedyDecision is finalized ({@link RemedyDecisionFinalizer}: the milestone is SETTLED,
  * remedy.finalized and milestone.dispute_resolved are written). Each case is handled in its own transaction under the
  * contract lock then the case lock and re-checked there, so a contest that won the race is left alone, and one failing
  * case does not stop the next.
@@ -34,7 +35,7 @@ public class ExpireContestWindowsUseCase {
     private final BreachCaseRepository breachCases;
     private final ContractRepository contracts;
     private final RemedyDecisionRepository remedyDecisions;
-    private final FinalizeRemedyDecisionUseCase finalizeRemedy;
+    private final RemedyDecisionFinalizer finalizeRemedy;
     private final com.agricontract.contract.domain.repository.ForceMajeureClaimRepository forceMajeureClaims;
     private final com.agricontract.contract.application.service.ForceMajeureOutcome forceMajeure;
     private final TransactionRunner transactions;
