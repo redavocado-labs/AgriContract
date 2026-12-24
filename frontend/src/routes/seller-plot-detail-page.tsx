@@ -13,6 +13,7 @@ import {
   PlotEditPanel,
   PlotEvidencePanel,
 } from "@/features/seller-catalog/components/plot-actions-panel"
+import { PlotFilesSection } from "@/features/seller-catalog/components/plot-files-section"
 import { useMyPlots } from "@/features/seller-catalog/hooks/use-seller-catalog"
 import { hasOpenReview } from "@/features/seller-catalog/lib/plot-labels"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
@@ -207,6 +208,7 @@ export function SellerPlotDetailPage() {
         ) : null}
 
         <PlotEvidencePanel plot={plot} />
+        <PlotFilesSection registryEntryId={plot.registryEntryId} />
       </TwoColumn>
     </AppPageShell>
   )

@@ -2,17 +2,21 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import { listingStatusLabel } from "@/features/listings/presentation"
+import type { SellerListing } from "@/features/seller-catalog/api/catalog"
 import { ProductImagesDialog } from "@/features/seller-catalog/components/product-images-dialog"
+import { SellerListingRow } from "@/features/seller-catalog/components/seller-listing-row"
+import {
+  SellerListingStateDialog,
+  type SellerListingStateAction,
+} from "@/features/seller-catalog/components/seller-listing-state-dialog"
 import { useSellerListings } from "@/features/seller-catalog/hooks/use-seller-catalog"
+import { availableSellerListingActions } from "@/features/seller-catalog/lib/available-actions"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
-import { formatQuantityKg } from "@/shared/lib/decimal-display"
-import { ActionRow } from "@/shared/ui/action-row"
 import { BottomSheet } from "@/shared/ui/bottom-sheet"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { FilterBar, type FilterChip } from "@/shared/ui/filter-bar"
-import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
@@ -25,8 +29,16 @@ export function SellerListingsPage() {
   const [statusFilter, setStatusFilter] = useState("ALL")
   const [filterOpen, setFilterOpen] = useState(false)
   const [imagesOpen, setImagesOpen] = useState(false)
+  const [stateTarget, setStateTarget] = useState<{
+    listing: SellerListing
+    action: SellerListingStateAction
+  } | null>(null)
+
   const query = useSellerListings(page)
   const items = query.data?.content ?? []
+  const editableItems = items.filter(
+    (item) => availableSellerListingActions(item).canEdit
+  )
 
   const normalizedSearch = search.trim().toLowerCase()
   const visibleItems = items.filter((item) => {
@@ -37,7 +49,13 @@ export function SellerListingsPage() {
 
   const chips: FilterChip[] =
     statusFilter !== "ALL"
-      ? [{ key: "status", label: `Trạng thái: ${listingStatusLabel(statusFilter)}`, removable: true }]
+      ? [
+          {
+            key: "status",
+            label: `Trạng thái: ${listingStatusLabel(statusFilter)}`,
+            removable: true,
+          },
+        ]
       : []
 
   return (
@@ -49,7 +67,7 @@ export function SellerListingsPage() {
         subtitle="Theo dõi khối lượng mở bán, đơn giá chào bán và trạng thái các tin bán cà phê."
         action={
           <div className="flex flex-wrap gap-2">
-            {items.length > 0 ? (
+            {editableItems.length > 0 ? (
               <Button variant="outline" onClick={() => setImagesOpen(true)}>
                 <span>Cập nhật ảnh</span>
               </Button>
@@ -89,8 +107,12 @@ export function SellerListingsPage() {
             options={[
               { value: "ALL", label: "Tất cả trạng thái" },
               { value: "AVAILABLE", label: listingStatusLabel("AVAILABLE") },
+              {
+                value: "PARTIALLY_COMMITTED",
+                label: listingStatusLabel("PARTIALLY_COMMITTED"),
+              },
               { value: "PAUSED", label: listingStatusLabel("PAUSED") },
-              { value: "SOLD_OUT", label: listingStatusLabel("SOLD_OUT") },
+              { value: "CLOSED", label: listingStatusLabel("CLOSED") },
             ]}
             onChange={(value) => setStatusFilter(value ?? "ALL")}
           />
@@ -138,27 +160,14 @@ export function SellerListingsPage() {
           }}
         />
       ) : (
-        <section className="overflow-hidden rounded-lg border border-border bg-surface divide-y divide-border-soft">
+        <section className="divide-y divide-border-soft overflow-hidden rounded-lg border border-border bg-surface">
           {visibleItems.map((item) => (
-            <ActionRow
+            <SellerListingRow
               key={item.listingId}
-              lead={<span className="ms text-xl">storefront</span>}
-              title={item.productName ?? "Tin bán cà phê"}
-              badge={listingStatusLabel(item.status)}
-              tone={item.status === "AVAILABLE" ? "success" : "neutral"}
-              meta={
-                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>
-                    <MoneyDisplay amount={item.askingUnitPrice} />
-                  </span>
-                  <span>·</span>
-                  <span className="whitespace-nowrap">
-                    {`Còn ${formatQuantityKg(item.quantityAvailable)}`}
-                  </span>
-                </span>
+              listing={item}
+              onSelectAction={(listing, action) =>
+                setStateTarget({ listing, action })
               }
-              cta="Xem tin bán"
-              to={`/listings/${encodeURIComponent(item.listingId)}`}
             />
           ))}
         </section>
@@ -175,7 +184,13 @@ export function SellerListingsPage() {
       <ProductImagesDialog
         open={imagesOpen}
         onOpenChange={setImagesOpen}
-        listings={items}
+        listings={editableItems}
+      />
+
+      <SellerListingStateDialog
+        listing={stateTarget?.listing ?? null}
+        action={stateTarget?.action ?? null}
+        onClose={() => setStateTarget(null)}
       />
     </AppPageShell>
   )

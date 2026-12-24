@@ -9,10 +9,13 @@ import { SegmentedControl } from "@/shared/ui/segmented-control"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import { catalogErrorMessage, type PlotImportResult } from "../api/catalog"
+import type { PlotImportPreview } from "../api/inventory"
 import {
   useAddPlotManually,
   useImportPlotsKml,
 } from "../hooks/use-seller-catalog"
+import { usePreviewPlotImport } from "../hooks/use-seller-inventory"
+import { KmlPreviewSection } from "./kml-preview-section"
 
 export function AddPlotModal({
   open,
@@ -24,6 +27,7 @@ export function AddPlotModal({
   const toast = useToast()
   const addPlot = useAddPlotManually()
   const importKml = useImportPlotsKml()
+  const previewKml = usePreviewPlotImport()
 
   const [mode, setMode] = useState<"kml" | "pin">("kml")
   const [householdLabel, setHouseholdLabel] = useState("")
@@ -32,25 +36,57 @@ export function AddPlotModal({
   const [longitude, setLongitude] = useState("108.0500")
   const [areaHectares, setAreaHectares] = useState("2.5")
   const [kmlFile, setKmlFile] = useState<File | null>(null)
+  const [kmlText, setKmlText] = useState("")
+  const [kmlPreview, setKmlPreview] = useState<PlotImportPreview | null>(null)
   const [kmlResult, setKmlResult] = useState<PlotImportResult | null>(null)
   const [error, setError] = useState("")
 
-  const busy = addPlot.isPending || importKml.isPending
+  const busy =
+    addPlot.isPending || importKml.isPending || previewKml.isPending
+  const hasValidPreviewPlots = Boolean(
+    kmlPreview && kmlPreview.plots.some((item) => item.ok)
+  )
+
+  async function handlePreviewKml() {
+    setError("")
+    setKmlResult(null)
+    if (!kmlFile) {
+      setError("Vui lòng chọn tệp ranh giới KML (.kml, tối đa 5 MB).")
+      return
+    }
+    try {
+      const content = await kmlFile.text()
+      const preview = await previewKml.mutateAsync({
+        declaredProvince: province,
+        kmlContent: content,
+      })
+      setKmlText(content)
+      setKmlPreview(preview)
+    } catch (err) {
+      setKmlPreview(null)
+      setError(catalogErrorMessage(err))
+    }
+  }
 
   async function handleSubmit() {
     setError("")
     setKmlResult(null)
 
     if (mode === "kml") {
-      if (!kmlFile) {
-        setError("Vui lòng chọn tệp ranh giới KML (.kml, tối đa 5 MB).")
+      if (!kmlPreview) {
+        await handlePreviewKml()
+        return
+      }
+      if (!hasValidPreviewPlots || !kmlText) {
+        setError(
+          "Không có lô đất hợp lệ nào để nhập. Vui lòng chọn tệp KML khác."
+        )
         return
       }
       try {
-        const kmlContent = await kmlFile.text()
         const result = await importKml.mutateAsync({
           declaredProvince: province,
-          kmlContent,
+          kmlContent: kmlText,
           idempotencyKey: newIdempotencyKey(),
         })
         const importedCount = result.created.length + result.updated.length
@@ -62,6 +98,8 @@ export function AddPlotModal({
           setKmlResult(result)
         } else {
           setKmlFile(null)
+          setKmlText("")
+          setKmlPreview(null)
           onClose()
         }
       } catch (err) {
@@ -77,7 +115,12 @@ export function AddPlotModal({
       setError("Vui lòng nhập tên hộ / tên lô đất.")
       return
     }
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(area) || area <= 0) {
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      !Number.isFinite(area) ||
+      area <= 0
+    ) {
       setError("Toạ độ và diện tích phải là số hợp lệ.")
       return
     }
@@ -101,7 +144,12 @@ export function AddPlotModal({
   }
 
   return (
-    <Modal open={open} onOpenChange={(next) => !next && onClose()} title="Thêm lô đất mới">
+    <Modal
+      open={open}
+      onOpenChange={(next) => !next && !busy && onClose()}
+      title="Thêm lô đất mới"
+      size={mode === "kml" && kmlPreview ? "lg" : "md"}
+    >
       <div className="space-y-4">
         <SegmentedControl
           aria-label="Phương thức thêm lô đất"
@@ -109,6 +157,7 @@ export function AddPlotModal({
           onChange={(v) => {
             setMode(v as "kml" | "pin")
             setError("")
+            setKmlPreview(null)
             setKmlResult(null)
           }}
           options={[
@@ -121,33 +170,43 @@ export function AddPlotModal({
           id="add-plot-province"
           label="Tỉnh khai báo"
           value={province}
-          onChange={setProvince}
+          onChange={(next) => {
+            setProvince(next)
+            setKmlPreview(null)
+          }}
           disabled={busy}
         />
 
         {mode === "kml" ? (
-          <div className="space-y-2">
-            <label
-              htmlFor="add-plot-kml-file"
-              className="block text-caption text-text-primary"
-            >
-              Tệp ranh giới KML (tối đa 5 MB)
-            </label>
-            <input
-              id="add-plot-kml-file"
-              type="file"
-              accept=".kml,application/vnd.google-earth.kml+xml,application/xml"
-              disabled={busy}
-              onChange={(e) => {
-                setKmlFile(e.target.files?.[0] ?? null)
-                setError("")
-              }}
-              className="block w-full rounded-sm border border-border bg-surface px-3 py-2 text-meta text-text-secondary"
-            />
-            <p className="text-caption text-text-secondary">
-              Mỗi placemark trong tệp KML được lưu thành một lô đất theo tên hộ
-              khai báo trong tệp.
-            </p>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <label
+                htmlFor="add-plot-kml-file"
+                className="block text-caption text-text-primary"
+              >
+                Tệp ranh giới KML (tối đa 5 MB)
+              </label>
+              <input
+                id="add-plot-kml-file"
+                type="file"
+                accept=".kml,application/vnd.google-earth.kml+xml,application/xml"
+                disabled={busy}
+                onChange={(e) => {
+                  setKmlFile(e.target.files?.[0] ?? null)
+                  setKmlText("")
+                  setKmlPreview(null)
+                  setKmlResult(null)
+                  setError("")
+                }}
+                className="block w-full rounded-sm border border-border bg-surface px-3 py-2 text-meta text-text-secondary"
+              />
+              <p className="text-caption text-text-secondary">
+                Kiểm tra trước ranh giới và lỗi trên bản đồ. Chưa có lô đất nào
+                được lưu cho tới khi bạn bấm xác nhận nhập.
+              </p>
+            </div>
+
+            {kmlPreview ? <KmlPreviewSection preview={kmlPreview} /> : null}
           </div>
         ) : (
           <>
@@ -205,22 +264,41 @@ export function AddPlotModal({
         ) : null}
 
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            <span>Huỷ</span>
-          </Button>
           <Button
             type="button"
+            variant="outline"
+            onClick={onClose}
             disabled={busy}
-            onClick={() => void handleSubmit()}
           >
-            <span>
-              {busy
-                ? "Đang lưu…"
-                : mode === "kml"
-                  ? "Nhập tệp KML"
-                  : "Lưu lô đất"}
-            </span>
+            <span>Huỷ</span>
           </Button>
+          {mode === "kml" && !kmlPreview ? (
+            <Button
+              type="button"
+              disabled={busy || !kmlFile}
+              onClick={() => void handlePreviewKml()}
+            >
+              <span>
+                {previewKml.isPending
+                  ? "Đang kiểm tra tệp…"
+                  : "Xem trước ranh giới"}
+              </span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              disabled={busy || (mode === "kml" && !hasValidPreviewPlots)}
+              onClick={() => void handleSubmit()}
+            >
+              <span>
+                {busy
+                  ? "Đang lưu…"
+                  : mode === "kml"
+                    ? "Xác nhận nhập lô đất"
+                    : "Lưu lô đất"}
+              </span>
+            </Button>
+          )}
         </div>
       </div>
     </Modal>
