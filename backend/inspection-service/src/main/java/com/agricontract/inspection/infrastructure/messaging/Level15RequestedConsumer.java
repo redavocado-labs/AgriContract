@@ -23,6 +23,9 @@ import org.springframework.stereotype.Component;
 public class Level15RequestedConsumer {
     private static final Set<String> FIELDS = Set.of("contractId", "milestoneId", "reason",
             "reportDueBusinessDays", "initiatedByActorId", "requestedAt");
+    private static final Set<String> ALLOWED_FIELDS = Set.of("contractId", "milestoneId", "reason",
+            "reportDueBusinessDays", "initiatedByActorId", "requestedAt",
+            "buyerOrganizationId", "sellerOrganizationId", "goods");
     private static final Set<String> REASONS = Set.of("DISPUTE_ROUTED", "MANDATORY_INSPECTION",
             "FORCE_MAJEURE_CONTEST", "DECISION_CONTESTED", "LEVEL2_BUFFER_EXPIRED");
     private final EventEnvelopeCodec codec;
@@ -73,7 +76,7 @@ public class Level15RequestedConsumer {
 
     private Level15AssignmentRequestedCommand toCommand(EventEnvelope event) {
         Map<String, Object> payload = event.payload();
-        if (!payload.keySet().equals(FIELDS)
+        if (!payload.keySet().containsAll(FIELDS) || !ALLOWED_FIELDS.containsAll(payload.keySet())
                 || !(payload.get("reportDueBusinessDays") instanceof Integer days)
                 || days < 1 || days > 30 || !REASONS.contains(text(payload.get("reason"))))
             throw new IllegalArgumentException("Invalid assignment payload");
