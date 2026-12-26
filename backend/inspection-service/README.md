@@ -54,6 +54,11 @@ Provision an `inspection_db` database and set `DB_USERNAME`, `DB_PASSWORD`,
 include `DB_HOST` (default `localhost`), `DB_PORT` (3312), `SERVER_PORT`
 (8087), and `USER_SERVICE_URL` (`http://localhost:8081`).
 
+`INSPECTION_LEVEL2_BUFFER_WINDOW_DAYS` sets the Level 2 report deadline in
+Vietnam business days (1–30, default 10). Keep it aligned with contract-service's
+Level 2 buffer and `VIETNAM_HOLIDAYS` calendar: this configuration is independent
+and does not automatically synchronize the two services.
+
 From `backend`, with Docker available, run:
 
 ```text
