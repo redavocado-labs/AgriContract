@@ -50,6 +50,13 @@ class Level15RequestedConsumerTest {
                 "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
                 2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "1349fbf6-44b6-450c-b01d-4b5abaf7c329", "inspection.level1_5_requested"));
     }
+    @Test void plannedFieldsAreAcceptedWithoutChangingCommand() {
+        String planned = VALID.replace("\"requestedAt\":", "\"buyerOrganizationId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c331\",\"sellerOrganizationId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c330\",\"goods\":{\"productName\":\"coffee\",\"milestoneIndex\":1,\"committedQuantityKg\":100,\"issueType\":null,\"warehouseLocation\":null,\"qualityLimits\":{\"type\":\"ARABICA\",\"moisturePercent\":10,\"foreignMatterPercent\":1,\"blackBrokenBeansPercent\":2}},\"requestedAt\":");
+        consumer.accept(message(planned));
+        verify(lifecycle).requested(new Level15AssignmentRequestedCommand(
+                "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
+                2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "1349fbf6-44b6-450c-b01d-4b5abaf7c329", "inspection.level1_5_requested"));
+    }
     @ParameterizedTest
     @MethodSource("correlationCases")
     void resolvesCorrelationForNotificationContract(String correlationField, String expected) {
