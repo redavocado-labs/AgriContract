@@ -51,6 +51,24 @@ public class ReputationFactConsumerTest {
                 UUID.fromString(event.path("payload").path("sellerId").asText()),
                 Instant.parse("2026-10-13T00:00:00.123456789Z"), UUID.fromString(event.path("eventId").asText())));
     }
+    @Test void completionAcceptsPlannedFieldsWithoutChangingCommand() {
+        ObjectNode event = event("contract.settled");
+        ObjectNode payload = (ObjectNode) event.get("payload");
+        payload.putNull("buyerOrganizationId").put("sellerOrganizationId", UUID.randomUUID().toString())
+                .put("settledMilestones", 3).put("onTimeMilestones", 2)
+                .put("settledQuantityKg", 100.5).put("settledAmount", "1200.00");
+        consumer.completed(message(event));
+        verify(append).execute(new AppendCompletedContractCommand(UUID.fromString(payload.get("contractId").asText()),
+                UUID.fromString(payload.get("buyerId").asText()), UUID.fromString(payload.get("sellerId").asText()),
+                Instant.parse("2026-10-13T00:00:00.123456789Z"), UUID.fromString(event.get("eventId").asText())));
+    }
+    @ParameterizedTest @ValueSource(strings = {"contractId", "buyerId", "sellerId"})
+    void completionRejectsMissingRequiredField(String field) {
+        ObjectNode event = event("contract.settled");
+        ((ObjectNode) event.get("payload")).remove(field);
+        assertThatThrownBy(() -> consumer.completed(message(event))).isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        verifyNoInteractions(append);
+    }
     @Test void disputeMapsDirectlyWithoutParticipantLookup() {
         ObjectNode event = event("milestone.dispute_resolved");
         consumer.dispute(message(event));
