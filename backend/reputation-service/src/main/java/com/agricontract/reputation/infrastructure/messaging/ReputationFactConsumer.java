@@ -41,7 +41,9 @@ public class ReputationFactConsumer {
             Instant occurred = envelope.occurredAt();
             Map<String, Object> payload = envelope.payload();
             if (expectedType.equals("contract.settled")) {
-                fields(payload, Set.of("contractId", "buyerId", "sellerId"));
+                fields(payload, Set.of("contractId", "buyerId", "sellerId", "buyerOrganizationId",
+                        "sellerOrganizationId", "settledMilestones", "onTimeMilestones",
+                        "settledQuantityKg", "settledAmount"));
                 append.execute(new AppendCompletedContractCommand(id(payload, "contractId"), id(payload, "buyerId"),
                         id(payload, "sellerId"), occurred, source));
             } else {
