@@ -48,11 +48,15 @@ public class GatewayAuthenticationFilter extends OncePerRequestFilter {
         String roles = singleHeader(request, "X-User-Role");
         if (secret == null || !MessageDigest.isEqual(gatewaySecret, secret.getBytes(StandardCharsets.UTF_8))
                 || actor == null || actor.isBlank() || roles == null || roles.isBlank()) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            AuthenticationErrorResponse.unauthorized(request, response);
             return;
         }
         var authorities = Arrays.stream(roles.split(",")).map(String::trim)
                 .filter(ROLES::contains).distinct().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
+        if (authorities.isEmpty()) {
+            AuthenticationErrorResponse.forbidden(request, response);
+            return;
+        }
         var context = SecurityContextHolder.createEmptyContext();
         var authentication = new UsernamePasswordAuthenticationToken(actor, null, authorities);
         authentication.setDetails(new GatewaySession(parseAuthTime(singleHeader(request, "X-User-Auth-Time"))));

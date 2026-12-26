@@ -233,6 +233,33 @@ class Level2IntakeIntegrationTest {
     }
     private MockHttpServletRequestBuilder upload(String c,byte[] bytes) {return auth(post(BASE+"/commissions/"+c+"/manual-report-files"),"OPERATOR")
             .header("Idempotency-Key","upload").header("Content-Length","3").contentType("application/pdf").content(bytes);}
+    @ParameterizedTest
+    @ValueSource(strings = {"REQUESTED", "CASE_ID_CONFIRMED"})
+    void manualUploadAcceptsContractStates(String state) throws Exception {
+        String c=commission(state, state.equals("REQUESTED") ? null : "CASE-1");
+        when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any()))
+                .thenReturn(new StoredFile(Level2Fixtures.uuid(),"PROCESSING"));
+        mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_manual_report_file",Integer.class)).isEqualTo(1);
+    }
+    @Test void manualUploadRejectsCommissionUnderReviewBeforeStoring() throws Exception {
+        String c=commission("REPORT_UNDER_REVIEW","CASE-1");
+        mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMISSION_STATE_CONFLICT"));
+        verify(files,never()).storeOnBehalfOf(any(),any(),any(),anyLong(),any());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_manual_report_file",Integer.class)).isZero();
+    }
+    @Test void manualUploadRechecksCommissionAfterRemoteStore() throws Exception {
+        String c=commission("CASE_ID_CONFIRMED","CASE-1");
+        when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any())).thenAnswer(call -> {
+            jdbc.update("UPDATE level2_inspection_commission SET status='REPORT_UNDER_REVIEW' WHERE commission_id=?",c);
+            return new StoredFile(Level2Fixtures.uuid(),"PROCESSING");
+        });
+        mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMISSION_STATE_CONFLICT"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_manual_report_file",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_intake_idempotency",Integer.class)).isZero();
+    }
     @Test void unavailableManualStorageRollsBackAndUnknownOrNotReadyFilesCannotSubmit() throws Exception {
         String c=commission("REQUESTED",null),file=Level2Fixtures.uuid();
         when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any())).thenThrow(new FileServiceClient.Unavailable("offline"));

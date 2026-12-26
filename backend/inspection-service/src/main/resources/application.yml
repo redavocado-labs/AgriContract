@@ -32,6 +32,7 @@ management:
 inspection:
   level2:
     intake-address: ${INSPECTION_LEVEL2_INTAKE_ADDRESS:}
+    buffer-window-days: ${INSPECTION_LEVEL2_BUFFER_WINDOW_DAYS:10}
   auth-max-age-seconds: ${INSPECTION_AUTH_MAX_AGE_SECONDS:1800}
   file-service:
     base-url: ${FILE_SERVICE_URL:http://localhost:8089}
