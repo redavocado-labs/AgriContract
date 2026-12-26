@@ -167,6 +167,22 @@ class BatchSummaryMySqlTest {
     }
 
     @Test
+    void microsecondExpiryMatchesSummaryAndHistoryOnBothSidesOfBoundary() {
+        UUID id = UUID.randomUUID();
+        Instant until = NOW.plusMillis(500).plusNanos(123000);
+        lock(id, until);
+        var repository = new JdbcReputationReadRepository(runtime);
+        for (Instant time : List.of(until.minusNanos(1000), until.minusNanos(1))) {
+            assertThat(repository.publicSummaries(List.of(id), time).getFirst().locked()).isTrue();
+            assertThat(repository.lockHistory(id, time).getFirst().status().name()).isEqualTo("ACTIVE");
+        }
+        for (Instant time : List.of(until, until.plusNanos(1), until.plusNanos(1000))) {
+            assertThat(repository.publicSummaries(List.of(id), time).getFirst().locked()).isFalse();
+            assertThat(repository.lockHistory(id, time).getFirst().status().name()).isEqualTo("EXPIRED");
+        }
+    }
+
+    @Test
     void internalSecretDoesNotAuthenticatePublicSummaryAndIdentityDoesNotLeak() throws Exception {
         batch(List.of(UUID.randomUUID()));
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON)

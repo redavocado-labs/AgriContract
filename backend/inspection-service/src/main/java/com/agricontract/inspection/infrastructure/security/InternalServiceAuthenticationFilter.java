@@ -25,7 +25,7 @@ public final class InternalServiceAuthenticationFilter extends OncePerRequestFil
             FilterChain chain) throws ServletException, IOException {
         var values = Collections.list(request.getHeaders("X-Internal-Secret"));
         if (values.size() != 1 || !MessageDigest.isEqual(secret, values.getFirst().getBytes(StandardCharsets.UTF_8))) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            AuthenticationErrorResponse.unauthorized(request, response);
             return;
         }
         var previous = SecurityContextHolder.getContext();

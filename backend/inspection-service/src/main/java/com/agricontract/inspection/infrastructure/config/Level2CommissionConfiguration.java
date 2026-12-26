@@ -5,6 +5,8 @@ import com.agricontract.inspection.application.usecase.ReadLevel2Commissions;
 import com.agricontract.inspection.application.port.Level2Identity;
 import com.agricontract.inspection.infrastructure.persistence.JdbcLevel2OrganisationIdempotency;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.function.Function;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.inspection.application.usecase.InitiateLevel2Inspection;
@@ -21,8 +23,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 @Configuration(proxyBeanMethods = false)
 public class Level2CommissionConfiguration {
+    @Bean
+    Function<Instant, Instant> level2ReportDeadline(VietnamBusinessDays calendar,
+            @Value("${inspection.level2.buffer-window-days:10}") int days) {
+        if (days < 1 || days > 30) throw new IllegalArgumentException("Level 2 buffer must be 1..30 business days");
+        return requestedAt -> calendar.deadline(requestedAt, days);
+    }
+
     @Bean InitiateLevel2Inspection level2CommissionService(JdbcTemplate jdbc, OutboxWriter outbox,
-            ObjectProvider<InternalUserEligibilityClient> users, VietnamBusinessDays calendar, TransactionRunner transactions,
+            ObjectProvider<InternalUserEligibilityClient> users, Function<Instant, Instant> level2ReportDeadline, TransactionRunner transactions,
             @Value("${inspection.level2.intake-address:}") String intakeAddress) {
         return new InitiateLevel2Inspection(id -> {
             var client = users.getIfAvailable();
@@ -30,7 +39,7 @@ public class Level2CommissionConfiguration {
             return client.get(id);
         }, new JdbcLevel2OrganizationDirectory(jdbc),
                 new JdbcLevel2Commissions(jdbc), new Level2CommissionOutbox(outbox),
-                requestedAt -> calendar.deadline(requestedAt, 10), intakeAddress, transactions);
+                level2ReportDeadline, intakeAddress, transactions);
     }
 
     @Bean ManageLevel2Organisations level2Organisations(

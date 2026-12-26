@@ -97,7 +97,7 @@ public final class ReviewLevel2Reports {
         if (length < 1 || type == null || !Set.of("application/pdf", "image/jpeg", "image/png").contains(type) || body == null) bad();
         var preview = transactions.inReadOnlyTransaction(() -> {
             var c = store.findCommission(commissionId).orElseThrow(() -> failure(404, "LEVEL2_COMMISSION_NOT_FOUND"));
-            if (!Set.of("REQUESTED", "CASE_ID_CONFIRMED", "REPORT_UNDER_REVIEW").contains(c.status())) conflict("COMMISSION_STATE_CONFLICT");
+            if (!Set.of("REQUESTED", "CASE_ID_CONFIRMED").contains(c.status())) conflict("COMMISSION_STATE_CONFLICT");
             return c;
         });
         var existing = transactions.inReadOnlyTransaction(() -> store.existingManualUpload(actor, key, commissionId));
@@ -106,7 +106,7 @@ public final class ReviewLevel2Reports {
         return transactions.inTransaction(() -> store.once(actor, key, "upload:" + commissionId,
                 List.of(type, length, file.fileId()), StoredFile.class, () -> {
             var c = commission(commissionId);
-            if (!c.commissionId().equals(preview.commissionId()) || !Set.of("REQUESTED", "CASE_ID_CONFIRMED", "REPORT_UNDER_REVIEW").contains(c.status()))
+            if (!c.commissionId().equals(preview.commissionId()) || !Set.of("REQUESTED", "CASE_ID_CONFIRMED").contains(c.status()))
                 conflict("COMMISSION_STATE_CONFLICT");
             store.bindManual(file, now());
             return new StoredFile(file.fileId(), file.status());
