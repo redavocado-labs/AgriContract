@@ -87,7 +87,7 @@ public class JdbcReputationReadRepository implements ReputationReadRepository {
     }
 
     private static LocalDateTime databaseTime(Instant now) {
-        // TIMESTAMP(0) locks compare identically to Instant at this floor; avoid driver rounding up.
-        return LocalDateTime.ofInstant(now.truncatedTo(ChronoUnit.SECONDS), ZoneOffset.UTC);
+        // DATETIME(6) stores microseconds. Floor nanoseconds so the driver cannot round the clock past expiry.
+        return LocalDateTime.ofInstant(now.truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC);
     }
 }
