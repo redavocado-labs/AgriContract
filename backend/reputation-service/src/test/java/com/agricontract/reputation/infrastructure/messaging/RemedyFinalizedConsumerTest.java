@@ -48,6 +48,25 @@ class RemedyFinalizedConsumerTest {
         assertThat(decision.getAllValues().getFirst()).isEqualTo(decision.getAllValues().getLast()).matches("[0-9a-f]{64}");
     }
 
+    @Test void acceptsOptionalOrganizationsWithoutChangingDecisionEvidence() throws Exception {
+        var legacy = event();
+        consumer.accept(message(legacy));
+        var extended = legacy.deepCopy().put("eventId", UUID.randomUUID().toString());
+        ((ObjectNode) extended.get("payload")).putNull("buyerOrganizationId").put("sellerOrganizationId", UUID.randomUUID().toString());
+        consumer.accept(message(extended));
+        var decision = ArgumentCaptor.forClass(String.class);
+        verify(delivery, times(2)).execute(any(), anyString(), decision.capture());
+        assertThat(decision.getAllValues().getFirst()).isEqualTo(decision.getAllValues().getLast());
+    }
+    @Test void rejectsInvalidOrganizationsAndUnknownFields() throws Exception {
+        for (String field : new String[]{"buyerOrganizationId", "sellerOrganizationId", "unknown"}) {
+            var input = event();
+            ((ObjectNode) input.get("payload")).put(field, "invalid");
+            assertThatThrownBy(() -> consumer.accept(message(input))).isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        }
+        verifyNoInteractions(delivery);
+    }
+
     @Test void malformedPayloadIsRejectedBeforeApplicationWork() throws Exception {
         var event = event();
         ((ObjectNode) event.path("payload")).put("settledMilestoneCount", "0");

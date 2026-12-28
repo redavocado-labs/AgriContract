@@ -27,12 +27,21 @@ class Level2RequestedHandlerTest {
         verify(service).requested(request);
         verifyNoInteractions(l15);
     }
-    @ParameterizedTest @ValueSource(strings={"producer","version","missing","extra","actor","time","issue","role"})
+    @Test void acceptsOptionalOrganizationsAndKeepsRequest() {
+        var request = Level2Fixtures.request(); var e = Level2Fixtures.event(request); var p = new HashMap<>(e.payload());
+        p.put("buyerOrganizationId", null); p.put("sellerOrganizationId", UUID.randomUUID().toString());
+        var extended = new EventEnvelope(e.eventId(),e.eventType(),1,e.occurredAt(),e.producer(),e.aggregateId(),e.correlationId(),null,null,p);
+        when(processed.markProcessed("inspection.level2_requested",extended)).thenReturn(true);
+        handler.accept(extended);
+        verify(service).requested(request);
+    }
+    @ParameterizedTest @ValueSource(strings={"producer","version","missing","extra","actor","time","issue","role","buyerOrg","sellerOrg"})
     void invalidCommandIsNonRetryableAndNeverClaimsInbox(String kind) {
         var e = Level2Fixtures.event(Level2Fixtures.request()); var p = new HashMap<>(e.payload());
         switch(kind) {
             case "missing" -> p.remove("buyerId"); case "extra" -> p.put("eligible",true);
             case "actor" -> p.put("initiatedByActorId","invalid"); case "time" -> p.put("requestedAt","not-a-time");
+            case "buyerOrg" -> p.put("buyerOrganizationId", "bad"); case "sellerOrg" -> p.put("sellerOrganizationId", 42);
             case "issue" -> p.put("issueType","OTHER"); case "role" -> p.put("contestedByRole","ARBITRATOR"); default -> { }
         }
         var invalid = new EventEnvelope(e.eventId(),e.eventType(),kind.equals("version") ? 2 : 1,e.occurredAt(),kind.equals("producer") ? "inspection-service" : e.producer(),e.aggregateId(),e.correlationId(),null,null,p);

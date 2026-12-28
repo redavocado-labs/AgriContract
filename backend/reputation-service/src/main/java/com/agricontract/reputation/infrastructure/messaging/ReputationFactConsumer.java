@@ -8,6 +8,7 @@ import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.InvalidEnvelopeException;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -43,11 +44,18 @@ public class ReputationFactConsumer {
             if (expectedType.equals("contract.settled")) {
                 fields(payload, Set.of("contractId", "buyerId", "sellerId", "buyerOrganizationId",
                         "sellerOrganizationId", "settledMilestones", "onTimeMilestones",
-                        "settledQuantityKg", "settledAmount"));
+                        "settledQuantityKg", "settledAmount", "signedAt"));
+                if (payload.containsKey("signedAt")) {
+                    String signedAt = text(payload, "signedAt");
+                    if (!signedAt.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})"))
+                        throw new IllegalArgumentException("Invalid date-time");
+                    OffsetDateTime.parse(signedAt);
+                }
                 append.execute(new AppendCompletedContractCommand(id(payload, "contractId"), id(payload, "buyerId"),
                         id(payload, "sellerId"), occurred, source));
             } else {
-                fields(payload, Set.of("contractId", "milestoneId", "flaggedBy", "flaggedByUserId", "resolutionFavors"));
+                fields(payload, Set.of("contractId", "milestoneId", "flaggedBy", "flaggedByUserId", "resolutionFavors", "flaggedByOrganizationId"));
+                if (payload.get("flaggedByOrganizationId") != null) id(payload, "flaggedByOrganizationId");
                 if (!"BUYER".equals(text(payload, "flaggedBy"))) throw new IllegalArgumentException("Invalid flagger role");
                 append.execute(new AppendDisputeOutcomeCommand(id(payload, "milestoneId"), id(payload, "contractId"),
                         id(payload, "flaggedByUserId"), text(payload, "resolutionFavors"),
