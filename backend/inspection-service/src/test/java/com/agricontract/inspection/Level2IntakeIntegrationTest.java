@@ -231,8 +231,24 @@ class Level2IntakeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox WHERE event_type='inspection.report_confirmed'",Integer.class)).isEqualTo(1);
         attachments.confirmOne(file);attachments.confirmOne(file);verify(files,times(1)).confirmAttached(file);
     }
-    private MockHttpServletRequestBuilder upload(String c,byte[] bytes) {return auth(post(BASE+"/commissions/"+c+"/manual-report-files"),"OPERATOR")
-            .header("Idempotency-Key","upload").header("Content-Length","3").contentType("application/pdf").content(bytes);}
+    private MockHttpServletRequestBuilder upload(String c,byte[] bytes) {return upload(c,bytes,"upload");}
+    private MockHttpServletRequestBuilder upload(String c,byte[] bytes,String key) {return auth(post(BASE+"/commissions/"+c+"/manual-report-files"),"OPERATOR")
+            .header("Idempotency-Key",key).header("Content-Length","3").contentType("application/pdf").content(bytes);}
+    @Test void manualUploadRetrySurvivesTransitionToReportUnderReview() throws Exception {
+        String c=commission("CASE_ID_CONFIRMED","CASE-1"), file=Level2Fixtures.uuid();
+        when(files.storeOnBehalfOf(any(),any(),any(),anyLong(),any())).thenReturn(new StoredFile(file,"PROCESSING"));
+        mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.fileId").value(file));
+        jdbc.update("UPDATE level2_inspection_commission SET status='REPORT_UNDER_REVIEW' WHERE commission_id=?",c);
+        mvc.perform(upload(c,new byte[]{1,2,3})).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.fileId").value(file));
+        mvc.perform(upload(c,new byte[]{1,2,3},"new-key")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMISSION_STATE_CONFLICT"));
+        mvc.perform(upload(Level2Fixtures.uuid(),new byte[]{1,2,3})).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("LEVEL2_COMMISSION_NOT_FOUND"));
+        verify(files,times(1)).storeOnBehalfOf(any(),any(),any(),anyLong(),any());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_manual_report_file",Integer.class)).isEqualTo(1);
+    }
     @ParameterizedTest
     @ValueSource(strings = {"REQUESTED", "CASE_ID_CONFIRMED"})
     void manualUploadAcceptsContractStates(String state) throws Exception {
