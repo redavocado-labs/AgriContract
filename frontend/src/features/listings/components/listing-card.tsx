@@ -128,11 +128,14 @@ function ListingCard({
             <StatusBadge variant={eudr.variant}>{eudr.label}</StatusBadge>
           ) : null}
           {typeof reputationScore === "number" ? (
-            <StatusBadge variant={reputationLocked ? "danger" : "neutral"}>
-              {reputationLocked
-                ? `Điểm uy tín ${reputationScore}/100 · Đang bị khoá giao dịch`
-                : `Điểm uy tín ${reputationScore}/100`}
-            </StatusBadge>
+            <>
+              <StatusBadge variant="neutral">
+                {`Điểm uy tín ${reputationScore}/100`}
+              </StatusBadge>
+              {reputationLocked ? (
+                <StatusBadge variant="danger">Đang bị khoá giao dịch</StatusBadge>
+              ) : null}
+            </>
           ) : reputationUnknown ? (
             <StatusBadge variant="neutral">Chưa có điểm uy tín</StatusBadge>
           ) : null}

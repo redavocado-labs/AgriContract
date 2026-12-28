@@ -96,7 +96,7 @@ export function OrganizationForm() {
         id="organization-profile"
         className="space-y-5 rounded-md border border-border bg-surface p-5 sm:p-6"
       >
-        <h2 className="text-base">Thông tin doanh nghiệp</h2>
+        <h2 className="text-h3 font-bold text-text-primary">Thông tin doanh nghiệp</h2>
         <p className="text-sm text-text-secondary">
           Tên doanh nghiệp là thông tin bắt buộc. Hồ sơ được Bộ phận vận hành xem xét
           sau khi gửi; đăng ký không đồng nghĩa đã được xác minh.
@@ -176,7 +176,7 @@ export function OrganizationForm() {
 
       <section className="space-y-3 rounded-md border border-border bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-text-primary">
+          <h2 className="text-h3 font-bold text-text-primary">
             Chấp thuận Điều khoản sử dụng
             {terms ? ` (Phiên bản ${terms.statementVersion})` : ""}
           </h2>

@@ -141,7 +141,7 @@ export function OperatorOrgReviewCard({
               .join(" · ")}
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
+        <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
           <StatusBadge variant={stage.variant}>{stage.label}</StatusBadge>
           <span className="text-caption text-text-muted">
             {`Gửi lúc ${vietnamTime(review.createdAt).replace(" (giờ Việt Nam)", "")}`}
@@ -183,7 +183,7 @@ export function OperatorOrgReviewCard({
                     <span>
                       {downloadingId === docId
                         ? "Đang mở…"
-                        : `Xem tài liệu #${idx + 1}`}
+                        : `Xem tài liệu ${idx + 1}`}
                     </span>
                   </Button>
                 ))}

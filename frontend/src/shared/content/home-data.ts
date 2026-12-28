@@ -33,7 +33,7 @@ export const HOME_GUARANTEES = [
     label: "Giám định độc lập",
     value: "2 cấp",
     tone: undefined,
-    note: "Level 1.5 & Level 2",
+    note: "Cấp 1.5 và cấp 2",
   },
   {
     label: "Nhật ký bằng chứng",

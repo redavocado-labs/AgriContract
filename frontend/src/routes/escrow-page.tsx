@@ -150,7 +150,7 @@ export function EscrowPage() {
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-caption font-semibold">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-caption font-semibold whitespace-nowrap">
                   <span className="text-success-strong">
                     Giải ngân bên bán: {sellerPercent} %
                   </span>
@@ -178,8 +178,9 @@ export function EscrowPage() {
               </div>
             </div>
 
-            <div className="rounded-lg border border-border-soft bg-surface p-5">
+            <div>
               <KeyValueList
+                className="py-3"
                 items={[
                   {
                     label: "Tổng giá trị hợp đồng",

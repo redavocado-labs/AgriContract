@@ -233,11 +233,11 @@ it("keys authenticated reputation reads by subject and shows absence of facts", 
     }),
   )
   open(`/reputation/${first}`)
-  expect(await screen.findByText("79 / 100")).toBeTruthy()
+  expect(await screen.findByText("79")).toBeTruthy()
   expect(await screen.findByText("Hợp tác xã đối tác")).toBeTruthy()
   fireEvent.click(screen.getByRole("link", { name: "Mở hồ sơ thứ hai" }))
   expect(await screen.findByText("Chưa có dữ liệu uy tín")).toBeTruthy()
-  expect(screen.queryByText("79 / 100")).toBeNull()
+  expect(screen.queryByText("79")).toBeNull()
   expect(screen.queryByText("Hợp tác xã đối tác")).toBeNull()
 })
 

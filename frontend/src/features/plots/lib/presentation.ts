@@ -43,7 +43,7 @@ export const verificationLevelLabel = {
 } as const
 
 export function formatPercent(value: number | null) {
-  return value === null ? "—" : `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}%`
+  return value === null ? "—" : `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} %`
 }
 
 export function formatHectares(value: number | null) {

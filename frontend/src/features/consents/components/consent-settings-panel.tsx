@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { useAuthStore } from "@/shared/auth/auth-store"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort, vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { ErrorState } from "@/shared/ui/error-state"
@@ -83,8 +83,7 @@ export function ConsentSettingsPanel() {
             Quản lý đồng ý &amp; quyền chia sẻ
           </h2>
           <p className="text-meta text-text-secondary">
-            Mọi thay đổi bật hoặc rút đồng ý đều được ghi nhận vào nhật ký kèm
-            phiên bản văn bản cam kết tại thời điểm thao tác.
+            Mỗi lần bật hoặc rút đồng ý đều được lưu lại.
           </p>
         </div>
         <Link
@@ -156,7 +155,7 @@ export function ConsentSettingsPanel() {
                         ? `Phiên bản ${item.statementVersion}`
                         : null,
                       item.changedAt
-                        ? `Cập nhật ${vietnamTime(item.changedAt)}`
+                        ? `Cập nhật ${vietnamDateTimeShort(item.changedAt)}`
                         : null,
                     ]
                       .filter(Boolean)
@@ -173,7 +172,6 @@ export function ConsentSettingsPanel() {
                   {actions.canToggle ? (
                     <Button
                       type="button"
-                      size="sm"
                       variant={item.granted ? "outline" : "default"}
                       disabled={isBusy || pendingKey !== null}
                       onClick={() => void handleToggle(item)}
@@ -200,7 +198,6 @@ export function ConsentSettingsPanel() {
         <Button
           type="button"
           variant="outline"
-          size="sm"
           aria-expanded={showHistory}
           onClick={() => setShowHistory((open) => !open)}
         >

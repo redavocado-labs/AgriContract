@@ -57,6 +57,7 @@ export function SellerListingRow({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-text-secondary">
           <span>
             <MoneyDisplay amount={listing.askingUnitPrice} />
+            /kg
           </span>
           <span>·</span>
           <span className="whitespace-nowrap">

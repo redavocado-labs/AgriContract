@@ -172,6 +172,7 @@ export function SellerPlotsPage() {
         ) : items.length === 0 ? (
           <div className="p-5">
             <EmptyState
+              plain
               icon="map"
               title={
                 allItems.length === 0

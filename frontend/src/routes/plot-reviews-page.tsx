@@ -1,3 +1,4 @@
+import { PageHeader } from "@/shared/ui/page-header"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams } from "react-router-dom"
@@ -82,7 +83,7 @@ export function PlotReviewsPage() {
       error={detail.error}
       title="Chưa tải được hồ sơ"
       description={plotReviewError(detail.error)}
-      forbiddenTitle="Bạn không có quyền xem hàng chờ review lô"
+      forbiddenTitle="Bạn không có quyền xem hàng chờ xem xét lô"
       forbiddenDescription="Chỉ Bộ phận vận hành mới xử lý được hồ sơ lô đất."
       onRetry={() => void detail.refetch()}
     />
@@ -98,16 +99,19 @@ export function PlotReviewsPage() {
   )
 
   return (
-    <AppPageShell
-      title="Review lô đất"
-      crumbs={reviewId
-        ? [{ label: "Review lô đất", to: "/operations/plot-reviews" }, { label: "Hồ sơ lô" }]
-        : []}
-    >
-      <p className="text-sm text-text-secondary">
-        Lô trùng hoặc chồng với lô của người bán khác, hoặc có rủi ro rừng. Kết quả là nhãn cho bên mua, không chặn
-        nguồn hàng.
-      </p>
+    <AppPageShell crumbs={[]}>
+      <PageHeader
+        title="Xem xét lô đất"
+        crumbs={
+          reviewId
+            ? [
+                { label: "Xem xét lô đất", to: "/operations/plot-reviews" },
+                { label: "Hồ sơ lô" },
+              ]
+            : []
+        }
+        subtitle="Lô trùng, chồng với lô của người bán khác hoặc có rủi ro rừng. Kết quả là nhãn cho bên mua, không chặn nguồn hàng."
+      />
       <SegmentedControl
         aria-label="Lọc hồ sơ"
         options={[{ key: "open", label: "Đang mở" }, { key: "closed", label: "Đã kết luận" }]}
@@ -127,7 +131,7 @@ export function PlotReviewsPage() {
           error={queue.error}
           title="Chưa tải được hồ sơ"
           description={plotReviewError(queue.error)}
-          forbiddenTitle="Bạn không có quyền xem hàng chờ review lô"
+          forbiddenTitle="Bạn không có quyền xem hàng chờ xem xét lô"
           forbiddenDescription="Chỉ Bộ phận vận hành mới xử lý được hồ sơ lô đất."
           onRetry={() => void queue.refetch()}
         />

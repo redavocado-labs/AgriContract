@@ -17,37 +17,48 @@ export function RfqDetailAside({ rfq, provincesText }: RfqDetailAsideProps) {
           Thông số yêu cầu
         </h2>
         <KeyValueList
+          variant="plain"
           items={[
             {
+              stackOnNarrow: false,
               label: "Giá trần mục tiêu",
               value: (
-                <MoneyDisplay
-                  amount={Number(rfq.priceCeiling)}
-                  sign="neutral"
-                />
+                <span>
+                  <MoneyDisplay
+                    amount={Number(rfq.priceCeiling)}
+                    sign="neutral"
+                    emphasis="inherit"
+                  />
+                  /kg
+                </span>
               ),
               tone: "primary",
             },
             {
+              stackOnNarrow: false,
               label: "Độ ẩm tối đa",
               value: formatPercent(rfq.maxMoisturePercent),
             },
             {
+              stackOnNarrow: false,
               label: "Tạp chất tối đa",
               value: formatPercent(rfq.maxForeignMatterPercent),
             },
             {
+              stackOnNarrow: false,
               label: "Đen vỡ tối đa",
               value: formatPercent(rfq.maxBlackBrokenBeansPercent),
             },
             { label: "Tỉnh ưu tiên", value: provincesText },
             {
+              stackOnNarrow: false,
               label: "Cần hàng trước",
               value: vietnamTime(rfq.needByDate),
             },
             ...(rfq.expiresAt
               ? [
                   {
+                    stackOnNarrow: false,
                     label: "Hạn yêu cầu",
                     value: vietnamTime(rfq.expiresAt.slice(0, 10)),
                   },
@@ -62,13 +73,16 @@ export function RfqDetailAside({ rfq, provincesText }: RfqDetailAsideProps) {
           Tiến độ đặt hàng
         </h2>
         <KeyValueList
+          variant="plain"
           items={[
-            { label: "Khối lượng cần", value: formatKg(rfq.quantityKg) },
+            { stackOnNarrow: false, label: "Khối lượng cần", value: formatKg(rfq.quantityKg) },
             {
+              stackOnNarrow: false,
               label: "Đang gửi đề nghị",
               value: formatKg(rfq.offeredQuantityKg),
             },
             {
+              stackOnNarrow: false,
               label: "Đã ký hợp đồng",
               value: formatKg(rfq.signedQuantityKg),
               tone: "ok",

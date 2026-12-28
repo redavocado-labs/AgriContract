@@ -102,7 +102,7 @@ export function PlotEudrLayersPanel({
                     ? `Năm biến động: ${data.labels.changeYear}`
                     : null,
                   data.labels.changeAreaHectares != null
-                    ? `Diện tích: ${data.labels.changeAreaHectares} ha`
+                    ? `Diện tích: ${data.labels.changeAreaHectares.toLocaleString("vi-VN")} ha`
                     : null,
                 ]
                   .filter(Boolean)

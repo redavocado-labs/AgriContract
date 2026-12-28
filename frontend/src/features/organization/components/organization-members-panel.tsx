@@ -61,6 +61,7 @@ export function OrganizationMembersPanel({
         {members.length === 0 ? (
           <div className="p-5">
             <EmptyState
+              plain
               title="Chưa có thành viên nào"
               description="Mời nhân sự tham gia tổ chức để cùng theo dõi giao dịch."
             />
@@ -153,7 +154,7 @@ export function OrganizationMembersPanel({
                         ) : null}
                       </div>
                       {member.email ? (
-                        <p className="truncate text-caption text-text-secondary">
+                        <p className="text-caption break-all text-text-secondary">
                           {member.email}
                         </p>
                       ) : null}
@@ -166,12 +167,12 @@ export function OrganizationMembersPanel({
                             {ORG_PERMISSION_LABEL[perm]}
                           </StatusBadge>
                         ))}
-                        {member.authorizationExpiresAt ? (
-                          <span className="text-caption text-text-muted">
-                            {`· Hạn uỷ quyền ${vietnamTime(member.authorizationExpiresAt.slice(0, 10))}`}
-                          </span>
-                        ) : null}
                       </div>
+                      {member.authorizationExpiresAt ? (
+                        <p className="text-caption text-text-muted">
+                          {`Hạn uỷ quyền ${vietnamTime(member.authorizationExpiresAt.slice(0, 10))}`}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
