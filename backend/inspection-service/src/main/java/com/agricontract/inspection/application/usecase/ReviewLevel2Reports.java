@@ -95,13 +95,13 @@ public final class ReviewLevel2Reports {
         String actor = operator.requireOperator(); id(commissionId); key(key);
         if (length > 10485760) throw failure(413, "FILE_TOO_LARGE");
         if (length < 1 || type == null || !Set.of("application/pdf", "image/jpeg", "image/png").contains(type) || body == null) bad();
+        var existing = transactions.inReadOnlyTransaction(() -> store.existingManualUpload(actor, key, commissionId));
+        if (existing.isPresent()) return new StoredFile(existing.get().fileId(), existing.get().status());
         var preview = transactions.inReadOnlyTransaction(() -> {
             var c = store.findCommission(commissionId).orElseThrow(() -> failure(404, "LEVEL2_COMMISSION_NOT_FOUND"));
             if (!Set.of("REQUESTED", "CASE_ID_CONFIRMED").contains(c.status())) conflict("COMMISSION_STATE_CONFLICT");
             return c;
         });
-        var existing = transactions.inReadOnlyTransaction(() -> store.existingManualUpload(actor, key, commissionId));
-        if (existing.isPresent()) return new StoredFile(existing.get().fileId(), existing.get().status());
         var file = files.upload(commissionId, actor, key, type, length, body);
         return transactions.inTransaction(() -> store.once(actor, key, "upload:" + commissionId,
                 List.of(type, length, file.fileId()), StoredFile.class, () -> {
