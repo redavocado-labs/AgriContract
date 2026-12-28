@@ -15,7 +15,8 @@ interface RfqFormProps {
   secondaryLabel?: string
   busy?: boolean
   errorMessage?: string | null
-  onSubmit: (input: RfqInput, publishImmediately: boolean) => void
+  /** viaSecondary: the user pressed the secondary button. */
+  onSubmit: (input: RfqInput, viaSecondary: boolean) => void
   onCancel?: () => void
 }
 
@@ -139,10 +140,10 @@ export function RfqForm({
     }
   }
 
-  function handleAction(publishImmediately: boolean) {
+  function handleAction(viaSecondary: boolean) {
     const payload = buildPayload()
     if (!payload) return
-    onSubmit(payload, publishImmediately)
+    onSubmit(payload, viaSecondary)
   }
 
   const activeError = fieldError ?? errorMessage

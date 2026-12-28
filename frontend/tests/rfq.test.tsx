@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -9,6 +9,7 @@ import { setupServer } from "msw/node"
 import { getRfqAvailableActions, type RfqResponse } from "@/features/rfq"
 import { rfqHandlers, resetRfqMockStore } from "@/mocks/handlers/rfq"
 import { RfqDetailPage } from "@/routes/rfq-detail-page"
+import { RfqNewPage } from "@/routes/rfq-new-page"
 import { RfqsPage } from "@/routes/rfqs-page"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { ToastProvider } from "@/shared/ui/toast"
@@ -156,5 +157,57 @@ describe("RFQ pages (MSW planned handlers)", () => {
     expect(screen.getByText(/Phù hợp 95,8 \/ 100/)).toBeTruthy()
     expect(screen.getAllByText("Đạt sàng lọc rừng").length).toBeGreaterThan(0)
     expect(screen.getAllByText("Gửi đề nghị").length).toBeGreaterThan(0)
+  })
+})
+
+describe("RfqNewPage actions", () => {
+  function openForm(publishStatus?: number) {
+    const calls: string[] = []
+    server.use(
+      http.post("*/api/v1/rfqs", () => {
+        calls.push("create")
+      }),
+      http.post("*/api/v1/rfqs/:id/publish", () => {
+        calls.push("publish")
+        if (publishStatus) return HttpResponse.json({ status: publishStatus }, { status: publishStatus })
+      })
+    )
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={["/workspace/rfq/new"]}>
+            <Routes>
+              <Route path="/workspace/rfq/new" element={<RfqNewPage />} />
+              <Route path="/workspace/rfq/:rfqId" element={<p>Trang chi tiết</p>} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    )
+    return calls
+  }
+
+  it("publishes from the primary button", async () => {
+    const calls = openForm()
+    const primary = await screen.findByRole("button", { name: "Tạo và đăng tìm nguồn ngay" })
+    expect(primary.getAttribute("type")).toBe("submit")
+    fireEvent.click(primary)
+    expect(await screen.findByText("Trang chi tiết")).toBeTruthy()
+    expect(calls).toEqual(["create", "publish"])
+  })
+
+  it("only saves from the draft button", async () => {
+    const calls = openForm()
+    fireEvent.click(await screen.findByRole("button", { name: "Lưu bản nháp" }))
+    expect(await screen.findByText("Trang chi tiết")).toBeTruthy()
+    expect(calls).toEqual(["create"])
+  })
+
+  it("opens the saved draft when publishing fails", async () => {
+    const calls = openForm(500)
+    fireEvent.click(await screen.findByRole("button", { name: "Tạo và đăng tìm nguồn ngay" }))
+    expect(await screen.findByText("Trang chi tiết")).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByText(/chưa đăng được/).length).toBeGreaterThan(0))
+    expect(calls.filter((call) => call === "create")).toHaveLength(1)
   })
 })
