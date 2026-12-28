@@ -172,7 +172,7 @@ export function CategoryReviewPanel() {
                 </div>
 
                 {actions.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 [&>button]:grow sm:[&>button]:grow-0 [&>button:first-child]:w-full sm:[&>button:first-child]:w-auto">
                     {actions.map((action) => (
                       <Button
                         key={action}

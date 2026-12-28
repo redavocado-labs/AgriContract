@@ -129,7 +129,7 @@ export function CreateContractFinancialSection({
       </div>
       <p className="text-xs text-text-secondary">
         Phân bổ giao nhận, chính sách sai lệch chất lượng và luật áp dụng theo
-        mẫu VN_COFFEE_B2B; xem đầy đủ trong chi tiết hợp đồng trước khi ký.
+        mẫu hợp đồng cà phê; xem đầy đủ trong chi tiết hợp đồng trước khi ký.
       </p>
     </section>
   )

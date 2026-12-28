@@ -80,6 +80,7 @@ export function StaffAccountsWorkbench({
     {
       key: "name",
       header: "Tên nhân viên",
+      stackPlain: true,
       width: "minmax(180px, 1.4fr)",
       render: (row) => (
         <span className="font-medium text-text-primary">
@@ -98,6 +99,7 @@ export function StaffAccountsWorkbench({
     {
       key: "actions",
       header: "Thao tác",
+      stackPlain: true,
       width: "minmax(200px, 1.1fr)",
       align: "right",
       render: (row) => {
@@ -110,7 +112,7 @@ export function StaffAccountsWorkbench({
           )
         }
         return (
-          <div className="inline-flex flex-wrap justify-end gap-2">
+          <div className="flex gap-2 md:justify-end [&>button]:grow md:[&>button]:grow-0">
             {actions.canLock ? (
               <Button
                 type="button"
@@ -260,7 +262,8 @@ export function StaffAccountsWorkbench({
                 columns={columns}
                 rows={rows}
                 rowKey={(row) => row.userId}
-                className="w-max min-w-full"
+                stackBelow="md"
+                className="w-full"
               />
             </div>
 

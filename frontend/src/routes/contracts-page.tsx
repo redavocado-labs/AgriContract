@@ -19,6 +19,7 @@ import {
 } from "@/features/contracts/types/presentation"
 import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { useAuthStore } from "@/shared/auth/auth-store"
+import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { ActionRow } from "@/shared/ui/action-row"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -121,9 +122,9 @@ export function ContractsPage() {
       ? [{ key: "needsMySignature", label: "Cần tôi ký", removable: true }]
       : []),
     ...(from
-      ? [{ key: "from", label: `Từ: ${from}`, removable: true }]
+      ? [{ key: "from", label: `Từ: ${vietnamTime(from)}`, removable: true }]
       : []),
-    ...(to ? [{ key: "to", label: `Đến: ${to}`, removable: true }] : []),
+    ...(to ? [{ key: "to", label: `Đến: ${vietnamTime(to)}`, removable: true }] : []),
   ]
 
   const activeFilterCount =
@@ -161,9 +162,10 @@ export function ContractsPage() {
 
       <PageHeader
         title="Hợp đồng của tôi"
+        wideAction
         subtitle="Theo dõi đề nghị, điều khoản và trạng thái kích hoạt của các hợp đồng bạn tham gia."
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 [&>button]:grow sm:[&>button]:grow-0">
             <ContractExportsActions
               role={role}
               status={status}

@@ -12,7 +12,7 @@ export function ContractDetailTermsTab({ contract }: { contract: Contract }) {
           </p>
           <ContentHashDisplay hash={contract.hash} />
           <p className="mt-2 text-caption text-text-secondary">
-            {`Mẫu hợp đồng ${String(contract.terms.contractTemplateCode ?? "VN_COFFEE_B2B")} phiên bản ${String(contract.terms.contractTemplateVersion ?? "chưa xác định")}. Mã vân tay đổi mỗi lần điều khoản được sửa.`}
+            {`Mẫu hợp đồng cà phê, phiên bản ${String(contract.terms.contractTemplateVersion ?? "chưa xác định")}. Mã vân tay đổi mỗi lần điều khoản được sửa.`}
           </p>
         </div>
       ) : (

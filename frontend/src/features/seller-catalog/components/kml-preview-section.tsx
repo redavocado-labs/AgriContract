@@ -4,6 +4,7 @@ import { Banner } from "@/shared/ui/banner"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { PlotImportPreview, PlotImportPreviewItem } from "../api/inventory"
+import { kmlReasonLabel } from "../lib/kml-reasons"
 
 const LazyPlotMap = lazy(() =>
   import("@/features/plots").then((m) => ({ default: m.PlotMap }))
@@ -76,6 +77,8 @@ export function KmlPreviewSection({
 }) {
   const okCount = preview.plots.filter((p) => p.ok).length
   const errorCount = preview.plots.length - okCount
+  // problems first: they are what the seller has to act on
+  const ordered = [...preview.plots].sort((a, b) => Number(a.ok) - Number(b.ok))
   const views = toGeometryViews(preview.plots)
   const primary = views[0]
   const others = views.slice(1).map((view) => ({
@@ -94,23 +97,13 @@ export function KmlPreviewSection({
         </StatusBadge>
       </div>
 
-      {primary ? (
-        <Suspense fallback={<Skeleton className="h-64" />}>
-          <LazyPlotMap
-            plot={primary}
-            others={others}
-            caption="Bản đồ xem trước ranh giới KML. Chưa có lô đất nào được lưu cho tới khi bạn xác nhận."
-          />
-        </Suspense>
-      ) : null}
-
       {preview.plots.length === 0 ? (
         <Banner variant="danger" role="alert">
           Không tìm thấy lô đất nào trong tệp KML.
         </Banner>
       ) : (
         <ul className="divide-y divide-border-soft rounded-md border border-border-soft bg-surface">
-          {preview.plots.map((item, idx) => (
+          {ordered.map((item, idx) => (
             <li
               key={`${item.placemark}-${idx}`}
               className="space-y-1 px-3 py-2.5 text-caption"
@@ -131,7 +124,9 @@ export function KmlPreviewSection({
                 </div>
               </div>
               {item.reason ? (
-                <p className="break-words text-danger">{item.reason}</p>
+                <p className="break-words text-danger">
+                  {kmlReasonLabel(item.reason)}
+                </p>
               ) : null}
             </li>
           ))}
@@ -143,6 +138,16 @@ export function KmlPreviewSection({
           Không có lô đất hợp lệ nào để nhập. Vui lòng chỉnh sửa tệp KML trước
           khi xác nhận.
         </Banner>
+      ) : null}
+      {primary ? (
+        <Suspense fallback={<Skeleton className="h-52" />}>
+          <LazyPlotMap
+            plot={primary}
+            others={others}
+            heightClassName="h-52"
+            caption="Bản đồ xem trước ranh giới KML. Chưa có lô đất nào được lưu cho tới khi bạn xác nhận."
+          />
+        </Suspense>
       ) : null}
     </div>
   )

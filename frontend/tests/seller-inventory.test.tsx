@@ -19,6 +19,7 @@ import { AddPlotModal } from "@/features/seller-catalog/components/add-plot-moda
 import { MyCategoryProposalsCard } from "@/features/seller-catalog/components/my-category-proposals-card"
 import { PlotFilesSection } from "@/features/seller-catalog/components/plot-files-section"
 import { availableSellerListingActions } from "@/features/seller-catalog/lib/available-actions"
+import { kmlReasonLabel } from "@/features/seller-catalog/lib/kml-reasons"
 import { SellerListingsPage } from "@/routes/seller-listings-page"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { ToastProvider } from "@/shared/ui/toast"
@@ -392,6 +393,75 @@ describe("Part I — Seller inventory (close/reopen, category proposals, plot fi
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy()
   })
 
+  it("never shows a backend KML reason in English", () => {
+    const fallback = kmlReasonLabel("Something new from the server")
+    for (const reason of [
+      "PLOT_LABEL_EXISTS",
+      "Placemark has no <name>; it is used as the household label",
+      "LineString is not supported; use one Point or Polygon",
+      "Point placemark needs its area in ExtendedData area_ha or dien_tich",
+      "ExtendedData area_ha is not a number: abc",
+      "Polygon area 900.0000 ha is above 500 ha for one household plot; check the coordinates",
+      "A polygon ring must be closed (first coordinate = last)",
+      "Coordinate (12.8, 108.0) is outside Viet Nam (longitude, latitude order)",
+      "Bad coordinate 'x': not a number",
+    ]) {
+      expect(kmlReasonLabel(reason), reason).not.toBe(fallback)
+    }
+    expect(fallback).toContain("kiểm tra lại trong tệp KML")
+  })
+
+  it("retries a lost import with the same key and refuses a second confirm after a partial save", async () => {
+    const keys: (string | null)[] = []
+    server.use(
+      http.get("*/api/v1/reference/provinces", () =>
+        HttpResponse.json([{ code: "DAK_LAK", name: "Đắk Lắk" }])
+      ),
+      http.post("*/api/v1/plots/import-preview", () =>
+        HttpResponse.json({
+          plots: [
+            {
+              placemark: "Hộ A",
+              ok: true,
+              reason: null,
+              geoJson: null,
+              areaHectares: 1,
+            },
+          ],
+        })
+      ),
+      http.post("*/api/v1/plots", ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key"))
+        return keys.length === 1
+          ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })
+          : HttpResponse.json(
+              {
+                created: [],
+                updated: [],
+                rejected: [{ placemark: "Hộ A", reason: "PLOT_LABEL_EXISTS" }],
+              },
+              { status: 201 }
+            )
+      })
+    )
+    const user = userEvent.setup()
+    renderWrapped(<AddPlotModal open onClose={vi.fn()} />)
+    fireEvent.change(await screen.findByLabelText(/Tệp ranh giới KML/i), {
+      target: { files: [new File(["<kml/>"], "a.kml")] },
+    })
+    await user.click(screen.getByRole("button", { name: "Xem trước ranh giới" }))
+    const confirm = { name: "Xác nhận nhập lô đất" }
+    await user.click(await screen.findByRole("button", confirm))
+    await screen.findByRole("alert")
+    await user.click(screen.getByRole("button", confirm))
+
+    expect(await screen.findByText(/Bạn đã có lô đất mang tên hộ này/)).toBeTruthy()
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+    expect(screen.queryByRole("button", confirm)).toBeNull()
+  })
+
   it("previews KML via previewPlotImport with XML Content-Type and does not register plots until confirmed", async () => {
     let previewContentType: string | null = null
     let previewProvince: string | null = null
@@ -415,7 +485,7 @@ describe("Part I — Seller inventory (close/reopen, category proposals, plot fi
               {
                 placemark: "Hộ lỗi",
                 ok: false,
-                reason: "Đa giác tự cắt nhau",
+                reason: "Invalid polygon: Self-intersection",
                 geoJson: null,
                 areaHectares: null,
               },
@@ -466,7 +536,8 @@ describe("Part I — Seller inventory (close/reopen, category proposals, plot fi
       screen.getByRole("button", { name: "Xem trước ranh giới" })
     )
 
-    expect(await screen.findByText("Đa giác tự cắt nhau")).toBeTruthy()
+    expect(await screen.findByText(kmlReasonLabel("Invalid polygon: Self-intersection"))).toBeTruthy()
+    expect(screen.queryByText(/Invalid polygon/)).toBeNull()
     expect(previewContentType).toContain("application/vnd.google-earth.kml+xml")
     expect(previewProvince).toBe("DAK_LAK")
     expect(previewBody).toBe("<kml>bad</kml>")

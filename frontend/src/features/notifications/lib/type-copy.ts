@@ -107,6 +107,24 @@ export const NOTIFICATION_TYPE_COPY: Record<string, NotificationCopy> = {
     categoryLabel: "Hợp đồng",
     variant: "danger",
   },
+  CONTRACT_MUTUAL_REPLACEMENT: {
+    title: "Hợp đồng đã được thay thế",
+    description: "Hai bên đã ký hợp đồng mới thay cho hợp đồng này.",
+    categoryLabel: "Hợp đồng",
+    variant: "neutral",
+  },
+  CONTRACT_TERMINATED_FOR_FORCE_MAJEURE: {
+    title: "Hợp đồng đã chấm dứt do bất khả kháng",
+    description: "Mở hợp đồng để xem căn cứ và kết quả xử lý.",
+    categoryLabel: "Hợp đồng",
+    variant: "warning",
+  },
+  CONTRACT_TERMINATED_FOR_ACTIVATION_FAILURE: {
+    title: "Hợp đồng đã kết thúc do không kích hoạt được",
+    description: "Hợp đồng chưa từng có hiệu lực. Mở hợp đồng để xem chi tiết.",
+    categoryLabel: "Hợp đồng",
+    variant: "danger",
+  },
   CONTRACT_COMPLETED: {
     title: "Hợp đồng đã hoàn tất",
     description: "Tất cả các đợt giao đã được xử lý xong.",

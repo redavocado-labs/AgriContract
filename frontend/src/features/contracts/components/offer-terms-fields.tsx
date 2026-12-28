@@ -12,6 +12,7 @@ import { DatePicker } from "@/shared/ui/date-picker"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { TextInput } from "@/shared/ui/text-input"
 import type { OfferValues } from "../schemas/offer"
+import { usePriceHints } from "./price-hint"
 import {
   OfferTermsFinancialSection,
   type Level2Org,
@@ -44,6 +45,8 @@ export function OfferTermsFields({
   busy: boolean
   idPrefix?: string
 }) {
+  const priceHints = usePriceHints(control)
+
   return (
     <fieldset disabled={!allowed || busy} className="space-y-5">
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
@@ -57,6 +60,7 @@ export function OfferTermsFields({
             required
             {...register("agreedPrice")}
             error={errors.agreedPrice?.message}
+            hint={priceHints.agreed}
           />
           <TextInput
             id={`${idPrefix}-min`}
@@ -65,6 +69,7 @@ export function OfferTermsFields({
             inputMode="decimal"
             {...register("minimumUnitPrice")}
             error={errors.minimumUnitPrice?.message}
+            hint={priceHints.minimum}
           />
           <TextInput
             id={`${idPrefix}-max`}
@@ -73,6 +78,7 @@ export function OfferTermsFields({
             inputMode="decimal"
             {...register("maximumUnitPrice")}
             error={errors.maximumUnitPrice?.message}
+            hint={priceHints.maximum}
           />
         </div>
         <p className="text-xs text-text-secondary">

@@ -2,7 +2,8 @@ import { Link } from "react-router-dom"
 
 import { TwoColumn } from "@/shared/layout"
 import { cn } from "@/shared/lib/utils"
-import { IconButton } from "@/shared/ui/icon-button"
+import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { Button } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
@@ -18,6 +19,10 @@ import { ListingOfferAction } from "./listing-offer-action"
 import { ListingTraceabilitySection } from "./listing-traceability-section"
 
 const UNKNOWN_TEXT = "Chưa có thông tin"
+
+function percent(value: number | string) {
+  return `${Number(value).toLocaleString("vi-VN")} %`
+}
 
 export function ListingDetailView({
   listing,
@@ -49,17 +54,21 @@ export function ListingDetailView({
         subtitle={listing.regionText ?? undefined}
         action={
           onToggleSave ? (
-            <IconButton
-              icon="bookmark"
-              aria-label={saved ? "Bỏ lưu" : "Lưu tin"}
+            <Button
+              type="button"
+              variant="outline"
               aria-pressed={saved}
               onClick={onToggleSave}
               className={cn(
-                saved
-                  ? "border-primary bg-primary-tint text-primary hover:bg-primary-tint"
-                  : undefined
+                saved &&
+                  "border-primary bg-primary-tint text-primary hover:bg-primary-tint"
               )}
-            />
+            >
+              <span aria-hidden="true" className="ms text-lg">
+                bookmark
+              </span>
+              <span>{saved ? "Đã lưu" : "Lưu tin"}</span>
+            </Button>
           ) : undefined
         }
       />
@@ -131,7 +140,9 @@ export function ListingDetailView({
               },
               {
                 label: "Ngày dự kiến có hàng",
-                value: listing.estimatedAvailabilityDate || UNKNOWN_TEXT,
+                value: listing.estimatedAvailabilityDate
+                  ? vietnamTime(listing.estimatedAvailabilityDate)
+                  : UNKNOWN_TEXT,
               },
               {
                 label: "Đóng gói",
@@ -158,11 +169,11 @@ export function ListingDetailView({
                   label: "Loại cà phê",
                   value: spec.type === "ARABICA" ? "Arabica" : "Robusta",
                 },
-                { label: "Độ ẩm", value: `${spec.moisturePercent} %` },
-                { label: "Tạp chất", value: `${spec.foreignMatterPercent} %` },
+                { label: "Độ ẩm", value: percent(spec.moisturePercent) },
+                { label: "Tạp chất", value: percent(spec.foreignMatterPercent) },
                 {
                   label: "Hạt đen, vỡ",
-                  value: `${spec.blackBrokenBeansPercent} %`,
+                  value: percent(spec.blackBrokenBeansPercent),
                 },
               ]}
             />

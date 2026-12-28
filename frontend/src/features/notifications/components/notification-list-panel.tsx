@@ -221,7 +221,7 @@ export function NotificationListPanel() {
                       }
                       className="w-full sm:w-auto"
                     >
-                      <span>Đã đọc</span>
+                      <span>Đánh dấu đã đọc</span>
                     </Button>
                   ) : null}
                   {actions.canOpenTarget && target ? (

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { ProvinceSelect } from "@/features/listings"
 import { newIdempotencyKey } from "@/shared/api/client"
@@ -15,7 +15,10 @@ import {
   useImportPlotsKml,
 } from "../hooks/use-seller-catalog"
 import { usePreviewPlotImport } from "../hooks/use-seller-inventory"
+import { kmlReasonLabel } from "../lib/kml-reasons"
 import { KmlPreviewSection } from "./kml-preview-section"
+
+const MAX_KML_BYTES = 5 * 1024 * 1024
 
 export function AddPlotModal({
   open,
@@ -40,6 +43,23 @@ export function AddPlotModal({
   const [kmlPreview, setKmlPreview] = useState<PlotImportPreview | null>(null)
   const [kmlResult, setKmlResult] = useState<PlotImportResult | null>(null)
   const [error, setError] = useState("")
+  const feedbackRef = useRef<HTMLDivElement>(null)
+  const submission = useRef<{ signature: string; key: string } | null>(null)
+
+  /** Same content keeps its key, so a retry after a lost response cannot save twice (D-03). */
+  function idempotencyKeyFor(input: object): string {
+    const signature = JSON.stringify(input)
+    if (submission.current?.signature !== signature) {
+      submission.current = { signature, key: newIdempotencyKey() }
+    }
+    return submission.current.key
+  }
+
+  useEffect(() => {
+    if (error || kmlResult) {
+      feedbackRef.current?.scrollIntoView?.({ block: "nearest" })
+    }
+  }, [error, kmlResult])
 
   const busy =
     addPlot.isPending || importKml.isPending || previewKml.isPending
@@ -52,6 +72,10 @@ export function AddPlotModal({
     setKmlResult(null)
     if (!kmlFile) {
       setError("Vui lòng chọn tệp ranh giới KML (.kml, tối đa 5 MB).")
+      return
+    }
+    if (kmlFile.size > MAX_KML_BYTES) {
+      setError("Tệp KML vượt quá 5 MB. Vui lòng chia nhỏ tệp rồi tải lại.")
       return
     }
     try {
@@ -84,11 +108,12 @@ export function AddPlotModal({
         return
       }
       try {
+        const input = { declaredProvince: province, kmlContent: kmlText }
         const result = await importKml.mutateAsync({
-          declaredProvince: province,
-          kmlContent: kmlText,
-          idempotencyKey: newIdempotencyKey(),
+          ...input,
+          idempotencyKey: idempotencyKeyFor(input),
         })
+        submission.current = null
         const importedCount = result.created.length + result.updated.length
         toast.add({
           title: `Đã nhập ${importedCount} lô đất từ tệp KML.`,
@@ -125,16 +150,18 @@ export function AddPlotModal({
       return
     }
     try {
+      const input = {
+        householdLabel: householdLabel.trim(),
+        declaredProvince: province,
+        latitude: lat,
+        longitude: lng,
+        areaHectares: area,
+      }
       await addPlot.mutateAsync({
-        input: {
-          householdLabel: householdLabel.trim(),
-          declaredProvince: province,
-          latitude: lat,
-          longitude: lng,
-          areaHectares: area,
-        },
-        idempotencyKey: newIdempotencyKey(),
+        input,
+        idempotencyKey: idempotencyKeyFor(input),
       })
+      submission.current = null
       toast.add({ title: "Đã thêm lô đất mới", type: "success" })
       setHouseholdLabel("")
       onClose()
@@ -149,6 +176,45 @@ export function AddPlotModal({
       onOpenChange={(next) => !next && !busy && onClose()}
       title="Thêm lô đất mới"
       size={mode === "kml" && kmlPreview ? "lg" : "md"}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={busy}
+          >
+            <span>{kmlResult ? "Đóng" : "Huỷ"}</span>
+          </Button>
+          {kmlResult ? null : mode === "kml" && !kmlPreview ? (
+            <Button
+              type="button"
+              disabled={busy || !kmlFile}
+              onClick={() => void handlePreviewKml()}
+            >
+              <span>
+                {previewKml.isPending
+                  ? "Đang kiểm tra tệp…"
+                  : "Xem trước ranh giới"}
+              </span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              disabled={busy || (mode === "kml" && !hasValidPreviewPlots)}
+              onClick={() => void handleSubmit()}
+            >
+              <span>
+                {busy
+                  ? "Đang lưu…"
+                  : mode === "kml"
+                    ? "Xác nhận nhập lô đất"
+                    : "Lưu lô đất"}
+              </span>
+            </Button>
+          )}
+        </>
+      }
     >
       <div className="space-y-4">
         <SegmentedControl
@@ -173,6 +239,7 @@ export function AddPlotModal({
           onChange={(next) => {
             setProvince(next)
             setKmlPreview(null)
+            setKmlResult(null)
           }}
           disabled={busy}
         />
@@ -206,7 +273,7 @@ export function AddPlotModal({
               </p>
             </div>
 
-            {kmlPreview ? <KmlPreviewSection preview={kmlPreview} /> : null}
+            {kmlPreview && !kmlResult ? <KmlPreviewSection preview={kmlPreview} /> : null}
           </div>
         ) : (
           <>
@@ -240,65 +307,29 @@ export function AddPlotModal({
           </>
         )}
 
-        {kmlResult && kmlResult.rejected.length > 0 ? (
-          <Banner variant="warning" role="status">
-            <div className="space-y-1">
-              <p className="font-semibold">
-                {`Đã lưu ${kmlResult.created.length + kmlResult.updated.length} lô; có ${kmlResult.rejected.length} lô bị từ chối:`}
-              </p>
-              <ul className="list-disc pl-4 text-caption">
-                {kmlResult.rejected.map((r, idx) => (
-                  <li key={`${r.placemark}-${idx}`}>
-                    {`${r.placemark}: ${r.reason}`}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Banner>
-        ) : null}
+        <div ref={feedbackRef} className="space-y-4 empty:hidden">
+          {kmlResult && kmlResult.rejected.length > 0 ? (
+            <Banner variant="warning" role="status">
+              <div className="space-y-1">
+                <p className="font-semibold">
+                  {`Đã lưu ${kmlResult.created.length + kmlResult.updated.length} lô; có ${kmlResult.rejected.length} lô bị từ chối:`}
+                </p>
+                <ul className="list-disc pl-4 text-caption">
+                  {kmlResult.rejected.map((r, idx) => (
+                    <li key={`${r.placemark}-${idx}`}>
+                      {`${r.placemark}: ${kmlReasonLabel(r.reason)}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Banner>
+          ) : null}
 
-        {error ? (
-          <Banner variant="danger" role="alert">
-            {error}
-          </Banner>
-        ) : null}
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            <span>Huỷ</span>
-          </Button>
-          {mode === "kml" && !kmlPreview ? (
-            <Button
-              type="button"
-              disabled={busy || !kmlFile}
-              onClick={() => void handlePreviewKml()}
-            >
-              <span>
-                {previewKml.isPending
-                  ? "Đang kiểm tra tệp…"
-                  : "Xem trước ranh giới"}
-              </span>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              disabled={busy || (mode === "kml" && !hasValidPreviewPlots)}
-              onClick={() => void handleSubmit()}
-            >
-              <span>
-                {busy
-                  ? "Đang lưu…"
-                  : mode === "kml"
-                    ? "Xác nhận nhập lô đất"
-                    : "Lưu lô đất"}
-              </span>
-            </Button>
-          )}
+          {error ? (
+            <Banner variant="danger" role="alert">
+              {error}
+            </Banner>
+          ) : null}
         </div>
       </div>
     </Modal>

@@ -36,18 +36,18 @@ function Modal({
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Popup
           className={cn(
-            "fixed top-1/2 left-1/2 z-50 max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border-[0.5px] border-border bg-surface",
+            "fixed top-1/2 left-1/2 z-50 flex data-[closed]:hidden max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md border-[0.5px] border-border bg-surface",
             sizeClassName[size]
           )}
         >
-          <div className="border-b-[0.5px] border-border px-5 py-4">
+          <div className="shrink-0 border-b-[0.5px] border-border px-5 py-4">
             <Dialog.Title className={cn("text-base font-medium text-text-primary", titleClassName)}>
               {title}
             </Dialog.Title>
           </div>
-          <div className="p-5 text-sm text-text-secondary">{children}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-5 text-sm text-text-secondary">{children}</div>
           {footer ? (
-            <div className="flex justify-end gap-2 border-t-[0.5px] border-border px-5 py-4">
+            <div className="flex shrink-0 justify-end gap-2 border-t-[0.5px] border-border px-5 py-4">
               {footer}
             </div>
           ) : null}

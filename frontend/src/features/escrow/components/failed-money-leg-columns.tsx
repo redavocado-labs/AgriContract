@@ -27,6 +27,7 @@ export function buildFailedMoneyLegColumns(options: {
     {
       key: "contract",
       header: "Lệnh & hợp đồng",
+      stackPlain: true,
       width: "minmax(160px, 1.05fr)",
       render: (row) => {
         const meta = failedLegKindMeta(row.kind)
@@ -95,6 +96,7 @@ export function buildFailedMoneyLegColumns(options: {
     {
       key: "action",
       header: "Thao tác",
+      stackPlain: true,
       width: "minmax(130px, 0.85fr)",
       align: "right",
       render: (row) => {
@@ -105,6 +107,7 @@ export function buildFailedMoneyLegColumns(options: {
               type="button"
               variant="outline"
               onClick={() => onSelectRetry(row as RetryableLeg)}
+              className="w-full sm:w-auto"
             >
               <span>Gửi lại</span>
             </Button>

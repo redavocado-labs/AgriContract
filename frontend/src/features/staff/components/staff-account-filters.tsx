@@ -51,7 +51,7 @@ export function StaffAccountFilters({
         <TextInput
           id="staff-search-input"
           label="Tìm theo tên"
-          placeholder="Nhập tối thiểu 2 ký tự (bỏ trống để xem tất cả)"
+          placeholder="Nhập từ 2 ký tự"
           value={searchInput}
           onChange={(event) => onSearchChange(event.target.value)}
           error={
