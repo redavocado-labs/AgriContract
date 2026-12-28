@@ -290,7 +290,7 @@ Tài khoản Keycloak vẫn mang realm role `BUYER`/`SELLER`, nhưng role phải
 | Quyền | Được làm | Ai cấp |
 |---|---|---|
 | `ADMINISTER` (quản trị) | Mời, gỡ thành viên; gán/thu hồi quyền giao dịch | Người đại diện theo pháp luật, hoặc qua giấy ủy quyền đã duyệt |
-| `TRADE` (giao dịch) | RFQ, chat, tạo offer, xác nhận cân/nhận hàng, mở tranh chấp, nộp bằng chứng | Quản trị bấm trên app, **không cần OPERATOR** |
+| `TRADE` (giao dịch) | RFQ, chat, tạo offer, tạo/sửa/mở lại tin bán (D169; đóng tin thì không cần), xác nhận cân/nhận hàng, mở tranh chấp, nộp bằng chứng | Quản trị bấm trên app, **không cần OPERATOR** |
 | `SIGN` (ký) | Ký hợp đồng; đồng ý sửa điều khoản sau ký, điều chỉnh giá; chấm dứt/thay thế hợp đồng; đồng ý tất toán tranh chấp | **Chỉ** qua hồ sơ ủy quyền được 2 OPERATOR duyệt (maker-checker, §10.4) — quản trị không tự cấp |
 
 Một người giữ được nhiều quyền. **Mọi thành viên xem hết** hợp đồng, RFQ, chat, gói bằng chứng của tổ chức; quyền chỉ quyết định bấm nút gì. Không có "người phụ trách hợp đồng": thông báo việc cần làm gửi cho mọi thành viên có quyền làm việc đó.
