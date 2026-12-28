@@ -38,7 +38,8 @@ public class Level2Controller {
         return InspectionStatus.from(commissions.status(contractId,milestoneId));
     }
     @GetMapping("/api/v1/admin/inspections/level2/commissions")
-    public List<Commission> listLevel2Commissions(@RequestParam(required=false) String status) {
-        return commissions.list(status).stream().map(Commission::from).toList();
+    public List<Commission> listLevel2Commissions(@RequestParam(required=false) String status,
+                                                @RequestParam(required=false) String q) {
+        return commissions.list(status, q).stream().map(Commission::from).toList();
     }
 }

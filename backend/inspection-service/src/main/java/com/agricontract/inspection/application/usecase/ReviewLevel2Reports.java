@@ -81,6 +81,7 @@ public final class ReviewLevel2Reports {
             var report = store.lockReport(reportId).orElseThrow(() -> failure(404, "REPORT_NOT_FOUND"));
             association(report, c.commissionId());
             if (!report.status().equals("PENDING_REVIEW")) conflict("REPORT_STATE_CONFLICT");
+            if (!store.wasOpened(reportId)) conflict("REPORT_NOT_OPENED");
             store.associateForReview(report, c);
             reviewable(c);
             if (request.decision().equals("REJECT")) {

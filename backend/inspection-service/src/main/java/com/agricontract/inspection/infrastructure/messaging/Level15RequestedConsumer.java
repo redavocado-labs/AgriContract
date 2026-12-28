@@ -1,5 +1,11 @@
 package com.agricontract.inspection.infrastructure.messaging;
 
+import com.agricontract.inspection.application.dto.InspectionGoods;
+import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import java.math.BigDecimal;
+
 import java.time.DateTimeException;
 import java.time.OffsetDateTime;
 import com.agricontract.eventing.EventEnvelope;
@@ -28,6 +34,8 @@ public class Level15RequestedConsumer {
             "buyerOrganizationId", "sellerOrganizationId", "goods");
     private static final Set<String> REASONS = Set.of("DISPUTE_ROUTED", "MANDATORY_INSPECTION",
             "FORCE_MAJEURE_CONTEST", "DECISION_CONTESTED", "LEVEL2_BUFFER_EXPIRED");
+    private static final ObjectReader SNAPSHOT_READER = new ObjectMapper()
+            .readerFor(Map.class).with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private final EventEnvelopeCodec codec;
     private final HandleLevel15AssignmentCommand assignments;
     private final Level2RequestedHandler level2;
@@ -53,7 +61,7 @@ public class Level15RequestedConsumer {
             if (!"contract-service".equals(event.producer()) || event.eventVersion() != 1)
                 throw new IllegalArgumentException("Unexpected assignment event");
             if (AssignmentRabbitConfiguration.KEY.equals(event.eventType())) {
-                command = toCommand(event);
+                command = toCommand(event, message.getBody());
             } else if (AssignmentRabbitConfiguration.CANCEL_KEY.equals(event.eventType())) {
                 var payload = event.payload();
                 if (!payload.keySet().equals(Set.of("contractId", "milestoneId", "reason", "cancelledAt"))
@@ -74,9 +82,16 @@ public class Level15RequestedConsumer {
                 correlation, event.eventId(), event.eventType()));
     }
 
-    private Level15AssignmentRequestedCommand toCommand(EventEnvelope event) {
-        Map<String, Object> payload = event.payload();
-        if (!payload.keySet().containsAll(FIELDS) || !ALLOWED_FIELDS.containsAll(payload.keySet())
+    private Level15AssignmentRequestedCommand toCommand(EventEnvelope event, byte[] body) {
+        // The shared codec validates the envelope but materializes untyped decimals as doubles.
+        // Recover the validated payload from its original bytes so signed quantities retain precision.
+        Map<?, ?> payload;
+        try {
+            Map<?, ?> envelope = SNAPSHOT_READER.readValue(body);
+            payload = (Map<?, ?>) envelope.get("payload");
+        } catch (java.io.IOException invalid) { throw new IllegalArgumentException("Invalid snapshot payload"); }
+        if (!payload.keySet().containsAll(FIELDS)
+                || !ALLOWED_FIELDS.containsAll(payload.keySet())
                 || !(payload.get("reportDueBusinessDays") instanceof Integer days)
                 || days < 1 || days > 30 || !REASONS.contains(text(payload.get("reason"))))
             throw new IllegalArgumentException("Invalid assignment payload");
@@ -90,7 +105,35 @@ public class Level15RequestedConsumer {
         return new Level15AssignmentRequestedCommand(id(payload.get("contractId")),
                 id(payload.get("milestoneId")), days,
                 payload.get("initiatedByActorId") == null ? null : id(payload.get("initiatedByActorId")),
-                event.eventId(), correlationId, event.eventType());
+                event.eventId(), correlationId, event.eventType(),
+                payload.containsKey("buyerOrganizationId") ? id(payload.get("buyerOrganizationId")) : null,
+                payload.containsKey("sellerOrganizationId") ? id(payload.get("sellerOrganizationId")) : null,
+                payload.containsKey("goods") ? goods(payload.get("goods")) : null);
+    }
+
+    private static InspectionGoods goods(Object value) {
+        var fields = object(value, Set.of("productName", "milestoneIndex", "committedQuantityKg", "issueType",
+                "warehouseLocation", "qualityLimits"));
+        var quality = object(fields.get("qualityLimits"), Set.of("type", "moisturePercent", "foreignMatterPercent", "blackBrokenBeansPercent"));
+        if (!(fields.get("milestoneIndex") instanceof Integer index)) throw new IllegalArgumentException("Invalid milestone index");
+        return new InspectionGoods(
+                string(fields.get("productName")), index, number(fields.get("committedQuantityKg")),
+                nullableString(fields.get("issueType")), nullableString(fields.get("warehouseLocation")),
+                new InspectionGoods.QualityLimits(string(quality.get("type")),
+                        number(quality.get("moisturePercent")), number(quality.get("foreignMatterPercent")), number(quality.get("blackBrokenBeansPercent"))));
+    }
+    private static Map<?, ?> object(Object value, Set<String> keys) {
+        if (!(value instanceof Map<?, ?> map) || !map.keySet().equals(keys)) throw new IllegalArgumentException("Invalid snapshot object");
+        return map;
+    }
+    private static BigDecimal number(Object value) {
+        if (!(value instanceof Number)) throw new IllegalArgumentException("Invalid snapshot number");
+        return new BigDecimal(value.toString());
+    }
+    private static String nullableString(Object value) { return value == null ? null : string(value); }
+    private static String string(Object value) {
+        if (!(value instanceof String s)) throw new IllegalArgumentException("Invalid snapshot string");
+        return s;
     }
 
     private static String text(Object value) {

@@ -17,4 +17,6 @@ public interface InspectorEligibilityPort {
     }
 
     record AssignmentRecipient(String email, InspectorEligibility eligibility) {}
+    /** Null only for an explicit absent organisation in the authoritative profile. */
+    String loadInspectorOrganizationName(String userId);
 }

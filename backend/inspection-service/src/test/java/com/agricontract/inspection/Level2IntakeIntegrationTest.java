@@ -86,10 +86,56 @@ class Level2IntakeIntegrationTest {
     }
     private String ingest(String subject) {
         String file=Level2Fixtures.uuid();consumer.accept(message(event("file.ready",ready(file,subject))));
-        return jdbc.queryForObject("SELECT report_id FROM inspection_report WHERE report_file_id=?",String.class,file);
+        String report=jdbc.queryForObject("SELECT report_id FROM inspection_report WHERE report_file_id=?",String.class,file);
+        // Existing review scenarios start after an operator has opened the report.
+        jdbc.update("UPDATE inspection_report SET opened_by_operator_id=?,opened_at=CURRENT_TIMESTAMP(6) WHERE report_id=?", ACTOR, report);
+        return report;
     }
     private void directActor(String role) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(ACTOR,"",List.of(new SimpleGrantedAuthority("ROLE_"+role))));
+    }
+    @Test void downloadingOpensReportAndReviewRequiresOpening() throws Exception {
+        String c=commission("CASE_ID_CONFIRMED","OPEN-42"), r=ingest("Report (OPEN-42)");
+        String file=jdbc.queryForObject("SELECT report_file_id FROM inspection_report WHERE report_id=?",String.class,r);
+        jdbc.update("UPDATE inspection_report SET opened_by_operator_id=NULL,opened_at=NULL WHERE report_id=?",r);
+        var review=command("/reports/"+r+"/review",review("APPROVE",c),"open-review");
+        mvc.perform(review).andExpect(status().isConflict());
+        mvc.perform(auth(get(BASE+"/reports/"+r+"/file"),"BUYER")).andExpect(status().isForbidden());
+        when(files.read(file)).thenThrow(new Level2IntakeException(503,"DEPENDENCY_UNAVAILABLE"));
+        mvc.perform(auth(get(BASE+"/reports/"+r+"/file"),"OPERATOR")).andExpect(status().isServiceUnavailable());
+        assertThat(jdbc.queryForObject("SELECT opened_at FROM inspection_report WHERE report_id=?",java.sql.Timestamp.class,r)).isNull();
+        doReturn(new com.agricontract.inspection.application.dto.FileContent("application/pdf",new byte[]{1,2,3})).when(files).read(file);
+        mvc.perform(auth(get(BASE+"/reports/"+r+"/file"),"OPERATOR"))
+                .andExpect(status().isOk()).andExpect(header().string("Content-Type","application/pdf"))
+                .andExpect(header().string("Content-Disposition","inline; filename=\"inspection-report-"+file+".pdf\""))
+                .andExpect(header().string("Cache-Control","private, no-store"));
+        var opened=jdbc.queryForObject("SELECT opened_at FROM inspection_report WHERE report_id=?",java.sql.Timestamp.class,r);
+        mvc.perform(auth(get(BASE+"/reports/"+r+"/file"),"OPERATOR")).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT opened_at FROM inspection_report WHERE report_id=?",java.sql.Timestamp.class,r)).isEqualTo(opened);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report_file_read_audit WHERE report_id=?",Integer.class,r)).isEqualTo(2);
+        mvc.perform(review).andExpect(status().isNoContent());
+        mvc.perform(review).andExpect(status().isNoContent());
+        mvc.perform(auth(get(BASE+"/reports/"+Level2Fixtures.uuid()+"/file"),"OPERATOR")).andExpect(status().isNotFound());
+    }
+    @Test void concurrentDownloadsKeepOneFirstOpeningAndBothAudits() throws Exception {
+        String r=ingest("unmatched"), file=jdbc.queryForObject("SELECT report_file_id FROM inspection_report WHERE report_id=?",String.class,r);
+        jdbc.update("UPDATE inspection_report SET opened_by_operator_id=NULL,opened_at=NULL WHERE report_id=?",r);
+        var rendezvous=new CountDownLatch(2);
+        when(files.read(file)).thenAnswer(invocation -> {
+            rendezvous.countDown();
+            if (!rendezvous.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("download timeout");
+            return new com.agricontract.inspection.application.dto.FileContent("image/jpeg",new byte[]{1});
+        });
+        String second=Level2Fixtures.uuid();
+        try (var pool=Executors.newFixedThreadPool(2)) {
+            var first=pool.submit(() -> mvc.perform(auth(get(BASE+"/reports/"+r+"/file"),"OPERATOR")).andReturn().getResponse().getStatus());
+            var other=pool.submit(() -> mvc.perform(get(BASE+"/reports/"+r+"/file").header("X-Gateway-Secret","test-gateway-secret")
+                    .header("X-User-Role","OPERATOR").header("X-User-Id",second)).andReturn().getResponse().getStatus());
+            assertThat(first.get(30,TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(other.get(30,TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        assertThat(jdbc.queryForObject("SELECT opened_by_operator_id FROM inspection_report WHERE report_id=?",String.class,r)).isIn(ACTOR,second);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report_file_read_audit WHERE report_id=?",Integer.class,r)).isEqualTo(2);
     }
     @Test void grandfatheredCommissionFlowsThroughNoticeConfirmationAndEmailIntake() throws Exception {
         String organisations="/api/v1/inspections/level2-organisations";
@@ -302,6 +348,7 @@ class Level2IntakeIntegrationTest {
         String file=Level2Fixtures.uuid();race(() -> consumer.accept(message(event("file.ready",ready(file,"report")))));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isEqualTo(1);verify(files,times(1)).getReady(file);
         String c=commission("REQUESTED",null),r=jdbc.queryForObject("SELECT report_id FROM inspection_report",String.class);
+        jdbc.update("UPDATE inspection_report SET opened_by_operator_id=?,opened_at=CURRENT_TIMESTAMP(6) WHERE report_id=?",ACTOR,r);
         var request=new Level2ReviewRequestParser().review(review("REJECT",c));var wins=new java.util.concurrent.atomic.AtomicInteger();
         race(() -> { directActor("OPERATOR");try {localReview().review(r,Level2Fixtures.uuid(),request);wins.incrementAndGet();}
             catch(Level2IntakeException conflict){assertThat(conflict.code()).isEqualTo("REPORT_STATE_CONFLICT");}finally{SecurityContextHolder.clearContext();} });

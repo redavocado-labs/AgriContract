@@ -28,6 +28,7 @@ public interface Level2IntakeStore {
     Optional<Commission> findCommission(String commissionId);
     Optional<Report> findReport(String reportId);
     Optional<Report> lockReport(String reportId);
+    boolean wasOpened(String reportId);
     Optional<Notice> lockNotice(String noticeId);
     boolean hasConfirmedReport(Commission commission);
     boolean caseIdInUse(Commission commission, String caseId);

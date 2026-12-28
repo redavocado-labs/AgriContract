@@ -137,6 +137,30 @@ class Level2HttpIntegrationTest {
         mvc.perform(auth(get(listing).param("status","INVALID"),"OPERATOR",Level2Fixtures.uuid())).andExpect(status().isBadRequest());
         mvc.perform(auth(get(path.replace(r.milestoneId(),Level2Fixtures.uuid())),"OPERATOR",Level2Fixtures.uuid())).andExpect(status().isNotFound());
     }
+    @Test void commissionSearchMatchesEachAuthoritativeFieldAndCombinesWithStatus() throws Exception {
+        var c = Level2Fixtures.commission();
+        new JdbcLevel2Commissions(jdbc).insertIfAbsent(c);
+        jdbc.update("UPDATE level2_inspection_commission SET intake_case_id=?,status='CASE_ID_CONFIRMED' WHERE commission_id=?",
+                "Case_%_903", c.id());
+        String path = "/api/v1/admin/inspections/level2/commissions";
+        for (String q : List.of(c.id().substring(2, 18).toUpperCase(Locale.ROOT),
+                c.request().contractId().toUpperCase(Locale.ROOT), c.request().org().toLowerCase(Locale.ROOT), "cAsE_%_903")) {
+            var result = mvc.perform(auth(get(path).param("q", q), "OPERATOR", ADMIN))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].commissionId").value(c.id())).andReturn();
+            validate(json.readTree(result.getResponse().getContentAsString()).get(0), "Level2Commission");
+        }
+        for (String q : List.of("no-match", "' OR 1=1 --", "CaseX%X903", "\\\\"))
+            mvc.perform(auth(get(path).param("q", q), "OPERATOR", ADMIN))
+                    .andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(auth(get(path).param("q", "case_").param("status", "REQUESTED"), "OPERATOR", ADMIN))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        for (String q : List.of("", "x".repeat(101)))
+            mvc.perform(auth(get(path).param("q", q), "OPERATOR", ADMIN)).andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("q", "case")).andExpect(status().isUnauthorized());
+        for (String role : List.of("ADMIN", "BUYER", "SELLER", "INSPECTOR", "ARBITRATOR"))
+            mvc.perform(auth(get(path).param("q", "case"), role, ADMIN)).andExpect(status().isForbidden());
+    }
     @Test void adminDeactivationPreservesSignedContractCommissioningButPreventsNewSelection() throws Exception {
         var organisation = create();
         var signed = Level2Fixtures.request();

@@ -44,10 +44,17 @@ public class JdbcLevel2Commissions implements Commissions, Level2CommissionQuery
                 ORDER BY requested_at DESC,commission_id DESC LIMIT 1
                 """, this::details, contract, milestone).stream().findFirst();
     }
-    @Override public List<CommissionDetails> list(String status) {
-        return status == null
-                ? jdbc.query("SELECT * FROM level2_inspection_commission ORDER BY requested_at DESC,commission_id DESC", this::details)
-                : jdbc.query("SELECT * FROM level2_inspection_commission WHERE status=? ORDER BY requested_at DESC,commission_id DESC", this::details, status);
+    @Override public List<CommissionDetails> list(String status, String q) {
+        // LOCATE treats %, _ and backslashes literally; the query is never SQL syntax.
+        return jdbc.query("""
+                SELECT * FROM level2_inspection_commission
+                WHERE (? IS NULL OR status=?)
+                  AND (? IS NULL OR LOCATE(LOWER(?), LOWER(commission_id)) > 0
+                    OR LOCATE(LOWER(?), LOWER(contract_id)) > 0
+                    OR LOCATE(LOWER(?), LOWER(org)) > 0
+                    OR LOCATE(LOWER(?), LOWER(intake_case_id)) > 0)
+                ORDER BY requested_at DESC, commission_id DESC
+                """, this::details, status, status, q, q, q, q, q);
     }
     private CommissionDetails details(ResultSet row, int index) throws SQLException {
         var confirmed = row.getTimestamp("confirmed_at");

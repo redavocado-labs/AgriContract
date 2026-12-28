@@ -106,6 +106,30 @@ class InternalUserEligibilityClientTest {
         assertThat(internalSecret.get()).isEqualTo("test-service-secret");
     }
 
+    @Test void organisationUsesAuthoritativeProfileAndExplicitNullOnly() {
+        assertThat(client.loadInspectorOrganizationName(ID)).isEqualTo("Inspection organization");
+        assertThat(requestedPath.get()).isEqualTo("/internal/v1/users/" + ID);
+        assertThat(internalSecret.get()).isEqualTo("test-service-secret");
+        response = "{\"userId\":\"" + ID + "\",\"organizationName\":null}";
+        assertThat(client.loadInspectorOrganizationName(ID)).isNull();
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"{}", "{\"userId\":\"wrong\",\"organizationName\":null}",
+            "{\"userId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c326\"}",
+            "{\"userId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c326\",\"organizationName\":5}"})
+    void organisationRejectsMissingMalformedOrForeignProfiles(String profile) {
+        response = profile;
+        expectedCategory = "profile_lookup";
+        assertThatThrownBy(() -> client.loadInspectorOrganizationName(ID)).isInstanceOf(EligibilityUnavailableException.class);
+    }
+
+    @ParameterizedTest @ValueSource(ints = {404, 503, 302})
+    void organisationLookupFailureNeverBecomesNull(int code) {
+        status = code;
+        expectedCategory = "profile_lookup";
+        assertThatThrownBy(() -> client.loadInspectorOrganizationName(ID)).isInstanceOf(EligibilityUnavailableException.class);
+    }
+
     @Test void nonPositiveTimeoutsAreRejected() {
         assertThatThrownBy(() -> new InternalUserEligibilityClient(RestClient.builder(),
                 "http://localhost", "secret", 0, 500)).isInstanceOf(IllegalArgumentException.class);
