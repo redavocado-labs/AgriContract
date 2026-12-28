@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
 import { EmptyState } from "@/shared/ui/empty-state"
@@ -38,7 +38,7 @@ export function MyProposalsTab() {
     return (
       <EmptyState
         title="Bạn chưa có đề xuất nào"
-        description="Các đề xuất gỡ khoá uy tín hoặc gỡ cờ AML do bạn tạo sẽ hiển thị tại đây."
+        description="Các đề xuất gỡ khoá uy tín hoặc gỡ cờ rủi ro do bạn tạo sẽ hiển thị tại đây."
       />
     )
 
@@ -54,7 +54,7 @@ export function MyProposalsTab() {
       header: "Đối tượng",
       width: "1.4fr",
       render: (row) => (
-        <span className="font-mono text-xs break-all">
+        <span className="text-xs">
           {formatActionTarget(row)}
         </span>
       ),
@@ -81,7 +81,9 @@ export function MyProposalsTab() {
       render: (row) =>
         row.decidedBy ? (
           <div className="space-y-0.5 text-xs">
-            <p className="font-mono text-text-primary">{row.decidedBy}</p>
+            <p className="text-text-primary" title={row.decidedBy}>
+              {`Trọng tài ${row.decidedBy.slice(0, 8)}`}
+            </p>
             {row.decisionNote && (
               <p className="text-text-secondary">{row.decisionNote}</p>
             )}
@@ -96,8 +98,8 @@ export function MyProposalsTab() {
       width: "1.1fr",
       render: (row) => (
         <div className="space-y-0.5 text-xs text-text-secondary">
-          <p>Gửi: {vietnamTime(row.proposedAt)}</p>
-          {row.decidedAt && <p>Duyệt: {vietnamTime(row.decidedAt)}</p>}
+          <p>Gửi: {vietnamDateTimeShort(row.proposedAt)}</p>
+          {row.decidedAt && <p>Duyệt: {vietnamDateTimeShort(row.decidedAt)}</p>}
         </div>
       ),
     },
@@ -127,10 +129,10 @@ export function MyProposalsTab() {
               badge={<StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>}
               rows={[
                 { label: "Lý do", value: row.reason },
-                { label: "Ngày đề xuất", value: vietnamTime(row.proposedAt) },
+                { label: "Ngày đề xuất", value: vietnamDateTimeShort(row.proposedAt) },
                 ...(row.decidedBy
                   ? [
-                      { label: "Người duyệt", value: row.decidedBy },
+                      { label: "Người duyệt", value: `Trọng tài ${row.decidedBy.slice(0, 8)}` },
                       { label: "Ghi chú", value: row.decisionNote ?? "—" },
                     ]
                   : []),

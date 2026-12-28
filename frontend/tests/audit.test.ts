@@ -61,7 +61,7 @@ describe("audit event labels and formatting", () => {
           contractId: "11111111-2222-4333-8444-555555555555",
         },
       })
-    ).toBe("ADMIN ad000000…0001 xem nhật ký hợp đồng 11111111…5555")
+    ).toBe("Quản trị viên ad000000…0001 xem nhật ký hợp đồng 11111111…5555")
   })
 
   it("falls back to raw sourceEventType when no mapping exists", () => {

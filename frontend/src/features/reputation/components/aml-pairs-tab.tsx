@@ -1,7 +1,8 @@
+import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { useRef, useState } from "react"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
@@ -46,7 +47,7 @@ export function AmlPairsTab() {
       })
       keyRef.current = undefined
       setTarget(null)
-      toast.add({ title: "Đã gửi đề xuất gỡ cờ rủi ro AML", type: "success" })
+      toast.add({ title: "Đã gửi đề xuất gỡ cờ rủi ro", type: "success" })
     } catch (failure) {
       const { status } = parseApiError(failure)
       if (status >= 400 && status < 500) keyRef.current = undefined
@@ -60,13 +61,13 @@ export function AmlPairsTab() {
       key: "buyer",
       header: "Bên mua",
       width: "1.2fr",
-      render: (row) => <span className="font-mono text-xs">{row.buyerId}</span>,
+      render: (row) => <ContentHashDisplay hash={row.buyerId} className="text-caption" />,
     },
     {
       key: "seller",
       header: "Bên bán",
       width: "1.2fr",
-      render: (row) => <span className="font-mono text-xs">{row.sellerId}</span>,
+      render: (row) => <ContentHashDisplay hash={row.sellerId} className="text-caption" />,
     },
     {
       key: "firstDetected",
@@ -74,7 +75,7 @@ export function AmlPairsTab() {
       width: "1fr",
       render: (row) => (
         <span className="text-xs text-text-secondary">
-          {vietnamTime(row.firstDetectedAt)}
+          {vietnamDateTimeShort(row.firstDetectedAt)}
         </span>
       ),
     },
@@ -84,7 +85,7 @@ export function AmlPairsTab() {
       width: "1fr",
       render: (row) => (
         <span className="text-xs text-text-secondary">
-          {vietnamTime(row.lastDetectedAt)}
+          {vietnamDateTimeShort(row.lastDetectedAt)}
         </span>
       ),
     },
@@ -94,7 +95,7 @@ export function AmlPairsTab() {
       width: "1fr",
       render: (row) => (
         <span className="text-xs text-text-secondary">
-          {vietnamTime(row.reviewDueAt)}
+          {vietnamDateTimeShort(row.reviewDueAt)}
         </span>
       ),
     },
@@ -137,7 +138,7 @@ export function AmlPairsTab() {
   return (
     <div className="space-y-4">
       <Banner variant="info">
-        Cờ rủi ro AML chỉ hiển thị cho Vận hành và Trọng tài (không hiển thị cho
+        Cờ rủi ro chỉ hiển thị cho Vận hành và Trọng tài (không hiển thị cho
         bên mua/bên bán) và không chặn giao dịch.
       </Banner>
 
@@ -153,8 +154,8 @@ export function AmlPairsTab() {
         </Banner>
       ) : rows.length === 0 ? (
         <EmptyState
-          title="Không có cặp đối tác đang gắn cờ AML"
-          description="Khi phát hiện mẫu hợp đồng bất thường, cặp buyer–seller sẽ xuất hiện ở đây."
+          title="Không có cặp đối tác đang gắn cờ rủi ro"
+          description="Khi phát hiện mẫu hợp đồng bất thường, cặp bên mua – bên bán sẽ xuất hiện ở đây."
         />
       ) : (
         <>
@@ -182,15 +183,15 @@ export function AmlPairsTab() {
                   rows={[
                     {
                       label: "Phát hiện đầu",
-                      value: vietnamTime(row.firstDetectedAt),
+                      value: vietnamDateTimeShort(row.firstDetectedAt),
                     },
                     {
                       label: "Phát hiện gần nhất",
-                      value: vietnamTime(row.lastDetectedAt),
+                      value: vietnamDateTimeShort(row.lastDetectedAt),
                     },
                     {
                       label: "Ngày tự rà soát",
-                      value: vietnamTime(row.reviewDueAt),
+                      value: vietnamDateTimeShort(row.reviewDueAt),
                     },
                   ]}
                 />
@@ -227,7 +228,7 @@ export function AmlPairsTab() {
         key={target ? `${target.buyerId}:${target.sellerId}` : "closed"}
         open={target !== null}
         onOpenChange={(open) => !open && setTarget(null)}
-        title="Đề xuất gỡ cờ rủi ro AML"
+        title="Đề xuất gỡ cờ rủi ro"
         targetSummary={
           target ? `Mua ${target.buyerId} / Bán ${target.sellerId}` : ""
         }

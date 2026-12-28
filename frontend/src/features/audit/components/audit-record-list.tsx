@@ -8,7 +8,6 @@ import {
   formatAuditEventLabel,
   formatSubjectLabel,
   isUnreadableAuditRecord,
-  truncateAuditHash,
 } from "../lib/event-labels"
 import {
   AuditRecordDetailModal,
@@ -68,12 +67,12 @@ export function AuditRecordList({
 
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-md border-[0.5px] border-border bg-surface md:block">
+      <div className="hidden overflow-x-auto rounded-md border-[0.5px] border-border bg-surface xl:block">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="bg-surface-muted text-caption font-medium text-text-secondary">
-              <th className="px-3 py-2.5">{isGlobal ? "Seq" : "#"}</th>
-              {mode === "admin-contract" && <th className="px-3 py-2.5">Seq</th>}
+              <th className="px-3 py-2.5">Số</th>
+              {mode === "admin-contract" && <th className="px-3 py-2.5">Số toàn hệ thống</th>}
               <th className="px-3 py-2.5">Thời điểm (VN)</th>
               {isGlobal && <th className="px-3 py-2.5">Chủ thể</th>}
               <th className="px-3 py-2.5">Sự kiện</th>
@@ -160,7 +159,7 @@ export function AuditRecordList({
         </table>
       </div>
 
-      <div className="space-y-3 md:hidden">
+      <div className="space-y-3 xl:hidden">
         {records.map((row, idx) => {
           const adminRow = isAdminRecord(row) ? row : null
           const unreadable = adminRow ? isUnreadableAuditRecord(adminRow) : false
@@ -172,7 +171,7 @@ export function AuditRecordList({
               type="button"
               onClick={() => setSelected(row)}
               className={cn(
-                "w-full space-y-2 rounded-md border border-border bg-surface p-4 text-left",
+                "w-full space-y-1 rounded-md border border-border bg-surface p-4 text-left",
                 broken && "border-danger bg-danger-tint/60",
                 unreadable && !broken && "border-danger/60 bg-danger-tint/30"
               )}
@@ -181,10 +180,10 @@ export function AuditRecordList({
                 <span className="font-mono">
                   #{orderLabel}
                   {mode === "admin-contract" && adminRow
-                    ? ` · global #${adminRow.globalSeq}`
+                    ? ` · toàn hệ thống #${adminRow.globalSeq}`
                     : ""}
                 </span>
-                <span>{row.createdAt ? vietnamTime(row.createdAt) : "—"}</span>
+                <span>{shortAuditTime(row.createdAt)}</span>
               </div>
               {isGlobal && adminRow && (
                 <div className="text-xs text-text-secondary">
@@ -201,25 +200,6 @@ export function AuditRecordList({
                   ? "Bản ghi không đọc được"
                   : formatAuditEventLabel(row)}
               </div>
-              <div className="font-mono text-xs text-text-secondary break-all">
-                Mã: {truncateAuditHash(row.recordHash)}
-              </div>
-              {isAdmin && adminRow && (
-                <div className="space-y-0.5 font-mono text-micro text-text-muted break-all">
-                  <div>
-                    Nối chủ thể:{" "}
-                    {adminRow.prevHashSubject
-                      ? truncateAuditHash(adminRow.prevHashSubject)
-                      : "—"}
-                  </div>
-                  <div>
-                    Nối hệ thống:{" "}
-                    {adminRow.prevHashGlobal
-                      ? truncateAuditHash(adminRow.prevHashGlobal)
-                      : "—"}
-                  </div>
-                </div>
-              )}
             </button>
           )
         })}

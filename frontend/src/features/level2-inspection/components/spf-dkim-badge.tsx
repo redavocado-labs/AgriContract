@@ -4,5 +4,5 @@ import { SPF_DKIM_BADGE } from "../lib/level2-status"
 
 export function SpfDkimBadge({ result }: { result: SpfDkimResult }) {
   const meta = SPF_DKIM_BADGE[result]
-  return <StatusBadge variant={meta.variant}>SPF/DKIM: {meta.label}</StatusBadge>
+  return <StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>
 }

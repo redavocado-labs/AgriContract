@@ -6,6 +6,7 @@ import type { StoredReportFile } from "../api/inspections"
 export function InspectorEvidenceUploadSection({
   contractId,
   milestoneId,
+  assignmentSelected,
   uploading,
   uploadedFile,
   uploadError,
@@ -15,6 +16,8 @@ export function InspectorEvidenceUploadSection({
 }: {
   contractId: string
   milestoneId: string
+  /** The ids come from "Phân công của bạn": hide the manual fields. */
+  assignmentSelected: boolean
   uploading: boolean
   uploadedFile: StoredReportFile | null
   uploadError: string
@@ -24,14 +27,18 @@ export function InspectorEvidenceUploadSection({
 }) {
   return (
     <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-      <h2 className="text-base font-medium">
-        1. Chọn đợt giao & tải tệp biên bản
+      <h2 className="text-h3 font-bold text-text-primary">
+        1. Tải tệp biên bản
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <details open={!assignmentSelected}>
+        <summary className="cursor-pointer text-meta font-semibold text-primary">
+          Nhập mã hợp đồng và đợt giao thủ công
+        </summary>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <TextInput
           id="insp-contract-id"
           className="font-mono text-xs"
-          label="Mã hợp đồng (contractId)"
+          label="Mã hợp đồng"
           required
           value={contractId}
           onChange={(event) => onContractIdChange(event.target.value)}
@@ -39,12 +46,13 @@ export function InspectorEvidenceUploadSection({
         <TextInput
           id="insp-milestone-id"
           className="font-mono text-xs"
-          label="Mã đợt giao (milestoneId)"
+          label="Mã đợt giao"
           required
           value={milestoneId}
           onChange={(event) => onMilestoneIdChange(event.target.value)}
         />
       </div>
+      </details>
 
       <div className="space-y-2">
         <label
@@ -65,9 +73,7 @@ export function InspectorEvidenceUploadSection({
 
       {uploadedFile && (
         <div className="flex flex-wrap items-center gap-3 rounded-sm border border-border bg-page-bg px-3 py-2 text-xs">
-          <span className="font-mono text-text-primary">
-            reportFileId: {uploadedFile.fileId}
-          </span>
+          <span className="text-text-primary">Đã tải tệp biên bản</span>
           <StatusBadge
             variant={
               uploadedFile.status === "READY"
@@ -78,10 +84,10 @@ export function InspectorEvidenceUploadSection({
             }
           >
             {uploadedFile.status === "READY"
-              ? "Đã quét an toàn (READY)"
+              ? "Tệp an toàn"
               : uploadedFile.status === "FAILED"
                 ? "Quét tệp thất bại"
-                : "Đang quét virus (PROCESSING)"}
+                : "Đang kiểm tra tệp"}
           </StatusBadge>
         </div>
       )}

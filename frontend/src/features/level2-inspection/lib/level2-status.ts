@@ -40,9 +40,9 @@ export const SPF_DKIM_BADGE: Record<
   SpfDkimResult,
   { label: string; variant: "success" | "danger" | "neutral" }
 > = {
-  PASS: { label: "PASS", variant: "success" },
-  FAIL: { label: "FAIL", variant: "danger" },
-  NONE: { label: "NONE", variant: "neutral" },
+  PASS: { label: "Email đã xác thực", variant: "success" },
+  FAIL: { label: "Email không khớp tên miền", variant: "danger" },
+  NONE: { label: "Email chưa xác thực", variant: "neutral" },
 }
 
 export const EXTERNAL_VERIFICATION_OPTIONS: ReadonlyArray<{
@@ -99,7 +99,7 @@ export function formatEmailNoticeSuggestion(
   suggestedCommissionId: string | null
 ): string | null {
   if (!suggestedCaseId || !suggestedCommissionId) return null
-  return `Gợi ý hệ thống: case-id ${suggestedCaseId} có thể thuộc commission ${suggestedCommissionId}`
+  return `Gợi ý: mã hồ sơ ${suggestedCaseId} có thể thuộc yêu cầu ${suggestedCommissionId.slice(0, 8)}`
 }
 
 /**

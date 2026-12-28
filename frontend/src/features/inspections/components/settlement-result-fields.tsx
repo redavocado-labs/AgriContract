@@ -51,10 +51,10 @@ export function InspectionSettlementResultFields({
           required
           disabled={disabled}
           options={[
-            { value: "COMPLETE", label: "Đủ cơ sở kết luận (COMPLETE)" },
+            { value: "COMPLETE", label: "Đủ cơ sở kết luận" },
             {
               value: "INCONCLUSIVE",
-              label: "Không kết luận được (INCONCLUSIVE)",
+              label: "Không kết luận được",
             },
           ]}
           value={draft.measurementStatus}

@@ -6,7 +6,7 @@ const reputationErrors: Record<string, string> = {
   ACTION_ALREADY_PENDING: "Mục tiêu này đang có đề xuất chờ duyệt.",
   PENDING_ACTION_EXISTS: "Mục tiêu này đang có đề xuất chờ duyệt.",
   LOCK_NOT_ACTIVE: "Khoá uy tín này không còn hiệu lực.",
-  PAIR_NOT_ELEVATED_RISK: "Cặp đối tác này không còn cờ rủi ro AML.",
+  PAIR_NOT_ELEVATED_RISK: "Cặp đối tác này không còn cờ rủi ro.",
   ACTION_NOT_PROPOSED: "Đề xuất này đã được xử lý trước đó. Đã tải lại danh sách.",
   IDEMPOTENCY_KEY_REUSED:
     "Yêu cầu trùng khóa thao tác nhưng khác dữ liệu. Tải lại trước khi gửi lại.",

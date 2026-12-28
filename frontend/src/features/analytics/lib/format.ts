@@ -4,7 +4,7 @@ import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 export function formatRate(rate: number | null): string {
   if (rate === null) return "—"
   const percent = Math.round(rate * 10_000) / 100
-  return `${percent.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}%`
+  return `${percent.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} %`
 }
 
 /** Signed VND amount ("-1.000 ₫" keeps its sign; formatDecimalVnd alone drops it). */

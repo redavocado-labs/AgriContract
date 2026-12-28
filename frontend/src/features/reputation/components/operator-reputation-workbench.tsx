@@ -8,7 +8,7 @@ type ReputationOpTab = "locks" | "aml" | "mine"
 
 const tabs: { key: ReputationOpTab; label: string }[] = [
   { key: "locks", label: "Khoá uy tín đang hiệu lực" },
-  { key: "aml", label: "Cặp rủi ro AML" },
+  { key: "aml", label: "Cặp giao dịch rủi ro" },
   { key: "mine", label: "Đề xuất của tôi" },
 ]
 

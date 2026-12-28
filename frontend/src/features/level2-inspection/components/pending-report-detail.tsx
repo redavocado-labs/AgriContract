@@ -1,3 +1,5 @@
+import { LEVEL2_COMMISSION_STATUS_LABEL } from "../lib/level2-status"
+import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { useRef, useState } from "react"
 import {
   defaultSettlementResultDraft,
@@ -132,7 +134,7 @@ export function PendingReportDetail({
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
-          <h3 className="text-lg font-medium">{report.subject || "Báo cáo cấp 2"}</h3>
+          <h3 className="text-h2 font-bold text-text-primary">{report.subject || "Báo cáo cấp 2"}</h3>
           <p className="text-xs text-text-secondary">
             Từ <span className="font-mono">{report.senderDomain}</span> ·{" "}
             {vietnamTime(report.receivedAt)}
@@ -144,23 +146,13 @@ export function PendingReportDetail({
       <KeyValueList
         items={[
           {
-            label: "Mã tệp (fileId)",
-            stackOnNarrow: true,
-            value: <span className="font-mono text-xs">{report.fileId}</span>,
-          },
-          {
-            label: "SHA-256 tệp báo cáo (reportFileHash)",
-            stackOnNarrow: true,
-            value: (
-              <span className="font-mono text-xs break-all">
-                {report.reportFileHash}
-              </span>
-            ),
+            label: "Mã vân tay tệp",
+            value: <ContentHashDisplay hash={report.reportFileHash} />,
           },
           {
             label: "Hồ sơ khớp tự động",
             value: autoMatched
-              ? `${matchedCommission?.org ?? ""} (${report.commissionId})`
+              ? matchedCommission?.org ?? "Đã khớp"
               : "Chưa khớp hồ sơ",
           },
           ...(report.contractId
@@ -168,8 +160,8 @@ export function PendingReportDetail({
                 {
                   label: "Hợp đồng / Đợt",
                   value: (
-                    <span className="font-mono text-xs">
-                      {report.contractId} / {report.milestoneId ?? "—"}
+                    <span title={`${report.contractId} / ${report.milestoneId ?? "—"}`}>
+                      {`${report.contractId!.slice(0, 8)} / ${report.milestoneId?.slice(0, 8) ?? "—"}`}
                     </span>
                   ),
                 },
@@ -179,19 +171,13 @@ export function PendingReportDetail({
       />
 
       <Banner variant="info">
-        Contract hiện hành chưa mở đường dẫn tải trực tiếp tệp đính kèm theo{" "}
-        <span className="font-mono">fileId</span>; đối chiếu{" "}
-        <span className="font-mono">reportFileHash</span> với bản gốc trong hòm
-        thư trước khi duyệt.
+        Chưa mở được tệp trực tiếp ở đây. Trước khi duyệt, đối chiếu mã vân tay
+        tệp với bản gốc trong hòm thư.
       </Banner>
 
       {autoMatched ? (
         <div className="rounded-sm border border-border bg-page-bg px-3 py-2 text-xs text-text-secondary">
-          Báo cáo đã tự khớp hồ sơ{" "}
-          <span className="font-mono text-text-primary">
-            {report.commissionId}
-          </span>
-          ; không thể đổi sang hồ sơ khác.
+          Báo cáo đã tự khớp hồ sơ, không đổi sang hồ sơ khác được.
         </div>
       ) : (
         <SelectDropdown
@@ -200,10 +186,10 @@ export function PendingReportDetail({
           required
           disabled={reviewMut.isPending}
           value={chosenCommissionId || null}
-          placeholder="Chọn commission..."
+          placeholder="Chọn hồ sơ"
           options={selectableCommissions.map((c) => ({
             value: c.commissionId,
-            label: `${c.org} · HĐ ${c.contractId.slice(0, 8)} · ${c.caseId ?? c.status}`,
+            label: `${c.org} · HĐ ${c.contractId.slice(0, 8)} · ${c.caseId ?? LEVEL2_COMMISSION_STATUS_LABEL[c.status]}`,
           }))}
           onChange={(val) => setChosenCommissionId(val ?? "")}
         />

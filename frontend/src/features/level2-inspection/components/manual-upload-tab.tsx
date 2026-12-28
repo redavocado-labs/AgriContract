@@ -1,3 +1,4 @@
+import { LEVEL2_COMMISSION_STATUS_LABEL } from "../lib/level2-status"
 import { useRef, useState } from "react"
 import {
   defaultSettlementResultDraft,
@@ -142,8 +143,8 @@ export function ManualUploadTab() {
   return (
     <div className="space-y-5">
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-base font-medium">
-          1. Chọn hồ sơ & tải tệp báo cáo (tối đa 10 MiB)
+        <h2 className="text-h3 font-bold text-text-primary">
+          1. Chọn hồ sơ & tải tệp báo cáo
         </h2>
         <SelectDropdown
           id="l2-manual-commission"
@@ -151,10 +152,10 @@ export function ManualUploadTab() {
           required
           disabled={busy}
           value={commissionId || null}
-          placeholder="Chọn commission (REQUESTED / CASE_ID_CONFIRMED)..."
+          placeholder="Chọn hồ sơ đang chờ báo cáo"
           options={eligible.map((c) => ({
             value: c.commissionId,
-            label: `${c.org} · HĐ ${c.contractId.slice(0, 8)} · ${c.caseId ?? c.status}`,
+            label: `${c.org} · HĐ ${c.contractId.slice(0, 8)} · ${c.caseId ?? LEVEL2_COMMISSION_STATUS_LABEL[c.status]}`,
           }))}
           onChange={(val) => {
             setCommissionId(val ?? "")
@@ -176,7 +177,7 @@ export function ManualUploadTab() {
             htmlFor="l2-manual-file"
             className="block text-caption text-text-primary"
           >
-            Tệp báo cáo giám định (PDF, JPG hoặc PNG, tối đa 10 MiB)
+            Tệp báo cáo giám định (PDF, JPG hoặc PNG, tối đa 10 MB)
           </label>
           <input
             id="l2-manual-file"
@@ -190,9 +191,7 @@ export function ManualUploadTab() {
 
         {uploadedFile && (
           <div className="flex flex-wrap items-center gap-3 rounded-sm border border-border bg-page-bg px-3 py-2 text-xs">
-            <span className="font-mono text-text-primary">
-              fileId: {uploadedFile.fileId}
-            </span>
+            <span className="text-text-primary">Đã tải tệp báo cáo</span>
             <StatusBadge
               variant={
                 uploadedFile.status === "READY"
@@ -202,7 +201,11 @@ export function ManualUploadTab() {
                     : "warning"
               }
             >
-              {uploadedFile.status}
+              {uploadedFile.status === "READY"
+                ? "Tệp an toàn"
+                : uploadedFile.status === "FAILED"
+                  ? "Quét tệp thất bại"
+                  : "Đang kiểm tra tệp"}
             </StatusBadge>
           </div>
         )}
@@ -215,7 +218,7 @@ export function ManualUploadTab() {
       </section>
 
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-base font-medium">
+        <h2 className="text-h3 font-bold text-text-primary">
           2. Nhập kết quả chuẩn hoá & duyệt báo cáo
         </h2>
         <form

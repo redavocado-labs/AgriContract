@@ -1,7 +1,8 @@
+import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { useRef, useState } from "react"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
@@ -63,7 +64,7 @@ export function ActiveLocksTab() {
       key: "user",
       header: "Người dùng",
       width: "1.3fr",
-      render: (row) => <span className="font-mono text-xs">{row.userId}</span>,
+      render: (row) => <ContentHashDisplay hash={row.userId} className="text-caption" />,
     },
     {
       key: "role",
@@ -77,7 +78,7 @@ export function ActiveLocksTab() {
       width: "1.1fr",
       render: (row) => (
         <span className="text-xs text-text-secondary">
-          {vietnamTime(row.lockedAt)}
+          {vietnamDateTimeShort(row.lockedAt)}
         </span>
       ),
     },
@@ -87,7 +88,7 @@ export function ActiveLocksTab() {
       width: "1.1fr",
       render: (row) => (
         <span className="text-xs text-text-secondary">
-          {vietnamTime(row.lockedUntil)}
+          {vietnamDateTimeShort(row.lockedUntil)}
         </span>
       ),
     },
@@ -95,11 +96,15 @@ export function ActiveLocksTab() {
       key: "decision",
       header: "Mã quyết định",
       width: "1.2fr",
-      render: (row) => (
-        <span className="font-mono text-xs">
-          {row.remedyDecisionId ?? "—"}
-        </span>
-      ),
+      render: (row) =>
+        row.remedyDecisionId ? (
+          <ContentHashDisplay
+            hash={row.remedyDecisionId}
+            className="text-caption"
+          />
+        ) : (
+          "—"
+        ),
     },
     {
       key: "action",
@@ -135,7 +140,7 @@ export function ActiveLocksTab() {
       <div className="max-w-md">
         <SearchInput
           aria-label="Lọc theo mã người dùng"
-          placeholder="Lọc theo mã người dùng (UUID)..."
+          placeholder="Lọc theo mã người dùng"
           value={userFilter}
           onChange={(event) => {
             setUserFilter(event.target.value)
@@ -175,7 +180,7 @@ export function ActiveLocksTab() {
               >
                 <RecordCard
                   className="border-0 p-0"
-                  code={row.userId}
+                  code={<ContentHashDisplay hash={row.userId} />}
                   subtitle={`${roleLabel[row.penalizedRole]} · Khoá ${row.lockEntryId.slice(0, 8)}`}
                   badge={
                     hasPendingProposal(row) ? (
@@ -183,11 +188,11 @@ export function ActiveLocksTab() {
                     ) : undefined
                   }
                   rows={[
-                    { label: "Bắt đầu khoá", value: vietnamTime(row.lockedAt) },
-                    { label: "Khoá tới", value: vietnamTime(row.lockedUntil) },
+                    { label: "Bắt đầu khoá", value: vietnamDateTimeShort(row.lockedAt) },
+                    { label: "Khoá tới", value: vietnamDateTimeShort(row.lockedUntil) },
                     {
                       label: "Mã quyết định",
-                      value: row.remedyDecisionId ?? "—",
+                      value: row.remedyDecisionId?.slice(0, 8) ?? "—",
                     },
                   ]}
                 />
@@ -226,7 +231,7 @@ export function ActiveLocksTab() {
         onOpenChange={(open) => !open && setTarget(null)}
         title="Đề xuất gỡ khoá uy tín sớm"
         targetSummary={
-          target ? `${target.userId} (khoá ${target.lockEntryId})` : ""
+          target ? `${roleLabel[target.penalizedRole]} ${target.userId.slice(0, 8)} · khoá ${target.lockEntryId.slice(0, 8)}` : ""
         }
         confirmLabel="Gửi đề xuất gỡ sớm"
         busy={proposeMut.isPending}

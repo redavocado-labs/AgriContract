@@ -143,7 +143,7 @@ export function buildAppNavItems(
             active: pathname.startsWith("/operations/organizations"),
           },
           {
-            label: "Review lô đất",
+            label: "Xem xét lô đất",
             icon: "map",
             href: "/operations/plot-reviews",
             active: pathname.startsWith("/operations/plot-reviews"),
@@ -173,7 +173,7 @@ export function buildAppNavItems(
             active: pathname.startsWith("/operations/remedy"),
           },
           {
-            label: "Giám định Level 2",
+            label: "Giám định cấp 2",
             icon: "verified",
             href: "/operations/level2",
             active: pathname.startsWith("/operations/level2"),
@@ -213,7 +213,7 @@ export function buildAppNavItems(
             active: pathname.startsWith("/admin/analytics"),
           },
           {
-            label: "Tổ chức Level 2",
+            label: "Tổ chức cấp 2",
             icon: "verified_user",
             href: "/admin/level2-organisations",
             active: pathname.startsWith("/admin/level2-organisations"),

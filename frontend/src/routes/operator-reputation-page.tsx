@@ -12,7 +12,7 @@ export function OperatorReputationPage() {
           { label: "Quản trị uy tín" },
         ]}
         title="Quản trị khoá uy tín & cảnh báo rủi ro"
-        subtitle="Theo dõi cụm rủi ro và tạo đề xuất khoá/mở khoá uy tín theo quy trình maker-checker."
+        subtitle="Đề xuất của bạn chỉ có hiệu lực sau khi trọng tài duyệt."
       />
       <OperatorReputationWorkbench />
     </AppPageShell>

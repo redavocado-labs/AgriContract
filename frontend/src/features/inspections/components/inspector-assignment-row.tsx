@@ -1,4 +1,4 @@
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { ActionRow } from "@/shared/ui/action-row"
 import { Button } from "@/shared/ui/button"
 import { StatusBadge } from "@/shared/ui/status-badge"
@@ -64,11 +64,11 @@ export function CompactInspectorAssignmentList({
             className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-meta"
           >
             <div className="space-y-0.5">
-              <p className="font-mono text-caption font-medium text-text-primary">
-                HĐ #{row.contractId.slice(0, 8)} · Đợt #{row.milestoneId.slice(0, 8)}
+              <p className="text-meta font-semibold text-text-primary">
+                {`Hợp đồng ${row.contractId.slice(0, 8)} · Đợt giao ${row.milestoneId.slice(0, 8)}`}
               </p>
               <p className="text-caption text-text-secondary">
-                Hạn nộp {vietnamTime(row.reportDueAt)}
+                Hạn nộp {vietnamDateTimeShort(row.reportDueAt)}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -107,15 +107,11 @@ export function InspectorAssignmentRow({
           {status.icon}
         </span>
       }
-      title={
-        <span className="font-mono whitespace-nowrap">
-          {`HĐ #${row.contractId.slice(0, 8)} · Đợt #${row.milestoneId.slice(0, 8)}`}
-        </span>
-      }
+      title={`Hợp đồng ${row.contractId.slice(0, 8)}`}
       badge={
         <StatusBadge variant={status.variant}>{status.label}</StatusBadge>
       }
-      meta={`Hạn nộp ${vietnamTime(row.reportDueAt)}`}
+      meta={`Đợt giao ${row.milestoneId.slice(0, 8)} · Hạn nộp ${vietnamDateTimeShort(row.reportDueAt)}`}
       highlight={isPending}
       cta={isPending ? "Nộp biên bản" : "Xem chi tiết"}
       ctaVariant={isPending ? "default" : "outline"}
