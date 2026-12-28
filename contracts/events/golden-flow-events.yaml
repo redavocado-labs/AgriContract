@@ -733,6 +733,11 @@ $defs:
         x-consumers: [reputation-service, analytics-service, conversation-service, audit-service]
         x-source: milestone-escrow-phase2-design.md section 7.2; existing ContractSettledEvent
         x-verification-matrix: [8]
+        x-contract-note: >-
+          D170 (29/12/2026). contract-service will also send signedAt (date-time, when the second
+          signature completed the contract); the tenure of the credit export counts from it. It joins
+          x-planned-properties once analytics-service accepts it (#1102).
+          Every consumer accepts signedAt before contract-service sends it.
         x-side-effect-boundary: Lifecycle/positive-history event only. Normal completion first emits the existing SYSTEM/no-fault remedy.finalized owner-return legs; this event is published only after escrow.contract_lock_cleared names the normal-completion decision (D93), and must not be consumed by escrow-service for money.
   contractTerminated:
     allOf:
@@ -1194,7 +1199,7 @@ $defs:
               forceMajeureClaimId: {$ref: "#/$defs/uuid"}
               decision: {enum: [APPROVED, REJECTED]}
         x-publisher: contract-service
-        x-consumers: [audit-service]
+        x-consumers: [audit-service, analytics-service]
         x-source: milestone-escrow-phase2-design.md sections 3.2 and 7.1
   milestoneCancelledWithPenalty:
     allOf:
@@ -1407,7 +1412,7 @@ $defs:
               ingestChannel: {enum: [DIRECT_UPLOAD, EMAIL_INTAKE, SYSTEM_GENERATED]}
               failureReason: {type: string}
         x-publisher: file-service
-        x-consumers: [contract-service, inspection-service, product-service, user-service]
+        x-consumers: [contract-service, product-service, user-service]
         x-source: file-service-phase2-design.md section 5
   contractDocumentGenerated:
     allOf:
@@ -1584,6 +1589,8 @@ $defs:
             additionalProperties: false
             x-planned-properties:
               targetOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132). The contract party is the organization; optional until the producer sends it."}
+              buyerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #847). CLEAR_ELEVATED_RISK: the organization pair; null for UNLOCK_EARLY."}
+              sellerOrganizationId: {$ref: "#/$defs/nullableUuid", description: "Planned (D132, #847). CLEAR_ELEVATED_RISK: the organization pair; null for UNLOCK_EARLY."}
             properties:
               actionId: {$ref: "#/$defs/uuid"}
               actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}

@@ -136,6 +136,7 @@ file.email.received   → queue: file-service.email-parse  → EmailParseConsume
 
 **Sửa (23/11/2026, D88) — bước đọc mail chạy ngay trong job poll, không qua queue `email-parse`:** job poll (§4.1) tự đọc MIME, lưu từng attachment qua core chung (`EMAIL_INTAKE`, `PROCESSING`) rồi ghi job quét `file.email.parsed` (mang `emailMeta`) vào cùng queue `file-service.virus-scan`. Không có `file.email.received`, `EmailParseConsumer` hay `file-service.email-parse.dlq`. Lý do: queue không chở được nguyên mail 20 MiB, tách bước sẽ phải lưu mail gốc vào storage trước chỉ để consumer đọc lại; mail gốc vẫn nằm trong hộp thư (đánh dấu đã đọc) nên không mất bằng chứng. Giữ nguyên 2 điều của fix review pass 2: mọi file từ mail đều qua `VirusScanConsumer` (điểm chốt duy nhất), và job poll là vòng lặp riêng, kẹt bên này không kéo chết phần quét.
 - Lỗi nghiệp vụ (sai loại, quá 20 MiB, rỗng, không phải MIME) → `email_intake_failure`, phần còn lại của mail vẫn đi tiếp.
+- **File từ mail bị loại lúc quét (29/12/2026, #1099):** `VirusScanConsumer` đánh `FAILED` cho file `EMAIL_INTAKE` → ghi thêm 1 dòng `email_intake_failure` (có `file_id`) trong cùng transaction với đổi trạng thái và `file.failed`. `failure_reason` kèm tên miền người gửi + tiêu đề mail (lấy từ `emailMeta` của job quét) để OPERATOR biết liên hệ ai; dòng ghi lúc nhận mail cũng kèm khi đọc được. inspection-service **không** consume `file.failed`: event không mang người gửi/tiêu đề nên không biết mail thuộc commission nào.
 - OPERATOR đọc bảng này qua `GET /api/v1/admin/files/email-intake-failures` (`listEmailIntakeFailures`, mới nhất trước, có phân trang; #868, 03/12/2026) để biết mail report Level 2 nào không vào hệ thống và nhờ tổ chức giám định gửi lại.
 - **Mail độc:** cùng 1 mail lỗi kỹ thuật 3 lần (đếm theo message key) → ghi `email_intake_failure`, đánh dấu đã đọc, đi tiếp. Không để 1 mail chặn mọi mail đứng sau nó.
 - `file.uploaded.direct` và `file.email.parsed` là job nội bộ của file-service trên `agricontract.files`, không thuộc `golden-flow-events.yaml`, không service nào khác bind.
@@ -243,7 +244,7 @@ CREATE INDEX idx_file_retention ON file(legal_hold, retention_until, deleted_at)
 
 CREATE TABLE email_intake_failure (
     failure_id      CHAR(36) PRIMARY KEY,
-    file_id         CHAR(36) NULL REFERENCES file(file_id),  -- NULL nếu fail trước khi tạo được file record (VD parse MIME lỗi hoàn toàn)
+    file_id         CHAR(36) NULL REFERENCES file(file_id),  -- NULL nếu fail trước khi tạo được file record (VD parse MIME lỗi hoàn toàn); có giá trị khi file từ mail bị loại lúc quét (#1099)
     source_mailbox  VARCHAR(255) NOT NULL,
     failure_reason  TEXT NOT NULL,
     detected_at     TIMESTAMP NOT NULL DEFAULT now(),

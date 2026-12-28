@@ -873,7 +873,6 @@ $defs:
   contractOfferReceivedRequested:
     x-publisher: contract-service
     x-consumers: [notification-service]
-    x-implementation: planned
     x-source: notification-service-phase2-design.md sections 4 and 11 (D147)
     x-deduplication-key: eventId + recipient.email + CONTRACT_OFFER_RECEIVED or CONTRACT_TERMS_REVISED
     x-semantics: >-
@@ -899,7 +898,6 @@ $defs:
   contractSignatureRecordedRequested:
     x-publisher: contract-service
     x-consumers: [notification-service]
-    x-implementation: planned
     x-source: notification-service-phase2-design.md sections 4 and 11 (D147)
     x-deduplication-key: eventId + recipient.email + CONTRACT_SIGNATURE_RECORDED
     x-semantics: >-
@@ -924,7 +922,6 @@ $defs:
   contractActivatedRequested:
     x-publisher: contract-service
     x-consumers: [notification-service]
-    x-implementation: planned
     x-source: notification-service-phase2-design.md sections 4 and 11 (D147)
     x-deduplication-key: eventId + recipient.email + CONTRACT_ACTIVATED
     x-semantics: >-

@@ -3210,6 +3210,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '503': {description: "DEPENDENCY_UNAVAILABLE - a settled contract lacks the figures of contract.settled (D155, D170); no partial export is returned.", content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/organizations/{organizationId}:
     x-service-owner: user-service
     get:
@@ -4713,7 +4714,7 @@ components:
             Contracts this organization completed with the signed-in viewer's organization (organization to
             organization, D132). Left out for a viewer without an organization (staff).
     ReputationActionProposalRequest:
-      description: "D116 (30/11/2026): the target depends on the action. UNLOCK_EARLY names exactly one lock (lockEntryId; a user may have several). CLEAR_ELEVATED_RISK names the pair (buyerId + sellerId)."
+      description: "D116 (30/11/2026): the target depends on the action. UNLOCK_EARLY names exactly one lock (lockEntryId; a user may have several). CLEAR_ELEVATED_RISK names the pair (buyerId + sellerId). Planned (D132, #847): the pair is named by buyerOrganizationId + sellerOrganizationId, which replaces the user pair once reputation is per organization; the two forms are never accepted side by side."
       oneOf:
         - type: object
           required: [actionType, lockEntryId, reason]
@@ -4730,6 +4731,15 @@ components:
             buyerId: {type: string, format: uuid}
             sellerId: {type: string, format: uuid}
             reason: {type: string, minLength: 1, maxLength: 1000}
+        - type: object
+          x-implementation: planned
+          required: [actionType, buyerOrganizationId, sellerOrganizationId, reason]
+          additionalProperties: false
+          properties:
+            actionType: {const: CLEAR_ELEVATED_RISK}
+            buyerOrganizationId: {type: string, format: uuid}
+            sellerOrganizationId: {type: string, format: uuid}
+            reason: {type: string, minLength: 1, maxLength: 1000}
     ReputationActionDecisionRequest:
       type: object
       required: [note]
@@ -4741,7 +4751,9 @@ components:
       required: [actionId, actionType, lockEntryId, targetUserId, buyerId, sellerId, reason, proposedBy, proposedAt, status, decidedBy, decidedAt, decisionNote]
       additionalProperties: false
       properties:
-        targetOrganizationId: {type: [string, 'null'], format: uuid, description: 'Planned (D132). Organization of the lock or pair the action is about.'}
+        targetOrganizationId: {type: [string, 'null'], format: uuid, description: 'Planned (D132). UNLOCK_EARLY: the organization the lock is on. Null for CLEAR_ELEVATED_RISK.'}
+        buyerOrganizationId: {type: [string, 'null'], format: uuid, description: 'Planned (D132, #847). CLEAR_ELEVATED_RISK only.'}
+        sellerOrganizationId: {type: [string, 'null'], format: uuid, description: 'Planned (D132, #847). CLEAR_ELEVATED_RISK only.'}
         actionId: {type: string, format: uuid}
         actionType: {enum: [UNLOCK_EARLY, CLEAR_ELEVATED_RISK]}
         lockEntryId: {type: [string, 'null'], format: uuid, description: UNLOCK_EARLY only.}
@@ -6412,8 +6424,8 @@ components:
           additionalProperties: false
           required: [firstContractDate, activeMonthsSpan]
           properties:
-            firstContractDate: {type: [string, 'null'], format: date}
-            activeMonthsSpan: {type: integer, minimum: 0}
+            firstContractDate: {type: [string, 'null'], format: date, description: 'D170. Earliest signing date (Vietnam date) among the SETTLED contracts of the organization.'}
+            activeMonthsSpan: {type: integer, minimum: 0, description: 'D170. Whole months from firstContractDate to the latest settlement (Vietnam date), not to generatedAt.'}
         distinctCounterparties: {type: integer, minimum: 0}
         disclaimer: {const: 'Reputation attestation from AgriContract trading records; not a credit score.'}
     PublicOrganization:
