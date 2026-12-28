@@ -48,7 +48,12 @@ public class InspectionConfiguration {
                         .requestMatchers(new AndRequestMatcher(new DispatcherTypeRequestMatcher(DispatcherType.ERROR),
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inspections/*/milestones/*/report-files/*")
+                                .hasAnyRole("BUYER", "SELLER", "ARBITRATOR", "OPERATOR", "INSPECTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/level2/reports/*/file").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/inspector/assignments").hasRole("INSPECTOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/inspector/assignments/*/report").hasRole("INSPECTOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/inspector/assignments/*/decline").hasRole("INSPECTOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/inspections/*/milestones/*/report-files",
                                 "/api/v1/inspections/*/milestones/*/reports").hasRole("INSPECTOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/inspections/level2-organisations").authenticated()
@@ -56,6 +61,7 @@ public class InspectionConfiguration {
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/inspections/level2-organisations/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/inspections/*/milestones/*/level2").hasAnyRole("BUYER", "SELLER", "ARBITRATOR", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/level2/commissions").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/assignments").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/level2/email-notices",
                                 "/api/v1/admin/inspections/level2/reports").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/inspections/level2/commissions/*/case-id",

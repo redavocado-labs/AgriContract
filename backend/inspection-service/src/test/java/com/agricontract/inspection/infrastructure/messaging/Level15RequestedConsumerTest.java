@@ -50,12 +50,14 @@ class Level15RequestedConsumerTest {
                 "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
                 2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "1349fbf6-44b6-450c-b01d-4b5abaf7c329", "inspection.level1_5_requested"));
     }
-    @Test void plannedFieldsAreAcceptedWithoutChangingCommand() {
+    @Test void plannedFieldsAreCarriedIntoTheApplicationCommand() {
         String planned = VALID.replace("\"requestedAt\":", "\"buyerOrganizationId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c331\",\"sellerOrganizationId\":\"1349fbf6-44b6-450c-b01d-4b5abaf7c330\",\"goods\":{\"productName\":\"coffee\",\"milestoneIndex\":1,\"committedQuantityKg\":100,\"issueType\":null,\"warehouseLocation\":null,\"qualityLimits\":{\"type\":\"ARABICA\",\"moisturePercent\":10,\"foreignMatterPercent\":1,\"blackBrokenBeansPercent\":2}},\"requestedAt\":");
         consumer.accept(message(planned));
-        verify(lifecycle).requested(new Level15AssignmentRequestedCommand(
-                "1349fbf6-44b6-450c-b01d-4b5abaf7c327", "1349fbf6-44b6-450c-b01d-4b5abaf7c328",
-                2, null, java.util.UUID.fromString("1349fbf6-44b6-450c-b01d-4b5abaf7c326"), "1349fbf6-44b6-450c-b01d-4b5abaf7c329", "inspection.level1_5_requested"));
+        var command = org.mockito.ArgumentCaptor.forClass(Level15AssignmentRequestedCommand.class);
+        verify(lifecycle).requested(command.capture());
+        org.assertj.core.api.Assertions.assertThat(command.getValue().buyerOrganizationId()).isEqualTo("1349fbf6-44b6-450c-b01d-4b5abaf7c331");
+        org.assertj.core.api.Assertions.assertThat(command.getValue().sellerOrganizationId()).isEqualTo("1349fbf6-44b6-450c-b01d-4b5abaf7c330");
+        org.assertj.core.api.Assertions.assertThat(command.getValue().goods().productName()).isEqualTo("coffee");
     }
     @ParameterizedTest
     @MethodSource("correlationCases")
@@ -157,5 +159,52 @@ class Level15RequestedConsumerTest {
                 VALID.replace("\"requestedAt\":\"2026-10-24T00:00:00Z\"", "\"requestedAt\":\"bad-date\""),
                 VALID.replace("\"reason\":\"DISPUTE_ROUTED\"", "\"reason\":null"));
     }
+    @Test void optionalSignedFieldsAreMappedToTypedCommandsWithoutInventingMissingFields() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var envelope = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(VALID);
+        var payload = (com.fasterxml.jackson.databind.node.ObjectNode) envelope.get("payload");
+        payload.put("buyerOrganizationId", "1349fbf6-44b6-450c-b01d-4b5abaf7c330");
+        payload.set("goods", mapper.readTree(GOODS));
+        consumer.accept(message(envelope.toString()));
+        var capture = org.mockito.ArgumentCaptor.forClass(Level15AssignmentRequestedCommand.class);
+        verify(lifecycle).requested(capture.capture());
+        var command = capture.getValue();
+        assertThat(command.buyerOrganizationId()).isEqualTo("1349fbf6-44b6-450c-b01d-4b5abaf7c330");
+        assertThat(command.sellerOrganizationId()).isNull();
+        assertThat(command.goods().committedQuantityKg()).isEqualByComparingTo("100.125");
+        assertThat(command.goods().issueType()).isNull();
+    }
+    @Test void signedQuantitiesRetainDecimalPrecisionFromEventBytes() {
+        String body = VALID.replace("\"requestedAt\":", "\"goods\":" + GOODS.replace("100.125", "100.123456789012345678901") + ",\"requestedAt\":");
+        consumer.accept(message(body));
+        var capture = org.mockito.ArgumentCaptor.forClass(Level15AssignmentRequestedCommand.class);
+        verify(lifecycle).requested(capture.capture());
+        assertThat(capture.getValue().goods().committedQuantityKg()).isEqualByComparingTo("100.123456789012345678901");
+    }
+    @Test void malformedPlannedSnapshotsAreRejectedBeforeReceiptClaim() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (String goods : new String[]{"null", "{}", GOODS.replace("100.125", "0"),
+                GOODS.replace("100.125", "\"100\""), GOODS.replace("\"milestoneIndex\":1", "\"milestoneIndex\":1.5"),
+                GOODS.replace("ROBUSTA", "UNKNOWN"), GOODS.replace("12.5", "101"),
+                GOODS.replace("\"issueType\":null", "\"issueType\":\"UNKNOWN\""),
+                GOODS.replace("\"warehouseLocation\":null,", ""),
+                GOODS.replace("\"productName\":\"Coffee\"", "\"productName\":\"\""),
+                GOODS.replace("\"productName\":", "\"sellerName\":\"private\",\"productName\":" )}) {
+            var envelope = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(VALID);
+            ((com.fasterxml.jackson.databind.node.ObjectNode) envelope.get("payload")).set("goods", mapper.readTree(goods));
+            assertThatThrownBy(() -> consumer.accept(message(envelope.toString()))).isInstanceOf(InvalidEventPayloadException.class);
+        }
+        for (String value : new String[]{"null", "42", "\"not-an-id\""}) {
+            var envelope = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(VALID);
+            ((com.fasterxml.jackson.databind.node.ObjectNode) envelope.get("payload")).set("sellerOrganizationId", mapper.readTree(value));
+            assertThatThrownBy(() -> consumer.accept(message(envelope.toString()))).isInstanceOf(InvalidEventPayloadException.class);
+        }
+        verifyNoInteractions(lifecycle, processed);
+    }
+    private static final String GOODS = """
+            {"productName":"Coffee","milestoneIndex":1,"committedQuantityKg":100.125,"issueType":null,
+            "warehouseLocation":null,"qualityLimits":{"type":"ROBUSTA","moisturePercent":12.5,
+            "foreignMatterPercent":0,"blackBrokenBeansPercent":1}}
+            """;
     private static Message message(String json) { return new Message(json.getBytes(StandardCharsets.UTF_8)); }
 }

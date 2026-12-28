@@ -10,8 +10,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = {ReportFileUploadController.class, ReportSubmissionController.class, Level2Controller.class, Level2IntakeController.class})
+@RestControllerAdvice(assignableTypes = {ReportFileReadController.class, ReportFileUploadController.class, ReportSubmissionController.class, Level2Controller.class, Level2IntakeController.class, InspectorReportController.class, StaffInspectionController.class, InspectionAssignmentDeclineController.class})
 public class ReportEndpointErrors extends ErrorEnvelopeExceptionHandler {
+    @ExceptionHandler(com.agricontract.inspection.application.exception.EligibilityUnavailableException.class)
+    ResponseEntity<ErrorEnvelope> profileUnavailable(HttpServletRequest request) {
+        return envelope(HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE", "Inspector profile unavailable", request);
+    }
+
     @ExceptionHandler(com.agricontract.inspection.application.exception.Level2IntakeException.class)
     ResponseEntity<ErrorEnvelope> level2(com.agricontract.inspection.application.exception.Level2IntakeException failure, HttpServletRequest request) {
         return envelope(HttpStatus.valueOf(failure.status()), failure.code(), failure.code(), request);
@@ -38,8 +43,8 @@ public class ReportEndpointErrors extends ErrorEnvelopeExceptionHandler {
             case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case VALIDATION_ERROR -> HttpStatus.BAD_REQUEST;
-            case LEVEL2_ORG_EXISTS, IDEMPOTENCY_KEY_REUSED -> HttpStatus.CONFLICT;
-            case LEVEL2_ORG_NOT_FOUND, LEVEL2_ORG_NOT_ALLOWED, LEVEL2_COMMISSION_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case LEVEL2_ORG_EXISTS, IDEMPOTENCY_KEY_REUSED, ASSIGNMENT_STATE_CONFLICT -> HttpStatus.CONFLICT;
+            case LEVEL2_ORG_NOT_FOUND, LEVEL2_ORG_NOT_ALLOWED, LEVEL2_COMMISSION_NOT_FOUND, REPORT_NOT_FOUND, ASSIGNMENT_NOT_FOUND -> HttpStatus.NOT_FOUND;
         };
         return envelope(status,failure.code().name(),failure.code().name(),request);
     }

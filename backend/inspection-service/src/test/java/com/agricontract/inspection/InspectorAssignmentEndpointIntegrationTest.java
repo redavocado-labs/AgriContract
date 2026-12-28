@@ -63,12 +63,18 @@ class InspectorAssignmentEndpointIntegrationTest {
     private final String otherInspector = id();
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.agricontract.inspection.application.port.InspectionSnapshots snapshots;
+    @Autowired com.agricontract.inspection.application.port.TransactionRunner transactions;
+    @Autowired com.agricontract.inspection.application.usecase.HandleLevel15AssignmentCommand commands;
+    @Autowired com.agricontract.inspection.application.usecase.ManageLevel15Assignments lifecycle;
     @MockBean InspectorEligibilityPort users;
     private final ObjectMapper json = new ObjectMapper();
 
     @BeforeEach void setup() {
         jdbc.update("DELETE FROM inspection_report");
+        jdbc.update("DELETE FROM level1_5_report_file");
         jdbc.update("DELETE FROM level1_5_inspection_assignment");
+        jdbc.update("DELETE FROM inspection_request_snapshot");
         when(users.load(inspector)).thenReturn(new InspectorEligibility(inspector, "INSPECTOR", "VERIFIED", null));
     }
 
@@ -105,8 +111,118 @@ class InspectorAssignmentEndpointIntegrationTest {
         for (JsonNode row : rows) {
             assertThat(schema.validate(row)).isEmpty();
             assertThat(row.properties()).extracting(entry -> entry.getKey()).containsExactlyInAnyOrder(
-                    "commissionId", "contractId", "milestoneId", "assignedAt", "reportDueAt", "endedAt", "status");
+                    "commissionId", "contractId", "milestoneId", "assignedAt", "reportDueAt", "endedAt", "status", "declineAllowed");
         }
+    }
+
+    @Test void declineAllowedUsesPersistedDeadlineStrictlyAndNeverAllowsEndedAssignments() {
+        String commission = assignment(inspector, NOW, NOW.plusSeconds(86400), null);
+        var deadline = NOW.plusSeconds(3600);
+        for (var at : java.util.List.of(deadline.minusNanos(1000), deadline, deadline.plusNanos(1000))) {
+            var query = new com.agricontract.inspection.infrastructure.persistence.JdbcInspectorAssignmentQuery(
+                    jdbc, java.time.Clock.fixed(at, java.time.ZoneOffset.UTC), json);
+            assertThat(query.findForInspector(inspector).getFirst().declineAllowed()).isEqualTo(at.isBefore(deadline));
+        }
+        jdbc.update("UPDATE level1_5_inspection_assignment SET ended_at=? WHERE commission_id=?", Timestamp.from(NOW), commission);
+        var query = new com.agricontract.inspection.infrastructure.persistence.JdbcInspectorAssignmentQuery(
+                jdbc, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC), json);
+        assertThat(query.findForInspector(inspector).getFirst().declineAllowed()).isFalse();
+    }
+
+    @Test void signedSnapshotIsScopedToMilestoneSurvivesReassignmentAndOmitsMissingGoods() throws Exception {
+        String contract = id(), milestone = id(), first = id(), second = id();
+        assignment(first, inspector, contract, milestone, NOW.minusSeconds(10), NOW.plusSeconds(100), NOW);
+        assignment(second, inspector, contract, milestone, NOW, NOW.plusSeconds(100), null);
+        String missing = assignment(inspector, NOW.minusSeconds(20), NOW.plusSeconds(100), null);
+        String snapshot = """
+                {"productName":"Signed coffee","milestoneIndex":2,"committedQuantityKg":123.456789,
+                "issueType":null,"warehouseLocation":null,"qualityLimits":{"type":"ROBUSTA",
+                "moisturePercent":12.5,"foreignMatterPercent":0.25,"blackBrokenBeansPercent":1}}
+                """;
+        jdbc.update("UPDATE level1_5_inspection_assignment SET goods=?,buyer_organization_id=?,seller_organization_id=? WHERE contract_id=? AND milestone_id=?", snapshot, id(), id(), contract, milestone);
+        var rows = json.readTree(mvc.perform(authenticatedGet()).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode openApi = new ObjectMapper(new YAMLFactory()).readTree(Path.of(
+                System.getProperty("contracts.directory"), "events", "supplementary-services-api.yaml").toFile());
+        var schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(
+                openApi.path("components").path("schemas").path("InspectorAssignment"));
+        for (var row : rows) {
+            assertThat(schema.validate(row)).isEmpty();
+            if (row.path("commissionId").asText().equals(missing)) assertThat(row.has("goods")).isFalse();
+            else assertThat(row.get("goods")).isEqualTo(json.readTree(snapshot));
+            assertThat(row.has("buyerOrganizationId")).isFalse();
+            assertThat(row.has("sellerOrganizationId")).isFalse();
+        }
+    }
+
+    @Test void snapshotRetentionPreservesPrecisionAndRollsBackAtomically() {
+        String contract = id(), milestone = id(), buyer = id(), seller = id();
+        var goods = new com.agricontract.inspection.application.dto.InspectionGoods("Coffee", 1,
+                new java.math.BigDecimal("100.123456789012345678901"), null, null,
+                new com.agricontract.inspection.application.dto.InspectionGoods.QualityLimits("ROBUSTA",
+                        java.math.BigDecimal.TEN, java.math.BigDecimal.ZERO, java.math.BigDecimal.ONE));
+        var request = new com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand(
+                contract, milestone, 2, null, UUID.randomUUID(), id(), "inspection.level1_5_requested", buyer, seller, goods);
+        transactions.inTransaction(() -> { snapshots.retain(request); snapshots.retain(request); });
+        var row = jdbc.queryForMap("SELECT * FROM inspection_request_snapshot WHERE contract_id=? AND milestone_id=?", contract, milestone);
+        assertThat(row.get("buyer_organization_id")).isEqualTo(buyer);
+        assertThat(row.get("seller_organization_id")).isEqualTo(seller);
+        assertThat(row.get("goods")).isNotNull();
+        assertThat(row.get("goods").toString()).contains("100.123456789012345678901");
+        var rolledBack = new com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand(
+                id(), id(), 2, null, UUID.randomUUID(), id(), "inspection.level1_5_requested", buyer, seller, goods);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> transactions.inTransaction((Runnable) () -> {
+            snapshots.retain(rolledBack); throw new IllegalStateException("outbox failure");
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(count("inspection_request_snapshot")).isEqualTo(1);
+    }
+
+    @Test void requestSnapshotSurvivesWaitingAndIsFrozenOnEachCommission() {
+        String contract = id(), milestone = id(), buyer = id(), seller = id();
+        var quality = new com.agricontract.inspection.application.dto.InspectionGoods.QualityLimits("ROBUSTA",
+                java.math.BigDecimal.TEN, java.math.BigDecimal.ZERO, java.math.BigDecimal.ONE);
+        var goods = new com.agricontract.inspection.application.dto.InspectionGoods("First", 1,
+                new java.math.BigDecimal("100.123456789012345678901"), "QUANTITY", null, quality);
+        var request = new com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand(
+                contract, milestone, 2, null, UUID.randomUUID(), id(), "inspection.level1_5_requested", buyer, seller, goods);
+        when(users.loadEligibleInspectors()).thenThrow(new EligibilityUnavailableException()).thenReturn(java.util.List.of());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> commands.requested(request))
+                .isInstanceOf(EligibilityUnavailableException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_request_snapshot WHERE contract_id=?", Integer.class, contract)).isZero();
+        commands.requested(request);
+        commands.requested(request);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level1_5_inspection_assignment WHERE contract_id=?", Integer.class, contract)).isZero();
+        when(users.loadEligibleInspectors()).thenReturn(java.util.List.of(new InspectorEligibilityPort.EligibleInspector(inspector, null)));
+        when(users.loadInspectorEmail(inspector)).thenReturn("inspector@example.org");
+        when(users.loadAssignmentRecipient(inspector)).thenReturn(new InspectorEligibilityPort.AssignmentRecipient("inspector@example.org", new InspectorEligibility(inspector, "INSPECTOR", "VERIFIED", null)));
+        var key = new com.agricontract.inspection.domain.model.WaitingAssignment.Key(contract, milestone);
+        lifecycle.retryWaiting(key);
+        var first = jdbc.queryForMap("SELECT commission_id,goods,buyer_organization_id,seller_organization_id FROM level1_5_inspection_assignment WHERE contract_id=?", contract);
+        assertThat(first.get("goods").toString()).contains("First", "100.123456789012345678901");
+        assertThat(first.get("buyer_organization_id")).isEqualTo(buyer);
+        assertThat(first.get("seller_organization_id")).isEqualTo(seller);
+        // A duplicate source event cannot overwrite the frozen commission.
+        commands.requested(request);
+        when(users.loadEligibleInspectors()).thenReturn(java.util.List.of(new InspectorEligibilityPort.EligibleInspector(inspector, null), new InspectorEligibilityPort.EligibleInspector(otherInspector, null)));
+        when(users.loadInspectorEmail(otherInspector)).thenReturn("other@example.org");
+        when(users.loadAssignmentRecipient(otherInspector)).thenReturn(new InspectorEligibilityPort.AssignmentRecipient("other@example.org", new InspectorEligibility(otherInspector, "INSPECTOR", "VERIFIED", null)));
+        jdbc.update("UPDATE level1_5_inspection_assignment SET report_due_at=assigned_at WHERE commission_id=?", first.get("commission_id"));
+        lifecycle.timeout(first.get("commission_id").toString());
+        var replacement = jdbc.queryForMap("SELECT inspector_id,goods,buyer_organization_id FROM level1_5_inspection_assignment WHERE contract_id=? AND ended_at IS NULL", contract);
+        assertThat(replacement.get("inspector_id")).isEqualTo(otherInspector);
+        assertThat(replacement.get("goods")).isEqualTo(first.get("goods"));
+        assertThat(replacement.get("buyer_organization_id")).isEqualTo(buyer);
+        lifecycle.cancel(contract, milestone, Instant.now(), id(), id());
+        String nextInspector = id();
+        when(users.loadEligibleInspectors()).thenReturn(java.util.List.of(new InspectorEligibilityPort.EligibleInspector(nextInspector, null)));
+        when(users.loadInspectorEmail(nextInspector)).thenReturn("next@example.org");
+        when(users.loadAssignmentRecipient(nextInspector)).thenReturn(new InspectorEligibilityPort.AssignmentRecipient("next@example.org", new InspectorEligibility(nextInspector, "INSPECTOR", "VERIFIED", null)));
+        commands.requested(new com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand(
+                contract, milestone, 2, null, UUID.randomUUID(), id(), "inspection.level1_5_requested"));
+        var current = jdbc.queryForMap("SELECT goods,buyer_organization_id,seller_organization_id FROM level1_5_inspection_assignment WHERE contract_id=? AND ended_at IS NULL", contract);
+        assertThat(current.get("goods")).isNull();
+        assertThat(current.get("buyer_organization_id")).isNull();
+        assertThat(current.get("seller_organization_id")).isNull();
+        assertThat(jdbc.queryForObject("SELECT goods FROM level1_5_inspection_assignment WHERE commission_id=?", String.class, first.get("commission_id"))).isEqualTo(first.get("goods"));
     }
 
     @Test void identityHeadersAndClientInspectorIdCannotEscapeAuthenticatedScope() throws Exception {
@@ -201,6 +317,62 @@ class InspectorAssignmentEndpointIntegrationTest {
                 .andExpect(jsonPath("$[0].commissionId").value(commission))
                 .andExpect(jsonPath("$[0].status").value("CANCELLED"));
         assertNeitherWriteEndpointIsAuthorized(contract, milestone);
+    }
+
+    @Test void ownReportReadUsesPersistedBindingAndDoesNotExposeAnotherAssignment() throws Exception {
+        String own = assignment(inspector, NOW.minusSeconds(100), NOW.plusSeconds(100), NOW);
+        String foreign = assignment(otherInspector, NOW.minusSeconds(100), NOW.plusSeconds(100), NOW);
+        String pending = assignment(inspector, NOW, NOW.plusSeconds(86400), null);
+        report(own);
+        report(foreign);
+        String file = id();
+        jdbc.update("INSERT INTO level1_5_report_file(file_id,commission_id,uploaded_at) VALUES (?,?,?)", file, own, Timestamp.from(NOW));
+        String result = """
+                {"resultSchemaVersion":"1.0","measuredQuantityKg":100.123,"acceptedQuantityKg":99.123,
+                 "measurementStatus":"COMPLETE","actualQualityMetrics":{"commodity":"COFFEE","type":"ROBUSTA",
+                 "moisturePercent":12.34,"foreignMatterPercent":0,"blackBrokenBeansPercent":0},
+                 "determinedAt":"2026-11-20T10:00:00.000Z"}
+                """;
+        jdbc.update("UPDATE inspection_report SET report_file_id=?,normalized_result=? WHERE l15_commission_id=?", file, result, own);
+        var response = mvc.perform(reportGet(own)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reportFileId").value(file)).andReturn();
+        assertThat(json.readTree(response.getResponse().getContentAsString()).path("normalizedResult")).isEqualTo(json.readTree(result));
+        // The foreign legacy row must be denied before its report is materialized.
+        mvc.perform(reportGet(foreign)).andExpect(status().isForbidden());
+        mvc.perform(reportGet(pending)).andExpect(status().isNotFound());
+        mvc.perform(reportGet(id())).andExpect(status().isNotFound());
+        verifyNoInteractions(users);
+    }
+
+    @Test void staffListFiltersDerivedStatesOrdersOverdueFirstAndPaginates() throws Exception {
+        String overdue = assignment(inspector, NOW.minusSeconds(300), NOW.minusSeconds(100), null);
+        String expired = assignment(inspector, NOW.minusSeconds(400), NOW.minusSeconds(200), NOW);
+        String cancelled = assignment(otherInspector, NOW.minusSeconds(400), NOW.plusSeconds(100), NOW);
+        String submitted = assignment(inspector, NOW.minusSeconds(400), NOW.plusSeconds(100), NOW);
+        report(submitted);
+        when(users.loadInspectorOrganizationName(inspector)).thenReturn("Inspection organisation");
+        when(users.loadInspectorOrganizationName(otherInspector)).thenReturn(null);
+        mvc.perform(staffGet("?size=1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].commissionId").value(overdue))
+                .andExpect(jsonPath("$.content[0].inspectorOrgName").value("Inspection organisation"))
+                .andExpect(jsonPath("$.totalElements").value(4)).andExpect(jsonPath("$.totalPages").value(4));
+        for (var entry : java.util.Map.of("PENDING", overdue, "EXPIRED", expired, "CANCELLED", cancelled, "SUBMITTED", submitted).entrySet()) {
+            mvc.perform(staffGet("?status=" + entry.getKey())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].commissionId").value(entry.getValue()))
+                    .andExpect(jsonPath("$.totalElements").value(1));
+        }
+        mvc.perform(staffGet("?page=2&size=2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.totalElements").value(4));
+    }
+
+    private MockHttpServletRequestBuilder reportGet(String commission) {
+        return get(PATH + "/" + commission + "/report").header("X-Gateway-Secret", "test-gateway")
+                .header("X-User-Id", inspector).header("X-User-Role", "INSPECTOR");
+    }
+
+    private MockHttpServletRequestBuilder staffGet(String query) {
+        return get("/api/v1/admin/inspections/assignments" + query).header("X-Gateway-Secret", "test-gateway")
+                .header("X-User-Id", id()).header("X-User-Role", "OPERATOR");
     }
 
     private void assertNeitherWriteEndpointIsAuthorized(String contract, String milestone) throws Exception {

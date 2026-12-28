@@ -14,7 +14,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /** Inspection-side D60/D62 HTTP client. Non-2xx and malformed responses fail closed. */
-public final class FileServiceClient implements com.agricontract.inspection.application.port.ReportFileStore {
+public final class FileServiceClient implements com.agricontract.inspection.application.port.ReportFileStore,
+        com.agricontract.inspection.application.port.ReportFileDownloads {
     private static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
     private static final Set<String> TYPES = Set.of("image/jpeg", "image/png", "application/pdf");
     private static final Set<String> STATUSES = Set.of("PROCESSING", "READY", "FAILED");
@@ -104,6 +105,31 @@ public final class FileServiceClient implements com.agricontract.inspection.appl
                     });
         } catch (NotReady | Unavailable failure) { throw failure; }
         catch (RuntimeException failure) { throw new Unavailable("File retrieval unavailable", failure); }
+    }
+
+    @Override
+    public com.agricontract.inspection.application.dto.FileContent read(String fileId) {
+        String key = UUID.fromString(fileId).toString();
+        try {
+            return http.execute(endpoint("/internal/v1/files/" + key), HttpMethod.GET,
+                    request -> request.getHeaders().set("X-Internal-Secret", secret), response -> {
+                        if (response.getStatusCode().value() == 404)
+                            throw new com.agricontract.inspection.application.exception.Level2IntakeException(404, "REPORT_FILE_NOT_FOUND");
+                        if (response.getStatusCode().value() != 200) throw new Unavailable("File retrieval failed");
+                        var type = response.getHeaders().getContentType();
+                        String mime = type == null ? "" : type.getType() + "/" + type.getSubtype();
+                        if (!TYPES.contains(mime)) throw new Unavailable("Invalid file content type");
+                        long declared = response.getHeaders().getContentLength();
+                        if (declared < 1 || declared > MAX_FILE_BYTES) throw new Unavailable("Invalid file length");
+                        byte[] bytes = readBounded(response.getBody(), MAX_FILE_BYTES);
+                        if (bytes.length == 0 || (declared >= 0 && declared != bytes.length))
+                            throw new Unavailable("Incomplete file response");
+                        return new com.agricontract.inspection.application.dto.FileContent(mime, bytes);
+                    });
+        } catch (com.agricontract.inspection.application.exception.Level2IntakeException failure) { throw failure; }
+        catch (RuntimeException failure) {
+            throw new com.agricontract.inspection.application.exception.Level2IntakeException(503, "DEPENDENCY_UNAVAILABLE");
+        }
     }
 
     public void confirmAttached(String fileId) {

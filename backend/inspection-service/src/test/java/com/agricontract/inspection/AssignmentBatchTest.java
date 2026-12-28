@@ -19,7 +19,7 @@ class AssignmentBatchTest {
     private final ManageLevel15Assignments lifecycle = spy(new ManageLevel15Assignments(assignments,
             mock(com.agricontract.inspection.domain.repository.Level15ReportRepository.class),
             mock(InspectorEligibilityPort.class), mock(VietnamBusinessDays.class), mock(RandomGenerator.class),
-            mock(AssignmentAlerts.class), Clock.fixed(now, ZoneOffset.UTC), mock(TransactionRunner.class), waiting, Duration.ofHours(1)));
+            mock(AssignmentAlerts.class), Clock.fixed(now, ZoneOffset.UTC), mock(TransactionRunner.class), waiting, Duration.ofHours(1), mock(InspectionSnapshots.class)));
 
     @Test void waitingScanAdvancesPastFailedRowsAcrossFullPagesAndRetriesNextPass() {
         var page = IntStream.range(0, 100).mapToObj(i -> new WaitingAssignment.Key("contract", "m" + i)).toList();

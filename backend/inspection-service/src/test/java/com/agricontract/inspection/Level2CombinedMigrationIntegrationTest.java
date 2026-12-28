@@ -14,7 +14,7 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** Uses the actual merged V1-V9 files and the unpublished V10-V11 files. */
+/** Exercises fresh installation and checksum-preserving upgrades through the latest migration. */
 @Testcontainers
 class Level2CombinedMigrationIntegrationTest {
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42");
@@ -22,7 +22,7 @@ class Level2CombinedMigrationIntegrationTest {
 
     @Test void migratesFreshAndUpgradesRealV9WithoutChangingChecksums() {
         var fresh = Flyway.configure().dataSource(FRESH.getJdbcUrl(), FRESH.getUsername(), FRESH.getPassword()).load();
-        assertThat(fresh.migrate().migrationsExecuted).isEqualTo(13);
+        assertThat(fresh.migrate().migrationsExecuted).isEqualTo(16);
         fresh.validate();
 
         var flyway = Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()).load();
@@ -35,7 +35,7 @@ class Level2CombinedMigrationIntegrationTest {
         jdbc.update("INSERT INTO inspection_report (report_id,tier,status,content,report_file_hash) VALUES (?,'LEVEL_2','PENDING_REVIEW','{}',?)",
                 report, "a".repeat(64));
 
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(7);
         flyway.validate();
         assertThat(jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7','8','9') ORDER BY installed_rank"))
                 .isEqualTo(history);

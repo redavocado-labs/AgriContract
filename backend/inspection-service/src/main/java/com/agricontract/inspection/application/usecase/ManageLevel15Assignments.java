@@ -1,5 +1,10 @@
 package com.agricontract.inspection.application.usecase;
 
+import com.agricontract.inspection.application.exception.Level2OperationException;
+import com.agricontract.inspection.domain.service.AssignmentDeclinePolicy;
+
+import com.agricontract.inspection.application.port.InspectionSnapshots;
+
 import com.agricontract.inspection.application.dto.Level15AssignmentRequestedCommand;
 import com.agricontract.inspection.application.dto.StaffAccountChangedCommand;
 import com.agricontract.inspection.application.port.AssignmentAlerts;
@@ -41,6 +46,7 @@ public class ManageLevel15Assignments {
     private final TransactionRunner transactions;
     private final AssignmentWaitingRepository waiting;
     @lombok.NonNull private final Duration freeCancellationWindow;
+    private final InspectionSnapshots snapshots;
 
     public void requested(Level15AssignmentRequestedCommand request) {
         transactions.inReadCommittedTransaction(() -> {
@@ -48,6 +54,9 @@ public class ManageLevel15Assignments {
             if (assignments.active(request.contractId(), request.milestoneId()).isPresent()) {
                 return;
             }
+            if (waiting.lock(new WaitingAssignment.Key(request.contractId(), request.milestoneId())).isPresent()) return;
+            // Keep this request's signed context while waiting and copy it onto each new commission.
+            snapshots.retain(request);
             pick(request.contractId(), request.milestoneId(), request.reportDueBusinessDays(),
                     request.initiatedByActorId(), "contract-service",
                     WaitingAssignment.Reason.NO_ELIGIBLE, Set.of(), request.correlationId(), request.eventId().toString());
@@ -99,6 +108,31 @@ public class ManageLevel15Assignments {
             }
             replace(old, old.reportDueAt(), UUID.randomUUID().toString(), null);
         });
+    }
+
+    public void decline(String commissionId, String inspectorId, String correlationId) {
+        transactions.inExistingTransaction(() -> {
+            var initial = assignments.find(commissionId).orElseThrow(() -> declineFailure(
+                    Level2OperationException.Code.ASSIGNMENT_NOT_FOUND));
+            if (!initial.inspectorId().equals(inspectorId)) throw declineFailure(
+                    Level2OperationException.Code.FORBIDDEN);
+            assignments.lock(initial.contractId(), initial.milestoneId());
+            var current = assignments.active(initial.contractId(), initial.milestoneId());
+            Instant at = clock.instant();
+            if (current.isEmpty() || !current.get().commissionId().equals(commissionId)
+                    || !AssignmentDeclinePolicy.allowed(
+                            current.get().endedAt(), current.get().freeCancelUntil(), at)
+                    || reports.hasConfirmedReport(commissionId)) throw declineFailure(
+                    Level2OperationException.Code.ASSIGNMENT_STATE_CONFLICT);
+            // The same replacement path as timeout and staff changes: previous-assignee exclusion,
+            // licence checks, D49 waiting, fresh deadlines and outbox writes remain authoritative.
+            replace(current.get(), at.truncatedTo(ChronoUnit.MICROS), correlationId, null);
+        });
+    }
+
+    private static Level2OperationException declineFailure(
+            Level2OperationException.Code code) {
+        return new Level2OperationException(code);
     }
 
     public void staffChanged(StaffAccountChangedCommand change) {

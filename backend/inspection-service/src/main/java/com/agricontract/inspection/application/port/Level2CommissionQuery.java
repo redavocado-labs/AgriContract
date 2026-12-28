@@ -6,5 +6,5 @@ import java.util.Optional;
 
 public interface Level2CommissionQuery {
     Optional<CommissionDetails> latest(String contractId, String milestoneId);
-    List<CommissionDetails> list(String status);
+    List<CommissionDetails> list(String status, String q);
 }

@@ -88,6 +88,7 @@ class ScaffoldBoundaryTest {
     @Autowired PlatformTransactionManager transactions;
     @MockBean InspectorEligibilityPort users;
     @MockBean FileServiceClient files;
+    @MockBean com.agricontract.inspection.application.port.OrganizationMemberships memberships;
 
     @BeforeEach
     void fixtures() {
@@ -195,7 +196,8 @@ class ScaffoldBoundaryTest {
         assertThat(mappings.getHandlerMethods().values())
                 .filteredOn(handler -> handler.getBeanType().getPackageName().startsWith("com.agricontract.inspection"))
                 .extracting(handler -> handler.getBeanType().getSimpleName())
-                .containsExactlyInAnyOrder("ReportFileUploadController", "ReportSubmissionController",
+                .containsExactlyInAnyOrder("ReportFileReadController", "ReportFileReadController", "ReportFileUploadController", "ReportSubmissionController",
+                        "InspectorReportController", "StaffInspectionController", "InspectionAssignmentDeclineController",
                         "InspectorAssignmentController", "Level2Controller", "Level2Controller", "Level2Controller",
                         "Level2Controller", "Level2Controller", "Level2Controller",
                         "Level2IntakeController", "Level2IntakeController", "Level2IntakeController",
@@ -260,6 +262,24 @@ class ScaffoldBoundaryTest {
                     .header("X-User-Auth-Time", Long.toString(now.getEpochSecond()))
                     .header("Idempotency-Key", "same-key").contentType("application/json").content(body))
                     .andExpect(status().isCreated());
+            String readPath="/api/v1/inspections/"+CONTRACT+"/milestones/"+MILESTONE+"/report-files/"+file;
+            when(files.read(file)).thenReturn(new com.agricontract.inspection.application.dto.FileContent("image/png",new byte[]{1,2,3}));
+            mvc.perform(get(readPath).header("X-User-Id",INSPECTOR_A).header("X-User-Role","INSPECTOR")
+                    .header("X-Gateway-Secret","test-gateway-secret"))
+                    .andExpect(status().isOk()).andExpect(header().string("Content-Type","image/png"))
+                    .andExpect(header().string("Content-Disposition","inline; filename=\"inspection-report-"+file+".png\""));
+            mvc.perform(get(readPath).header("X-User-Id",INSPECTOR_B).header("X-User-Role","INSPECTOR")
+                    .header("X-Gateway-Secret","test-gateway-secret")).andExpect(status().isForbidden());
+            mvc.perform(get(readPath.replace(CONTRACT,UUID.randomUUID().toString())).header("X-User-Id",INSPECTOR_A)
+                    .header("X-User-Role","INSPECTOR").header("X-Gateway-Secret","test-gateway-secret")).andExpect(status().isNotFound());
+            String org=UUID.randomUUID().toString();
+            jdbc.update("UPDATE level1_5_inspection_assignment SET buyer_organization_id=? WHERE commission_id=?",org,commission);
+            when(memberships.find(INSPECTOR_B)).thenReturn(java.util.Optional.of(new com.agricontract.inspection.application.port.OrganizationMemberships.Membership(org,false)));
+            mvc.perform(get(readPath).header("X-User-Id",INSPECTOR_B).header("X-User-Role","BUYER")
+                    .header("X-Gateway-Secret","test-gateway-secret")).andExpect(status().isOk());
+            when(files.read(file)).thenThrow(new com.agricontract.inspection.application.exception.Level2IntakeException(404,"REPORT_FILE_NOT_FOUND"));
+            mvc.perform(get(readPath).header("X-User-Id",INSPECTOR_A).header("X-User-Role","INSPECTOR")
+                    .header("X-Gateway-Secret","test-gateway-secret")).andExpect(status().isNotFound());
             String correlation = UUID.randomUUID().toString();
             mvc.perform(post(path).header("X-User-Id", INSPECTOR_A).header("X-User-Role", "INSPECTOR")
                     .header("X-Gateway-Secret", "test-gateway-secret").header("X-User-Auth-Time", Long.toString(now.getEpochSecond()))

@@ -74,6 +74,13 @@ public class JdbcAssignmentLifecycleRepository implements AssignmentLifecycleRep
                 """, a.commissionId(), a.contractId(), a.milestoneId(), a.inspectorId(), Timestamp.from(a.assignedAt()),
                 a.assignedByService(), a.initiatedByActorId(), a.reportDueBusinessDays(), Timestamp.from(a.reportDueAt()),
                 Timestamp.from(java.util.Objects.requireNonNull(a.freeCancelUntil(), "freeCancelUntil")));
+        jdbc.update("""
+                UPDATE level1_5_inspection_assignment a
+                JOIN inspection_request_snapshot s ON s.contract_id=a.contract_id AND s.milestone_id=a.milestone_id
+                SET a.buyer_organization_id=s.buyer_organization_id,
+                    a.seller_organization_id=s.seller_organization_id,a.goods=s.goods
+                WHERE a.commission_id=?
+                """, a.commissionId());
     }
 
     @Override

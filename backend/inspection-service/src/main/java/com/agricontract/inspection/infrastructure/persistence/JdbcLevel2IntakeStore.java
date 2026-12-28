@@ -80,6 +80,9 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
     @Override public Optional<Notice> lockNotice(String id) {
         return jdbc.query("SELECT * FROM level2_email_notice WHERE event_id=? FOR UPDATE", this::notice, id).stream().findFirst();
     }
+    @Override public boolean wasOpened(String id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT opened_at IS NOT NULL FROM inspection_report WHERE report_id=? AND tier='LEVEL_2'", Boolean.class, id));
+    }
     @Override public boolean hasConfirmedReport(Commission c) {
         return !jdbc.queryForList("SELECT report_id FROM inspection_report WHERE contract_id=? AND milestone_id=? AND tier='LEVEL_2' AND status='CONFIRMED' FOR UPDATE",
                 c.contractId(), c.milestoneId()).isEmpty();

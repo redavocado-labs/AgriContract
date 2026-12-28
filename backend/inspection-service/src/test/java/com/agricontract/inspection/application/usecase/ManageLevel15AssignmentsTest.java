@@ -36,12 +36,13 @@ class ManageLevel15AssignmentsTest {
     private final RandomGenerator random = mock(RandomGenerator.class);
     private final AssignmentWaitingRepository waiting = mock(AssignmentWaitingRepository.class);
     private final AssignmentAlerts alerts = mock(AssignmentAlerts.class);
+    private final com.agricontract.inspection.application.port.InspectionSnapshots snapshots = mock(com.agricontract.inspection.application.port.InspectionSnapshots.class);
     private final DirectTransactionRunner transactions = spy(new DirectTransactionRunner());
     private final VietnamBusinessDays calendar = VietnamBusinessDays.fromConfiguration("2026-01-01");
     private final ManageLevel15Assignments lifecycle = new ManageLevel15Assignments(
             assignments, mock(com.agricontract.inspection.domain.repository.Level15ReportRepository.class),
             inspectors, calendar, random, alerts, Clock.fixed(NOW, ZoneOffset.UTC), transactions, waiting,
-            java.time.Duration.ofHours(4));
+            java.time.Duration.ofHours(4), snapshots);
 
     @BeforeEach
     void reserveNewRequest() {
@@ -63,6 +64,10 @@ class ManageLevel15AssignmentsTest {
         assertThat(inserted.getValue().assignedAt()).isEqualTo(NOW);
         assertThat(inserted.getValue().reportDueAt()).isEqualTo(calendar.deadline(NOW, 1));
         verify(transactions).inReadCommittedTransaction(any(Runnable.class));
+        var order = inOrder(assignments, snapshots);
+        order.verify(assignments).lock("contract", "milestone");
+        order.verify(snapshots).retain(request());
+        order.verify(assignments).insert(any());
     }
 
     @Test
@@ -70,7 +75,7 @@ class ManageLevel15AssignmentsTest {
         when(assignments.active("contract", "milestone")).thenReturn(Optional.of(assignment(NOW)));
         lifecycle.requested(request());
         verify(assignments, never()).insert(any());
-        verifyNoInteractions(inspectors, random, alerts);
+        verifyNoInteractions(inspectors, random, alerts, snapshots);
     }
 
     @Test
@@ -111,11 +116,20 @@ class ManageLevel15AssignmentsTest {
 
     @Test
     void waitingRequestIsNoOpWithoutLookingUpEligibility() {
-        when(waiting.tryReserve(any())).thenReturn(false);
+        when(waiting.lock(any())).thenReturn(Optional.of(new WaitingAssignment("contract", "milestone", WaitingAssignment.Reason.NO_ELIGIBLE,
+                1, "contract-service", "actor", NOW, NOW, null)));
         lifecycle.requested(request());
         verify(assignments, never()).insert(any());
         verify(waiting, never()).delete(any());
-        verifyNoInteractions(inspectors, random, alerts);
+        verifyNoInteractions(inspectors, random, alerts, snapshots);
+    }
+
+    @Test void snapshotFailureDoesNotCreateAnAssignmentAndRemainsRetryable() {
+        doThrow(new IllegalStateException("snapshot unavailable")).when(snapshots).retain(any());
+        assertThatThrownBy(() -> lifecycle.requested(request())).hasMessage("snapshot unavailable");
+        verify(assignments, never()).insert(any());
+        verify(waiting, never()).tryReserve(any());
+        verifyNoInteractions(inspectors, alerts);
     }
 
     @Test

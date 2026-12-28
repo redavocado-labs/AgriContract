@@ -218,6 +218,30 @@ public class InternalUserEligibilityClient implements InspectorEligibilityPort, 
         }
     }
 
+    @Override
+    public String loadInspectorOrganizationName(String inspectorId) {
+        try {
+            if (!UUID.fromString(inspectorId).toString().equals(inspectorId)) throw new InvalidEligibility("identity_mismatch");
+            JsonNode body = client.get().uri("/internal/v1/users/{userId}", inspectorId)
+                    .exchange((request, response) -> {
+                        if (!response.getStatusCode().is2xxSuccessful()) throw new InvalidEligibility("dependency_http");
+                        var type = response.getHeaders().getContentType();
+                        if (type == null || !(MediaType.APPLICATION_JSON.isCompatibleWith(type)
+                                || new MediaType("application", "*+json").isCompatibleWith(type)))
+                            throw new InvalidEligibility("malformed_response");
+                        return eligiblePoolReader.readValue(bounded(response.getBody(), 65536));
+                    });
+            if (body == null || !body.isObject() || !inspectorId.equals(requiredText(body, "userId"))
+                    || !body.has("organizationName")) throw new InvalidEligibility("malformed_response");
+            var name = body.get("organizationName");
+            if (name.isNull()) return null;
+            if (!name.isTextual()) throw new InvalidEligibility("malformed_response");
+            return name.textValue();
+        } catch (RuntimeException failure) {
+            throw unavailable("profile_lookup");
+        }
+    }
+
     private static EligibilityUnavailableException unavailable(String category) {
         // Only bounded, locally defined categories: never pass the exception or remote data to the logger.
         LOG.warn("eligibility_dependency_failure category={}", category);

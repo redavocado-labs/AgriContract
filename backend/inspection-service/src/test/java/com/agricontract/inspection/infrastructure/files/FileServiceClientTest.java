@@ -40,6 +40,7 @@ class FileServiceClientTest {
                 exchange.sendResponseHeaders(200, -1);
             } else if (path.endsWith(file)) {
                 byte[] response = "verified bytes".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/pdf");
                 exchange.sendResponseHeaders(200, response.length); exchange.getResponseBody().write(response);
             } else exchange.sendResponseHeaders(404, -1);
             exchange.close();
@@ -64,6 +65,15 @@ class FileServiceClientTest {
         assertThat(client.getReady(file)).isEqualTo("verified bytes".getBytes(StandardCharsets.UTF_8));
         assertThatThrownBy(() -> client.getReady(UUID.randomUUID().toString())).isInstanceOf(FileServiceClient.NotReady.class);
         assertThatThrownBy(() -> client.getReady(empty)).isInstanceOf(FileServiceClient.Unavailable.class);
+    }
+
+    @Test void downloadUsesStoredTypeAndDistinguishesDeletedFromMalformed() {
+        var result = client.read(file);
+        assertThat(result.contentType()).isEqualTo("application/pdf");
+        assertThat(result.bytes()).isEqualTo("verified bytes".getBytes(StandardCharsets.UTF_8));
+        assertThat(secret.get()).isEqualTo("internal-test");
+        assertThatThrownBy(() -> client.read(UUID.randomUUID().toString())).hasMessage("REPORT_FILE_NOT_FOUND");
+        assertThatThrownBy(() -> client.read(empty)).hasMessage("DEPENDENCY_UNAVAILABLE");
     }
 
     @Test void confirmsAttachmentWithStableKeyAndRejectsInvalidUploads() {

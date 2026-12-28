@@ -30,8 +30,13 @@ public final class ReadLevel2Commissions {
         });
     }
     public List<CommissionDetails> list(String status) {
+        return list(status, null);
+    }
+    public List<CommissionDetails> list(String status, String q) {
         Level2Access.require(identity, "OPERATOR");
         if (status != null && !STATUSES.contains(status)) throw new Level2OperationException(VALIDATION_ERROR);
-        return transactions.inReadOnlyTransaction(() -> commissions.list(status));
+        if (q != null && (q.isEmpty() || q.codePointCount(0, q.length()) > 100))
+            throw new Level2OperationException(VALIDATION_ERROR);
+        return transactions.inReadOnlyTransaction(() -> commissions.list(status, q));
     }
 }
