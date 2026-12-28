@@ -15,6 +15,8 @@ interface EmptyStateProps extends Omit<ComponentProps<"div">, "children"> {
   actionLabel?: string
   actionHref?: string
   onAction?: () => void
+  /** Drop the border when the state sits inside a card (layout.md §3). */
+  plain?: boolean
 }
 
 const variantConfig: Record<
@@ -33,6 +35,7 @@ function EmptyState({
   actionLabel,
   actionHref,
   onAction,
+  plain = false,
   className,
   ...props
 }: EmptyStateProps) {
@@ -42,7 +45,8 @@ function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "rounded-md border-[0.5px] border-border bg-surface px-5 py-8 text-center",
+        "px-5 py-8 text-center",
+        !plain && "rounded-md border-[0.5px] border-border bg-surface",
         className
       )}
       {...props}

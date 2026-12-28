@@ -60,6 +60,7 @@ src/routes/           composition only; one page component per file
 | `ActionRow` | `RecordCard` when it represents a task, `QueueListWithPanel` items | **New** | `lead`, `title`, `meta`, `badge`, `tone`, `due`, `dueTone`, `cta`, `ctaVariant`, `to`, `highlight` | `40px 1fr`, button drops below |
 | `RecordCard` | — | Keep | Records with a code + several rows (e.g. a breach case) | Rows become one column |
 | `StatTile` | `metric-card.tsx` | Change + rename | `label`, `value`, `note`, `tone` | Value `nowrap`; ≥ 3 tiles → use `KeyValueList` |
+| `FactGrid` | — | New (#1073) | `items[{label, value, note?, icon?, tone?, wide?}]`, `columns`, `emphasis`, `variant` | Short key facts as tiles: 2 columns on phones, `wide: "phone"` for money. `variant="plain"` inside a card. Long prose → `KeyValueList` |
 | `KeyValueList` | — | Change | `items[{label, value, tone?}]`; `stackOnNarrow` **on by default** | One column |
 | `Stepper` | `stepper.tsx` + `vertical-stepper.tsx` | **Merge** | `steps[{label, when?}]`, `current`, `orientation: auto\|horizontal\|vertical` | Vertical |
 | `MilestoneTimeline` | — | Keep | Milestone list with meta (different from `Stepper`) | |

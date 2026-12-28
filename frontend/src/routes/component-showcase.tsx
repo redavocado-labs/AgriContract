@@ -1,3 +1,4 @@
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { useState } from "react"
 
 import {
@@ -199,7 +200,7 @@ export function ComponentShowcase() {
 
       <section className="space-y-4">
         <h2 className="text-h2 font-bold text-text-primary">
-          StatTile, KeyValueList, Stepper &amp; Deadline
+          StatTile, FactGrid, KeyValueList, Stepper &amp; Deadline
         </h2>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile label="Hợp đồng đang hoạt động" value="14" note="3 đợt giao trong tuần" />
@@ -211,6 +212,14 @@ export function ComponentShowcase() {
           <StatTile label="Việc cần xử lý" value="3" tone="warn" />
           <StatTile label="Điểm uy tín" value="92/100" tone="primary" />
         </div>
+        <FactGrid
+          items={[
+            { label: "Khối lượng", value: "12.000 kg", icon: "scale" },
+            { label: "Độ ẩm", value: "≤ 12,5 %" },
+            { label: "Đơn giá", value: "118.900,00 ₫/kg", tone: "primary" },
+            { label: "Giao từ", value: "15/01/2027", note: "3 đợt" },
+          ]}
+        />
         <KeyValueList
           items={[
             { label: "Tiêu chuẩn chất lượng", value: "TCVN 4193:2014" },

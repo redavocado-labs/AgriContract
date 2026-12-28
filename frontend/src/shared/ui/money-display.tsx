@@ -4,7 +4,8 @@ import { cn } from "@/shared/lib/utils"
 import { formatDecimalVnd } from "@/shared/lib/decimal-display"
 
 type MoneySign = "positive" | "negative" | "neutral"
-type MoneyEmphasis = "default" | "large"
+/** "inherit" takes font, size and weight from the parent (FactGrid tiles, headings). */
+type MoneyEmphasis = "default" | "large" | "inherit"
 
 interface MoneyDisplayProps extends Omit<ComponentProps<"span">, "children"> {
   /** Giá trị tuyệt đối — dấu +/- được quyết định bởi prop `sign`, không suy ra từ số âm. */
@@ -21,8 +22,9 @@ const signStyles: Record<MoneySign, { prefix: string; className: string }> = {
 }
 
 const emphasisStyles: Record<MoneyEmphasis, string> = {
-  default: "text-base font-medium",
-  large: "text-2xl font-medium",
+  default: "font-mono text-base font-medium",
+  large: "font-mono text-2xl font-medium",
+  inherit: "",
 }
 
 function MoneyDisplay({
@@ -46,9 +48,9 @@ function MoneyDisplay({
     <span
       data-slot="money-display"
       className={cn(
-        "whitespace-nowrap font-mono tabular-nums",
+        "whitespace-nowrap tabular-nums",
         emphasisStyles[emphasis],
-        signClassName,
+        (emphasis !== "inherit" || sign !== "neutral") && signClassName,
         className
       )}
       {...props}

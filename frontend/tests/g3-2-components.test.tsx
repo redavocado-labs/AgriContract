@@ -33,7 +33,7 @@ describe("G3.2 ActionRow and KeyValueList", () => {
     expect(screen.getByText("Đến lượt bạn cân hàng")).toBeTruthy()
     expect(screen.getByRole("link", { name: "Ghi nhận cân" })).toBeTruthy()
     expect(container.querySelector('[data-slot="action-row"]')?.className).toContain(
-      "border-info"
+      "border-l-info"
     )
 
     rerender(
