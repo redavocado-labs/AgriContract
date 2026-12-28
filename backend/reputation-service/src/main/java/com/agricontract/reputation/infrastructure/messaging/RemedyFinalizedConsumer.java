@@ -99,7 +99,11 @@ public class RemedyFinalizedConsumer {
 
     ProcessLockoutCommand command(EventEnvelope envelope, int count) {
         Map<String, Object> p = envelope.payload();
-        if (!p.keySet().equals(FIELDS)) throw invalid();
+        if (!p.keySet().containsAll(FIELDS) || p.keySet().stream().anyMatch(
+                key -> !FIELDS.contains(key) && !Set.of("buyerOrganizationId", "sellerOrganizationId").contains(key))) throw invalid();
+        for (String key : List.of("buyerOrganizationId", "sellerOrganizationId")) {
+            if (p.get(key) != null) id(p.get(key));
+        }
         UUID decision = id(p.get("remedyDecisionId"));
         id(p.get("attributionDecisionId"));
         if (p.get("breachCaseId") != null) id(p.get("breachCaseId"));
@@ -171,6 +175,7 @@ public class RemedyFinalizedConsumer {
     private static String decisionFingerprint(byte[] body, EventEnvelope envelope, int count) {
         try {
             var payload = (ObjectNode) CANONICAL.readTree(body).get("payload");
+            payload.remove(List.of("buyerOrganizationId", "sellerOrganizationId"));
             for (String field : List.of("remedyDecisionId", "attributionDecisionId", "breachCaseId", "contractId", "buyerId", "sellerId")) {
                 if (!payload.get(field).isNull()) payload.put(field, id(payload.get(field).textValue()).toString());
             }

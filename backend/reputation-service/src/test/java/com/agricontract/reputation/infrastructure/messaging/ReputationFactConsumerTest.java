@@ -77,6 +77,32 @@ public class ReputationFactConsumerTest {
                 UUID.fromString(event.path("payload").path("flaggedByUserId").asText()), "SELLER",
                 Instant.parse("2026-10-13T00:00:00.123456789Z"), UUID.fromString(event.path("eventId").asText())));
     }
+    @Test void acceptsDisputeOrganizationAndSignedAt() {
+        var dispute = event("milestone.dispute_resolved");
+        ((ObjectNode) dispute.get("payload")).putNull("flaggedByOrganizationId");
+        consumer.dispute(message(dispute));
+        ((ObjectNode) dispute.get("payload")).put("flaggedByOrganizationId", UUID.randomUUID().toString());
+        consumer.dispute(message(dispute));
+        var settled = event("contract.settled");
+        ((ObjectNode) settled.get("payload")).put("signedAt", "2026-10-13T07:00:00+07:00");
+        consumer.completed(message(settled));
+        verify(append, times(2)).execute(any(AppendDisputeOutcomeCommand.class));
+        verify(append).execute(any(AppendCompletedContractCommand.class));
+    }
+    @Test void rejectsInvalidNewFields() {
+        for (String value : new String[]{"bad", "2026-10-13", "2026-02-30T00:00:00Z"}) {
+            var settled = event("contract.settled");
+            ((ObjectNode) settled.get("payload")).put("signedAt", value);
+            assertThatThrownBy(() -> consumer.completed(message(settled))).isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        }
+        var settled = event("contract.settled");
+        ((ObjectNode) settled.get("payload")).putNull("signedAt");
+        assertThatThrownBy(() -> consumer.completed(message(settled))).isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        var dispute = event("milestone.dispute_resolved");
+        ((ObjectNode) dispute.get("payload")).put("flaggedByOrganizationId", "bad");
+        assertThatThrownBy(() -> consumer.dispute(message(dispute))).isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        verifyNoInteractions(append);
+    }
     static Stream<Consumer<ObjectNode>> invalidEnvelopes() {
         return Stream.of(e -> e.remove("eventId"), e -> e.put("eventId","1-1-1-1-1"),
             e -> e.put("eventVersion",0), e -> e.put("eventVersion",2), e -> e.put("eventVersion",1.1),

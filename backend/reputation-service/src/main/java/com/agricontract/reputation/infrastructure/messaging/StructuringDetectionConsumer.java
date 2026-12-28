@@ -62,9 +62,13 @@ public class StructuringDetectionConsumer {
         }
 
         var payload = envelope.payload();
-        if (!payload.keySet().equals(FIELDS) || !(payload.get("contractIds") instanceof List<?> contracts)
+        if (!payload.keySet().containsAll(FIELDS) || payload.keySet().stream().anyMatch(
+                key -> !FIELDS.contains(key) && !Set.of("buyerOrganizationId", "sellerOrganizationId").contains(key)) || !(payload.get("contractIds") instanceof List<?> contracts)
                 || !(payload.get("nearThresholdCount") instanceof Integer count) || count < 1) {
             throw invalid();
+        }
+        for (String key : List.of("buyerOrganizationId", "sellerOrganizationId")) {
+            if (payload.get(key) != null) uuid(payload.get(key));
         }
         contracts.forEach(StructuringDetectionConsumer::uuid);
         timestamp(payload.get("windowStart"));

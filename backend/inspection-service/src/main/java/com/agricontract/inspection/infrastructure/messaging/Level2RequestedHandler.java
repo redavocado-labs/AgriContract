@@ -27,10 +27,15 @@ public class Level2RequestedHandler {
         try {
             var p = event.payload();
             if (!"inspection.level2_requested".equals(event.eventType()) || event.eventVersion() != 1
-                    || !"contract-service".equals(event.producer()) || !p.keySet().equals(FIELDS)
+                    || !"contract-service".equals(event.producer()) || !p.keySet().containsAll(FIELDS)
+                    || p.keySet().stream().anyMatch(key -> !FIELDS.contains(key)
+                            && !Set.of("buyerOrganizationId", "sellerOrganizationId").contains(key))
                     || !Set.of("QUALITY", "QUANTITY").contains(text(p.get("issueType")))
                     || !Set.of("BUYER", "SELLER").contains(text(p.get("contestedByRole"))))
                 throw new IllegalArgumentException();
+            for (String key : Set.of("buyerOrganizationId", "sellerOrganizationId")) {
+                if (p.get(key) != null) id(p.get(key));
+            }
             String org = text(p.get("org"));
             if (org.length() > 255) throw new IllegalArgumentException();
             String correlation;

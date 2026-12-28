@@ -33,6 +33,13 @@ class StructuringDetectionConsumerTest {
         verify(risk).detect(new Detection(eventId, pair, Instant.parse("2025-03-01T00:00:00Z"), 5));
     }
 
+    @Test void acceptsOptionalOrganizations() {
+        var input = event();
+        payload(input).putNull("buyerOrganizationId").put("sellerOrganizationId", UUID.randomUUID().toString());
+        consumer.accept(ReputationFactConsumerTest.message(input));
+        verify(risk).detect(new Detection(eventId, pair, Instant.parse("2025-03-01T00:00:00Z"), 5));
+    }
+
     @Test void rejectsInvalidEnvelopeAndPayloadBeforeTouchingState() {
         List<Consumer<ObjectNode>> changes = List.of(
                 e -> e.put("eventType", "analytics.other"),
@@ -42,6 +49,8 @@ class StructuringDetectionConsumerTest {
                 e -> e.put("unexpected", true),
                 e -> e.put("occurredAt", 1234),
                 e -> payload(e).put("buyerId", "not-a-uuid"),
+                e -> payload(e).put("buyerOrganizationId", "invalid"),
+                e -> payload(e).put("sellerOrganizationId", 42),
                 e -> payload(e).putArray("contractIds").add(123),
                 e -> payload(e).put("nearThresholdCount", 0),
                 e -> payload(e).put("nearThresholdCount", "5"),
