@@ -210,6 +210,7 @@ export function MarketplacePage() {
                     key={listing.listingId}
                     id={listing.listingId}
                     title={listing.productName ?? "Nguồn hàng"}
+                    imageUrl={listing.imageUrls?.find((url) => url.startsWith("https://"))}
                     region={listing.regionText}
                     quantityAvailableKg={listing.quantityAvailable ?? 0}
                     minOrderKg={listing.minOrderQuantity}

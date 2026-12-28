@@ -21,8 +21,8 @@ export function ContractScheduleTable({ schedule }: { schedule: unknown[] }) {
         Lịch giao hàng cam kết ({schedule.length} đợt)
       </h2>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <table className="w-full border-collapse text-left text-meta">
-          <thead>
+        <table className="w-full border-collapse text-left text-meta max-sm:block">
+          <thead className="max-sm:hidden">
             <tr className="border-b border-border-soft bg-surface-subtle text-caption text-text-secondary">
               <th className="px-4 py-3 font-semibold">Đợt</th>
               <th className="px-4 py-3 font-semibold">Khối lượng</th>
@@ -30,23 +30,23 @@ export function ContractScheduleTable({ schedule }: { schedule: unknown[] }) {
               <th className="px-4 py-3 font-semibold">Gia hạn</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border-soft">
+          <tbody className="divide-y divide-border-soft max-sm:block">
             {schedule.map((raw, idx) => {
               const row = asRecord(raw)
               return (
-                <tr key={String(row?.milestoneIndex ?? idx)}>
-                  <td className="px-4 py-3 font-semibold text-text-primary">
+                <tr key={String(row?.milestoneIndex ?? idx)} className="max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3">
+                  <td className="px-4 py-3 font-semibold text-text-primary max-sm:col-span-2 max-sm:p-0">
                     Đợt {String(row?.milestoneIndex ?? idx + 1)}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-text-primary">
+                  <td data-label="Khối lượng" className="px-4 py-3 tabular-nums text-text-primary max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-caption max-sm:before:font-normal max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]">
                     {formatNumberKg(row?.committedQuantity)}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-text-secondary">
+                  <td data-label="Ngày giao dự kiến" className="px-4 py-3 tabular-nums text-text-secondary max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-caption max-sm:before:font-normal max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]">
                     {typeof row?.expectedDeliveryDate === "string"
                       ? vietnamTime(row.expectedDeliveryDate)
                       : "—"}
                   </td>
-                  <td className="px-4 py-3 text-text-secondary">
+                  <td data-label="Gia hạn" className="px-4 py-3 text-text-secondary max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-caption max-sm:before:font-normal max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]">
                     {formatDays(row?.graceDays, true)}
                   </td>
                 </tr>
@@ -73,8 +73,8 @@ export function ContractQualityTable({
         Tiêu chuẩn chất lượng &amp; sai lệch
       </h2>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <table className="w-full border-collapse text-left text-meta">
-          <thead>
+        <table className="w-full border-collapse text-left text-meta max-sm:block">
+          <thead className="max-sm:hidden">
             <tr className="border-b border-border-soft bg-surface-subtle text-caption text-text-secondary">
               <th className="px-4 py-3 font-semibold">Chỉ tiêu</th>
               <th className="px-4 py-3 font-semibold">Cam kết</th>
@@ -83,24 +83,24 @@ export function ContractQualityTable({
               <th className="px-4 py-3 font-semibold">Từ chối</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border-soft">
+          <tbody className="divide-y divide-border-soft max-sm:block">
             {QUALITY_METRICS.map(({ key, label }) => {
               const dev = asRecord(deviationPolicy?.[key])
               return (
-                <tr key={key}>
-                  <td className="px-4 py-3 font-semibold text-text-primary">
+                <tr key={key} className="max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3">
+                  <td className="px-4 py-3 font-semibold text-text-primary max-sm:col-span-2 max-sm:p-0">
                     {label}
                   </td>
-                  <td className="px-4 py-3 font-semibold tabular-nums text-primary">
+                  <td data-label="Cam kết" className="px-4 py-3 font-semibold tabular-nums text-primary max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-caption max-sm:before:font-normal max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]">
                     {formatPercentDirect(committedSpec?.[key])}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-text-secondary">
+                  <td data-label="Dung sai" className="px-4 py-3 tabular-nums text-text-secondary max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-caption max-sm:before:font-normal max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]">
                     {formatPercentDirect(dev?.tolerance)}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-text-secondary">
+                  <td data-label="Ngưỡng phạt" className="px-4 py-3 tabular-nums text-text-secondary max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-caption max-sm:before:font-normal max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]">
                     {formatPercentDirect(dev?.penalty)}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-danger">
+                  <td data-label="Từ chối" className="px-4 py-3 tabular-nums text-danger max-sm:p-0 max-sm:text-left max-sm:before:block max-sm:before:text-caption max-sm:before:font-normal max-sm:before:text-text-muted max-sm:before:content-[attr(data-label)]">
                     {formatPercentDirect(dev?.reject)}
                   </td>
                 </tr>

@@ -91,11 +91,10 @@ export function ContractDetailSignTab({
       <div id="signing-panel" className="space-y-6">
         {canNegotiate ? (
           <Banner variant="warning">
-            CHƯA CÓ HIỆU LỰC — thông tin điều khoản dưới đây không phải PDF hợp
-            đồng do máy chủ phát hành.
+            Chưa có hiệu lực: đây là điều khoản đang đàm phán, chưa phải bản
+            hợp đồng do máy chủ phát hành.
           </Banner>
         ) : null}
-        <NegotiationForm key={`terms-${contract.hash}`} contract={contract} />
         {termsChangedNotice ? (
           <Banner
             role="alert"
@@ -112,6 +111,7 @@ export function ContractDetailSignTab({
           onTermsChanged={setTermsChangedNotice}
           onAcceptConsent={() => setTermsChangedNotice(null)}
         />
+        <NegotiationForm key={`terms-${contract.hash}`} contract={contract} />
       </div>
     </TwoColumn>
   )

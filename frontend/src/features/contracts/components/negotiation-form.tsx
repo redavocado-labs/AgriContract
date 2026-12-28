@@ -84,8 +84,8 @@ export function NegotiationForm({ contract }: { contract: Contract }) {
       <div className="space-y-1">
         <h2 className="text-lg">Đàm phán điều khoản</h2>
         <p className="text-sm text-text-secondary">
-          Hai bên sửa được điều khoản tới khi có chữ ký đầu tiên. Mỗi lần lưu
-          tạo mã vân tay mới; cam kết ký cũ phải xác nhận lại.
+          Sửa được tới khi có chữ ký đầu tiên. Mỗi lần lưu, hai bên phải
+          xác nhận ký lại.
         </p>
       </div>
       {!canCreateOrSign && (
@@ -114,7 +114,8 @@ export function NegotiationForm({ contract }: { contract: Contract }) {
       >
         <TextInput
           id="proposed-price"
-          label="Đơn giá đề xuất (VND/kg)"
+          label="Đơn giá đề xuất"
+          unit="₫/kg"
           inputMode="decimal"
           disabled={!allowed || busy}
           containerClassName="sm:w-72"
