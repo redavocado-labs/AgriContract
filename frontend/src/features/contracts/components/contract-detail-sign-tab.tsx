@@ -41,10 +41,12 @@ export function ContractDetailSignTab({
             <KeyValueList
               items={[
                 {
+                  stackOnNarrow: false,
                   label: "Số đợt giao",
                   value: `${milestoneCount} đợt`,
                 },
                 {
+                  stackOnNarrow: false,
                   label: "Tổng khối lượng",
                   value:
                     totalQuantity > 0
@@ -52,11 +54,13 @@ export function ContractDetailSignTab({
                       : "—",
                 },
                 {
+                  stackOnNarrow: false,
                   label: "Đơn giá chốt",
                   value: unitPrice ? `${formatDecimalVnd(unitPrice)} ₫/kg` : "—",
                   tone: "primary",
                 },
                 {
+                  stackOnNarrow: false,
                   label: "Tổng giá trị",
                   value:
                     totalValue > 0
@@ -91,8 +95,7 @@ export function ContractDetailSignTab({
       <div id="signing-panel" className="space-y-6">
         {canNegotiate ? (
           <Banner variant="warning">
-            Chưa có hiệu lực: đây là điều khoản đang đàm phán, chưa phải bản
-            hợp đồng do máy chủ phát hành.
+            Điều khoản đang đàm phán, chưa có hiệu lực.
           </Banner>
         ) : null}
         {termsChangedNotice ? (

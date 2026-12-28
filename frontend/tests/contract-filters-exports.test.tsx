@@ -426,14 +426,13 @@ describe("Part E — contract list filters, exports, and offer validity", () => 
       <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <ContractDetailOverviewTab
-            contract={offered}
+            contract={{ ...offered, milestones: [] }}
             milestoneCount={1}
             totalQuantity={1000}
             unitPrice="95000.00"
             totalValue={95000000}
             changed={false}
             activationCheck={null}
-            onViewTerms={vi.fn()}
             renderMilestones={() => null}
           />
         </QueryClientProvider>
@@ -445,14 +444,13 @@ describe("Part E — contract list filters, exports, and offer validity", () => 
       <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <ContractDetailOverviewTab
-            contract={active}
+            contract={{ ...active, milestones: [] }}
             milestoneCount={1}
             totalQuantity={1000}
             unitPrice="95000.00"
             totalValue={95000000}
             changed={false}
             activationCheck={null}
-            onViewTerms={vi.fn()}
             renderMilestones={() => null}
           />
         </QueryClientProvider>
@@ -465,7 +463,7 @@ describe("Part E — contract list filters, exports, and offer validity", () => 
       <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <ContractDetailSignTab
-            contract={offered}
+            contract={{ ...offered, milestones: [] }}
             milestoneCount={1}
             totalQuantity={1000}
             unitPrice="95000.00"

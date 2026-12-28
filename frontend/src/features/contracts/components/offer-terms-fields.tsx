@@ -50,7 +50,7 @@ export function OfferTermsFields({
   return (
     <fieldset disabled={!allowed || busy} className="space-y-5">
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h3 className="text-lg">Giá</h3>
+        <h3 className="text-h2 font-bold text-text-primary">Giá</h3>
         <div className="grid gap-3 sm:grid-cols-3">
           <TextInput
             id={`${idPrefix}-price`}
@@ -88,7 +88,7 @@ export function OfferTermsFields({
       </section>
 
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h3 className="text-lg">Lịch giao hàng</h3>
+        <h3 className="text-h2 font-bold text-text-primary">Lịch giao hàng</h3>
         {milestones.map((field, index) => (
           <div
             key={field.id}
@@ -146,7 +146,7 @@ export function OfferTermsFields({
       </section>
 
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h3 className="text-lg">Chất lượng cam kết</h3>
+        <h3 className="text-h2 font-bold text-text-primary">Chất lượng cam kết</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <Controller
             name="coffeeType"

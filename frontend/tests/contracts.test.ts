@@ -484,7 +484,7 @@ describe("lifecycle, permissions and precision", () => {
   })
   it("SIGNED stays waiting; only ACTIVE reports activation", () => {
     expect(activationMessage("SIGNED")).toContain("chưa được kích hoạt")
-    expect(activationMessage("ACTIVE")).toContain("Đã kích hoạt")
+    expect(activationMessage("ACTIVE")).toContain("đang có hiệu lực")
     expect(activationMessage("OFFERED")).toContain("chưa có hiệu lực")
   })
   it("PENDING PDF never has a download permission", () => {

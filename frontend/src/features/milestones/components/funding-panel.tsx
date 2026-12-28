@@ -1,7 +1,7 @@
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { KeyValueList } from "@/shared/ui/key-value-list"
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { useToast } from "@/shared/ui/toast"
 import { retryMilestoneFunding, type MilestoneDetail } from "../api/milestones"
@@ -30,7 +30,9 @@ export function FundingPanel({
       title="Chờ khoá tiền đợt"
       description="Bên bán không bị tính trễ hạn giao khi tiền đợt chưa khoá xong; hạn giao tự động lùi trong hạn giao cuối."
     >
-      <KeyValueList
+      <FactGrid
+        variant="plain"
+        columns={2}
         items={[
           {
             label: "Trạng thái khoá tiền",
@@ -42,8 +44,9 @@ export function FundingPanel({
           },
           {
             label: "Số tiền đợt",
+            wide: "phone" as const,
             value: m.batchAmount ? (
-              <MoneyDisplay amount={m.batchAmount} className="text-sm" />
+              <MoneyDisplay amount={m.batchAmount} emphasis="inherit" />
             ) : (
               "Chốt khi yêu cầu khoá"
             ),
@@ -52,6 +55,7 @@ export function FundingPanel({
             ? [
                 {
                   label: "Lý do khoá thất bại",
+                  wide: "phone" as const,
                   value: fundingFailureReasonLabel(failureReason),
                 },
               ]
@@ -91,7 +95,7 @@ export function FundingPanel({
         <div className="space-y-3">
           <p className="text-xs text-text-secondary">
             Thử khoá lại gửi yêu cầu tới ngân hàng và giữ nguyên thời hạn khắc
-            phục còn lại nếu bên mua vẫn thiếu tiền (D117).
+            phục còn lại nếu bên mua vẫn thiếu tiền.
           </p>
           {command.error && (
             <Banner role="alert" variant="danger">

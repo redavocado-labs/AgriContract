@@ -20,7 +20,7 @@ export function CreateContractFinancialSection({
 }) {
   return (
     <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-      <h2 className="text-lg">Ký quỹ, dung sai và chế tài</h2>
+      <h2 className="text-h2 font-bold text-text-primary">Ký quỹ, dung sai và chế tài</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <TextInput
           id="offer-buyer-dep"

@@ -22,7 +22,7 @@ export const capabilities = {
   documents: {
     enabled: false,
     reason:
-      "Tài liệu PDF chưa sẵn sàng: máy chủ chưa cung cấp bản xem trước và hợp đồng PDF đã ký.",
+      "Chưa có bản xem trước và bản PDF đã ký cho hợp đồng này.",
   },
 } as const
 

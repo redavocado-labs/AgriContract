@@ -1,3 +1,4 @@
+import { PageHeader } from "@/shared/ui/page-header"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
@@ -79,27 +80,26 @@ export function DisputesPage() {
     />
   ) : (
     <EmptyState
+      plain
       icon="gavel"
       title="Chọn một vụ để xem"
       description="Kết quả giám định và số tiền đã tính sẵn hiện ở đây."
     />
   )
   return (
-    <AppPageShell
-      title="Tranh chấp chờ duyệt"
-      crumbs={
-        breachCaseId
-          ? [
-              { label: "Tranh chấp", to: "/disputes" },
-              { label: "Hồ sơ vụ việc" },
-            ]
-          : []
-      }
-    >
-      <p className="text-sm text-text-secondary">
-        Các vụ đã có báo cáo giám định Level 1.5 được xác nhận. Hệ thống đã tính
-        kết quả; bạn kiểm tra bằng chứng và duyệt.
-      </p>
+    <AppPageShell crumbs={[]}>
+      <PageHeader
+        title="Tranh chấp chờ duyệt"
+        crumbs={
+          breachCaseId
+            ? [
+                { label: "Tranh chấp", to: "/disputes" },
+                { label: "Hồ sơ vụ việc" },
+              ]
+            : []
+        }
+        subtitle="Kiểm tra bằng chứng và kết quả giám định, rồi duyệt."
+      />
       {queue.isPending ? (
         <div
           role="status"

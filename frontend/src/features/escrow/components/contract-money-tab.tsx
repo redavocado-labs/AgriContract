@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
-import { KeyValueList } from "@/shared/ui/key-value-list"
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
@@ -38,6 +38,7 @@ export function ContractMoneyTab({
       return (
         <section className="rounded-lg border border-border bg-surface p-5">
           <EmptyState
+            plain
             icon="account_balance_wallet"
             title="Chưa có khoản tiền nào"
             description="Tiền cọc được khoá sau khi hai bên ký hợp đồng."
@@ -76,55 +77,33 @@ export function ContractMoneyTab({
           Tổng hợp tiền hợp đồng
         </h2>
 
-        <div className="sm:hidden">
-          <KeyValueList
-            variant="plain"
-            items={[
-              {
-                label: "Đang giữ",
-                value: <MoneyDisplay amount={data.totals.locked} />,
-              },
-              {
-                label: "Đã giải ngân",
-                value: <MoneyDisplay amount={data.totals.released} />,
-              },
-              {
-                label: "Đã hoàn",
-                value: <MoneyDisplay amount={data.totals.refunded} />,
-              },
-            ]}
-          />
-        </div>
-
-        <div className="hidden gap-4 sm:grid sm:grid-cols-3">
-          <div className="space-y-1.5 rounded-md bg-surface-subtle p-4">
-            <p className="text-caption text-text-secondary">Đang giữ</p>
-            <p>
-              <MoneyDisplay
-                amount={data.totals.locked}
-                className="text-body font-bold"
-              />
-            </p>
-          </div>
-          <div className="space-y-1.5 rounded-md bg-surface-subtle p-4">
-            <p className="text-caption text-text-secondary">Đã giải ngân</p>
-            <p>
-              <MoneyDisplay
-                amount={data.totals.released}
-                className="text-body font-bold"
-              />
-            </p>
-          </div>
-          <div className="space-y-1.5 rounded-md bg-surface-subtle p-4">
-            <p className="text-caption text-text-secondary">Đã hoàn</p>
-            <p>
-              <MoneyDisplay
-                amount={data.totals.refunded}
-                className="text-body font-bold"
-              />
-            </p>
-          </div>
-        </div>
+        <FactGrid
+          variant="plain"
+          columns={3}
+          items={[
+            {
+              label: "Đang giữ",
+              value: (
+                <MoneyDisplay emphasis="inherit" amount={data.totals.locked} />
+              ),
+              wide: "phone",
+            },
+            {
+              label: "Đã giải ngân",
+              value: (
+                <MoneyDisplay emphasis="inherit" amount={data.totals.released} />
+              ),
+              wide: "phone",
+            },
+            {
+              label: "Đã hoàn",
+              value: (
+                <MoneyDisplay emphasis="inherit" amount={data.totals.refunded} />
+              ),
+              wide: "phone",
+            },
+          ]}
+        />
       </section>
 
       <section
@@ -203,12 +182,12 @@ export function ContractMoneyTab({
                     </div>
                     {milestone.lockedAt ? (
                       <p className="whitespace-nowrap text-caption text-text-muted">
-                        {`Khoá tiền: ${vietnamTime(milestone.lockedAt)}`}
+                        {`Khoá tiền: ${vietnamDateTimeShort(milestone.lockedAt)}`}
                       </p>
                     ) : null}
                     {milestone.settledAt ? (
                       <p className="whitespace-nowrap text-caption text-text-muted">
-                        {`Tất toán: ${vietnamTime(milestone.settledAt)}`}
+                        {`Tất toán: ${vietnamDateTimeShort(milestone.settledAt)}`}
                       </p>
                     ) : null}
                   </div>

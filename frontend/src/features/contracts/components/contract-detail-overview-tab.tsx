@@ -1,11 +1,9 @@
 import type { ReactNode } from "react"
 
-import { TwoColumn } from "@/shared/layout"
-import { formatDecimalVnd } from "@/shared/lib/decimal-display"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { formatDecimalVnd, formatQuantityKg } from "@/shared/lib/decimal-display"
+import { vietnamDateTimeShort, vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
-import { Button } from "@/shared/ui/button"
-import { KeyValueList } from "@/shared/ui/key-value-list"
+import { FactGrid } from "@/shared/ui/fact-grid"
 import type { Contract } from "../types/contract"
 import { activationMessage } from "../types/presentation"
 import { ActivationRecoveryPanel } from "./activation-recovery-panel"
@@ -19,7 +17,6 @@ export function ContractDetailOverviewTab({
   totalValue,
   changed,
   activationCheck,
-  onViewTerms,
   renderMilestones,
 }: {
   contract: Contract
@@ -29,66 +26,49 @@ export function ContractDetailOverviewTab({
   totalValue: number
   changed: boolean
   activationCheck: string | null
-  onViewTerms: () => void
   renderMilestones: (contract: Contract) => ReactNode
 }) {
+  const lastDeadline = contract.milestones
+    .map((m) => m.effectiveDeliveryDeadline)
+    .filter(Boolean)
+    .sort()
+    .at(-1)
   return (
-    <TwoColumn
-      aside={
-        <div className="space-y-4">
-          <KeyValueList
-            items={[
-              {
-                label: "Số đợt giao",
-                value: `${milestoneCount} đợt`,
-              },
-              {
-                label: "Tổng khối lượng",
-                value:
-                  totalQuantity > 0
-                    ? `${new Intl.NumberFormat("vi-VN").format(totalQuantity)} kg`
-                    : "—",
-              },
-              {
-                label: "Đơn giá",
-                value: unitPrice ? `${formatDecimalVnd(unitPrice)} ₫/kg` : "—",
-              },
-              {
-                label: "Tổng giá trị",
-                value:
-                  totalValue > 0
-                    ? `${formatDecimalVnd(String(totalValue))} ₫`
-                    : "—",
-                tone: "primary",
-              },
-              {
-                label: "Mã vân tay",
-                value: contract.hash ? contract.hash.slice(0, 12) : "Chưa có",
-              },
-              ...((contract.status === "OFFERED" ||
-                contract.status === "NEGOTIATING") &&
-              contract.offerExpiresAt
-                ? [
-                    {
-                      label: "Hạn hiệu lực đề nghị",
-                      value: vietnamTime(contract.offerExpiresAt),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={onViewTerms}
-          >
-            <span>Xem toàn bộ điều khoản</span>
-          </Button>
-        </div>
-      }
-    >
       <div className="space-y-5">
+        <FactGrid
+          aria-label="Thông số chính"
+          emphasis="large"
+          items={[
+            {
+              label: "Tổng giá trị",
+              value:
+                totalValue > 0
+                  ? `${formatDecimalVnd(String(totalValue))} ₫`
+                  : "—",
+              tone: "primary",
+              wide: "phone",
+            },
+            {
+              label: "Đơn giá",
+              value: unitPrice ? `${formatDecimalVnd(unitPrice)} ₫/kg` : "—",
+            },
+            {
+              label: "Tổng khối lượng",
+              value: totalQuantity > 0 ? formatQuantityKg(totalQuantity) : "—",
+              note: `${milestoneCount} đợt giao`,
+            },
+            contract.offerExpiresAt &&
+            (contract.status === "OFFERED" || contract.status === "NEGOTIATING")
+              ? {
+                  label: "Hạn hiệu lực đề nghị",
+                  value: vietnamDateTimeShort(contract.offerExpiresAt),
+                }
+              : {
+                  label: "Hạn giao cuối",
+                  value: lastDeadline ? vietnamTime(lastDeadline) : "—",
+                },
+          ]}
+        />
         {changed ? (
           <Banner variant="warning">
             Điều khoản vừa thay đổi. Hãy đọc lại nội dung và mã vân tay mới; bản
@@ -138,7 +118,7 @@ export function ContractDetailOverviewTab({
           <Banner variant="warning" role="status">
             {activationCheck === "timed-out"
               ? "Đã hết thời gian kiểm tra tự động."
-              : "Không tải được trạng thái mới từ máy chủ."}{" "}
+              : "Chưa tải được trạng thái mới."}{" "}
             Chưa có xác nhận kích hoạt. Dùng “Tải lại trạng thái” để kiểm tra.
           </Banner>
         ) : null}
@@ -153,6 +133,5 @@ export function ContractDetailOverviewTab({
         {renderMilestones(contract)}
         <ActivationRecoveryPanel contract={contract} />
       </div>
-    </TwoColumn>
   )
 }

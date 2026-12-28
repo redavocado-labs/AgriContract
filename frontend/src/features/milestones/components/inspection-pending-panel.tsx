@@ -58,7 +58,7 @@ export function InspectionPendingPanel({
             ? "Đã ghi nhận phản đối và gửi yêu cầu giám định cấp 2. Theo dõi tiến độ xử lý hồ sơ bên dưới."
             : reinspection
               ? "Đã ghi nhận phản đối. Đợt đang chờ kết quả giám định lại cấp 1.5."
-              : "Tiền đợt vẫn được giữ. Trọng tài duyệt kết quả hệ thống tính từ báo cáo giám định Level 1.5."}
+              : "Tiền đợt vẫn được giữ. Trọng tài duyệt kết quả hệ thống tính từ báo cáo giám định cấp 1.5."}
       </Banner>
       {isLevel2 && canRead && (
         <Level2StatusCard

@@ -165,7 +165,7 @@ export function ActivationRecoveryPanel({ contract }: { contract: Contract }) {
       className="space-y-4 rounded-md border border-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg">Xử lý lỗi khoá tiền cọc (BF-03)</h2>
+        <h2 className="text-h2 font-bold text-text-primary">Xử lý lỗi khoá tiền cọc (BF-03)</h2>
         {requestedBy.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {requestedBy.map((party) => (

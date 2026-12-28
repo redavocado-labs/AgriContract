@@ -1,3 +1,4 @@
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
@@ -24,20 +25,31 @@ export function SettlementResult({ detail }: { detail: MilestoneDetail }) {
       title="Kết quả tất toán"
       description={`${settlementPathLabel[s.path]} · ${vietnamTime(s.settledAt)}`}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-md border border-border bg-page-bg p-4">
-          <p className="text-sm text-text-secondary">Giải ngân cho bên bán</p>
-          <MoneyDisplay
-            amount={s.sellerAmount}
-            sign={Number(s.sellerAmount) > 0 ? "positive" : "neutral"}
-            emphasis="large"
-          />
-        </div>
-        <div className="rounded-md border border-border bg-page-bg p-4">
-          <p className="text-sm text-text-secondary">Hoàn về bên mua</p>
-          <MoneyDisplay amount={s.buyerRefundAmount} emphasis="large" />
-        </div>
-      </div>
+      <FactGrid
+        variant="plain"
+        columns={2}
+        emphasis="large"
+        items={[
+          {
+            label: "Giải ngân cho bên bán",
+            value: (
+              <MoneyDisplay
+                amount={s.sellerAmount}
+                sign={Number(s.sellerAmount) > 0 ? "positive" : "neutral"}
+                emphasis="inherit"
+              />
+            ),
+            wide: "phone",
+          },
+          {
+            label: "Hoàn về bên mua",
+            value: (
+              <MoneyDisplay amount={s.buyerRefundAmount} emphasis="inherit" />
+            ),
+            wide: "phone",
+          },
+        ]}
+      />
       <KeyValueList
         variant="plain"
         items={[

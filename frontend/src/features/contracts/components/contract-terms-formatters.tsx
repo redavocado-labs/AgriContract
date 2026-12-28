@@ -173,14 +173,14 @@ export function formatRate(value: unknown): string {
   const num = Number(value)
   if (!Number.isFinite(num)) return String(value)
   const pct = num <= 1 ? num * 100 : num
-  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(pct)}%`
+  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(pct)} %`
 }
 
 export function formatPercentDirect(value: unknown): string {
   if (value == null || value === "") return "—"
   const num = Number(value)
   if (!Number.isFinite(num)) return String(value)
-  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(num)}%`
+  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(num)} %`
 }
 
 export function formatDays(value: unknown, business = false): string {
@@ -193,7 +193,7 @@ export function formatMoneyNode(value: unknown, suffix?: string): ReactNode {
   if (money === null) return "—"
   return (
     <span className="inline-flex items-baseline gap-1">
-      <MoneyDisplay className="text-meta" amount={money} />
+      <MoneyDisplay emphasis="inherit" amount={money} />
       {suffix ? <span className="text-caption text-text-secondary">{suffix}</span> : null}
     </span>
   )

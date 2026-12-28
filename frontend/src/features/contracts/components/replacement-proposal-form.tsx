@@ -112,7 +112,7 @@ export function ReplacementProposalForm({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-medium text-text-primary">
+          <h3 className="text-h3 font-bold text-text-primary">
             Điều khoản hợp đồng thay thế
           </h3>
           <p className="text-xs text-text-secondary">

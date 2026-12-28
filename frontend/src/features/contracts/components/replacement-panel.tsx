@@ -92,7 +92,7 @@ export function ReplacementPanel({ contract }: { contract: Contract }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg">Thay thế hợp đồng</h2>
+          <h2 className="text-h2 font-bold text-text-primary">Thay thế hợp đồng</h2>
           <p className="text-sm text-text-secondary">
             Hai bên có thể thoả thuận thay thế hợp đồng hiện tại bằng bản mới có
             điều khoản cập nhật khi chưa có đợt đang giao dở dang.

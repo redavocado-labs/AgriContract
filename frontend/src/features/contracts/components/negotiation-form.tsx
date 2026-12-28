@@ -82,7 +82,7 @@ export function NegotiationForm({ contract }: { contract: Contract }) {
   return (
     <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
       <div className="space-y-1">
-        <h2 className="text-lg">Đàm phán điều khoản</h2>
+        <h2 className="text-h2 font-bold text-text-primary">Đàm phán điều khoản</h2>
         <p className="text-sm text-text-secondary">
           Sửa được tới khi có chữ ký đầu tiên. Mỗi lần lưu, hai bên phải
           xác nhận ký lại.
@@ -150,8 +150,7 @@ export function NegotiationForm({ contract }: { contract: Contract }) {
             </p>
           </div>
           <p className="text-text-secondary">
-            Các điều khoản khác giữ nguyên. Tổng giá trị hợp đồng do máy chủ
-            tính lại sau khi lưu.
+            Các điều khoản khác giữ nguyên. Tổng giá trị hợp đồng do hệ thống tính lại sau khi lưu.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button disabled={!allowed || busy} onClick={() => void save()}>
