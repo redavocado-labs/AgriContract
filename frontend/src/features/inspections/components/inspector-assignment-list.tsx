@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { parseApiError } from "@/shared/api/errors"
 import { TwoColumn } from "@/shared/layout"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
@@ -113,8 +113,8 @@ export function InspectorAssignmentList({
       {nextPending ? (
         <NextStep
           tone="action"
-          heading={`Cần nộp biên bản cho đợt #${nextPending.milestoneId.slice(0, 8)}`}
-          detail={`HĐ #${nextPending.contractId.slice(0, 8)} · Hạn nộp ${vietnamTime(nextPending.reportDueAt)}`}
+          heading={`Nộp biên bản cho hợp đồng ${nextPending.contractId.slice(0, 8)}`}
+          detail={`Đợt giao ${nextPending.milestoneId.slice(0, 8)} · Hạn nộp ${vietnamDateTimeShort(nextPending.reportDueAt)}`}
           cta="Nộp biên bản"
           onAction={() => onSelect(nextPending)}
         />
@@ -208,6 +208,7 @@ export function InspectorAssignmentList({
           {!filtered.length ? (
             <div className="p-5">
               <EmptyState
+                plain
                 icon="assignment_turned_in"
                 title={
                   rows.length === 0

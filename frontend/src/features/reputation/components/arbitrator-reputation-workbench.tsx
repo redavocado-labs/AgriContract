@@ -98,7 +98,7 @@ export function ArbitratorReputationWorkbench() {
       <EmptyState
         icon="task_alt"
         title="Không có đề xuất uy tín chờ duyệt"
-        description="Khi bộ phận vận hành đề xuất gỡ khoá uy tín sớm hoặc gỡ cờ AML, yêu cầu sẽ hiện ở đây."
+        description="Khi bộ phận vận hành đề xuất gỡ khoá uy tín sớm hoặc gỡ cờ rủi ro, yêu cầu sẽ hiện ở đây."
       />
     )
 
@@ -113,14 +113,14 @@ export function ArbitratorReputationWorkbench() {
         {rows.map((action) => (
           <article
             key={action.actionId}
-            className="space-y-4 rounded-md border border-border bg-surface p-4"
+            className="space-y-4 rounded-lg border border-border bg-surface p-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
-                <h2 className="text-base font-medium text-text-primary">
+                <h2 className="text-h3 font-bold text-text-primary">
                   {ACTION_TYPE_LABEL[action.actionType]}
                 </h2>
-                <p className="font-mono text-xs text-text-secondary">
+                <p className="text-caption text-text-secondary">
                   {formatActionTarget(action)}
                 </p>
               </div>
@@ -128,15 +128,11 @@ export function ArbitratorReputationWorkbench() {
             </div>
 
             <KeyValueList
+              variant="plain"
               items={[
                 {
-                  label: "Người đề xuất (Điều phối viên)",
-                  stackOnNarrow: true,
-                  value: (
-                    <span className="font-mono text-xs">
-                      {action.proposedBy}
-                    </span>
-                  ),
+                  label: "Người đề xuất",
+                  value: `Điều phối viên ${action.proposedBy.slice(0, 8)}`,
                 },
                 {
                   label: "Thời điểm đề xuất",
@@ -144,13 +140,13 @@ export function ArbitratorReputationWorkbench() {
                 },
                 {
                   label: "Lý do đề xuất",
-                  stackOnNarrow: true,
+                  wrapValue: true,
                   value: action.reason,
                 },
               ]}
             />
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+            <div className="grid grid-cols-2 gap-2 border-t sm:flex sm:justify-end border-border pt-3">
               <Button
                 type="button"
                 variant="outline"
@@ -224,7 +220,7 @@ export function ArbitratorReputationWorkbench() {
           {decisionState && (
             <p className="text-xs text-text-secondary">
               {ACTION_TYPE_LABEL[decisionState.action.actionType]} ·{" "}
-              <span className="font-mono text-text-primary">
+              <span className="text-text-primary">
                 {formatActionTarget(decisionState.action)}
               </span>
             </p>

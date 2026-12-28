@@ -66,7 +66,7 @@ export function OperationsPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Link to="/operations/plot-reviews" className="block">
           <StatTile
-            label="Review lô đất chờ duyệt"
+            label="Lô đất chờ xem xét"
             value={plotReviewsQuery.isPending ? "…" : openPlotReviewsCount}
             tone={openPlotReviewsCount > 0 ? "warn" : "ok"}
             note="Mở hàng đợi lô đất"
@@ -146,9 +146,10 @@ export function OperationsPage() {
         ) : oldestItems.length === 0 ? (
           <div className="p-5">
             <EmptyState
+              plain
               icon="task_alt"
               title="Không có hồ sơ tồn đọng"
-              description="Tất cả hồ sơ review lô đất hiện đã được xử lý."
+              description="Tất cả hồ sơ lô đất hiện đã được xử lý."
             />
           </div>
         ) : (

@@ -199,7 +199,7 @@ export function formatAuditEventLabel(
         scope === "CONTRACT" && contractId
           ? `hợp đồng ${shortId(contractId)}`
           : "toàn hệ thống"
-      return `ADMIN ${who} xem nhật ký ${target}`
+      return `Quản trị viên ${who} xem nhật ký ${target}`
     }
     default:
       return sourceEventType

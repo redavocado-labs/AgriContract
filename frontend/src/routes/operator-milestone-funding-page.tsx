@@ -70,7 +70,6 @@ export function OperatorMilestoneFundingPage() {
               meta={
                 <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span>{`${row.buyerOrgName} → ${row.sellerOrgName}`}</span>
-                  <span>·</span>
                   <MoneyDisplay amount={row.batchAmount} />
                 </span>
               }

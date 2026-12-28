@@ -27,14 +27,15 @@ export function InspectorReportSubmitSection({
 }) {
   return (
     <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-      <h2 className="text-base font-medium">
-        2. Số liệu giám định & ký nộp kết quả
+      <h2 className="text-h3 font-bold text-text-primary">
+        2. Số liệu giám định
       </h2>
       <form className="space-y-4" onSubmit={onSubmit}>
         <TextInput
           id="insp-file-id"
           className="font-mono text-xs"
-          label="Mã tệp biên bản (reportFileId)"
+          label="Mã tệp biên bản"
+          hint="Tự điền sau khi tải tệp ở bước 1."
           required
           value={reportFileId}
           onChange={(event) => onReportFileIdChange(event.target.value)}
@@ -59,7 +60,7 @@ export function InspectorReportSubmitSection({
           </Banner>
         )}
 
-        <Button type="submit" disabled={submitting || uploading}>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={submitting || uploading}>
           {submitting ? "Đang nộp biên bản…" : "Xác nhận & nộp biên bản"}
         </Button>
       </form>

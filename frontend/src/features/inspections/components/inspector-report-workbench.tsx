@@ -71,7 +71,7 @@ export function InspectorReportWorkbench({
     if (!file) return
     setUploadError("")
     if (!validPair) {
-      setUploadError("Nhập đúng UUID Hợp đồng và Đợt giao trước khi tải tệp.")
+      setUploadError("Chọn một phân công ở trên trước khi tải tệp.")
       return
     }
     if (!uploadKeyRef.current) uploadKeyRef.current = newIdempotencyKey()
@@ -101,11 +101,11 @@ export function InspectorReportWorkbench({
     setSubmitted(false)
 
     if (!validPair) {
-      setSubmitError("Mã hợp đồng và mã đợt giao phải là UUID hợp lệ.")
+      setSubmitError("Mã hợp đồng hoặc mã đợt giao chưa đúng.")
       return
     }
     if (!z.uuid().safeParse(reportFileId.trim()).success) {
-      setSubmitError("Cần mã tệp biên bản (UUID) đã tải lên ở bước 1.")
+      setSubmitError("Chưa có tệp biên bản. Tải tệp ở bước 1 trước.")
       return
     }
     const validated = validateSettlementResultDraft(draft)
@@ -153,7 +153,7 @@ export function InspectorReportWorkbench({
   return (
     <div className="space-y-6">
       <section className="space-y-3 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-base font-medium">Phân công của bạn</h2>
+        <h2 className="text-h3 font-bold text-text-primary">Phân công của bạn</h2>
         <InspectorAssignmentList
           compact
           selected={{
@@ -190,6 +190,7 @@ export function InspectorReportWorkbench({
           <InspectorEvidenceUploadSection
             contractId={contractId}
             milestoneId={milestoneId}
+            assignmentSelected={selectedAssignment !== undefined}
             uploading={uploading}
             uploadedFile={uploadedFile}
             uploadError={uploadError}

@@ -36,7 +36,7 @@ export function PendingReportsTab() {
   if (items.length === 0)
     return (
       <EmptyState
-        title="Không có báo cáo Level 2 chờ duyệt"
+        title="Không có báo cáo cấp 2 chờ duyệt"
         description="Khi có email đính kèm báo cáo từ tổ chức giám định, báo cáo sẽ hiện ở đây để đối chiếu và duyệt."
       />
     )

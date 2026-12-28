@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { newIdempotencyKey } from "@/shared/api/client"
 import { parseApiError } from "@/shared/api/errors"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
@@ -50,11 +50,11 @@ export function AcksTab() {
     if (!activeNotice) return
     setError("")
     if (!selectedCommissionId) {
-      setError("Vui lòng chọn hồ sơ yêu cầu (commission).")
+      setError("Vui lòng chọn hồ sơ yêu cầu.")
       return
     }
     if (!caseId.trim()) {
-      setError("Vui lòng nhập mã hồ sơ của tổ chức (case id).")
+      setError("Vui lòng nhập mã hồ sơ của tổ chức.")
       return
     }
     if (!keyRef.current) keyRef.current = newIdempotencyKey()
@@ -117,13 +117,13 @@ export function AcksTab() {
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
-                <p className="font-medium text-text-primary">{item.subject}</p>
+                <h2 className="text-h3 font-bold text-text-primary">{item.subject}</h2>
                 <p className="text-xs text-text-secondary">
                   Tên miền gửi:{" "}
                   <span className="font-mono text-text-primary">
                     {item.senderDomain}
                   </span>{" "}
-                  · Nhận lúc {vietnamTime(item.receivedAt)}
+                  · Nhận lúc {vietnamDateTimeShort(item.receivedAt)}
                 </p>
               </div>
               <SpfDkimBadge result={item.spfDkimResult} />
@@ -198,7 +198,7 @@ export function AcksTab() {
           />
           <TextInput
             id="l2-ack-case-id"
-            label="Mã hồ sơ tại tổ chức (case id)"
+            label="Mã hồ sơ tại tổ chức"
             required
             disabled={confirmMut.isPending}
             value={caseId}

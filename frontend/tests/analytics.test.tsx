@@ -63,8 +63,8 @@ describe("AdminAnalyticsPage (UC53)", () => {
     stub.get.mockResolvedValueOnce({ data: terminations })
     show()
     expect((await screen.findAllByText("Cà phê")).length).toBeGreaterThan(0)
-    expect(screen.getByText("6,77%")).toBeTruthy()
-    expect(screen.getByText("3,01%")).toBeTruthy()
+    expect(screen.getByText("6,77 %")).toBeTruthy()
+    expect(screen.getByText("3,01 %")).toBeTruthy()
     expect(screen.getByText("3")).toBeTruthy()
     expect(stub.get).toHaveBeenCalledWith("/api/v1/analytics/terminations", {
       params: { year: new Date().getFullYear() },
@@ -111,7 +111,7 @@ describe("AdminAnalyticsPage (UC53)", () => {
     })
     show("/admin/analytics?tab=escrow")
     expect(await screen.findByText("5.000.000.000,00 ₫")).toBeTruthy()
-    expect(screen.getByText("97%")).toBeTruthy()
+    expect(screen.getByText("97 %")).toBeTruthy()
     expect(screen.getByText("50.000.000,00 ₫")).toBeTruthy()
   })
 
@@ -157,8 +157,8 @@ describe("AdminAnalyticsPage (UC53)", () => {
 describe("analytics formatting", () => {
   it("rates, signed money and inputs", () => {
     expect(formatRate(null)).toBe("—")
-    expect(formatRate(0.0677)).toBe("6,77%")
-    expect(formatRate(1)).toBe("100%")
+    expect(formatRate(0.0677)).toBe("6,77 %")
+    expect(formatRate(1)).toBe("100 %")
     expect(formatSignedVnd("-1000.00")).toBe("−1.000,00 ₫")
     expect(parseYearInput("2026")).toBe(2026)
     expect(parseYearInput("1999")).toBeNull()

@@ -1,6 +1,7 @@
+import { FactGrid, type FactItem } from "@/shared/ui/fact-grid"
 import { useState } from "react"
 import { ROLE_LABELS, type AppRole } from "@/shared/auth/auth-store"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDate, vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
@@ -85,34 +86,43 @@ export function KycProfileDetail({ profile }: { profile: AdminUserProfile }) {
     }
   }
 
-  const fields: [string, string][] = [
-    ["Tên tổ chức", profile.organizationName || "Chưa có thông tin"],
-    ["Vai trò", roleLabel],
-    ["Mã tài khoản", profile.userId],
-    ["Email liên hệ", profile.email || "Chưa có thông tin"],
-    ["Số điện thoại", profile.phone || "Chưa có thông tin"],
-    [
-      "Hạn giấy ủy quyền",
-      profile.authorizationExpiresAt
-        ? vietnamTime(profile.authorizationExpiresAt)
-        : "Không giới hạn hoặc chưa thiết lập",
-    ],
-    [
-      "Thời điểm duyệt",
-      profile.verifiedAt ? vietnamTime(profile.verifiedAt) : "Chưa duyệt",
-    ],
-    ["Người duyệt", profile.verifiedByActorId || "Chưa có"],
+  const facts: FactItem[] = [
+    { label: "Vai trò", value: roleLabel },
+    { label: "Số điện thoại", value: profile.phone || "Chưa có thông tin" },
+    {
+      label: "Email liên hệ",
+      value: profile.email || "Chưa có thông tin",
+      wide: "phone",
+    },
+    {
+      label: "Hạn giấy uỷ quyền",
+      value: profile.authorizationExpiresAt
+        ? vietnamDate(profile.authorizationExpiresAt)
+        : "Không có hạn",
+      wide: "phone",
+    },
+    ...(profile.verifiedAt
+      ? [
+          {
+            label: "Duyệt lúc",
+            value: vietnamDateTimeShort(profile.verifiedAt),
+            note: profile.verifiedByActorId
+              ? `Người duyệt ${profile.verifiedByActorId.slice(0, 8)}`
+              : undefined,
+          },
+        ]
+      : []),
   ]
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="break-words text-lg font-medium text-text-primary">
+          <h2 className="break-words text-h2 font-bold text-text-primary">
             {profile.organizationName || "Hồ sơ chưa có tên tổ chức"}
           </h2>
-          <p className="mt-0.5 break-all font-mono text-xs text-text-secondary">
-            {profile.userId}
+          <p className="mt-0.5 text-caption text-text-secondary" title={profile.userId}>
+            {`Mã tài khoản ${profile.userId.slice(0, 8)}`}
           </p>
         </div>
         <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
@@ -124,14 +134,7 @@ export function KycProfileDetail({ profile }: { profile: AdminUserProfile }) {
         </Banner>
       )}
 
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {fields.map(([label, value]) => (
-          <div key={label} className="rounded-sm border border-border bg-page-bg px-3 py-2.5">
-            <dt className="text-xs text-text-secondary">{label}</dt>
-            <dd className="mt-1 break-all text-sm text-text-primary">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <FactGrid variant="plain" columns={2} items={facts} />
 
       <KycReviewDocuments
         userId={profile.userId}
@@ -147,13 +150,13 @@ export function KycProfileDetail({ profile }: { profile: AdminUserProfile }) {
       {profile.verificationStatus === "PENDING" && (
         <div className="space-y-4 border-t-[0.5px] border-border pt-4">
           <h3 className="text-sm font-medium text-text-primary">
-            Quyết định thẩm định KYC
+            Quyết định
           </h3>
           <div className="space-y-3">
             <Checkbox
               checked={noExpiry}
               onCheckedChange={(checked) => setNoExpiry(Boolean(checked))}
-              label="Giấy ủy quyền không có ngày hết hạn (gửi null)"
+              label="Giấy uỷ quyền không có ngày hết hạn"
             />
             {!noExpiry && (
               <TextInput
@@ -172,7 +175,7 @@ export function KycProfileDetail({ profile }: { profile: AdminUserProfile }) {
               {reviewActions.verifyBlockedReason}
             </Banner>
           ) : null}
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:flex">
             <Button
               type="button"
               disabled={busy || !reviewActions.canVerify}

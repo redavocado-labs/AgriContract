@@ -1,4 +1,4 @@
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDate } from "@/shared/lib/vietnam-time"
 import { Button } from "@/shared/ui/button"
 import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
 import { RecordCard } from "@/shared/ui/record-card"
@@ -73,17 +73,17 @@ export function AllowlistTable({
       width: "1.2fr",
       render: (row) => (
         <span className="text-xs text-text-secondary">
-          {vietnamTime(row.addedAt)}
+          {vietnamDate(row.addedAt)}
         </span>
       ),
     },
     {
       key: "actions",
       header: "Thao tác",
-      width: "1.2fr",
+      width: "200px",
       align: "right",
       render: (row) => (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex justify-end gap-2 whitespace-nowrap">
           <Button
             type="button"
             size="sm"
@@ -108,12 +108,12 @@ export function AllowlistTable({
   return (
     <>
       <DataTable
-        className="hidden md:block"
+        className="hidden xl:block"
         columns={columns}
         rows={rows}
         rowKey={(row) => row.organisationId}
       />
-      <div className="space-y-3 md:hidden">
+      <div className="space-y-3 xl:hidden">
         {rows.map((row) => {
           const sourceMeta = row.lookupSource
             ? lookupSourceMeta(row.lookupSource)
@@ -152,7 +152,7 @@ export function AllowlistTable({
                       "—"
                     ),
                   },
-                  { label: "Ngày thêm", value: vietnamTime(row.addedAt) },
+                  { label: "Ngày thêm", value: vietnamDate(row.addedAt) },
                 ]}
               />
               <div className="flex flex-wrap gap-2 border-t border-border pt-3">

@@ -103,11 +103,12 @@ export function TerminationReportPanel() {
   return (
     <section className="space-y-6" aria-label="Báo cáo chấm dứt hợp đồng theo ngành hàng">
       <YearField id="termination-year" value={yearText} onChange={setYearText} />
-      <p className="text-caption text-text-secondary">
-        Vi phạm được tính theo bên có lỗi sau phân xử, không theo bên yêu cầu chấm dứt. Hai bên thoả thuận dừng và
-        chấm dứt không do lỗi (bất khả kháng, không kích hoạt được) báo riêng, không vào tỷ lệ vi phạm.
-        Tỷ lệ = số vi phạm ÷ (hoàn tất + vi phạm của bán + vi phạm của mua).
-      </p>
+      <details className="text-caption text-text-secondary">
+        <summary className="cursor-pointer font-semibold text-primary">Cách tính</summary>
+        <p className="mt-2">
+          Tính theo bên có lỗi sau phân xử, không theo bên yêu cầu chấm dứt. Tỷ lệ = số vi phạm ÷ (hoàn tất + vi phạm hai bên).
+        </p>
+      </details>
       <ReportState
         isPending={query.isPending}
         error={query.error}
@@ -150,6 +151,7 @@ export function TerminationReportPanel() {
                   height={260}
                 />
                 <DataTable<TerminationRow>
+                  stackBelow="md"
                   rowKey={(r) => r.commodity}
                   rows={report.data}
                   columns={[

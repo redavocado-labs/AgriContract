@@ -6,7 +6,7 @@ import type {
 
 export const ACTION_TYPE_LABEL: Record<ReputationActionType, string> = {
   UNLOCK_EARLY: "Gỡ khoá uy tín sớm",
-  CLEAR_ELEVATED_RISK: "Gỡ cờ rủi ro AML",
+  CLEAR_ELEVATED_RISK: "Gỡ cờ rủi ro",
 }
 
 export const ACTION_STATUS_META: Record<
@@ -20,11 +20,11 @@ export const ACTION_STATUS_META: Record<
 
 export function formatActionTarget(action: ReputationAction): string {
   if (action.actionType === "UNLOCK_EARLY") {
-    const user = action.targetUserId ?? "—"
+    const user = action.targetUserId?.slice(0, 8) ?? "—"
     const lock = action.lockEntryId ? ` · khoá ${action.lockEntryId.slice(0, 8)}` : ""
     return `Người dùng ${user}${lock}`
   }
-  return `Bên mua ${action.buyerId ?? "—"} / Bên bán ${action.sellerId ?? "—"}`
+  return `Bên mua ${action.buyerId?.slice(0, 8) ?? "—"} / Bên bán ${action.sellerId?.slice(0, 8) ?? "—"}`
 }
 
 export function hasPendingProposal(item: {

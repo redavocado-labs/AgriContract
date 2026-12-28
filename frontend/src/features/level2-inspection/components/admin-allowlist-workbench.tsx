@@ -167,9 +167,7 @@ export function AdminAllowlistWorkbench() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-secondary">
-          Chỉ tổ chức đang dùng trong danh sách này mới được chọn làm{" "}
-          <span className="font-mono text-xs">level2InspectorOrg</span> khi thương
-          lượng hợp đồng mới.
+          Chỉ tổ chức đang dùng trong danh sách này mới được chọn khi lập hợp đồng mới.
         </p>
         <Button type="button" onClick={openAdd}>
           Thêm tổ chức cấp 2

@@ -7,7 +7,6 @@ import { Banner } from "@/shared/ui/banner"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ReputationDonut } from "@/shared/ui/reputation-donut"
-import { StatTile } from "@/shared/ui/stat-tile"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { ReputationSummary } from "../api/public-summary"
 
@@ -33,10 +32,6 @@ export function ReputationDetails({
 }: {
   summary: ReputationSummary
 }) {
-  const activeLockCount = summary.lockHistory.filter(
-    (lock) => lock.status === "ACTIVE"
-  ).length
-
   return (
     <TwoColumn
       aside={
@@ -115,47 +110,22 @@ export function ReputationDetails({
                 size={76}
                 label={scoreTierLabel(summary.score)}
               />
-              <div className="space-y-0.5">
-                <p className="font-mono text-money-lg font-bold whitespace-nowrap tabular-nums text-text-primary">
-                  {`${summary.score} / 100`}
-                </p>
-                <p className="text-caption text-text-secondary">
-                  Tổng hợp từ lịch sử thực hiện hợp đồng và biên bản tất toán
-                </p>
-              </div>
+              <p className="min-w-0 flex-1 text-meta text-text-secondary">
+                Trên thang 100, tổng hợp từ các hợp đồng đã tất toán.
+              </p>
             </div>
           )}
-
-          <div className="grid grid-cols-2 gap-4">
-            <StatTile
-              label="Trạng thái giao dịch"
-              value={summary.locked ? "Đang khoá" : "Bình thường"}
-              tone={summary.locked ? "fail" : "ok"}
-              note={
-                summary.locked
-                  ? `${activeLockCount} lệnh khoá đang hiệu lực`
-                  : "Không có hạn chế hoạt động"
-              }
-            />
-            <StatTile
-              label="Lịch sử khoá"
-              value={String(summary.lockHistory.length)}
-              tone={summary.lockHistory.length > 0 ? "warn" : "ok"}
-              note={
-                summary.lockHistory.length > 0
-                  ? "Tổng số lần từng bị khoá"
-                  : "Chưa từng bị khoá giao dịch"
-              }
-            />
-          </div>
         </section>
 
         <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
           <h2 className="text-h2 font-bold text-text-primary">
-            Lịch sử khoá giao dịch
+            {summary.lockHistory.length > 0
+              ? `Lịch sử khoá giao dịch (${summary.lockHistory.length} lần)`
+              : "Lịch sử khoá giao dịch"}
           </h2>
           {summary.lockHistory.length === 0 ? (
             <EmptyState
+              plain
               icon="verified_user"
               title="Chưa ghi nhận lần khoá giao dịch nào."
               description="Đối tác chưa phát sinh quyết định khoá uy tín nào trên hệ thống."
