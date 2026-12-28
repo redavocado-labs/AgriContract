@@ -166,7 +166,7 @@ export function ManualPriceForm() {
         </Banner>
       ) : null}
 
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" className="w-full sm:w-auto" disabled={busy}>
         <span>{busy ? "Đang lưu…" : "Ghi nhận giá tham khảo"}</span>
       </Button>
     </form>

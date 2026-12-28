@@ -153,7 +153,7 @@ describe("UC12 plot review queue", () => {
       message: "Forbidden" } } })
     show("/operations/plot-reviews")
 
-    expect(await screen.findByText("Bạn không có quyền xem hàng chờ review lô")).toBeDefined()
+    expect(await screen.findByText("Bạn không có quyền xem hàng chờ xem xét lô")).toBeDefined()
   })
 })
 

@@ -57,6 +57,7 @@ export function OperatorEvidencePackagesPanel() {
       ) : (query.data?.content ?? []).length === 0 ? (
         <div className="p-5">
           <EmptyState
+            plain
             icon="task_alt"
             title="Không có gói bằng chứng nào cần xử lý"
             description="Tất cả gói bằng chứng EUDR hiện đang ở trạng thái bình thường."
@@ -82,7 +83,7 @@ export function OperatorEvidencePackagesPanel() {
                     </StatusBadge>
                   </div>
                   <p className="truncate text-caption text-text-secondary">
-                    {`Đóng băng lúc ${vietnamTime(pkg.frozenAt).replace(" (giờ Việt Nam)", "")} · Hash ${pkg.packageHash.slice(0, 16)}…`}
+                    {`Đóng băng lúc ${vietnamTime(pkg.frozenAt).replace(" (giờ Việt Nam)", "")} · Mã ${pkg.packageHash.slice(0, 8)}…`}
                   </p>
                 </div>
                 {actions.canRegenerate ? (

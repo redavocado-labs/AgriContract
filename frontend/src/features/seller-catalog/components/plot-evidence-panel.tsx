@@ -90,17 +90,14 @@ export function PlotEvidencePanel({ plot }: { plot: PlotRegistryItem }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2 rounded-md border border-border-soft bg-surface-muted p-4">
+        <div className="space-y-2 rounded-md bg-surface-subtle p-4">
           <div className="text-meta font-semibold text-text-primary">
             Trích lục địa chính
           </div>
-          <p className="text-caption text-text-secondary">
-            Chấp nhận tệp JPG, PNG hoặc PDF (≤ 10 MB).
-          </p>
           {extract ? (
             <Banner variant={bannerVariant[extract.variant]}>{extract.message}</Banner>
           ) : null}
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-sm border border-border bg-surface px-3 py-2 text-caption font-medium text-text-primary hover:bg-surface-muted">
+          <label className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-4 text-meta font-semibold text-text-primary hover:bg-surface-muted">
             <span className="ms text-base" aria-hidden="true">
               upload_file
             </span>
@@ -126,7 +123,7 @@ export function PlotEvidencePanel({ plot }: { plot: PlotRegistryItem }) {
           ) : null}
         </div>
 
-        <div className="space-y-2 rounded-md border border-border-soft bg-surface-muted p-4">
+        <div className="space-y-2 rounded-md bg-surface-subtle p-4">
           <div className="text-meta font-semibold text-text-primary">
             Ảnh chụp tại vườn
           </div>
@@ -139,7 +136,7 @@ export function PlotEvidencePanel({ plot }: { plot: PlotRegistryItem }) {
                 Chụp bằng máy ảnh ngay trong lô đất, bật định vị để ảnh có toạ độ GPS.
                 Ảnh chụp quá 7 ngày không được nhận.
               </p>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-sm border border-border bg-surface px-3 py-2 text-caption font-medium text-text-primary hover:bg-surface-muted">
+              <label className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-4 text-meta font-semibold text-text-primary hover:bg-surface-muted">
                 <span className="ms text-base" aria-hidden="true">
                   photo_camera
                 </span>

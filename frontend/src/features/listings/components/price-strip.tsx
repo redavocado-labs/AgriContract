@@ -39,7 +39,7 @@ function PriceStrip({
         className
       )}
     >
-      <div className="mb-3 text-micro font-semibold tracking-wider text-text-muted uppercase">
+      <div className="mb-3 text-micro font-semibold text-text-muted">
         {title}
       </div>
       <div

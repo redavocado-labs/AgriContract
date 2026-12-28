@@ -104,22 +104,13 @@ export function PublicReputationPage() {
                     {partner.data.organizationName}
                   </h2>
                   <p className="text-meta text-text-secondary">
-                    {`${ROLE_LABELS[partner.data.role]}${
-                      partner.data.verificationStatus === "VERIFIED"
-                        ? " · Hồ sơ đã xác minh"
-                        : ""
-                    }`}
+                    {ROLE_LABELS[partner.data.role]}
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge variant="neutral">
-                  {ROLE_LABELS[partner.data.role]}
-                </StatusBadge>
-                {partner.data.verificationStatus === "VERIFIED" ? (
-                  <StatusBadge variant="success">Đã xác minh KYC</StatusBadge>
-                ) : null}
-              </div>
+              {partner.data.verificationStatus === "VERIFIED" ? (
+                <StatusBadge variant="success">Đã xác minh</StatusBadge>
+              ) : null}
             </section>
           ) : (
             <p className="text-meta text-text-secondary">

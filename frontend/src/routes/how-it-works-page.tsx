@@ -13,7 +13,6 @@ import { Button, buttonVariants } from "@/shared/ui/button"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
 import { StatusBadge } from "@/shared/ui/status-badge"
-import { Stepper } from "@/shared/ui/stepper"
 import { PublicHeader } from "./layouts/public-header"
 
 export function HowItWorksPage() {
@@ -109,11 +108,6 @@ export function HowItWorksPage() {
             })}
           </div>
 
-          <Stepper
-            steps={HOW_IT_WORKS_STEPS.map((s) => ({ label: s.short }))}
-            current={completed ? HOW_IT_WORKS_STEPS.length + 1 : activeIndex + 1}
-          />
-
           <div key={`${perspective}-${current.num}`} className="animate-fade-up">
             <TwoColumn
               aside={
@@ -163,14 +157,14 @@ export function HowItWorksPage() {
                   ) : null}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="grid grid-cols-2 gap-3 pt-2 sm:flex sm:justify-between">
                   <Button
                     type="button"
                     variant="outline"
                     disabled={activeIndex === 0}
                     onClick={() => selectStep(Math.max(0, activeIndex - 1))}
                   >
-                    <span>← Bước trước</span>
+                    <span>← Trước</span>
                   </Button>
                   {activeIndex === HOW_IT_WORKS_STEPS.length - 1 ? (
                     completed ? (
@@ -198,7 +192,7 @@ export function HowItWorksPage() {
                         )
                       }
                     >
-                      <span>Bước tiếp theo →</span>
+                      <span>Tiếp →</span>
                     </Button>
                   )}
                 </div>

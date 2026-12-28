@@ -56,7 +56,7 @@ export function OperatorOrgTaxRow({ review }: OperatorOrgTaxRowProps) {
             )}
           </div>
           {review.taxVerification ? (
-            <p className="truncate text-caption text-text-secondary">
+            <p className="text-caption text-text-secondary">
               {[
                 taxMethodLabel(review.taxVerification.method),
                 review.taxVerification.source,
@@ -79,7 +79,7 @@ export function OperatorOrgTaxRow({ review }: OperatorOrgTaxRowProps) {
         </div>
 
         {review.stage !== "APPROVED" && review.stage !== "REJECTED" ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 [&>button]:grow sm:[&>button]:grow-0">
             <Button
               type="button"
               variant="outline"

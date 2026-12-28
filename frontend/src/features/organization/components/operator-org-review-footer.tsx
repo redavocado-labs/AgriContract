@@ -27,7 +27,7 @@ export function OperatorOrgReviewFooter({
             ? "Đề xuất sẽ chuyển sang vận hành viên thứ 2 kiểm tra độc lập."
             : "Kiểm tra tài liệu và đề xuất bước 1 trước khi phê duyệt."}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>button]:grow sm:[&>button]:grow-0">
         {actions.canPropose ? (
           <>
             <Button

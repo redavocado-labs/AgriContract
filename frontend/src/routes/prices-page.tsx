@@ -1,3 +1,4 @@
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
@@ -8,12 +9,10 @@ import {
 } from "@/features/listings/api/public-catalog"
 import { parseApiError } from "@/shared/api/errors"
 import { PublicShell, TwoColumn } from "@/shared/layout"
-import { cn } from "@/shared/lib/utils"
 import { vietnamDate, vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
-import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Skeleton } from "@/shared/ui/skeleton"
@@ -63,35 +62,12 @@ export function PricesPage() {
       <title>Bảng giá tham khảo — AgriContract</title>
 
       <PageHeader
-        badges={[<StatusBadge key="1" variant="neutral">Dữ liệu thị trường</StatusBadge>]}
         title="Bảng giá tham khảo"
-        subtitle="Giá cà phê tham khảo trực tiếp từ hệ thống theo từng tỉnh. Giá giao dịch thực tế do hai bên thoả thuận trong hợp đồng."
+        subtitle="Giá cà phê theo từng tỉnh. Giá giao dịch thực tế do hai bên thoả thuận."
       />
 
-      {/* QUICK PROVINCE TABS + STRUCTURED SELECTORS */}
-      <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {PROVINCES.map(({ slug, label }) => {
-            const active = slug === province
-            return (
-              <button
-                key={slug}
-                type="button"
-                onClick={() => chooseProvince(slug)}
-                className={cn(
-                  "min-h-11 shrink-0 rounded-full px-4 text-meta font-semibold whitespace-nowrap transition-colors",
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-surface-muted text-text-secondary hover:text-text-primary"
-                )}
-              >
-                {label}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 border-t border-border-soft pt-4 sm:grid-cols-2">
+      <section className="rounded-lg border border-border bg-surface p-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-body-sm font-semibold text-text-primary">
             <span>Tỉnh</span>
             <select
@@ -209,7 +185,9 @@ export function PricesPage() {
               />
             </div>
 
-            <KeyValueList
+            <FactGrid
+              variant="plain"
+              columns={3}
               items={[
                 {
                   label: "Nguồn",

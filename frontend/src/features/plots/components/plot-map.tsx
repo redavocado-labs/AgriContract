@@ -166,7 +166,7 @@ export default function PlotMap({
             renderShape(
               other,
               OTHER,
-              `${other.householdLabel} · chồng ${other.overlapPercent}%`
+              `${other.householdLabel} · chồng ${other.overlapPercent.toLocaleString("vi-VN")} %`
             )
           )}
           {renderShape(plot, REVIEWED, plot.householdLabel)}

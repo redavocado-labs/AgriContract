@@ -5,7 +5,7 @@ import { newIdempotencyKey } from "@/shared/api/client"
 import { useIdempotentKey } from "@/shared/api/use-idempotent-key"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { cn } from "@/shared/lib/utils"
-import { vietnamTime } from "@/shared/lib/vietnam-time"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
@@ -150,6 +150,7 @@ export function NotificationListPanel() {
         />
       ) : items.length === 0 ? (
         <EmptyState
+          plain
           icon="notifications_none"
           title={
             filter === "unread"
@@ -206,11 +207,11 @@ export function NotificationListPanel() {
                     {copy.description}
                   </p>
                   <p className="whitespace-nowrap text-caption text-text-muted">
-                    {vietnamTime(item.createdAt)}
+                    {vietnamDateTimeShort(item.createdAt)}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="flex shrink-0 flex-row flex-wrap gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   {actions.canMarkRead ? (
                     <Button
                       type="button"
@@ -219,7 +220,7 @@ export function NotificationListPanel() {
                       onClick={() =>
                         void handleMarkOneRead(item.notificationId)
                       }
-                      className="w-full sm:w-auto"
+                      className="grow sm:grow-0"
                     >
                       <span>Đánh dấu đã đọc</span>
                     </Button>
@@ -234,7 +235,7 @@ export function NotificationListPanel() {
                       }}
                       className={cn(
                         buttonVariants({ variant: "outline" }),
-                        "w-full sm:w-auto"
+                        "grow sm:grow-0"
                       )}
                     >
                       <span>{target.label}</span>

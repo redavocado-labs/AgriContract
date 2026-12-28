@@ -20,13 +20,22 @@ interface PlotRowLabel {
   variant: "success" | "warning" | "danger" | "neutral" | "info"
 }
 
+/** Only the forest-risk result is a badge; the other facts are caption text, coloured when they need action. */
+const labelTone: Record<PlotRowLabel["variant"], string> = {
+  success: "text-text-secondary",
+  neutral: "text-text-secondary",
+  info: "text-text-secondary",
+  warning: "font-semibold text-warning",
+  danger: "font-semibold text-danger",
+}
+
 interface PlotRowProps {
   name: string
   province: string
   areaHectares?: number | null
   eudrStatus: PlotEudrStatus
   sourceLabel?: string
-  /** issue 765: further labels after the EUDR badge (verification level, extract, field photo, review). */
+  /** issue 765: further facts under the plot name (verification level, extract, field photo, review). */
   labels?: PlotRowLabel[]
   to?: string
   onSelect?: () => void
@@ -65,15 +74,19 @@ function PlotRow({
         <div className="text-meta text-text-secondary">
           {metaParts.join(" · ")}
         </div>
+        {labels && labels.length > 0 ? (
+          <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-caption">
+            {labels.map((item) => (
+              <span key={item.label} className={labelTone[item.variant]}>
+                {item.label}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 lg:justify-end">
         <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
-        {labels?.map((item) => (
-          <StatusBadge key={item.label} variant={item.variant}>
-            {item.label}
-          </StatusBadge>
-        ))}
       </div>
 
       <span

@@ -5,7 +5,7 @@ import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { KeyValueList } from "@/shared/ui/key-value-list"
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { Textarea } from "@/shared/ui/textarea"
 import { useToast } from "@/shared/ui/toast"
@@ -81,7 +81,7 @@ export function PlotReviewPanel({ review }: { review: PlotReviewDetail }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-lg">{review.householdLabel}</h2>
+          <h2 className="text-h2 font-bold text-text-primary">{review.householdLabel}</h2>
           <p className="text-sm text-text-secondary">
             Mở lúc {vietnamTime(review.openedAt)}
           </p>
@@ -98,7 +98,7 @@ export function PlotReviewPanel({ review }: { review: PlotReviewDetail }) {
 
       <PlotMap plot={review.plot} others={review.overlappingPlots} />
 
-      <KeyValueList items={[
+      <FactGrid columns={3} variant="plain" items={[
         { label: "Diện tích khai báo", value: formatHectares(review.plot.areaHectares) },
         { label: "Phần chồng lớn nhất", value: formatPercent(review.overlapPercent) },
         { label: "Rủi ro rừng", value: review.geoRiskLevel ? geoRiskLabel[review.geoRiskLevel] : "Chưa có kết quả" },
@@ -156,7 +156,7 @@ export function PlotReviewPanel({ review }: { review: PlotReviewDetail }) {
             Kết quả chỉ là nhãn cho bên mua, không chặn nguồn hàng. “Yêu cầu bổ sung” gửi email cho bên bán kèm ghi chú.
           </p>
           {error && <Banner variant="warning" role="alert">{error}</Banner>}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {plotReviewDecisions.map((decision) => (
               <Button
                 key={decision}

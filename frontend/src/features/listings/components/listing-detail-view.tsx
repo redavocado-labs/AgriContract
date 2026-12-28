@@ -1,3 +1,4 @@
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 
@@ -124,8 +125,8 @@ export function ListingDetailView({
       <TwoColumn
         asideWidth={384}
         stickyAside
+        asideFirstOnMobile
         aside={
-          <>
             <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
               <h2 className="text-h2 font-bold text-text-primary">
                 Giá chào bán
@@ -137,30 +138,22 @@ export function ListingDetailView({
                   emphasis="large"
                 />
               </div>
-              <p className="text-meta text-text-secondary">
-                <Link
-                  className="font-semibold text-primary hover:underline"
-                  to="/prices"
-                >
-                  Xem bảng giá tham khảo
-                </Link>
-              </p>
               <ListingOfferAction
                 listing={listing}
                 createEnabled={createEnabled}
               />
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-meta font-semibold text-primary">
+                <Link
+                  to={`/reputation/${encodeURIComponent(listing.sellerId)}`}
+                  className="hover:underline"
+                >
+                  Xem uy tín bên bán
+                </Link>
+                <Link to="/prices" className="hover:underline">
+                  Xem bảng giá tham khảo
+                </Link>
+              </div>
             </section>
-
-            <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
-              <h2 className="text-h2 font-bold text-text-primary">Bên bán</h2>
-              <Link
-                to={`/reputation/${encodeURIComponent(listing.sellerId)}`}
-                className="text-meta font-semibold text-primary hover:underline"
-              >
-                Xem uy tín bên bán
-              </Link>
-            </section>
-          </>
         }
       >
         {cover ? (
@@ -202,40 +195,15 @@ export function ListingDetailView({
           </section>
         ) : null}
 
-        <section aria-label="Thông số chính" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border-soft sm:grid-cols-3">
-          {quickFacts.map((fact) => (
-            <div
-              key={fact.label}
-              className="flex min-w-0 gap-3 bg-surface p-4"
-            >
-              <span className="ms text-xl text-primary" aria-hidden="true">
-                {fact.icon}
-              </span>
-              <div className="min-w-0">
-                <div className="text-caption text-text-muted">{fact.label}</div>
-                <div
-                  className="truncate text-body-sm font-semibold text-text-primary tabular-nums"
-                  title={fact.value}
-                >
-                  {fact.value}
-                </div>
-                {fact.note ? (
-                  <div className="truncate text-caption text-text-secondary">
-                    {fact.note}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </section>
+        <FactGrid aria-label="Thông số chính" columns={3} items={quickFacts} />
 
         <section className="space-y-3">
           <h2 className="text-h2 font-bold text-text-primary">
             Chất lượng do bên bán khai báo
           </h2>
           {spec ? (
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border-soft sm:grid-cols-4">
-              {[
+            <FactGrid
+              items={[
                 {
                   label: "Loại cà phê",
                   value: spec.type === "ARABICA" ? "Arabica" : "Robusta",
@@ -246,15 +214,8 @@ export function ListingDetailView({
                   label: "Hạt đen, vỡ",
                   value: `≤ ${percent(spec.blackBrokenBeansPercent)}`,
                 },
-              ].map((item) => (
-                <div key={item.label} className="min-w-0 bg-surface p-4">
-                  <div className="text-caption text-text-muted">{item.label}</div>
-                  <div className="text-body-sm font-semibold text-text-primary tabular-nums">
-                    {item.value}
-                  </div>
-                </div>
-              ))}
-            </div>
+              ]}
+            />
           ) : (
             <p className="text-meta text-text-secondary">
               Chưa có khai báo chất lượng.

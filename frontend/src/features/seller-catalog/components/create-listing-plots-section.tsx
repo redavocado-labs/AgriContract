@@ -1,3 +1,4 @@
+import { formatHectares } from "@/features/plots"
 import { Link } from "react-router-dom"
 
 import { provinceNameByCode, useProvinces } from "@/features/listings"
@@ -58,7 +59,7 @@ export function CreateListingPlotsSection({
                         {plot.householdLabel}
                       </span>
                       <span className="block text-caption text-text-secondary">
-                        {`${provinceNameByCode(provincesQuery.data, plot.declaredProvince)} · ${plot.areaHectares ?? "—"} ha`}
+                        {`${provinceNameByCode(provincesQuery.data, plot.declaredProvince)} · ${formatHectares(plot.areaHectares ?? null)}`}
                       </span>
                     </span>
                   </span>

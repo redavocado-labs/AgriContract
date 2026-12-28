@@ -33,7 +33,7 @@ export function EmailVerification({
       className="space-y-4 rounded-md border border-border bg-surface p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base">Email nhận OTP</h2>
+        <h2 className="text-h3 font-bold text-text-primary">Email nhận OTP</h2>
         <StatusBadge variant={profile.emailVerified ? "success" : "warning"}>
           {profile.emailVerified ? "Đã xác minh" : "Chưa xác minh"}
         </StatusBadge>
