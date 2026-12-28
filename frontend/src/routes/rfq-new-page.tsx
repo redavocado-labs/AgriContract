@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 
 import {
@@ -15,16 +16,29 @@ export function RfqNewPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const createMutation = useCreateRfq()
+  const [publishing, setPublishing] = useState(false)
 
   async function handleSubmit(input: RfqInput, publishImmediately: boolean) {
     try {
       const created = await createMutation.mutateAsync(input)
       if (publishImmediately) {
-        await publishRfq(created.rfqId)
-        toast.add({
-          title: "Đã đăng yêu cầu báo giá và bắt đầu tìm nguồn phù hợp",
-          type: "success",
-        })
+        setPublishing(true)
+        // The draft exists by now: on failure open it, so a retry does not create a second one.
+        const published = await publishRfq(created.rfqId).then(
+          () => true,
+          () => false
+        )
+        toast.add(
+          published
+            ? {
+                title: "Đã đăng yêu cầu báo giá và bắt đầu tìm nguồn phù hợp",
+                type: "success",
+              }
+            : {
+                title: "Đã lưu bản nháp nhưng chưa đăng được. Hãy đăng lại từ trang này.",
+                type: "error",
+              }
+        )
       } else {
         toast.add({
           title: "Đã lưu bản nháp yêu cầu báo giá",
@@ -55,11 +69,11 @@ export function RfqNewPage() {
       />
 
       <RfqForm
-        submitLabel="Lưu bản nháp"
-        secondaryLabel="Tạo và đăng tìm nguồn ngay"
-        busy={createMutation.isPending}
+        submitLabel="Tạo và đăng tìm nguồn ngay"
+        secondaryLabel="Lưu bản nháp"
+        busy={createMutation.isPending || publishing}
         errorMessage={errorMessage}
-        onSubmit={(input, publishNow) => void handleSubmit(input, publishNow)}
+        onSubmit={(input, saveAsDraft) => void handleSubmit(input, !saveAsDraft)}
         onCancel={() => navigate("/workspace/rfq")}
       />
     </AppPageShell>
