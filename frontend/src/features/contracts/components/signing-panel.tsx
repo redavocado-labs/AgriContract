@@ -4,6 +4,7 @@ import { useAuthStore } from "@/shared/auth/auth-store"
 import { useFreshLogin } from "@/features/auth"
 import { useActionStatement } from "@/features/consents"
 import { useOrganizationPermissions } from "@/features/organization"
+import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { Stepper } from "@/shared/ui/stepper"
 import { parseApiError } from "@/shared/api/errors"
 import { useRecoverableWrite } from "@/shared/api/operation-recovery"
@@ -15,6 +16,7 @@ import {
   contractError,
   participantRole,
 } from "../types/presentation"
+import { vietnamDateTimeShort } from "@/shared/lib/vietnam-time"
 import type { Contract } from "../types/contract"
 import {
   authAgeSeconds,
@@ -207,64 +209,165 @@ export function SigningPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, session])
 
+  const slots: Array<{
+    role: "BUYER" | "SELLER"
+    label: string
+    id: string
+    name?: string
+    signedAt?: string
+  }> = [
+    {
+      role: "BUYER",
+      label: "Bên mua",
+      id: contract.buyerId,
+      name: contract.buyerName,
+      signedAt: contract.signedBy?.find((item) => item.role === "BUYER")?.signedAt,
+    },
+    {
+      role: "SELLER",
+      label: "Bên bán",
+      id: contract.sellerId,
+      name: contract.sellerName,
+      signedAt: contract.signedBy?.find((item) => item.role === "SELLER")?.signedAt,
+    },
+  ]
+
   return (
     <section
-      className="space-y-4 rounded-md border border-border bg-surface p-4"
+      className="overflow-hidden rounded-lg border border-border bg-surface"
       aria-label="Ký hợp đồng"
     >
-      <h2 className="text-lg">Ký hợp đồng bằng OTP</h2>
-      <Stepper
-        steps={["Đọc & đồng ý", "Nhập mã", "Đã ký"]}
-        currentStep={signed ? 3 : session?.challenge ? 2 : 1}
-      />
-      <SigningStatusBanners
-        role={role}
-        resumeSameTerms={resume ? resume.sameTerms : null}
-        signed={signed}
-        canCreateOrSign={canCreateOrSign}
-        emailVerified={emailVerified}
-        otherSignedAt={otherSignature?.signedAt}
-        statement={statement}
-        consent={consent}
-        accepted={accepted}
-        allowed={allowed}
-        busy={busy}
-        contentHash={contract.hash}
-        error={error}
-        verificationPending={verification.pending}
-        onAcceptedChange={(next) => {
-          setAccepted(next)
-          if (next) onAcceptConsent?.()
-        }}
-        onCheckStatus={() =>
-          void cache
-            .invalidateQueries({
-              queryKey: ["contract", userId, contract.id],
-            })
-            .catch(() => {})
-        }
-      />
-      <SigningOtpSection
-        role={role}
-        signed={signed}
-        mySignedAt={mySignature?.signedAt}
-        hasOtherSignature={Boolean(otherSignature)}
-        session={session}
-        email={email}
-        challengeDeadline={challengeDeadline}
-        now={now}
-        otp={otp}
-        busy={busy}
-        expired={expired}
-        allowed={allowed}
-        accepted={accepted}
-        error={error}
-        verificationPending={verification.pending}
-        onOtpChange={setOtp}
-        onExpire={() => setExpired(true)}
-        onTick={() => setNow(Date.now())}
-        onAct={(kind) => void act(kind)}
-      />
+      <div className="flex flex-col gap-3 border-b border-border-soft bg-surface-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-h2 font-bold text-text-primary">Chữ ký hai bên</h2>
+        <Stepper
+          steps={["Đọc & đồng ý", "Nhập mã", "Đã ký"]}
+          currentStep={signed ? 3 : session?.challenge ? 2 : 1}
+          orientation="horizontal"
+          className="w-full sm:w-auto sm:min-w-80"
+        />
+      </div>
+
+      <div className="space-y-5 p-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {slots.map((slot) => {
+            const mine = slot.role === role
+            // signedBy is undefined while the server does not send it: then the other party's state is unknown.
+            const known = contract.signedBy !== undefined || mine
+            const slotSigned = Boolean(slot.signedAt) || (mine && signed)
+            return (
+              <div
+                key={slot.role}
+                className={
+                  mine
+                    ? "rounded-md border-2 border-primary/40 bg-primary-tint/40 p-4"
+                    : "rounded-md border border-border p-4"
+                }
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-caption font-semibold text-text-secondary">
+                    {mine ? `${slot.label} (bạn)` : slot.label}
+                  </span>
+                  {slotSigned ? (
+                    <span className="inline-flex items-center gap-1 text-caption font-semibold text-success">
+                      <span className="ms text-base" aria-hidden="true">
+                        check_circle
+                      </span>
+                      Đã ký
+                    </span>
+                  ) : known ? (
+                    <span className="inline-flex items-center gap-1 text-caption text-text-muted">
+                      <span className="ms text-base" aria-hidden="true">
+                        hourglass_top
+                      </span>
+                      Chưa ký
+                    </span>
+                  ) : (
+                    <span className="text-caption text-text-muted">Chưa rõ</span>
+                  )}
+                </div>
+                <div className="mt-1 truncate text-meta font-semibold text-text-primary">
+                  {slot.name ?? `Tổ chức ${slot.id.slice(0, 8)}`}
+                </div>
+                <div className="mt-4 flex h-10 items-end border-b border-dashed border-border">
+                  {slotSigned ? (
+                    <span className="text-caption text-text-primary">
+                      {slot.signedAt ? vietnamDateTimeShort(slot.signedAt) : "Đã ký"}
+                    </span>
+                  ) : (
+                    <span className="text-caption text-text-muted">
+                      {mine ? "Chữ ký của bạn" : known ? "Chờ chữ ký" : "Chưa có thông tin chữ ký"}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {contract.hash ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-soft bg-surface-subtle px-4 py-3">
+            <div className="flex items-center gap-2 text-caption text-text-secondary">
+              <span className="ms text-base" aria-hidden="true">
+                fact_check
+              </span>
+              Mã vân tay văn bản
+            </div>
+            <ContentHashDisplay
+              className="max-w-full break-all"
+              hash={contract.hash}
+            />
+          </div>
+        ) : null}
+
+        <SigningStatusBanners
+          role={role}
+          resumeSameTerms={resume ? resume.sameTerms : null}
+          signed={signed}
+          canCreateOrSign={canCreateOrSign}
+          emailVerified={emailVerified}
+          otherSignedAt={otherSignature?.signedAt}
+          statement={statement}
+          contentHash={contract.hash}
+          consent={consent}
+          accepted={accepted}
+          allowed={allowed}
+          busy={busy}
+          error={error}
+          verificationPending={verification.pending}
+          onAcceptedChange={(next) => {
+            setAccepted(next)
+            if (next) onAcceptConsent?.()
+          }}
+          onCheckStatus={() =>
+            void cache
+              .invalidateQueries({
+                queryKey: ["contract", userId, contract.id],
+              })
+              .catch(() => {})
+          }
+        />
+        <SigningOtpSection
+          role={role}
+          signed={signed}
+          mySignedAt={mySignature?.signedAt}
+          hasOtherSignature={Boolean(otherSignature)}
+          session={session}
+          email={email}
+          challengeDeadline={challengeDeadline}
+          now={now}
+          otp={otp}
+          busy={busy}
+          expired={expired}
+          allowed={allowed}
+          accepted={accepted}
+          error={error}
+          verificationPending={verification.pending}
+          onOtpChange={setOtp}
+          onExpire={() => setExpired(true)}
+          onTick={() => setNow(Date.now())}
+          onAct={(kind) => void act(kind)}
+        />
+      </div>
     </section>
   )
 }

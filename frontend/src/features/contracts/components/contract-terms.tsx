@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import { KeyValueList, type KeyValueItem } from "@/shared/ui/key-value-list"
 import type { Contract } from "../types/contract"
 import {
@@ -8,11 +10,20 @@ import {
   formatRate,
   formatText,
 } from "./contract-terms-formatters"
+import { vietnamTime } from "../types/presentation"
 import { ContractTermsMetadata } from "./contract-terms-metadata"
 import {
   ContractQualityTable,
   ContractScheduleTable,
 } from "./contract-terms-tables"
+
+/** 92000.00 -> "92.000": band notes sit in a narrow tile, so no decimals or currency per number. */
+function compactVnd(value: unknown): string {
+  const num = Number(value)
+  return Number.isFinite(num)
+    ? new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(num)
+    : "—"
+}
 
 export function ContractTerms({ contract }: { contract: Contract }) {
   const t = contract.terms
@@ -24,17 +35,7 @@ export function ContractTerms({ contract }: { contract: Contract }) {
   const deviationPolicy = asRecord(quality?.deviationPolicy)
   const schedule = Array.isArray(t.milestoneSchedule) ? t.milestoneSchedule : []
 
-  const partyAndValueItems: KeyValueItem[] = [
-    {
-      label: "Bên mua",
-      value: contract.buyerName ?? contract.buyerId,
-      wrapValue: true,
-    },
-    {
-      label: "Bên bán",
-      value: contract.sellerName ?? contract.sellerId,
-      wrapValue: true,
-    },
+  const goodsItems: KeyValueItem[] = [
     {
       label: "Hàng hóa",
       value: formatText(
@@ -56,49 +57,50 @@ export function ContractTerms({ contract }: { contract: Contract }) {
           },
         ]
       : []),
+  ]
+
+  const summary: Array<{ label: string; value: ReactNode; note?: ReactNode }> = [
+    { label: "Tổng giá trị", value: formatMoneyNode(t.totalContractValue) },
+    {
+      label: "Đơn giá chốt",
+      value: formatMoneyNode(t.agreedPrice, "/ kg"),
+      note: priceBand
+        ? `Biên độ ${compactVnd(priceBand.minimumUnitPrice)} – ${compactVnd(priceBand.maximumUnitPrice)} ₫`
+        : undefined,
+    },
     {
       label: "Khối lượng đã giữ",
       value: formatNumberKg(contract.reservedQuantity),
     },
     {
-      label: "Đơn giá chốt",
-      value: formatMoneyNode(t.agreedPrice, "/ kg"),
-      tone: "primary",
+      label: "Giao từ",
+      value: (() => {
+        const first = asRecord(schedule[0])?.expectedDeliveryDate
+        return typeof first === "string" ? vietnamTime(first) : "—"
+      })(),
+      note: schedule.length > 0 ? `${schedule.length} đợt` : undefined,
+    },
+  ]
+
+  const parties = [
+    { label: "Bên mua", name: contract.buyerName, id: contract.buyerId },
+    { label: "Bên bán", name: contract.sellerName, id: contract.sellerId },
+  ]
+
+  const sanctionRows = [
+    {
+      label: "Tỷ lệ cọc",
+      buyer: formatRate(t.buyerDepositRate),
+      seller: formatRate(t.sellerDepositRate),
     },
     {
-      label: "Tổng giá trị",
-      value: formatMoneyNode(t.totalContractValue),
-      tone: "primary",
+      label: "Tỷ lệ phạt",
+      buyer: formatRate(t.buyerPenaltyRate),
+      seller: formatRate(t.sellerPenaltyRate),
     },
-    ...(priceBand
-      ? [
-          {
-            label: "Biên độ giá cho phép",
-            value: (
-              <span className="inline-flex flex-wrap items-baseline justify-end gap-1">
-                {formatMoneyNode(priceBand.minimumUnitPrice)}
-                <span>–</span>
-                {formatMoneyNode(priceBand.maximumUnitPrice, "/ kg")}
-              </span>
-            ),
-          },
-        ]
-      : []),
   ]
 
   const escrowAndPenaltyItems: KeyValueItem[] = [
-    {
-      label: "Tỷ lệ cọc bên mua",
-      value: formatRate(t.buyerDepositRate),
-      tone: "locked",
-    },
-    {
-      label: "Tỷ lệ cọc bên bán",
-      value: formatRate(t.sellerDepositRate),
-      tone: "locked",
-    },
-    { label: "Tỷ lệ phạt bên mua", value: formatRate(t.buyerPenaltyRate) },
-    { label: "Tỷ lệ phạt bên bán", value: formatRate(t.sellerPenaltyRate) },
     {
       label: "Tỷ lệ giải ngân sàn",
       value: formatRate(t.disputeFloorReleaseRate),
@@ -137,11 +139,47 @@ export function ContractTerms({ contract }: { contract: Contract }) {
 
   return (
     <section className="space-y-6" aria-label="Điều khoản hợp đồng">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border-soft lg:grid-cols-4">
+        {summary.map((item) => (
+          <div key={item.label} className="min-w-0 bg-surface p-4">
+            <div className="text-caption text-text-muted">{item.label}</div>
+            <div className="truncate text-h3 font-bold text-primary tabular-nums">
+              {item.value}
+            </div>
+            {item.note ? (
+              <div className="mt-0.5 truncate text-caption whitespace-nowrap text-text-secondary tabular-nums">
+                {item.note}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+
       <div className="space-y-3">
         <h2 className="text-h2 font-bold text-text-primary">
-          Các bên &amp; giá trị hợp đồng
+          Các bên &amp; hàng hóa
         </h2>
-        <KeyValueList items={partyAndValueItems} />
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border-soft lg:grid-cols-3">
+          {parties.map((party) => (
+            <div key={party.label} className="min-w-0 bg-surface p-4">
+              <div className="text-caption text-text-muted">{party.label}</div>
+              <div className="mt-1 text-body-sm font-semibold break-words text-text-primary">
+                {party.name ?? `Tổ chức ${party.id.slice(0, 8)}`}
+              </div>
+            </div>
+          ))}
+          <div className="min-w-0 bg-surface p-4">
+            <div className="text-caption text-text-muted">Hàng hóa</div>
+            <div className="mt-1 text-body-sm font-semibold break-words text-text-primary">
+              {goodsItems[0]?.value}
+            </div>
+            {goodsItems.slice(1).map((item) => (
+              <div key={item.label} className="mt-1 text-caption text-text-secondary">
+                {`${item.label}: ${String(item.value)}`}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <ContractScheduleTable schedule={schedule} />
@@ -155,7 +193,57 @@ export function ContractTerms({ contract }: { contract: Contract }) {
           <h2 className="text-h3 font-bold text-text-primary">
             Ký quỹ &amp; chế tài
           </h2>
-          <KeyValueList className="flex-1" items={escrowAndPenaltyItems} />
+          <div className="flex-1 overflow-hidden rounded-lg border border-border bg-surface py-2">
+            <table className="w-full border-collapse text-left text-meta">
+              <thead>
+                <tr className="border-b border-border-soft text-text-muted">
+                  <th className="py-3 pr-4 pl-5 font-medium" scope="col">
+                    <span className="sr-only">Khoản</span>
+                  </th>
+                  <th className="w-24 px-4 py-3 text-right font-medium" scope="col">
+                    Bên mua
+                  </th>
+                  <th className="w-24 py-3 pr-5 pl-4 text-right font-medium" scope="col">
+                    Bên bán
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-soft">
+                {sanctionRows.map((row) => (
+                  <tr key={row.label}>
+                    <th
+                      className="py-3 pr-4 pl-5 font-normal text-text-secondary"
+                      scope="row"
+                    >
+                      {row.label}
+                    </th>
+                    <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-locked tabular-nums">
+                      {row.buyer}
+                    </td>
+                    <td className="py-3 pr-5 pl-4 text-right font-semibold whitespace-nowrap text-locked tabular-nums">
+                      {row.seller}
+                    </td>
+                  </tr>
+                ))}
+                {escrowAndPenaltyItems.map((item) => (
+                  <tr key={item.label}>
+                    <th
+                      className="py-3 pr-4 pl-5 font-normal text-text-secondary"
+                      scope="row"
+                    >
+                      {item.label}
+                    </th>
+                    <td
+                      colSpan={2}
+                      className="py-3 pr-5 pl-4 text-right whitespace-nowrap text-text-primary tabular-nums"
+                    >
+                      {item.value}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
         <div className="flex flex-col gap-3">
           <h2 className="text-h3 font-bold text-text-primary">

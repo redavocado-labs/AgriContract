@@ -62,9 +62,14 @@ function KeyValueList({
               "grid gap-x-4 gap-y-1 py-3 text-meta",
               isStacked
                 ? "grid-cols-1"
-                : stack
-                  ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline"
-                  : "grid-cols-[minmax(0,1fr)_auto] items-baseline",
+                : item.wrapValue
+                  ? // Long values wrap inside the value column; the label keeps its one line.
+                    stack
+                    ? "grid-cols-1 sm:grid-cols-[max-content_minmax(0,1fr)] sm:items-baseline"
+                    : "grid-cols-[max-content_minmax(0,1fr)] items-baseline"
+                  : stack
+                    ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline"
+                    : "grid-cols-[minmax(0,1fr)_auto] items-baseline",
               index < items.length - 1 && "border-b border-border-soft"
             )}
           >

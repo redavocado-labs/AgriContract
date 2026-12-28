@@ -116,6 +116,7 @@ export default function PlotMap({
   others: Other[]
   pointZoom?: number
   caption?: string
+  /** Map height; listing detail uses a shorter map than the plot pages. */
   heightClassName?: string
 }) {
   const [layer, setLayer] = useState<MapLayer>("satellite")

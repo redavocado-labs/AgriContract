@@ -1,7 +1,6 @@
 import { StatementUnavailable, type ActionStatement } from "@/features/consents"
 import { Banner } from "@/shared/ui/banner"
 import { Checkbox } from "@/shared/ui/checkbox"
-import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { vietnamTime } from "../types/presentation"
 
 interface SigningStatusBannersProps {
@@ -70,7 +69,10 @@ export function SigningStatusBanners({
         <StatementUnavailable statement={statement} />
       )}
       {consent && !signed && (
-        <div className="space-y-2">
+        <div className="space-y-2 rounded-md border border-border bg-surface-subtle p-4">
+          <p className="text-caption font-semibold text-text-secondary">
+            Cam kết khi ký
+          </p>
           <Checkbox
             label={consent.text}
             checked={accepted}
@@ -80,17 +82,6 @@ export function SigningStatusBanners({
           <p className="text-xs text-text-secondary">
             Phiên bản cam kết: {consent.version}
           </p>
-        </div>
-      )}
-      {contentHash && (
-        <div className="space-y-1.5 rounded-md border border-border-soft bg-surface-subtle p-3">
-          <p className="text-caption font-medium text-text-secondary">
-            Mã vân tay nội dung hợp đồng (SHA-256)
-          </p>
-          <ContentHashDisplay
-            className="max-w-full break-all"
-            hash={contentHash}
-          />
         </div>
       )}
       {error && (

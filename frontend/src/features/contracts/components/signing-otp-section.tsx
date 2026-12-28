@@ -93,7 +93,11 @@ export function SigningOtpSection({
           <Button
             disabled={busy || expired || !allowed || otp.length !== 6}
             onClick={() => onAct("verify")}
+            size="lg"
           >
+            <span className="ms text-xl" aria-hidden="true">
+              draw
+            </span>
             <span>Xác nhận ký</span>
           </Button>
           <Button
@@ -137,13 +141,18 @@ export function SigningOtpSection({
           Date.now() < session.resendAfter
         }
         onClick={() => onAct("initiate")}
+        size="lg"
+        className="w-full sm:w-auto sm:min-w-64"
       >
-        {busy ? "Đang xử lý…" : "Ký hợp đồng"}
+        <span className="ms text-xl" aria-hidden="true">
+          draw
+        </span>
+        <span>{busy ? "Đang xử lý…" : "Ký hợp đồng"}</span>
       </Button>
       <p className="text-caption text-text-secondary">
         {allowed && !accepted
           ? "Tích vào ô xác nhận ở trên để ký hợp đồng."
-          : "Bấm “Ký hợp đồng”: bạn đăng nhập lại để xác nhận đúng là bạn, sau đó mã OTP được gửi tới email để hoàn tất chữ ký."}
+          : "Bạn sẽ đăng nhập lại, rồi nhập mã OTP gửi về email."}
       </p>
       {session && session.resendAfter > now && (
         <Deadline

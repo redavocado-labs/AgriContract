@@ -93,6 +93,7 @@ function ListingCard({
             alt={title}
             className="size-full object-cover"
             loading="lazy"
+            referrerPolicy="no-referrer"
           />
         ) : (
           <span className="ms text-3xl text-text-muted" aria-hidden="true">

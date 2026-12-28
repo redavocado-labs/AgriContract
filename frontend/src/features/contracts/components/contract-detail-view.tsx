@@ -147,8 +147,27 @@ export function ContractDetailView({
           { label: contract.id.slice(0, 8), mono: true },
         ]}
         badges={[<ContractBadge key="status" status={contract.status} />]}
-        title="Chi tiết hợp đồng"
-        subtitle={<span className="font-mono text-caption">{contract.id}</span>}
+        title={contract.productName ?? "Chi tiết hợp đồng"}
+        subtitle={
+          <span className="inline-flex flex-wrap items-baseline gap-x-5 gap-y-1 text-meta">
+            <span>
+              <span className="text-text-muted">Bên mua </span>
+              <span className="font-semibold text-text-primary">
+                {contract.buyerName ?? contract.buyerId.slice(0, 8)}
+              </span>
+            </span>
+            <span>
+              <span className="text-text-muted">Bên bán </span>
+              <span className="font-semibold text-text-primary">
+                {contract.sellerName ?? contract.sellerId.slice(0, 8)}
+              </span>
+            </span>
+            <span title={contract.id}>
+              <span className="text-text-muted">Mã hợp đồng </span>
+              <span className="tabular-nums">{contract.id.slice(0, 8)}</span>
+            </span>
+          </span>
+        }
         action={
           <div className="flex flex-col gap-3 sm:flex-row [&>button]:w-full sm:[&>button]:w-auto">
             {actions.nextStep?.cta !== "Tải lại trạng thái" ? (

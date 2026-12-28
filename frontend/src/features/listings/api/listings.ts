@@ -51,6 +51,8 @@ const listingSchema = z.object({
   registryEntryIds: z.array(z.string()).optional(),
   traceabilityEvidencePackageId: z.string().nullish(),
   plots: z.array(listingPlotSchema).optional(),
+  /** ListingResponse.imageUrls (PR 901): the product's images, cover first. */
+  imageUrls: z.array(z.string()).nullish(),
 })
 export type Listing = z.infer<typeof listingSchema>
 export type QualitySpec = z.infer<typeof qualitySpec>

@@ -97,13 +97,12 @@ export function ContractTermsMetadata({ contract }: { contract: Contract }) {
       {deliveryItems.length > 0 ||
       inspectionItems.length > 0 ||
       legalItems.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           {deliveryItems.length > 0 ? (
             <div className="flex flex-col gap-3">
               <h2 className="text-h3 font-bold text-text-primary">Giao nhận</h2>
               <KeyValueList
                 className="flex-1"
-                layout="stacked"
                 items={deliveryItems}
               />
             </div>
@@ -113,7 +112,6 @@ export function ContractTermsMetadata({ contract }: { contract: Contract }) {
               <h2 className="text-h3 font-bold text-text-primary">Kiểm định</h2>
               <KeyValueList
                 className="flex-1"
-                layout="stacked"
                 items={inspectionItems}
               />
             </div>
@@ -123,7 +121,6 @@ export function ContractTermsMetadata({ contract }: { contract: Contract }) {
               <h2 className="text-h3 font-bold text-text-primary">Pháp lý</h2>
               <KeyValueList
                 className="flex-1"
-                layout="stacked"
                 items={legalItems}
               />
             </div>
