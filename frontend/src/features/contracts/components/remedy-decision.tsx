@@ -108,7 +108,7 @@ export function RemedyDecisionDetails({
   return (
     <section className="space-y-4 rounded-md border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg">{title}</h2>
+        <h2 className="text-h2 font-bold text-text-primary">{title}</h2>
         <StatusBadge variant={pending ? "warning" : "success"}>
           {pending ? "Chờ hết hạn phản đối" : "Đã chốt quyết định"}
         </StatusBadge>
@@ -118,7 +118,7 @@ export function RemedyDecisionDetails({
           Quyết định quy lỗi tự động do quá hạn hợp đồng ({breachReasonLabel(decision.breachReasonCode)}).
         </Banner>
       )}
-      {items.length > 0 && <KeyValueList items={items} />}
+      {items.length > 0 && <KeyValueList variant="plain" items={items} />}
       {decision.remedyLegs.length > 0 && (
         <>
           <DataTable

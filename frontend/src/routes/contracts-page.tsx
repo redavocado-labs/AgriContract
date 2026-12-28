@@ -14,6 +14,7 @@ import type {
   ParticipantRole,
 } from "@/features/contracts/types/contract"
 import {
+  counterpartyName,
   decimalMoney,
   filterStatusOptions,
 } from "@/features/contracts/types/presentation"
@@ -105,10 +106,6 @@ export function ContractsPage() {
   )
 
   const items = query.data?.content ?? []
-  const partnerName = (item: Contract) =>
-    (role === "BUYER" ? item.sellerName : item.buyerName) ??
-    "Chưa có tên đối tác"
-
   const statusLabel = filterStatusOptions.find((o) => o.value === status)?.label
   const chips: FilterChip[] = [
     {
@@ -150,9 +147,9 @@ export function ContractsPage() {
   const moneyNode = (item: Contract) => {
     const total = decimalMoney(item.terms.totalContractValue)
     return total === null ? (
-      "Chưa được cung cấp"
+      "Chưa có tổng giá trị"
     ) : (
-      <MoneyDisplay amount={total} />
+      <MoneyDisplay amount={total} emphasis="inherit" />
     )
   }
 
@@ -254,20 +251,17 @@ export function ContractsPage() {
             <ActionRow
               key={item.id}
               lead={<span className="ms text-xl">description</span>}
-              title={
-                <span
-                  className="whitespace-nowrap font-mono text-body-sm"
-                  title={item.id}
-                >
-                  {`HĐ ${item.id.slice(0, 8)}`}
-                </span>
-              }
+              title={item.productName ?? counterpartyName(item, role)}
               badge={<ContractBadge status={item.status} />}
               meta={
-                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>{partnerName(item)}</span>
-                  <span>·</span>
-                  <span>{moneyNode(item)}</span>
+                <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="font-semibold text-text-primary">
+                    {moneyNode(item)}
+                  </span>
+                  {item.productName ? (
+                    <span>{counterpartyName(item, role)}</span>
+                  ) : null}
+                  <span title={item.id}>{`Mã ${item.id.slice(0, 8)}`}</span>
                 </span>
               }
               cta="Xem hợp đồng"

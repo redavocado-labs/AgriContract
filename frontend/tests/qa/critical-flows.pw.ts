@@ -23,7 +23,7 @@ const milestoneUrl = `${contractUrl}/milestones/${milestoneId}`
 const exactButton = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true })
 const waitForText = (page: Page, text: string) => page.getByText(text, { exact: true }).waitFor()
 const activationPending = /Đã ký hai bên.*Hợp đồng chưa được kích hoạt\./
-const active = /Đã kích hoạt theo trạng thái máy chủ\./
+const active = /Hợp đồng đang có hiệu lực\./
 const review = "Xem lại trước khi gửi"
 
 async function clockRequest(page: Page, milliseconds: number, match: (response: Response) => boolean) {
@@ -133,7 +133,8 @@ test("FE-004 switching contract IDs gets a fresh activation budget and stops pol
     history.pushState({}, "", "/contracts/" + id)
     dispatchEvent(new PopStateEvent("popstate"))
   }, otherContractId)
-  await waitForText(page, otherContractId)
+  // The page shows short ids; the full one stays in the title attribute.
+  await page.getByTitle(otherContractId).first().waitFor()
   await page.getByText(activationPending).waitFor()
   await clockRequest(page, 5001, isGet(otherPath))
   await page.getByText(active).waitFor()

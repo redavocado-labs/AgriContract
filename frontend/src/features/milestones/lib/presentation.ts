@@ -47,7 +47,7 @@ const fundingFailureReasonLabels: Record<string, string> = {
 
 export function fundingFailureReasonLabel(reason: string | null | undefined) {
   if (!reason) return "Chưa rõ nguyên nhân từ ngân hàng"
-  return fundingFailureReasonLabels[reason] ?? reason
+  return fundingFailureReasonLabels[reason] ?? "Lỗi chưa phân loại"
 }
 
 export const settlementPathLabel: Record<SettlementPath, string> = {
@@ -116,8 +116,8 @@ export function milestoneTimeline(detail: MilestoneDetail): TimelineNode[] {
       ? `${issueTypeLabel[flag.issueType]} · ${shortTime(flag.flaggedAt)}`
       : "",
     CONTESTED: flag?.contestedAt
-      ? `Giám định Level 1.5 · ${shortTime(flag.contestedAt)}`
-      : "Giám định Level 1.5 nếu bên bán phản đối",
+      ? `Giám định cấp 1.5 · ${shortTime(flag.contestedAt)}`
+      : "Giám định cấp 1.5 nếu bên bán phản đối",
     SETTLED: settlement
       ? `${settlementPathLabel[settlement.path]} · ${shortTime(settlement.settledAt)}`
       : "Giải ngân và hoàn tiền theo kết quả",

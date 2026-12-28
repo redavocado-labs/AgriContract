@@ -52,7 +52,7 @@ export function ListingPicker({ onPick }: { onPick: (id: string) => void }) {
     <section className="space-y-4">
       <p className="text-sm text-text-secondary">
         Chọn một nguồn hàng cà phê đang mở bán. Số lượng khả dụng và đơn giá lấy
-        từ máy chủ tại thời điểm chọn.
+        tại thời điểm chọn.
       </p>
       {listings.length === 0 ? (
         <EmptyState

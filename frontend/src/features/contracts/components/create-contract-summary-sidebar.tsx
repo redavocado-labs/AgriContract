@@ -30,7 +30,7 @@ export function CreateContractSummarySidebar({
       footer={
         <div className="space-y-3">
           <p className="text-xs text-text-secondary">
-            Tổng giá trị và tiền cọc do máy chủ tính khi tạo đề nghị. Gửi đề
+            Tổng giá trị và tiền cọc được tính khi tạo đề nghị. Gửi đề
             nghị sẽ giữ số lượng trên nguồn hàng cho tới khi ký hoặc rút.
           </p>
           <Button type="submit" className="w-full" disabled={!allowed || busy}>

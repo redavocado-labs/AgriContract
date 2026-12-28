@@ -6,6 +6,7 @@ import { ErrorState } from "@/shared/ui/error-state"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
 import { Skeleton } from "@/shared/ui/skeleton"
 import type { Contract } from "../types/contract"
+import { counterpartyName } from "../types/presentation"
 
 export type WorkspaceFilter = "all" | "urgent" | "active"
 
@@ -83,6 +84,7 @@ export function WorkspaceWorkQueue({
       ) : visibleItems.length === 0 ? (
         <div className="p-5">
           <EmptyState
+            plain
             icon="task_alt"
             title="Không có hợp đồng nào trong mục này."
             description="Khi có hợp đồng chờ ký, khoá cọc hoặc giao hàng, công việc sẽ hiện ở đây."
@@ -93,15 +95,14 @@ export function WorkspaceWorkQueue({
       ) : (
         <div className="divide-y divide-border-soft">
           {visibleItems.map((item) => {
-            const partner =
-              (activeRole === "BUYER" ? item.sellerName : item.buyerName) ??
-              "Đối tác"
+            const partner = counterpartyName(item, activeRole)
             const needsSign =
               item.status === "OFFERED" || item.status === "NEGOTIATING"
             const milestoneCount = item.milestones.length
             const metaParts = [
-              item.productName,
+              item.productName ? partner : null,
               milestoneCount > 0 ? `${milestoneCount} đợt giao` : null,
+              `Mã ${item.id.slice(0, 8)}`,
             ].filter(Boolean)
 
             return (
@@ -112,8 +113,8 @@ export function WorkspaceWorkQueue({
                     {needsSign ? "draw" : "description"}
                   </span>
                 }
-                title={`HĐ ${item.id.slice(0, 8)} · ${partner}`}
-                meta={metaParts.length > 0 ? metaParts.join(" · ") : undefined}
+                title={item.productName ?? partner}
+                meta={metaParts.join(" · ")}
                 badge={
                   needsSign
                     ? "Chờ xem & ký"

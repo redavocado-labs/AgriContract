@@ -99,7 +99,7 @@ export function SellerRespondPanel({ detail }: { detail: MilestoneDetail }) {
         <>
           <div className="space-y-1 rounded-md border border-border bg-page-bg p-4">
             <p className="text-sm font-medium">
-              Phản đối và yêu cầu giám định Level 1.5
+              Phản đối và yêu cầu giám định cấp 1.5
             </p>
             <p className="text-sm text-text-secondary">
               Đơn vị giám định độc lập kiểm tra lô hàng. Kết quả giám định là

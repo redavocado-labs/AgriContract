@@ -1,3 +1,4 @@
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { Link } from "react-router-dom"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
@@ -48,7 +49,7 @@ export function DisputeSummaryHeader({
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-lg">
+          <h2 className="text-h2 font-bold text-text-primary">
             {resolution
               ? issueTypeLabel[resolution.issueType]
               : breachReasonLabel(breachCase.breachReasonCode)}
@@ -67,6 +68,7 @@ export function DisputeSummaryHeader({
         </StatusBadge>
       </div>
       <KeyValueList
+        variant="plain"
         items={[
           {
             label: "Lý do vi phạm",
@@ -137,30 +139,33 @@ export function DisputeResolutionEvidence({
         )
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-md border border-border bg-page-bg p-4">
-              <p className="text-sm text-text-secondary">
-                Giải ngân cho bên bán
-              </p>
+      <FactGrid
+        variant="plain"
+        columns={2}
+        emphasis="large"
+        items={[
+          {
+            label: "Giải ngân cho bên bán",
+            value: (
               <MoneyDisplay
                 amount={resolution.sellerEntitlementAmount}
-                sign={
-                  Number(resolution.sellerEntitlementAmount) > 0
-                    ? "positive"
-                    : "neutral"
-                }
-                emphasis="large"
+                sign={Number(resolution.sellerEntitlementAmount) > 0 ? "positive" : "neutral"}
+                emphasis="inherit"
               />
-            </div>
-            <div className="rounded-md border border-border bg-page-bg p-4">
-              <p className="text-sm text-text-secondary">Hoàn về bên mua</p>
-              <MoneyDisplay
-                amount={resolution.buyerRefundAmount}
-                emphasis="large"
-              />
-            </div>
-          </div>
+            ),
+            wide: "phone",
+          },
+          {
+            label: "Hoàn về bên mua",
+            value: (
+              <MoneyDisplay amount={resolution.buyerRefundAmount} emphasis="inherit" />
+            ),
+            wide: "phone",
+          },
+        ]}
+      />
           <KeyValueList
+            variant="plain"
             items={[
               {
                 label: "Khối lượng giám định chấp nhận",

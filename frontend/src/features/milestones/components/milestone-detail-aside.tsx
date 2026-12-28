@@ -16,6 +16,7 @@ export function MilestoneDetailAside({ detail }: { detail: MilestoneDetail }) {
           variant="plain"
           items={[
             {
+              stackOnNarrow: false,
               label: "Khối lượng cam kết",
               value: (
                 <span className="font-mono">
@@ -24,6 +25,7 @@ export function MilestoneDetailAside({ detail }: { detail: MilestoneDetail }) {
               ),
             },
             {
+              stackOnNarrow: false,
               label: "Đơn giá",
               value: (
                 <MoneyDisplay
@@ -34,6 +36,7 @@ export function MilestoneDetailAside({ detail }: { detail: MilestoneDetail }) {
               ),
             },
             {
+              stackOnNarrow: false,
               label: "Tiền đợt",
               value: m.batchAmount ? (
                 <MoneyDisplay amount={m.batchAmount} className="text-sm" />
@@ -41,12 +44,14 @@ export function MilestoneDetailAside({ detail }: { detail: MilestoneDetail }) {
                 "Chưa chốt"
               ),
             },
-            { label: "Khoá tiền", value: fundingLabel[m.fundingStatus] },
+            { stackOnNarrow: false, label: "Khoá tiền", value: fundingLabel[m.fundingStatus] },
             {
+              stackOnNarrow: false,
               label: "Ngày giao dự kiến",
               value: vietnamTime(m.expectedDeliveryDate),
             },
             {
+              stackOnNarrow: false,
               label: "Hạn giao cuối",
               value: vietnamTime(m.effectiveDeliveryDeadline),
             },

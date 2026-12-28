@@ -94,6 +94,7 @@ export function DisputeExitPanel({
       description="Bạn có thể nhận vị thế của bên kia hoặc thỏa thuận số tiền bên bán nhận."
     >
       <KeyValueList
+        variant="plain"
         items={[
           {
             label: "Tiền bên bán nhận theo vị thế bên mua",
@@ -108,11 +109,12 @@ export function DisputeExitPanel({
         ]}
       />
       {proposal && (
-        <div className="space-y-2 rounded-md border border-border bg-page-bg p-3">
+        <div className="space-y-2 rounded-md bg-surface-subtle p-4">
           <h3 className="text-sm font-medium">
             Đề xuất của {roleLabel[proposal.proposedByRole].toLowerCase()}
           </h3>
           <KeyValueList
+            variant="plain"
             items={[
               {
                 label: "Bên bán nhận",
@@ -159,7 +161,7 @@ export function DisputeExitPanel({
       )}
       {exit.concedeAllowed && !refund && (
         <Banner variant="info">
-          Chưa có số tiền hoàn từ máy chủ để xác nhận nhận lỗi.
+          Chưa tính được số tiền hoàn nên chưa thể xác nhận nhận lỗi.
         </Banner>
       )}
       {!hash && (

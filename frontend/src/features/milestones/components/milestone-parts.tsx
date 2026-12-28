@@ -37,7 +37,7 @@ export function Panel({
     <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h2 className="text-lg">{title}</h2>
+          <h2 className="text-h2 font-bold text-text-primary">{title}</h2>
           {description && (
             <p className="text-sm text-text-secondary">{description}</p>
           )}

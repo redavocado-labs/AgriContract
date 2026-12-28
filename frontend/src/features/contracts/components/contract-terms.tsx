@@ -1,5 +1,4 @@
-import type { ReactNode } from "react"
-
+import { FactGrid, type FactItem } from "@/shared/ui/fact-grid"
 import { KeyValueList, type KeyValueItem } from "@/shared/ui/key-value-list"
 import type { Contract } from "../types/contract"
 import {
@@ -59,11 +58,11 @@ export function ContractTerms({ contract }: { contract: Contract }) {
       : []),
   ]
 
-  const summary: Array<{ label: string; value: ReactNode; note?: ReactNode }> = [
-    { label: "Tổng giá trị", value: formatMoneyNode(t.totalContractValue) },
+  const summary: FactItem[] = [
+    { label: "Tổng giá trị", value: formatMoneyNode(t.totalContractValue), tone: "primary", wide: "phone" },
     {
       label: "Đơn giá chốt",
-      value: formatMoneyNode(t.agreedPrice, "/ kg"),
+      value: formatMoneyNode(t.agreedPrice, "/kg"),
       note: priceBand
         ? `Biên độ ${compactVnd(priceBand.minimumUnitPrice)} – ${compactVnd(priceBand.maximumUnitPrice)} ₫`
         : undefined,
@@ -139,47 +138,29 @@ export function ContractTerms({ contract }: { contract: Contract }) {
 
   return (
     <section className="space-y-6" aria-label="Điều khoản hợp đồng">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border-soft lg:grid-cols-4">
-        {summary.map((item) => (
-          <div key={item.label} className="min-w-0 bg-surface p-4">
-            <div className="text-caption text-text-muted">{item.label}</div>
-            <div className="truncate text-h3 font-bold text-primary tabular-nums">
-              {item.value}
-            </div>
-            {item.note ? (
-              <div className="mt-0.5 truncate text-caption whitespace-nowrap text-text-secondary tabular-nums">
-                {item.note}
-              </div>
-            ) : null}
-          </div>
-        ))}
-      </div>
+      <FactGrid emphasis="large" items={summary} />
 
       <div className="space-y-3">
         <h2 className="text-h2 font-bold text-text-primary">
           Các bên &amp; hàng hóa
         </h2>
-        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border-soft lg:grid-cols-3">
-          {parties.map((party) => (
-            <div key={party.label} className="min-w-0 bg-surface p-4">
-              <div className="text-caption text-text-muted">{party.label}</div>
-              <div className="mt-1 text-body-sm font-semibold break-words text-text-primary">
-                {party.name ?? `Tổ chức ${party.id.slice(0, 8)}`}
-              </div>
-            </div>
-          ))}
-          <div className="min-w-0 bg-surface p-4">
-            <div className="text-caption text-text-muted">Hàng hóa</div>
-            <div className="mt-1 text-body-sm font-semibold break-words text-text-primary">
-              {goodsItems[0]?.value}
-            </div>
-            {goodsItems.slice(1).map((item) => (
-              <div key={item.label} className="mt-1 text-caption text-text-secondary">
-                {`${item.label}: ${String(item.value)}`}
-              </div>
-            ))}
-          </div>
-        </div>
+        <FactGrid
+          columns={3}
+          items={[
+            ...parties.map((party) => ({
+              label: party.label,
+              value: party.name ?? `Tổ chức ${party.id.slice(0, 8)}`,
+            })),
+            {
+              label: "Hàng hóa",
+              value: goodsItems[0]?.value,
+              note: goodsItems
+                .slice(1)
+                .map((item) => `${item.label}: ${String(item.value)}`)
+                .join(" · "),
+            },
+          ]}
+        />
       </div>
 
       <ContractScheduleTable schedule={schedule} />

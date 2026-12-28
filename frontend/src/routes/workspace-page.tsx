@@ -12,7 +12,6 @@ import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { TwoColumn } from "@/shared/layout"
 import { Button } from "@/shared/ui/button"
-import { KeyValueList } from "@/shared/ui/key-value-list"
 import { NextStep } from "@/shared/ui/next-step"
 import { PageHeader } from "@/shared/ui/page-header"
 import { StatTile } from "@/shared/ui/stat-tile"
@@ -89,7 +88,7 @@ export function WorkspacePage() {
     urgentItems.length > 0
       ? `Có ${urgentItems.length} hợp đồng cần bạn xem & ký`
       : activeItems.length > 0
-        ? `Đang theo dõi ${activeItems.length} hợp đồng đang thực hiện`
+        ? `${activeItems.length} hợp đồng đang thực hiện`
         : "Không gian làm việc"
 
   const primaryAction = isSeller ? (
@@ -122,7 +121,7 @@ export function WorkspacePage() {
 
       <PageHeader
         title={titleText}
-        subtitle={`Ưu tiên hợp đồng chờ ký lên đầu · Vai trò hiện tại: ${activeRole === "BUYER" ? "Bên mua" : "Bên bán"}.`}
+        subtitle={`Bạn đang làm việc với vai trò ${activeRole === "BUYER" ? "bên mua" : "bên bán"}.`}
         action={primaryAction}
       />
 
@@ -169,38 +168,6 @@ export function WorkspacePage() {
 
       <TwoColumn
         aside={
-          <>
-            <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
-              <h2 className="text-h3 font-bold text-text-primary">
-                Tổng quan hợp đồng
-              </h2>
-              <KeyValueList
-                variant="plain"
-                items={[
-                  {
-                    label: "Chờ đàm phán / ký",
-                    value: `${urgentItems.length} hợp đồng`,
-                    tone: urgentItems.length > 0 ? "warn" : "default",
-                  },
-                  {
-                    label: "Chờ khoá cọc",
-                    value: `${signedWaiting.length} hợp đồng`,
-                    tone: signedWaiting.length > 0 ? "locked" : "default",
-                  },
-                  {
-                    label: "Đang thực hiện",
-                    value: `${activeItems.length} hợp đồng`,
-                    tone: "primary",
-                  },
-                  {
-                    label: "Đã hoàn tất",
-                    value: `${settledItems.length} hợp đồng`,
-                    tone: "ok",
-                  },
-                ]}
-              />
-            </section>
-
             <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
               <h2 className="text-h3 font-bold text-text-primary">
                 Truy cập nhanh
@@ -225,7 +192,6 @@ export function WorkspacePage() {
                 ))}
               </div>
             </section>
-          </>
         }
       >
         <WorkspaceWorkQueue

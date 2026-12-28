@@ -1,3 +1,4 @@
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { useState } from "react"
 import { useFieldArray, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -14,7 +15,6 @@ import { useAuthStore } from "@/shared/auth/auth-store"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
-import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { capabilities } from "../api/capabilities"
@@ -180,19 +180,24 @@ function OfferEditor({
       <div className="min-w-0 space-y-5">
         <section className="space-y-3 rounded-md border border-border bg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg">
+            <h2 className="text-h2 font-bold text-text-primary">
               {listing.productName ?? "Nguồn hàng cà phê"}
             </h2>
-            <Button type="button" variant="ghost" onClick={onChangeListing}>
+            <Button type="button" variant="outline" onClick={onChangeListing}>
               Đổi nguồn hàng
             </Button>
           </div>
-          <KeyValueList
+          <FactGrid
+            variant="plain"
             items={[
               {
                 label: "Đơn giá chào bán",
                 value: (
-                  <MoneyDisplay amount={listing.askingUnitPrice} unit="₫/kg" />
+                  <MoneyDisplay
+                    emphasis="inherit"
+                    amount={listing.askingUnitPrice}
+                    unit="₫/kg"
+                  />
                 ),
               },
               { label: "Khả dụng", value: formatOfferKg(listing.quantityAvailable) },

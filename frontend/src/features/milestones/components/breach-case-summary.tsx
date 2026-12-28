@@ -28,6 +28,7 @@ export function BreachCaseSummary({
   return (
     <>
       <KeyValueList
+        variant="plain"
         items={[
           {
             label: "Lý do hồ sơ",
@@ -90,13 +91,14 @@ export function BreachCaseSummary({
         )}
       {report && (
         <KeyValueList
+          variant="plain"
           items={[
             {
               label: "Mã báo cáo giám định",
-              stackOnNarrow: true,
+              stackOnNarrow: false,
               value: (
                 <span className="font-mono text-xs @sm:text-sm">
-                  {report.inspectionReportId}
+                  {report.inspectionReportId.slice(0, 8)}
                 </span>
               ),
             },
@@ -118,7 +120,7 @@ export function BreachCaseSummary({
               : []),
             {
               label: "Tiền bên bán nhận",
-              stackOnNarrow: true,
+              stackOnNarrow: false,
               value: (
                 <MoneyDisplay
                   className="text-sm @sm:text-base"
@@ -128,7 +130,7 @@ export function BreachCaseSummary({
             },
             {
               label: "Tiền bên mua được hoàn",
-              stackOnNarrow: true,
+              stackOnNarrow: false,
               value: (
                 <MoneyDisplay
                   className="text-sm @sm:text-base"
@@ -141,10 +143,11 @@ export function BreachCaseSummary({
       )}
       {breach.resolvedAt && (
         <KeyValueList
+          variant="plain"
           items={[
             {
               label: "Thời điểm quyết định",
-              stackOnNarrow: true,
+              stackOnNarrow: false,
               value: vietnamTime(breach.resolvedAt),
             },
             {

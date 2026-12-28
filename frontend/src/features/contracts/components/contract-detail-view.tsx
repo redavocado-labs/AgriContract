@@ -213,7 +213,6 @@ export function ContractDetailView({
           totalValue={totalValue}
           changed={changed}
           activationCheck={query.activationCheck}
-          onViewTerms={() => changeTab("terms")}
           renderMilestones={renderMilestones}
         />
       ) : null}

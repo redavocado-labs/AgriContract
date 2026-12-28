@@ -105,11 +105,11 @@ export function activationMessage(status: string) {
     case "SIGNED":
       return "Đã ký hai bên — chờ xử lý và khóa tiền cọc. Hợp đồng chưa được kích hoạt."
     case "ACTIVE":
-      return "Đã kích hoạt theo trạng thái máy chủ."
+      return "Hợp đồng đang có hiệu lực."
     case "ACTIVATION_FAILED":
       return "Kích hoạt thất bại. Liên hệ bộ phận vận hành để được hỗ trợ."
     case "ACTIVATION_REFUND_PENDING":
-      return "Đang hoàn tiền cọc theo trạng thái máy chủ."
+      return "Đang hoàn tiền cọc cho hai bên."
     case "OFFERED":
     case "NEGOTIATING":
       return "Hợp đồng chưa có hiệu lực. Điều khoản sửa được tới khi có chữ ký đầu tiên; cần đủ hai chữ ký để chuyển sang Đã ký."
@@ -299,4 +299,11 @@ export function replacementConflictError(
     return message.trim()
   }
   return contractError(error)
+}
+
+/** The other party's name, or a short code while the server has no name for it. */
+export function counterpartyName(contract: Contract, role: "BUYER" | "SELLER") {
+  return role === "BUYER"
+    ? (contract.sellerName ?? `Bên bán ${contract.sellerId.slice(0, 8)}`)
+    : (contract.buyerName ?? `Bên mua ${contract.buyerId.slice(0, 8)}`)
 }

@@ -103,7 +103,7 @@ export function ForceMajeureClaimFields({
         />
         <p className="text-xs text-text-secondary">
           Không bắt buộc nếu còn trong hạn báo ({reportWindowDays} ngày làm việc
-          kể từ ngày biết sự kiện); máy chủ sẽ kiểm tra và yêu cầu nhập nếu đã
+          kể từ ngày biết sự kiện); hệ thống sẽ kiểm tra và yêu cầu nhập nếu đã
           quá hạn.
         </p>
       </div>

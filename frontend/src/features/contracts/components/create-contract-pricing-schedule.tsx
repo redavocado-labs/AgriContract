@@ -34,7 +34,7 @@ export function CreateContractPricingSchedule({
   return (
     <>
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-lg">Giá</h2>
+        <h2 className="text-h2 font-bold text-text-primary">Giá</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <TextInput
             id="offer-price"
@@ -72,7 +72,7 @@ export function CreateContractPricingSchedule({
       </section>
 
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-lg">Lịch giao hàng</h2>
+        <h2 className="text-h2 font-bold text-text-primary">Lịch giao hàng</h2>
         {milestones.map((field, index) => (
           <div
             key={field.id}
@@ -130,7 +130,7 @@ export function CreateContractPricingSchedule({
       </section>
 
       <section className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-5">
-        <h2 className="text-lg">Chất lượng cam kết</h2>
+        <h2 className="text-h2 font-bold text-text-primary">Chất lượng cam kết</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Controller
             name="coffeeType"
