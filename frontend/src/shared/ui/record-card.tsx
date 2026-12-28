@@ -63,23 +63,23 @@ function RecordCard({
             )}
           >
             {code ? (
-              <span className="truncate font-mono text-sm font-medium text-text-primary">{code}</span>
+              <span className="min-w-0 text-body-sm font-semibold break-words text-text-primary">{code}</span>
             ) : null}
             {badge}
           </div>
         ) : null}
         {highlight ? <div className="mb-3">{highlight}</div> : null}
-        {subtitle ? <div className="truncate text-caption text-text-secondary">{subtitle}</div> : null}
+        {subtitle ? <div className="mb-1 text-caption text-text-secondary">{subtitle}</div> : null}
         {rows?.map((row, index) => (
           <div
             key={row.key ?? row.label}
             className={cn(
-              "flex items-center justify-between py-1.5 text-sm",
+              "flex items-baseline justify-between gap-4 py-1.5 text-sm",
               index > 0 && "border-t-[0.5px] border-surface-muted"
             )}
           >
-            <span className="text-text-secondary">{row.label}</span>
-            <span className="text-text-primary">{row.value}</span>
+            <span className="shrink-0 text-text-secondary">{row.label}</span>
+            <span className="min-w-0 text-right text-text-primary">{row.value}</span>
           </div>
         ))}
       </div>

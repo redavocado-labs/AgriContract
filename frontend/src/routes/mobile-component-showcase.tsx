@@ -5,6 +5,7 @@ import { ActionRow } from "@/shared/ui/action-row"
 import { Banner } from "@/shared/ui/banner"
 import { BottomSheet } from "@/shared/ui/bottom-sheet"
 import { Button } from "@/shared/ui/button"
+import { FactGrid } from "@/shared/ui/fact-grid"
 import { NextStep } from "@/shared/ui/next-step"
 import { OTPInput } from "@/shared/ui/otp-input"
 import { PageHeader } from "@/shared/ui/page-header"
@@ -78,6 +79,13 @@ export function MobileComponentShowcase() {
               ctaVariant="default"
               onAction={() => {}}
               highlight
+            />
+            <FactGrid
+              items={[
+                { label: "Tổng giá trị", value: "1.426.800.000,00 ₫", wide: "phone" },
+                { label: "Khối lượng", value: "12.000 kg" },
+                { label: "Độ ẩm", value: "≤ 12,5 %" },
+              ]}
             />
             <RecordCard
               code="HĐ-2026-0142"

@@ -33,7 +33,7 @@ interface ActionRowProps {
   ctaVariant?: "default" | "outline" | "destructive"
   to?: string
   onAction?: () => void
-  /** Highlights the row with a 2 px action border when waiting on the viewer. */
+  /** Marks the row with a left action bar when it waits on the viewer. */
   highlight?: boolean
   className?: string
 }
@@ -65,7 +65,7 @@ function ActionRow({
       data-slot="action-row"
       className={cn(
         "grid grid-cols-[40px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 bg-surface px-5 py-4 lg:grid-cols-[40px_minmax(0,1fr)_168px] lg:items-center",
-        highlight && "rounded-lg border-2 border-info",
+        highlight && "border-l-4 border-l-info pl-4",
         className
       )}
     >

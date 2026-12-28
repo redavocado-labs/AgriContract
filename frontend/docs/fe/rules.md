@@ -73,7 +73,7 @@ Every rule has an ID to cite in review ("violates M-01"). **MUST** is mandatory.
 
 All user-facing text is Vietnamese. These rules govern how it is written:
 
-- **C-01** Money in full: `1.250.000.000 ₫`. Never `1,25 tỷ`. Unit price `118.900 ₫/kg`.
+- **C-01** Money in full, always two decimals (SRS IV.2.1): `1.250.000.000,00 ₫`. Never `1,25 tỷ`. Unit price `118.900,00 ₫/kg`.
 - **C-02** Dates `dd/mm/yyyy`; deadlines include time and "(giờ VN)": `17:00 thứ Tư 02/12 (giờ VN)`.
 - **C-03** Quantities `12.000 kg`; percentages `12,5 %` (comma decimal, space before %).
 - **C-04** Copy states the action, never an enum code: "Đến lượt bạn cân hàng" ("Your turn to weigh the goods"), not "WEIGH". The enum → copy mapping is in `style.md` §6.
