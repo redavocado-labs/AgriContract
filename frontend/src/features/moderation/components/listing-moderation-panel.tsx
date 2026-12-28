@@ -78,7 +78,7 @@ export function ListingModerationPanel() {
           </label>
           <SearchInput
             id="staff-listing-search"
-            placeholder="Tìm theo tên hàng, mã tin hoặc mã người bán"
+            placeholder="Tên hàng, mã tin, mã người bán"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />

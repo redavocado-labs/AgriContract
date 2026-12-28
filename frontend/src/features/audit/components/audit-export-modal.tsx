@@ -106,7 +106,7 @@ export function AuditExportModal({
     >
       <div className="space-y-4">
         <p className="text-meta text-text-secondary">
-          Tệp CSV mã hoá UTF-8 có BOM theo ngày giờ Việt Nam (tối đa 31 ngày mỗi
+          Tệp CSV mở được bằng Excel, theo ngày giờ Việt Nam (tối đa 31 ngày mỗi
           lần xuất). Mỗi lần xuất sẽ ghi thêm một bản ghi kiểm toán không xoá
           được.
         </p>

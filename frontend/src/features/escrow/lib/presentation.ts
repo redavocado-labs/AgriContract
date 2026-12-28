@@ -73,6 +73,17 @@ export function escrowFundTypeLabel(fundType: string): string {
   return "Giao dịch khác"
 }
 
+/** A lock already names its fund ("Khoá cọc bên mua"), so the fund is only added to the other entries. */
+export function escrowEntryDescription(
+  entryType: string,
+  fundType: string
+): string {
+  const label = escrowEntryTypeLabel(entryType)
+  return entryType.startsWith("LOCK_")
+    ? label
+    : `${label} · ${escrowFundTypeLabel(fundType)}`
+}
+
 export function escrowPositionStatusMeta(status: EscrowPositionStatus) {
   return ESCROW_POSITION_STATUS_META[status]
 }

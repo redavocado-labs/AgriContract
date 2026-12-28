@@ -27,7 +27,7 @@ function ListingPlots({ plots }: { plots: ListingPlot[] }) {
   if (!plots.length) {
     return (
       <p className="text-meta text-text-secondary">
-        Nguồn hàng này chưa khai báo vùng trồng.
+        Bên bán chưa khai báo lô đất cụ thể cho nguồn hàng này.
       </p>
     )
   }

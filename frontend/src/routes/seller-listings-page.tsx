@@ -66,7 +66,7 @@ export function SellerListingsPage() {
         title="Tin bán của tôi"
         subtitle="Theo dõi khối lượng mở bán, đơn giá chào bán và trạng thái các tin bán cà phê."
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>button]:grow sm:[&>button]:grow-0">
             {editableItems.length > 0 ? (
               <Button variant="outline" onClick={() => setImagesOpen(true)}>
                 <span>Cập nhật ảnh</span>

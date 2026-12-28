@@ -54,7 +54,7 @@ function ListingCard({
   quantityAvailableKg,
   minOrderKg,
   unitPriceVnd,
-  unitLabel = "/ kg tham khảo",
+  unitLabel = "₫/kg",
   statusLabel,
   statusVariant = "neutral",
   imageUrl,
@@ -152,11 +152,8 @@ function ListingCard({
       <div className="col-span-full flex flex-col gap-3 border-t border-border-soft pt-3 lg:col-span-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
         <div className="flex items-baseline justify-between gap-2 lg:flex-col lg:items-end lg:gap-0.5">
           <div className="text-money font-bold text-text-primary whitespace-nowrap tabular-nums">
-            <MoneyDisplay amount={unitPriceVnd} sign="neutral" />
+            <MoneyDisplay amount={unitPriceVnd} unit={unitLabel} sign="neutral" />
           </div>
-          <span className="text-caption text-text-muted whitespace-nowrap">
-            {unitLabel}
-          </span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -182,7 +179,7 @@ function ListingCard({
               className={cn(
                 "shrink-0",
                 saved
-                  ? "border-primary bg-primary-tint text-primary hover:bg-primary-tint"
+                  ? "border-primary bg-primary text-primary-foreground hover:bg-primary-hover"
                   : undefined
               )}
             />

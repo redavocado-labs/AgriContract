@@ -1,7 +1,5 @@
 import { Link } from "react-router-dom"
-import { cn } from "@/shared/lib/utils"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
-import { buttonVariants } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
@@ -42,7 +40,7 @@ export function ContractMoneyTab({
           <EmptyState
             icon="account_balance_wallet"
             title="Chưa có khoản tiền nào"
-            description="Chưa có khoản tiền nào. Tiền cọc được khoá sau khi hai bên ký hợp đồng."
+            description="Tiền cọc được khoá sau khi hai bên ký hợp đồng."
           />
         </section>
       )
@@ -88,9 +86,7 @@ export function ContractMoneyTab({
               },
               {
                 label: "Đã giải ngân",
-                value: (
-                  <MoneyDisplay amount={data.totals.released} sign="positive" />
-                ),
+                value: <MoneyDisplay amount={data.totals.released} />,
               },
               {
                 label: "Đã hoàn",
@@ -115,7 +111,6 @@ export function ContractMoneyTab({
             <p>
               <MoneyDisplay
                 amount={data.totals.released}
-                sign="positive"
                 className="text-body font-bold"
               />
             </p>
@@ -222,10 +217,7 @@ export function ContractMoneyTab({
                     <MoneyDisplay amount={milestone.amount} />
                     <Link
                       to={milestoneHref}
-                      className={cn(
-                        buttonVariants({ variant: "outline" }),
-                        "w-full sm:w-auto"
-                      )}
+                      className="inline-flex min-h-11 items-center text-meta font-semibold text-primary hover:underline sm:min-h-0"
                     >
                       <span>Xem đợt giao</span>
                     </Link>

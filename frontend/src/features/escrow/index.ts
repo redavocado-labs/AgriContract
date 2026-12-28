@@ -60,6 +60,7 @@ export {
   ESCROW_POSITION_STATUS_META,
   MAX_STATEMENT_RANGE_DAYS,
   escrowDirectionMeta,
+  escrowEntryDescription,
   escrowEntryTypeLabel,
   escrowErrorMessage,
   escrowFundTypeLabel,

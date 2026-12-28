@@ -22,6 +22,7 @@ import {
   EscrowStatementCard,
   MAX_STATEMENT_RANGE_DAYS,
   escrowDirectionMeta,
+  escrowEntryDescription,
   escrowEntryTypeLabel,
   escrowFundTypeLabel,
   escrowPositionStatusMeta,
@@ -127,6 +128,12 @@ describe("Escrow labels and ICT range helpers (spec §5)", () => {
     expect(escrowDirectionMeta("IN").label).toBe("Nhận về")
     expect(escrowDirectionMeta("OUT").label).toBe("Trả cho bên kia")
 
+    expect(escrowEntryDescription("LOCK_BUYER_DEPOSIT", "BUYER_DEPOSIT")).toBe(
+      "Khoá cọc bên mua"
+    )
+    expect(
+      escrowEntryDescription("CONTRACTUAL_PENALTY", "SELLER_DEPOSIT")
+    ).toBe("Phạt vi phạm · Cọc bên bán")
     expect(escrowEntryTypeLabel("LOCK_BUYER_DEPOSIT")).toBe("Khoá cọc bên mua")
     expect(escrowEntryTypeLabel("LOCK_SELLER_DEPOSIT")).toBe("Khoá cọc bên bán")
     expect(escrowEntryTypeLabel("LOCK_MILESTONE")).toBe("Khoá tiền đợt giao")
@@ -333,7 +340,7 @@ describe("Contract money tab", () => {
     renderTab(CONTRACT_ID)
     expect(
       await screen.findByText(
-        "Chưa có khoản tiền nào. Tiền cọc được khoá sau khi hai bên ký hợp đồng."
+        "Tiền cọc được khoá sau khi hai bên ký hợp đồng."
       )
     ).toBeTruthy()
   })

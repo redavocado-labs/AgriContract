@@ -1,9 +1,8 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { cn } from "@/shared/lib/utils"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
-import { Button, buttonVariants } from "@/shared/ui/button"
+import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { MoneyDisplay } from "@/shared/ui/money-display"
@@ -16,9 +15,8 @@ import type { EscrowDirection } from "../api/escrow"
 import { useMyEscrowEntries } from "../hooks/use-escrow"
 import {
   escrowDirectionMeta,
-  escrowEntryTypeLabel,
+  escrowEntryDescription,
   escrowErrorMessage,
-  escrowFundTypeLabel,
   ictStartOfDay,
   ictStartOfNextDay,
   shortContractCode,
@@ -193,7 +191,7 @@ export function EscrowEntriesCard() {
                         {dirMeta.label}
                       </StatusBadge>
                       <span className="text-meta text-text-secondary">
-                        {`${escrowEntryTypeLabel(entry.entryType)} · ${escrowFundTypeLabel(entry.fundType)}`}
+                        {escrowEntryDescription(entry.entryType, entry.fundType)}
                       </span>
                     </div>
 
@@ -207,10 +205,7 @@ export function EscrowEntriesCard() {
                     {milestoneHref ? (
                       <Link
                         to={milestoneHref}
-                        className={cn(
-                          buttonVariants({ variant: "outline" }),
-                          "w-full sm:w-auto"
-                        )}
+                        className="inline-flex min-h-11 items-center text-meta font-semibold text-primary hover:underline sm:min-h-0"
                       >
                         <span>Xem đợt giao</span>
                       </Link>

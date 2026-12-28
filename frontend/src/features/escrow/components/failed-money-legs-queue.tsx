@@ -11,11 +11,8 @@ import { Skeleton } from "@/shared/ui/skeleton"
 import { useToast } from "@/shared/ui/toast"
 import type { FailedMoneyLeg, FailedMoneyLegKind } from "../api/failed-legs"
 import { useFailedMoneyLegs } from "../hooks/use-failed-legs"
-import {
-  failedLegKindMeta,
-  failedLegRetryErrorMessage,
-} from "../lib/failed-legs-presentation"
-import { shortContractCode } from "../lib/presentation"
+import { failedLegKindMeta } from "../lib/failed-legs-presentation"
+import { escrowErrorMessage, shortContractCode } from "../lib/presentation"
 import {
   buildFailedMoneyLegColumns,
   type RetryableLeg,
@@ -142,7 +139,7 @@ export function FailedMoneyLegsQueue({
         ) : query.isError ? (
           <ErrorState
             error={query.error}
-            title={failedLegRetryErrorMessage(query.error)}
+            title={escrowErrorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
         ) : rows.length === 0 ? (
@@ -177,7 +174,8 @@ export function FailedMoneyLegsQueue({
                     ? "bg-info-tint/60"
                     : undefined
                 }
-                className="w-max min-w-full lg:w-full"
+                stackBelow="xl"
+                className="w-full"
               />
             </div>
 

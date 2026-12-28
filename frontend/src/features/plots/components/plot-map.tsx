@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { latLngBounds, type LatLngExpression } from "leaflet"
 import { CircleMarker, MapContainer, Polygon, TileLayer, Tooltip, useMap } from "react-leaflet"
 
+import { cn } from "@/shared/lib/utils"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
 import type { PlotGeometryView } from "../api/plot-reviews"
 
@@ -109,11 +110,13 @@ export default function PlotMap({
   others,
   pointZoom = 16,
   caption,
+  heightClassName = "h-80",
 }: {
   plot: PlotGeometryView
   others: Other[]
   pointZoom?: number
   caption?: string
+  heightClassName?: string
 }) {
   const [layer, setLayer] = useState<MapLayer>("satellite")
 
@@ -145,7 +148,10 @@ export default function PlotMap({
       <div
         role="img"
         aria-label={`Vị trí lô ${plot.householdLabel} và ${others.length} lô của người bán khác`}
-        className="relative z-0 h-80 w-full overflow-hidden rounded-md border border-border bg-surface-muted"
+        className={cn(
+          "relative z-0 w-full overflow-hidden rounded-md border border-border bg-surface-muted",
+          heightClassName
+        )}
       >
         <MapContainer
           center={center}

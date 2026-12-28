@@ -54,6 +54,7 @@ export function InspectorLicencesWorkbench() {
     {
       key: "name",
       header: "Giám định viên",
+      stackPlain: true,
       width: "minmax(180px, 1.4fr)",
       render: (row) => (
         <span className="font-medium text-text-primary">
@@ -72,6 +73,7 @@ export function InspectorLicencesWorkbench() {
     {
       key: "actions",
       header: "Thao tác",
+      stackPlain: true,
       width: "minmax(190px, 1fr)",
       align: "right",
       render: (row) => {
@@ -82,6 +84,7 @@ export function InspectorLicencesWorkbench() {
             type="button"
             variant="outline"
             onClick={() => setSelected(row)}
+            className="w-full md:w-auto"
           >
             <span>Nhập hạn giấy phép</span>
           </Button>
@@ -127,7 +130,7 @@ export function InspectorLicencesWorkbench() {
           <TextInput
             id="inspector-search-input"
             label="Tên giám định viên"
-            placeholder="Nhập tối thiểu 2 ký tự (bỏ trống để xem tất cả)"
+            placeholder="Nhập từ 2 ký tự"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             error={
@@ -210,7 +213,8 @@ export function InspectorLicencesWorkbench() {
                 columns={columns}
                 rows={rows}
                 rowKey={(row) => row.userId}
-                className="w-max min-w-full"
+                stackBelow="md"
+                className="w-full"
               />
             </div>
 

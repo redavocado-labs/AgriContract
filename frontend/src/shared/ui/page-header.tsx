@@ -18,6 +18,8 @@ interface PageHeaderProps {
   action?: ReactNode
   /** Secondary/dangerous actions in a "Thêm" DropdownMenu (rule P-03). */
   menu?: ReactNode
+  /** Several buttons in `action`: keep them under the title until 1280px so the title is not squeezed. */
+  wideAction?: boolean
   className?: string
 }
 
@@ -28,6 +30,7 @@ function PageHeader({
   subtitle,
   action,
   menu,
+  wideAction = false,
   className,
 }: PageHeaderProps) {
   return (
@@ -72,7 +75,12 @@ function PageHeader({
         </nav>
       ) : null}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className={cn(
+          "flex flex-col gap-4",
+          wideAction
+            ? "xl:flex-row xl:items-start xl:justify-between"
+            : "sm:flex-row sm:items-start sm:justify-between"
+        )}>
         <div className="min-w-0 space-y-2">
           {badges && badges.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">

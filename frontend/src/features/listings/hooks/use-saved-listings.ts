@@ -31,8 +31,14 @@ export function useSavedListingIds() {
   const query = useQuery({
     queryKey: savedListingKeys.ids(userId),
     queryFn: async ({ signal }) => {
-      const page = await listSavedListings(0, 100, signal)
-      return page.content.map((item) => item.listingId)
+      const ids: string[] = []
+      let totalPages = 1
+      for (let page = 0; page < totalPages; page += 1) {
+        const result = await listSavedListings(page, 100, signal)
+        ids.push(...result.content.map((item) => item.listingId))
+        totalPages = result.totalPages
+      }
+      return ids
     },
     enabled: canSave && Boolean(userId),
     retry: false,
