@@ -1,8 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { parseApiError } from "@/shared/api/errors"
 import {
   confirmLevel2CommissionCaseId,
   getLevel2InspectionStatus,
+  listEmailIntakeFailures,
   listLevel2Commissions,
   listLevel2EmailNotices,
   listPendingLevel2Reports,
@@ -61,6 +67,15 @@ export function useLevel2EmailNotices(handled = false, enabled = true) {
     queryKey: level2EmailNoticesKey(handled),
     queryFn: ({ signal }) => listLevel2EmailNotices(handled, signal),
     enabled,
+    retry: false,
+  })
+}
+
+export function useEmailIntakeFailures(page: number, size: number) {
+  return useQuery({
+    queryKey: ["level2-intake-failures", page, size] as const,
+    queryFn: ({ signal }) => listEmailIntakeFailures(page, size, signal),
+    placeholderData: keepPreviousData,
     retry: false,
   })
 }
