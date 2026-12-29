@@ -118,7 +118,7 @@ export const SETTLE_DISPUTE_OTP_LOG_BODY = logBody(
  * notificationType.
  */
 export const CONFIRM_MUTUAL_TERMINATION_OTP_TEMPLATE_VERSION =
-  'otp-confirm-mutual-termination/v1';
+  'otp-confirm-mutual-termination/v2';
 
 export const CONFIRM_MUTUAL_TERMINATION_OTP_KIND = {
   eventType: 'notification.otp_email_requested',
@@ -242,8 +242,8 @@ export const OTP_EMAIL_TEMPLATES: Record<OtpPurpose, OtpEmailTemplate> = {
     ],
     outro: [
       'Khi bạn nhập mã, hợp đồng chấm dứt theo thoả thuận: các đợt chưa tất',
-      'toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã phong tỏa',
-      'chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Việc',
+      'toán dừng lại, tiền cọc còn lại hoàn về đúng chủ, tiền các đợt đã phong',
+      'tỏa chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Việc',
       'này không làm lại được. Trước khi nhập mã, không có gì thay đổi.',
       '',
       DO_NOT_SHARE,

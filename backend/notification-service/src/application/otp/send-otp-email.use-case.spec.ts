@@ -139,7 +139,7 @@ describe('SendOtpEmailUseCase', () => {
       CONFIRM_MUTUAL_TERMINATION_OTP_SUBJECT,
       CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY,
       'CONFIRM_MUTUAL_TERMINATION_OTP',
-      'otp-confirm-mutual-termination/v1',
+      'otp-confirm-mutual-termination/v2',
     ],
     [
       'TERMINATE_FOR_BREACH',

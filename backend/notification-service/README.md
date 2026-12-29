@@ -436,7 +436,7 @@ same dedup and log rules:
 | `CANCEL_ACTIVATION` | contract-service | a party's request to cancel a signed contract whose deposit lock failed | `ACTIVATION_CANCEL_OTP` | `otp-activation-cancel/v2` |
 | `CONCEDE_DISPUTE` (#493, D57) | contract-service | accepting the other party's position in a milestone dispute | `CONCEDE_DISPUTE_OTP` | `otp-concede-dispute/v2` |
 | `SETTLE_DISPUTE` (#493, D57) | contract-service | proposing or accepting an agreed settlement amount in a milestone dispute | `SETTLE_DISPUTE_OTP` | `otp-settle-dispute/v2` |
-| `CONFIRM_MUTUAL_TERMINATION` (#841, D137) | contract-service | agreeing to the other party's proposal to end the contract by agreement | `CONFIRM_MUTUAL_TERMINATION_OTP` | `otp-confirm-mutual-termination/v1` |
+| `CONFIRM_MUTUAL_TERMINATION` (#841, D137) | contract-service | agreeing to the other party's proposal to end the contract by agreement | `CONFIRM_MUTUAL_TERMINATION_OTP` | `otp-confirm-mutual-termination/v2` |
 | `TERMINATE_FOR_BREACH` (#841, D137) | contract-service | ending the contract for the other party's breach, after a decision in force | `TERMINATE_FOR_BREACH_OTP` | `otp-terminate-for-breach/v1` |
 | `VERIFY_EMAIL` (#344, D45) | user-service | the email address given at registration | `VERIFY_EMAIL_OTP` | `otp-verify-email/v2` |
 
