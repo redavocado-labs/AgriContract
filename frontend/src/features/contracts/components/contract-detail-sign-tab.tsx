@@ -114,7 +114,9 @@ export function ContractDetailSignTab({
           onTermsChanged={setTermsChangedNotice}
           onAcceptConsent={() => setTermsChangedNotice(null)}
         />
-        <NegotiationForm key={`terms-${contract.hash}`} contract={contract} />
+        {contract.signedBy?.length ? null : (
+          <NegotiationForm key={`terms-${contract.hash}`} contract={contract} />
+        )}
       </div>
     </TwoColumn>
   )
