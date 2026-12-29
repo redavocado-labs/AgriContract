@@ -11,6 +11,7 @@ const level2Errors: Record<string, string> = {
   REPORT_NOT_FOUND: "Không tìm thấy báo cáo giám định cấp 2 này.",
   REPORT_STATE_CONFLICT: "Báo cáo hoặc hồ sơ đã thay đổi, tải lại",
   COMMISSION_STATE_CONFLICT: "Báo cáo hoặc hồ sơ đã thay đổi, tải lại",
+  REPORT_NOT_OPENED: "Mở tệp báo cáo trước khi duyệt hoặc từ chối.",
   COMMISSION_MISMATCH:
     "Báo cáo đã tự khớp với hồ sơ khác; không thể gán hồ sơ này.",
   REPORT_FILE_NOT_UPLOADED:

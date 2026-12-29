@@ -142,6 +142,15 @@ export async function listPendingLevel2Reports(
   return z.array(level2PendingReportSchema).parse(data)
 }
 
+/** The first download by an OPERATOR marks the report as opened; reviewLevel2Report is 409 before that. */
+export async function downloadLevel2ReportFile(reportId: string): Promise<Blob> {
+  const { data } = await apiClient.get<Blob>(
+    `/api/v1/admin/inspections/level2/reports/${encodeURIComponent(reportId)}/file`,
+    { responseType: "blob", timeout: 60_000 }
+  )
+  return data
+}
+
 export type ReviewLevel2ReportInput =
   | {
       decision: "APPROVE"
