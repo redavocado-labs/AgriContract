@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 
+import { POPUP_MOTION } from "@/shared/lib/motion"
 import { cn } from "@/shared/lib/utils"
 
 interface DropdownMenuItem {
@@ -43,14 +44,14 @@ function DropdownMenu({
       <MenuPrimitive.Trigger
         aria-label={triggerText ? undefined : triggerLabel}
         className={cn(
-          "relative inline-flex items-center justify-center rounded-md border border-border bg-surface text-text-primary transition-colors hover:bg-surface-muted",
+          "group/menu relative inline-flex items-center justify-center rounded-md border border-border bg-surface text-text-primary transition-colors hover:bg-surface-muted",
           triggerText ? "min-h-11 gap-2 px-3 text-meta font-medium" : "size-11 text-text-secondary"
         )}
       >
         {triggerText ? (
           <>
             <span className="max-w-52 truncate">{triggerText}</span>
-            <span className="ms text-base text-text-secondary" aria-hidden="true">
+            <span className="ms text-base text-text-secondary transition-transform duration-200 group-data-[popup-open]/menu:rotate-180" aria-hidden="true">
               expand_more
             </span>
           </>
@@ -75,7 +76,7 @@ function DropdownMenu({
       </MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
         <MenuPrimitive.Positioner sideOffset={6} align="end" className="z-50">
-          <MenuPrimitive.Popup className="min-w-48 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg">
+          <MenuPrimitive.Popup className={cn("min-w-48 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg", POPUP_MOTION)}>
             {items.map((item) => (
               <MenuPrimitive.Item
                 key={item.key}

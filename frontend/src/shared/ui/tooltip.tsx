@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
+import { POPUP_MOTION } from "@/shared/lib/motion"
 import { cn } from "@/shared/lib/utils"
 
 interface TooltipProps {
@@ -26,6 +27,7 @@ function Tooltip({ content, children, className }: TooltipProps) {
           <TooltipPrimitive.Popup
             className={cn(
               "max-w-64 rounded-sm bg-text-primary px-2.5 py-1.5 text-xs leading-relaxed text-white",
+              POPUP_MOTION,
               className
             )}
           >

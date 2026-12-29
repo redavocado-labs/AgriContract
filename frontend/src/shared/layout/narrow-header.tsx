@@ -1,6 +1,8 @@
 import { useState, type MouseEvent, type ReactNode } from "react"
+import { Collapsible } from "@base-ui/react/collapsible"
 import { Link } from "react-router-dom"
 
+import { COLLAPSE_MOTION } from "@/shared/lib/motion"
 import { BrandLogo } from "@/shared/ui/brand-logo"
 import { Button } from "@/shared/ui/button"
 
@@ -28,7 +30,12 @@ function NarrowHeader({
   }
 
   return (
-    <div data-slot="narrow-header" className={className}>
+    <Collapsible.Root
+      open={menuOpen}
+      onOpenChange={setMenuOpen}
+      data-slot="narrow-header"
+      className={className}
+    >
       <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-2 sm:px-6">
         <Link to="/" className="inline-flex shrink-0 items-center">
           <BrandLogo />
@@ -37,22 +44,19 @@ function NarrowHeader({
           {action ? <div className="hidden min-[375px]:block">{action}</div> : null}
           {/* The badge stays outside the button so its text does not clash with aria-label. */}
           <div className="relative">
-            <Button
-              type="button"
-              variant="outline"
-              aria-expanded={menuOpen}
+            <Collapsible.Trigger
+              render={<Button variant="outline" />}
               aria-label={
                 unreadCount > 0
                   ? `${menuLabel} (${unreadCount} thông báo chưa đọc)`
                   : menuLabel
               }
-              onClick={() => setMenuOpen((open) => !open)}
             >
               <span className="ms text-xl" aria-hidden="true">
                 {menuOpen ? "close" : "menu"}
               </span>
               <span>Menu</span>
-            </Button>
+            </Collapsible.Trigger>
             {unreadCount > 0 ? (
               <span
                 aria-hidden="true"
@@ -64,15 +68,15 @@ function NarrowHeader({
           </div>
         </div>
       </div>
-      {menuOpen ? (
+      <Collapsible.Panel className={COLLAPSE_MOTION}>
         <div
           onClick={closeOnNavigate}
           className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border-soft bg-surface px-4 py-3"
         >
           {children}
         </div>
-      ) : null}
-    </div>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   )
 }
 

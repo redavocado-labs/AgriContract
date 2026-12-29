@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 
+import { POPUP_MOTION } from "@/shared/lib/motion"
 import { cn } from "@/shared/lib/utils"
 
 interface SelectOption {
@@ -49,18 +50,18 @@ function SelectDropdown({
         <SelectPrimitive.Trigger
           id={id}
           className={cn(
-            "flex min-h-11 items-center justify-between rounded-sm border-[0.5px] bg-surface px-3 py-2 text-sm text-text-primary data-[popup-open]:border-primary data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20",
+            "group/select flex min-h-11 items-center justify-between rounded-sm border-[0.5px] bg-surface px-3 py-2 text-sm text-text-primary data-[popup-open]:border-primary data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20",
             error ? "border-danger" : "border-border"
           )}
         >
           <SelectPrimitive.Value placeholder={placeholder} className="text-text-primary data-[placeholder]:text-text-muted" />
-          <SelectPrimitive.Icon className="ms text-lg text-text-muted">
+          <SelectPrimitive.Icon className="ms text-lg text-text-muted transition-transform duration-200 group-data-[popup-open]/select:rotate-180">
             keyboard_arrow_down
           </SelectPrimitive.Icon>
         </SelectPrimitive.Trigger>
         <SelectPrimitive.Portal>
           <SelectPrimitive.Positioner sideOffset={4} alignItemWithTrigger={false} className="z-50">
-            <SelectPrimitive.Popup className="min-w-(--anchor-width) overflow-hidden rounded-sm border-[0.5px] border-border bg-surface py-1 shadow-lg">
+            <SelectPrimitive.Popup className={cn("min-w-(--anchor-width) overflow-hidden rounded-sm border-[0.5px] border-border bg-surface py-1 shadow-lg", POPUP_MOTION)}>
               <SelectPrimitive.List>
                 {options.map((option) => (
                   <SelectPrimitive.Item
