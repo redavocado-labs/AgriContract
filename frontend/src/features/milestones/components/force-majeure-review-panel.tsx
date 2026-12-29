@@ -2,7 +2,7 @@ import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { KeyValueList } from "@/shared/ui/key-value-list"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { MilestoneDetail } from "../api/milestones"
 import { useMilestoneBreachCase } from "../hooks/use-milestone"
@@ -174,7 +174,7 @@ export function ForceMajeureReviewPanel({
       {arbitrator &&
         pendingReview &&
         (isContestedReview && fmCase.isPending ? (
-          <Skeleton className="h-32" />
+          <SkeletonCard className="h-32" />
         ) : sameArbitratorLocked ? (
           <Banner variant="warning">
             Hồ sơ bị phản đối phải do Trọng tài khác xét lại.

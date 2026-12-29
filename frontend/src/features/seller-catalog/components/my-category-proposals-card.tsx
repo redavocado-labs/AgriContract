@@ -1,6 +1,6 @@
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import {
   CATEGORY_STATUS_LABEL,
@@ -36,8 +36,8 @@ export function MyCategoryProposalsCard() {
 
       {query.isPending ? (
         <div role="status" aria-label="Đang tải đề xuất danh mục" className="space-y-2">
-          <Skeleton className="h-12" />
-          <Skeleton className="h-12" />
+          <SkeletonRow className="h-12" />
+          <SkeletonRow className="h-12" />
         </div>
       ) : query.isError ? (
         <Banner role="alert" variant="danger">

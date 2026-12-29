@@ -1,6 +1,6 @@
 import { Banner } from "@/shared/ui/banner"
 import { KeyValueList } from "@/shared/ui/key-value-list"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import type { MilestoneDetail } from "../api/milestones"
 import { useMilestoneBreachCase } from "../hooks/use-milestone"
@@ -48,7 +48,7 @@ export function BuyerReceiptPanel({ detail }: { detail: MilestoneDetail }) {
         />
       </div>
       {detail.breachCaseId && breach.isPending ? (
-        <Skeleton className="h-24" />
+        <SkeletonCard className="h-24" />
       ) : blocked ? (
         <Banner variant="warning">
           Đợt đang có hồ sơ vi phạm chờ kết luận.

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "@/shared/lib/utils"
+import { Skeleton } from "@/shared/ui/skeleton"
 
 type StatTileTone = "default" | "primary" | "ok" | "locked" | "warn" | "fail"
 
@@ -19,6 +20,8 @@ interface StatTileProps extends Omit<ComponentProps<"div">, "children"> {
   note?: ReactNode
   tone?: StatTileTone
   valueClassName?: string
+  /** Hides the value and note until the data is known, so a missing number never reads as 0. */
+  loading?: boolean
 }
 
 function StatTile({
@@ -27,6 +30,7 @@ function StatTile({
   note,
   tone = "default",
   valueClassName,
+  loading = false,
   className,
   ...props
 }: StatTileProps) {
@@ -47,10 +51,12 @@ function StatTile({
           valueClassName
         )}
       >
-        {value}
+        {loading ? <Skeleton className="my-1 h-6 w-12" /> : value}
       </div>
       {note ? (
-        <div className="mt-1 text-caption text-text-secondary">{note}</div>
+        <div className="mt-1 text-caption text-text-secondary">
+          {loading ? <Skeleton className="my-1 h-3 w-4/5" /> : note}
+        </div>
       ) : null}
     </div>
   )

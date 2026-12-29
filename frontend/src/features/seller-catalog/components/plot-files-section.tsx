@@ -3,7 +3,7 @@ import { parseApiError } from "@/shared/api/errors"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import {
   downloadMyPlotFile,
@@ -82,8 +82,8 @@ export function PlotFilesSection({
 
       {query.isPending ? (
         <div role="status" aria-label="Đang tải danh sách tệp lô đất" className="space-y-2">
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
+          <SkeletonRow className="h-14" />
+          <SkeletonRow className="h-14" />
         </div>
       ) : query.isError ? (
         <Banner role="alert" variant="danger">

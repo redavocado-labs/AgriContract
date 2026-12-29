@@ -7,7 +7,7 @@ import { buttonVariants } from "@/shared/ui/button"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { ErrorState } from "@/shared/ui/error-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonText } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { PublicHeader } from "./layouts/public-header"
 
@@ -64,7 +64,7 @@ export function TermsPage() {
                   Thông tin phiên bản
                 </h2>
                 {statementQuery.isLoading ? (
-                  <Skeleton className="h-24 w-full" />
+                  <SkeletonText className="h-24" />
                 ) : statement ? (
                   <div className="space-y-4">
                     <KeyValueList
@@ -142,7 +142,7 @@ export function TermsPage() {
             </h2>
 
             {statementQuery.isLoading ? (
-              <Skeleton className="h-24 w-full" />
+              <SkeletonText className="h-24" />
             ) : statementQuery.isError ? (
               <ErrorState
                 error={statementQuery.error}

@@ -1,4 +1,4 @@
-import { Skeleton } from "@/shared/ui/skeleton"
+import { Skeleton, SkeletonRow } from "@/shared/ui/skeleton"
 import { ErrorState } from "@/shared/ui/error-state"
 
 export function ProfileLoading() {
@@ -14,7 +14,7 @@ export function ProfileLoading() {
       <Skeleton className="h-6 w-2/3" />
       <div className="grid gap-4 sm:grid-cols-2">
         {[0, 1, 2, 3].map((key) => (
-          <Skeleton key={key} className="h-16" />
+          <SkeletonRow key={key} className="h-16" />
         ))}
       </div>
     </div>

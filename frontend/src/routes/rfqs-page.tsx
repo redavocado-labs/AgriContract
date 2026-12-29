@@ -18,7 +18,7 @@ import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 
 type StatusFilter = "ALL" | RfqStatus
 
@@ -71,9 +71,9 @@ export function RfqsPage() {
 
       {query.isPending ? (
         <div className="space-y-3" role="status" aria-label="Đang tải danh sách yêu cầu">
-          <Skeleton className="h-24 w-full rounded-lg" />
-          <Skeleton className="h-24 w-full rounded-lg" />
-          <Skeleton className="h-24 w-full rounded-lg" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
         </div>
       ) : query.isError ? (
         <ErrorState

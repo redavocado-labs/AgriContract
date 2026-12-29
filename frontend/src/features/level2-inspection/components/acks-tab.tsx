@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Modal } from "@/shared/ui/modal"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
 import type { Level2EmailNotice } from "../api/level2-intake"
@@ -75,7 +75,7 @@ export function AcksTab() {
     }
   }
 
-  if (notices.isPending) return <Skeleton className="h-64" />
+  if (notices.isPending) return <SkeletonPanel className="h-64" />
   if (notices.isError)
     return (
       <Banner

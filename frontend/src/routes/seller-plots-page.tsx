@@ -17,7 +17,7 @@ import { NextStep } from "@/shared/ui/next-step"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 
 type PlotFilter = "ALL" | "PASS" | "VERIFYING" | "NOT_PASS"
 
@@ -158,8 +158,8 @@ export function SellerPlotsPage() {
 
         {query.isPending ? (
           <div className="space-y-3 p-5" role="status" aria-label="Đang tải danh sách lô đất">
-            <Skeleton className="h-20" />
-            <Skeleton className="h-20" />
+            <SkeletonRow className="h-20" />
+            <SkeletonRow className="h-20" />
           </div>
         ) : query.isError ? (
           <div className="p-5">

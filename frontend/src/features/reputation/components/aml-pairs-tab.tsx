@@ -9,7 +9,7 @@ import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { RecordCard } from "@/shared/ui/record-card"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import type { ElevatedRiskPair } from "../api/governance"
@@ -143,7 +143,7 @@ export function AmlPairsTab() {
       </Banner>
 
       {query.isPending ? (
-        <Skeleton className="h-64" />
+        <SkeletonPanel className="h-64" />
       ) : query.isError ? (
         <Banner
           variant="danger"

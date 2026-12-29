@@ -1,6 +1,6 @@
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { roleHomeHref } from "@/shared/auth/role-home"
-import { PublicShell } from "@/shared/layout"
+import { PublicShell, PageLoading } from "@/shared/layout"
 import { ErrorState } from "@/shared/ui/error-state"
 import { AppPageShell } from "./layouts/app-page-shell"
 import { PublicHeader } from "./layouts/public-header"
@@ -12,9 +12,7 @@ export function NotFoundPage() {
 
   if (status === "initializing") {
     return (
-      <p role="status" className="px-6 py-12 text-text-secondary">
-        Đang kiểm tra phiên đăng nhập…
-      </p>
+      <PageLoading label="Đang kiểm tra phiên đăng nhập…" shell="public" />
     )
   }
 

@@ -15,7 +15,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { PublicHeader } from "./layouts/public-header"
 
@@ -104,7 +104,7 @@ export function PricesPage() {
 
       {items.isPending ? (
         <div role="status" aria-label="Đang tải mặt hàng của tỉnh">
-          <Skeleton className="h-36" />
+          <SkeletonCard className="h-36" />
         </div>
       ) : null}
 
@@ -126,7 +126,7 @@ export function PricesPage() {
 
       {items.isSuccess && activeItem && quote.isPending ? (
         <div role="status" aria-label="Đang tải giá tham khảo">
-          <Skeleton className="h-44" />
+          <SkeletonPanel className="h-44" />
         </div>
       ) : null}
 

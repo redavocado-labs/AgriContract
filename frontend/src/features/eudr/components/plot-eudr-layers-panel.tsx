@@ -2,7 +2,7 @@ import { useState } from "react"
 
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { ErrorState } from "@/shared/ui/error-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { usePlotEudrAssessment } from "../hooks/use-eudr"
 import {
@@ -24,7 +24,7 @@ export function PlotEudrLayersPanel({
   const [showQuestions, setShowQuestions] = useState(false)
 
   if (query.isPending) {
-    return <Skeleton className="h-56 w-full rounded-lg" />
+    return <SkeletonPanel className="h-56" />
   }
 
   if (query.isError) {

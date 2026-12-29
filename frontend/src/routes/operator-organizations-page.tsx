@@ -8,7 +8,7 @@ import { AppPageShell } from "@/routes/layouts/app-page-shell"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 
 type StageFilter = "ALL" | "WAITING_MAKER" | "WAITING_CHECKER" | "APPROVED"
 
@@ -45,8 +45,8 @@ export function OperatorOrganizationsPage() {
 
       {query.isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-36 w-full rounded-lg" />
-          <Skeleton className="h-36 w-full rounded-lg" />
+          <SkeletonCard className="h-36" />
+          <SkeletonCard className="h-36" />
         </div>
       ) : query.isError ? (
         <ErrorState

@@ -6,7 +6,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { SearchInput } from "@/shared/ui/search-input"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import {
   listingModerationError,
@@ -117,8 +117,8 @@ export function ListingModerationPanel() {
           aria-label="Đang tải danh sách tin bán"
           className="space-y-3"
         >
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
         </div>
       ) : query.isError ? (
         <Banner role="alert" variant="danger">

@@ -5,7 +5,7 @@ import { BarChartCard } from "@/shared/ui/bar-chart-card"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { LineChartCard } from "@/shared/ui/line-chart-card"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
 import { fetchUserGrowthReport } from "../api/user-growth-planned"
 import { formatRate } from "../lib/format"
@@ -50,14 +50,14 @@ export function UserGrowthPanel() {
     return (
       <section className="space-y-6" aria-label="Người dùng đăng ký mới">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Skeleton className="h-24 w-full rounded-lg" />
-          <Skeleton className="h-24 w-full rounded-lg" />
-          <Skeleton className="h-24 w-full rounded-lg" />
-          <Skeleton className="h-24 w-full rounded-lg" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Skeleton className="h-72 w-full rounded-lg" />
-          <Skeleton className="h-72 w-full rounded-lg" />
+          <SkeletonPanel className="h-72" />
+          <SkeletonPanel className="h-72" />
         </div>
       </section>
     )

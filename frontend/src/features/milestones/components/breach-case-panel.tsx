@@ -3,7 +3,7 @@ import { contractError, type ParticipantRole } from "@/features/contracts"
 import { Level2StatusCard } from "@/features/level2-inspection"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import type { BreachCase, MilestoneDetail } from "../api/milestones"
 import { useMilestoneBreachCase } from "../hooks/use-milestone"
 import {
@@ -30,7 +30,7 @@ export function BreachCasePanel({
   breachCaseId?: string | null
 }) {
   const query = useMilestoneBreachCase(detail, breachCaseId)
-  if (query.isPending) return <Skeleton className="h-36" />
+  if (query.isPending) return <SkeletonCard className="h-36" />
   if (query.isError)
     return (
       <Panel title="Hồ sơ tranh chấp">

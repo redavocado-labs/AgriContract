@@ -41,7 +41,7 @@ import { Pagination } from "@/shared/ui/pagination"
 import { RecordCard } from "@/shared/ui/record-card"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonRow, SkeletonText } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { Stepper } from "@/shared/ui/stepper"
@@ -396,7 +396,9 @@ export function ComponentShowcase() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <RecordCard code="HĐ-2026-0142" badge={<StatusBadge variant="locked">Tiền đã khoá</StatusBadge>} rows={[{ label: "Đối tác", value: "HTX Ea Kar" }]} />
           <div className="space-y-3">
-            <Skeleton className="h-12" />
+            <SkeletonCard />
+            <SkeletonRow />
+            <SkeletonText />
             <Pagination page={page} totalPages={5} onPageChange={setPage} />
           </div>
         </div>

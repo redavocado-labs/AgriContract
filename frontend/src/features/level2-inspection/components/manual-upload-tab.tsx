@@ -13,7 +13,7 @@ import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import type { ExternalVerificationStatus } from "../api/level2-intake"
@@ -48,7 +48,7 @@ export function ManualUploadTab() {
   const uploadKeyRef = useRef<string | undefined>(undefined)
   const submitKeyRef = useRef<string | undefined>(undefined)
 
-  if (commissions.isPending) return <Skeleton className="h-64" />
+  if (commissions.isPending) return <SkeletonPanel className="h-64" />
   if (commissions.isError)
     return (
       <Banner

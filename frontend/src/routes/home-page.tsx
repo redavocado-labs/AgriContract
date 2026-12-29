@@ -21,7 +21,7 @@ import {
 import { PublicShell } from "@/shared/layout"
 import { BRAND_TAGLINE } from "@/shared/ui/brand-logo"
 import { buttonVariants } from "@/shared/ui/button"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { Stepper } from "@/shared/ui/stepper"
@@ -131,7 +131,7 @@ export function HomePage() {
             </Link>
           </div>
           {pricesQuery.isPending ? (
-            <Skeleton className="h-28" />
+            <SkeletonCard className="h-28" />
           ) : regionalPrices.length > 0 ? (
             <PriceStrip items={regionalPrices} />
           ) : (

@@ -4,7 +4,7 @@ import { ActionRow } from "@/shared/ui/action-row"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import type { Contract } from "../types/contract"
 import { counterpartyName } from "../types/presentation"
 
@@ -70,8 +70,8 @@ export function WorkspaceWorkQueue({
           role="status"
           aria-label="Đang tải việc cần làm"
         >
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
+          <SkeletonRow className="h-20" />
+          <SkeletonRow className="h-20" />
         </div>
       ) : isError ? (
         <div className="p-5">

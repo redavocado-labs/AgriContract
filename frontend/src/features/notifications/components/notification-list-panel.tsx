@@ -11,7 +11,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import {
@@ -138,9 +138,9 @@ export function NotificationListPanel() {
 
       {query.isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
+          <SkeletonRow className="h-16" />
+          <SkeletonRow className="h-16" />
+          <SkeletonRow className="h-16" />
         </div>
       ) : query.isError ? (
         <ErrorState

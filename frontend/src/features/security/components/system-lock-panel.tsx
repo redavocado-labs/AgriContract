@@ -3,7 +3,7 @@ import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { DataTable } from "@/shared/ui/data-table"
 import { EmptyState } from "@/shared/ui/empty-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel, SkeletonRow } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { systemLockError } from "../api/system-lock"
 import { useSystemLockStatus } from "../hooks/use-system-lock"
@@ -25,8 +25,8 @@ export function SystemLockPanel() {
           aria-label="Đang tải trạng thái khoá khẩn cấp"
           className="space-y-3"
         >
-          <Skeleton className="h-16" />
-          <Skeleton className="h-48" />
+          <SkeletonRow className="h-16" />
+          <SkeletonPanel className="h-48" />
         </div>
       ) : query.isError ? (
         <Banner role="alert" variant="danger">

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import type { UseQueryResult } from "@tanstack/react-query"
 import { Banner } from "@/shared/ui/banner"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import {
   downloadKycDocument,
   kycDocumentErrorMessage,
@@ -65,8 +65,8 @@ export function KycReviewDocuments({
           className="space-y-3 border-t border-border-soft px-5 py-4"
           aria-busy="true"
         >
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
+          <SkeletonRow className="h-14" />
+          <SkeletonRow className="h-14" />
         </div>
       ) : documentsQuery.isError ? (
         <div className="border-t border-border-soft p-5">

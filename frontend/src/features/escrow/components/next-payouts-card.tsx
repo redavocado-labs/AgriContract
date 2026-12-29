@@ -3,7 +3,7 @@ import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { MoneyDisplay } from "@/shared/ui/money-display"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import type { NextPayout } from "../api/escrow"
 import { escrowErrorMessage, shortContractCode } from "../lib/presentation"
 
@@ -38,8 +38,8 @@ export function NextPayoutsCard({
 
       {isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
+          <SkeletonRow className="h-14" />
+          <SkeletonRow className="h-14" />
         </div>
       ) : isError ? (
         <ErrorState

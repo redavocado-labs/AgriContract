@@ -14,7 +14,7 @@ import { ErrorState } from "@/shared/ui/error-state"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 
 export function OperatorMilestoneFundingPage() {
   const [page, setPage] = useState(0)
@@ -40,8 +40,8 @@ export function OperatorMilestoneFundingPage() {
 
       {query.isPending ? (
         <div className="space-y-3" role="status" aria-label="Đang tải danh sách đợt khoá tiền lỗi">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
         </div>
       ) : query.isError ? (
         <ErrorState

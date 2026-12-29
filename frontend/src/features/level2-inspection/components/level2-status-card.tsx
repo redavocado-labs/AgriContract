@@ -1,7 +1,7 @@
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { KeyValueList } from "@/shared/ui/key-value-list"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useLevel2InspectionStatus } from "../hooks/use-level2-intake"
 import {
@@ -29,7 +29,7 @@ export function Level2StatusCard({
 }) {
   const query = useLevel2InspectionStatus(contractId, milestoneId, enabled)
   if (!enabled) return null
-  if (query.isPending) return <Skeleton className="h-24" />
+  if (query.isPending) return <SkeletonCard className="h-24" />
   if (query.isError) return null
 
   const data = query.data

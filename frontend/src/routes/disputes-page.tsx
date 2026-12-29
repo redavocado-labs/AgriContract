@@ -22,7 +22,7 @@ import { ErrorState } from "@/shared/ui/error-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { QueueListWithPanel } from "@/shared/ui/queue-list-with-panel"
 import { RecordCard } from "@/shared/ui/record-card"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 
 const caseTitle = (item: BreachCase) =>
@@ -68,7 +68,7 @@ export function DisputesPage() {
   const detail = selected ? (
     <ResolutionReview key={selected.breachCaseId} breachCase={selected} />
   ) : single.isPending && breachCaseId && contractId ? (
-    <Skeleton className="h-96" />
+    <SkeletonPanel className="h-96" />
   ) : single.isError ? (
     <ErrorState
       error={single.error}
@@ -106,8 +106,8 @@ export function DisputesPage() {
           aria-label="Đang tải hàng đợi"
           className="grid gap-4 lg:grid-cols-[320px_1fr]"
         >
-          <Skeleton className="h-64" />
-          <Skeleton className="hidden h-96 lg:block" />
+          <SkeletonPanel className="h-64" />
+          <SkeletonPanel className="hidden h-96 lg:block" />
         </div>
       ) : queue.isError ? (
         <ErrorState

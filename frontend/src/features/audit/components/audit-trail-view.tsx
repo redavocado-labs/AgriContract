@@ -1,5 +1,5 @@
 import { EmptyState } from "@/shared/ui/empty-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { auditError } from "../api/audit"
 import {
   usePartyContractAuditTrail,
@@ -26,8 +26,8 @@ export function ContractPartyAuditTab({
   if (trail.isPending) {
     return (
       <div className="space-y-3">
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-48 w-full" />
+        <SkeletonCard className="h-28" />
+        <SkeletonPanel className="h-48" />
       </div>
     )
   }

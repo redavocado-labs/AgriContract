@@ -6,7 +6,7 @@ import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { Pagination } from "@/shared/ui/pagination"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { TextInput } from "@/shared/ui/text-input"
 import { useToast } from "@/shared/ui/toast"
@@ -176,9 +176,9 @@ export function InspectorLicencesWorkbench() {
 
         {query.isPending ? (
           <div className="space-y-3">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
+            <SkeletonRow className="h-12" />
+            <SkeletonRow className="h-12" />
+            <SkeletonRow className="h-12" />
           </div>
         ) : query.isError ? (
           <ErrorState

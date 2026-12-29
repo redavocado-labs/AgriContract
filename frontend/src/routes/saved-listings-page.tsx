@@ -15,7 +15,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 
 export function SavedListingsPage() {
   const [page, setPage] = useState(0)
@@ -39,8 +39,8 @@ export function SavedListingsPage() {
           aria-label="Đang tải danh sách tin đã lưu"
           className="space-y-4"
         >
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
+          <SkeletonCard className="h-36" />
+          <SkeletonCard className="h-36" />
         </div>
       ) : query.isError ? (
         <ErrorState

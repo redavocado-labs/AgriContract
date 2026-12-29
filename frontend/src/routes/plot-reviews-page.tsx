@@ -30,7 +30,7 @@ import { Pagination } from "@/shared/ui/pagination"
 import { QueueListWithPanel } from "@/shared/ui/queue-list-with-panel"
 import { RecordCard } from "@/shared/ui/record-card"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 
 const filters: Record<"open" | "closed", readonly PlotReviewStatus[]> = {
@@ -77,7 +77,7 @@ export function PlotReviewsPage() {
       description="Bản đồ hai lô, phần chồng và bằng chứng của bên bán hiện ở đây."
     />
   ) : detail.isPending ? (
-    <Skeleton className="h-96" />
+    <SkeletonPanel className="h-96" />
   ) : detail.isError ? (
     <ErrorState
       error={detail.error}
@@ -123,8 +123,8 @@ export function PlotReviewsPage() {
       />
       {queue.isPending ? (
         <div role="status" aria-label="Đang tải hàng chờ" className="grid gap-4 lg:grid-cols-[320px_1fr]">
-          <Skeleton className="h-64" />
-          <Skeleton className="hidden h-96 lg:block" />
+          <SkeletonPanel className="h-64" />
+          <SkeletonPanel className="hidden h-96 lg:block" />
         </div>
       ) : queue.isError ? (
         <ErrorState

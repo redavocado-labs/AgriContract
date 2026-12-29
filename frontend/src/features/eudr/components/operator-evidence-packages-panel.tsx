@@ -3,7 +3,7 @@ import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import {
@@ -44,7 +44,7 @@ export function OperatorEvidencePackagesPanel() {
 
       {query.isPending ? (
         <div className="p-5">
-          <Skeleton className="h-24 w-full" />
+          <SkeletonRow className="h-24" />
         </div>
       ) : query.isError ? (
         <div className="p-5">

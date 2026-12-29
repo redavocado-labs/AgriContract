@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from "@/shared/ui/data-table"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { RecordCard } from "@/shared/ui/record-card"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { ReputationAction } from "../api/governance"
 import { useReputationActions } from "../hooks/use-reputation-governance"
@@ -21,7 +21,7 @@ export function MyProposalsTab() {
   const [page, setPage] = useState(0)
   const query = useReputationActions({ mine: true, page }, true)
 
-  if (query.isPending) return <Skeleton className="h-64" />
+  if (query.isPending) return <SkeletonPanel className="h-64" />
   if (query.isError)
     return (
       <Banner

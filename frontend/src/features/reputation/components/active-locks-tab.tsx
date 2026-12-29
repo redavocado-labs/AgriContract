@@ -10,7 +10,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { RecordCard } from "@/shared/ui/record-card"
 import { SearchInput } from "@/shared/ui/search-input"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import type { ReputationActiveLock } from "../api/governance"
@@ -150,7 +150,7 @@ export function ActiveLocksTab() {
       </div>
 
       {query.isPending ? (
-        <Skeleton className="h-64" />
+        <SkeletonPanel className="h-64" />
       ) : query.isError ? (
         <Banner
           variant="danger"

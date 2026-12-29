@@ -16,7 +16,7 @@ import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { MoneyDisplay } from "@/shared/ui/money-display"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { capabilities } from "../api/capabilities"
 import { createContract, listContracts } from "../api/contracts"
 import {
@@ -56,8 +56,8 @@ export function OfferForm({
   if (listing.isPending)
     return (
       <div role="status" aria-label="Đang tải nguồn hàng" className="space-y-3">
-        <Skeleton className="h-32" />
-        <Skeleton className="h-64" />
+        <SkeletonCard className="h-32" />
+        <SkeletonPanel className="h-64" />
       </div>
     )
   if (listing.isError)

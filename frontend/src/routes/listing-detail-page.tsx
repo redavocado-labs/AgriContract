@@ -13,7 +13,7 @@ import { ListingDetailView } from "@/features/listings/components/listing-detail
 import { parseApiError } from "@/shared/api/errors"
 import { PublicShell } from "@/shared/layout"
 import { ErrorState } from "@/shared/ui/error-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { Skeleton, SkeletonPanel } from "@/shared/ui/skeleton"
 import { PublicHeader } from "./layouts/public-header"
 
 export function ListingDetailPage() {
@@ -57,7 +57,7 @@ export function ListingDetailPage() {
       {!missing && query.isPending ? (
         <div role="status" aria-label="Đang tải nguồn hàng" className="space-y-4">
           <Skeleton className="h-12 w-2/3" />
-          <Skeleton className="h-64" />
+          <SkeletonPanel className="h-64" />
         </div>
       ) : null}
 

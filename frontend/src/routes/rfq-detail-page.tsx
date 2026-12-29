@@ -28,7 +28,7 @@ import { Button } from "@/shared/ui/button"
 import { DropdownMenu, type DropdownMenuItem } from "@/shared/ui/dropdown-menu"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { Skeleton, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 
@@ -53,7 +53,7 @@ export function RfqDetailPage() {
     return (
       <AppPageShell crumbs={[{ label: "Yêu cầu báo giá", to: "/workspace/rfq" }]}>
         <Skeleton className="h-12 w-2/3" />
-        <Skeleton className="h-64 w-full" />
+        <SkeletonPanel className="h-64" />
       </AppPageShell>
     )
   }
@@ -261,8 +261,8 @@ export function RfqDetailPage() {
             </div>
             {matchesQuery.isPending ? (
               <div className="space-y-3" role="status" aria-label="Đang tải nguồn phù hợp">
-                <Skeleton className="h-44 w-full rounded-lg" />
-                <Skeleton className="h-44 w-full rounded-lg" />
+                <SkeletonPanel className="h-44" />
+                <SkeletonPanel className="h-44" />
               </div>
             ) : matchesQuery.isError ? (
               <ErrorState

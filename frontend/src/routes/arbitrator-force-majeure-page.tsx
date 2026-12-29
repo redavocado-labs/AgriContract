@@ -10,7 +10,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 
 export function ArbitratorForceMajeurePage() {
   const [page, setPage] = useState(0)
@@ -36,8 +36,8 @@ export function ArbitratorForceMajeurePage() {
 
       {query.isPending ? (
         <div className="space-y-3" role="status" aria-label="Đang tải hồ sơ bất khả kháng">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
         </div>
       ) : query.isError ? (
         <ErrorState

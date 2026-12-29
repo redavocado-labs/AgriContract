@@ -12,7 +12,7 @@ import { useAuthStore } from "@/shared/auth/auth-store"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 
 export function MessagesPage() {
   const { conversationId } = useParams()
@@ -37,8 +37,8 @@ export function MessagesPage() {
 
       {listQuery.isPending ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <Skeleton className="h-72 w-full rounded-lg" />
-          <Skeleton className="h-96 w-full rounded-lg" />
+          <SkeletonPanel className="h-72" />
+          <SkeletonPanel className="h-96" />
         </div>
       ) : listQuery.isError ? (
         <ErrorState
@@ -74,7 +74,7 @@ export function MessagesPage() {
             ) : null}
 
             {detailQuery.isPending || messagesQuery.isPending ? (
-              <Skeleton className="h-96 w-full rounded-lg" />
+              <SkeletonPanel className="h-96" />
             ) : detailQuery.isError ? (
               <ErrorState
                 error={detailQuery.error}

@@ -84,6 +84,9 @@ export function WorkspacePage() {
         ? activeItems
         : openItems
 
+  const countLabel = (count: number) =>
+    contractsQuery.isError ? "—" : String(count)
+
   const titleText =
     urgentItems.length > 0
       ? `Có ${urgentItems.length} hợp đồng cần bạn xem & ký`
@@ -138,31 +141,41 @@ export function WorkspacePage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile
           label="Cần xem & ký"
-          value={String(urgentItems.length)}
+          loading={contractsQuery.isPending}
+          value={countLabel(urgentItems.length)}
           tone={urgentItems.length > 0 ? "warn" : "ok"}
           note={
-            urgentItems.length > 0
-              ? "Ưu tiên xử lý trước"
-              : "Không có hợp đồng chờ ký"
+            contractsQuery.isError
+              ? "Chưa tải được"
+              : urgentItems.length > 0
+                ? "Ưu tiên xử lý trước"
+                : "Không có hợp đồng chờ ký"
           }
         />
         <StatTile
           label="Chờ khoá cọc"
-          value={String(signedWaiting.length)}
+          loading={contractsQuery.isPending}
+          value={countLabel(signedWaiting.length)}
           tone={signedWaiting.length > 0 ? "locked" : undefined}
           note="Đã ký đủ 2 bên"
         />
         <StatTile
           label="Đang thực hiện"
-          value={String(activeItems.length)}
+          loading={contractsQuery.isPending}
+          value={countLabel(activeItems.length)}
           tone="primary"
           note="Theo dõi các đợt giao"
         />
         <StatTile
           label="Đã hoàn tất"
-          value={String(settledItems.length)}
+          loading={contractsQuery.isPending}
+          value={countLabel(settledItems.length)}
           tone="ok"
-          note={`Trên tổng ${items.length} hợp đồng`}
+          note={
+            contractsQuery.isError
+              ? "Chưa tải được"
+              : `Trên tổng ${items.length} hợp đồng`
+          }
         />
       </div>
 

@@ -21,7 +21,7 @@ import { Button } from "@/shared/ui/button"
 import { ErrorState } from "@/shared/ui/error-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { Skeleton, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 
 export function OrganizationTeamPage() {
@@ -44,7 +44,7 @@ export function OrganizationTeamPage() {
       {orgQuery.isPending ? (
         <div className="space-y-4">
           <Skeleton className="h-12 w-2/3" />
-          <Skeleton className="h-64 w-full" />
+          <SkeletonPanel className="h-64" />
         </div>
       ) : orgQuery.isError ? (
         <ErrorState
@@ -203,7 +203,7 @@ export function OrganizationTeamPage() {
             }
           >
             {membersQuery.isPending ? (
-              <Skeleton className="h-64 w-full rounded-lg" />
+              <SkeletonPanel className="h-64" />
             ) : membersQuery.isError ? (
               <ErrorState
                 error={membersQuery.error}

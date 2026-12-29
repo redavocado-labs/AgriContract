@@ -4,7 +4,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { FactGrid } from "@/shared/ui/fact-grid"
 import { MoneyDisplay } from "@/shared/ui/money-display"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useContractEscrow } from "../hooks/use-escrow"
 import {
@@ -26,9 +26,9 @@ export function ContractMoneyTab({
   if (query.isPending) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-36 w-full" />
-        <Skeleton className="h-44 w-full" />
+        <SkeletonCard className="h-28" />
+        <SkeletonCard className="h-36" />
+        <SkeletonPanel className="h-44" />
       </div>
     )
   }

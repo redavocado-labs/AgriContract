@@ -6,7 +6,7 @@ import { vietnamDateTimeShort, vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { ErrorState } from "@/shared/ui/error-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow, SkeletonText } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import {
@@ -106,9 +106,9 @@ export function ConsentSettingsPanel() {
 
           {consentsQuery.isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
+          <SkeletonRow className="h-16" />
+          <SkeletonRow className="h-16" />
+          <SkeletonRow className="h-16" />
         </div>
       ) : consentsQuery.isError ? (
         <ErrorState
@@ -214,7 +214,7 @@ export function ConsentSettingsPanel() {
         {showHistory ? (
           <div className="mt-4 space-y-2">
             {historyQuery.isPending ? (
-              <Skeleton className="h-20 w-full" />
+              <SkeletonText className="h-20" />
             ) : historyQuery.isError ? (
               <ErrorState
                 error={historyQuery.error}
