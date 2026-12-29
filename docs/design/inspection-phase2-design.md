@@ -363,6 +363,8 @@ ReviewPendingExternalReport(pendingReportId, commissionId, decision, externalVer
      report về muộn thì ack + WARN, không ghi gì.
      Stale ở bất kỳ guard nào → 409 REPORT_STATE_CONFLICT hoặc
      COMMISSION_STATE_CONFLICT; không đổi state.
+     Chưa OPERATOR nào mở file (`opened_at` NULL, ghi ở lần downloadLevel2ReportFile đầu
+     tiên) → 409 REPORT_NOT_OPENED, cả APPROVE lẫn REJECT (#903).
   1. Nếu report đã auto-match commissionId khác với tham số truyền vào → REJECT request
      (không cho Admin âm thầm đổi match tự động qua đường vòng)
   2. commission = level2_inspection_commission WHERE commission_id = commissionId
