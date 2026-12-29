@@ -210,14 +210,35 @@
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
-/* Page content fades in. Opacity only: a transform would break sticky and fixed children. */
+/* Page and tab content rises in. No fill mode, so no transform is left behind to break sticky children. */
 @keyframes page-in {
   from {
     opacity: 0;
+    transform: translateY(10px);
   }
 }
 .animate-page-in {
-  animation: page-in 200ms ease-out;
+  animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* One arrow for every <details>, unless the summary sets list-none and draws its own icon */
+summary:not(.list-none) {
+  list-style: none;
+}
+summary:not(.list-none)::-webkit-details-marker {
+  display: none;
+}
+summary:not(.list-none)::after {
+  content: "expand_more";
+  display: inline-block;
+  margin-left: 0.25rem;
+  font: 400 1.25rem/1 "Material Symbols Outlined";
+  font-feature-settings: "liga";
+  vertical-align: middle;
+  transition: rotate 250ms ease-out;
+}
+details[open] > summary:not(.list-none)::after {
+  rotate: 180deg;
 }
 
 /* <details> opens and closes smoothly where the browser supports it */
@@ -229,8 +250,8 @@
     height: 0;
     overflow-y: clip;
     transition:
-      height 200ms ease-out,
-      content-visibility 200ms allow-discrete;
+      height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      content-visibility 280ms allow-discrete;
   }
   details[open]::details-content {
     height: auto;
