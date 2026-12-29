@@ -25,7 +25,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { PublicHeader } from "./layouts/public-header"
 
 const SCORE_OPTIONS = ["80", "85", "90"]
@@ -173,8 +173,8 @@ export function MarketplacePage() {
 
       {query.isPending ? (
         <div role="status" aria-label="Đang tải nguồn hàng" className="space-y-4">
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
+          <SkeletonCard className="h-36" />
+          <SkeletonCard className="h-36" />
         </div>
       ) : null}
 

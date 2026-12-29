@@ -7,7 +7,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { useToast } from "@/shared/ui/toast"
 import type { FailedMoneyLeg, FailedMoneyLegKind } from "../api/failed-legs"
 import { useFailedMoneyLegs } from "../hooks/use-failed-legs"
@@ -132,9 +132,9 @@ export function FailedMoneyLegsQueue({
 
         {query.isPending ? (
           <div className="space-y-3">
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
+            <SkeletonRow className="h-14" />
+            <SkeletonRow className="h-14" />
+            <SkeletonRow className="h-14" />
           </div>
         ) : query.isError ? (
           <ErrorState

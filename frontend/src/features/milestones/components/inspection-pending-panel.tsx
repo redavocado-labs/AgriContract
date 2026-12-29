@@ -2,7 +2,7 @@ import { Level2StatusCard } from "@/features/level2-inspection"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { Stepper } from "@/shared/ui/stepper"
 import type { MilestoneDetail } from "../api/milestones"
 import { useMilestoneBreachCase } from "../hooks/use-milestone"
@@ -71,7 +71,7 @@ export function InspectionPendingPanel({
       {canRead &&
         !decided &&
         (breach.isLoading ? (
-          <Skeleton className="h-40" />
+          <SkeletonPanel className="h-40" />
         ) : (
           <Stepper
             orientation="vertical"

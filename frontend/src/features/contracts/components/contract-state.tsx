@@ -1,13 +1,13 @@
 import { ErrorState } from "@/shared/ui/error-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { statusLabels } from "../types/presentation"
 
 export function ContractLoading() {
   return (
     <div role="status" aria-label="Đang tải hợp đồng" className="space-y-3">
-      <Skeleton className="h-24" />
-      <Skeleton className="h-48" />
+      <SkeletonCard className="h-24" />
+      <SkeletonPanel className="h-48" />
     </div>
   )
 }

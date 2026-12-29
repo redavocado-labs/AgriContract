@@ -4,7 +4,7 @@ import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { Banner } from "@/shared/ui/banner"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { MoneyDisplay } from "@/shared/ui/money-display"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { breachReasonLabel, decisionSourceLabels } from "@/features/contracts"
 import {
@@ -209,7 +209,7 @@ export function DisputeResolutionEvidence({
       )}
 
       {milestonePending && breachCase.milestoneId ? (
-        <Skeleton className="h-32" />
+        <SkeletonCard className="h-32" />
       ) : milestone ? (
         <div className="space-y-4">
           <MilestoneDeltas

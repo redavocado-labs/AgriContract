@@ -8,7 +8,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { Modal } from "@/shared/ui/modal"
 import { Pagination } from "@/shared/ui/pagination"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { Textarea } from "@/shared/ui/textarea"
 import { useToast } from "@/shared/ui/toast"
@@ -80,7 +80,7 @@ export function ArbitratorReputationWorkbench() {
     }
   }
 
-  if (query.isPending) return <Skeleton className="h-64" />
+  if (query.isPending) return <SkeletonPanel className="h-64" />
   if (query.isError)
     return (
       <Banner

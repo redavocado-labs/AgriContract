@@ -5,12 +5,26 @@ import "./index.css"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { queryClient } from "./shared/api/query-client"
 import { reportClientFailure } from "./shared/api/telemetry"
+import { isAppPath, PageLoading } from "./shared/layout"
 import { initializeAuth } from "./shared/auth/keycloak"
 
 // Finish processing the OIDC callback before BrowserRouter reads the URL.
 const root = document.getElementById("root")
 if (!root) throw new Error("Missing root element")
-root.textContent = "Đang kiểm tra phiên đăng nhập…"
+const rootOptions = import.meta.env.PROD ? {
+  // Boundaries report caught errors with their scope. Keep React's raw error
+  // diagnostics in development, where the stack is needed for debugging.
+  onCaughtError: () => undefined,
+  onUncaughtError: () => reportClientFailure({ category: "render", scope: "app" }),
+  onRecoverableError: () => reportClientFailure({ category: "render", scope: "app" }),
+} : undefined
+const reactRoot = ReactDOM.createRoot(root, rootOptions)
+reactRoot.render(
+  <PageLoading
+    label="Đang kiểm tra phiên đăng nhập…"
+    shell={isAppPath(window.location.pathname) ? "app" : "public"}
+  />
+)
 // Dev-only MSW mocking (src/mocks); never bundled in production builds:
 // - VITE_MOCK_API=bf04    : full offline mock (planned + BF-04 handlers, no Keycloak)
 // - VITE_MOCK_API=planned : real Keycloak + real Gateway; MSW intercepts planned APIs only
@@ -25,14 +39,7 @@ if (mockMode === "bf04") {
   }
   await initializeAuth()
 }
-const rootOptions = import.meta.env.PROD ? {
-  // Boundaries report caught errors with their scope. Keep React's raw error
-  // diagnostics in development, where the stack is needed for debugging.
-  onCaughtError: () => undefined,
-  onUncaughtError: () => reportClientFailure({ category: "render", scope: "app" }),
-  onRecoverableError: () => reportClientFailure({ category: "render", scope: "app" }),
-} : undefined
-ReactDOM.createRoot(root, rootOptions).render(
+reactRoot.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />

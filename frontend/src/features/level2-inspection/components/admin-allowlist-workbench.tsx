@@ -4,7 +4,7 @@ import { parseApiError } from "@/shared/api/errors"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { useToast } from "@/shared/ui/toast"
 import type { Level2Organisation } from "../api/allowlist"
 import {
@@ -177,7 +177,7 @@ export function AdminAllowlistWorkbench() {
       <LookupLinksHint />
 
       {list.isPending ? (
-        <Skeleton className="h-64" />
+        <SkeletonPanel className="h-64" />
       ) : list.isError ? (
         <Banner
           variant="danger"

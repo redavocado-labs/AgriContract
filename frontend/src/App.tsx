@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { RenderErrorBoundary } from "@/shared/ui/render-error-boundary"
 
+import { isAppPath, PageLoading } from "@/shared/layout"
 import { ToastProvider } from "@/shared/ui/toast"
 import {
   RequireAuth,
@@ -186,7 +187,14 @@ function RouteContent() {
   const location = useLocation()
   return (
     <RenderErrorBoundary scope="route" resetKey={location.key}>
-      <Suspense fallback={<p className="px-6 py-12 text-text-secondary" role="status">Đang tải trang…</p>}>
+      <Suspense
+        fallback={
+          <PageLoading
+            label="Đang tải trang…"
+            shell={isAppPath(location.pathname) ? "app" : "public"}
+          />
+        }
+      >
         <Routes>
           <Route element={<RequireAuth />}>
             <Route

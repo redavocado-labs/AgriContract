@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import { auditError, type AuditSubjectType } from "../api/audit"
 import {
@@ -124,7 +124,7 @@ export function AdminGlobalAuditPanel({
       )}
 
       {list.isPending ? (
-        <Skeleton className="h-64 w-full" />
+        <SkeletonPanel className="h-64" />
       ) : list.isError ? (
         <EmptyState
           icon="error"

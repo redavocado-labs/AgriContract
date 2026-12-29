@@ -10,7 +10,7 @@ import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import {
   EvidenceScanContext,
   useMilestoneDetail,
@@ -105,13 +105,13 @@ export function MilestoneDetailView({
         <TwoColumn
           aside={
             <>
-              <Skeleton className="h-48" />
-              <Skeleton className="h-64" />
+              <SkeletonPanel className="h-48" />
+              <SkeletonPanel className="h-64" />
             </>
           }
         >
           <div role="status" aria-label="Đang tải đợt giao">
-            <Skeleton className="h-96" />
+            <SkeletonPanel className="h-96" />
           </div>
         </TwoColumn>
       ) : blockingFailure ? (

@@ -20,7 +20,7 @@ import { FilterBar, type FilterChip } from "@/shared/ui/filter-bar"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pagination } from "@/shared/ui/pagination"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 
 export function SellerListingsPage() {
   const navigate = useNavigate()
@@ -131,8 +131,8 @@ export function SellerListingsPage() {
 
       {query.isPending ? (
         <div className="space-y-3" role="status" aria-label="Đang tải tin bán">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
         </div>
       ) : query.isError ? (
         <ErrorState

@@ -23,7 +23,7 @@ import { ErrorState } from "@/shared/ui/error-state"
 import { KeyValueList } from "@/shared/ui/key-value-list"
 import { NextStep } from "@/shared/ui/next-step"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { Skeleton, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 
 export function SellerPlotDetailPage() {
@@ -41,7 +41,7 @@ export function SellerPlotDetailPage() {
     return (
       <AppPageShell crumbs={[{ label: "Lô đất", to: "/seller/plots" }]}>
         <Skeleton className="h-12 w-2/3" />
-        <Skeleton className="h-64" />
+        <SkeletonPanel className="h-64" />
       </AppPageShell>
     )
   }

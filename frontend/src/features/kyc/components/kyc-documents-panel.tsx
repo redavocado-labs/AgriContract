@@ -3,7 +3,7 @@ import { newIdempotencyKey } from "@/shared/api/client"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { Modal } from "@/shared/ui/modal"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { useToast } from "@/shared/ui/toast"
 import {
   downloadMyKycDocument,
@@ -174,8 +174,8 @@ export function KycDocumentsPanel({
           className="space-y-3 border-t border-border-soft px-5 py-4"
           aria-busy="true"
         >
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
+          <SkeletonRow className="h-14" />
+          <SkeletonRow className="h-14" />
         </div>
       ) : documentsQuery.isError ? null : documents.length === 0 ? (
         <p className="border-t border-border-soft px-5 py-4 text-meta text-text-secondary">

@@ -5,7 +5,7 @@ import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Pagination } from "@/shared/ui/pagination"
 import { SearchInput } from "@/shared/ui/search-input"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
 import {
@@ -97,8 +97,8 @@ export function CategoryReviewPanel() {
           aria-label="Đang tải danh sách danh mục"
           className="space-y-3"
         >
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
         </div>
       ) : query.isError ? (
         <Banner role="alert" variant="danger">

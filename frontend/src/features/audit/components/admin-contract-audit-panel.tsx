@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { TextInput } from "@/shared/ui/text-input"
 import { auditError } from "../api/audit"
 import {
@@ -62,8 +62,8 @@ export function AdminContractAuditPanel({
         />
       ) : trail.isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-48 w-full" />
+          <SkeletonCard className="h-28" />
+          <SkeletonPanel className="h-48" />
         </div>
       ) : trail.isError ? (
         <EmptyState

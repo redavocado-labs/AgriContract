@@ -9,7 +9,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { NextStep } from "@/shared/ui/next-step"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
 import {
   listInspectorAssignments,
@@ -40,15 +40,15 @@ export function InspectorAssignmentList({
   })
 
   if (query.isPending) {
-    if (compact) return <Skeleton className="h-24" />
+    if (compact) return <SkeletonCard className="h-24" />
     return (
       <div className="space-y-6" role="status" aria-label="Đang tải phân công giám định">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
-          <Skeleton className="col-span-2 h-24 lg:col-span-1" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="h-24" />
+          <SkeletonCard className="col-span-2 h-24 lg:col-span-1" />
         </div>
-        <Skeleton className="h-64" />
+        <SkeletonPanel className="h-64" />
       </div>
     )
   }

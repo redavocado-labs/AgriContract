@@ -4,7 +4,7 @@ import { cn } from "@/shared/lib/utils"
 import { Banner } from "@/shared/ui/banner"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Pagination } from "@/shared/ui/pagination"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { Skeleton, SkeletonRow, SkeletonText } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { TabsUnderline } from "@/shared/ui/tabs-underline"
 import { kycErrorMessage, type VerificationStatus } from "../api/kyc"
@@ -56,8 +56,8 @@ export function KycReviewWorkbench() {
       {queue.isPending ? (
         <div className="space-y-3 rounded-md border border-border bg-surface p-4">
           <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
+          <SkeletonRow className="h-16" />
+          <SkeletonRow className="h-16" />
         </div>
       ) : queue.isError ? (
         <Banner
@@ -133,7 +133,7 @@ export function KycReviewWorkbench() {
             {profile.isPending ? (
               <div className="space-y-3">
                 <Skeleton className="h-6 w-56" />
-                <Skeleton className="h-28 w-full" />
+                <SkeletonText className="h-28" />
               </div>
             ) : profile.isError ? (
               <Banner

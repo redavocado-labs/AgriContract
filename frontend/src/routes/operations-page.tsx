@@ -13,7 +13,7 @@ import { Button } from "@/shared/ui/button"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { StatTile } from "@/shared/ui/stat-tile"
 
 export function OperationsPage() {
@@ -67,7 +67,8 @@ export function OperationsPage() {
         <Link to="/operations/plot-reviews" className="block">
           <StatTile
             label="Lô đất chờ xem xét"
-            value={plotReviewsQuery.isPending ? "…" : openPlotReviewsCount}
+            loading={plotReviewsQuery.isPending}
+            value={plotReviewsQuery.isError ? "—" : openPlotReviewsCount}
             tone={openPlotReviewsCount > 0 ? "warn" : "ok"}
             note="Mở hàng đợi lô đất"
           />
@@ -75,13 +76,8 @@ export function OperationsPage() {
         <Link to="/operations/categories" className="block">
           <StatTile
             label="Danh mục chờ duyệt"
-            value={
-              pendingCategoriesQuery.isPending
-                ? "…"
-                : pendingCategoriesQuery.isError
-                  ? "—"
-                  : pendingCategoriesCount
-            }
+            loading={pendingCategoriesQuery.isPending}
+            value={pendingCategoriesQuery.isError ? "—" : pendingCategoriesCount}
             tone={pendingCategoriesCount > 0 ? "warn" : "ok"}
             note="Mở hàng đợi danh mục"
           />
@@ -89,13 +85,8 @@ export function OperationsPage() {
         <Link to="/operations/remedy" className="block">
           <StatTile
             label="Lệnh tiền cần gửi lại"
-            value={
-              failedLegsQuery.isPending
-                ? "…"
-                : failedLegsQuery.isError
-                  ? "—"
-                  : failedLegsCount
-            }
+            loading={failedLegsQuery.isPending}
+            value={failedLegsQuery.isError ? "—" : failedLegsCount}
             tone={failedLegsCount > 0 ? "fail" : "ok"}
             note="Mở hàng đợi lệnh tiền lỗi"
           />
@@ -110,7 +101,8 @@ export function OperationsPage() {
         <Link to="/operations/milestone-funding" className="block">
           <StatTile
             label="Đợt khoá tiền thất bại"
-            value={failedFundingQuery.isPending ? "…" : failedFundingCount}
+            loading={failedFundingQuery.isPending}
+            value={failedFundingQuery.isError ? "—" : failedFundingCount}
             tone={failedFundingCount > 0 ? "fail" : "ok"}
             note="Mở hàng đợi khoá tiền"
           />
@@ -132,8 +124,8 @@ export function OperationsPage() {
 
         {plotReviewsQuery.isPending ? (
           <div className="space-y-3 p-5" role="status" aria-label="Đang tải hàng đợi">
-            <Skeleton className="h-20" />
-            <Skeleton className="h-20" />
+            <SkeletonRow className="h-20" />
+            <SkeletonRow className="h-20" />
           </div>
         ) : plotReviewsQuery.isError ? (
           <div className="p-5">

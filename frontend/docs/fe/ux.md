@@ -55,7 +55,7 @@ Already applied in the design:
 
 | State | Display |
 |---|---|
-| Loading | Skeleton that keeps the exact layout (no layout jump when data arrives). |
+| Loading | Skeleton that keeps the exact layout (no layout jump when data arrives). Whole page (session check, page code): `PageLoading`. |
 | Empty | One explanatory sentence + one action. E.g. "Bạn chưa có lô đất nào. Lô đất là điều kiện để đăng tin bán." + "Thêm lô đất". |
 | Network error or 503 | "Chưa kết nối được. Dữ liệu của bạn vẫn an toàn." (Could not connect. Your data is safe.) + "Thử lại" (Retry). |
 | 403 | "Bạn không có quyền xem trang này." (You do not have access to this page.) + back to the role's home. |

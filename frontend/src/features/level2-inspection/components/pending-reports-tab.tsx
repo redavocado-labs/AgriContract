@@ -4,7 +4,7 @@ import { Banner } from "@/shared/ui/banner"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { QueueListWithPanel } from "@/shared/ui/queue-list-with-panel"
 import { RecordCard } from "@/shared/ui/record-card"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import {
   useLevel2Commissions,
@@ -20,7 +20,7 @@ export function PendingReportsTab() {
   const commissions = useLevel2Commissions(undefined, true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  if (reports.isPending) return <Skeleton className="h-72" />
+  if (reports.isPending) return <SkeletonPanel className="h-72" />
   if (reports.isError)
     return (
       <Banner

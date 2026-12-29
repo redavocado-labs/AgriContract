@@ -15,7 +15,7 @@ import { PublicShell } from "@/shared/layout"
 import { Avatar } from "@/shared/ui/avatar"
 import { ErrorState } from "@/shared/ui/error-state"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard, SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { PublicHeader } from "./layouts/public-header"
 
@@ -77,8 +77,8 @@ export function PublicReputationPage() {
 
       {enabled && query.isPending ? (
         <div role="status" aria-label="Đang tải hồ sơ uy tín" className="space-y-4">
-          <Skeleton className="h-32" />
-          <Skeleton className="h-44" />
+          <SkeletonCard className="h-32" />
+          <SkeletonPanel className="h-44" />
         </div>
       ) : null}
 

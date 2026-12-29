@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/button"
 import { ContentHashDisplay } from "@/shared/ui/content-hash-display"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { ErrorState } from "@/shared/ui/error-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonPanel } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { useToast } from "@/shared/ui/toast"
 import {
@@ -69,7 +69,7 @@ export function ContractEudrPackageTab({
   }
 
   if (query.isPending) {
-    return <Skeleton className="h-48 w-full rounded-lg" />
+    return <SkeletonPanel className="h-48" />
   }
 
   if (query.isError) {

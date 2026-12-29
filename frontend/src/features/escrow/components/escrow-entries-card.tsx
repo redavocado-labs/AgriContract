@@ -8,7 +8,7 @@ import { ErrorState } from "@/shared/ui/error-state"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Pagination } from "@/shared/ui/pagination"
 import { SegmentedControl } from "@/shared/ui/segmented-control"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import { TextInput } from "@/shared/ui/text-input"
 import type { EscrowDirection } from "../api/escrow"
@@ -134,9 +134,9 @@ export function EscrowEntriesCard() {
 
       {rangeError ? null : query.isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
+          <SkeletonRow className="h-16" />
+          <SkeletonRow className="h-16" />
+          <SkeletonRow className="h-16" />
         </div>
       ) : query.isError ? (
         <ErrorState

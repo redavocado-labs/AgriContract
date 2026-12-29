@@ -42,7 +42,8 @@ src/routes/           composition only; one page component per file
 | `TabsUnderline` | `tabs-underline.tsx` | Change | Support `href` (tabs are child routes), horizontal scroll at `sm`. |
 | `SegmentedControl` | same | Keep | 2–4 short choices (e.g. number of milestones). |
 | `Pagination` | same | Keep | |
-| `Skeleton`, `EmptyState` | same | Keep | |
+| `Skeleton` | same | Keep | Use the shape that matches the content: `SkeletonCard` (list record), `SkeletonRow` (row inside a card), `SkeletonText`, `SkeletonPanel` (large card). Pass the real height. Plain `Skeleton` is for maps, images and single fields. |
+| `EmptyState` | same | Keep | |
 | `ErrorState` | `error-state.tsx` | **New** | Replaces the two `Failure` functions in `disputes-page` and `plot-reviews-page`. Props: `error`, `onRetry`. Copy comes from `shared/api/errors.ts`. |
 | `Toast` | same | Keep | |
 | `Tooltip` | same | Keep | Never put required information in a tooltip. |

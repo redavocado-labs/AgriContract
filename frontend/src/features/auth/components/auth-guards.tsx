@@ -3,7 +3,12 @@ import { Outlet, useLocation } from "react-router-dom"
 import { useAuthStore, type AppRole } from "@/shared/auth/auth-store"
 import { login } from "@/shared/auth/keycloak"
 import { roleHomeHref } from "@/shared/auth/role-home"
-import { AppLogoutButton, AppShell, buildAppNavItems } from "@/shared/layout"
+import {
+  AppLogoutButton,
+  AppShell,
+  buildAppNavItems,
+  PageLoading,
+} from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { ErrorState } from "@/shared/ui/error-state"
@@ -49,9 +54,7 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
     )
   if (status !== "ready" || !authenticated)
     return (
-      <p role="status" className="p-6">
-        Đang kiểm tra phiên đăng nhập…
-      </p>
+      <PageLoading label="Đang kiểm tra phiên đăng nhập…" shell="app" />
     )
   return children ?? <Outlet />
 }

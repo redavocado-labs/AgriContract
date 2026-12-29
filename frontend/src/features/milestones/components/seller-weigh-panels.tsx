@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonText } from "@/shared/ui/skeleton"
 import { vietnamTime } from "@/shared/lib/vietnam-time"
 import type { MilestoneDetail } from "../api/milestones"
 import { useMilestoneBreachCase } from "../hooks/use-milestone"
@@ -18,7 +18,7 @@ export function SellerWeighPanel({ detail }: { detail: MilestoneDetail }) {
   if (detail.breachCaseId && breach.isPending) {
     return (
       <Panel title="Cân hàng trước khi xe chạy">
-        <Skeleton className="h-32" />
+        <SkeletonText className="h-32" />
       </Panel>
     )
   }

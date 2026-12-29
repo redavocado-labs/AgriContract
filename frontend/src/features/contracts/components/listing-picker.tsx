@@ -6,7 +6,7 @@ import { EmptyState } from "@/shared/ui/empty-state"
 import { MoneyDisplay } from "@/shared/ui/money-display"
 import { Pagination } from "@/shared/ui/pagination"
 import { RecordCard } from "@/shared/ui/record-card"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonCard } from "@/shared/ui/skeleton"
 import { contractError } from "../types/presentation"
 
 export function formatOfferKg(value: number | null | undefined) {
@@ -31,8 +31,8 @@ export function ListingPicker({ onPick }: { onPick: (id: string) => void }) {
         aria-label="Đang tải nguồn hàng"
         className="grid gap-3 md:grid-cols-2"
       >
-        <Skeleton className="h-32" />
-        <Skeleton className="h-32" />
+        <SkeletonCard className="h-32" />
+        <SkeletonCard className="h-32" />
       </div>
     )
   if (query.isError)

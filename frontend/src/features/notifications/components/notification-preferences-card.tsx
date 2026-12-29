@@ -4,7 +4,7 @@ import { useIdempotentKey } from "@/shared/api/use-idempotent-key"
 import { Banner } from "@/shared/ui/banner"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { ErrorState } from "@/shared/ui/error-state"
-import { Skeleton } from "@/shared/ui/skeleton"
+import { SkeletonRow } from "@/shared/ui/skeleton"
 import { useToast } from "@/shared/ui/toast"
 import type { NotificationChannelKey } from "../api/notifications"
 import {
@@ -102,9 +102,9 @@ export function NotificationPreferencesCard() {
 
       {query.isPending ? (
         <div className="space-y-3">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
+          <SkeletonRow className="h-12" />
+          <SkeletonRow className="h-12" />
+          <SkeletonRow className="h-12" />
         </div>
       ) : query.isError ? (
         <ErrorState
