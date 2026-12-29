@@ -179,7 +179,7 @@ Display time zone is always `Asia/Ho_Chi_Minh` (helpers in `shared/lib/vietnam-t
 
 ## 9. Motion
 
-Motion explains where something came from; it never makes people wait. 150–200 ms, `ease-out`, opacity, scale or height only.
+Motion explains where something came from; it never makes people wait. 200–320 ms, `ease-out`, opacity, scale or height only.
 
 | What | How |
 |---|---|
@@ -187,6 +187,7 @@ Motion explains where something came from; it never makes people wait. 150–200
 | Menu groups, phone "Menu" | Base UI `Collapsible` + `COLLAPSE_MOTION`; the arrow turns 180° |
 | `<details>` | Global CSS, nothing to add |
 | `Modal`, `Drawer`, `BottomSheet`, `Toast` | Built into the component |
+| Tabs | `TabsUnderline` slides its line; wrap the panel in `<div key={tab} className="animate-page-in">` |
 | Page content | `animate-page-in` on the shell's `<main>`, nothing to add |
 | Loading | `Skeleton` shimmer |
 

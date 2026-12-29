@@ -204,55 +204,57 @@ export function ContractDetailView({
         scrollable
       />
 
-      {activeTab === "overview" ? (
-        <ContractDetailOverviewTab
-          contract={contract}
-          milestoneCount={milestoneCount}
-          totalQuantity={totalQuantity}
-          unitPrice={unitPrice}
-          totalValue={totalValue}
-          changed={changed}
-          activationCheck={query.activationCheck}
-          renderMilestones={renderMilestones}
-        />
-      ) : null}
+      <div key={activeTab} className="animate-page-in">
+        {activeTab === "overview" ? (
+          <ContractDetailOverviewTab
+            contract={contract}
+            milestoneCount={milestoneCount}
+            totalQuantity={totalQuantity}
+            unitPrice={unitPrice}
+            totalValue={totalValue}
+            changed={changed}
+            activationCheck={query.activationCheck}
+            renderMilestones={renderMilestones}
+          />
+        ) : null}
 
-      {activeTab === "terms" ? (
-        <ContractDetailTermsTab contract={contract} />
-      ) : null}
+        {activeTab === "terms" ? (
+          <ContractDetailTermsTab contract={contract} />
+        ) : null}
 
-      {activeTab === "money" && isParty && renderMoneyTab ? (
-        <div className="space-y-6">{renderMoneyTab(contract.id, true)}</div>
-      ) : null}
+        {activeTab === "money" && isParty && renderMoneyTab ? (
+          <div className="space-y-6">{renderMoneyTab(contract.id, true)}</div>
+        ) : null}
 
-      {activeTab === "sign" && showSignTab ? (
-        <ContractDetailSignTab
-          contract={contract}
-          milestoneCount={milestoneCount}
-          totalQuantity={totalQuantity}
-          unitPrice={unitPrice}
-          totalValue={totalValue}
-          canNegotiate={actions.canNegotiate}
-          onViewTerms={() => changeTab("terms")}
-        />
-      ) : null}
+        {activeTab === "sign" && showSignTab ? (
+          <ContractDetailSignTab
+            contract={contract}
+            milestoneCount={milestoneCount}
+            totalQuantity={totalQuantity}
+            unitPrice={unitPrice}
+            totalValue={totalValue}
+            canNegotiate={actions.canNegotiate}
+            onViewTerms={() => changeTab("terms")}
+          />
+        ) : null}
 
-      {activeTab === "lifecycle" && showLifecycleTab ? (
-        <div className="space-y-6">
-          <TerminationPanel contract={contract} />
-          <ReplacementPanel contract={contract} />
-        </div>
-      ) : null}
+        {activeTab === "lifecycle" && showLifecycleTab ? (
+          <div className="space-y-6">
+            <TerminationPanel contract={contract} />
+            <ReplacementPanel contract={contract} />
+          </div>
+        ) : null}
 
-      {activeTab === "evidence" && isParty ? (
-        <ContractDetailEvidenceTab
-          contractId={contract.id}
-          renderAuditTab={renderAuditTab}
-        />
-      ) : null}
-      {activeTab === "eudr" && isParty && renderEudrTab ? (
-        <div className="space-y-6">{renderEudrTab(contract.id, true)}</div>
-      ) : null}
+        {activeTab === "evidence" && isParty ? (
+          <ContractDetailEvidenceTab
+            contractId={contract.id}
+            renderAuditTab={renderAuditTab}
+          />
+        ) : null}
+        {activeTab === "eudr" && isParty && renderEudrTab ? (
+          <div className="space-y-6">{renderEudrTab(contract.id, true)}</div>
+        ) : null}
+      </div>
     </div>
   )
 }

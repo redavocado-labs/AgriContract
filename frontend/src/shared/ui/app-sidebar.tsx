@@ -95,7 +95,7 @@ function AppSidebar({
                 {section}
               </span>
               <span
-                className="ms text-xl transition-transform duration-200 group-data-[panel-open]/section:rotate-180"
+                className="ms text-xl transition-transform duration-300 group-data-[panel-open]/section:rotate-180"
                 aria-hidden="true"
               >
                 expand_more

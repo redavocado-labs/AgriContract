@@ -17,11 +17,11 @@ function Drawer({ open, onOpenChange, title, children, footer, width = 420 }: Dr
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/40 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 bg-black/40 transition-opacity duration-300 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <Dialog.Popup
           className={cn(
             "fixed top-0 right-0 flex h-full flex-col border-l-[0.5px] border-border bg-surface",
-            "transition-transform duration-200 data-[ending-style]:translate-x-full data-[starting-style]:translate-x-full"
+            "transition-transform duration-300 data-[ending-style]:translate-x-full data-[starting-style]:translate-x-full"
           )}
           style={{ width }}
         >
