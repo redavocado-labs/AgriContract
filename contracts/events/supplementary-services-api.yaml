@@ -1354,12 +1354,12 @@ paths:
           required: false
           description: Every plot is LOW_RISK or verified by field photo.
           schema: {type: boolean}
-        - { name: q, in: query, required: false, description: "Product name or region text (contains, accent- and case-insensitive); the seller organisation name is planned (#836).", schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: q, in: query, required: false, description: "Product name, region text or seller organisation name (contains, accent- and case-insensitive).", schema: { type: string, minLength: 1, maxLength: 100 } }
         - { name: province, in: query, required: false, description: At least one plot of the listing declares this province code., schema: { type: string, pattern: '^[A-Z_]+$' } }
         - { name: coffeeType, in: query, required: false, schema: { enum: [ARABICA, ROBUSTA] } }
         - { name: sellerId, in: query, required: false, description: Other listings of one seller., schema: { type: string, format: uuid } }
         - { name: eudrStatus, in: query, required: false, x-implementation: planned, description: 'D134. Only listings whose worst plot status is this value; PASS is the "Đạt sàng lọc EUDR" filter. Filters in the database.', schema: { enum: [PASS, NOT_PASS, INCONCLUSIVE, PENDING] } }
-        - { name: sellerOrganizationId, in: query, required: false, x-implementation: planned, description: 'D132. Other listings of one seller organization.', schema: { type: string, format: uuid } }
+        - { name: sellerOrganizationId, in: query, required: false, description: 'D132. Other listings of one seller organization.', schema: { type: string, format: uuid } }
         - { name: sort, in: query, required: false, description: "Applied in the database with listingId as tie-break, so paging is stable. q, province, coffeeType and sellerId also filter in the database; only minSellerScore filters the page.", schema: { enum: [NEWEST, PRICE_ASC, PRICE_DESC], default: NEWEST } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
@@ -1496,7 +1496,6 @@ paths:
   /internal/v1/listings/{listingId}/owner:
     get:
       operationId: getListingOwnerInternal
-      x-implementation: planned
       x-owner: product-service
       x-auth: service-to-service
       summary: The seller organization of a listing, in any status (D150)
@@ -1518,7 +1517,7 @@ paths:
                   listingId: {type: string, format: uuid}
                   sellerOrganizationId: {type: string, format: uuid}
         '401': {description: Missing or invalid service credentials}
-        '404': {description: No such listing}
+        '404': {description: 'No such listing, or it has no seller organization'}
   /internal/v1/listings/{listingId}/contract-snapshot:
     get:
       operationId: getListingContractSnapshot
@@ -2013,7 +2012,7 @@ paths:
       operationId: suggestListings
       x-owner: product-service
       x-auth: public
-      summary: 'Search box suggestions: product names and regions'
+      summary: 'Search box suggestions: product names, regions and seller organisations'
       parameters:
       - name: q
         in: query
@@ -2034,7 +2033,7 @@ paths:
                     text: {type: string}
                     kind:
                       enum: [PRODUCT, REGION, SELLER]
-                      description: SELLER is not returned until organizations exist (#836).
+                      description: SELLER is the organisation name of a listing a buyer can reserve from; searchListings q finds it.
                 maxItems: 10
         '400': {description: Validation failure}
   /api/v1/listings/saved:
@@ -2135,7 +2134,7 @@ paths:
       x-owner: product-service
       x-auth: OPERATOR
       summary: Every listing, any status, for support and takedown
-      description: Newest first. sellerOrgName is null until organizations exist (#836).
+      description: Newest first. sellerOrgName is null when the seller was in no organisation.
       parameters:
       - name: q
         in: query
@@ -3832,7 +3831,7 @@ components:
       properties:
         proposedByOrgName:
           type: [string, 'null']
-          x-implementation: planned
+          description: Organisation of the proposer when it was proposed; null when unknown.
         categoryId: { type: string }
         name: { type: string, minLength: 1 }
         status: { enum: [PENDING, APPROVED, REJECTED, ARCHIVED] }
@@ -3962,8 +3961,8 @@ components:
             suspended: {type: boolean, description: Owner and OPERATOR only.}
             suspendedReason:
               type: [string, 'null']
-            sellerOrgName: { type: [string, 'null'], x-implementation: planned, description: Seller organisation name; null on a legacy row. }
-            sellerOrganizationId: { type: [string, 'null'], format: uuid, x-implementation: planned, description: 'D132. The FE shows "Của tổ chức bạn" and hides the offer action when it equals the viewer''s organization.' }
+            sellerOrgName: { type: [string, 'null'], description: Seller organisation name copied at create; null when the seller was in no organisation. }
+            sellerOrganizationId: { type: [string, 'null'], format: uuid, description: 'D132. The FE shows "Của tổ chức bạn" and hides the offer action when it equals the viewer''s organization.' }
             eudrStatus: { oneOf: [{ $ref: '#/components/schemas/EudrStatus' }, { type: 'null' }], x-implementation: planned, description: 'D134. Worst status across the listing''s plots; never blocks buying.' }
             imageUrls: { type: array, maxItems: 5, items: { type: string, format: uri }, description: Images of the product; the first is the cover. }
             createdAt: { type: string, format: date-time }

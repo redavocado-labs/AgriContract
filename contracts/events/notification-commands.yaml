@@ -729,7 +729,7 @@ $defs:
   organizationAuthorityNoticeRequested:
     x-publisher: user-service
     x-consumers: [notification-service]
-    x-implementation: planned
+    x-contract-note: 'user-service sends AUTHORITY_GRANTED today (#836); the other notice types come with #837.'
     x-source: user-service-phase2-design.md sections 10.4 and 10.5 (D132)
     allOf:
       - {$ref: "#/$defs/commandEnvelope"}
