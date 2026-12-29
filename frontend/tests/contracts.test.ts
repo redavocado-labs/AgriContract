@@ -30,6 +30,7 @@ import {
   getActionConsent,
 } from "../src/features/contracts/api/capabilities"
 import { SigningSession } from "../src/features/contracts/hooks/signing-session"
+import { getContractAvailableActions } from "@/features/contracts/lib/available-actions"
 import {
   activationMessage,
   canDownloadDocument,
@@ -258,6 +259,17 @@ describe("negotiation and capability boundaries", () => {
     expect(canNegotiate(offered, false)).toBe(false)
     expect(canNegotiate(mapContract(legacy, "buyer-test"), true)).toBe(false)
     expect(canNegotiate({ ...offered, status: "SIGNED" }, true)).toBe(false)
+    // One signature is enough to lock the terms.
+    const signedOnce = {
+      ...offered,
+      signedBy: [{ role: "SELLER" as const, signedAt: "2026-12-04T02:00:00Z" }],
+    }
+    expect(canNegotiate(signedOnce, true)).toBe(false)
+    expect(getContractAvailableActions(signedOnce, ["BUYER"])).toMatchObject({
+      canNegotiate: false,
+      canSign: true,
+      canWithdraw: true,
+    })
     expect(canWithdraw(offered, true)).toBe(true)
     expect(canWithdraw({ ...offered, status: "SIGNED" }, true)).toBe(false)
   })

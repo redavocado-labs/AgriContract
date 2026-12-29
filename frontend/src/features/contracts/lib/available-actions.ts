@@ -54,7 +54,7 @@ export function getContractAvailableActions(
   }
 
   return {
-    canNegotiate: inNegotiation && isParty,
+    canNegotiate: inNegotiation && isParty && !contract.signedBy?.length,
     canSign: inNegotiation && isParty,
     canWithdraw: inNegotiation && isParty,
     canViewEvidence: isParty,

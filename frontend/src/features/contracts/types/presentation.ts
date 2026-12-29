@@ -81,10 +81,11 @@ export function participantRole(
   return null
 }
 /**
- * Terms can be revised until the first signature. ContractResponse does not
- * expose signatures, so the server answers CONTRACT_TERMS_FROZEN after it.
+ * Terms can be revised until the first signature. While the server does not
+ * send `signedBy` yet, it answers CONTRACT_TERMS_FROZEN instead.
  */
 export function canNegotiate(contract: Contract, verified: boolean) {
+  if (contract.signedBy?.length) return false
   return (
     capabilities.negotiate.enabled &&
     verified &&
