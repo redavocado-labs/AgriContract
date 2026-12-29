@@ -552,5 +552,38 @@ export function contractTerms() {
     contractTemplateCode: "VN_COFFEE_B2B",
     contractTemplateVersion: "1.0",
     totalContractValue: "7600000000.00",
+    buyerDepositRate: 0.1,
+    sellerDepositRate: 0.05,
+    buyerPenaltyRate: 0.08,
+    sellerPenaltyRate: 0.08,
+    disputeFloorReleaseRate: 0.7,
+    fundingLeadBusinessDays: 5,
+    forceMajeureReportWindowDays: 3,
+    goodsTerms: { productName: "Cà phê Robusta nhân xanh", cropYear: "2026" },
+    milestoneSchedule: [1, 2, 3, 4].map((milestoneIndex) => ({
+      milestoneIndex,
+      committedQuantity: 20000,
+      expectedDeliveryDate: `2026-12-${String(milestoneIndex * 7).padStart(2, "0")}`,
+      graceDays: 1,
+    })),
+    deliveryTerms: {
+      deliveryResponsibility: "SELLER_DELIVERS",
+      riskTransferPoint: "BUYER_RECEIPT",
+      titleTransferPoint: "FULL_PAYMENT",
+      transportCostBearer: "SELLER",
+      unloadingCostBearer: "BUYER",
+    },
+    inspectionTerms: {
+      requirement: "NONE_UNLESS_DISPUTED",
+      requiredTier: "LEVEL_1_5",
+      reportDueBusinessDays: 3,
+      inspectionCostResponsibility: "LOSER_PAYS",
+    },
+    legalProfile: {
+      governingLaw: "VN_COMMERCIAL_LAW",
+      contractType: "COFFEE_SALE",
+      maxContractualPenaltyRate: 0.08,
+      damagesPolicy: "COMMERCIAL_CUMULATIVE_IF_PROVEN",
+    },
   }
 }

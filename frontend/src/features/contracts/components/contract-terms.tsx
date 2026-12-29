@@ -1,5 +1,5 @@
 import { FactGrid, type FactItem } from "@/shared/ui/fact-grid"
-import { KeyValueList, type KeyValueItem } from "@/shared/ui/key-value-list"
+import type { KeyValueItem } from "@/shared/ui/key-value-list"
 import type { Contract } from "../types/contract"
 import {
   asRecord,
@@ -86,32 +86,23 @@ export function ContractTerms({ contract }: { contract: Contract }) {
     { label: "Bên bán", name: contract.sellerName, id: contract.sellerId },
   ]
 
-  const sanctionRows = [
-    {
-      label: "Tỷ lệ cọc",
-      buyer: formatRate(t.buyerDepositRate),
-      seller: formatRate(t.sellerDepositRate),
-    },
-    {
-      label: "Tỷ lệ phạt",
-      buyer: formatRate(t.buyerPenaltyRate),
-      seller: formatRate(t.sellerPenaltyRate),
-    },
+  const depositAndPenalty: FactItem[] = [
+    { label: "Cọc bên mua", value: formatRate(t.buyerDepositRate) },
+    { label: "Cọc bên bán", value: formatRate(t.sellerDepositRate) },
+    { label: "Phạt bên mua", value: formatRate(t.buyerPenaltyRate) },
+    { label: "Phạt bên bán", value: formatRate(t.sellerPenaltyRate) },
   ]
 
-  const escrowAndPenaltyItems: KeyValueItem[] = [
-    {
-      label: "Tỷ lệ giải ngân sàn",
-      value: formatRate(t.disputeFloorReleaseRate),
-    },
+  const limits: FactItem[] = [
     { label: "Dung sai khối lượng", value: formatRate(t.toleranceRate) },
     {
       label: "Ngưỡng phạt thiếu hụt",
       value: formatRate(t.shortfallPenaltyThreshold),
     },
-  ]
-
-  const timelineAndRuleItems: KeyValueItem[] = [
+    {
+      label: "Tỷ lệ giải ngân sàn",
+      value: formatRate(t.disputeFloorReleaseRate),
+    },
     {
       label: "Khoá tiền trước hạn giao",
       value: formatDays(t.fundingLeadBusinessDays, true),
@@ -169,69 +160,16 @@ export function ContractTerms({ contract }: { contract: Contract }) {
         deviationPolicy={deviationPolicy}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-3">
-          <h2 className="text-h3 font-bold text-text-primary">
-            Ký quỹ &amp; chế tài
-          </h2>
-          <div className="flex-1 overflow-hidden rounded-lg border border-border bg-surface py-2">
-            <table className="w-full border-collapse text-left text-meta">
-              <thead>
-                <tr className="border-b border-border-soft text-text-muted">
-                  <th className="py-3 pr-4 pl-5 font-medium" scope="col">
-                    <span className="sr-only">Khoản</span>
-                  </th>
-                  <th className="w-24 px-4 py-3 text-right font-medium" scope="col">
-                    Bên mua
-                  </th>
-                  <th className="w-24 py-3 pr-5 pl-4 text-right font-medium" scope="col">
-                    Bên bán
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-soft">
-                {sanctionRows.map((row) => (
-                  <tr key={row.label}>
-                    <th
-                      className="py-3 pr-4 pl-5 font-normal text-text-secondary"
-                      scope="row"
-                    >
-                      {row.label}
-                    </th>
-                    <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-locked tabular-nums">
-                      {row.buyer}
-                    </td>
-                    <td className="py-3 pr-5 pl-4 text-right font-semibold whitespace-nowrap text-locked tabular-nums">
-                      {row.seller}
-                    </td>
-                  </tr>
-                ))}
-                {escrowAndPenaltyItems.map((item) => (
-                  <tr key={item.label}>
-                    <th
-                      className="py-3 pr-4 pl-5 font-normal text-text-secondary"
-                      scope="row"
-                    >
-                      {item.label}
-                    </th>
-                    <td
-                      colSpan={2}
-                      className="py-3 pr-5 pl-4 text-right whitespace-nowrap text-text-primary tabular-nums"
-                    >
-                      {item.value}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div className="flex flex-col gap-3">
-          <h2 className="text-h3 font-bold text-text-primary">
-            Thời hạn &amp; điều chỉnh giá
-          </h2>
-          <KeyValueList className="flex-1" items={timelineAndRuleItems} />
-        </div>
+      <div className="space-y-3">
+        <h2 className="text-h2 font-bold text-text-primary">Cọc &amp; phạt</h2>
+        <FactGrid items={depositAndPenalty} />
+      </div>
+
+      <div className="space-y-3">
+        <h2 className="text-h2 font-bold text-text-primary">
+          Ngưỡng &amp; thời hạn
+        </h2>
+        <FactGrid columns={3} items={limits} />
       </div>
 
       <ContractTermsMetadata contract={contract} />

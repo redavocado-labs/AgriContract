@@ -32,6 +32,7 @@ import {
   initialDetails,
 } from "../fixtures/bf04"
 import { handleAuditMock } from "./audit"
+import { SIGNING_CONTRACT_ID, signingContract } from "./bf04-signing"
 
 const params = new URLSearchParams(window.location.search)
 for (const key of ["as", "mock"]) {
@@ -76,6 +77,7 @@ const challenges = new Map<
 const writes = new Map<string, { body: string; reply: Reply }>()
 const contestEvidence = new Map<string, Set<string>>()
 const contractIds = [
+  SIGNING_CONTRACT_ID,
   CONTRACT_ID,
   CONTRACT_2_ID,
   PENDING_CONTRACT_ID,
@@ -115,6 +117,8 @@ const fail = (status: number, code: string, path: string) =>
   new Reply(status, envelope(status, code, "Không tìm thấy dữ liệu yêu cầu.", path))
 
 function contractResponse(contractId: string) {
+  if (contractId === SIGNING_CONTRACT_ID)
+    return signingContract(viewer === "BUYER" ? "BUYER" : "SELLER")
   const milestones = details
     .filter((d) => d.contractId === contractId)
     .map((d) => d.milestone)
