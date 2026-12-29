@@ -41,6 +41,12 @@ export function ContractTermsMetadata({ contract }: { contract: Contract }) {
       }))
     : []
 
+  const groups = [
+    { title: "Giao nhận", items: deliveryItems },
+    { title: "Kiểm định", items: inspectionItems },
+    { title: "Pháp lý", items: legalItems },
+  ].filter((group) => group.items.length > 0)
+
   const technicalItems: KeyValueItem[] = [
     { label: "Mã nguồn hàng", value: contract.listingId, wrapValue: true },
     ...(t.contractTemplateCode
@@ -94,37 +100,16 @@ export function ContractTermsMetadata({ contract }: { contract: Contract }) {
 
   return (
     <>
-      {deliveryItems.length > 0 ||
-      inspectionItems.length > 0 ||
-      legalItems.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          {deliveryItems.length > 0 ? (
-            <div className="flex flex-col gap-3">
-              <h2 className="text-h3 font-bold text-text-primary">Giao nhận</h2>
-              <KeyValueList
-                className="flex-1"
-                items={deliveryItems}
-              />
+      {groups.length > 0 ? (
+        <div className="grid grid-cols-1 divide-y divide-border-soft rounded-lg border border-border bg-surface lg:auto-cols-fr lg:grid-flow-col lg:divide-x lg:divide-y-0">
+          {groups.map((group) => (
+            <div key={group.title} className="p-5">
+              <h2 className="mb-1 text-h3 font-bold text-text-primary">
+                {group.title}
+              </h2>
+              <KeyValueList variant="plain" layout="stacked" items={group.items} />
             </div>
-          ) : null}
-          {inspectionItems.length > 0 ? (
-            <div className="flex flex-col gap-3">
-              <h2 className="text-h3 font-bold text-text-primary">Kiểm định</h2>
-              <KeyValueList
-                className="flex-1"
-                items={inspectionItems}
-              />
-            </div>
-          ) : null}
-          {legalItems.length > 0 ? (
-            <div className="flex flex-col gap-3">
-              <h2 className="text-h3 font-bold text-text-primary">Pháp lý</h2>
-              <KeyValueList
-                className="flex-1"
-                items={legalItems}
-              />
-            </div>
-          ) : null}
+          ))}
         </div>
       ) : null}
 
@@ -132,11 +117,13 @@ export function ContractTermsMetadata({ contract }: { contract: Contract }) {
         <summary className="cursor-pointer text-meta font-semibold text-text-primary">
           Thông số kỹ thuật, mẫu hợp đồng &amp; truy xuất nguồn gốc
         </summary>
-        <div className="mt-4 space-y-4">
-          <KeyValueList layout="stacked" items={technicalItems} />
+        <div className="mt-3 border-t border-border-soft">
+          <KeyValueList variant="plain" layout="stacked" items={technicalItems} />
           {extraKeys.length > 0 ? (
             <KeyValueList
+              variant="plain"
               layout="stacked"
+              className="border-t border-border-soft"
               items={extraKeys.map(([key, value]) => ({
                 label: TERM_LABELS[key] ?? key,
                 value:

@@ -1,5 +1,6 @@
 import { setupWorker } from "msw/browser"
 import { bf04Handlers, installBf04AuthSession } from "./handlers/bf04"
+import { bf04SigningHandlers } from "./handlers/bf04-signing"
 import { bf04ExportHandlers } from "./handlers/bf04-exports"
 import { contractSignatureHandlers } from "./handlers/contract-signatures"
 import { escrowHandlers } from "./handlers/escrow"
@@ -24,6 +25,7 @@ export async function startMocks(mode: MockMode): Promise<void> {
   const handlers =
     mode === "bf04"
       ? [
+          ...bf04SigningHandlers,
           ...plannedHandlers,
           ...notificationHandlers,
           ...staffHandlers,
