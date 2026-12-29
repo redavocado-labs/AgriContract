@@ -25,6 +25,7 @@ vi.mock("@/routes/layouts/app-page-shell", () => ({
 vi.mock("@/routes/layouts/public-header", () => ({ PublicHeader: () => null }))
 vi.mock("@/features/organization", () => ({
   useOrganizationPermissions: () => ({ canCreateOrSign: false, profile: { isFetching: false, isError: false } }),
+  useMyOrganization: () => ({ data: undefined }),
 }))
 
 const REVIEW = "7b0e8f52-6f34-4b0e-9d0a-0d6f4c3f3a11"

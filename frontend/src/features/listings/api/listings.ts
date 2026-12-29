@@ -31,6 +31,8 @@ export type ListingPlot = z.infer<typeof listingPlotSchema>
 const listingSchema = z.object({
   listingId: z.string().min(1),
   sellerId: z.string().min(1),
+  /** D132; null when the seller was in no organisation. */
+  sellerOrganizationId: z.string().nullish(),
   productName: z.string().nullish(),
   unitOfMeasure: z.string().nullish(),
   offeredQuantity: quantity.nullish(),

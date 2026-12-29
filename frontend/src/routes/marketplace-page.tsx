@@ -8,6 +8,7 @@ import {
   MarketplaceSearchBar,
   provinceNameByCode,
   useCanSaveListings,
+  useIsOwnListing,
   useProvinces,
   useSavedListingIds,
   useToggleSaveListing,
@@ -35,6 +36,7 @@ export function MarketplacePage() {
     state.authenticated ? state.userId : undefined
   )
   const canSave = useCanSaveListings()
+  const isOwnListing = useIsOwnListing()
   const { savedIds } = useSavedListingIds()
   const toggleSave = useToggleSaveListing()
   const provincesQuery = useProvinces()
@@ -210,6 +212,7 @@ export function MarketplacePage() {
                     key={listing.listingId}
                     id={listing.listingId}
                     title={listing.productName ?? "Nguồn hàng"}
+                    isOwnOrganization={isOwnListing(listing)}
                     imageUrl={listing.imageUrls?.find((url) => url.startsWith("https://"))}
                     region={listing.regionText}
                     quantityAvailableKg={listing.quantityAvailable ?? 0}

@@ -16,6 +16,7 @@ import {
   listingStatusLabel,
   listingStatusVariant,
 } from "../presentation"
+import { useIsOwnListing } from "../hooks/use-own-listing"
 import { ListingOfferAction } from "./listing-offer-action"
 import { ListingTraceabilitySection } from "./listing-traceability-section"
 
@@ -36,6 +37,7 @@ export function ListingDetailView({
   saved?: boolean
   onToggleSave?: () => void
 }) {
+  const isOwn = useIsOwnListing()(listing)
   const spec = listing.declaredQualitySpec
   const title = listing.productName ?? "Nguồn hàng"
   // Seller-supplied URLs: show https images only, so a listing cannot point the page at an http or data: URL.
@@ -95,6 +97,13 @@ export function ListingDetailView({
           { label: title },
         ]}
         badges={[
+          ...(isOwn
+            ? [
+                <StatusBadge key="own" variant="info">
+                  Của tổ chức bạn
+                </StatusBadge>,
+              ]
+            : []),
           <StatusBadge key="status" variant={listingStatusVariant(listing.status)}>
             {listingStatusLabel(listing.status)}
           </StatusBadge>,
@@ -138,10 +147,12 @@ export function ListingDetailView({
                   emphasis="large"
                 />
               </div>
-              <ListingOfferAction
-                listing={listing}
-                createEnabled={createEnabled}
-              />
+              {isOwn ? null : (
+                <ListingOfferAction
+                  listing={listing}
+                  createEnabled={createEnabled}
+                />
+              )}
               <div className="flex flex-wrap gap-x-5 gap-y-2 text-meta font-semibold text-primary">
                 <Link
                   to={`/reputation/${encodeURIComponent(listing.sellerId)}`}

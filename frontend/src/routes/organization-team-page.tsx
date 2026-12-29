@@ -67,7 +67,7 @@ export function OrganizationTeamPage() {
               </StatusBadge>,
             ]}
             title={org.legalName}
-            subtitle={`MST ${org.taxCode} · ${ORG_TYPE_LABEL[org.organizationType]} · Đại diện PL: ${org.legalRepresentativeName}`}
+            subtitle={`MST ${org.taxCode} · ${ORG_TYPE_LABEL[org.organizationType]}${org.legalRepresentativeName ? ` · Đại diện PL: ${org.legalRepresentativeName}` : ""}`}
           />
 
           {org.signersInEffect === 0 ? (
