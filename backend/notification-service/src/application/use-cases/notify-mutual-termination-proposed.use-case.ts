@@ -13,9 +13,9 @@ import { vietnamInstant } from '../vietnam-time';
  * proposes to end the contract by mutual agreement" (D105; milestone-escrow
  * design §6.5). The email says who proposed, until when the recipient can
  * confirm, and what confirming means: the contract ends with nobody at
- * fault, each deposit goes back to whoever paid it, a milestone payment
- * locked for a milestone not yet delivered goes back to the buyer, and no
- * penalty or reputation effect. Not confirming by `expiresAt` is the refusal:
+ * fault, what is left of each deposit goes back to whoever paid it, a
+ * milestone payment locked for a milestone not yet delivered goes back to the
+ * buyer, and no penalty or reputation effect. Not confirming by `expiresAt` is the refusal:
  * there is nothing to click, and the contract goes on as signed.
  *
  * A recipient who is not the other party (an OPERATOR, should the publisher
@@ -58,7 +58,7 @@ const instantLine = (iso: string): string => {
 };
 
 /**
- * The email text of `mutual-termination-proposed/v2`. Changing it is a new
+ * The email text of `mutual-termination-proposed/v3`. Changing it is a new
  * template version: rows already written name the text they sent. Lines stay
  * within 76 characters.
  */
@@ -80,7 +80,7 @@ export function mutualTerminationProposedBody(
     `Đây là lần đề nghị thứ ${command.proposalNumber} trong ${MUTUAL_TERMINATION_MAX_PROPOSALS} lần ${proposer} được đề nghị với hợp đồng này.`,
     '',
     'Nếu đề nghị được xác nhận, hợp đồng chấm dứt và không bên nào có lỗi:',
-    '- mỗi khoản tiền cọc được trả lại cho bên đã nộp;',
+    '- tiền cọc còn lại của mỗi bên được trả lại cho bên đã nộp;',
     '- tiền đang phong tỏa của đợt chưa giao được hoàn lại cho bên mua;',
     '- các đợt đã tất toán giữ nguyên;',
     '- không áp dụng phạt và uy tín của hai bên không bị ảnh hưởng.',

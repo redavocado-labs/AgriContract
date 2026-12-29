@@ -77,7 +77,7 @@ describe('NotifyMutualTerminationProposedUseCase', () => {
       status: NotificationStatus.SENT,
       eventType: 'notification.mutual_termination_proposed_requested',
       notificationType: 'MUTUAL_TERMINATION_PROPOSED',
-      templateVersion: 'mutual-termination-proposed/v2',
+      templateVersion: 'mutual-termination-proposed/v3',
       recipientUserId: PROPOSAL_RECIPIENT.userId,
     });
   });
@@ -121,7 +121,7 @@ describe('NotifyMutualTerminationProposedUseCase', () => {
   });
 });
 
-describe('mutualTerminationProposedBody (mutual-termination-proposed/v2)', () => {
+describe('mutualTerminationProposedBody (mutual-termination-proposed/v3)', () => {
   it('tells the other party who proposed, what confirming means and until when', () => {
     expect(
       mutualTerminationProposedBody(proposalCommand(), PROPOSAL_RECIPIENT),
@@ -135,7 +135,7 @@ describe('mutualTerminationProposedBody (mutual-termination-proposed/v2)', () =>
         'Đây là lần đề nghị thứ 1 trong 3 lần bên mua được đề nghị với hợp đồng này.',
         '',
         'Nếu đề nghị được xác nhận, hợp đồng chấm dứt và không bên nào có lỗi:',
-        '- mỗi khoản tiền cọc được trả lại cho bên đã nộp;',
+        '- tiền cọc còn lại của mỗi bên được trả lại cho bên đã nộp;',
         '- tiền đang phong tỏa của đợt chưa giao được hoàn lại cho bên mua;',
         '- các đợt đã tất toán giữ nguyên;',
         '- không áp dụng phạt và uy tín của hai bên không bị ảnh hưởng.',
