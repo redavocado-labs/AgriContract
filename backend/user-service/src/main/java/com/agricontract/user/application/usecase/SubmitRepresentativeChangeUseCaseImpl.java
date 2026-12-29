@@ -68,6 +68,11 @@ public class SubmitRepresentativeChangeUseCaseImpl implements SubmitRepresentati
             throw new IllegalArgumentException("documentIds must list 1 to " + OrganizationApplication.MAX_DOCUMENTS
                     + " documents");
         }
+        if (c.newRepresentativeUserId() == null
+                && (c.newRepresentativeContact() == null || c.newRepresentativeContact().isBlank())) {
+            throw new IllegalArgumentException("Give newRepresentativeUserId, or newRepresentativeContact when the new"
+                    + " representative has no account");
+        }
         // READ COMMITTED: the open-change check below runs after the organization lock and must see a change the
         // previous holder committed.
         return transactions.inReadCommittedTransaction(() -> {

@@ -1,5 +1,6 @@
 package com.agricontract.user.application.usecase;
 
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import com.agricontract.user.application.dto.ApproveOrganizationReviewCommand;
@@ -15,6 +16,7 @@ import com.agricontract.user.application.dto.SubmitOrganizationApplicationComman
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.KycFileStore;
 import com.agricontract.user.application.port.LockedStaffDenylist;
+import com.agricontract.user.application.service.NoticeTokens;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
 import com.agricontract.user.domain.exception.OrganizationNotFoundException;
@@ -173,6 +175,31 @@ class OrganizationRepresentativeIntegrationTest {
     }
 
     @Test
+    void aWrongTaxCode_doesNotUseUpTheNoticeToken() throws Exception {
+        String employee = trader("Nam");
+        approveFully(submit.execute(application(employee, ApplicantCapacity.AUTHORIZED_PERSON,
+                Set.of(OrganizationPermission.SIGN))));
+        String token = JSON.readTree(jdbc.queryForObject("SELECT envelope FROM event_outbox"
+                        + " WHERE event_type = 'notification.organization_authority_notice_requested'", String.class))
+                .get("payload").get("revokeLinkToken").asText();
+        // a token of another organization, so the typo can also be a tax code that exists
+        jdbc.update("INSERT INTO organization_notice_token (token_hash, organization_id, member_user_id, created_at)"
+                + " VALUES (?, ?, ?, ?)", NoticeTokens.hash("other-token"), UUID.randomUUID().toString(), "other",
+                Timestamp.from(SEEDED));
+
+        representativeRequest.execute(publicRequest("0399999999", token));
+        representativeRequest.execute(publicRequest(TAX_CODE, "other-token"));
+        assertThat(jdbc.queryForList("SELECT member_user_id FROM organization_representative_request", String.class))
+                .containsExactly(null, null);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_notice_token WHERE used_at IS NOT NULL",
+                Integer.class)).isZero();
+
+        representativeRequest.execute(publicRequest(TAX_CODE, token));
+        assertThat(jdbc.queryForList("SELECT member_user_id FROM organization_representative_request"
+                + " WHERE member_user_id IS NOT NULL", String.class)).containsExactly(employee);
+    }
+
+    @Test
     void publicRequest_isVerifiedByOneOperator_thenTheMemberIsSuspendedAtOnce() {
         String employee = trader("Nam");
         approveFully(submit.execute(application(employee, ApplicantCapacity.AUTHORIZED_PERSON,
@@ -258,6 +285,23 @@ class OrganizationRepresentativeIntegrationTest {
         assertThat(myOrganization.execute(representative).myPermissions()).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_audit_event"
                 + " WHERE action = 'MEMBER_SUSPENSION_ENDED'", Integer.class)).isEqualTo(1);
+    }
+
+    // IllegalArgumentException is the 400 of GlobalExceptionHandler
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = " ")
+    void aChangeNamingNoNewRepresentative_isRefused_andLeavesNoReview(String contact) {
+        String license = KycDocumentFixtures.insertReadyBusinessLicense(jdbc, representative);
+
+        assertThatThrownBy(() -> representativeChange.execute(new RepresentativeChangeCommand(representative,
+                UUID.randomUUID(), "Trần Thị Lan", null, contact, List.of(license))))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_review"
+                + " WHERE kind = 'REPRESENTATIVE_CHANGE'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_representative_change", Integer.class))
+                .isZero();
     }
 
     @Test

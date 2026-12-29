@@ -108,7 +108,8 @@ class ListingSearchQueries {
         String pattern = LikePatterns.contains(filter.contains());
         if (pattern != null) {
             where.add(cb.or(cb.like(cb.lower(l.get("productName")), pattern, '!'),
-                    cb.like(cb.lower(l.get("regionText")), pattern, '!')));
+                    cb.like(cb.lower(l.get("regionText")), pattern, '!'),
+                    cb.like(cb.lower(l.get("sellerOrgName")), pattern, '!')));
         }
         if (filter.province() != null) {
             Subquery<String> declared = plotsOf(cb, query, l, (plot, sub) ->

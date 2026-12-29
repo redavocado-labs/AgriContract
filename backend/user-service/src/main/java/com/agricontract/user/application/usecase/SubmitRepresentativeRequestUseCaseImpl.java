@@ -38,7 +38,8 @@ import java.util.UUID;
  * the business registration and then suspends the member (suspendOrganizationMemberEmergency).
  *
  * <p>The files belong to no account. file-service needs an uploader id, so the request's own id stands for it.
- * A notice link's token, once used, tells the OPERATOR which member the notice was about.
+ * A notice link's token, once used, tells the OPERATOR which member the notice was about. A tax code of another
+ * organization does not use it up, so the corrected form still names the member.
  */
 @Slf4j
 @Service
@@ -70,8 +71,7 @@ public class SubmitRepresentativeRequestUseCaseImpl implements SubmitRepresentat
             String organizationId = organizations.findByTaxCode(c.taxCode()).map(Organization::getOrganizationId)
                     .orElse(null);
             String memberUserId = Optional.ofNullable(blankToNull(c.noticeToken()))
-                    .flatMap(token -> noticeTokens.use(NoticeTokens.hash(token), now))
-                    .filter(target -> target.organizationId().equals(organizationId))
+                    .flatMap(token -> noticeTokens.use(NoticeTokens.hash(token), organizationId, now))
                     .map(OrganizationNoticeTokenRepository.NoticeTarget::memberUserId)
                     .orElse(null);
             OrganizationReview review = OrganizationReview.ofRepresentativeRequest(UUID.randomUUID().toString(),

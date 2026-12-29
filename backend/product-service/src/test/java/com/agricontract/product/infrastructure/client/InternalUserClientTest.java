@@ -213,6 +213,7 @@ class InternalUserClientTest {
         assertThat(client.membershipOf(ID)).hasValueSatisfying(m -> {
             assertThat(m.suspended()).isTrue();
             assertThat(m.organizationStatus()).isEqualTo("VERIFIED");
+            assertThat(m.permissions()).isEmpty();
             assertThat(m.inGoodStanding()).isFalse();
         });
 
@@ -220,6 +221,32 @@ class InternalUserClientTest {
                 {"userId":"%s","organizationId":"6f1c2a5e-0000-4000-8000-000000000001","organizationStatus":"VERIFIED"}
                 """.formatted(ID);
         assertThatThrownBy(() -> client.membershipOf(ID)).isInstanceOf(UserServiceUnavailableException.class);
+    }
+
+    @Test
+    void membershipOf_carriesThePermissions() {
+        body = membershipWith(",\"permissions\":[\"TRADE\",\"SIGN\"]");
+
+        assertThat(client.membershipOf(ID)).hasValueSatisfying(m -> {
+            assertThat(m.permissions()).containsExactlyInAnyOrder("TRADE", "SIGN");
+            assertThat(m.mayTrade()).isTrue();
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", ",\"permissions\":null", ",\"permissions\":\"TRADE\"", ",\"permissions\":[1]",
+            ",\"permissions\":[\"TRADE\",null]"})
+    void membershipOf_permissionsMissingOrNotAnArrayOfStrings_isUnavailable(String permissions) {
+        body = membershipWith(permissions);
+
+        assertThatThrownBy(() -> client.membershipOf(ID)).isInstanceOf(UserServiceUnavailableException.class);
+    }
+
+    private static String membershipWith(String permissions) {
+        return """
+                {"userId":"%s","organizationId":"6f1c2a5e-0000-4000-8000-000000000001","organizationName":"HTX Ea Tu",
+                 "tradingRole":"SELLER","organizationStatus":"VERIFIED","lockedUntil":null,"suspended":false%s}
+                """.formatted(ID, permissions);
     }
 
     @Test

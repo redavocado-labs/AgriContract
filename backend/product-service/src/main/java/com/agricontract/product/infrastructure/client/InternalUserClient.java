@@ -26,7 +26,9 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The only reader of {@code GET /internal/v1/users/{userId}} and {@code GET /internal/v1/organizations/members/{userId}}
@@ -97,7 +99,8 @@ public class InternalUserClient implements UserEligibilityPort, UserContactPort,
                 }
                 return new SellerMembership(new SellerOrganization(requiredText(body, "organizationId"),
                         name != null && name.isTextual() && !name.textValue().isBlank() ? name.textValue() : null),
-                        suspended.booleanValue(), requiredText(body, "organizationStatus"));
+                        suspended.booleanValue(), requiredText(body, "organizationStatus"),
+                        requiredTexts(body, "permissions"));
             });
         } catch (InvalidAnswer failure) {
             LOG.warn("organization_dependency_failure category={}", failure.category);
@@ -181,6 +184,22 @@ public class InternalUserClient implements UserEligibilityPort, UserContactPort,
             throw new InvalidAnswer("malformed_response");
         }
         return value.textValue();
+    }
+
+    // An empty array is an answer; a missing key or anything but an array of strings is not.
+    private static Set<String> requiredTexts(JsonNode body, String field) {
+        JsonNode values = body.get(field);
+        if (values == null || !values.isArray()) {
+            throw new InvalidAnswer("malformed_response");
+        }
+        Set<String> texts = new HashSet<>();
+        for (JsonNode value : values) {
+            if (!value.isTextual()) {
+                throw new InvalidAnswer("malformed_response");
+            }
+            texts.add(value.textValue());
+        }
+        return texts;
     }
 
     private static final class InvalidAnswer extends RuntimeException {

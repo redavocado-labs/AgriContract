@@ -17,8 +17,8 @@ import java.util.Optional;
  * so no write path skips the check.
  * <p>
  * D132 (#836): every way a listing gets on sale (create, update, reopen) also checks the seller's organization. A
- * suspended member, or a member of an organization that is not VERIFIED, is refused (403); a seller in no organization
- * passes. closeListing does not use this gate: a seller can always stop selling.
+ * suspended member, a member of an organization that is not VERIFIED, or a member without TRADE is refused (403); a
+ * seller in no organization passes. closeListing does not use this gate: a seller can always stop selling.
  */
 @Component
 @RequiredArgsConstructor
@@ -37,7 +37,7 @@ class SellerTradingGate {
             throw new ActorNotEligibleException();
         }
         Optional<SellerMembership> membership = organizationPort.membershipOf(sellerId);
-        if (membership.isPresent() && !membership.get().inGoodStanding()) {
+        if (membership.isPresent() && !membership.get().mayTrade()) {
             throw new ActorNotEligibleException();
         }
         return membership.map(SellerMembership::organization);
