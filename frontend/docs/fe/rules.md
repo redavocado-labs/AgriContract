@@ -64,7 +64,7 @@ Every rule has an ID to cite in review ("violates M-01"). **MUST** is mandatory.
 ## G. Accessibility
 
 - **A-01** Buttons are `<button>`, links are `<a>`/`<Link>`. No `onClick` on `div` or `span`.
-- **A-02** Minimum touch target 44 × 44 px. `Button` default MUST be `h-11`; `size="sm"` (`h-9`) is only allowed inside desktop tables. Side menu rows (`AppSidebar`) are 40 px on desktop with a mouse (`lg:pointer-fine:`) and stay 44 px on touch screens.
+- **A-02** Minimum touch target 44 × 44 px. `Button` default MUST be `h-11`; `size="sm"` (`h-9`) is only allowed inside desktop tables.
 - **A-03** Text contrast ≥ 4.5:1. Secondary text uses `text-text-secondary` (#3F4540) or `text-text-muted` (#4A504B) on white; nothing lighter.
 - **A-04** Every input has a `<label>`. Icon-only buttons have `aria-label`.
 - **A-05** Status is never conveyed by colour alone: `StatusBadge` always has text.

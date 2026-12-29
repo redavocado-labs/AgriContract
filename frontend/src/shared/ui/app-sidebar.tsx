@@ -3,6 +3,10 @@ import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
 import { Avatar } from "@/shared/ui/avatar"
+import { useMenuGroups } from "@/shared/ui/use-menu-groups"
+
+/** Longer menus start with only the current page's group open. */
+const MAX_ITEMS_ALL_OPEN = 12
 
 interface SidebarItem {
   key?: string
@@ -30,13 +34,17 @@ function AppSidebar({
   className,
   ...props
 }: AppSidebarProps) {
+  const groups = useMenuGroups(
+    items.find((item) => item.active)?.section,
+    items.length <= MAX_ITEMS_ALL_OPEN
+  )
   let lastSection: string | undefined
 
   return (
     <nav
       data-slot="app-sidebar"
       className={cn(
-        "flex w-60 shrink-0 flex-col gap-1 rounded-md border border-border py-4 lg:gap-0 lg:py-3",
+        "flex w-60 shrink-0 flex-col gap-1 rounded-md border border-border py-4",
         consoleTheme
           ? "bg-console-bg text-primary-foreground"
           : "bg-surface text-text-primary",
@@ -61,9 +69,11 @@ function AppSidebar({
         const showSectionHeader =
           item.section !== undefined && item.section !== lastSection
         lastSection = item.section
+        const open = item.section === undefined || groups.isOpen(item.section)
+        if (!open && !showSectionHeader) return null
 
         const itemClass = cn(
-          "flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-meta transition-colors lg:pointer-fine:min-h-10 lg:pointer-fine:py-1.5",
+          "flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-meta transition-colors",
           consoleTheme
             ? item.active
               ? "border-primary-tint bg-primary text-primary-foreground font-semibold"
@@ -94,17 +104,28 @@ function AppSidebar({
 
         return (
           <div key={item.key ?? item.label}>
-            {showSectionHeader ? (
-              <div
+            {showSectionHeader && item.section ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => groups.toggle(item.section!)}
                 className={cn(
-                  "px-4 pt-3 pb-1.5 text-micro font-semibold tracking-wider uppercase",
-                  consoleTheme ? "text-primary-foreground/60" : "text-text-muted"
+                  "flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left",
+                  consoleTheme
+                    ? "text-primary-foreground/80 hover:bg-primary-foreground/10"
+                    : "text-text-secondary hover:bg-surface-muted"
                 )}
               >
-                {item.section}
-              </div>
+                {/* Uppercase stays on the label: it would break the icon ligature. */}
+                <span className="text-micro font-semibold tracking-wider uppercase">
+                  {item.section}
+                </span>
+                <span className="ms text-xl" aria-hidden="true">
+                  {open ? "expand_less" : "expand_more"}
+                </span>
+              </button>
             ) : null}
-            {isInternalRoute && item.href ? (
+            {!open ? null : isInternalRoute && item.href ? (
               <Link
                 to={item.href}
                 aria-current={item.active ? "page" : undefined}

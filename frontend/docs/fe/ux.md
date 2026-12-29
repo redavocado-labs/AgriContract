@@ -48,7 +48,7 @@ Already applied in the design:
 | Going back | Breadcrumb at the top of `PageHeader`. No separate "Back" button. |
 | List filters | Left (desktop); collapsible block on top (phone). Reflected in the URL. |
 | Field error messages | Directly under the field, `danger` colour, with how to fix it. |
-| App menu order | Daily items first without a heading, then grouped by section in `app-nav.ts`; roles with 7 items or fewer stay flat. Groups are always open. |
+| App menu order | Daily items first without a heading, then grouped by section in `app-nav.ts`; roles with 7 items or fewer stay flat. Groups are dropdowns: all open in menus up to 12 items; longer menus open only the current page's group. The user's choice is remembered, and the current group always opens. |
 | Upcoming features (RFQ, messaging, organisation) | Menu item in italics with a "Sắp có" (Coming soon) tag; never links to an empty page. |
 
 ## 5. States of every page

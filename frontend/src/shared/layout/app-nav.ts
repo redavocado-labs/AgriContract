@@ -31,7 +31,7 @@ export function buildAppNavItems(
     icon: isParty ? "domain" : "person",
     href: "/account",
     active: pathname.startsWith("/account"),
-    section: isParty ? "Doanh nghiệp" : isOperator ? "Tài khoản" : undefined,
+    section: isParty ? "Doanh nghiệp" : undefined,
   }
 
   return [
@@ -126,6 +126,7 @@ export function buildAppNavItems(
         ]
       : []),
     notifications,
+    ...(isParty ? [] : [account]),
     ...(isParty
       ? [
           {
@@ -270,9 +271,9 @@ export function buildAppNavItems(
           },
         ]
       : []),
-    account,
     ...(isParty
       ? [
+          account,
           {
             label: "Tổ chức & thành viên",
             section: "Doanh nghiệp",
