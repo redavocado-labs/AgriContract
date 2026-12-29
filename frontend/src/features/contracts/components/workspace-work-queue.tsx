@@ -40,6 +40,9 @@ export function WorkspaceWorkQueue({
   onRetry,
 }: WorkspaceWorkQueueProps) {
   const navigate = useNavigate()
+  // No number until it is known: "(0)" would read as "nothing to do".
+  const withCount = (label: string, count: number) =>
+    isPending || isError ? label : `${label} (${count})`
 
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-surface">
@@ -57,9 +60,9 @@ export function WorkspaceWorkQueue({
           value={filter}
           onChange={(next) => onFilterChange(next as WorkspaceFilter)}
           options={[
-            { key: "all", label: `Tất cả (${openCount})` },
-            { key: "urgent", label: `Cần ký (${urgentCount})` },
-            { key: "active", label: `Đang chạy (${activeCount})` },
+            { key: "all", label: withCount("Tất cả", openCount) },
+            { key: "urgent", label: withCount("Cần ký", urgentCount) },
+            { key: "active", label: withCount("Đang chạy", activeCount) },
           ]}
         />
       </div>
