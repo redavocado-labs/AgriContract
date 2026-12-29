@@ -1,6 +1,8 @@
-import type { ComponentProps } from "react"
+import { Fragment, type ComponentProps } from "react"
+import { Collapsible } from "@base-ui/react/collapsible"
 import { Link } from "react-router-dom"
 
+import { COLLAPSE_MOTION } from "@/shared/lib/motion"
 import { cn } from "@/shared/lib/utils"
 import { Avatar } from "@/shared/ui/avatar"
 import { useMenuGroups } from "@/shared/ui/use-menu-groups"
@@ -38,7 +40,6 @@ function AppSidebar({
     items.find((item) => item.active)?.section,
     items.length <= MAX_ITEMS_ALL_OPEN
   )
-  let lastSection: string | undefined
 
   return (
     <nav
@@ -65,87 +66,102 @@ function AppSidebar({
           </p>
         </div>
       )}
-      {items.map((item) => {
-        const showSectionHeader =
-          item.section !== undefined && item.section !== lastSection
-        lastSection = item.section
-        const open = item.section === undefined || groups.isOpen(item.section)
-        if (!open && !showSectionHeader) return null
-
-        const itemClass = cn(
-          "flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-meta transition-colors",
-          consoleTheme
-            ? item.active
-              ? "border-primary-tint bg-primary text-primary-foreground font-semibold"
-              : "border-transparent text-primary-foreground/85 hover:bg-primary-foreground/10"
-            : item.active
-              ? "border-primary bg-primary-tint font-semibold text-primary"
-              : "border-transparent text-text-primary hover:bg-surface-muted"
-        )
-
-        const content = (
-          <>
-            <span className="ms text-xl" aria-hidden="true">
-              {item.icon}
-            </span>
-            <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            {item.badge !== undefined && item.badge > 0 ? (
-              <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-micro font-bold text-primary-foreground">
-                {item.badge > 99 ? "99+" : item.badge}
-              </span>
-            ) : null}
-          </>
-        )
-
-        const isInternalRoute =
-          item.href !== undefined &&
-          item.href.startsWith("/") &&
-          !item.href.startsWith("//")
+      {groupBySection(items).map(({ section, items: groupItems }, index) => {
+        const links = groupItems.map((item) => (
+          <SidebarLink
+            key={item.key ?? item.label}
+            item={item}
+            consoleTheme={consoleTheme}
+          />
+        ))
+        if (!section) return <Fragment key={index}>{links}</Fragment>
 
         return (
-          <div key={item.key ?? item.label}>
-            {showSectionHeader && item.section ? (
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => groups.toggle(item.section!)}
-                className={cn(
-                  "flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left",
-                  consoleTheme
-                    ? "text-primary-foreground/80 hover:bg-primary-foreground/10"
-                    : "text-text-secondary hover:bg-surface-muted"
-                )}
+          <Collapsible.Root
+            key={section}
+            open={groups.isOpen(section)}
+            onOpenChange={() => groups.toggle(section)}
+          >
+            <Collapsible.Trigger
+              className={cn(
+                "group/section flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left transition-colors",
+                consoleTheme
+                  ? "text-primary-foreground/80 hover:bg-primary-foreground/10"
+                  : "text-text-secondary hover:bg-surface-muted"
+              )}
+            >
+              {/* Uppercase stays on the label: it would break the icon ligature. */}
+              <span className="text-micro font-semibold tracking-wider uppercase">
+                {section}
+              </span>
+              <span
+                className="ms text-xl transition-transform duration-200 group-data-[panel-open]/section:rotate-180"
+                aria-hidden="true"
               >
-                {/* Uppercase stays on the label: it would break the icon ligature. */}
-                <span className="text-micro font-semibold tracking-wider uppercase">
-                  {item.section}
-                </span>
-                <span className="ms text-xl" aria-hidden="true">
-                  {open ? "expand_less" : "expand_more"}
-                </span>
-              </button>
-            ) : null}
-            {!open ? null : isInternalRoute && item.href ? (
-              <Link
-                to={item.href}
-                aria-current={item.active ? "page" : undefined}
-                className={itemClass}
-              >
-                {content}
-              </Link>
-            ) : (
-              <a
-                href={item.href ?? "#"}
-                aria-current={item.active ? "page" : undefined}
-                className={itemClass}
-              >
-                {content}
-              </a>
-            )}
-          </div>
+                expand_more
+              </span>
+            </Collapsible.Trigger>
+            <Collapsible.Panel className={COLLAPSE_MOTION}>
+              <div className="flex flex-col gap-1">{links}</div>
+            </Collapsible.Panel>
+          </Collapsible.Root>
         )
       })}
     </nav>
+  )
+}
+
+/** Consecutive items with the same `section`, in menu order. */
+function groupBySection(items: SidebarItem[]) {
+  const groups: { section?: string; items: SidebarItem[] }[] = []
+  for (const item of items) {
+    const last = groups.at(-1)
+    if (last && last.section === item.section) last.items.push(item)
+    else groups.push({ section: item.section, items: [item] })
+  }
+  return groups
+}
+
+function SidebarLink({
+  item,
+  consoleTheme,
+}: {
+  item: SidebarItem
+  consoleTheme: boolean
+}) {
+  const className = cn(
+    "flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-meta transition-colors",
+    consoleTheme
+      ? item.active
+        ? "border-primary-tint bg-primary text-primary-foreground font-semibold"
+        : "border-transparent text-primary-foreground/85 hover:bg-primary-foreground/10"
+      : item.active
+        ? "border-primary bg-primary-tint font-semibold text-primary"
+        : "border-transparent text-text-primary hover:bg-surface-muted"
+  )
+  const content = (
+    <>
+      <span className="ms text-xl" aria-hidden="true">
+        {item.icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.badge !== undefined && item.badge > 0 ? (
+        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-micro font-bold text-primary-foreground">
+          {item.badge > 99 ? "99+" : item.badge}
+        </span>
+      ) : null}
+    </>
+  )
+  const current = item.active ? "page" : undefined
+
+  return item.href?.startsWith("/") && !item.href.startsWith("//") ? (
+    <Link to={item.href} aria-current={current} className={className}>
+      {content}
+    </Link>
+  ) : (
+    <a href={item.href ?? "#"} aria-current={current} className={className}>
+      {content}
+    </a>
   )
 }
 

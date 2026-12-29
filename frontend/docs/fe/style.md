@@ -176,3 +176,19 @@ Display time zone is always `Asia/Ho_Chi_Minh` (helpers in `shared/lib/vietnam-t
 - One icon set (rule S-03). Size 18/20/24, colour follows the adjacent text.
 - No emoji, no generic stock illustrations. Product photos are seller uploads; without one, show a `#E7E3D8` box with a coffee-bean icon.
 - Plot maps: background `#DDE6DA`, boundary `brand`, suspected-change area orange `#E58A2B` at 40 %.
+
+## 9. Motion
+
+Motion explains where something came from; it never makes people wait. 150–200 ms, `ease-out`, opacity, scale or height only.
+
+| What | How |
+|---|---|
+| Menu, select, tooltip | `POPUP_MOTION` from `shared/lib/motion.ts` |
+| Menu groups, phone "Menu" | Base UI `Collapsible` + `COLLAPSE_MOTION`; the arrow turns 180° |
+| `<details>` | Global CSS, nothing to add |
+| `Modal`, `Drawer`, `BottomSheet`, `Toast` | Built into the component |
+| Page content | `animate-page-in` on the shell's `<main>`, nothing to add |
+| Loading | `Skeleton` shimmer |
+
+- Do not animate money, status or error messages.
+- `prefers-reduced-motion` turns everything off globally in `index.css`; do not add per-component handling.

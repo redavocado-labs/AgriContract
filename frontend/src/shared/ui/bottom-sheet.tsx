@@ -17,7 +17,7 @@ function BottomSheet({ open, onOpenChange, title, description, children, classNa
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/45 transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 bg-black/45 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <Dialog.Popup
           className={cn(
             "fixed inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto rounded-t-[22px] bg-surface px-5 pt-2.5 pb-6",

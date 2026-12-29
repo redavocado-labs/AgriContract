@@ -89,7 +89,7 @@ function AppShell({
 
       {/* Main content area */}
       <div className="min-w-0 flex-1 px-4 pt-5 pb-12 lg:p-8 lg:pb-16">
-        <main className="mx-auto w-full max-w-(--container-app) space-y-6">
+        <main className="animate-page-in mx-auto w-full max-w-(--container-app) space-y-6">
           {crumbs && crumbs.length > 0 ? (
             <nav
               aria-label="Breadcrumb"
