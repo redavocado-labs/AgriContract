@@ -2,9 +2,8 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { http, HttpResponse } from "msw"
-import { setupServer } from "msw/node"
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { AxiosError, AxiosHeaders } from "axios"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.hoisted(() => {
   vi.stubEnv("VITE_API_BASE_URL", "http://localhost:8080")
@@ -18,10 +17,11 @@ vi.mock("@/shared/auth/keycloak", () => ({
 
 import type { Level2PendingReport } from "@/features/level2-inspection/api/level2-intake"
 import { PendingReportDetail } from "@/features/level2-inspection/components/pending-report-detail"
+import { apiClient } from "@/shared/api/client"
 import { ToastProvider } from "@/shared/ui/toast"
 
 const REPORT_ID = "aaaaaaaa-0000-4000-8000-000000000001"
-const BASE = `http://localhost:8080/api/v1/admin/inspections/level2/reports/${REPORT_ID}`
+const BASE = `/api/v1/admin/inspections/level2/reports/${REPORT_ID}`
 
 const report: Level2PendingReport = {
   reportId: REPORT_ID,
@@ -36,25 +36,29 @@ const report: Level2PendingReport = {
   milestoneId: "eeeeeeee-0000-4000-8000-000000000001",
 }
 
-const server = setupServer()
+// Not MSW: on Node 22 it cannot build a blob answer for jsdom's XMLHttpRequest.
+const get = vi.spyOn(apiClient, "get")
+const post = vi.spyOn(apiClient, "post")
 const openWindow = vi.fn()
 
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" })
   vi.stubGlobal("open", openWindow)
   URL.createObjectURL = vi.fn(() => "blob:report")
   URL.revokeObjectURL = vi.fn()
 })
 
 afterAll(() => {
-  server.close()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
 
 afterEach(() => {
   cleanup()
-  server.resetHandlers()
+})
+
+beforeEach(() => {
+  get.mockReset()
+  post.mockReset()
   openWindow.mockClear()
 })
 
@@ -75,12 +79,22 @@ function renderDetail() {
 const button = (name: string) =>
   screen.getByRole<HTMLButtonElement>("button", { name })
 
-const pdf = () =>
-  new HttpResponse("%PDF-1.7", { headers: { "Content-Type": "application/pdf" } })
+const pdf = { data: new Blob(["%PDF-1.7"], { type: "application/pdf" }) }
+
+function apiFailure(status: number, data: unknown) {
+  const config = { headers: new AxiosHeaders() }
+  return new AxiosError("failed", undefined, config, undefined, {
+    status,
+    data,
+    statusText: "",
+    headers: {},
+    config,
+  })
+}
 
 describe("Level 2 report file", () => {
   it("unlocks approve and reject only after the file was opened", async () => {
-    server.use(http.get(`${BASE}/file`, pdf))
+    get.mockResolvedValue(pdf)
     renderDetail()
     expect(button("Duyệt báo cáo").disabled).toBe(true)
     expect(button("Từ chối báo cáo").disabled).toBe(true)
@@ -89,12 +103,16 @@ describe("Level 2 report file", () => {
 
     await waitFor(() => expect(button("Duyệt báo cáo").disabled).toBe(false))
     expect(button("Từ chối báo cáo").disabled).toBe(false)
+    expect(get).toHaveBeenCalledExactlyOnceWith(
+      `${BASE}/file`,
+      expect.objectContaining({ responseType: "blob" })
+    )
     expect(openWindow).toHaveBeenCalledWith("blob:report", "_blank", "noopener")
     expect(button("Mở lại tệp báo cáo").disabled).toBe(false)
   })
 
   it("stays locked when the file cannot be read, and can be retried", async () => {
-    server.use(http.get(`${BASE}/file`, () => new HttpResponse(null, { status: 503 })))
+    get.mockRejectedValue(apiFailure(503, new Blob([])))
     renderDetail()
 
     await userEvent.click(button("Mở tệp báo cáo"))
@@ -109,14 +127,13 @@ describe("Level 2 report file", () => {
   })
 
   it("says what to do when the backend answers REPORT_NOT_OPENED", async () => {
-    server.use(
-      http.get(`${BASE}/file`, pdf),
-      http.post(`${BASE}/review`, () =>
-        HttpResponse.json(
-          { status: 409, code: "REPORT_NOT_OPENED", message: "Report not opened" },
-          { status: 409 }
-        )
-      )
+    get.mockResolvedValue(pdf)
+    post.mockRejectedValue(
+      apiFailure(409, {
+        status: 409,
+        code: "REPORT_NOT_OPENED",
+        message: "Report not opened",
+      })
     )
     renderDetail()
     await userEvent.click(button("Mở tệp báo cáo"))
@@ -127,6 +144,11 @@ describe("Level 2 report file", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Mở tệp báo cáo trước khi duyệt hoặc từ chối."
+    )
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      `${BASE}/review`,
+      { decision: "REJECT", commissionId: report.commissionId },
+      expect.anything()
     )
   })
 })
