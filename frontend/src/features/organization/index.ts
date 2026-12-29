@@ -1,4 +1,5 @@
 export { AccountMenu } from "./components/account-menu"
+export { useAccountMenu } from "./hooks/use-account-menu"
 export { getOrganizationProfile, type OrganizationProfile } from "./api/profile"
 export {
   organizationProfileKey,

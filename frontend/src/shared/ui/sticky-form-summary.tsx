@@ -19,7 +19,7 @@ function StickyFormSummary({ title, items, footer, className }: StickyFormSummar
   return (
     <div
       className={cn(
-        "sticky top-6 self-start rounded-md border-[0.5px] border-border bg-surface p-5",
+        "sticky top-20 self-start rounded-md lg:top-6 border-[0.5px] border-border bg-surface p-5",
         className
       )}
     >

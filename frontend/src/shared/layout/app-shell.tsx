@@ -1,10 +1,10 @@
-import { Fragment, useState, type ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
 import { AppSidebar, type SidebarItem } from "@/shared/ui/app-sidebar"
 import { BrandLogo } from "@/shared/ui/brand-logo"
-import { Button } from "@/shared/ui/button"
+import { NarrowHeader } from "./narrow-header"
 
 interface ShellCrumb {
   label: string
@@ -15,7 +15,9 @@ interface ShellCrumb {
 interface AppShellProps {
   items: SidebarItem[]
   organizationName?: string
+  /** Logout or similar: foot of the side menu, end of the phone menu. */
   accountSlot?: ReactNode
+  unreadCount?: number
   title?: ReactNode
   crumbs?: ShellCrumb[]
   aside?: ReactNode
@@ -29,6 +31,7 @@ function AppShell({
   items,
   organizationName,
   accountSlot,
+  unreadCount,
   title,
   crumbs,
   aside,
@@ -36,8 +39,6 @@ function AppShell({
   children,
   className,
 }: AppShellProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
-
   return (
     <div
       data-slot="app-shell"
@@ -46,37 +47,20 @@ function AppShell({
         className
       )}
     >
-      {/* Mobile top bar: Menu toggle + account */}
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2 lg:hidden">
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span className="ms text-xl" aria-hidden="true">{menuOpen ? "close" : "menu"}</span>
-            <span>Menu</span>
-          </Button>
-          <Link to="/" className="inline-flex items-center">
-            <BrandLogo size="sm" />
-          </Link>
-        </div>
-        {accountSlot}
-      </header>
-
-      {/* Collapsible mobile menu */}
-      {menuOpen && (
-        <div className="border-b border-border bg-surface p-3 lg:hidden">
+      {/* Phones and tablets: same header as the public pages */}
+      <header className="sticky top-0 z-20 border-b border-border bg-surface lg:hidden">
+        <NarrowHeader unreadCount={unreadCount}>
           <AppSidebar
             items={items}
             organizationName={organizationName}
             consoleTheme={consoleTheme}
             className="w-full border-0"
           />
-        </div>
-      )}
+          {accountSlot ? (
+            <div className="mt-3 border-t border-border-soft pt-3">{accountSlot}</div>
+          ) : null}
+        </NarrowHeader>
+      </header>
 
       {/* Desktop left menu (264 px) */}
       <aside

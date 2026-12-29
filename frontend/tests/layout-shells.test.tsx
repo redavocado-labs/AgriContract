@@ -71,6 +71,7 @@ describe("G2 page shells and app navigation", () => {
           ]}
           organizationName="HTX Cà phê Buôn Hồ"
           title="Chi tiết hợp đồng"
+          accountSlot={<button type="button">Đăng xuất</button>}
           crumbs={[
             { label: "Hợp đồng", to: "/contracts" },
             { label: "HĐ-0142", mono: true },
@@ -87,8 +88,11 @@ describe("G2 page shells and app navigation", () => {
 
     const menuButton = screen.getByRole("button", { name: "Mở menu" })
     expect(menuButton.getAttribute("aria-expanded")).toBe("false")
+    // Closed: only the desktop side menu has it; phones get it inside the menu.
+    expect(screen.getAllByRole("button", { name: "Đăng xuất" })).toHaveLength(1)
     fireEvent.click(menuButton)
     expect(menuButton.getAttribute("aria-expanded")).toBe("true")
+    expect(screen.getAllByRole("button", { name: "Đăng xuất" })).toHaveLength(2)
   })
 
   it("renders PublicShell and TwoColumn with fixed side column widths", () => {

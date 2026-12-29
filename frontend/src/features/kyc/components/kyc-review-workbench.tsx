@@ -128,7 +128,7 @@ export function KycReviewWorkbench() {
 
           <section
             aria-label="Chi tiết hồ sơ KYC"
-            className="min-w-0 self-start rounded-md border-[0.5px] border-border bg-surface p-4 sm:p-5 md:sticky md:top-6"
+            className="min-w-0 self-start rounded-md border-[0.5px] border-border bg-surface p-4 sm:p-5 md:sticky md:top-20 lg:top-6"
           >
             {profile.isPending ? (
               <div className="space-y-3">
