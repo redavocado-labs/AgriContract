@@ -30,7 +30,10 @@ export interface EventContract {
   eventVersions: readonly number[];
   /** Every field here is required; besides `planned`, no other field is allowed (additionalProperties: false). */
   payload: Readonly<Record<string, Rule>>;
-  /** x-planned-properties of the YAML: checked when the producer sends them, fine when it does not yet. */
+  /**
+   * x-planned-properties of the YAML, plus the fields accepted ahead of it (AHEAD_OF_YAML in
+   * test/event-contracts.spec.ts): checked when the producer sends them, fine when it does not yet.
+   */
   planned?: Readonly<Record<string, Rule>>;
 }
 
@@ -131,6 +134,8 @@ export const EVENT_CONTRACTS: Readonly<Record<IngestedEventType, EventContract>>
       settledQuantityKg: { kind: 'nonNegativeNumber' },
       // The YAML gives this amount no maxLength.
       settledAmount: { kind: 'money', maxLength: Infinity },
+      // D170 (#1102): for the credit export of contract-service, no projection uses it.
+      signedAt: dateTime,
     },
   },
   'contract.terminated': {

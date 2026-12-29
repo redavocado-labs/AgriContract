@@ -43,6 +43,7 @@ describe('invalid events are dead-lettered without side effects', () => {
     ['contract.settled', 'extra field named toString', { toString: 'x' }],
     ['contract.settled', 'an unrelated field next to the planned ones', { ...plannedPayload('contract.settled'), surprise: 1 }],
     ['contract.settled', 'a planned field that breaks its rule', { ...plannedPayload('contract.settled'), settledMilestones: -1 }],
+    ['contract.settled', 'a signedAt that is not a date-time', { ...plannedPayload('contract.settled'), signedAt: '2026-10-12' }],
   ];
 
   for (const [eventType, label, override] of cases) {
