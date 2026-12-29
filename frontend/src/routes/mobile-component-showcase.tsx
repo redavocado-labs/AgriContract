@@ -43,7 +43,16 @@ export function MobileComponentShowcase() {
         <div className="w-96 space-y-2">
           <div className="text-body-sm font-semibold text-text-primary">2 · SiteHeader (container query)</div>
           <div className="overflow-hidden rounded-lg border border-border-strong bg-page-bg">
-            <SiteHeader />
+            <SiteHeader
+              unreadCount={2}
+              menuSection={{
+                title: "Công ty Nam Sơn",
+                items: [
+                  { key: "notifications", label: "Thông báo", icon: "notifications", badge: 2, to: "/notifications" },
+                  { key: "logout", label: "Đăng xuất", icon: "logout", danger: true },
+                ],
+              }}
+            />
             <div className="p-4 text-caption text-text-secondary">Bấm Menu để mở điều hướng di động.</div>
           </div>
         </div>

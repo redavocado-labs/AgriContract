@@ -7,6 +7,11 @@ export type { AppTopBarProps } from "./app-top-bar"
 export { PublicShell } from "./public-shell"
 export type { PublicShellProps } from "./public-shell"
 export { DEFAULT_PUBLIC_LINKS, SiteHeader } from "./site-header"
-export type { SiteHeaderLink, SiteHeaderProps } from "./site-header"
+export type {
+  SiteHeaderLink,
+  SiteHeaderMenuItem,
+  SiteHeaderMenuSection,
+  SiteHeaderProps,
+} from "./site-header"
 export { TwoColumn } from "./two-column"
 export type { TwoColumnProps } from "./two-column"

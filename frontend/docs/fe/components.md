@@ -77,10 +77,11 @@ src/routes/           composition only; one page component per file
 
 | Target | Replaces | Notes |
 |---|---|---|
-| `AppShell` | `features/contracts/components/contracts-layout.tsx`, `shared/ui/page-layout.tsx`, `app-sidebar.tsx` (used inside) | Takes `items` from `routes/layouts/app-nav.ts`. Dark menu for internal roles. |
+| `AppShell` | `features/contracts/components/contracts-layout.tsx`, `shared/ui/page-layout.tsx`, `app-sidebar.tsx` (used inside) | Takes `items` from `routes/layouts/app-nav.ts`. Dark menu for internal roles. Phones: `NarrowHeader`. |
 | `AppTopBar` | `top-bar.tsx`, `mobile-top-bar.tsx`, `mobile-header.tsx` | One component that adapts per breakpoint. |
 | `PublicShell` | hand-built shells in 7 public routes | `SiteHeader` + container 1280 + `Footer`. |
-| `SiteHeader` | `routes/layouts/public-nav.tsx`, `public-mobile-nav.tsx` | |
+| `SiteHeader` | `routes/layouts/public-nav.tsx`, `public-mobile-nav.tsx` | Below 1024 px: `NarrowHeader`, with account items in `menuSection`. |
+| `NarrowHeader` | two separate phone headers in `SiteHeader` and `AppShell` | The only header below 1024 px, on public and app pages: logo, then one "Menu" with the unread count. Account items and "Đăng xuất" go inside the menu, never beside it. |
 | `TwoColumn` | scattered `lg:grid-cols-[…]` | `asideWidth: 340 (default) \| 384`, `asideFirstOnMobile`. |
 | `BottomTabBar` | — | Only if a spec picks a bottom tab bar for sellers; otherwise Drop. |
 

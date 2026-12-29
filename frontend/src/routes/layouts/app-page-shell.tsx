@@ -31,6 +31,7 @@ function AppPageShell({
       items={items}
       organizationName={profile.data?.organizationName ?? undefined}
       accountSlot={<AppLogoutButton />}
+      unreadCount={unreadNotifications.data ?? 0}
       title={title}
       crumbs={crumbs}
       aside={aside}

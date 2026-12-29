@@ -22,8 +22,8 @@ vi.mock("@/features/listings/api/public-catalog", () => ({ readPublicCatalog: st
 vi.mock("@/routes/layouts/app-page-shell", () => ({
   AppPageShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
+vi.mock("@/routes/layouts/public-header", () => ({ PublicHeader: () => null }))
 vi.mock("@/features/organization", () => ({
-  AccountMenu: () => null,
   useOrganizationPermissions: () => ({ canCreateOrSign: false, profile: { isFetching: false, isError: false } }),
 }))
 
