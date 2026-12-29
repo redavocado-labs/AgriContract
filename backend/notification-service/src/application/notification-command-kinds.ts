@@ -82,7 +82,7 @@ export const COMMAND_KINDS = {
   mutualTerminationProposed: {
     eventType: 'notification.mutual_termination_proposed_requested',
     notificationType: 'MUTUAL_TERMINATION_PROPOSED',
-    templateVersion: 'mutual-termination-proposed/v2',
+    templateVersion: 'mutual-termination-proposed/v3',
   },
   // One email per decision, VERIFIED or REJECTED: the template tells them
   // apart, and a user decided twice gets two commands, two eventIds.
