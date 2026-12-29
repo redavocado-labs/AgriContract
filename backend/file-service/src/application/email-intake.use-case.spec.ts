@@ -13,6 +13,7 @@ import {
   domainOf,
   snippet,
   spfDkimResult,
+  withSender,
 } from './email-intake.use-case';
 import type {
   IntakeRepository,
@@ -262,8 +263,8 @@ describe('EmailIntakeUseCase', () => {
       attachments: 1,
       notice: null,
       failures: [
-        'attachment 1 "report.docx": type application/vnd.openxmlformats-officedocument.wordprocessingml.document not accepted (PDF, JPEG or PNG)',
-        'attachment 2 "huge.pdf": larger than 20 MiB',
+        'attachment 1 "report.docx": type application/vnd.openxmlformats-officedocument.wordprocessingml.document not accepted (PDF, JPEG or PNG) (from sgs.example.com, subject "Inspection report CASE-2026-0042")',
+        'attachment 2 "huge.pdf": larger than 20 MiB (from sgs.example.com, subject "Inspection report CASE-2026-0042")',
       ],
       sourceMailbox: 'intake@agricontract.local',
     });
@@ -363,7 +364,7 @@ describe('EmailIntakeUseCase', () => {
         {
           sourceMailbox: 'intake@agricontract.local',
           reason: expect.stringMatching(
-            /^mail uid 1: could not be processed: \S+ \(3 attempts\)$/,
+            /^mail uid 1: could not be processed: \S+ \(3 attempts\) \(from sgs\.example\.com, subject "poison"\)$/,
           ) as string,
         },
       ]);
@@ -387,7 +388,7 @@ describe('EmailIntakeUseCase', () => {
       await useCase.poll(10);
 
       expect(intake.givenUp[0].reason).toBe(
-        'mail uid 1: could not be processed: ECONNREFUSED (3 attempts)',
+        'mail uid 1: could not be processed: ECONNREFUSED (3 attempts) (from sgs.example.com, subject "Inspection report CASE-2026-0042")',
       );
       expect(JSON.stringify(intake.givenUp)).not.toContain('10.0.0.5');
     });
@@ -451,7 +452,7 @@ describe('EmailIntakeUseCase', () => {
     expect(intake.all[0]).toMatchObject({
       attachments: 2,
       failures: [
-        'attachment 3 "c.pdf": not taken, the attachments of one mail are limited to 40 MiB in all',
+        'attachment 3 "c.pdf": not taken, the attachments of one mail are limited to 40 MiB in all (from sgs.example.com, subject "Inspection report CASE-2026-0042")',
       ],
     });
   });
@@ -480,6 +481,33 @@ describe('EmailIntakeUseCase', () => {
 });
 
 describe('emailMeta helpers', () => {
+  const meta = (senderDomain: string, subject: string) => ({
+    senderDomain,
+    subject,
+    spfDkimResult: 'NONE' as const,
+    receivedAt: '2026-12-29T02:00:05.000Z',
+  });
+
+  it('withSender names the domain and the subject, or neither when the mail could not be read', () => {
+    expect(withSender('r', meta('sgs.vn', 'Report\r\n 123'))).toBe(
+      'r (from sgs.vn, subject "Report 123")',
+    );
+    expect(withSender('r', meta('', ''))).toBe(
+      'r (from unknown domain, subject "")',
+    );
+    expect(withSender('r')).toBe('r');
+  });
+
+  it('withSender cuts what the sender wrote, so it always fits failure_reason', () => {
+    const reason = withSender(
+      'r',
+      meta('a'.repeat(100_000), 'ộ'.repeat(100_000)),
+    );
+    expect(reason).toBe(
+      `r (from ${'a'.repeat(253)}, subject "${'ộ'.repeat(200)}")`,
+    );
+  });
+
   it.each([
     ['reports@SGS.Example.com', 'sgs.example.com'],
     ['"a@b" <x@y.vn>', 'y.vn'],

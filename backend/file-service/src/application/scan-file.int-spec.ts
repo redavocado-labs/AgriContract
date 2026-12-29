@@ -99,6 +99,7 @@ describe('virus scan on clamd, SeaweedFS and MySQL', () => {
       files,
       new ClamdScanner({ ...config.clamav, timeoutMs: 30_000 }),
       quiet,
+      config.intakeAddress,
     );
   });
 
@@ -175,6 +176,11 @@ describe('virus scan on clamd, SeaweedFS and MySQL', () => {
         failureReason: 'virus detected',
       },
     });
+    const [rows] = await pool.query<RowDataPacket[]>(
+      'SELECT 1 FROM email_intake_failure WHERE file_id = ?',
+      [fileId],
+    );
+    expect(rows).toEqual([]);
   });
 
   it('a clean 3 MiB PNG ends READY with one file.ready; the job again publishes nothing', async () => {

@@ -128,6 +128,9 @@ OutboxPoller ──> agricontract.files (topic, routing key = eventType)
   missing`): waiting cannot fix them. Both events carry `causationId` = the scan job's `eventId`.
 - **One outcome, one event.** The `UPDATE` only moves a `PROCESSING`, not deleted row, and the event is written only
   when it did. A redelivered or replayed job, or a second scan racing the first, publishes nothing.
+- **A rejected email file is followed up (#1099).** When a file that came by email ends `FAILED`, one
+  `email_intake_failure` row with its `file_id` is written in the same transaction, so the OPERATOR can ask the
+  sender for the report again: `virus detected (from vinacontrol.com.vn, subject "Report 123")`.
 - **A FAILED file cannot be attached**: `confirm-attached` answers 409 `FILE_FAILED`, checked again in the `UPDATE`
   so a scan failing the file meanwhile still wins. `GET` answers 404, as for any file that is not `READY`.
 - **Retry.** A failure without a verdict (clamd, storage or the database down) is retried in-process 3 times, 5 s
@@ -165,7 +168,8 @@ it to its GreenMail). For each mail, streamed through mailparser:
 - **A mail without attachment** (an ack, a case-ID reply) publishes **`file.email_notice`** `{senderDomain,
   spfDkimResult, subject, snippet, receivedAt}` and creates no file.
 - **What cannot be taken** (another type, over 20 MiB, empty, not MIME at all) becomes an **`email_intake_failure`**
-  row (V4, design §8) for the Operator; the rest of the mail still goes.
+  row (V4, design §8) for the Operator; the rest of the mail still goes. The reason ends with the sender's domain and
+  the subject (at most 200 characters) when the mail could be read, as does the one of a mail given up (below).
 - **At most 40 MiB per mail.** Attachments come one at a time, but each is kept until the mail ends, so the bytes
   held for one mail are capped at 40 MiB in all (design §4.1, D88): an attachment that would pass it is drained
   without being held and becomes a failure ("limited to 40 MiB in all"). A mailbox that is abused cannot run the
@@ -197,18 +201,19 @@ traced.
 **A mail that fails every time** would hold back every mail behind it, since a poll stops at its first failure.
 Technical failures are counted per mail (`UIDVALIDITY:UID`, in memory; a restart counts from 0): the first two
 leave it unseen, the **third** writes one `email_intake_failure` row (`mail uid N: could not be processed: <code>
-(3 attempts)`), flags it `\Seen` and the poll goes on (design §4, D88). It is not recorded as processed: an
-Operator who flags it unread again, once the cause is fixed, has it taken in anew. The other side of the rule: an
-outage of storage or the database longer than three polls (~15 minutes) gives up the mail at the head of the
-queue, one every three polls, and leaves each for an Operator to re-flag.
+(3 attempts) (from <domain>, subject "<subject>")`), flags it `\Seen` and the poll goes on (design §4, D88). It is
+not recorded as processed: an Operator who flags it unread again, once the cause is fixed, has it taken in anew. The
+other side of the rule: an outage of storage or the database longer than three polls (~15 minutes) gives up the mail
+at the head of the queue, one every three polls, and leaves each for an Operator to re-flag.
 
 ## `GET /api/v1/admin/files/email-intake-failures` (listEmailIntakeFailures, #905)
 
 The rows of `email_intake_failure`, newest first, for the OPERATOR to follow up with the sender. Comes through the
 gateway: a wrong or missing `X-Gateway-Secret` (or no `X-User-Id`) is 401, a caller whose `X-User-Role` has no
 `OPERATOR` is 403 `ROLE_FORBIDDEN`, and `page` (from 0) or `size` (1 to 100) out of range is 400 `VALIDATION_ERROR`.
-`receivedAt` is `detected_at`. V4 keeps no sender, subject or attachment name, so `senderDomain`, `subject` and
-`attachmentName` are `null`; the attachment name is at the start of `reason`.
+`receivedAt` is `detected_at`. V4 has no column for the sender, subject or attachment name, so `senderDomain`,
+`subject` and `attachmentName` are `null`; `reason` starts with the attachment name (rows written at intake) and ends
+with the sender's domain and the subject.
 
 ## Lifecycle job (orphans, retention, legal hold)
 
@@ -295,7 +300,7 @@ the two secrets.
 | `INTAKE_IMAP_HOST` | unset = intake off | The `intake@` IMAP server; compose: `greenmail` |
 | `INTAKE_IMAP_PORT` / `INTAKE_IMAP_SECURE` | `3143` / `false` | GreenMail's plain IMAP |
 | `INTAKE_IMAP_USERNAME` / `INTAKE_IMAP_PASSWORD` | none: **required** when `INTAKE_IMAP_HOST` is set | The IMAP login. Compose takes both from `backend/.env` (`:?must be set`) for file-service and its GreenMail user |
-| `INTAKE_IMAP_MAILBOX` / `INTAKE_ADDRESS` | `INBOX` / `intake@agricontract.local` | The folder polled; the address recorded as `source_mailbox` |
+| `INTAKE_IMAP_MAILBOX` / `INTAKE_ADDRESS` | `INBOX` / `intake@agricontract.local` | The folder polled; the address recorded as `source_mailbox`, also read with the intake off |
 | `INTAKE_POLL_INTERVAL_MS` | `300000` | Poll period (design: 5 minutes), 0 to 86400000 |
 | `INTAKE_AUTHSERV_ID` | unset = `spfDkimResult` always `NONE` | authserv-id of our receiving mail server; only its `Authentication-Results` are read |
 
