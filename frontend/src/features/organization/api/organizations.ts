@@ -60,7 +60,8 @@ export const myOrganizationSchema = z.object({
   tradingRole: z.enum(["BUYER", "SELLER"]),
   status: orgStatusSchema,
   lockedUntil: z.string().nullable().optional().default(null),
-  legalRepresentativeName: z.string().optional().default(""),
+  // Null when the legal representative applied in person without typing the name.
+  legalRepresentativeName: z.string().nullish(),
   legalRepresentativeHasAccount: z.boolean().optional().default(false),
   isLegalRepresentative: z.boolean(),
   myPermissions: z.array(orgPermissionSchema),

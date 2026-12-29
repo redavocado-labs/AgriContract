@@ -35,6 +35,7 @@ export type { PriceStripItem, PriceStripProps } from "./components/price-strip"
 export { ProvinceSelect } from "./components/province-select"
 export { QuotePanel } from "./components/quote-panel"
 export type { QuoteBreakdown, QuotePanelProps } from "./components/quote-panel"
+export { useIsOwnListing } from "./hooks/use-own-listing"
 export { provinceKeys, useProvinces } from "./hooks/use-provinces"
 export {
   savedListingKeys,

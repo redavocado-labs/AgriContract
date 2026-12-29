@@ -36,10 +36,11 @@ export const orgKeys = {
     ["org-v2", "reviews", stage ?? "ALL", page] as const,
 }
 
-export function useMyOrganization() {
+export function useMyOrganization(enabled = true) {
   return useQuery({
     queryKey: orgKeys.me,
     queryFn: ({ signal }) => getMyOrganization(signal),
+    enabled,
   })
 }
 
