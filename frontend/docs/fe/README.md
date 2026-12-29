@@ -57,7 +57,7 @@ Antigravity loads root `AGENTS.md` and `GEMINI.md` automatically at session star
 
 `rules.md` > `spec.md` > `components.md` / `layout.md` / `style.md` > design canvas > current code > personal habit.
 
-The canvas uses Vietnamese route names and a 1120 px container for illustration; code follows `ia.md` (existing routes) and `layout.md` (1160 px container).
+The canvas uses Vietnamese route names and a 1120 px container for illustration; code follows `ia.md` (existing routes) and `layout.md` (1440 px container).
 
 ## Sources
 

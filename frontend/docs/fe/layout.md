@@ -31,7 +31,7 @@ container: same width, pt-8 pb-16 (phone: pt-5 pb-12), gap-6
 
 ```
 lg:    grid-cols-[264px_minmax(0,1fr)]
-       [AppSidebar] [main: p-8 pb-16 → container max-w-(--container-app) = 1160, mx-auto]
+       [AppSidebar] [main: p-8 pb-16 → container max-w-(--container-app) = 1440, mx-auto]
 phone: one column: [AppSidebar collapsed] / [main: px-4 pt-5 pb-12]
 ```
 
@@ -88,5 +88,5 @@ Every app page uses `<AppShell>` (`shared/layout`); every public page uses `<Pub
 | A block falls onto its own line, looking stranded | Title + 2 badges + price + button crammed in one row | Phone row: 1 text block + 1 action |
 | Tiny button in the middle of a row | Button shrinks to its text after wrapping; `Button` default is `h-8` (32 px) | `h-11` default, `h-12` primary; full width on phones |
 | "giữ12.000kg" lost its spaces | Literal text and variables as direct children of `display:flex` | Build the string first, wrap in a `<span>` (M-10) |
-| Header and content edges don't match | 9 container widths in code (`1160`, `1440`, `1200`, `1000`, `900`, `820`, `720`, `680`, `520`) | Only `--container-app 1160`, `--container-public 1280`, `--container-form 720` |
+| Header and content edges don't match | 9 container widths in code (`1160`, `1440`, `1200`, `1000`, `900`, `820`, `720`, `680`, `520`) | Only `--container-app 1440`, `--container-public 1280`, `--container-form 720` |
 | Side column differs per page | `340px`, `320px`, `2fr/1fr`, `1.15fr/1fr`… | Only `TwoColumn` with 340 (or 384 for listing detail) |
