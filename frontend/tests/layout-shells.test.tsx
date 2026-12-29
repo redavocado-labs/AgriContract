@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { buildAppNavItems, isConsoleRoute } from "@/routes/layouts/app-nav"
 import { AppShell, PublicShell, TwoColumn } from "@/shared/layout"
 
+beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 /** Consecutive items under the same heading, in menu order. */
@@ -38,7 +39,7 @@ describe("G2 page shells and app navigation", () => {
 
     const operatorItems = buildAppNavItems(["OPERATOR"], "/operations/plot-reviews")
     expect(menuBySection(operatorItems)).toEqual([
-      [undefined, ["/operations", "/notifications"]],
+      [undefined, ["/operations", "/notifications", "/account"]],
       [
         "Duyệt hồ sơ",
         ["/operations/kyc", "/operations/organizations", "/operations/plot-reviews", "/operations/listings"],
@@ -49,7 +50,6 @@ describe("G2 page shells and app navigation", () => {
         ["/operations/level2", "/operations/inspectors", "/operations/reputation"],
       ],
       ["Dữ liệu sàn", ["/operations/categories", "/operations/manual-price"]],
-      ["Tài khoản", ["/account"]],
     ])
     expect(operatorItems.filter((i) => i.active).map((i) => i.href)).toEqual([
       "/operations/plot-reviews",
@@ -104,6 +104,48 @@ describe("G2 page shells and app navigation", () => {
     fireEvent.click(menuButton)
     expect(menuButton.getAttribute("aria-expanded")).toBe("true")
     expect(screen.getAllByRole("button", { name: "Đăng xuất" })).toHaveLength(2)
+  })
+
+  it("starts a long menu with only the current group open and remembers toggles", () => {
+    const renderAt = (pathname: string) =>
+      render(
+        <MemoryRouter>
+          <AppShell items={buildAppNavItems(["OPERATOR"], pathname)}>
+            <p>Nội dung</p>
+          </AppShell>
+        </MemoryRouter>
+      )
+    const expanded = (name: string) =>
+      screen.getByRole("button", { name }).getAttribute("aria-expanded")
+
+    renderAt("/operations/kyc")
+    expect(expanded("Duyệt hồ sơ")).toBe("true")
+    expect(screen.getByRole("link", { name: "Duyệt KYC" })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: "Danh mục" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Tiền" }))
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt hồ sơ" }))
+    expect(screen.getByRole("link", { name: "Gửi lại lệnh tiền" })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: "Duyệt KYC" })).toBeNull()
+
+    cleanup()
+    renderAt("/operations")
+    expect(expanded("Tiền")).toBe("true")
+    expect(expanded("Duyệt hồ sơ")).toBe("false")
+
+    cleanup()
+    renderAt("/operations/kyc")
+    expect(expanded("Duyệt hồ sơ")).toBe("true")
+  })
+
+  it("keeps every group open in a short menu", () => {
+    render(
+      <MemoryRouter>
+        <AppShell items={buildAppNavItems(["BUYER"], "/workspace")}>
+          <p>Nội dung</p>
+        </AppShell>
+      </MemoryRouter>
+    )
+    expect(screen.getByRole("link", { name: "Yêu cầu báo giá" })).toBeTruthy()
   })
 
   it("renders PublicShell and TwoColumn with fixed side column widths", () => {
