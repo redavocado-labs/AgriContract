@@ -211,7 +211,7 @@ describe('OTP email endpoint on real MySQL and MailHog', () => {
       'CONFIRM_MUTUAL_TERMINATION',
       '[AgriContract] Mã OTP xác nhận chấm dứt hợp đồng theo thoả thuận',
       'CONFIRM_MUTUAL_TERMINATION_OTP',
-      'otp-confirm-mutual-termination/v1',
+      'otp-confirm-mutual-termination/v2',
     ],
     [
       'TERMINATE_FOR_BREACH',

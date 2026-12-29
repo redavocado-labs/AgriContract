@@ -192,7 +192,7 @@ describe('renderOtpEmail', () => {
   });
 
   /*
-   * #841 (D137): the whole of otp-confirm-mutual-termination/v1 and
+   * #841 (D137): the whole of otp-confirm-mutual-termination/v2 and
    * otp-terminate-for-breach/v1.
    */
   describe('purpose CONFIRM_MUTUAL_TERMINATION', () => {
@@ -204,7 +204,7 @@ describe('renderOtpEmail', () => {
       expect(mail.subject).not.toContain(confirm.otpCode);
     });
 
-    it('renders otp-confirm-mutual-termination/v1 exactly', () => {
+    it('renders otp-confirm-mutual-termination/v2 exactly', () => {
       expect(mail.body).toBe(
         [
           'Dùng mã dùng một lần này để xác nhận bạn đồng ý chấm dứt hợp đồng',
@@ -220,8 +220,8 @@ describe('renderOtpEmail', () => {
           'a'.repeat(64),
           '',
           'Khi bạn nhập mã, hợp đồng chấm dứt theo thoả thuận: các đợt chưa tất',
-          'toán dừng lại, tiền cọc hoàn về đúng chủ, tiền các đợt đã phong tỏa',
-          'chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Việc',
+          'toán dừng lại, tiền cọc còn lại hoàn về đúng chủ, tiền các đợt đã phong',
+          'tỏa chưa cân hoàn bên mua, không bên nào bị phạt hay khoá uy tín. Việc',
           'này không làm lại được. Trước khi nhập mã, không có gì thay đổi.',
           '',
           'Không đưa mã này cho bất kỳ ai. Nhân viên AgriContract không bao giờ',
@@ -233,7 +233,7 @@ describe('renderOtpEmail', () => {
 
     it('stores its own placeholder body, which holds no code', () => {
       expect(CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY).toContain(
-        'otp-confirm-mutual-termination/v1',
+        'otp-confirm-mutual-termination/v2',
       );
       expect(CONFIRM_MUTUAL_TERMINATION_OTP_LOG_BODY).not.toMatch(/\d{6}/);
     });
