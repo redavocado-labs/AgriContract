@@ -69,7 +69,7 @@ function AppShell({
           consoleTheme ? "bg-console-bg text-primary-foreground" : "bg-surface"
         )}
       >
-        <div className="sticky top-0 flex min-h-screen flex-col">
+        <div className="sticky top-0 flex h-screen flex-col">
           <div className="flex min-h-16 items-center border-b border-border-soft px-5 py-3">
             <Link to="/" className="inline-flex items-center">
               <BrandLogo inverted={consoleTheme} showTagline />
@@ -79,7 +79,7 @@ function AppShell({
             items={items}
             organizationName={organizationName}
             consoleTheme={consoleTheme}
-            className="w-full flex-1 rounded-none border-0 bg-transparent"
+            className="min-h-0 w-full flex-1 overflow-y-auto rounded-none border-0 bg-transparent"
           />
           {accountSlot ? (
             <div className="border-t border-border-soft p-4">{accountSlot}</div>
