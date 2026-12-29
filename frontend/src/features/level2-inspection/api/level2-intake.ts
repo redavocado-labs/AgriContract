@@ -77,6 +77,27 @@ export const level2PendingReportSchema = z.object({
 })
 export type Level2PendingReport = z.infer<typeof level2PendingReportSchema>
 
+/** One mail or attachment the intake could not take; null fields are only named in `reason`. */
+export const emailIntakeFailureSchema = z.object({
+  id: z.string().min(1),
+  receivedAt: z.string().min(1),
+  reason: z.string(),
+  senderDomain: z.string().nullish(),
+  subject: z.string().nullish(),
+  attachmentName: z.string().nullish(),
+})
+export type EmailIntakeFailure = z.infer<typeof emailIntakeFailureSchema>
+
+export const emailIntakeFailurePageSchema = z.object({
+  content: z.array(emailIntakeFailureSchema),
+  page: z.number().int().nonnegative(),
+  size: z.number().int().positive(),
+  totalElements: z.number().int().nonnegative(),
+})
+export type EmailIntakeFailurePage = z.infer<
+  typeof emailIntakeFailurePageSchema
+>
+
 const storedFileAcceptedSchema = z.object({
   fileId: z.string().min(1),
   status: z.enum(["PROCESSING", "READY", "FAILED"]),
@@ -130,6 +151,19 @@ export async function listLevel2EmailNotices(
     { params: { handled }, signal }
   )
   return z.array(level2EmailNoticeSchema).parse(data)
+}
+
+/** Owned by file-service; newest first. */
+export async function listEmailIntakeFailures(
+  page: number,
+  size: number,
+  signal?: AbortSignal
+): Promise<EmailIntakeFailurePage> {
+  const { data } = await apiClient.get<unknown>(
+    "/api/v1/admin/files/email-intake-failures",
+    { params: { page, size }, signal }
+  )
+  return emailIntakeFailurePageSchema.parse(data)
 }
 
 export async function listPendingLevel2Reports(
