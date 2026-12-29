@@ -36,7 +36,7 @@ function AppSidebar({
     <nav
       data-slot="app-sidebar"
       className={cn(
-        "flex w-60 shrink-0 flex-col gap-1 rounded-md border border-border py-4",
+        "flex w-60 shrink-0 flex-col gap-1 rounded-md border border-border py-4 lg:gap-0 lg:py-3",
         consoleTheme
           ? "bg-console-bg text-primary-foreground"
           : "bg-surface text-text-primary",
@@ -63,7 +63,7 @@ function AppSidebar({
         lastSection = item.section
 
         const itemClass = cn(
-          "flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-meta transition-colors",
+          "flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-meta transition-colors lg:pointer-fine:min-h-10 lg:pointer-fine:py-1.5",
           consoleTheme
             ? item.active
               ? "border-primary-tint bg-primary text-primary-foreground font-semibold"
