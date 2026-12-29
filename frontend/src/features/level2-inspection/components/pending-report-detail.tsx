@@ -23,6 +23,7 @@ import type {
 import { useReviewLevel2Report } from "../hooks/use-level2-intake"
 import { isLevel2ConflictError, level2ErrorMessage } from "../lib/errors"
 import { EXTERNAL_VERIFICATION_OPTIONS } from "../lib/level2-status"
+import { PendingReportFile } from "./pending-report-file"
 import { PendingReportRejectModal } from "./pending-report-reject-modal"
 import { SpfDkimBadge } from "./spf-dkim-badge"
 
@@ -50,6 +51,7 @@ export function PendingReportDetail({
   >("")
   const [error, setError] = useState("")
   const [rejectOpen, setRejectOpen] = useState(false)
+  const [fileOpened, setFileOpened] = useState(false)
   const approveKeyRef = useRef<string | undefined>(undefined)
   const rejectKeyRef = useRef<string | undefined>(undefined)
 
@@ -170,10 +172,11 @@ export function PendingReportDetail({
         ]}
       />
 
-      <Banner variant="info">
-        Chưa mở được tệp trực tiếp ở đây. Trước khi duyệt, đối chiếu mã vân tay
-        tệp với bản gốc trong hòm thư.
-      </Banner>
+      <PendingReportFile
+        reportId={report.reportId}
+        opened={fileOpened}
+        onOpened={() => setFileOpened(true)}
+      />
 
       {autoMatched ? (
         <div className="rounded-sm border border-border bg-page-bg px-3 py-2 text-xs text-text-secondary">
@@ -232,13 +235,13 @@ export function PendingReportDetail({
         )}
 
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={reviewMut.isPending}>
+          <Button type="submit" disabled={!fileOpened || reviewMut.isPending}>
             {reviewMut.isPending ? "Đang duyệt…" : "Duyệt báo cáo"}
           </Button>
           <Button
             type="button"
             variant="outline"
-            disabled={reviewMut.isPending}
+            disabled={!fileOpened || reviewMut.isPending}
             onClick={() => setRejectOpen(true)}
           >
             Từ chối báo cáo
