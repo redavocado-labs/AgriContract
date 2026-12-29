@@ -8,41 +8,52 @@ import { AppShell, PublicShell, TwoColumn } from "@/shared/layout"
 
 afterEach(cleanup)
 
+/** Consecutive items under the same heading, in menu order. */
+function menuBySection(items: ReturnType<typeof buildAppNavItems>) {
+  const groups: [string | undefined, (string | undefined)[]][] = []
+  for (const item of items) {
+    const last = groups.at(-1)
+    if (last && last[0] === item.section) last[1].push(item.href)
+    else groups.push([item.section, [item.href]])
+  }
+  return groups
+}
+
 describe("G2 page shells and app navigation", () => {
   it("builds role-scoped navigation items and marks the active route", () => {
     const buyerItems = buildAppNavItems(["BUYER"], "/contracts/123")
-    expect(buyerItems.map((i) => i.href)).toEqual([
-      "/workspace",
-      "/contracts",
-      "/workspace/money",
-      "/listings",
-      "/workspace/messages",
-      "/workspace/organization",
-      "/workspace/saved",
-      "/workspace/rfq",
-      "/notifications",
-      "/account",
+    expect(menuBySection(buyerItems)).toEqual([
+      [undefined, ["/workspace", "/notifications", "/workspace/messages"]],
+      ["Giao dịch", ["/contracts", "/workspace/money"]],
+      ["Mua hàng", ["/listings", "/workspace/saved", "/workspace/rfq"]],
+      ["Doanh nghiệp", ["/account", "/workspace/organization"]],
     ])
-    expect(buyerItems[1]?.active).toBe(true)
+    expect(buyerItems.filter((i) => i.active).map((i) => i.href)).toEqual(["/contracts"])
+
+    const sellerItems = buildAppNavItems(["SELLER"], "/seller/plots")
+    expect(menuBySection(sellerItems)[2]).toEqual([
+      "Bán hàng",
+      ["/seller/listings", "/seller/plots", "/listings"],
+    ])
 
     const operatorItems = buildAppNavItems(["OPERATOR"], "/operations/plot-reviews")
-    expect(operatorItems.map((i) => i.href)).toEqual([
-      "/operations",
-      "/operations/kyc",
-      "/operations/organizations",
-      "/operations/plot-reviews",
-      "/operations/categories",
-      "/operations/listings",
-      "/operations/milestone-funding",
-      "/operations/remedy",
-      "/operations/level2",
-      "/operations/inspectors",
-      "/operations/reputation",
-      "/operations/manual-price",
-      "/notifications",
-      "/account",
+    expect(menuBySection(operatorItems)).toEqual([
+      [undefined, ["/operations", "/notifications"]],
+      [
+        "Duyệt hồ sơ",
+        ["/operations/kyc", "/operations/organizations", "/operations/plot-reviews", "/operations/listings"],
+      ],
+      ["Tiền", ["/operations/milestone-funding", "/operations/remedy"]],
+      [
+        "Giám định & uy tín",
+        ["/operations/level2", "/operations/inspectors", "/operations/reputation"],
+      ],
+      ["Dữ liệu sàn", ["/operations/categories", "/operations/manual-price"]],
+      ["Tài khoản", ["/account"]],
     ])
-    expect(operatorItems[3]?.active).toBe(true)
+    expect(operatorItems.filter((i) => i.active).map((i) => i.href)).toEqual([
+      "/operations/plot-reviews",
+    ])
 
     const adminItems = buildAppNavItems(["ADMIN"], "/admin/security")
     expect(adminItems.map((i) => i.href)).toEqual([

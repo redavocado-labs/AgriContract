@@ -1,8 +1,9 @@
 import type { SidebarItem } from "@/shared/ui/app-sidebar"
 
 /**
- * Builds the left-hand navigation menu for authenticated app pages based on
- * the current user's roles and pathname (moved out of ContractsLayout in G2).
+ * Builds the app menu (desktop side menu and phone "Menu") for the user's roles.
+ * Daily items come first without a heading; the rest is grouped by `section`.
+ * Roles with few items (inspector, arbitrator, admin) stay flat.
  */
 export function buildAppNavItems(
   roles: readonly string[],
@@ -10,6 +11,28 @@ export function buildAppNavItems(
   unreadNotifications = 0
 ): SidebarItem[] {
   const isParty = roles.includes("BUYER") || roles.includes("SELLER")
+  const isOperator = roles.includes("OPERATOR")
+  const notifications: SidebarItem = {
+    label: "Thông báo",
+    icon: "notifications",
+    href: "/notifications",
+    active: pathname.startsWith("/notifications"),
+    badge: unreadNotifications > 0 ? unreadNotifications : undefined,
+  }
+  const marketplace: SidebarItem = {
+    label: "Sàn nguồn hàng",
+    icon: "storefront",
+    href: "/listings",
+    active: pathname.startsWith("/listing"),
+    section: roles.includes("BUYER") ? "Mua hàng" : "Bán hàng",
+  }
+  const account: SidebarItem = {
+    label: isParty ? "Hồ sơ doanh nghiệp" : "Tài khoản & bảo mật",
+    icon: isParty ? "domain" : "person",
+    href: "/account",
+    active: pathname.startsWith("/account"),
+    section: isParty ? "Doanh nghiệp" : isOperator ? "Tài khoản" : undefined,
+  }
 
   return [
     ...(isParty
@@ -20,69 +43,15 @@ export function buildAppNavItems(
             href: "/workspace",
             active: pathname === "/workspace",
           },
-          {
-            label: "Hợp đồng của tôi",
-            icon: "description",
-            href: "/contracts",
-            active: pathname.startsWith("/contracts"),
-          },
-          {
-            label: "Tiền & ký quỹ",
-            icon: "account_balance_wallet",
-            href: "/workspace/money",
-            active: pathname.startsWith("/workspace/money"),
-          },
-          {
-            label: "Sàn nguồn hàng",
-            icon: "storefront",
-            href: "/listings",
-            active:
-              pathname.startsWith("/listing") ||
-              pathname.startsWith("/listings"),
-          },
-          {
-            label: "Tin nhắn",
-            icon: "chat",
-            href: "/workspace/messages",
-            active: pathname.startsWith("/workspace/messages"),
-          },
-          {
-            label: "Tổ chức & thành viên",
-            icon: "groups",
-            href: "/workspace/organization",
-            active: pathname.startsWith("/workspace/organization"),
-          },
         ]
       : []),
-    ...(roles.includes("BUYER")
+    ...(isOperator
       ? [
           {
-            label: "Tin đã lưu",
-            icon: "bookmark",
-            href: "/workspace/saved",
-            active: pathname.startsWith("/workspace/saved"),
-          },
-          {
-            label: "Yêu cầu báo giá",
-            icon: "request_quote",
-            href: "/workspace/rfq",
-            active: pathname.startsWith("/workspace/rfq"),
-          },
-        ]
-      : []),
-    ...(roles.includes("SELLER")
-      ? [
-          {
-            label: "Lô đất của tôi",
-            icon: "map",
-            href: "/seller/plots",
-            active: pathname.startsWith("/seller/plots"),
-          },
-          {
-            label: "Tin bán của tôi",
-            icon: "inventory_2",
-            href: "/seller/listings",
-            active: pathname.startsWith("/seller/listings"),
+            label: "Tổng quan vận hành",
+            icon: "dashboard",
+            href: "/operations",
+            active: pathname === "/operations",
           },
         ]
       : []),
@@ -122,82 +91,6 @@ export function buildAppNavItems(
           },
         ]
       : []),
-    ...(roles.includes("OPERATOR")
-      ? [
-          {
-            label: "Tổng quan vận hành",
-            icon: "dashboard",
-            href: "/operations",
-            active: pathname === "/operations",
-          },
-          {
-            label: "Duyệt KYC",
-            icon: "badge",
-            href: "/operations/kyc",
-            active: pathname.startsWith("/operations/kyc"),
-          },
-          {
-            label: "Duyệt tổ chức (2 bước)",
-            icon: "corporate_fare",
-            href: "/operations/organizations",
-            active: pathname.startsWith("/operations/organizations"),
-          },
-          {
-            label: "Xem xét lô đất",
-            icon: "map",
-            href: "/operations/plot-reviews",
-            active: pathname.startsWith("/operations/plot-reviews"),
-          },
-          {
-            label: "Danh mục",
-            icon: "inventory_2",
-            href: "/operations/categories",
-            active: pathname.startsWith("/operations/categories"),
-          },
-          {
-            label: "Kiểm duyệt tin bán",
-            icon: "storefront",
-            href: "/operations/listings",
-            active: pathname.startsWith("/operations/listings"),
-          },
-          {
-            label: "Đợt khoá tiền lỗi",
-            icon: "account_balance_wallet",
-            href: "/operations/milestone-funding",
-            active: pathname.startsWith("/operations/milestone-funding"),
-          },
-          {
-            label: "Gửi lại lệnh tiền",
-            icon: "restart_alt",
-            href: "/operations/remedy",
-            active: pathname.startsWith("/operations/remedy"),
-          },
-          {
-            label: "Giám định cấp 2",
-            icon: "verified",
-            href: "/operations/level2",
-            active: pathname.startsWith("/operations/level2"),
-          },
-          {
-            label: "Giấy phép giám định viên",
-            icon: "assignment_turned_in",
-            href: "/operations/inspectors",
-            active: pathname.startsWith("/operations/inspectors"),
-          },
-          {
-            label: "Quản trị uy tín",
-            icon: "policy",
-            href: "/operations/reputation",
-            active: pathname.startsWith("/operations/reputation"),
-          },
-          {
-            label: "Nhập giá tham khảo",
-            icon: "price_change",
-            href: "/operations/manual-price",
-            active: pathname.startsWith("/operations/manual-price"),
-          },
-        ]
-      : []),
     ...(roles.includes("ADMIN")
       ? [
           {
@@ -232,19 +125,163 @@ export function buildAppNavItems(
           },
         ]
       : []),
-    {
-      label: "Thông báo",
-      icon: "notifications",
-      href: "/notifications",
-      active: pathname.startsWith("/notifications"),
-      badge: unreadNotifications > 0 ? unreadNotifications : undefined,
-    },
-    {
-      label: isParty ? "Hồ sơ doanh nghiệp" : "Tài khoản & bảo mật",
-      icon: isParty ? "domain" : "person",
-      href: "/account",
-      active: pathname.startsWith("/account"),
-    },
+    notifications,
+    ...(isParty
+      ? [
+          {
+            label: "Tin nhắn",
+            icon: "chat",
+            href: "/workspace/messages",
+            active: pathname.startsWith("/workspace/messages"),
+          },
+          {
+            label: "Hợp đồng của tôi",
+            section: "Giao dịch",
+            icon: "description",
+            href: "/contracts",
+            active: pathname.startsWith("/contracts"),
+          },
+          {
+            label: "Tiền & ký quỹ",
+            section: "Giao dịch",
+            icon: "account_balance_wallet",
+            href: "/workspace/money",
+            active: pathname.startsWith("/workspace/money"),
+          },
+        ]
+      : []),
+    ...(roles.includes("BUYER")
+      ? [
+          marketplace,
+          {
+            label: "Tin đã lưu",
+            section: "Mua hàng",
+            icon: "bookmark",
+            href: "/workspace/saved",
+            active: pathname.startsWith("/workspace/saved"),
+          },
+          {
+            label: "Yêu cầu báo giá",
+            section: "Mua hàng",
+            icon: "request_quote",
+            href: "/workspace/rfq",
+            active: pathname.startsWith("/workspace/rfq"),
+          },
+        ]
+      : []),
+    ...(roles.includes("SELLER")
+      ? [
+          {
+            label: "Tin bán của tôi",
+            section: "Bán hàng",
+            icon: "inventory_2",
+            href: "/seller/listings",
+            active: pathname.startsWith("/seller/listings"),
+          },
+          {
+            label: "Lô đất của tôi",
+            section: "Bán hàng",
+            icon: "map",
+            href: "/seller/plots",
+            active: pathname.startsWith("/seller/plots"),
+          },
+          // Buyers already have it under "Mua hàng".
+          ...(roles.includes("BUYER") ? [] : [marketplace]),
+        ]
+      : []),
+    ...(isOperator
+      ? [
+          {
+            label: "Duyệt KYC",
+            section: "Duyệt hồ sơ",
+            icon: "badge",
+            href: "/operations/kyc",
+            active: pathname.startsWith("/operations/kyc"),
+          },
+          {
+            label: "Duyệt tổ chức (2 bước)",
+            section: "Duyệt hồ sơ",
+            icon: "corporate_fare",
+            href: "/operations/organizations",
+            active: pathname.startsWith("/operations/organizations"),
+          },
+          {
+            label: "Xem xét lô đất",
+            section: "Duyệt hồ sơ",
+            icon: "map",
+            href: "/operations/plot-reviews",
+            active: pathname.startsWith("/operations/plot-reviews"),
+          },
+          {
+            label: "Kiểm duyệt tin bán",
+            section: "Duyệt hồ sơ",
+            icon: "storefront",
+            href: "/operations/listings",
+            active: pathname.startsWith("/operations/listings"),
+          },
+          {
+            label: "Đợt khoá tiền lỗi",
+            section: "Tiền",
+            icon: "account_balance_wallet",
+            href: "/operations/milestone-funding",
+            active: pathname.startsWith("/operations/milestone-funding"),
+          },
+          {
+            label: "Gửi lại lệnh tiền",
+            section: "Tiền",
+            icon: "restart_alt",
+            href: "/operations/remedy",
+            active: pathname.startsWith("/operations/remedy"),
+          },
+          {
+            label: "Giám định cấp 2",
+            section: "Giám định & uy tín",
+            icon: "verified",
+            href: "/operations/level2",
+            active: pathname.startsWith("/operations/level2"),
+          },
+          {
+            label: "Giấy phép giám định viên",
+            section: "Giám định & uy tín",
+            icon: "assignment_turned_in",
+            href: "/operations/inspectors",
+            active: pathname.startsWith("/operations/inspectors"),
+          },
+          {
+            label: "Quản trị uy tín",
+            section: "Giám định & uy tín",
+            icon: "policy",
+            href: "/operations/reputation",
+            active: pathname.startsWith("/operations/reputation"),
+          },
+          {
+            label: "Danh mục",
+            section: "Dữ liệu sàn",
+            icon: "inventory_2",
+            href: "/operations/categories",
+            active: pathname.startsWith("/operations/categories"),
+          },
+          {
+            label: "Nhập giá tham khảo",
+            section: "Dữ liệu sàn",
+            icon: "price_change",
+            href: "/operations/manual-price",
+            active: pathname.startsWith("/operations/manual-price"),
+          },
+        ]
+      : []),
+    account,
+    ...(isParty
+      ? [
+          {
+            label: "Tổ chức & thành viên",
+            section: "Doanh nghiệp",
+            icon: "groups",
+            href: "/workspace/organization",
+            active: pathname.startsWith("/workspace/organization"),
+          },
+        ]
+      : []),
   ]
 }
 
