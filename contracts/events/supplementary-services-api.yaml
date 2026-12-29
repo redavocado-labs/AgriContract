@@ -455,7 +455,7 @@ paths:
         "204": { description: Decision recorded }
         "400": { description: "Validation failure, or APPROVE without normalizedResult" }
         "404": { description: "REPORT_NOT_FOUND or LEVEL2_COMMISSION_NOT_FOUND" }
-        "409": { description: "REPORT_STATE_CONFLICT, COMMISSION_STATE_CONFLICT, COMMISSION_MISMATCH, IDEMPOTENCY_KEY_REUSED" }
+        "409": { description: "REPORT_STATE_CONFLICT, REPORT_NOT_OPENED (no OPERATOR has opened the file with downloadLevel2ReportFile; #903), COMMISSION_STATE_CONFLICT, COMMISSION_MISMATCH, IDEMPOTENCY_KEY_REUSED" }
   /api/v1/admin/inspections/level2/commissions/{commissionId}/manual-report-files:
     post:
       operationId: uploadLevel2ManualReportFile

@@ -83,6 +83,7 @@ Current explicit `409` codes occupy these slots:
 | `ORGANIZATION_REVIEW_VERSION_MISMATCH` | `*_VERSION_MISMATCH` (another approval created the organization of this tax code meanwhile; reload the review, it is now a join) |
 | `SAME_OPERATOR` | `*_STATE_CONFLICT` (approveOrganizationReview by the OPERATOR who proposed) |
 | `ORGANIZATION_APPLICATION_STATE_CONFLICT` | `*_STATE_CONFLICT` (the account is already in an organization or has an open application) |
+| `REPORT_NOT_OPENED` | `*_STATE_CONFLICT` (reviewLevel2Report before any OPERATOR opened the report file with downloadLevel2ReportFile, APPROVE and REJECT alike; #903) |
 | `DOCUMENT_IN_USE` | `*_STATE_CONFLICT` (deleteMyKycDocument: the file belongs to an application or a change of representative that is not REJECTED) |
 
 escrow-service also returns `404 CONTRACT_ESCROW_NOT_FOUND` (getContractEscrow on a contract that has no escrow) and `503 BANK_LEDGER_UNAVAILABLE` (the statement needs the bank ledger and it does not answer; retry later).
