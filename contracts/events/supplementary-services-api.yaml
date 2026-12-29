@@ -206,7 +206,6 @@ paths:
   /api/v1/inspector/assignments/{commissionId}/report:
     get:
       operationId: getMyInspectionReport
-      x-implementation: planned
       summary: INSPECTOR reads back the report they submitted
       x-owner: inspection-service
       x-auth: INSPECTOR
@@ -330,7 +329,6 @@ paths:
           required: false
           description: Contains, case-insensitive, on commissionId, contractId, org and the confirmed case id (#903).
           schema: {type: string, minLength: 1, maxLength: 100}
-          x-implementation: planned
         - { name: status, in: query, required: false, schema: { enum: [REQUESTED, CASE_ID_CONFIRMED, REPORT_UNDER_REVIEW, CONFIRMED] } }
       responses:
         "200":
@@ -406,7 +404,6 @@ paths:
   /api/v1/admin/inspections/level2/reports/{reportId}/file:
     get:
       operationId: downloadLevel2ReportFile
-      x-implementation: planned
       summary: OPERATOR opens the report file before reviewing it
       description: "A report must be opened before it can be confirmed: the first download by an OPERATOR records opened_by_operator_id and opened_at (#903), and reviewLevel2Report is 409 while opened_at is null. Content-Type is the stored type, Content-Disposition names it inspection-report-{fileId}.{jpg|png|pdf} by that type, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
       x-owner: inspection-service
@@ -1707,9 +1704,8 @@ paths:
   /api/v1/inspections/{contractId}/milestones/{milestoneId}/report-files/{fileId}:
     get:
       operationId: readInspectionReportFile
-      x-implementation: planned
       summary: Open a submitted inspection report
-      description: "BUYER and SELLER must be a party: a member (getOrganizationMembershipInternal) of buyerOrganizationId or sellerOrganizationId that inspection.level1_5_requested carried (planned, #903); until they arrive parties get 403. INSPECTOR must be the one assigned. Parties see only a confirmed report. Only a file that is on a report is served; a report takes only a READY file, so there is no scan status here (#903). Content-Type is the stored type, Content-Disposition names it inspection-report-{fileId}.{jpg|png|pdf} by that type, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
+      description: "BUYER and SELLER must be a party: a member (getOrganizationMembershipInternal) of buyerOrganizationId or sellerOrganizationId that inspection.level1_5_requested carried; contract-service does not send them yet, and until it does parties get 403. INSPECTOR must be the one assigned. Parties see only a confirmed report. Only a file that is on a report is served; a report takes only a READY file, so there is no scan status here (#903). Content-Type is the stored type, Content-Disposition names it inspection-report-{fileId}.{jpg|png|pdf} by that type, Cache-Control is private, no-store and X-Content-Type-Options is nosniff."
       x-owner: inspection-service
       x-auth: BUYER, SELLER, ARBITRATOR, OPERATOR, INSPECTOR
       parameters:
@@ -2324,7 +2320,6 @@ paths:
   /api/v1/admin/inspections/assignments:
     get:
       operationId: listInspectionAssignmentsForStaff
-      x-implementation: planned
       x-owner: inspection-service
       x-auth: OPERATOR
       summary: Level 1.5 assignments, overdue first, to chase late reports
@@ -2365,7 +2360,6 @@ paths:
   /api/v1/inspector/assignments/{commissionId}/decline:
     post:
       operationId: declineInspectionAssignment
-      x-implementation: planned
       x-owner: inspection-service
       x-auth: INSPECTOR
       summary: The inspector is busy or cannot attend; the milestone is assigned again
@@ -3576,7 +3570,7 @@ components:
       additionalProperties: false
       required: [commissionId, contractId, milestoneId, assignedAt, reportDueAt, endedAt, status]
       properties:
-        declineAllowed: {type: boolean, x-implementation: planned, description: 'D156: the assignment is active and now < freeCancelUntil.'}
+        declineAllowed: {type: boolean, description: 'D156: the assignment is active and now < freeCancelUntil.'}
         goods:
           description: Planned. What to inspect. No party names, accusation text or reputation, so the inspector stays neutral.
           x-implementation: planned
