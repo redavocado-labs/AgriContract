@@ -273,7 +273,7 @@ export function ComponentShowcase() {
               }
             >
               <div className="rounded-lg border border-border bg-surface p-5 text-meta text-text-secondary">
-                Cột chính trong container 1160 px.
+                Cột chính trong container 1440 px.
               </div>
             </TwoColumn>
           </AppShell>
