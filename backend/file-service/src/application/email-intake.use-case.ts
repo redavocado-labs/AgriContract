@@ -38,6 +38,9 @@ const MiB = 1024 * 1024;
  */
 export const MAIL_HELD_BYTES = 40 * MiB;
 
+/** Longest domain name (RFC 1035 §2.3.4), so a forged From cannot outgrow failure_reason. */
+const DOMAIN_LENGTH = 253;
+
 /** Technical failures of one mail before it is given up (design §4, D88). */
 export const MAX_ATTEMPTS = 3;
 
@@ -56,6 +59,10 @@ export interface IntakeLogger {
 
 export type IntakeResult = 'PROCESSED' | 'DUPLICATE' | 'GIVEN_UP';
 
+/** A mail as read; one that is not MIME has no sender or subject to name. */
+type ReadMail =
+  { parsed: ParsedMail; meta: EmailMeta } | { unreadable: string };
+
 /**
  * The email intake bridge (file-service-phase2-design.md §4.1, #275), for
  * one mail of `intake@...`:
@@ -70,7 +77,8 @@ export type IntakeResult = 'PROCESSED' | 'DUPLICATE' | 'GIVEN_UP';
  *   file.email_notice and creates no file;
  * - what cannot be taken (type not accepted, over 20 MiB, empty, a mail that
  *   is not MIME) becomes an email_intake_failure row for the Operator (§4:
- *   a business failure, not a dev alert); the other attachments still go.
+ *   a business failure, not a dev alert), naming the sender's domain and the
+ *   subject when the mail could be read; the other attachments still go.
  *
  * Once per mail: the message key (SHA-256 of the Message-ID, else of
  * UIDVALIDITY:UID) is recorded with the failures and the notice in one
@@ -113,8 +121,10 @@ export class EmailIntakeUseCase {
 
   async process(mail: IntakeMail): Promise<IntakeResult> {
     const mailId = `${mail.uidValidity}:${mail.uid}`;
+    let read: ReadMail | null = null;
     try {
-      const result = await this.take(mail);
+      read = await this.read(mail);
+      const result = await this.take(mail, read);
       this.attempts.delete(mailId);
       return result;
     } catch (err) {
@@ -131,7 +141,10 @@ export class EmailIntakeUseCase {
       // its next failure gives it up again.
       await this.intake.recordFailure(
         this.mailbox.address,
-        `mail uid ${mail.uid}: could not be processed: ${code} (${MAX_ATTEMPTS} attempts)`,
+        withSender(
+          `mail uid ${mail.uid}: could not be processed: ${code} (${MAX_ATTEMPTS} attempts)`,
+          read && 'meta' in read ? read.meta : undefined,
+        ),
       );
       this.attempts.delete(mailId);
       this.logger.warn(
@@ -141,21 +154,26 @@ export class EmailIntakeUseCase {
     }
   }
 
-  private async take(mail: IntakeMail): Promise<IntakeResult> {
-    let parsed: ParsedMail | null = null;
-    let unreadable: string | null = null;
+  private async read(mail: IntakeMail): Promise<ReadMail> {
     try {
-      parsed = await this.readMail(mail.source, {
+      const parsed = await this.readMail(mail.source, {
         attachmentBytes: EMAIL_INTAKE_POLICY.maxBytes,
         mailBytes: MAIL_HELD_BYTES,
       });
+      return {
+        parsed,
+        meta: emailMeta(parsed, mail.internalDate, this.settings.authservId),
+      };
     } catch (err) {
       if (!(err instanceof UnreadableMailError)) throw err;
-      unreadable = err.message;
+      return { unreadable: err.message };
     }
+  }
 
+  private async take(mail: IntakeMail, read: ReadMail): Promise<IntakeResult> {
+    const messageId = 'parsed' in read ? read.parsed.messageId : null;
     const messageKey = sha256(
-      parsed?.messageId ?? `uid:${mail.uidValidity}:${mail.uid}`,
+      messageId ?? `uid:${mail.uidValidity}:${mail.uid}`,
     );
     if (await this.intake.isProcessed(messageKey)) {
       return this.duplicate(mail, messageKey);
@@ -164,14 +182,10 @@ export class EmailIntakeUseCase {
     const failures: string[] = [];
     let attachments = 0;
     let notice = null;
-    if (!parsed) {
-      failures.push(`${unreadable} (mail uid ${mail.uid})`);
+    if ('unreadable' in read) {
+      failures.push(`${read.unreadable} (mail uid ${mail.uid})`);
     } else {
-      const meta = emailMeta(
-        parsed,
-        mail.internalDate,
-        this.settings.authservId,
-      );
+      const { parsed, meta } = read;
       for (const [index, attachment] of parsed.attachments.entries()) {
         const name = describe(index, attachment.filename);
         if ('tooLarge' in attachment) {
@@ -218,7 +232,9 @@ export class EmailIntakeUseCase {
       messageKey,
       sourceMailbox: this.mailbox.address,
       attachments,
-      failures,
+      failures: failures.map((reason) =>
+        withSender(reason, 'meta' in read ? read.meta : undefined),
+      ),
       notice,
     });
     if (!recorded) return this.duplicate(mail, messageKey);
@@ -329,6 +345,18 @@ function withoutComments(header: string): string {
 /** The body for file.email_notice: whitespace collapsed, at most SNIPPET_LENGTH characters. */
 export function snippet(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, SNIPPET_LENGTH);
+}
+
+/**
+ * An email_intake_failure.failure_reason that says whom to ask for the report
+ * again (§4, #1099): the table has no column for the sender or the subject.
+ * Both come from the sender, so they are cut: a reason longer than its column
+ * would fail the transaction and hold back the mailbox or the scan.
+ */
+export function withSender(reason: string, meta?: EmailMeta): string {
+  if (!meta) return reason;
+  const domain = meta.senderDomain.slice(0, DOMAIN_LENGTH) || 'unknown domain';
+  return `${reason} (from ${domain}, subject "${snippet(meta.subject)}")`;
 }
 
 function describe(index: number, filename: string | null): string {

@@ -1,6 +1,12 @@
 import { pipeline, type Readable } from 'node:stream';
 import type { StoredFile } from '../domain/stored-file';
-import { fileFailed, fileReady, type EventCause } from './file-events';
+import { withSender } from './email-intake.use-case';
+import {
+  emailMetaOf,
+  fileFailed,
+  fileReady,
+  type EventCause,
+} from './file-events';
 import { StoredBytesMismatchError } from './file-errors';
 import type { FileRepository, ScanOutcome } from './ports/file.repository';
 import {
@@ -43,6 +49,10 @@ export type ScanResult = 'READY' | 'FAILED' | 'SKIPPED';
  *   retries, then dead-letters to file-service.virus-scan.dlq and the file
  *   stays PROCESSING until the job is replayed.
  *
+ * A FAILED file that came by email also gets one email_intake_failure row in
+ * that transaction (§4, #1099), so the OPERATOR can ask the sender for the
+ * report again.
+ *
  * Idempotent on the file's status: a job for a file that is not PROCESSING
  * any more (a redelivery, a replay) or deleted is SKIPPED and publishes
  * nothing. recordScanOutcome checks PROCESSING again in its UPDATE, so two
@@ -54,6 +64,8 @@ export class ScanFileUseCase {
     private readonly files: FileRepository,
     private readonly scanner: VirusScannerPort,
     private readonly logger: ScanLogger,
+    /** INTAKE_ADDRESS: source_mailbox of the rows written here. */
+    private readonly intakeAddress: string,
   ) {}
 
   async execute(fileId: string, job: EventCause): Promise<ScanResult> {
@@ -111,6 +123,15 @@ export class ScanFileUseCase {
       outcome.status === 'READY'
         ? fileReady(job, file)
         : fileFailed(job, file, outcome.failureReason);
+    if (outcome.status === 'FAILED' && file.ingestChannel === 'EMAIL_INTAKE') {
+      outcome = {
+        ...outcome,
+        intakeFailure: {
+          sourceMailbox: this.intakeAddress,
+          reason: withSender(outcome.failureReason, emailMetaOf(job)),
+        },
+      };
+    }
     const changed = await this.files.recordScanOutcome(
       file.fileId,
       outcome,

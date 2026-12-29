@@ -6,7 +6,12 @@ import {
 } from '../../test/support/fakes';
 import { givenStoredFile } from '../../test/support/stored';
 import type { StoredFile } from '../domain/stored-file';
-import { PRODUCER, SCAN_REQUESTED } from './file-events';
+import {
+  PRODUCER,
+  SCAN_REQUESTED,
+  SCAN_REQUESTED_EMAIL,
+  type EmailMeta,
+} from './file-events';
 import { FAILURE_REASONS, ScanFileUseCase } from './scan-file.use-case';
 
 describe('ScanFileUseCase', () => {
@@ -41,11 +46,17 @@ describe('ScanFileUseCase', () => {
     logs = [];
     const logger = (level: string) => (message: string) =>
       logs.push({ level, message });
-    scan = new ScanFileUseCase(storage, files, scanner, {
-      log: logger('log'),
-      warn: logger('warn'),
-      error: logger('error'),
-    });
+    scan = new ScanFileUseCase(
+      storage,
+      files,
+      scanner,
+      {
+        log: logger('log'),
+        warn: logger('warn'),
+        error: logger('error'),
+      },
+      'intake@agricontract.local',
+    );
   });
 
   it('clean: READY and one file.ready, caused by the job, with the five contract fields', async () => {
@@ -169,6 +180,102 @@ describe('ScanFileUseCase', () => {
       'FAILED',
     );
     expect(files.failureReasons.get(file.fileId)).toBe(FAILURE_REASONS.missing);
+  });
+
+  describe('a file that came by email (#1099)', () => {
+    const emailMeta: EmailMeta = {
+      senderDomain: 'vinacontrol.com.vn',
+      spfDkimResult: 'NONE',
+      subject: 'Report 123',
+      receivedAt: '2026-12-29T02:00:05.000Z',
+    };
+    const emailed = () => uploaded({ ingestChannel: 'EMAIL_INTAKE' });
+    const emailJobFor = (
+      file: StoredFile,
+      meta: EmailMeta | undefined = emailMeta,
+    ): EventEnvelope =>
+      createEnvelope({
+        eventType: SCAN_REQUESTED_EMAIL,
+        producer: PRODUCER,
+        aggregateId: file.fileId,
+        payload: { fileId: file.fileId, ...(meta ? { emailMeta: meta } : {}) },
+      });
+    const infected = () => {
+      scanner.verdict = { clean: false, signature: 'Eicar-Test-Signature' };
+    };
+
+    it.each<[string, string, (file: StoredFile) => void]>([
+      ['a virus', FAILURE_REASONS.virus, infected],
+      [
+        'stored bytes that are not the upload',
+        FAILURE_REASONS.integrity,
+        (file) => {
+          const object = storage.objects.get(file.fileId)!;
+          object.bytes = Buffer.alloc(object.bytes.length, 9);
+        },
+      ],
+      [
+        'a missing object',
+        FAILURE_REASONS.missing,
+        (file) => storage.objects.delete(file.fileId),
+      ],
+    ])(
+      '%s: one intake failure naming the sender and the subject, once for a redelivered job; file.failed as it was',
+      async (_, reason, breakIt) => {
+        const file = emailed();
+        breakIt(file);
+        const job = emailJobFor(file);
+
+        await expect(scan.execute(file.fileId, job)).resolves.toBe('FAILED');
+        await expect(scan.execute(file.fileId, job)).resolves.toBe('SKIPPED');
+
+        expect(files.intakeFailures).toEqual([
+          {
+            fileId: file.fileId,
+            sourceMailbox: 'intake@agricontract.local',
+            reason: `${reason} (from vinacontrol.com.vn, subject "Report 123")`,
+          },
+        ]);
+        expect(files.failureReasons.get(file.fileId)).toBe(reason);
+        expect(files.outbox).toHaveLength(1);
+        expect(files.outbox[0].payload).toEqual({
+          fileId: file.fileId,
+          uploadedBy: file.uploadedBy,
+          ingestChannel: 'EMAIL_INTAKE',
+          failureReason: reason,
+        });
+      },
+    );
+
+    it('a job without emailMeta still leaves the row, with the reason alone', async () => {
+      const file = emailed();
+      infected();
+
+      await scan.execute(file.fileId, jobFor(file));
+
+      expect(files.intakeFailures.map((f) => f.reason)).toEqual([
+        FAILURE_REASONS.virus,
+      ]);
+    });
+
+    it('a clean one leaves no row', async () => {
+      const file = emailed();
+
+      await scan.execute(file.fileId, emailJobFor(file));
+
+      expect(files.intakeFailures).toEqual([]);
+    });
+
+    it('a DIRECT_UPLOAD that fails the scan leaves no row', async () => {
+      const file = uploaded();
+      infected();
+
+      await expect(scan.execute(file.fileId, jobFor(file))).resolves.toBe(
+        'FAILED',
+      );
+
+      expect(files.intakeFailures).toEqual([]);
+    });
   });
 
   describe('a failure without a verdict throws (retry, then DLQ) and changes nothing', () => {

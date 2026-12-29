@@ -16,7 +16,13 @@ export class IdempotencyKeyTakenError extends Error {
 
 /** What the virus scan decided (§2.2): PROCESSING → READY or → FAILED. */
 export type ScanOutcome =
-  { status: 'READY' } | { status: 'FAILED'; failureReason: string };
+  | { status: 'READY' }
+  | {
+      status: 'FAILED';
+      failureReason: string;
+      /** EMAIL_INTAKE only: the email_intake_failure row for the OPERATOR (§4, #1099). */
+      intakeFailure?: { sourceMailbox: string; reason: string };
+    };
 
 /**
  * The `file` table (file-service-phase2-design.md §8) and the outbox its
@@ -34,7 +40,8 @@ export interface FileRepository {
   insert(file: StoredFile, events?: readonly FileEvent[]): Promise<void>;
   /**
    * Moves a PROCESSING, not deleted row to the outcome and writes `event`
-   * (file.ready / file.failed) in the same transaction. Returns false and
+   * (file.ready / file.failed), and the outcome's intakeFailure if it has
+   * one, in the same transaction. Returns false and
    * writes nothing when the row is not PROCESSING any more (an earlier scan
    * of the same file already decided) or was deleted: one outcome, one event.
    */

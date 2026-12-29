@@ -65,17 +65,19 @@ const CLAMD_TIMEOUT_MS = 60_000;
     },
     {
       provide: ScanFileUseCase,
-      inject: [OBJECT_STORAGE, FILE_REPOSITORY, VIRUS_SCANNER],
+      inject: [OBJECT_STORAGE, FILE_REPOSITORY, VIRUS_SCANNER, ConfigService],
       useFactory: (
         storage: ObjectStoragePort,
         files: FileRepository,
         scanner: VirusScannerPort,
+        config: ConfigService<AppConfig, true>,
       ) =>
         new ScanFileUseCase(
           storage,
           files,
           scanner,
           new Logger(ScanFileUseCase.name),
+          config.get('intakeAddress', { infer: true }),
         ),
     },
     ConfirmChannelPublisher,

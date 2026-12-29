@@ -69,11 +69,13 @@ describe('VirusScanConsumer through handleDelivery (ack / retry / DLQ)', () => {
         if (requeue === false) channel.dead += 1;
       },
     };
-    const scan = new ScanFileUseCase(storage, files, scanner, {
-      log() {},
-      warn() {},
-      error() {},
-    });
+    const scan = new ScanFileUseCase(
+      storage,
+      files,
+      scanner,
+      { log() {}, warn() {}, error() {} },
+      'intake@agricontract.local',
+    );
     consumer = new VirusScanConsumer(scan);
   });
 

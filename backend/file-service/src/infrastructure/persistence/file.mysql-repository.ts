@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { MysqlOutboxStore, Outbox } from '@agricontract/eventing';
 import type {
   Pool,
@@ -101,6 +102,18 @@ export class FileMysqlRepository implements FileRepository {
         ],
       );
       if (result.affectedRows !== 1) return false;
+      if (outcome.status === 'FAILED' && outcome.intakeFailure) {
+        await conn.execute(
+          `INSERT INTO email_intake_failure (failure_id, file_id, source_mailbox, failure_reason)
+           VALUES (?, ?, ?, ?)`,
+          [
+            randomUUID(),
+            fileId,
+            outcome.intakeFailure.sourceMailbox,
+            outcome.intakeFailure.reason,
+          ],
+        );
+      }
       await this.outbox.enqueue(conn, fileEnvelope(event));
       return true;
     });

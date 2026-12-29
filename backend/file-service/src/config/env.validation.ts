@@ -45,6 +45,11 @@ export interface AppConfig {
   /** Period of the lifecycle job (orphans, expiry, pending and stray blobs, #276); 0 = off. */
   lifecycleIntervalMs: number;
   /**
+   * The address mails are sent to; email_intake_failure.source_mailbox. Also set with the intake off: a scan job left
+   * from when it was on still needs it (#1099).
+   */
+  intakeAddress: string;
+  /**
    * The email intake bridge (#275): the `intake@...` IMAP mailbox. null =
    * off, which is the default: it is on only when INTAKE_IMAP_HOST is set
    * (compose sets it to its GreenMail). Then INTAKE_IMAP_USERNAME and
@@ -57,7 +62,7 @@ export interface AppConfig {
     username: string;
     password: string;
     mailbox: string;
-    /** The address mails are sent to; email_intake_failure.source_mailbox. */
+    /** intakeAddress. */
     address: string;
     pollIntervalMs: number;
     /**
@@ -154,6 +159,8 @@ export function validate(env: Record<string, unknown>): AppConfig {
     );
   }
 
+  const intakeAddress = text('INTAKE_ADDRESS', 'intake@agricontract.local');
+
   const config: AppConfig = {
     db: {
       host: text('DB_HOST', 'localhost'),
@@ -185,6 +192,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
     // Every 5 minutes, as notification-service's DlqMonitor.
     dlqCheckIntervalMs: millis('FILE_DLQ_CHECK_INTERVAL_MS', 300_000),
     lifecycleIntervalMs: millis('FILE_LIFECYCLE_INTERVAL_MS', 3_600_000),
+    intakeAddress,
     intake:
       env.INTAKE_IMAP_HOST === undefined
         ? null
@@ -195,7 +203,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
             username: required('INTAKE_IMAP_USERNAME'),
             password: required('INTAKE_IMAP_PASSWORD'),
             mailbox: text('INTAKE_IMAP_MAILBOX', 'INBOX'),
-            address: text('INTAKE_ADDRESS', 'intake@agricontract.local'),
+            address: intakeAddress,
             pollIntervalMs: millis('INTAKE_POLL_INTERVAL_MS', 300_000),
             authservId:
               env.INTAKE_AUTHSERV_ID === undefined

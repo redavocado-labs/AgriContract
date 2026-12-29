@@ -12,6 +12,7 @@
  * an IMAP folder, an intake address and a bucket of its own.
  */
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import {
   DeleteBucketCommand,
   DeleteObjectCommand,
@@ -133,6 +134,7 @@ describe('email intake on GreenMail, SeaweedFS, MySQL and clamd', () => {
       fileRepo,
       new ClamdScanner({ ...config.clamav, timeoutMs: 30_000 }),
       quiet,
+      address,
     );
   });
 
@@ -145,13 +147,14 @@ describe('email intake on GreenMail, SeaweedFS, MySQL and clamd', () => {
           [...ids, ...keys],
         ]);
       }
-      if (ids.length > 0) {
-        await pool.query('DELETE FROM file WHERE file_id IN (?)', [ids]);
-      }
+      // Before the files: its file_id references them.
       await pool.query(
         'DELETE FROM email_intake_failure WHERE source_mailbox = ?',
         [address],
       );
+      if (ids.length > 0) {
+        await pool.query('DELETE FROM file WHERE file_id IN (?)', [ids]);
+      }
       await pool.query(
         'DELETE FROM email_intake_message WHERE source_mailbox = ?',
         [address],
@@ -274,16 +277,33 @@ describe('email intake on GreenMail, SeaweedFS, MySQL and clamd', () => {
       },
     });
 
-    // The Word file: one failure for the Operator.
-    const failures = await rows(
-      'SELECT * FROM email_intake_failure WHERE source_mailbox = ?',
-      [address],
-    );
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toMatchObject({ file_id: null, reviewed_by_admin: 0 });
-    expect(failures[0].failure_reason).toContain(
-      'application/msword not accepted',
-    );
+    // One failure each for the Operator: the Word file, refused at intake, and EICAR, rejected by the scan (#1099).
+    const failures = () =>
+      rows(
+        'SELECT file_id, failure_reason, reviewed_by_admin FROM email_intake_failure WHERE source_mailbox = ? ORDER BY file_id',
+        [address],
+      );
+    const expected = [
+      {
+        file_id: null,
+        failure_reason:
+          'attachment 1 "report.docx": type application/msword not accepted (PDF, JPEG or PNG) (from sgs.example.com, subject "Report as Word")',
+        reviewed_by_admin: 0,
+      },
+      {
+        file_id: failed[0].aggregateId,
+        failure_reason:
+          'virus detected (from sgs.example.com, subject "Report (second copy)")',
+        reviewed_by_admin: 0,
+      },
+    ];
+    expect(await failures()).toEqual(expected);
+
+    // The scan jobs redelivered: no second row.
+    for (const job of jobs) {
+      await expect(scan.execute(job.aggregateId, job)).resolves.toBe('SKIPPED');
+    }
+    expect(await failures()).toEqual(expected);
 
     // Polled again, and the same report delivered a second time: nothing new.
     await append(reportMail);
@@ -291,6 +311,76 @@ describe('email intake on GreenMail, SeaweedFS, MySQL and clamd', () => {
     expect(await messages()).toHaveLength(4);
     expect(await files()).toHaveLength(2);
     expect(await outbox(ids)).toHaveLength(after.length);
+  });
+
+  it('a file whose object is gone or changed gets its row too; row, status and event roll back together', async () => {
+    const known = new Set((await files()).map((f) => f.file_id as string));
+    for (const subject of ['Report gone', 'Report changed']) {
+      await append(
+        buildMail({
+          subject,
+          attachments: [
+            { filename: 'r.pdf', contentType: 'application/pdf', bytes: PDF },
+          ],
+        }),
+      );
+    }
+    await intake.poll(50);
+    const ids = (await files())
+      .map((f) => f.file_id as string)
+      .filter((id) => !known.has(id));
+    const jobs = await outbox(ids);
+    expect(jobs).toHaveLength(2);
+    const [gone, changed] = jobs;
+    await storage.delete(gone.aggregateId);
+    const other = Buffer.alloc(PDF.length, 1);
+    await storage.put(changed.aggregateId, Readable.from([other]), {
+      contentType: 'application/pdf',
+      contentLength: other.length,
+    });
+    const state = async () => ({
+      statuses: (
+        await rows('SELECT status FROM file WHERE file_id IN (?)', [ids])
+      ).map((r) => r.status as string),
+      events: (await outbox(ids)).length,
+      reasons: (
+        await rows(
+          'SELECT failure_reason FROM email_intake_failure WHERE file_id IN (?) ORDER BY failure_reason',
+          [ids],
+        )
+      ).map((r) => r.failure_reason as string),
+    });
+
+    // A source_mailbox longer than its column: the row cannot be written, so nothing is.
+    const unwritable = new ScanFileUseCase(
+      storage,
+      new FileMysqlRepository(pool),
+      new ClamdScanner({ ...config.clamav, timeoutMs: 30_000 }),
+      quiet,
+      'x'.repeat(256),
+    );
+    await expect(unwritable.execute(gone.aggregateId, gone)).rejects.toThrow();
+    expect(await state()).toEqual({
+      statuses: ['PROCESSING', 'PROCESSING'],
+      events: 2,
+      reasons: [],
+    });
+
+    for (const job of jobs) {
+      await expect(scan.execute(job.aggregateId, job)).resolves.toBe('FAILED');
+    }
+    expect(await state()).toEqual({
+      statuses: ['FAILED', 'FAILED'],
+      events: 4,
+      reasons: [
+        expect.stringMatching(
+          /^stored bytes do not match the upload \(from sgs\.example\.com, subject "Report (gone|changed)"\)$/,
+        ),
+        expect.stringMatching(
+          /^stored object missing \(from sgs\.example\.com, subject "Report (gone|changed)"\)$/,
+        ),
+      ],
+    });
   });
 
   it('a mail that fails every time is given up on its 3rd poll: flagged \\Seen, one failure row, and the mail behind it goes', async () => {
@@ -342,7 +432,7 @@ describe('email intake on GreenMail, SeaweedFS, MySQL and clamd', () => {
       [address, '%could not be processed%'],
     );
     expect(failures.map((f) => f.failure_reason as string)).toEqual([
-      `mail uid ${poison}: could not be processed: ECONNREFUSED (3 attempts)`,
+      `mail uid ${poison}: could not be processed: ECONNREFUSED (3 attempts) (from sgs.example.com, subject "Report that cannot be stored")`,
     ]);
     // Only the mail behind it is recorded as processed.
     expect(await messages()).toHaveLength(before + 1);

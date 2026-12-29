@@ -119,6 +119,12 @@ export class InMemoryFileRepository implements FileRepository {
   readonly outbox: EventEnvelope[] = [];
   /** failure_reason of the FAILED rows. */
   readonly failureReasons = new Map<string, string>();
+  /** email_intake_failure rows written with a scan outcome. */
+  readonly intakeFailures: {
+    fileId: string;
+    sourceMailbox: string;
+    reason: string;
+  }[] = [];
   insertError: Error | null = null;
   findError: Error | null = null;
   recordError: Error | null = null;
@@ -155,6 +161,9 @@ export class InMemoryFileRepository implements FileRepository {
     row.status = outcome.status;
     if (outcome.status === 'FAILED') {
       this.failureReasons.set(fileId, outcome.failureReason);
+      if (outcome.intakeFailure) {
+        this.intakeFailures.push({ fileId, ...outcome.intakeFailure });
+      }
     }
     this.outbox.push(fileEnvelope(event));
     return Promise.resolve(true);

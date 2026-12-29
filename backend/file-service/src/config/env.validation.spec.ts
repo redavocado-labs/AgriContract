@@ -37,6 +37,7 @@ describe('validate (environment)', () => {
       clamav: { host: 'localhost', port: 3410 },
       dlqCheckIntervalMs: 300_000,
       lifecycleIntervalMs: 3_600_000,
+      intakeAddress: 'intake@agricontract.local',
       intake: null,
     });
   });
