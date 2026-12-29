@@ -55,8 +55,11 @@ class StaffInspectionContractTest {
                 .header("X-User-Id", UUID.randomUUID()).header("X-User-Role", role);
     }
     private StaffAssignmentQuery.Assignment row() {
+        return row(INSPECTOR);
+    }
+    private StaffAssignmentQuery.Assignment row(String inspector) {
         return new StaffAssignmentQuery.Assignment(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
-                UUID.randomUUID().toString(), INSPECTOR, Instant.parse("2026-11-20T00:00:00Z"),
+                UUID.randomUUID().toString(), inspector, Instant.parse("2026-11-20T00:00:00Z"),
                 Instant.parse("2026-11-21T00:00:00Z"), Status.PENDING);
     }
 
@@ -91,13 +94,36 @@ class StaffInspectionContractTest {
         verifyNoInteractions(inspectors);
     }
 
-    @Test void authoritativeNullIsPreservedButDependencyFailureIsNotAnEmptyOrganisation() throws Exception {
+    @Test void authoritativeNullIsPreserved() throws Exception {
         when(assignments.list(isNull(), eq(0), eq(20), any())).thenReturn(new StaffAssignmentQuery.Page(List.of(row()), 1));
         when(inspectors.loadInspectorOrganizationName(INSPECTOR)).thenReturn(null);
         var response = mvc.perform(request("", "OPERATOR")).andExpect(status().isOk()).andReturn();
         assertThat(json.readTree(response.getResponse().getContentAsString()).path("content").get(0).get("inspectorOrgName").isNull()).isTrue();
-        when(inspectors.loadInspectorOrganizationName(INSPECTOR)).thenThrow(new EligibilityUnavailableException());
-        mvc.perform(request("", "OPERATOR")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test void profileFailureKeepsAllRowsAndPaginationWithoutFurtherLookups() throws Exception {
+        String failed = UUID.randomUUID().toString(), later = UUID.randomUUID().toString();
+        var first = row(INSPECTOR); var second = row(failed); var third = row(later); var fourth = row(INSPECTOR);
+        when(assignments.list(isNull(), eq(1), eq(4), any()))
+                .thenReturn(new StaffAssignmentQuery.Page(List.of(first, second, third, fourth), 11));
+        when(inspectors.loadInspectorOrganizationName(INSPECTOR)).thenReturn("Known organisation");
+        when(inspectors.loadInspectorOrganizationName(failed)).thenThrow(new EligibilityUnavailableException());
+        var response = mvc.perform(request("?page=1&size=4", "OPERATOR")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1)).andExpect(jsonPath("$.size").value(4))
+                .andExpect(jsonPath("$.totalElements").value(11)).andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.content.length()").value(4))
+                .andExpect(jsonPath("$.content[0].commissionId").value(first.commissionId()))
+                .andExpect(jsonPath("$.content[1].commissionId").value(second.commissionId()))
+                .andExpect(jsonPath("$.content[2].commissionId").value(third.commissionId()))
+                .andExpect(jsonPath("$.content[3].commissionId").value(fourth.commissionId())).andReturn();
+        var content = json.readTree(response.getResponse().getContentAsString()).path("content");
+        assertThat(content.get(0).get("inspectorOrgName").asText()).isEqualTo("Known organisation");
+        assertThat(content.get(1).get("inspectorOrgName").isNull()).isTrue();
+        assertThat(content.get(2).get("inspectorOrgName").isNull()).isTrue();
+        assertThat(content.get(3).get("inspectorOrgName").asText()).isEqualTo("Known organisation");
+        verify(inspectors).loadInspectorOrganizationName(INSPECTOR);
+        verify(inspectors).loadInspectorOrganizationName(failed);
+        verifyNoMoreInteractions(inspectors);
     }
 
     @ParameterizedTest @ValueSource(strings = {"BUYER", "SELLER", "ADMIN", "INSPECTOR", "ARBITRATOR"})

@@ -4,7 +4,9 @@ import com.agricontract.inspection.application.port.*;
 import com.agricontract.inspection.application.readmodel.InspectorAssignment.Status;
 import com.agricontract.inspection.application.readmodel.StaffInspectionPage;
 import com.agricontract.inspection.application.exception.Level2OperationException;
+import com.agricontract.inspection.application.exception.EligibilityUnavailableException;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -34,11 +36,19 @@ public class ListStaffInspectionAssignments {
         var found = transactions.inReadOnlyTransaction(() -> assignments.list(status, page, size, clock.instant()));
         // Remote profile reads stay outside the database transaction. Cache only within this request.
         Map<String, String> names = new HashMap<>();
-        var rows = found.content().stream().map(a -> {
-            if (!names.containsKey(a.inspectorId())) names.put(a.inspectorId(), inspectors.loadInspectorOrganizationName(a.inspectorId()));
-            return new StaffInspectionPage.Row(a.commissionId(), a.contractId(), a.milestoneId(), a.inspectorId(),
-                    names.get(a.inspectorId()), a.assignedAt(), a.reportDueAt(), a.status());
-        }).toList();
+        var rows = new ArrayList<StaffInspectionPage.Row>(found.content().size());
+        boolean unavailable = false;
+        for (var a : found.content()) {
+            if (!unavailable && !names.containsKey(a.inspectorId())) {
+                try {
+                    names.put(a.inspectorId(), inspectors.loadInspectorOrganizationName(a.inspectorId()));
+                } catch (EligibilityUnavailableException failure) {
+                    unavailable = true;
+                }
+            }
+            rows.add(new StaffInspectionPage.Row(a.commissionId(), a.contractId(), a.milestoneId(), a.inspectorId(),
+                    names.get(a.inspectorId()), a.assignedAt(), a.reportDueAt(), a.status()));
+        }
         return new StaffInspectionPage(rows, page, size, found.totalElements(), (found.totalElements() + size - 1) / size);
     }
 }
