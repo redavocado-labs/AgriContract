@@ -66,8 +66,9 @@ public class RepresentativeRepositoriesImpl implements RepresentativeRequestRepo
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<NoticeTarget> use(String tokenHash, Instant at) {
-        return tokens.findByIdForUpdate(tokenHash).filter(t -> t.getUsedAt() == null).map(t -> {
+    public Optional<NoticeTarget> use(String tokenHash, String organizationId, Instant at) {
+        return tokens.findByIdForUpdate(tokenHash).filter(t -> t.getUsedAt() == null)
+                .filter(t -> t.getOrganizationId().equals(organizationId)).map(t -> {
             t.setUsedAt(at);
             tokens.saveAndFlush(t);
             return new NoticeTarget(t.getOrganizationId(), t.getMemberUserId());

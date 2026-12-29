@@ -63,6 +63,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -215,18 +216,20 @@ class ListingStatusIntegrationTest {
                 .extracting("code").isEqualTo(ReservationConflictException.LISTING_STATE_CONFLICT);
     }
 
-    private void memberOf(boolean suspended, String organizationStatus) {
+    private void memberOf(boolean suspended, String organizationStatus, String... permissions) {
         when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
                 new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "HTX Ea Tu"), suspended,
-                organizationStatus)));
+                organizationStatus, Set.of(permissions))));
     }
 
-    // D132 (#836): a suspended member, or one of an organization that is not VERIFIED, can stop selling, not start
+    // D132 (#836): a suspended member, one of an organization that is not VERIFIED, or one without TRADE can stop
+    // selling, not start
     @ParameterizedTest
-    @CsvSource({"true, VERIFIED", "false, SUSPENDED"})
-    void reopen_byAMemberNotInGoodStanding_is403_andChangesNothing_closeStaysAllowed(boolean suspended,
-                                                                                     String organizationStatus) {
-        memberOf(suspended, organizationStatus);
+    @CsvSource({"true, VERIFIED, TRADE", "false, SUSPENDED, TRADE", "false, VERIFIED, ''", "false, VERIFIED, SIGN"})
+    void reopen_byAMemberWhoMayNotTrade_is403_andChangesNothing_closeStaysAllowed(boolean suspended,
+                                                                                  String organizationStatus,
+                                                                                  String permission) {
+        memberOf(suspended, organizationStatus, permission.isEmpty() ? new String[0] : new String[]{permission});
         closeUseCase.execute(SELLER, LISTING_ID.value(), key());
         String token = listingRepository.findById(LISTING_ID).orElseThrow().getVersionToken();
         String reopenKey = key();
@@ -237,7 +240,7 @@ class ListingStatusIntegrationTest {
         assertThat(row()).containsEntry("status", "CLOSED").containsEntry("close_reason", "SELLER_CLOSED");
         assertThat(listingRepository.findById(LISTING_ID).orElseThrow().getVersionToken()).isEqualTo(token);
         // the refused request did not use up its key
-        memberOf(false, "VERIFIED");
+        memberOf(false, "VERIFIED", "TRADE");
         reopenUseCase.execute(SELLER, LISTING_ID.value(), reopenKey);
         assertThat(row()).containsEntry("status", "AVAILABLE");
     }

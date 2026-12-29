@@ -58,6 +58,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -257,19 +258,20 @@ class UpdateListingIntegrationTest {
                 .isInstanceOf(PlotNotOwnedException.class);
     }
 
-    private void memberOf(boolean suspended, String organizationStatus) {
+    private void memberOf(boolean suspended, String organizationStatus, String... permissions) {
         when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
                 new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "HTX Ea Tu"), suspended,
-                organizationStatus)));
+                organizationStatus, Set.of(permissions))));
     }
 
     // D132 (#836): the same organization check as createListing
     @ParameterizedTest
-    @CsvSource({"true, VERIFIED", "false, SUSPENDED"})
-    void aMemberNotInGoodStanding_is403_andNothingChanges(boolean suspended, String organizationStatus) {
+    @CsvSource({"true, VERIFIED, TRADE", "false, SUSPENDED, TRADE", "false, VERIFIED, ''", "false, VERIFIED, SIGN"})
+    void aMemberWhoMayNotTrade_is403_andNothingChanges(boolean suspended, String organizationStatus,
+                                                       String permission) {
         Map<String, Object> before = row();
         String token = token();
-        memberOf(suspended, organizationStatus);
+        memberOf(suspended, organizationStatus, permission.isEmpty() ? new String[0] : new String[]{permission});
 
         assertThatThrownBy(() -> edit("60000")).isInstanceOf(ActorNotEligibleException.class);
 
@@ -277,7 +279,7 @@ class UpdateListingIntegrationTest {
         assertThat(token()).isEqualTo(token);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM listing_edit_keys", Integer.class)).isZero();
 
-        memberOf(false, "VERIFIED");
+        memberOf(false, "VERIFIED", "TRADE");
         assertThat(edit("60000").offeredQuantity()).isEqualByComparingTo("60000");
     }
 

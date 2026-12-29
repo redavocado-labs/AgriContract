@@ -217,6 +217,17 @@ class ListingSearchIntegrationTest {
                 "seller-c", null))).containsExactly("r-3");
     }
 
+    // #836: suggestListings offers organization names, so picking one must find its listings
+    @Test
+    void q_matchesTheSellerOrganizationName_andAListingWithoutOneIsStillFoundByItsProductName() {
+        jdbcTemplate.update("UPDATE listings SET seller_org_name = 'HTX Ea Tu' WHERE listing_id = 'a-2'");
+
+        assertThat(ids(filter("htx ea", null, null, null, null, null, null, false, null, null)))
+                .containsExactly("a-2");
+        assertThat(ids(filter("robusta", null, null, null, null, null, null, false, null, null)))
+                .containsExactly("r-3", "r-1");
+    }
+
     @Test
     void closedAndSuspendedListings_neverMatch() {
         jdbcTemplate.update("UPDATE listings SET status = 'CLOSED', close_reason = 'SELLER_CLOSED' "

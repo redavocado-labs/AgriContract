@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -55,6 +56,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -164,7 +166,7 @@ class CreateListingUseCaseImplTest {
                 plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));
         when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
                 new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe Tay Nguyen"), false,
-                "VERIFIED")));
+                "VERIFIED", Set.of("TRADE"))));
         when(listingRepository.save(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
         ListingResponse response = create(request(List.of("plot-1")));
@@ -178,7 +180,19 @@ class CreateListingUseCaseImplTest {
     @CsvSource({"true, VERIFIED", "false, SUSPENDED", "false, PENDING_REVIEW"})
     void execute_suspendedMemberOrUnverifiedOrganization_is403_andSavesNothing(boolean suspended, String status) {
         when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
-                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe"), suspended, status)));
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe"), suspended, status,
+                Set.of("TRADE"))));
+
+        assertRejectedBeforeAnyLookup(ActorNotEligibleException.class);
+    }
+
+    // [] is what a replaced legal representative holds after an approved change of representative
+    @ParameterizedTest
+    @ValueSource(strings = {"", "SIGN"})
+    void execute_memberWithoutTrade_is403_andSavesNothing(String permission) {
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(new SellerOrganizationPort.SellerMembership(
+                new SellerOrganization("6f1c2a5e-0000-4000-8000-000000000001", "Cty Ca Phe"), false, "VERIFIED",
+                permission.isEmpty() ? Set.of() : Set.of(permission))));
 
         assertRejectedBeforeAnyLookup(ActorNotEligibleException.class);
     }

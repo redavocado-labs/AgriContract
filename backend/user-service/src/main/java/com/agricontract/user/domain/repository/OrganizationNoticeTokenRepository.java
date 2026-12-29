@@ -9,8 +9,9 @@ public interface OrganizationNoticeTokenRepository {
     // Caller's transaction.
     void insert(String tokenHash, String organizationId, String memberUserId, Instant createdAt);
 
-    // Marks the token used and returns whom it names; empty when unknown or already used. Caller's transaction.
-    Optional<NoticeTarget> use(String tokenHash, Instant at);
+    // Marks the token used and returns whom it names; empty when unknown, already used or of another organization
+    // (then it stays unused). Caller's transaction.
+    Optional<NoticeTarget> use(String tokenHash, String organizationId, Instant at);
 
     record NoticeTarget(String organizationId, String memberUserId) {
     }
