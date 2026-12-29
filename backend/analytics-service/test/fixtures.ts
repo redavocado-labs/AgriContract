@@ -73,7 +73,7 @@ export function validPayload(eventType: string): Record<string, unknown> {
   }
 }
 
-/** Valid values for the x-planned-properties of an event: fields the YAML has but contract-service does not send yet. */
+/** Valid values for the planned fields of an event: those analytics accepts but contract-service does not send yet. */
 export function plannedPayload(eventType: string): Record<string, unknown> {
   const organizations = { buyerOrganizationId: randomUUID(), sellerOrganizationId: null };
   switch (eventType) {
@@ -86,6 +86,7 @@ export function plannedPayload(eventType: string): Record<string, unknown> {
         onTimeMilestones: 2,
         settledQuantityKg: 1500.5,
         settledAmount: '120000000.00',
+        signedAt: '2026-10-12T05:00:00Z',
       };
     case 'contract.terminated':
       return { undeliveredQuantity: 500.5 };
