@@ -30,6 +30,8 @@ public class Organization {
     private String legalRepresentativeName;
     private String legalRepresentativeContact;
     private String legalRepresentativeUserId;
+    // Projection of reputation-service's lock of the organization; only the lock event consumer changes it.
+    private Instant lockedUntil;
 
     private Organization(String organizationId, String taxCode, OrganizationType type, TradingRole tradingRole,
                          String legalName, String address, OrganizationStatus status,
@@ -74,10 +76,12 @@ public class Organization {
                                             OrganizationStatus status, String legalRepresentativeName,
                                             String legalRepresentativeContact, String legalRepresentativeUserId,
                                             String bankCode, String bankAccountNumber, Instant createdAt,
-                                            Instant verifiedAt) {
-        return new Organization(organizationId, taxCode, type, tradingRole, legalName, address, status,
+                                            Instant verifiedAt, Instant lockedUntil) {
+        Organization organization = new Organization(organizationId, taxCode, type, tradingRole, legalName, address, status,
                 legalRepresentativeName, legalRepresentativeContact, legalRepresentativeUserId, bankCode,
                 bankAccountNumber, createdAt, verifiedAt);
+        organization.lockedUntil = lockedUntil;
+        return organization;
     }
 
     /**
@@ -104,6 +108,10 @@ public class Organization {
 
     public boolean isVerified() {
         return status == OrganizationStatus.VERIFIED;
+    }
+
+    public boolean isLockedAt(Instant now) {
+        return lockedUntil != null && lockedUntil.isAfter(now);
     }
 
     public String maskedBankAccount() {

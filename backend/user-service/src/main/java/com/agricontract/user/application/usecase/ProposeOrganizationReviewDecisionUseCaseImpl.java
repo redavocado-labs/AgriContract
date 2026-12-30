@@ -11,7 +11,6 @@ import com.agricontract.user.application.service.OrganizationReviewDecisions;
 import com.agricontract.user.application.service.OrganizationReviewViews;
 import com.agricontract.user.application.service.RequestFingerprint;
 import com.agricontract.user.domain.exception.OrganizationNotFoundException;
-import com.agricontract.user.domain.exception.OrganizationReviewConflictException;
 import com.agricontract.user.domain.model.OrganizationAuditEvent;
 import com.agricontract.user.domain.model.OrganizationReview;
 import com.agricontract.user.domain.model.ReviewProposal;
@@ -65,11 +64,6 @@ public class ProposeOrganizationReviewDecisionUseCaseImpl implements ProposeOrga
             if (claimed == IdempotencyStore.Outcome.REPLAY) {
                 return review;
             }
-            if (review.getKind() == OrganizationReviewKind.AUTHORIZATION) {
-                // authorization letters of existing members arrive with #837
-                throw new OrganizationReviewConflictException(OrganizationReviewConflictException.STATE_CONFLICT,
-                        review.getKind() + " reviews are not handled yet");
-            }
             Instant now = OrganizationClock.now(clock);
             ReviewProposal proposal = c.proposal();
             review.propose(c.actorId(), proposal, now);
@@ -78,6 +72,8 @@ public class ProposeOrganizationReviewDecisionUseCaseImpl implements ProposeOrga
                 case REJECT -> {
                     if (review.getKind() == OrganizationReviewKind.REPRESENTATIVE_CHANGE) {
                         decisions.representativeChangeRejected(review, c.actorId(), now);
+                    } else if (review.getKind() == OrganizationReviewKind.AUTHORIZATION) {
+                        decisions.authorizationRejected(review);
                     } else {
                         decisions.applicationRejected(review, now);
                     }

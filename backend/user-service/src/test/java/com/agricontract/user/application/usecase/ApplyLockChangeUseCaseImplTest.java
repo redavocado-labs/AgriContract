@@ -9,6 +9,7 @@ import com.agricontract.user.domain.model.vo.ContactInfo;
 import com.agricontract.user.domain.model.vo.LockAction;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
+import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,13 +36,14 @@ class ApplyLockChangeUseCaseImplTest {
     private static final Instant UNTIL = Instant.parse("2026-12-31T16:59:59.999Z");
 
     @Mock private UserProfileRepository repository;
+    @Mock private OrganizationRepository organizations;
     @Mock private LockChangePublisher publisher;
 
     private ApplyLockChangeUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new ApplyLockChangeUseCaseImpl(repository, publisher, new DirectTransactionRunner());
+        useCase = new ApplyLockChangeUseCaseImpl(repository, organizations, publisher, new DirectTransactionRunner());
     }
 
     @Test
@@ -68,6 +70,18 @@ class ApplyLockChangeUseCaseImplTest {
 
         verify(publisher).lockChanged(reloaded, command);
         verify(repository, never()).applyLock(any(), any(), anyLong());
+    }
+
+    @Test
+    void aLockOfAnOrganization_isAppliedToTheOrganizationAndTheUser() {
+        ApplyLockChangeCommand command = new ApplyLockChangeCommand("0b6f5c3e-9d1a-4e2b-8c7d-6a5b4c3d2e1f",
+                "0b6f5c3e-9d1a-4e2b-8c7d-6a5b4c3d2e1f", USER_ID, LockAction.LOCKED, UNTIL, "SIDE_SELLING", 5, "org");
+        when(repository.applyLock(ID, UNTIL, 5)).thenReturn(true);
+        when(repository.findById(ID)).thenReturn(Optional.of(profile(UNTIL)));
+
+        assertThat(useCase.execute(command)).isEqualTo(LockChangeOutcome.APPLIED);
+
+        verify(organizations).applyLockChange("org", UNTIL, 5);
     }
 
     @Test

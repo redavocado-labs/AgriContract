@@ -1,5 +1,6 @@
 package com.agricontract.user.application.service;
 
+import com.agricontract.user.domain.repository.OrganizationAuthorizationRepository;
 import com.agricontract.user.application.dto.OrganizationReviewResponse;
 import com.agricontract.user.domain.model.Organization;
 import com.agricontract.user.domain.model.OrganizationApplication;
@@ -34,6 +35,7 @@ public class OrganizationReviewViews {
     private final OrganizationApplicationRepository applications;
     private final RepresentativeRequestRepository requests;
     private final RepresentativeChangeRepository changes;
+    private final OrganizationAuthorizationRepository authorizations;
     private final OrganizationRepository organizations;
     private final UserProfileRepository users;
 
@@ -64,7 +66,8 @@ public class OrganizationReviewViews {
                         .map(OrganizationReviewResponse.Submission::of).orElse(null);
                 case REPRESENTATIVE_CHANGE -> submission = changes.findChangeByReview(review.getReviewId())
                         .map(OrganizationReviewResponse.Submission::of).orElse(null);
-                default -> { }
+                case AUTHORIZATION -> submission = authorizations.findByReview(review.getReviewId())
+                        .map(OrganizationReviewResponse.Submission::of).orElse(null);
             }
         }
         // An open application shows the organization of its tax code now: another approval may have created it since
@@ -119,7 +122,8 @@ public class OrganizationReviewViews {
                     .map(r -> r.documentIds()).orElse(List.of());
             case REPRESENTATIVE_CHANGE -> changes.findChangeByReview(review.getReviewId())
                     .map(c -> c.documentIds()).orElse(List.of());
-            default -> List.of();
+            case AUTHORIZATION -> authorizations.findByReview(review.getReviewId())
+                    .map(a -> List.of(a.getDocumentId())).orElse(List.of());
         };
     }
 }

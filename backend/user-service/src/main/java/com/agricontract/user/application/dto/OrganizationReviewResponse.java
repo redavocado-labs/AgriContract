@@ -1,5 +1,7 @@
 package com.agricontract.user.application.dto;
 
+import com.agricontract.user.application.service.OrganizationClock;
+import com.agricontract.user.domain.model.OrganizationAuthorization;
 import com.agricontract.user.domain.model.OrganizationApplication;
 import com.agricontract.user.domain.model.OrganizationReview;
 import com.agricontract.user.domain.model.RepresentativeChange;
@@ -38,6 +40,13 @@ public record OrganizationReviewResponse(String reviewId, String kind, String st
         public static Submission of(RepresentativeChange c) {
             return new Submission(null, null, null, null, c.newRepresentativeContact(), List.of(), null,
                     c.newRepresentativeUserId(), null, null, null, c.newRepresentativeName(), null, null, null, null);
+        }
+
+        public static Submission of(OrganizationAuthorization a) {
+            return new Submission(null, null, null, null, null,
+                    a.getPermissions().stream().sorted().map(Enum::name).toList(),
+                    LocalDate.ofInstant(a.getExpiresAt(), OrganizationClock.ZONE), a.getMemberUserId(), null, null,
+                    a.getLetterNumber(), null, null, null, null, null);
         }
 
         public static Submission of(OrganizationApplication a) {

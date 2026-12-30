@@ -43,6 +43,9 @@ public class OrganizationMembershipJpaEntity {
     @Column(name = "authorization_expires_at")
     private Instant authorizationExpiresAt;
 
+    @Column(name = "administer_expires_at")
+    private Instant administerExpiresAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private MembershipStatus status;

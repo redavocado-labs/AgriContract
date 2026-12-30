@@ -86,6 +86,14 @@ public class OrganizationReview {
                 OrganizationReviewStage.WAITING_MAKER, null, null, null, null, null, null, null, at, null, 0);
     }
 
+    /** An authorization letter for a member of the organization (design §10.4). */
+    public static OrganizationReview ofAuthorization(String reviewId, String taxCode, String organizationId,
+                                                     String submittedByUserId, Instant at) {
+        return new OrganizationReview(reviewId, OrganizationReviewKind.AUTHORIZATION, taxCode, null,
+                submittedByUserId, Objects.requireNonNull(organizationId, "organizationId"),
+                OrganizationReviewStage.WAITING_MAKER, null, null, null, null, null, null, null, at, null, 0);
+    }
+
     public static OrganizationReview reconstitute(String reviewId, OrganizationReviewKind kind, String taxCode,
                                                   String applicationId, String applicantUserId,
                                                   String existingOrganizationId, OrganizationReviewStage stage,

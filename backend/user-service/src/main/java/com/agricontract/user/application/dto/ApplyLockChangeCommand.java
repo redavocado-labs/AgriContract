@@ -16,8 +16,15 @@ public record ApplyLockChangeCommand(
         LockAction action,
         Instant until,
         String reasonCode,
-        long lockRevision
+        long lockRevision,
+        // null until reputation-service sends it (planned field, D132)
+        String organizationId
 ) {
+    public ApplyLockChangeCommand(String sourceEventId, String correlationId, String userId, LockAction action,
+                                  Instant until, String reasonCode, long lockRevision) {
+        this(sourceEventId, correlationId, userId, action, until, reasonCode, lockRevision, null);
+    }
+
     public ApplyLockChangeCommand {
         if (action == LockAction.LOCKED && until == null) {
             throw new IllegalArgumentException("lockedUntil is required for a lock");

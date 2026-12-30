@@ -1,24 +1,24 @@
 package com.agricontract.user.application.service;
 
-import com.agricontract.user.application.dto.AuthorityNotice;
-import com.agricontract.user.application.port.OrganizationNoticePublisher;
 import com.agricontract.user.domain.exception.DuplicateMembershipException;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
 import com.agricontract.user.domain.exception.OrganizationReviewConflictException;
 import com.agricontract.user.domain.model.Organization;
 import com.agricontract.user.domain.model.OrganizationApplication;
 import com.agricontract.user.domain.model.OrganizationAuditEvent;
+import com.agricontract.user.domain.model.OrganizationAuthorization;
 import com.agricontract.user.domain.model.OrganizationMembership;
 import com.agricontract.user.domain.model.OrganizationReview;
 import com.agricontract.user.domain.model.RepresentativeChange;
 import com.agricontract.user.domain.model.RepresentativeRequest;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ApplicantCapacity;
+import com.agricontract.user.domain.model.vo.OrganizationPermission;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.OrganizationApplicationRepository;
 import com.agricontract.user.domain.repository.OrganizationAuditRepository;
+import com.agricontract.user.domain.repository.OrganizationAuthorizationRepository;
 import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
-import com.agricontract.user.domain.repository.OrganizationNoticeTokenRepository;
 import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.domain.repository.RepresentativeChangeRepository;
 import com.agricontract.user.domain.repository.RepresentativeRequestRepository;
@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -56,8 +57,8 @@ public class OrganizationReviewDecisions {
     private final OrganizationAuditRepository audit;
     private final RepresentativeChangeRepository changes;
     private final RepresentativeRequestRepository requests;
-    private final OrganizationNoticeTokenRepository noticeTokens;
-    private final OrganizationNoticePublisher notices;
+    private final OrganizationAuthorizationRepository authorizations;
+    private final OrganizationNotices notices;
 
     public void applicationApproved(OrganizationReview review, String checkerId, Instant now) {
         OrganizationApplication application = lockApplication(review);
@@ -115,7 +116,15 @@ public class OrganizationReviewDecisions {
                         "permissions", membership.getPermissions().stream().sorted().map(Enum::name).toList()),
                 now));
         if (!membership.isLegalRepresentative()) {
-            notifyRepresentative(organization, membership, application.getApplicantUserId(), now);
+            Set<OrganizationPermission> byLetter = membership.getPermissions();
+            byLetter.remove(OrganizationPermission.TRADE);
+            if (!byLetter.isEmpty()) {
+                authorizations.save(OrganizationAuthorization.ofApplication(UUID.randomUUID().toString(),
+                        organization.getOrganizationId(), application.getApplicantUserId(), byLetter,
+                        membership.getAuthorizationExpiresAt(), now));
+            }
+            notices.granted(organization, application.getApplicantUserId(), membership.getPermissions(),
+                    membership.getAuthorizationExpiresAt(), now);
         }
     }
 
@@ -211,26 +220,53 @@ public class OrganizationReviewDecisions {
         }
     }
 
-    // "Nam vừa được cấp quyền ký thay công ty" (design §10.5): the legal representative hears of every authorization,
-    // with or without an account, and gets the single-use revoke link.
-    private void notifyRepresentative(Organization organization, OrganizationMembership member, String memberUserId,
-                                      Instant now) {
-        Optional<String> email = Optional.ofNullable(organization.getLegalRepresentativeUserId())
-                .flatMap(id -> users.findById(new UserId(id))).map(UserProfile::verifiedContactEmail)
-                .or(() -> Optional.ofNullable(organization.getLegalRepresentativeContact()));
-        if (email.isEmpty()) {
-            log.warn("event=authority_notice_skipped organizationId={} member={} reason=no_representative_email",
-                    organization.getOrganizationId(), memberUserId);
-            return;
+    /**
+     * Two OPERATORs approved a letter for a member (design §10.4): SIGN and/or ADMINISTER until its end. The member may
+     * have left, been suspended or become the legal representative while it was in review: 409, reject it.
+     */
+    public void authorizationApproved(OrganizationReview review, String checkerId, Instant now) {
+        Organization organization = organizations.lockById(review.getExistingOrganizationId()).orElseThrow();
+        OrganizationAuthorization letter = letterOf(review);
+        if (now.isAfter(letter.getExpiresAt())) {
+            throw letterConflict("The authorization letter has ended");
         }
-        String token = NoticeTokens.newToken();
-        noticeTokens.insert(NoticeTokens.hash(token), organization.getOrganizationId(), memberUserId, now);
-        String memberName = users.findById(new UserId(memberUserId)).map(UserProfile::getOrganizationName)
-                .orElse(null);
-        notices.authorityNotice(new AuthorityNotice(organization.getOrganizationId(), organization.getLegalName(),
-                "AUTHORITY_GRANTED", "LEGAL_REPRESENTATIVE", email.get(), memberName,
-                member.getPermissions().stream().sorted().map(Enum::name).toList(),
-                member.getAuthorizationExpiresAt(), token, now));
+        OrganizationMembership member = memberships.lockByUser(letter.getMemberUserId())
+                .filter(m -> m.getOrganizationId().equals(organization.getOrganizationId()))
+                .orElseThrow(() -> letterConflict("The person is no longer a member of the organization"));
+        if (member.isSuspended()) {
+            throw letterConflict("The member is suspended");
+        }
+        if (member.isLegalRepresentative()) {
+            throw letterConflict("The member is now the legal representative");
+        }
+        letter.approved();
+        authorizations.save(letter);
+        member.grantByLetter(letter.getPermissions(), letter.getExpiresAt());
+        memberships.update(member);
+        audit.append(new OrganizationAuditEvent(checkerId, "OPERATOR", "AUTHORIZATION_GRANTED",
+                organization.getOrganizationId(), null, review.getReviewId(), review.getOverrideReason(),
+                Map.of("authorizationId", letter.getAuthorizationId(), "memberUserId", letter.getMemberUserId(),
+                        "permissions", letter.getPermissions().stream().sorted().map(Enum::name).toList(),
+                        "expiresAt", letter.getExpiresAt().toString()), now));
+        notices.granted(organization, letter.getMemberUserId(), letter.getPermissions(), letter.getExpiresAt(), now);
+    }
+
+    /** The maker rejected the letter; the reason is on the review. */
+    public void authorizationRejected(OrganizationReview review) {
+        organizations.lockById(review.getExistingOrganizationId());
+        OrganizationAuthorization letter = letterOf(review);
+        letter.rejected();
+        authorizations.save(letter);
+    }
+
+    private OrganizationAuthorization letterOf(OrganizationReview review) {
+        return authorizations.findByReview(review.getReviewId())
+                .orElseThrow(() -> new IllegalStateException("No letter for review " + review.getReviewId()));
+    }
+
+    private static OrganizationReviewConflictException letterConflict(String what) {
+        return new OrganizationReviewConflictException(OrganizationReviewConflictException.STATE_CONFLICT,
+                what + "; reject this letter");
     }
 
     public void documentsRequested(OrganizationReview review) {

@@ -59,6 +59,18 @@ public class SecurityConfig {
                                 "/api/v1/organizations/me/representative-changes").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/organizations/applications/mine",
                                 "/api/v1/organizations/me").hasAnyRole("BUYER", "SELLER")
+                        // Members, invitations and authorization letters; the use cases check the permission (#837)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/organizations/me/members",
+                                "/api/v1/organizations/me/authorizations", "/api/v1/organizations/me/invitations",
+                                "/api/v1/organizations/invitations/received").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/organizations/me/members/*/authorization/revoke",
+                                "/api/v1/organizations/me/authorizations", "/api/v1/organizations/me/invitations",
+                                "/api/v1/organizations/invitations/*/accept",
+                                "/api/v1/organizations/invitations/*/decline").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/organizations/me/members/*/trade-permission")
+                                .hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/organizations/me/members/*",
+                                "/api/v1/organizations/me/invitations/*").hasAnyRole("BUYER", "SELLER")
                         // Counterparty page (getPublicOrganization)
                         .requestMatchers(HttpMethod.GET, "/api/v1/organizations/*")
                                 .hasAnyRole("BUYER", "SELLER", "OPERATOR", "ARBITRATOR")

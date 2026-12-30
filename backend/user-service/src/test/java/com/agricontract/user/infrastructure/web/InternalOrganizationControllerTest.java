@@ -33,6 +33,7 @@ class InternalOrganizationControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @MockBean private GetOrganizationMembershipInternalUseCase useCase;
+    @MockBean private com.agricontract.user.application.usecase.CheckOrganizationAuthorityUseCase authority;
 
     @Test
     void withTheServiceSecret_isTheBareMembership() throws Exception {
@@ -45,6 +46,24 @@ class InternalOrganizationControllerTest {
                 .andExpect(jsonPath("$.organizationId").value("6f1c2a5e-0000-4000-8000-000000000001"))
                 .andExpect(jsonPath("$.permissions[0]").value("TRADE"))
                 .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    void authorityCheck_answersTheDecision_toAServiceOnly() throws Exception {
+        String body = "{\"userId\":\"" + USER + "\",\"organizationId\":\"" + USER + "\",\"permission\":\"SIGN\"}";
+        when(authority.execute(USER, USER, com.agricontract.user.domain.model.vo.OrganizationPermission.SIGN))
+                .thenReturn(com.agricontract.user.application.dto.OrganizationAuthorityDecision
+                        .refused("AUTHORIZATION_EXPIRED"));
+        var check = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/internal/v1/organizations/authority-checks").contentType("application/json").content(body);
+
+        mockMvc.perform(check.header("X-Internal-Secret", "test-internal-secret")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowed").value(false))
+                .andExpect(jsonPath("$.reason").value("AUTHORIZATION_EXPIRED"));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/internal/v1/organizations/authority-checks").contentType("application/json").content(body)
+                .header("X-Gateway-Secret", "test-gateway-secret").header("X-User-Id", USER)
+                .header("X-User-Role", "SELLER")).andExpect(status().is4xxClientError());
     }
 
     @Test

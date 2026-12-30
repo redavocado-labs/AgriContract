@@ -63,6 +63,24 @@ public class OrganizationMembershipRepositoryImpl implements OrganizationMembers
     }
 
     @Override
+    public Optional<String> organizationIdOf(String userId) {
+        return jpaRepository.findOrganizationId(userId);
+    }
+
+    @Override
+    public List<OrganizationMembership> findByOrganization(String organizationId) {
+        return jpaRepository.findByOrganizationIdOrderByJoinedAtAscUserIdAsc(organizationId).stream()
+                .map(mapper::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void delete(String userId) {
+        jpaRepository.deleteById(userId);
+        jpaRepository.flush();
+    }
+
+    @Override
     public long countSigners(String organizationId, Instant now) {
         return jpaRepository.countSigners(organizationId, MembershipStatus.ACTIVE, now);
     }

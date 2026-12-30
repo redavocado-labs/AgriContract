@@ -23,5 +23,9 @@ public interface OrganizationRepository {
     // UNIQUE tax code (DuplicateOrganizationException).
     Optional<Organization> lockByTaxCode(String taxCode);
 
+    // reputation.locked / unlocked for the organization: applied only when lockRevision is newer than the stored one,
+    // in one statement. until null = no lock left. Caller's transaction; false when stale or unknown.
+    boolean applyLockChange(String organizationId, java.time.Instant until, long lockRevision);
+
     Optional<Organization> findByTaxCode(String taxCode);
 }

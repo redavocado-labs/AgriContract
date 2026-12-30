@@ -98,6 +98,17 @@ class ReputationLockConsumerTest {
     }
 
     @Test
+    void plannedOrganizationId_isRead_andMustBeAUuid() {
+        Map<String, Object> payload = payloadOf(ReputationLockEvents.locked(USER_ID, UNTIL, 1));
+        payload.put("organizationId", USER_ID.toUpperCase());
+        assertThat(consumer.toCommand(ReputationLockEvents.withPayload(
+                ReputationLockEvents.locked(USER_ID, UNTIL, 1), payload)).organizationId()).isEqualTo(USER_ID);
+
+        payload.put("organizationId", "org");
+        assertInvalid(payload);
+    }
+
+    @Test
     void extraField_isRejected() {
         Map<String, Object> payload = payloadOf(ReputationLockEvents.locked(USER_ID, UNTIL, 1));
         payload.put("email", "seller@example.com");
