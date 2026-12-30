@@ -6,6 +6,7 @@ import com.agricontract.user.domain.repository.OrganizationApplicationRepository
 import com.agricontract.user.infrastructure.persistence.entity.OrganizationApplicationJpaEntity;
 import com.agricontract.user.infrastructure.persistence.mapper.OrganizationApplicationMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +53,12 @@ public class OrganizationApplicationRepositoryImpl implements OrganizationApplic
         return jpaRepository.findByApplicantUserIdOrderBySubmittedAtDescApplicationIdDesc(applicantUserId).stream()
                 .map(mapper::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Optional<OrganizationApplication> findOpening(String organizationId) {
+        return jpaRepository.findApprovedByOrganization(organizationId, Limit.of(1)).stream().findFirst()
+                .map(mapper::toDomain);
     }
 
     @Override
