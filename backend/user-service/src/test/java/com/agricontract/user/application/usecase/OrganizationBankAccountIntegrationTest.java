@@ -17,9 +17,11 @@ import com.agricontract.user.application.exception.IdempotencyKeyReusedException
 import com.agricontract.user.application.port.BankAccountNames;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.LockedStaffDenylist;
+import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
 import com.agricontract.user.domain.exception.OrganizationNotFoundException;
 import com.agricontract.user.domain.exception.OrganizationPermissionDeniedException;
+import com.agricontract.user.domain.exception.TradingRoleMismatchException;
 import com.agricontract.user.domain.model.OrganizationMembership;
 import com.agricontract.user.domain.model.ReviewCheck;
 import com.agricontract.user.domain.model.ReviewProposal;
@@ -38,6 +40,8 @@ import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import com.agricontract.user.infrastructure.contract.FrozenSchemas;
 import com.agricontract.user.testsupport.KycDocumentFixtures;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,6 +51,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.EntityManagerHolder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -64,6 +70,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -105,6 +112,7 @@ class OrganizationBankAccountIntegrationTest {
     @Autowired private OrganizationMembershipRepository memberships;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManagerFactory entityManagers;
 
     private String operatorA;
     private String operatorB;
@@ -228,6 +236,28 @@ class OrganizationBankAccountIntegrationTest {
     }
 
     @Test
+    void application_ofACallerWhoMayNotApply_isRefusedWithoutAskingTheBank() {
+        String representative = verifiedOrganization("HTX N");
+        String waiting = trader("HTX O");
+        SubmitOrganizationApplicationCommand open = application(waiting);
+        String applicationId = submit.execute(open).applicationId();
+        String buyer = trader("Cong ty P", Role.BUYER);
+        String unverified = trader("HTX Q");
+        jdbc.update("UPDATE user_profiles SET verified_email = NULL WHERE user_id = ?", unverified);
+        bankIsDown();
+
+        assertThatThrownBy(() -> submit.execute(application(buyer))).isInstanceOf(TradingRoleMismatchException.class);
+        assertThatThrownBy(() -> submit.execute(application(representative)))
+                .isInstanceOf(OrganizationApplicationConflictException.class);
+        assertThatThrownBy(() -> submit.execute(application(waiting)))
+                .isInstanceOf(OrganizationApplicationConflictException.class);
+        assertThatThrownBy(() -> submit.execute(application(unverified)))
+                .isInstanceOf(InvalidVerificationTransitionException.class);
+        assertThat(submit.execute(open).applicationId()).isEqualTo(applicationId);
+        verify(bank, never()).holderOf(any(), any(), any());
+    }
+
+    @Test
     void joiningAnOrganization_leavesItsAccountAlone_andPublishesNothing() {
         String representative = verifiedOrganization("HTX Cà phê Đắk Lắk");
         String employee = trader("Nam");
@@ -328,6 +358,48 @@ class OrganizationBankAccountIntegrationTest {
         assertThat(count("organization_profile_change")).isZero();
     }
 
+    @Test
+    void change_whichMayNotBeAsked_isRefusedWithoutAskingTheBank() {
+        String representative = verifiedOrganization("HTX R");
+        String administrator = member("Lan", Set.of(OrganizationPermission.TRADE, OrganizationPermission.ADMINISTER));
+        bankIsDown();
+        assertRefused(administrator);
+        verify(bank, never()).holderOf(any(), any(), any());
+
+        bankAnswers("HTX R");
+        RequestProfileChangeCommand open = change(representative, "ACB", "99998888");
+        requestChange.execute(open);
+        bankIsDown();
+        assertThatThrownBy(() -> requestChange.execute(change(representative, "ACB", "77776666")))
+                .isInstanceOf(OrganizationApplicationConflictException.class);
+        // the open change is its own: a repeat still answers it
+        assertThat(requestChange.execute(open).status()).isEqualTo("PENDING");
+        verify(bank, never()).holderOf(any(), any(), any());
+    }
+
+    // The caller loses the right, or another change opens, while the bank is answering.
+    @Test
+    void change_isCheckedAgainUnderTheLock_afterTheBankAnswered() {
+        String representative = verifiedOrganization("HTX S");
+        org.mockito.Mockito.reset(bank);
+        when(bank.holderOf(any(), any(), any())).thenAnswer(call -> {
+            jdbc.update("UPDATE organization_membership SET status = 'SUSPENDED' WHERE user_id = ?", representative);
+            return Optional.of("HTX S");
+        });
+        inOneSessionLikeAWebRequest(() -> assertRefused(representative));
+
+        jdbc.update("UPDATE organization_membership SET status = 'ACTIVE' WHERE user_id = ?", representative);
+        org.mockito.Mockito.reset(bank);
+        when(bank.holderOf(any(), any(), any())).thenAnswer(call -> {
+            bankAnswers("HTX S");
+            requestChange.execute(change(representative, "ACB", "77776666"));
+            return Optional.of("HTX S");
+        });
+        assertThatThrownBy(() -> requestChange.execute(change(representative, "ACB", "99998888")))
+                .isInstanceOf(OrganizationApplicationConflictException.class);
+        assertThat(count("organization_profile_change")).isOne();
+    }
+
     @ParameterizedTest
     @CsvSource({"TRADE", "SIGN", "ADMINISTER"})
     void change_byTheRegistrant_whileTheRepresentativeHasNoAccount_andNotByAnotherMember(
@@ -395,6 +467,24 @@ class OrganizationBankAccountIntegrationTest {
     private void bankAnswers(String holder) {
         org.mockito.Mockito.reset(bank);
         when(bank.holderOf(any(), any(), any())).thenReturn(Optional.of(holder));
+    }
+
+    // open-in-view: the entities read before the bank call must not answer the reads under the lock
+    private void inOneSessionLikeAWebRequest(Runnable request) {
+        EntityManager session = entityManagers.createEntityManager();
+        TransactionSynchronizationManager.bindResource(entityManagers, new EntityManagerHolder(session));
+        try {
+            request.run();
+        } finally {
+            TransactionSynchronizationManager.unbindResource(entityManagers);
+            session.close();
+        }
+    }
+
+    private void bankIsDown() {
+        org.mockito.Mockito.reset(bank);
+        when(bank.holderOf(any(), any(), any())).thenThrow(new DependencyUnavailableException("down"));
+        org.mockito.Mockito.clearInvocations(bank);
     }
 
     private void assertRefused(String userId) {
@@ -479,8 +569,12 @@ class OrganizationBankAccountIntegrationTest {
     }
 
     private String trader(String name) {
+        return trader(name, Role.SELLER);
+    }
+
+    private String trader(String name, Role role) {
         String id = UUID.randomUUID().toString();
-        UserProfile profile = UserProfile.create(new UserId(id), name, Role.SELLER,
+        UserProfile profile = UserProfile.create(new UserId(id), name, role,
                 new ContactInfo(id + "@example.test", null, null));
         profile.markEmailVerified(id + "@example.test", SEEDED);
         profiles.save(profile);

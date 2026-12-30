@@ -20,4 +20,13 @@ public interface TransactionRunner {
     default <T> T inReadCommittedTransaction(Supplier<T> work) {
         return inTransaction(work);
     }
+
+    /**
+     * Reads for a check that a later transaction of the same request repeats under a lock. Nothing read here is kept:
+     * in a web request both transactions share one persistence session, and the locked read would otherwise answer the
+     * entity loaded here instead of the row as it is by then. The work must not write.
+     */
+    default <T> T inForgottenRead(Supplier<T> work) {
+        return inTransaction(work);
+    }
 }

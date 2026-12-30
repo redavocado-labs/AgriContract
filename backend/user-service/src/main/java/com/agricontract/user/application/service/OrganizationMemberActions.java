@@ -42,7 +42,7 @@ public class OrganizationMemberActions {
     private final TransactionRunner transactions;
     private final Clock clock;
 
-    /** The caller, their membership and their organization, both rows locked. */
+    /** The caller, their membership and their organization; both rows are locked, except from unlocked(). */
     public record Acting(String actorId, Organization organization, OrganizationMembership caller, Instant now) {
 
         public boolean administers() {
@@ -54,6 +54,14 @@ public class OrganizationMemberActions {
                 throw new OrganizationPermissionDeniedException("This needs ADMINISTER in the organization");
             }
         }
+    }
+
+    /** The caller as they are now, for a check before a call to another service; run checks again under the lock. */
+    public Acting unlocked(String actorId) {
+        OrganizationMembership caller = memberships.findByUser(actorId)
+                .orElseThrow(() -> OrganizationNotFoundException.organization("of user " + actorId));
+        Organization organization = organizations.findById(caller.getOrganizationId()).orElseThrow();
+        return new Acting(actorId, organization, caller, OrganizationClock.now(clock));
     }
 
     /** @return what the action created, also on a replay; null when it creates nothing */

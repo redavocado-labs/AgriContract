@@ -46,8 +46,9 @@ import java.util.UUID;
  * realm role must equal tradingRole (403 TRADING_ROLE_MISMATCH); an account already in an organization, or with an
  * open application, gets 409 ORGANIZATION_APPLICATION_STATE_CONFLICT. One transaction under the profile row lock:
  * the application, its review and the audit row commit together, and a repeated Idempotency-Key answers the first
- * application. The bank is asked for the account holder first, outside that transaction: no answer means no
- * application (503, D172), and a holder other than the organization is stored for the OPERATOR to see.
+ * application. The bank is asked for the account holder outside that transaction, after a first check of the caller
+ * that the transaction repeats under the lock: no answer means no application (503, D172), and a holder other than
+ * the organization is stored for the OPERATOR to see.
  */
 @Slf4j
 @Service
@@ -72,10 +73,13 @@ public class SubmitOrganizationApplicationUseCaseImpl implements SubmitOrganizat
     @Override
     public OrganizationApplicationReceipt execute(SubmitOrganizationApplicationCommand c) {
         String holderName = bankAccountHolders.forCommand(c.actorId(), OPERATION, c.idempotencyKey(), fingerprint(c),
-                c.bankCode(), c.bankAccountNumber(), () -> legalNames.declaredBy(c.actorId()).orElse(null));
+                c.bankCode(), c.bankAccountNumber(), () -> {
+                    requireMayApply(users.findById(new UserId(c.actorId())).orElseThrow(() -> notFound(c)), c);
+                    return legalNames.declaredBy(c.actorId()).orElse(null);
+                });
         return transactions.inTransaction(() -> {
             UserProfile applicant = users.findByIdForUpdate(new UserId(c.actorId()))
-                    .orElseThrow(() -> new NoSuchElementException("User not found: " + c.actorId()));
+                    .orElseThrow(() -> notFound(c));
             IdempotencyStore.Outcome claimed = idempotency.claim(c.actorId(), OPERATION, c.idempotencyKey(),
                     fingerprint(c));
             if (claimed == IdempotencyStore.Outcome.CONFLICT) {
@@ -85,20 +89,7 @@ public class SubmitOrganizationApplicationUseCaseImpl implements SubmitOrganizat
                 return OrganizationApplicationReceipt.of(idempotency.resultOf(c.actorId(), OPERATION,
                         c.idempotencyKey()).orElseThrow());
             }
-            // design §10.6 starts with a verified email (D45's code)
-            if (!applicant.isEmailVerified()) {
-                throw InvalidVerificationTransitionException.emailNotVerified("submit an organization application for");
-            }
-            if (TradingRole.of(applicant.getRole()).filter(role -> role == c.tradingRole()).isEmpty()) {
-                throw new TradingRoleMismatchException("tradingRole must equal the caller's role "
-                        + applicant.getRole());
-            }
-            if (memberships.findByUser(c.actorId()).isPresent()) {
-                throw new OrganizationApplicationConflictException("The account already belongs to an organization");
-            }
-            if (applications.existsOpenByApplicant(c.actorId())) {
-                throw new OrganizationApplicationConflictException("An application of this account is still open");
-            }
+            requireMayApply(applicant, c);
             Instant now = OrganizationClock.now(clock);
             OrganizationApplication application = OrganizationApplication.submit(UUID.randomUUID().toString(),
                     c.actorId(), c.taxCode(), c.organizationType(), c.tradingRole(), c.applicantCapacity(),
@@ -130,6 +121,27 @@ public class SubmitOrganizationApplicationUseCaseImpl implements SubmitOrganizat
                     application.getApplicationId(), review.getReviewId(), c.actorId());
             return OrganizationApplicationReceipt.of(application.getApplicationId());
         });
+    }
+
+    private static NoSuchElementException notFound(SubmitOrganizationApplicationCommand c) {
+        return new NoSuchElementException("User not found: " + c.actorId());
+    }
+
+    private void requireMayApply(UserProfile applicant, SubmitOrganizationApplicationCommand c) {
+        // design §10.6 starts with a verified email (D45's code)
+        if (!applicant.isEmailVerified()) {
+            throw InvalidVerificationTransitionException.emailNotVerified("submit an organization application for");
+        }
+        if (TradingRole.of(applicant.getRole()).filter(role -> role == c.tradingRole()).isEmpty()) {
+            throw new TradingRoleMismatchException("tradingRole must equal the caller's role "
+                    + applicant.getRole());
+        }
+        if (memberships.findByUser(c.actorId()).isPresent()) {
+            throw new OrganizationApplicationConflictException("The account already belongs to an organization");
+        }
+        if (applications.existsOpenByApplicant(c.actorId())) {
+            throw new OrganizationApplicationConflictException("An application of this account is still open");
+        }
     }
 
     private static String fingerprint(SubmitOrganizationApplicationCommand c) {
