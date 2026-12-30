@@ -1,5 +1,7 @@
 package com.agricontract.user.application.usecase;
 
+import lombok.extern.slf4j.Slf4j;
+import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.application.dto.ApplyLockChangeCommand;
 import com.agricontract.user.application.dto.LockChangeOutcome;
 import com.agricontract.user.application.port.LockChangePublisher;
@@ -16,10 +18,12 @@ import org.springframework.stereotype.Service;
  * revision. The revision check and the write are one UPDATE, so two deliveries racing cannot both apply, and an
  * older revision stays ignored after a restart because the revision is stored, not kept in memory.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ApplyLockChangeUseCaseImpl implements ApplyLockChangeUseCase {
     private final UserProfileRepository userProfileRepository;
+    private final OrganizationRepository organizationRepository;
     private final LockChangePublisher lockChangePublisher;
     private final TransactionRunner transactionRunner;
 
@@ -30,6 +34,13 @@ public class ApplyLockChangeUseCaseImpl implements ApplyLockChangeUseCase {
     }
 
     private LockChangeOutcome apply(ApplyLockChangeCommand command) {
+        // D132: the lock is the organization's. The user projection follows too, since contract-service and
+        // product-service still read the lock per user.
+        if (command.organizationId() != null && !organizationRepository.applyLockChange(command.organizationId(),
+                command.until(), command.lockRevision())) {
+            log.warn("event=organization_lock_not_applied organizationId={} lockRevision={} reason=stale_or_unknown",
+                    command.organizationId(), command.lockRevision());
+        }
         UserId userId = new UserId(command.userId());
         boolean applied = command.action() == LockAction.LOCKED
                 ? userProfileRepository.applyLock(userId, command.until(), command.lockRevision())

@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.messaging;
 
+import com.agricontract.user.application.dto.OrganizationInvitationNotice;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.user.application.dto.AuthorityNotice;
@@ -19,6 +20,7 @@ public class OutboxOrganizationNoticePublisher implements OrganizationNoticePubl
 
     static final String PRODUCER = "user-service";
     static final String COMMAND_TYPE = "notification.organization_authority_notice_requested";
+    static final String INVITATION_TYPE = "notification.organization_invitation_requested";
 
     private final OutboxWriter outbox;
 
@@ -37,6 +39,18 @@ public class OutboxOrganizationNoticePublisher implements OrganizationNoticePubl
         payload.put("pendingSigningTasks", null);
         payload.put("revokeLinkToken", notice.revokeLinkToken());
         outbox.append(new EventEnvelope(UUID.randomUUID(), COMMAND_TYPE, 1, notice.occurredAt(), PRODUCER,
+                notice.organizationId(), UUID.randomUUID().toString(), null, null, payload));
+    }
+
+    @Override
+    public void invitation(OrganizationInvitationNotice notice) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("invitationId", notice.invitationId());
+        payload.put("organizationName", notice.organizationName());
+        payload.put("recipientEmail", notice.recipientEmail());
+        payload.put("permissions", notice.permissions());
+        payload.put("expiresAt", notice.expiresAt().toString());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), INVITATION_TYPE, 1, notice.occurredAt(), PRODUCER,
                 notice.organizationId(), UUID.randomUUID().toString(), null, null, payload));
     }
 }

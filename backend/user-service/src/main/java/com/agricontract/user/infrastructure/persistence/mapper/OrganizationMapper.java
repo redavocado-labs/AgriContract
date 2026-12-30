@@ -30,6 +30,7 @@ public interface OrganizationMapper {
         return Organization.reconstitute(e.getOrganizationId(), e.getTaxCode(), e.getType(), e.getTradingRole(),
                 e.getLegalName(), e.getAddress(), e.getStatus(), e.getLegalRepresentativeName(),
                 e.getLegalRepresentativeContact(), e.getLegalRepresentativeUserId(), e.getBankCode(),
-                e.getBankAccountNumber(), e.getCreatedAt(), e.getVerifiedAt());
+                e.getBankAccountNumber(), e.getCreatedAt(), e.getVerifiedAt(),
+                e.getLockedUntil());
     }
 }

@@ -16,8 +16,8 @@ import java.time.Clock;
 /**
  * getOrganizationMembershipInternal: the organization a user belongs to and the permissions in effect now. product-
  * service reads it when a seller creates a listing (the listing belongs to the organization, D132) and when a user
- * proposes a category. 404 when the user is in no organization. lockedUntil stays null until the reputation lock
- * projection per organization exists (#837).
+ * proposes a category. 404 when the user is in no organization. lockedUntil is the organization's
+ * reputation lock.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,7 +35,7 @@ public class GetOrganizationMembershipInternalUseCaseImpl implements GetOrganiza
                 .orElseThrow(() -> OrganizationNotFoundException.organization(membership.getOrganizationId()));
         return new OrganizationMembershipInternalResponse(userId, organization.getOrganizationId(),
                 organization.getLegalName(), organization.getTradingRole().name(), organization.getStatus().name(),
-                null, membership.permissionsInEffect(OrganizationClock.now(clock)).stream().sorted()
+                organization.getLockedUntil(), membership.permissionsInEffect(OrganizationClock.now(clock)).stream().sorted()
                 .map(Enum::name).toList(), membership.getStatus() == MembershipStatus.SUSPENDED);
     }
 }

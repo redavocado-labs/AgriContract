@@ -67,4 +67,8 @@ public class OrganizationJpaEntity {
 
     @Column(name = "verified_at")
     private Instant verifiedAt;
+
+    // Written only by OrganizationJpaRepository.applyLockChange, so a save cannot undo a newer lock.
+    @Column(name = "locked_until", insertable = false, updatable = false)
+    private Instant lockedUntil;
 }

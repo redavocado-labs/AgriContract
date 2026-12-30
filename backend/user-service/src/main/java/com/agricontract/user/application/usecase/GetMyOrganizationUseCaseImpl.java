@@ -31,11 +31,12 @@ public class GetMyOrganizationUseCaseImpl implements GetMyOrganizationUseCase {
         Instant now = OrganizationClock.now(clock);
         return new MyOrganizationResponse(organization.getOrganizationId(), organization.getLegalName(),
                 organization.getTaxCode(), organization.getType().name(), organization.getTradingRole().name(),
-                organization.getStatus().name(), organization.getAddress(), organization.maskedBankAccount(), null,
+                organization.getStatus().name(), organization.getAddress(), organization.maskedBankAccount(),
+                organization.getLockedUntil(),
                 organization.getLegalRepresentativeName(), organization.getLegalRepresentativeUserId() != null,
                 membership.isLegalRepresentative(),
                 membership.permissionsInEffect(now).stream().sorted().map(Enum::name).toList(),
-                membership.getAuthorizationExpiresAt(),
+                membership.earliestAuthorizationEnd(),
                 (int) memberships.countSigners(organization.getOrganizationId(), now), null);
     }
 }

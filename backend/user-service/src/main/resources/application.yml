@@ -60,6 +60,10 @@ user:
   inspector-licence-reminder:
     enabled: ${INSPECTOR_LICENCE_REMINDER_ENABLED:true}
     interval-ms: ${INSPECTOR_LICENCE_REMINDER_INTERVAL_MS:3600000}
+  # D132 (design §10.4): authorization letters, reminders 7 and 2 days before the end and EXPIRED after it.
+  organization-authorization-end:
+    enabled: ${ORGANIZATION_AUTHORIZATION_END_ENABLED:true}
+    interval-ms: ${ORGANIZATION_AUTHORIZATION_END_INTERVAL_MS:3600000}
   dlq-monitor:
     enabled: ${USER_DLQ_MONITOR_ENABLED:true}
     interval-ms: ${USER_DLQ_MONITOR_INTERVAL_MS:300000}

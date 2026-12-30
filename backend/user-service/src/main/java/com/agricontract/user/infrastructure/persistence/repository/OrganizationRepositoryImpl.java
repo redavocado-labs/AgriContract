@@ -64,6 +64,12 @@ public class OrganizationRepositoryImpl implements OrganizationRepository {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean applyLockChange(String organizationId, java.time.Instant until, long lockRevision) {
+        return jpaRepository.applyLockChange(organizationId, until, lockRevision) > 0;
+    }
+
+    @Override
     public Optional<Organization> findByTaxCode(String taxCode) {
         return jpaRepository.findByTaxCode(taxCode).map(mapper::toDomain);
     }

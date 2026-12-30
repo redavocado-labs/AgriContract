@@ -36,7 +36,9 @@ public interface OrganizationReviewJpaRepository extends JpaRepository<Organizat
             + " WHERE d.document_id = :documentId AND r.stage <> 'REJECTED')"
             + " OR EXISTS(SELECT 1 FROM organization_representative_change c"
             + " JOIN organization_review r ON r.review_id = c.review_id"
-            + " WHERE JSON_CONTAINS(c.document_ids, JSON_QUOTE(:documentId)) AND r.stage <> 'REJECTED')",
+            + " WHERE JSON_CONTAINS(c.document_ids, JSON_QUOTE(:documentId)) AND r.stage <> 'REJECTED')"
+            + " OR EXISTS(SELECT 1 FROM organization_authorization a"
+            + " WHERE a.document_id = :documentId AND a.status <> 'REJECTED')",
             nativeQuery = true)
     long countDocumentInUse(@Param("documentId") String documentId);
 

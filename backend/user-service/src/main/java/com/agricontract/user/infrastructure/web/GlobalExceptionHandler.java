@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.agricontract.user.domain.exception.OrganizationMembershipConflictException;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
 import com.agricontract.user.application.exception.IdempotencyKeyReusedException;
@@ -195,6 +196,13 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
     @ExceptionHandler(OrganizationReviewConflictException.class)
     public ResponseEntity<ErrorEnvelope> handleOrganizationReviewConflict(OrganizationReviewConflictException ex,
                                                                           HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    // Members, invitations and authorization letters (#837)
+    @ExceptionHandler(OrganizationMembershipConflictException.class)
+    public ResponseEntity<ErrorEnvelope> handleOrganizationMembershipConflict(
+            OrganizationMembershipConflictException ex, HttpServletRequest request) {
         return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
     }
 

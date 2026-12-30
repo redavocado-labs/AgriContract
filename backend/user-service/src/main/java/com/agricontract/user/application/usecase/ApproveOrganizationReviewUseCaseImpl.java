@@ -71,6 +71,7 @@ public class ApproveOrganizationReviewUseCaseImpl implements ApproveOrganization
                 switch (review.getKind()) {
                     case APPLICATION -> decisions.applicationApproved(review, c.actorId(), now);
                     case REPRESENTATIVE_CHANGE -> decisions.representativeChanged(review, c.actorId(), now);
+                    case AUTHORIZATION -> decisions.authorizationApproved(review, c.actorId(), now);
                     default -> throw new IllegalStateException("No checker step for " + review.getKind());
                 }
             }

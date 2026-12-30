@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.messaging;
 
+import java.util.HashSet;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.InvalidEnvelopeException;
@@ -41,11 +42,13 @@ public class ReputationLockConsumer {
     static final String LOCKED = "reputation.locked";
     static final String UNLOCKED = "reputation.unlocked";
 
-    // additionalProperties: false and every field required, so the key set must match exactly.
+    // additionalProperties: false and every field required, except organizationId, which is planned (D132).
     private static final Set<String> LOCKED_FIELDS =
             Set.of("userId", "lockedUntil", "reasonCode", "lockRevision", "occurredAt");
     private static final Set<String> UNLOCKED_FIELDS =
             Set.of("userId", "effectiveLockedUntil", "reasonCode", "lockRevision", "occurredAt");
+
+    private static final String ORGANIZATION_ID = "organizationId";
 
     private static final Pattern UUID =
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
@@ -116,11 +119,13 @@ public class ReputationLockConsumer {
                 : eventId;
 
         return new ApplyLockChangeCommand(eventId, correlationId, uuid(payload, "userId"), action, until, reasonCode,
-                revision(payload));
+                revision(payload), payload.containsKey(ORGANIZATION_ID) ? uuid(payload, ORGANIZATION_ID) : null);
     }
 
     private static void requireFields(Map<String, Object> payload, Set<String> fields) {
-        if (!payload.keySet().equals(fields)) {
+        Set<String> present = new HashSet<>(payload.keySet());
+        present.remove(ORGANIZATION_ID);
+        if (!present.equals(fields)) {
             throw new InvalidEventPayloadException("Payload fields do not match the event schema");
         }
     }

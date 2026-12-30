@@ -28,6 +28,7 @@ public interface OrganizationMembershipMapper {
         e.setCanSign(permissions.contains(OrganizationPermission.SIGN));
         e.setCanAdminister(permissions.contains(OrganizationPermission.ADMINISTER));
         e.setAuthorizationExpiresAt(d.getAuthorizationExpiresAt());
+        e.setAdministerExpiresAt(d.getAdministerExpiresAt());
         e.setStatus(d.getStatus());
         e.setSuspendedAt(d.getSuspendedAt());
         e.setSuspensionReason(d.getSuspensionReason());
@@ -47,7 +48,8 @@ public interface OrganizationMembershipMapper {
             permissions.add(OrganizationPermission.ADMINISTER);
         }
         return OrganizationMembership.reconstitute(e.getOrganizationId(), e.getUserId(), e.isLegalRepresentative(),
-                permissions, e.getAuthorizationExpiresAt(), e.getJoinedAt(), e.getStatus(), e.getSuspendedAt(),
+                permissions, e.getAuthorizationExpiresAt(), e.getAdministerExpiresAt(), e.getJoinedAt(), e.getStatus(),
+                e.getSuspendedAt(),
                 e.getSuspensionReason(), e.getSuspensionReviewId(), e.getSuspensionReviewKind());
     }
 }

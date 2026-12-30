@@ -1,6 +1,6 @@
 package com.agricontract.user.domain.model.vo;
 
-// OrganizationReview.kind. Only APPLICATION is opened by this code so far.
+// OrganizationReview.kind
 public enum OrganizationReviewKind {
     APPLICATION,
     AUTHORIZATION,

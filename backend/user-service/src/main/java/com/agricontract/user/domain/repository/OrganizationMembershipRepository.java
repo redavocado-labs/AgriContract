@@ -20,5 +20,14 @@ public interface OrganizationMembershipRepository {
     // Members suspended on this review, locked. Caller's transaction.
     java.util.List<OrganizationMembership> lockSuspendedByReview(String reviewId);
 
+    // Loads no entity, so a locked read after it is fresh.
+    Optional<String> organizationIdOf(String userId);
+
+    // Oldest member first.
+    java.util.List<OrganizationMembership> findByOrganization(String organizationId);
+
+    // Caller's transaction, under the organization's lock.
+    void delete(String userId);
+
     long countSigners(String organizationId, java.time.Instant now);
 }

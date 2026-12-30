@@ -24,6 +24,11 @@ public interface OrganizationMembershipJpaRepository extends JpaRepository<Organ
     List<OrganizationMembershipJpaEntity> findSuspendedByReviewForUpdate(@Param("reviewId") String reviewId,
                                                                          @Param("suspended") MembershipStatus s);
 
+    @Query("select m.organizationId from OrganizationMembershipJpaEntity m where m.userId = :userId")
+    Optional<String> findOrganizationId(@Param("userId") String userId);
+
+    List<OrganizationMembershipJpaEntity> findByOrganizationIdOrderByJoinedAtAscUserIdAsc(String organizationId);
+
     // SIGN in effect at now: the legal representative, or a letter with SIGN that has not ended (it ends after
     // authorizationExpiresAt, 23:59:59.999 of its last day).
     @Query("select count(m) from OrganizationMembershipJpaEntity m where m.organizationId = :organizationId"
