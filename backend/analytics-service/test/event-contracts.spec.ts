@@ -29,16 +29,8 @@ function defFor(eventType: string): any {
   return found.allOf[1];
 }
 
-/**
- * Planned fields the code accepts before the YAML lists them, with the schema the YAML will give them. CI refuses a
- * contract change together with backend/**, so the code goes first. Once the YAML has a field, its schema wins here.
- */
-const AHEAD_OF_YAML: Record<string, Record<string, object>> = {
-  'contract.settled': { signedAt: { type: 'string', format: 'date-time' } }, // D170, #1102
-};
-
 function plannedSchemasFor(eventType: string): Record<string, object> {
-  return { ...AHEAD_OF_YAML[eventType], ...defFor(eventType).properties.payload['x-planned-properties'] };
+  return defFor(eventType).properties.payload['x-planned-properties'] ?? {};
 }
 
 /** The payload schema with its planned fields allowed, still not required: what analytics must accept. */
@@ -100,7 +92,7 @@ describe('production rules match golden-flow-events.yaml', () => {
         assert.equal(payloadSchema.additionalProperties, false);
       });
 
-      it('same planned fields (x-planned-properties, or listed in AHEAD_OF_YAML)', () => {
+      it('same planned fields (x-planned-properties)', () => {
         const planned = Object.keys(plannedSchemasFor(eventType)).sort();
         deepEqual(Object.keys(contract.planned ?? {}).sort(), planned);
         deepEqual(Object.keys(plannedPayload(eventType)).sort(), planned, 'the fixture covers every planned field');
