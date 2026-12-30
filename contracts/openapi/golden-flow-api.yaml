@@ -1606,8 +1606,9 @@ paths:
       x-rate-limit: required
       description: >-
         D141. Lost both email and phone, or wants to change the phone: CCCD (plus ĐKKD for an organization representative)
-        and the new contacts. OPERATOR reviews; then 2 business days during which the old email, the old phone and the
-        other organization members are notified with a "Not me" link; no signing on the account meanwhile. Always 202.
+        and the new contacts. OPERATOR reviews and calls the old phone (D171); on approval 2 business days start, and the
+        old email and the other organization members are notified with a "Not me" link; no signing on the account
+        meanwhile. Always 202.
       requestBody: {required: true, content: {multipart/form-data: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestForm'}}}}
       responses: {'202': {description: Received.}, '400': {$ref: '#/components/responses/BadRequest'}}
   /api/v1/public/account-recovery/requests/{requestId}/objection:
@@ -1639,7 +1640,7 @@ paths:
       x-implementation: planned
       x-roles: [OPERATOR]
       description: >-
-        D141. APPROVE starts the 2-business-day wait (or, after an objection, ends the review); REJECT closes it. Opening
+        D141. APPROVE starts the 2-business-day wait (or, after an objection, completes the recovery at once); REJECT closes it. Opening
         the documents is a Restricted read with read-audit like getKycProfile.
       parameters: [{name: requestId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryDecisionRequest'}}}}
@@ -3539,6 +3540,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {description: The bank has no such account., content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '503': {description: 'DEPENDENCY_UNAVAILABLE: bank-service does not answer; the application cannot be submitted until the name is looked up (D172).', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /internal/v1/bank/account-name-lookups:
     x-service-owner: bank-service
     post:
