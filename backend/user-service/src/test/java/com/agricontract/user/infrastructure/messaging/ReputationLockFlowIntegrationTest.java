@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -208,7 +207,8 @@ class ReputationLockFlowIntegrationTest {
                 "SELECT COUNT(*) FROM processed_event WHERE event_id = ?", Integer.class,
                 locked.eventId().toString()) == 1);
         assertThat(commandCount(userId)).isZero();
-        assertThat(rabbitTemplate.receive(RabbitConfiguration.REPUTATION_LOCK_DLQ, 500)).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dead_letter WHERE event_id = ?", Integer.class,
+                locked.eventId().toString())).isZero();
     }
 
     @Test
@@ -220,10 +220,7 @@ class ReputationLockFlowIntegrationTest {
 
         publish(ReputationLockEvents.withPayload(source, payload));
 
-        Message dead = rabbitTemplate.receive(RabbitConfiguration.REPUTATION_LOCK_DLQ, WAIT.toMillis());
-        assertThat(dead).isNotNull();
-        assertThat(dead.getMessageProperties().getReceivedRoutingKey())
-                .isEqualTo(RabbitConfiguration.REPUTATION_LOCKED_KEY);
+        assertThat(deadLetterRoutingKey(source)).isEqualTo(RabbitConfiguration.REPUTATION_LOCKED_KEY);
         assertThat(revision(userId)).isZero();
         assertThat(commandCount(userId)).isZero();
     }
@@ -237,11 +234,17 @@ class ReputationLockFlowIntegrationTest {
 
         publish(ReputationLockEvents.withPayload(source, payload));
 
-        Message dead = rabbitTemplate.receive(RabbitConfiguration.REPUTATION_LOCK_DLQ, WAIT.toMillis());
-        assertThat(dead).isNotNull();
-        assertThat(dead.getMessageProperties().getReceivedRoutingKey())
-                .isEqualTo(RabbitConfiguration.REPUTATION_UNLOCKED_KEY);
+        assertThat(deadLetterRoutingKey(source)).isEqualTo(RabbitConfiguration.REPUTATION_UNLOCKED_KEY);
         assertThat(revision(userId)).isZero();
+    }
+
+    /** The service moves its DLQ into dead_letter (#1086); the routing key it was published with is kept there. */
+    private String deadLetterRoutingKey(EventEnvelope event) {
+        String sql = "SELECT original_routing_key FROM dead_letter WHERE queue = ? AND event_id = ?";
+        String eventId = event.eventId().toString();
+        await().atMost(WAIT).until(() ->
+                !jdbc.queryForList(sql, RabbitConfiguration.REPUTATION_LOCK_QUEUE, eventId).isEmpty());
+        return jdbc.queryForObject(sql, String.class, RabbitConfiguration.REPUTATION_LOCK_QUEUE, eventId);
     }
 
     private String register() {

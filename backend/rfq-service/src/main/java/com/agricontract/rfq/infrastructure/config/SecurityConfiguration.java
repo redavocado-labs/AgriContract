@@ -26,7 +26,8 @@ import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatche
 
 /**
  * /internal/** only with X-Internal-Secret (service-to-service, never routed by the gateway); /api/v1/rfqs/** only
- * with the gateway identity and role BUYER. The organization checks (D132) run in the use cases.
+ * with the gateway identity and role BUYER; /api/v1/admin/dlq/rfq/** with OPERATOR or ADMIN.
+ * The organization checks (D132) run in the use cases.
  */
 @Configuration
 public class SecurityConfiguration {
@@ -62,6 +63,8 @@ public class SecurityConfiguration {
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/api/v1/rfqs", "/api/v1/rfqs/**").hasRole("BUYER")
+                        // Dead letters (#1086): DeadLetterController checks the exact role of each operation
+                        .requestMatchers("/api/v1/admin/dlq/rfq/**").hasAnyRole("OPERATOR", "ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((request, response, ex) -> write(json, request, response, 401,

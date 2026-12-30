@@ -39,6 +39,7 @@ class DlqMonitorTest {
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
     private DlqMonitor monitor;
+    private long waiting;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -48,13 +49,23 @@ class DlqMonitorTest {
         when(probe.newConnection("user-dlq-monitor")).thenReturn(connection);
         when(connection.createChannel()).thenReturn(channel);
         when(channel.queueDeclarePassive(anyString())).thenReturn(depth(0));
-        monitor = new DlqMonitor(source, List.of(DLQ), TIMEOUT);
+        monitor = new DlqMonitor(source, List.of(DLQ), TIMEOUT, () -> waiting);
     }
 
     @AfterEach
     void tearDown() {
         logger.detachAppender(logs);
         logs.stop();
+    }
+
+    @Test
+    void deadLettersWaitingForStaff_logWarnWithTheCount() {
+        waiting = 3;
+
+        monitor.checkDlqDepth();
+
+        assertThat(logs.list).singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
+                .isEqualTo("event=user_dead_letters_waiting count=3"));
     }
 
     @Test

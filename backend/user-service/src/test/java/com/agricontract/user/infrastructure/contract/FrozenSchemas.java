@@ -53,6 +53,14 @@ public final class FrozenSchemas {
         assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(name).isEmpty();
     }
 
+    /** A schema of supplementary-services-api.yaml, components.schemas. */
+    public static void assertSupplementary(String name, JsonNode instance) throws IOException {
+        ObjectNode schema = YAML.createObjectNode();
+        schema.set("components", read("events/supplementary-services-api.yaml").get("components"));
+        schema.put("$ref", "#/components/schemas/" + name);
+        assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(name).isEmpty();
+    }
+
     private static ObjectNode read(String file) throws IOException {
         return (ObjectNode) YAML.readTree(Path.of(System.getProperty("contracts.directory"), file).toFile());
     }

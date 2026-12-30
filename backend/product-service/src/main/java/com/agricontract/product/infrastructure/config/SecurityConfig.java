@@ -53,6 +53,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/info").permitAll()
                         // only reachable with a valid X-Internal-Secret, enforced by HeaderAuthenticationFilter
                         .requestMatchers("/internal/**").permitAll()
+                        // Dead letters (#1086): DeadLetterController checks the exact role of each operation
+                        .requestMatchers("/api/v1/admin/dlq/product/**").hasAnyRole("OPERATOR", "ADMIN")
                         .anyRequest().authenticated()
                 )
                 .build();

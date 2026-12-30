@@ -42,7 +42,26 @@
             <artifactId>spring-rabbit</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- DLQ replay (deadletter package): its REST operations and their ErrorEnvelope codes. -->
+        <dependency>
+            <groupId>com.agricontract</groupId>
+            <artifactId>java-web-error</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <!-- Supplied by the service's embedded server. -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
 
+        <!-- ErrorEnvelopeExceptionHandler handles its AccessDeniedException. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-core</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>mysql</artifactId>
