@@ -41,9 +41,10 @@ public class ResubmitKycUseCaseImpl implements ResubmitKycUseCase {
             if (resubmissions.exists(userId, key)) {
                 return;
             }
-            profile.resubmit(documents.existsReadyActive(userId, KycDocumentType.BUSINESS_LICENSE));
+            Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+            profile.resubmit(documents.existsReadyActive(userId, KycDocumentType.BUSINESS_LICENSE), now);
             userProfileRepository.update(profile);
-            resubmissions.insert(userId, key, Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
+            resubmissions.insert(userId, key, now);
             log.info("event=kyc_resubmitted userId={}", userId);
         });
     }

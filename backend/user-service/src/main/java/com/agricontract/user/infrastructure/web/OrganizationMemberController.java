@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.agricontract.user.application.usecase.LeaveMyOrganizationUseCase;
 import com.agricontract.user.application.dto.OrganizationAuthorizationResponse;
 import com.agricontract.user.application.dto.OrganizationInvitationResponse;
 import com.agricontract.user.application.dto.OrganizationMemberResponse;
@@ -53,6 +54,7 @@ public class OrganizationMemberController {
     private final ListOrganizationInvitationsUseCase listInvitations;
     private final CancelOrganizationInvitationUseCase cancelInvitation;
     private final AnswerOrganizationInvitationUseCase answerInvitation;
+    private final LeaveMyOrganizationUseCase leave;
 
     @GetMapping("/me/members")
     public List<OrganizationMemberResponse> listMyOrganizationMembers(@AuthenticationPrincipal String userId) {
@@ -83,6 +85,13 @@ public class OrganizationMemberController {
                                           @RequestBody @Valid RevokeAuthorizationRequest request,
                                           @AuthenticationPrincipal String userId) {
         revoke.execute(userId, idempotencyKey, memberUserId.toString(), request.permissions(), request.reason());
+    }
+
+    @PostMapping("/me/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void leaveMyOrganization(@RequestHeader("Idempotency-Key") UUID idempotencyKey,
+                                    @AuthenticationPrincipal String userId) {
+        leave.execute(userId, idempotencyKey);
     }
 
     @GetMapping("/me/authorizations")

@@ -6,6 +6,7 @@ import com.agricontract.user.domain.exception.NotAnInspectorException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
 import com.agricontract.user.domain.model.vo.ContactInfo;
+import com.agricontract.user.domain.model.vo.ProfileDetails;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
@@ -44,6 +45,9 @@ public class UserProfile {
     private Instant inspectorLicenceRecordedAt;
     // Null for a profile not yet stored.
     private Instant createdAt;
+    private ProfileDetails details = ProfileDetails.NONE;
+    // When the profile entered the KYC queue: registration, or the last resubmission. Null until stored.
+    private Instant kycSubmittedAt;
 
     private UserProfile() {
     }
@@ -57,6 +61,12 @@ public class UserProfile {
         userProfile.contactInfo = contactInfo;
         userProfile.verificationStatus = VerificationStatus.PENDING;
         return userProfile;
+    }
+
+    /** What a new account declares about itself at registration (#911). */
+    public UserProfile withDetails(ProfileDetails declared) {
+        this.details = declared;
+        return this;
     }
 
     // A staff account created by an ADMIN (design §13): no KYC, so the profile is VERIFIED at once by that ADMIN, and
@@ -131,6 +141,26 @@ public class UserProfile {
                                            Instant staffLockedAt,
                                            Instant inspectorLicenceRecordedAt,
                                            Instant createdAt) {
+        return reconstitute(userId, organizationName, role, contactInfo, verificationStatus, authorizationExpiresAt,
+                verifiedByActorId, verifiedAt, rejectionReason, lockedUntil, verifiedEmail, emailVerifiedAt,
+                staffLockedAt, inspectorLicenceRecordedAt, createdAt, ProfileDetails.NONE, createdAt);
+    }
+
+    public static UserProfile reconstitute(UserId userId, String organizationName,
+                                           Role role, ContactInfo contactInfo,
+                                           VerificationStatus verificationStatus,
+                                           Instant authorizationExpiresAt,
+                                           String verifiedByActorId,
+                                           Instant verifiedAt,
+                                           String rejectionReason,
+                                           Instant lockedUntil,
+                                           String verifiedEmail,
+                                           Instant emailVerifiedAt,
+                                           Instant staffLockedAt,
+                                           Instant inspectorLicenceRecordedAt,
+                                           Instant createdAt,
+                                           ProfileDetails details,
+                                           Instant kycSubmittedAt) {
         UserProfile userProfile = new UserProfile();
         userProfile.userId = userId;
         userProfile.organizationName = organizationName;
@@ -147,6 +177,8 @@ public class UserProfile {
         userProfile.staffLockedAt = staffLockedAt;
         userProfile.inspectorLicenceRecordedAt = inspectorLicenceRecordedAt;
         userProfile.createdAt = createdAt;
+        userProfile.details = details;
+        userProfile.kycSubmittedAt = kycSubmittedAt;
         return userProfile;
     }
 
@@ -191,8 +223,8 @@ public class UserProfile {
     }
 
     // Keeps verifiedByActorId / verifiedAt as the latest decision history. Like verify, a profile goes back to the
-    // queue only with a READY BUSINESS_LICENSE (resubmitMyKyc, #748).
-    public void resubmit(boolean readyBusinessLicense) {
+    // queue only with a READY BUSINESS_LICENSE (resubmitMyKyc, #748), behind the profiles already waiting.
+    public void resubmit(boolean readyBusinessLicense, Instant at) {
         if (this.verificationStatus != VerificationStatus.REJECTED) {
             throw new InvalidVerificationTransitionException("resubmit", this.verificationStatus);
         }
@@ -202,6 +234,7 @@ public class UserProfile {
         }
         this.verificationStatus = VerificationStatus.PENDING;
         this.rejectionReason = null;
+        this.kycSubmittedAt = at;
     }
 
     // ADMIN locks a staff account (design §13). Returns false when it is already locked (a no-op). No one locks their
@@ -281,6 +314,30 @@ public class UserProfile {
             this.emailVerifiedAt = null;
         }
         this.contactInfo = newInfo;
+    }
+
+    /** updateMyProfile (#911): the owner's own edits, null = unchanged. Needs no new KYC review. */
+    public void edit(String phone, String address, String province, String about) {
+        this.contactInfo = new ContactInfo(contactInfo.email(),
+                phone == null ? contactInfo.phone() : phone.trim(),
+                address == null ? contactInfo.address() : address.trim());
+        if (province != null) {
+            this.details = details.withProvince(province);
+        }
+        if (about != null) {
+            this.details = details.withAbout(about);
+        }
+    }
+
+    /** The person (D132), or the name the account registered with while no person name was given. */
+    public String displayName() {
+        return details.fullName() == null ? organizationName : details.fullName();
+    }
+
+    /** The phone's digits with +84 as 0, to compare free-text phones; null when there is none. */
+    public String comparablePhone() {
+        String digits = contactInfo.phone() == null ? "" : contactInfo.phone().replaceAll("[^0-9]", "");
+        return digits.isEmpty() ? null : digits.replaceFirst("^84", "0");
     }
 
     // True only while the proven address is still the contact address.

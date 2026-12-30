@@ -1,5 +1,10 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.agricontract.user.infrastructure.contract.FrozenSchemas;
+import com.agricontract.user.domain.exception.OrganizationNotFoundException;
+import com.agricontract.user.application.dto.PartyDetailsResponse;
+import com.agricontract.user.application.usecase.GetOrganizationPartyDetailsUseCase;
 import com.agricontract.user.application.dto.OrganizationMembershipInternalResponse;
 import com.agricontract.user.application.usecase.GetOrganizationMembershipInternalUseCase;
 import com.agricontract.user.infrastructure.config.SecurityConfig;
@@ -34,6 +39,7 @@ class InternalOrganizationControllerTest {
     @Autowired private MockMvc mockMvc;
     @MockBean private GetOrganizationMembershipInternalUseCase useCase;
     @MockBean private com.agricontract.user.application.usecase.CheckOrganizationAuthorityUseCase authority;
+    @MockBean private GetOrganizationPartyDetailsUseCase partyDetails;
 
     @Test
     void withTheServiceSecret_isTheBareMembership() throws Exception {
@@ -64,6 +70,23 @@ class InternalOrganizationControllerTest {
                 .post("/internal/v1/organizations/authority-checks").contentType("application/json").content(body)
                 .header("X-Gateway-Secret", "test-gateway-secret").header("X-User-Id", USER)
                 .header("X-User-Role", "SELLER")).andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void partyDetails_goToAServiceOnly_andAnUnknownOrganizationIs404() throws Exception {
+        String url = "/internal/v1/organizations/" + USER + "/party-details";
+        when(partyDetails.execute(USER)).thenReturn(new PartyDetailsResponse(USER, "ENTERPRISE", "Cty Xuat Khau",
+                "0312345678", "Quan 7, TP. HCM"));
+        String body = mockMvc.perform(get(url).header("X-Internal-Secret", "test-internal-secret"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApi("PartySnapshot", new ObjectMapper().readTree(body));
+
+        mockMvc.perform(get(url).header("X-Gateway-Secret", "test-gateway-secret").header("X-User-Id", USER)
+                .header("X-User-Role", "SELLER")).andExpect(status().is4xxClientError());
+
+        when(partyDetails.execute(USER)).thenThrow(OrganizationNotFoundException.organization(USER));
+        mockMvc.perform(get(url).header("X-Internal-Secret", "test-internal-secret"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ORGANIZATION_NOT_FOUND"));
     }
 
     @Test

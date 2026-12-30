@@ -1,5 +1,6 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.repository.KycDecisionRepository;
 import com.agricontract.user.application.dto.KycDecisionResponse;
 import com.agricontract.user.application.dto.VerifyUserCommand;
 import com.agricontract.user.application.port.KycResultPublisher;
@@ -43,6 +44,7 @@ class VerifyUserUseCaseImplTest {
 
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private KycResultPublisher kycResultPublisher;
+    @Mock private KycDecisionRepository decisions;
     @Mock private KycDocumentRepository kycDocuments;
 
     private VerifyUserUseCaseImpl useCase;
@@ -50,7 +52,7 @@ class VerifyUserUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new VerifyUserUseCaseImpl(userProfileRepository, kycResultPublisher, Clock.fixed(NOW, ZoneOffset.UTC),
-                new DirectTransactionRunner(), kycDocuments);
+                new DirectTransactionRunner(), kycDocuments, decisions);
         lenient().when(kycDocuments.existsReadyActive(TARGET_ID, KycDocumentType.BUSINESS_LICENSE)).thenReturn(true);
     }
 
@@ -120,7 +122,7 @@ class VerifyUserUseCaseImplTest {
     void execute_truncatesDecisionTimeToDatabasePrecision() {
         useCase = new VerifyUserUseCaseImpl(userProfileRepository, kycResultPublisher,
                 Clock.fixed(Instant.parse("2026-10-07T03:00:00.123456789Z"), ZoneOffset.UTC), new DirectTransactionRunner(),
-                kycDocuments);
+                kycDocuments, decisions);
         when(userProfileRepository.findById(new UserId(TARGET_ID))).thenReturn(Optional.of(pendingProfile()));
         when(userProfileRepository.update(any())).thenAnswer(inv -> inv.getArgument(0));
 

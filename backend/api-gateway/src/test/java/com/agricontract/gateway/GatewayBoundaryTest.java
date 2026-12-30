@@ -512,6 +512,8 @@ class GatewayBoundaryTest {
             new StaffAction("GET", "/api/v1/analytics/terminations?year=2026", "ADMIN"),
             new StaffAction("GET", "/api/v1/analytics/escrow-effectiveness?month=2026-10", "ADMIN"),
             new StaffAction("GET", "/api/v1/admin/analytics/overview", "ADMIN"),
+            new StaffAction("GET", "/api/v1/admin/role-changes", "ADMIN"),
+            new StaffAction("GET", "/api/v1/admin/kyc-reads", "ADMIN"),
             new StaffAction("GET", "/api/v1/admin/security/system-locks", "ADMIN"),
             new StaffAction("GET", "/api/v1/admin/audit/contracts/" + LISTING_ID + "/export", "ADMIN"),
             // D97 (#630): a contract's evidence log, parties only, no staff fallback

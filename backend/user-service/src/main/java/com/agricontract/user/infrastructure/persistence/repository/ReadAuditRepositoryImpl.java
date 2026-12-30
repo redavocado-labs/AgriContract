@@ -1,5 +1,11 @@
 package com.agricontract.user.infrastructure.persistence.repository;
 
+import com.agricontract.user.domain.repository.UserProfileRepository;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
+import java.time.Instant;
+import com.agricontract.user.infrastructure.persistence.entity.ReadAuditJpaEntity;
 import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
 import com.agricontract.user.domain.model.ReadAuditEntry;
 import com.agricontract.user.domain.repository.ReadAuditRepository;
@@ -23,5 +29,14 @@ public class ReadAuditRepositoryImpl implements ReadAuditRepository {
         } catch (DataAccessException e) {
             throw new ReadAuditUnavailableException(entry.resourceId(), e);
         }
+    }
+
+    @Override
+    public UserProfileRepository.PageSlice<ReadAuditEntry> search(String actorId, Instant from, Instant to, int page, int size) {
+        Page<ReadAuditJpaEntity> found = jpaRepository.search(actorId, from, to,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "accessedAt", "id")));
+        return new UserProfileRepository.PageSlice<>(found.getContent().stream().map(e -> new ReadAuditEntry(e.getActorId(),
+                e.getActorRole(), e.getResourceType(), e.getResourceId(), e.getCaseContext(), e.getAccessedAt()))
+                .toList(), found.getTotalElements());
     }
 }

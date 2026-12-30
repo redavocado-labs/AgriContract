@@ -1,5 +1,7 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
+import com.agricontract.user.application.service.MyProfiles;
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.port.IdentityAccounts;
@@ -49,6 +51,7 @@ class ConfirmEmailVerificationUseCaseImplTest {
     @Mock private EmailVerificationChallengeRepository challengeRepository;
     @Mock private VerificationCodes codes;
     @Mock private IdentityAccounts identityAccounts;
+    @Mock private OrganizationMembershipRepository memberships;
 
     private ConfirmEmailVerificationUseCaseImpl useCase;
     private UserProfile profile;
@@ -56,7 +59,8 @@ class ConfirmEmailVerificationUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new ConfirmEmailVerificationUseCaseImpl(userProfileRepository, challengeRepository, codes,
-                Clock.fixed(NOW, ZoneOffset.UTC), new DirectTransactionRunner(), identityAccounts);
+                Clock.fixed(NOW, ZoneOffset.UTC), new DirectTransactionRunner(), identityAccounts,
+                new MyProfiles(memberships, Clock.fixed(NOW, ZoneOffset.UTC)));
         profile = UserProfile.create(ID, "HTX Ca Phe", Role.SELLER, new ContactInfo(EMAIL, null, null));
         when(userProfileRepository.findByIdForUpdate(ID)).thenReturn(Optional.of(profile));
     }

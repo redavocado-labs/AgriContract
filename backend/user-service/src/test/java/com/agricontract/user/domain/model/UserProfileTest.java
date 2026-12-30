@@ -16,6 +16,8 @@ import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UserProfileTest {
+    private static final Instant RESUBMITTED_AT = Instant.parse("2026-12-01T00:00:00Z");
+
 
     private static final String ACTOR_ID = "admin-1";
     private static final Instant DECIDED_AT = Instant.parse("2026-10-07T03:00:00Z");
@@ -148,7 +150,7 @@ class UserProfileTest {
         UserProfile profile = rejected();
 
         KycDocumentConflictException e = assertThrows(KycDocumentConflictException.class,
-                () -> profile.resubmit(false));
+                () -> profile.resubmit(false, RESUBMITTED_AT));
         assertEquals(KycDocumentConflictException.DOCUMENTS_MISSING, e.getReason());
         assertEquals(VerificationStatus.REJECTED, profile.getVerificationStatus());
         assertNotNull(profile.getRejectionReason());
@@ -199,7 +201,7 @@ class UserProfileTest {
     void resubmit_rejectedToPending_clearsReasonKeepsDecisionHistory() {
         UserProfile profile = rejected();
 
-        profile.resubmit(true);
+        profile.resubmit(true, RESUBMITTED_AT);
 
         assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
         assertNull(profile.getRejectionReason());
@@ -210,7 +212,7 @@ class UserProfileTest {
     @Test
     void resubmittedProfile_canBeVerified() {
         UserProfile profile = rejected();
-        profile.resubmit(true);
+        profile.resubmit(true, RESUBMITTED_AT);
         Instant secondDecision = DECIDED_AT.plusSeconds(3600);
 
         profile.verify("operator-2", secondDecision, EXPIRES_AT, true);
@@ -229,7 +231,7 @@ class UserProfileTest {
                 () -> profile.verify(ACTOR_ID, DECIDED_AT, EXPIRES_AT, true));
         assertThrows(InvalidVerificationTransitionException.class,
                 () -> profile.reject(ACTOR_ID, DECIDED_AT, "reason"));
-        assertThrows(InvalidVerificationTransitionException.class, () -> profile.resubmit(true));
+        assertThrows(InvalidVerificationTransitionException.class, () -> profile.resubmit(true, RESUBMITTED_AT));
         assertEquals(VerificationStatus.VERIFIED, profile.getVerificationStatus());
     }
 
@@ -248,7 +250,7 @@ class UserProfileTest {
     void pending_cannotBeResubmitted() {
         UserProfile profile = pending();
 
-        assertThrows(InvalidVerificationTransitionException.class, () -> profile.resubmit(true));
+        assertThrows(InvalidVerificationTransitionException.class, () -> profile.resubmit(true, RESUBMITTED_AT));
         assertEquals(VerificationStatus.PENDING, profile.getVerificationStatus());
     }
 

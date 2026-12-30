@@ -107,7 +107,7 @@ public class OrganizationNotices {
             return;
         }
         String memberName = memberUserId == null ? null : users.findById(new UserId(memberUserId))
-                .map(UserProfile::getOrganizationName).orElse(null);
+                .map(UserProfile::displayName).orElse(null);
         publisher.authorityNotice(new AuthorityNotice(organization.getOrganizationId(), organization.getLegalName(),
                 type, kind, email.get(), memberName, permissions.stream().sorted().map(Enum::name).toList(),
                 expiresAt, token, now));

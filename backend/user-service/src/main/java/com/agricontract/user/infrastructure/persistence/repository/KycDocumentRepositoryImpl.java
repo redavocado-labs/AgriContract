@@ -1,5 +1,8 @@
 package com.agricontract.user.infrastructure.persistence.repository;
 
+import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.Collection;
 import com.agricontract.user.domain.exception.DuplicateKycDocumentException;
 import com.agricontract.user.domain.model.KycDocument;
 import com.agricontract.user.domain.model.vo.KycDocumentStatus;
@@ -74,6 +77,13 @@ public class KycDocumentRepositoryImpl implements KycDocumentRepository {
     @Override
     public long countActive(String userId) {
         return jpaRepository.countByUserIdAndDeletedAtIsNull(userId);
+    }
+
+    @Override
+    public Map<String, Long> countActiveByUsers(Collection<String> userIds) {
+        return userIds.isEmpty() ? Map.of() : jpaRepository.countActiveByUsers(userIds).stream().collect(
+                Collectors.toMap(KycDocumentJpaRepository.UserCount::getUserId,
+                        KycDocumentJpaRepository.UserCount::getTotal));
     }
 
     @Override

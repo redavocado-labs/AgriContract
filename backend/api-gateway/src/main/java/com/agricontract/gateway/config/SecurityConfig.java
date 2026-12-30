@@ -275,6 +275,8 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/admin/eudr", "/api/v1/admin/eudr/**").hasRole("OPERATOR")
                         .pathMatchers("/api/v1/analytics/**", "/api/v1/admin/analytics/**").hasRole("ADMIN")
                         .pathMatchers("/api/v1/admin/security/**", "/api/v1/admin/audit/**").hasRole("ADMIN")
+                        // #911: user-service's own audit reads, the role change log and who opened which KYC record.
+                        .pathMatchers("/api/v1/admin/role-changes", "/api/v1/admin/kyc-reads").hasRole("ADMIN")
                         // D97: a contract's evidence log for its parties only; staff read it under /admin/audit, no
                         // fallback here. audit-service checks the caller is the contract's BUYER or SELLER.
                         .pathMatchers("/api/v1/audit/**").hasAnyRole("BUYER", "SELLER")

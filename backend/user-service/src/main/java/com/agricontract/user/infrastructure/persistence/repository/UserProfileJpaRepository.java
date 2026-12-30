@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.persistence.repository;
 
+import java.util.Collection;
 import com.agricontract.user.infrastructure.persistence.entity.UserProfileJpaEntity;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
@@ -89,20 +90,46 @@ public interface UserProfileJpaRepository extends JpaRepository<UserProfileJpaEn
 
     // D45: the KYC queue lists only profiles whose proven address is still the contact address, the same rule as
     // UserProfile.isEmailVerified() (case-insensitive, like the unique key on verified_email).
+    // pattern as in search.
     @Query("""
             select u from UserProfileJpaEntity u
             where u.verificationStatus = :status
               and u.verifiedEmail is not null and lower(u.verifiedEmail) = lower(u.email)
+              and (:role is null or u.role = :role)
+              and (:pattern is null or u.organizationName like :pattern escape '!')
             """)
-    List<UserProfileJpaEntity> findEmailVerifiedByVerificationStatus(@Param("status") VerificationStatus status,
-                                                                     Pageable pageable);
+    List<UserProfileJpaEntity> findKycQueue(@Param("status") VerificationStatus status,
+                                            @Param("pattern") String pattern, @Param("role") Role role,
+                                            Pageable pageable);
+
+    interface StatusCount {
+        VerificationStatus getStatus();
+
+        long getTotal();
+    }
 
     @Query("""
-            select count(u) from UserProfileJpaEntity u
-            where u.verificationStatus = :status
-              and u.verifiedEmail is not null and lower(u.verifiedEmail) = lower(u.email)
+            select u.verificationStatus as status, count(u) as total from UserProfileJpaEntity u
+            where u.verifiedEmail is not null and lower(u.verifiedEmail) = lower(u.email)
+              and (:role is null or u.role = :role)
+              and (:pattern is null or u.organizationName like :pattern escape '!')
+            group by u.verificationStatus
             """)
-    long countEmailVerifiedByVerificationStatus(@Param("status") VerificationStatus status);
+    List<StatusCount> countKycQueue(@Param("pattern") String pattern, @Param("role") Role role);
+
+    List<UserProfileJpaEntity> findByUserIdIn(Collection<String> userIds);
+
+    // Phones are free text, so they compare by their digits, with +84 read as 0: phoneDigits is already in that form.
+    // Reads every profile; it runs only when an OPERATOR opens one KYC profile.
+    @Query(value = """
+            SELECT * FROM user_profiles
+             WHERE user_id <> :userId AND role IN ('BUYER', 'SELLER')
+               AND (tax_code = :taxCode
+                    OR REGEXP_REPLACE(REGEXP_REPLACE(phone, '[^0-9]', ''), '^84', '0') = :phoneDigits)
+             ORDER BY id LIMIT :max
+            """, nativeQuery = true)
+    List<UserProfileJpaEntity> findSharing(@Param("userId") String userId, @Param("taxCode") String taxCode,
+                                           @Param("phoneDigits") String phoneDigits, @Param("max") int max);
 
     // Native because locked_until is not updatable through the entity and last_lock_revision is not mapped at all:
     // only these two statements write them.

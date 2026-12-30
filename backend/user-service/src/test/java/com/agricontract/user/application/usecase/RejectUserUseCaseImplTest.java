@@ -1,5 +1,6 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.repository.KycDecisionRepository;
 import com.agricontract.user.application.dto.KycDecisionResponse;
 import com.agricontract.user.application.dto.RejectUserCommand;
 import com.agricontract.user.application.port.KycResultPublisher;
@@ -38,13 +39,14 @@ class RejectUserUseCaseImplTest {
 
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private KycResultPublisher kycResultPublisher;
+    @Mock private KycDecisionRepository decisions;
 
     private RejectUserUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new RejectUserUseCaseImpl(userProfileRepository, kycResultPublisher, Clock.fixed(NOW, ZoneOffset.UTC),
-                new DirectTransactionRunner());
+                new DirectTransactionRunner(), decisions);
     }
 
     private UserProfile pendingProfile() {

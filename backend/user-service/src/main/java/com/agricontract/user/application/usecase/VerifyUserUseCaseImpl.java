@@ -1,5 +1,7 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.repository.KycDecisionRepository;
+import com.agricontract.user.domain.model.KycDecision;
 import com.agricontract.user.application.dto.KycDecisionResponse;
 import com.agricontract.user.application.dto.VerifyUserCommand;
 import com.agricontract.user.application.port.KycResultPublisher;
@@ -25,6 +27,7 @@ public class VerifyUserUseCaseImpl implements VerifyUserUseCase {
     private final Clock clock;
     private final TransactionRunner transactionRunner;
     private final KycDocumentRepository kycDocuments;
+    private final KycDecisionRepository decisions;
 
     @Override
     public KycDecisionResponse execute(VerifyUserCommand command) {
@@ -41,6 +44,7 @@ public class VerifyUserUseCaseImpl implements VerifyUserUseCase {
                 command.authorizationExpiresAt(), readyLicense);
 
         UserProfile saved = userProfileRepository.update(profile);
+        decisions.append(KycDecision.latestOf(saved));
         // Same transaction as the update: a 409 or a rollback leaves no command behind.
         kycResultPublisher.decided(saved);
         return KycDecisionResponse.from(saved);

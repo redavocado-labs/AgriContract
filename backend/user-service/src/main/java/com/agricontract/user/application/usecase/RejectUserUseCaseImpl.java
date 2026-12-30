@@ -1,5 +1,7 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.repository.KycDecisionRepository;
+import com.agricontract.user.domain.model.KycDecision;
 import com.agricontract.user.application.dto.KycDecisionResponse;
 import com.agricontract.user.application.dto.RejectUserCommand;
 import com.agricontract.user.application.port.KycResultPublisher;
@@ -22,6 +24,7 @@ public class RejectUserUseCaseImpl implements RejectUserUseCase {
     private final KycResultPublisher kycResultPublisher;
     private final Clock clock;
     private final TransactionRunner transactionRunner;
+    private final KycDecisionRepository decisions;
 
     @Override
     public KycDecisionResponse execute(RejectUserCommand command) {
@@ -35,6 +38,7 @@ public class RejectUserUseCaseImpl implements RejectUserUseCase {
         profile.reject(command.actorId(), Instant.now(clock).truncatedTo(ChronoUnit.MICROS), command.reason());
 
         UserProfile saved = userProfileRepository.update(profile);
+        decisions.append(KycDecision.latestOf(saved));
         // Same transaction as the update: a 409 or a rollback leaves no command behind.
         kycResultPublisher.decided(saved);
         return KycDecisionResponse.from(saved);

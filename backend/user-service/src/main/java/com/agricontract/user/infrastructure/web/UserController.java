@@ -1,5 +1,12 @@
 package com.agricontract.user.infrastructure.web;
 
+import java.util.UUID;
+import com.agricontract.user.infrastructure.web.dto.UpdateMyProfileRequest;
+import com.agricontract.user.infrastructure.web.dto.BusinessTypeParam;
+import com.agricontract.user.application.usecase.UpdateMyProfileUseCase;
+import com.agricontract.user.application.usecase.GetMyEligibilityUseCase;
+import com.agricontract.user.application.dto.UpdateMyProfileCommand;
+import com.agricontract.user.application.dto.MyEligibilityResponse;
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
 import com.agricontract.user.application.dto.EmailVerificationSentResponse;
 import com.agricontract.user.infrastructure.web.dto.RegisterUserResponse;
@@ -32,6 +39,8 @@ public class UserController {
     private final GetUserInfoUseCase getUserInfoUseCase;
     private final RequestEmailVerificationUseCase requestEmailVerificationUseCase;
     private final ConfirmEmailVerificationUseCase confirmEmailVerificationUseCase;
+    private final UpdateMyProfileUseCase updateMyProfileUseCase;
+    private final GetMyEligibilityUseCase getMyEligibilityUseCase;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterUserResponse> register(
@@ -47,7 +56,8 @@ public class UserController {
                 .orElseThrow(() -> new IllegalArgumentException("No valid role found in X-User-Role: " + rawRoles));
 
         RegisterUserResult result = registerUserUseCase.execute(
-                new RegisterUserCommand(userId, req.organizationName(), role, req.email(), req.phone(), req.address())
+                new RegisterUserCommand(userId, req.organizationName(), role, req.email(), req.phone(), req.address(),
+                        req.fullName(), req.taxCode(), BusinessTypeParam.toDomain(req.businessType()))
         );
 
         return ResponseEntity.status(result.isNew() ? 201 : 200).body(RegisterUserResponse.from(result));
@@ -60,6 +70,20 @@ public class UserController {
             @AuthenticationPrincipal String userId
     ) {
         return ResponseEntity.ok(getUserProfileUseCase.execute(userId));
+    }
+
+    @PatchMapping("/me")
+    public UserProfileResponse updateMyProfile(@RequestHeader("Idempotency-Key") UUID idempotencyKey,
+                                               @RequestBody @Valid UpdateMyProfileRequest req,
+                                               @AuthenticationPrincipal String userId) {
+        return updateMyProfileUseCase.execute(new UpdateMyProfileCommand(userId, idempotencyKey, req.getPhone(),
+                req.getAddress(), req.getProvince(), req.getAbout()));
+    }
+
+    // What the caller may do now and what blocks them (BUYER, SELLER).
+    @GetMapping("/me/eligibility")
+    public MyEligibilityResponse getMyEligibility(@AuthenticationPrincipal String userId) {
+        return getMyEligibilityUseCase.execute(userId);
     }
 
     // Resends a code to the caller's contact address; register sends the first one (design §4.4).

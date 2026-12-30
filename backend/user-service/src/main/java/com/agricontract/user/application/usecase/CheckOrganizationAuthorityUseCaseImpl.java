@@ -64,7 +64,7 @@ public class CheckOrganizationAuthorityUseCaseImpl implements CheckOrganizationA
     }
 
     private OrganizationAuthorityDecision.Basis basis(OrganizationMembership member, Organization organization) {
-        String profileName = users.findById(new UserId(member.getUserId())).map(UserProfile::getOrganizationName)
+        String profileName = users.findById(new UserId(member.getUserId())).map(UserProfile::displayName)
                 .orElse(member.getUserId());
         if (member.isLegalRepresentative()) {
             return new OrganizationAuthorityDecision.Basis("LEGAL_REPRESENTATIVE",

@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.persistence.repository;
 
+import java.util.Collection;
 import com.agricontract.user.domain.model.vo.KycDocumentStatus;
 import com.agricontract.user.domain.model.vo.KycDocumentType;
 import com.agricontract.user.infrastructure.persistence.entity.KycDocumentJpaEntity;
@@ -21,6 +22,18 @@ public interface KycDocumentJpaRepository extends JpaRepository<KycDocumentJpaEn
     Optional<KycDocumentJpaEntity> findByDocumentIdAndUserIdAndDeletedAtIsNull(String documentId, String userId);
 
     long countByUserIdAndDeletedAtIsNull(String userId);
+
+    interface UserCount {
+        String getUserId();
+
+        long getTotal();
+    }
+
+    @Query("""
+            select d.userId as userId, count(d) as total from KycDocumentJpaEntity d
+            where d.userId in :userIds and d.deletedAt is null group by d.userId
+            """)
+    List<UserCount> countActiveByUsers(@Param("userIds") Collection<String> userIds);
 
     boolean existsByUserIdAndTypeAndStatusAndDeletedAtIsNull(String userId, KycDocumentType type,
                                                              KycDocumentStatus status);

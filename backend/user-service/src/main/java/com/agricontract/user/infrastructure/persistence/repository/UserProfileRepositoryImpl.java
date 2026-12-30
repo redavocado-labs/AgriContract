@@ -1,5 +1,8 @@
 package com.agricontract.user.infrastructure.persistence.repository;
 
+import java.util.Map;
+import java.util.EnumMap;
+import java.util.Collection;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
@@ -66,10 +69,14 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
 
     @Override
     public PageSlice<UserProfile> search(String nameContains, Role role, int page, int size) {
-        String pattern = nameContains == null ? null : "%" + escapeLike(nameContains) + "%";
+        String pattern = containing(nameContains);
         PageRequest byName = PageRequest.of(page, size, Sort.by("organizationName", "userId"));
         Page<UserProfileJpaEntity> found = jpaRepository.search(pattern, role, byName);
         return new PageSlice<>(found.getContent().stream().map(mapper::toDomain).toList(), found.getTotalElements());
+    }
+
+    private static String containing(String text) {
+        return text == null ? null : "%" + escapeLike(text) + "%";
     }
 
     // The caller's text is matched literally: % and _ are not wildcards.
@@ -147,17 +154,41 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
     }
 
     @Override
-    public List<UserProfile> findByVerificationStatus(VerificationStatus status, int page, int size) {
-        // Queue order is fixed here, never taken from the client, so it cannot reference arbitrary columns.
-        PageRequest oldestFirst = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt", "id"));
-        return jpaRepository.findEmailVerifiedByVerificationStatus(status, oldestFirst).stream()
+    public List<UserProfile> findKycQueue(VerificationStatus status, KycQueueFilter filter, boolean newestFirst,
+                                          int page, int size) {
+        Sort.Direction direction = newestFirst ? Sort.Direction.DESC : Sort.Direction.ASC;
+        return jpaRepository.findKycQueue(status, containing(filter.nameContains()), filter.role(),
+                        PageRequest.of(page, size, Sort.by(direction, "kycSubmittedAt", "id"))).stream()
                 .map(mapper::toDomain)
                 .toList();
     }
 
     @Override
-    public long countByVerificationStatus(VerificationStatus status) {
-        return jpaRepository.countEmailVerifiedByVerificationStatus(status);
+    public Map<VerificationStatus, Long> countKycQueue(KycQueueFilter filter) {
+        Map<VerificationStatus, Long> counts = new EnumMap<>(VerificationStatus.class);
+        for (VerificationStatus status : VerificationStatus.values()) {
+            counts.put(status, 0L);
+        }
+        jpaRepository.countKycQueue(containing(filter.nameContains()), filter.role())
+                .forEach(row -> counts.put(row.getStatus(), row.getTotal()));
+        return counts;
+    }
+
+    @Override
+    public List<UserProfile> findAllById(Collection<String> userIds) {
+        return userIds.isEmpty() ? List.of()
+                : jpaRepository.findByUserIdIn(userIds).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<UserProfile> findSharingPhoneOrTaxCode(UserProfile profile, int limit) {
+        String phone = profile.comparablePhone();
+        String taxCode = profile.getDetails().taxCode();
+        if (phone == null && taxCode == null) {
+            return List.of();
+        }
+        return jpaRepository.findSharing(profile.getUserId().value(), taxCode, phone, limit).stream()
+                .map(mapper::toDomain).toList();
     }
 
     @Override

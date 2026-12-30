@@ -79,7 +79,7 @@ public class OrganizationReviewViews {
         String existingOrganizationId = organization.map(Organization::getOrganizationId)
                 .orElse(review.getExistingOrganizationId());
         String applicantName = review.getApplicantUserId() == null ? null
-                : users.findById(new UserId(review.getApplicantUserId())).map(UserProfile::getOrganizationName)
+                : users.findById(new UserId(review.getApplicantUserId())).map(UserProfile::displayName)
                 .orElse(null);
         return OrganizationReviewResponse.of(review, submission, documentIds, existingOrganizationId,
                 organization.map(Organization::getLegalName).orElse(null), applicantName,

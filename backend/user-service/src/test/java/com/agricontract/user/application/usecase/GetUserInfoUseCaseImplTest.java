@@ -36,7 +36,8 @@ class GetUserInfoUseCaseImplTest {
 
         PublicUserResponse response = useCase.execute(USER_ID);
 
-        assertThat(response).isEqualTo(new PublicUserResponse(USER_ID, "HTX Ca Phe", Role.SELLER, VerificationStatus.PENDING));
+        assertThat(response).isEqualTo(new PublicUserResponse(USER_ID, "HTX Ca Phe", Role.SELLER, VerificationStatus.PENDING,
+                null, null, null, null, null));
     }
 
     @Test
