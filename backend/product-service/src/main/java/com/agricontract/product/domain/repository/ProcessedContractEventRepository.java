@@ -6,7 +6,8 @@ import com.agricontract.product.domain.model.vo.ContractLifecycleEventType;
 import java.util.UUID;
 
 /**
- * Which contract lifecycle events were applied, looked up by contract: the orphan reaper and contract.signed need it.
+ * Which contract lifecycle events were applied, looked up by contract: the orphan reaper, contract.created and
+ * contract.signed need it.
  * Not the dedup store: the consumer claims the eventId in the shared processed_event table (#881).
  */
 public interface ProcessedContractEventRepository {

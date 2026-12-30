@@ -19,8 +19,10 @@ import java.util.Optional;
  * contract.created only confirms the reservation is attached to a persisted contract: it never decrements again
  * and never changes reservation state (design §8b.2). Recording it is what keeps the orphan reaper away.
  * Arriving after the reservation was released (reaper or compensation) is an inventory incident: a live contract
- * whose stock was restored. That is logged and alerted once — the consumer has claimed the eventId, so redelivery stays
- * quiet — with no reverse transition, re-decrement or second inventory path.
+ * whose stock was restored. When contract.withdrawn or contract.activation_failed overtook it on its own queue, the
+ * contract is over and the release was legitimate, so nothing is alerted. The incident is logged and alerted once —
+ * the consumer has claimed the eventId, so redelivery stays quiet — with no reverse transition, re-decrement or
+ * second inventory path.
  */
 @Slf4j
 @Service
@@ -57,6 +59,11 @@ public class ConfirmContractCreatedUseCaseImpl implements ConfirmContractCreated
             return;
         }
         if (current.getStatus() == ReservationStatus.RELEASED) {
+            if (contractAlreadyEnded(contractId)) {
+                log.info("contract.created {} for contract {} arrived after the contract ended: reservation already"
+                        + " RELEASED, nothing to do", command.eventId(), contractId.value());
+                return;
+            }
             log.error("event=contract_created_after_release alert=OPERATOR contractId={} eventId={} listingId={}"
                             + " quantity={}: live contract on restored inventory, resolve as an inventory incident",
                     contractId.value(), command.eventId(), current.getListingId().value(),
@@ -65,5 +72,11 @@ public class ConfirmContractCreatedUseCaseImpl implements ConfirmContractCreated
         }
         log.info("Reservation for contract {} attached to a persisted contract ({})",
                 contractId.value(), current.getStatus());
+    }
+
+    private boolean contractAlreadyEnded(ContractId contractId) {
+        return processedContractEventRepository.hasRecorded(contractId, ContractLifecycleEventType.CONTRACT_WITHDRAWN)
+                || processedContractEventRepository.hasRecorded(contractId,
+                ContractLifecycleEventType.CONTRACT_ACTIVATION_FAILED);
     }
 }
