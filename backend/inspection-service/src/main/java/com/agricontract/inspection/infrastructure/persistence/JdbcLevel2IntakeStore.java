@@ -28,6 +28,9 @@ public class JdbcLevel2IntakeStore implements Level2IntakeStore {
     public JdbcLevel2IntakeStore(JdbcTemplate jdbc, ObjectMapper json, JcsCanonicalizer canonicalizer, OutboxWriter outbox) {
         this.jdbc = jdbc; this.json = json; this.canonicalizer = canonicalizer; this.outbox = outbox;
     }
+    @Override public boolean fileClaimed(String fileId) {
+        return !jdbc.queryForList("SELECT file_id FROM level2_file_receipt WHERE file_id=?", String.class, fileId).isEmpty();
+    }
     @Override public boolean claimFile(String fileId, String eventId) {
         return jdbc.update("INSERT IGNORE INTO level2_file_receipt(file_id,event_id) VALUES (?,?)", fileId, eventId) == 1;
     }

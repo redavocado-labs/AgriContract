@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 
 /** Executes business logic synchronously; real transaction guarantees belong to the MySQL tests. */
 public class DirectTransactionRunner implements TransactionRunner {
+    @Override public void requireNoTransaction() { }
     @Override
     public <T> T inTransaction(Supplier<T> work) { return work.get(); }
 

@@ -18,6 +18,7 @@ public interface Level2IntakeStore {
                         String operatorId, Instant confirmedAt, String resultHash, String reportHash, String verification) {}
 
     // Claim and write are in the same caller-owned transaction. Rollback releases the receipt.
+    boolean fileClaimed(String fileId);
     boolean claimFile(String fileId, String eventId);
     void insertPending(String reportId, String fileId, String hash, Email email, String sourceJson, Commission match);
     void insertNotice(String eventId, Email email, String snippet, String sourceJson);

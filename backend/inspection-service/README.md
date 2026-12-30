@@ -84,6 +84,12 @@ Cancellation deletes a waiting row and queues an Operator CANCELLED command, or
 ends an active assignment at `cancelledAt` and queues an inspector CANCELLED command
 using the current verified User Service email. Nothing open is a no-op. Invalid
 messages are rejected to the DLQ; dependency failures follow the retry policy.
+The email lookup currently runs while the milestone lock is held. A pre-lock lookup
+plus assignment revalidation alone is unsafe: while waiting for the lock, the
+inspector's verified email can change, and the cancellation notification would
+retain the stale address. Moving the lookup requires a reviewed way to revalidate
+or resolve the recipient without that lock, while keeping the receipt, cancellation,
+and notification atomic. Assignment changes also require a retry after revalidation.
 If cancellation predates a retry-created assignment, the assignment ends at its
 start time to preserve the timeline constraint. The original event ID and business
 timestamp are recorded in an after-commit log; the event itself is not changed.

@@ -16,9 +16,19 @@ public final class Level2ReportIntake {
         this.store = store; this.files = files; this.transactions = transactions;
     }
     public void attachment(String eventId, String fileId, Email email, String sourceJson) {
+        // Do not commit the receipt independently of a caller's transaction or hold its locks during HTTP.
+        transactions.requireNoTransaction();
+        if (transactions.inReadOnlyTransaction(() -> store.fileClaimed(fileId))) return;
+        String hash;
+        try {
+            hash = files.hashReadyBytes(fileId);
+        } catch (RuntimeException failure) {
+            // A concurrent delivery may have committed while this download was in flight.
+            if (transactions.inReadOnlyTransaction(() -> store.fileClaimed(fileId))) return;
+            throw failure;
+        }
         transactions.inReadCommittedTransaction(() -> {
             if (!store.claimFile(fileId, eventId)) return;
-            String hash = files.hashReadyBytes(fileId);
             var candidates = new java.util.ArrayList<>(store.matchingCandidates("CASE_ID_CONFIRMED"));
             candidates.addAll(store.matchingCandidates("REPORT_UNDER_REVIEW"));
             var match = Level2EmailMatching.attachment(candidates,

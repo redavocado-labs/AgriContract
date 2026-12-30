@@ -4,6 +4,8 @@ import java.util.function.Supplier;
 
 /** Transaction boundaries supplied by infrastructure, without framework dependencies. */
 public interface TransactionRunner {
+    /** Reject an enclosing transaction before work that must run without database locks. */
+    void requireNoTransaction();
     /** Join the caller's transaction, or start one if none exists. */
     <T> T inTransaction(Supplier<T> work);
 
