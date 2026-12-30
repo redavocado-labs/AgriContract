@@ -87,7 +87,8 @@ Java `RabbitMQConfig` does:
   ready message at once, and each one may sit in the retry backoff, so the number of messages in flight is unbounded.
   Pick a small number (10–20); it bounds memory and DB load while a backlog drains.
 - **Dead-lettering**: declare each queue with `x-dead-letter-exchange`, plus a durable DLQ bound to that exchange
-  with the same routing key. Use the Java names: queue `<service>-svc.<routingKey>`, DLQ `<queue>.dlq`.
+  with the same routing key and with the queue's own name (the routing key of a replayed message). Use the Java
+  names: queue `<service>-svc.<routingKey>`, DLQ `<queue>.dlq`.
 
 ```ts
 const dlx = 'agricontract.analytics.dlx';
@@ -97,11 +98,12 @@ await channel.assertQueue('analytics-svc.contract.signed', { durable: true, argu
 await channel.assertQueue('analytics-svc.contract.signed.dlq', { durable: true });
 await channel.bindQueue('analytics-svc.contract.signed', 'agricontract.contracts', 'contract.signed');
 await channel.bindQueue('analytics-svc.contract.signed.dlq', dlx, 'contract.signed'); // DLX keeps the routing key
+await channel.bindQueue('analytics-svc.contract.signed.dlq', dlx, 'analytics-svc.contract.signed'); // after a replay
 ```
 
 Do not add `x-max-length`, `x-overflow` or `x-message-ttl` to a consumer queue: they would drop events or push
-back on producers. A non-empty DLQ needs a person (check the DLQ depth in the RabbitMQ UI or with
-`rabbitmqctl list_queues name messages`); replay the **original** message so its `eventId` is kept.
+back on producers. Dead letters need a person: `startDeadLetterIntake` moves them to `dead_letter`, and
+`DeadLetterApi` lets staff replay the **original** message, so its `eventId` is kept, or park it.
 
 ### Delivery handling
 

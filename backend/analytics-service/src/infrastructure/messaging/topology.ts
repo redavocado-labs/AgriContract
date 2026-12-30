@@ -9,6 +9,7 @@
  *    producers; failed messages go to a per-queue DLQ (same pattern as the Java services).
  */
 
+import { STAFF_ACCOUNT_CHANGED, USER_EXCHANGE } from '@agricontract/eventing';
 import { INGESTED_EVENT_TYPES } from '../../domain/ingestedEvents';
 
 /** Exchange used by contract-service for contract.* and milestone.* events (see its OutboxPoller). */
@@ -27,9 +28,18 @@ export const SUBSCRIPTIONS: readonly Subscription[] = INGESTED_EVENT_TYPES.map((
   exchange: CONTRACTS_EXCHANGE,
 }));
 
+/** Every queue of this service. user.staff_account_changed is not ingested: it cancels a locked OPERATOR's replays. */
+export const CONSUMED: readonly Subscription[] = [
+  ...SUBSCRIPTIONS,
+  { eventType: STAFF_ACCOUNT_CHANGED, exchange: USER_EXCHANGE },
+];
+
 export function queueName(eventType: string): string {
   return `${QUEUE_PREFIX}.${eventType}`;
 }
+
+/** Queues whose replay an OPERATOR proposes and an ADMIN approves (data-governance design §8b.1). */
+export const APPROVAL_QUEUES: readonly string[] = ['contract.terminated', STAFF_ACCOUNT_CHANGED].map(queueName);
 
 export function deadLetterQueueName(eventType: string): string {
   return `${queueName(eventType)}.dlq`;
@@ -50,7 +60,7 @@ export interface TopologyChannel {
 /** Idempotent: safe to run on every start (RabbitMQ asserts are no-ops when already declared). */
 export async function declareTopology(
   channel: TopologyChannel,
-  subscriptions: readonly Subscription[] = SUBSCRIPTIONS,
+  subscriptions: readonly Subscription[] = CONSUMED,
 ): Promise<void> {
   // Same declaration as the Java services (TopicExchange durable=true, autoDelete=false).
   for (const exchange of new Set(subscriptions.map((s) => s.exchange))) {
@@ -64,8 +74,9 @@ export async function declareTopology(
     await channel.assertQueue(queue, { durable: true, arguments: queueArguments() });
     await channel.assertQueue(dlq, { durable: true });
     await channel.bindQueue(queue, exchange, eventType);
-    // Dead-lettering keeps the original routing key (= eventType).
+    // Dead-lettering keeps the routing key: the eventType, or the queue's own name after a replay.
     await channel.bindQueue(dlq, ANALYTICS_DLX, eventType);
+    await channel.bindQueue(dlq, ANALYTICS_DLX, queue);
   }
 }
 

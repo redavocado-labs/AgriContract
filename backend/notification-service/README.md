@@ -32,7 +32,8 @@ removed; tag `notification-java-final` is the rollback point (plan §7).
   instead of acked; a `PENDING` claim older than that (sender died mid-send) can be taken over.
 - A failed send is retried 3 times (5s, 10s), then dead-lettered; the log row is `FAILED` with `retry_count`.
 - Logs carry the event id and a failure code (e.g. `EENVELOPE/550`), never a recipient address or payload text.
-- Every 5 minutes a warning is logged for each DLQ that holds messages.
+- Every 5 minutes a warning is logged while dead letters wait for replay or park (`dead_letter`), and for each DLQ
+  that holds messages not stored there.
 - On shutdown the consumers are cancelled and in-flight messages finish (up to 8s) before the channel and the
   database pool close.
 
@@ -331,7 +332,7 @@ and its addresses sit in `payload.recipients`, so the publisher — contract-ser
   an inspector by hand. No stage names an inspector.
 - **`OPERATOR_EMAIL` unset or blank**: the service starts with a warning, and every one of these commands is
   dead-lettered at once (no retry) with `OPERATOR_EMAIL is not set, so this operator alert has no recipient`.
-  Set the variable, restart, and move the DLQ messages back. Compose defaults it to
+  Set the variable, restart, and replay the dead letters. Compose defaults it to
   `operator@agricontract.local`, which MailHog catches.
 - `agricontract.inspection` follows the `agricontract.<service>` convention: inspection-service has no outbox
   yet, and #439 must publish there and declare this queue, its DLQ and the DLX ahead with these exact names and

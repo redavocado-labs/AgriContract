@@ -16,6 +16,8 @@ export interface RuntimeDeps<Tx> {
   projections: readonly ProjectionHandler<Tx>[];
   logger: Logger;
   dlqMonitorIntervalMs: number;
+  /** Dead letters that wait for staff, for the DLQ monitor. */
+  countWaiting?: () => Promise<number>;
   maxAttempts?: number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -43,7 +45,11 @@ export async function startAnalytics<Tx>(deps: RuntimeDeps<Tx>): Promise<Analyti
     ...(deps.maxAttempts !== undefined ? { maxAttempts: deps.maxAttempts } : {}),
     ...(deps.sleep ? { sleep: deps.sleep } : {}),
   });
-  const monitor = new DlqMonitor(deps.monitorChannel, { intervalMs: deps.dlqMonitorIntervalMs, logger: deps.logger });
+  const monitor = new DlqMonitor(deps.monitorChannel, {
+    intervalMs: deps.dlqMonitorIntervalMs,
+    logger: deps.logger,
+    ...(deps.countWaiting ? { countWaiting: deps.countWaiting } : {}),
+  });
   monitor.start();
   return {
     stopConsuming: () => ingestion.stopConsuming(),

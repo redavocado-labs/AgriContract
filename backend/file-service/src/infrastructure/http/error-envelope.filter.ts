@@ -6,6 +6,7 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
+import { DeadLetterError } from '@agricontract/eventing';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import {
@@ -89,6 +90,10 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
 }
 
 function map(exception: unknown): Mapped {
+  if (exception instanceof DeadLetterError) {
+    const { status, code, message } = exception;
+    return { status, code, message };
+  }
   if (exception instanceof InvalidPageRequestError) {
     return {
       status: HttpStatus.BAD_REQUEST,

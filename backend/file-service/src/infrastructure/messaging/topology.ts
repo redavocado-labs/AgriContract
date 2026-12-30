@@ -6,7 +6,7 @@ export const FILES_DLX = 'agricontract.files.dlx';
 
 /** file-service-phase2-design.md §4: the one queue every file to scan goes through. */
 export const VIRUS_SCAN_QUEUE = 'file-service.virus-scan';
-/** §4: technical failures (storage, scanner down) after the retries; a person replays them. */
+/** §4: technical failures (storage, scanner down) after the retries; DeadLetterIntake stores them for staff. */
 export const VIRUS_SCAN_DLQ = `${VIRUS_SCAN_QUEUE}.dlq`;
 
 /**
@@ -18,7 +18,8 @@ export const VIRUS_SCAN_DLQ = `${VIRUS_SCAN_QUEUE}.dlq`;
  *   contract-svc.file.ready / .failed here, with the same arguments);
  * - direct `agricontract.files.dlx`;
  * - `file-service.virus-scan` ← file.uploaded.direct and file.email.parsed,
- *   dead-lettering to the DLX, and its `.dlq` ← the DLX with the same keys.
+ *   dead-lettering to the DLX, and its `.dlq` ← the DLX with the same keys and
+ *   the queue's own name, the routing key of a replayed message.
  *
  * No TTL or length limit on the queue (node-eventing README): retries are
  * in-process (3 attempts), then dead-lettering.
@@ -42,4 +43,5 @@ export async function declareTopology(channel: Channel): Promise<void> {
     await channel.bindQueue(VIRUS_SCAN_QUEUE, FILES_EXCHANGE, key);
     await channel.bindQueue(VIRUS_SCAN_DLQ, FILES_DLX, key);
   }
+  await channel.bindQueue(VIRUS_SCAN_DLQ, FILES_DLX, VIRUS_SCAN_QUEUE);
 }

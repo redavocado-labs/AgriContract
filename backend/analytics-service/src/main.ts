@@ -11,7 +11,8 @@ import { AppModule } from './infrastructure/nest/app.module';
  */
 async function bootstrap(): Promise<void> {
   const config = loadConfig();
-  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'] });
+  // No body parser: DeadLetterApi reads the few bodies itself, so a malformed one also gets the error envelope.
+  const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'], bodyParser: false });
   app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
   await app.listen(config.port);
   jsonLogger.info('analytics-service health endpoint listening', { port: config.port });

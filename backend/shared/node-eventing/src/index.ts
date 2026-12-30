@@ -40,6 +40,18 @@ export {
   isDuplicateKey,
 } from './mysql.js';
 export type { MysqlConnectionLike, MysqlPoolLike } from './mysql.js';
+export { DeadLetterError, DeadLetters } from './dead-letter.js';
+export type { DeadLetterPage, DeadLetterView, StoredDeadLetter } from './dead-letter.js';
+export { DeadLetterApi } from './dead-letter-api.js';
+export type { DeadLetterRequest } from './dead-letter-api.js';
+export {
+  ORIGINAL_ROUTING_KEY_HEADER,
+  STAFF_ACCOUNT_CHANGED,
+  USER_EXCHANGE,
+  resendDeadLetter,
+  startDeadLetterIntake,
+} from './dead-letter-amqp.js';
+export { MysqlDeadLetterStore } from './dead-letter-mysql.js';
 export { consoleLogger } from './ports.js';
 export type {
   EventPublisher,

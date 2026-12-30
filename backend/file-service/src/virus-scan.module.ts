@@ -22,10 +22,12 @@ import {
 } from './application/ports/virus-scanner.port';
 import { ScanFileUseCase } from './application/scan-file.use-case';
 import type { AppConfig } from './config/env.validation';
+import { DeadLettersController } from './infrastructure/http/dead-letters.controller';
 import {
   AMQP_CONNECT,
   AmqpService,
 } from './infrastructure/messaging/amqp.service';
+import { DeadLetterIntake } from './infrastructure/messaging/dead-letter.intake';
 import { DlqMonitor } from './infrastructure/messaging/dlq-monitor';
 import { ConfirmChannelPublisher } from './infrastructure/messaging/confirm-channel-publisher';
 import { eventingLogger } from './infrastructure/messaging/eventing-logger';
@@ -46,11 +48,12 @@ const CLAMD_TIMEOUT_MS = 60_000;
 /**
  * The async pipeline of file-service-phase2-design.md §4 for DIRECT_UPLOAD
  * (#131): outbox → agricontract.files → file-service.virus-scan → clamd →
- * READY / FAILED + file.ready / file.failed, and the check that warns while
- * the DLQ holds messages.
+ * READY / FAILED + file.ready / file.failed, and the dead letters of that
+ * queue with the check that warns while some wait.
  */
 @Module({
   imports: [PersistenceModule, StorageModule],
+  controllers: [DeadLettersController],
   providers: [
     { provide: AMQP_CONNECT, useValue: connect },
     AmqpService,
@@ -99,6 +102,7 @@ const CLAMD_TIMEOUT_MS = 60_000;
       useFactory: (scan: ScanFileUseCase) => new VirusScanConsumer(scan),
     },
     ScanWorker,
+    DeadLetterIntake,
     DlqMonitor,
   ],
 })

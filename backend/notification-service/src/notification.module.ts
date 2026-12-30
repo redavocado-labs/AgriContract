@@ -8,6 +8,7 @@ import {
   type InAppNotificationRepository,
   type NotificationPreferenceRepository,
 } from './application/ports/in-app.port';
+import { DeadLettersController } from './infrastructure/http/dead-letters.controller';
 import { MyNotificationsController } from './infrastructure/http/my-notifications.controller';
 import {
   MysqlInAppNotificationRepository,
@@ -77,6 +78,7 @@ import {
   COMMAND_ROUTES,
   commandRoutes,
 } from './infrastructure/messaging/command-routes';
+import { DeadLetterIntake } from './infrastructure/messaging/dead-letter.intake';
 import { DlqMonitor } from './infrastructure/messaging/dlq-monitor';
 import {
   LEGACY_ROUTES,
@@ -115,7 +117,7 @@ const USE_CASES = {
  */
 @Module({
   imports: [PersistenceModule, MessagingModule],
-  controllers: [MyNotificationsController],
+  controllers: [MyNotificationsController, DeadLettersController],
   providers: [
     {
       provide: IN_APP_NOTIFICATIONS,
@@ -466,6 +468,7 @@ const USE_CASES = {
         ),
     },
     NotificationEventConsumer,
+    DeadLetterIntake,
     DlqMonitor,
   ],
 })

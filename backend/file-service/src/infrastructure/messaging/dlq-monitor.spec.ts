@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { AppConfig } from '../../config/env.validation';
 import type { AmqpChannels, AmqpService } from './amqp.service';
+import type { DeadLetterIntake } from './dead-letter.intake';
 import { DlqMonitor } from './dlq-monitor';
 
 describe('DlqMonitor', () => {
@@ -9,6 +10,7 @@ describe('DlqMonitor', () => {
   let depth: number;
   let checkError: Error | null;
   let connected: boolean;
+  let waiting: () => Promise<number>;
   let warnings: string[];
   let logs: string[];
 
@@ -29,6 +31,7 @@ describe('DlqMonitor', () => {
         channels: () => (connected ? channels : undefined),
       } as unknown as AmqpService,
       { get: () => intervalMs } as unknown as ConfigService<AppConfig, true>,
+      { letters: { countWaiting: () => waiting() } } as DeadLetterIntake,
     );
 
   beforeEach(() => {
@@ -37,6 +40,7 @@ describe('DlqMonitor', () => {
     depth = 0;
     checkError = null;
     connected = true;
+    waiting = () => Promise.resolve(0);
     warnings = [];
     logs = [];
     jest
@@ -59,8 +63,31 @@ describe('DlqMonitor', () => {
 
     expect(checked).toEqual(['file-service.virus-scan.dlq']);
     expect(warnings).toEqual([
-      'DLQ file-service.virus-scan.dlq has 3 message(s): their files stay PROCESSING; fix the cause, then replay them',
+      'DLQ file-service.virus-scan.dlq has 3 message(s) not stored in dead_letter',
     ]);
+  });
+
+  it('warns while dead letters wait for staff, also without a broker', async () => {
+    connected = false;
+    waiting = () => Promise.resolve(2);
+
+    await monitor(60_000).checkOnce();
+
+    expect(warnings[0]).toBe(
+      '2 dead letter(s) wait for replay or park: their files stay PROCESSING',
+    );
+  });
+
+  it('a failed count is logged with its code only, and the DLQ is still checked', async () => {
+    waiting = () =>
+      Promise.reject(
+        Object.assign(new Error('10.0.0.5'), { code: 'ECONNREFUSED' }),
+      );
+
+    await monitor(60_000).checkOnce();
+
+    expect(warnings).toEqual(['Dead letter count failed (ECONNREFUSED)']);
+    expect(checked).toHaveLength(1);
   });
 
   it('says nothing while the DLQ is empty', async () => {

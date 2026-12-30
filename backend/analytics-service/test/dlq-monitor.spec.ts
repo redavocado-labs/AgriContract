@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DlqMonitor, type QueueProbe } from '../src/infrastructure/messaging/dlqMonitor';
-import { SUBSCRIPTIONS, deadLetterQueueName } from '../src/infrastructure/messaging/topology';
+import { CONSUMED, deadLetterQueueName } from '../src/infrastructure/messaging/topology';
 import { recordingLogger } from './fakes';
 import { deepEqual } from './deepEqual';
 
@@ -20,7 +20,7 @@ describe('DLQ monitor', () => {
   it('checks the DLQ of every subscribed event', async () => {
     const p = probe({});
     await new DlqMonitor(p, { intervalMs: 1000, logger: recordingLogger() }).checkOnce();
-    deepEqual(p.asked, SUBSCRIPTIONS.map((s) => deadLetterQueueName(s.eventType)));
+    deepEqual(p.asked, CONSUMED.map((s) => deadLetterQueueName(s.eventType)));
   });
 
   it('a non-empty DLQ warns with queue and depth', async () => {
@@ -33,6 +33,18 @@ describe('DLQ monitor', () => {
     deepEqual(warnings[0]!.meta, { queue, depth: 3 });
   });
 
+  it('warns while dead letters wait for staff; a failed count does not stop the DLQ checks', async () => {
+    const logger = recordingLogger();
+    await new DlqMonitor(probe({}), { intervalMs: 1000, logger, countWaiting: async () => 2 }).checkOnce();
+    deepEqual(logger.entries.map((e) => [e.msg, e.meta]), [['Dead letters wait for replay or park', { waiting: 2 }]]);
+
+    const p = probe({});
+    const failing = async () => Promise.reject(new Error('MySQL is down'));
+    await new DlqMonitor(p, { intervalMs: 1000, logger, countWaiting: failing }).checkOnce();
+    assert.equal(p.asked.length, CONSUMED.length);
+    assert.equal(logger.entries.at(-1)!.msg, 'Could not count dead letters');
+  });
+
   it('empty DLQs do not warn', async () => {
     const logger = recordingLogger();
     await new DlqMonitor(probe({}), { intervalMs: 1000, logger }).checkOnce();
@@ -41,10 +53,10 @@ describe('DLQ monitor', () => {
 
   it('a failing check is logged and the remaining queues are still checked', async () => {
     const logger = recordingLogger();
-    const first = deadLetterQueueName(SUBSCRIPTIONS[0]!.eventType);
+    const first = deadLetterQueueName(CONSUMED[0]!.eventType);
     const p = probe({}, [first]);
     await new DlqMonitor(p, { intervalMs: 1000, logger }).checkOnce();
-    assert.equal(p.asked.length, SUBSCRIPTIONS.length);
+    assert.equal(p.asked.length, CONSUMED.length);
     assert.equal(logger.entries.filter((e) => e.msg === 'Could not read dead-letter queue depth').length, 1);
   });
 

@@ -1,7 +1,6 @@
 import {
   Inject,
   Injectable,
-  Logger,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
@@ -14,6 +13,7 @@ import type { Pool } from 'mysql2/promise';
 import { MYSQL_POOL } from '../persistence/mysql.provider';
 import { AmqpService } from './amqp.provider';
 import { CONVERSATION_EXCHANGE } from './chain-head-envelope';
+import { eventingLogger } from './eventing-logger';
 
 /**
  * Publishes event_outbox on agricontract.conversation after commit, with
@@ -26,20 +26,12 @@ export class OutboxRelay
   private readonly poller: OutboxPoller<unknown>;
 
   constructor(@Inject(MYSQL_POOL) pool: Pool, amqp: AmqpService) {
-    const logger = new Logger('Outbox');
     this.poller = new OutboxPoller({
       store: new MysqlOutboxStore(),
       transactions: new MysqlTransactionRunner(pool),
       publisher: amqp,
       exchange: CONVERSATION_EXCHANGE,
-      logger: {
-        debug: (m) => logger.debug(m),
-        info: (m) => logger.log(m),
-        warn: (m, meta) =>
-          logger.warn(meta ? `${m} ${JSON.stringify(meta)}` : m),
-        error: (m, meta) =>
-          logger.error(meta ? `${m} ${JSON.stringify(meta)}` : m),
-      },
+      logger: eventingLogger('Outbox'),
     });
   }
 

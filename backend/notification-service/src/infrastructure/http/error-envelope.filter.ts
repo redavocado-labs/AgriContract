@@ -6,6 +6,7 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
+import { DeadLetterError } from '@agricontract/eventing';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { failureCode } from '../../application/notification-errors';
@@ -80,6 +81,10 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
 }
 
 function map(exception: unknown): Mapped {
+  if (exception instanceof DeadLetterError) {
+    const { status, code, message } = exception;
+    return { status, code, message };
+  }
   if (
     exception instanceof OtpEmailRequestInvalidError ||
     exception instanceof OtpSmsRequestInvalidError ||
@@ -157,7 +162,9 @@ function map(exception: unknown): Mapped {
 const REASONS: Record<number, string> = {
   400: 'Bad Request',
   401: 'Unauthorized',
+  403: 'Forbidden',
   404: 'Not Found',
+  409: 'Conflict',
   500: 'Internal Server Error',
   502: 'Bad Gateway',
   503: 'Service Unavailable',

@@ -1,3 +1,4 @@
+import { STAFF_ACCOUNT_CHANGED, USER_EXCHANGE } from '@agricontract/eventing';
 import type { Channel } from 'amqplib';
 
 /*
@@ -315,15 +316,21 @@ export const legacyRoutingKeys = (): LegacyRoutingKey[] =>
 export const queueName = (routingKey: RoutingKey): string =>
   `notification-svc.${routingKey}`;
 
-export const dlqName = (routingKey: RoutingKey): string =>
-  `${queueName(routingKey)}.dlq`;
-
 const routingKeys = (): RoutingKey[] =>
   TOPOLOGY.flatMap((row) => [...row.routingKeys]);
 
 export const queueNames = (): string[] => routingKeys().map(queueName);
 
-export const dlqNames = (): string[] => routingKeys().map(dlqName);
+/** user.staff_account_changed: no mail, a locked OPERATOR loses their replay proposals (DeadLetterIntake). */
+export const STAFF_ACCOUNT_QUEUE = `notification-svc.${STAFF_ACCOUNT_CHANGED}`;
+
+export const consumedQueues = (): string[] => [
+  ...queueNames(),
+  STAFF_ACCOUNT_QUEUE,
+];
+
+export const dlqNames = (): string[] =>
+  consumedQueues().map((queue) => `${queue}.dlq`);
 
 /**
  * Queues of the Phase 1 contract events this service no longer consumes
@@ -414,16 +421,28 @@ async function declareCurrent(channel: TopologyChannel): Promise<void> {
     });
 
     for (const key of row.routingKeys) {
-      const queue = queueName(key);
-      const dlq = dlqName(key);
-      await channel.assertQueue(queue, {
-        durable: true,
-        arguments: { 'x-dead-letter-exchange': row.dlx },
-      });
-      await channel.assertQueue(dlq, { durable: true });
-      await channel.bindQueue(queue, row.exchange, key);
-      // The DLX keeps the original routing key, so the DLQ binds with it.
-      await channel.bindQueue(dlq, row.dlx, key);
+      await declareQueue(channel, queueName(key), row, key);
     }
   }
+  const user = TOPOLOGY.find((row) => row.exchange === USER_EXCHANGE)!;
+  await declareQueue(channel, STAFF_ACCOUNT_QUEUE, user, STAFF_ACCOUNT_CHANGED);
+}
+
+async function declareQueue(
+  channel: TopologyChannel,
+  queue: string,
+  row: { exchange: string; dlx: string },
+  key: string,
+): Promise<void> {
+  const dlq = `${queue}.dlq`;
+  await channel.assertQueue(queue, {
+    durable: true,
+    arguments: { 'x-dead-letter-exchange': row.dlx },
+  });
+  await channel.assertQueue(dlq, { durable: true });
+  await channel.bindQueue(queue, row.exchange, key);
+  // The DLX keeps the routing key of the delivery: the original one, or the
+  // queue's own name after a replay through the default exchange.
+  await channel.bindQueue(dlq, row.dlx, key);
+  await channel.bindQueue(dlq, row.dlx, queue);
 }

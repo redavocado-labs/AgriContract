@@ -42,7 +42,9 @@ import {
   AdminConversationsController,
   ConversationsController,
 } from './infrastructure/http/conversations.controller';
+import { DeadLettersController } from './infrastructure/http/dead-letters.controller';
 import { ConversationEventConsumer } from './infrastructure/messaging/conversation-event.consumer';
+import { DeadLetterIntake } from './infrastructure/messaging/dead-letter.intake';
 import { DlqMonitor } from './infrastructure/messaging/dlq-monitor';
 import { ChainHeadAnchorJob } from './infrastructure/messaging/chain-head-anchor.job';
 import { MessagingModule } from './infrastructure/messaging/messaging.module';
@@ -82,7 +84,11 @@ export class SocketLifecycle
 
 @Module({
   imports: [PersistenceModule, MessagingModule],
-  controllers: [ConversationsController, AdminConversationsController],
+  controllers: [
+    ConversationsController,
+    AdminConversationsController,
+    DeadLettersController,
+  ],
   providers: [
     MysqlConversationStore,
     { provide: CONVERSATION_STORE, useExisting: MysqlConversationStore },
@@ -191,6 +197,7 @@ export class SocketLifecycle
     ParkedEventPurgeJob,
     OutboxRelay,
     ConversationEventConsumer,
+    DeadLetterIntake,
     DlqMonitor,
     {
       provide: ConversationSocketServer,

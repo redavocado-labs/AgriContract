@@ -135,11 +135,11 @@ OutboxPoller ──> agricontract.files (topic, routing key = eventType)
   so a scan failing the file meanwhile still wins. `GET` answers 404, as for any file that is not `READY`.
 - **Retry.** A failure without a verdict (clamd, storage or the database down) is retried in-process 3 times, 5 s
   then 10 s apart, then the job is dead-lettered to `file-service.virus-scan.dlq` and the file stays `PROCESSING`.
-  A job that can never work (not an envelope, not a scan job, no fileId) goes there at once. Replay a DLQ message
-  by publishing its body and properties unchanged to `agricontract.files` with routing key `file.uploaded.direct`;
-  the scan then runs again.
-- **The DLQ is watched.** `DlqMonitor` checks `file-service.virus-scan.dlq` every `FILE_DLQ_CHECK_INTERVAL_MS` (5 min)
-  and logs a warning with the queue name and message count while it holds messages, as notification-service does.
+  A job that can never work (not an envelope, not a scan job, no fileId) goes there at once. The
+  service moves it to `dead_letter`; an OPERATOR replays it (`/api/v1/admin/dlq/file/messages`) and the scan then
+  runs again. Do not publish it by hand.
+- **The DLQ is watched.** `DlqMonitor` logs a warning every `FILE_DLQ_CHECK_INTERVAL_MS` (5 min) while dead letters
+  wait for staff, or while `file-service.virus-scan.dlq` holds messages not stored, as notification-service does.
   The check is passive (`checkQueue`), never takes a message, and is off in the tests.
 
 | Exchange / queue | Type | Bound with |
@@ -147,7 +147,7 @@ OutboxPoller ──> agricontract.files (topic, routing key = eventType)
 | `agricontract.files` | topic | contract-service binds `contract-svc.file.ready` / `.failed` here |
 | `agricontract.files.dlx` | direct | |
 | `file-service.virus-scan` (DLX `agricontract.files.dlx`) | queue | `file.uploaded.direct` |
-| `file-service.virus-scan.dlq` | queue | `file.uploaded.direct` on the DLX |
+| `file-service.virus-scan.dlq` | queue | `file.uploaded.direct` and `file-service.virus-scan` (a replay) on the DLX |
 
 `file.uploaded.direct` is internal to file-service (design §4), not in `golden-flow-events.yaml`.
 `test/contract/file-events.contract.spec.ts` checks `file.ready` / `file.failed` against `fileReady` / `fileFailed`

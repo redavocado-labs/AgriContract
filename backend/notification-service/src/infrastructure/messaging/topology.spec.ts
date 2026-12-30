@@ -1,5 +1,7 @@
 import {
   RETIRED_QUEUES,
+  STAFF_ACCOUNT_QUEUE,
+  consumedQueues,
   declareTopology,
   dlqNames,
   queueNames,
@@ -92,6 +94,7 @@ const dlxOf = (queue: string): string => {
   if (
     key.startsWith('notification.user_') ||
     key.startsWith('notification.organization_') ||
+    key === 'user.staff_account_changed' ||
     key === 'notification.staff_account_changed_requested' ||
     key === 'notification.inspector_licence_reminder_requested' ||
     key === 'notification.account_recovery_notice_requested'
@@ -125,9 +128,16 @@ const dlxOf = (queue: string): string => {
 };
 
 describe('topology (must match the Java RabbitMQConfig)', () => {
-  it('names the 38 queues and 38 DLQs', () => {
+  // Not a mail: a locked OPERATOR loses their replay proposals (#1087).
+  const ALL_QUEUES = [
+    ...EXPECTED_QUEUES,
+    'notification-svc.user.staff_account_changed',
+  ];
+
+  it('names the 38 mail queues, the staff account queue and their DLQs', () => {
     expect(queueNames()).toEqual(EXPECTED_QUEUES);
-    expect(dlqNames()).toEqual(EXPECTED_QUEUES.map((q) => `${q}.dlq`));
+    expect(consumedQueues()).toEqual(ALL_QUEUES);
+    expect(dlqNames()).toEqual(ALL_QUEUES.map((q) => `${q}.dlq`));
   });
 
   it('declares exactly 14 durable, non auto-delete exchanges', async () => {
@@ -160,13 +170,13 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     ]);
   });
 
-  it('declares 76 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
+  it('declares 78 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
     const { channel, queues } = recordingChannel();
     await declareTopology(channel);
 
-    expect(queues).toHaveLength(76);
+    expect(queues).toHaveLength(78);
 
-    for (const q of EXPECTED_QUEUES) {
+    for (const q of ALL_QUEUES) {
       // toEqual on the whole options object also fails on any extra option
       // (exclusive, autoDelete, messageTtl, deadLetterRoutingKey, maxLength...).
       expect(queues).toContainEqual([
@@ -190,11 +200,20 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     }
   });
 
-  it('binds each queue to its exchange and each DLQ to its DLX with the same routing key', async () => {
+  it('binds each queue to its exchange and each DLQ to its DLX with the same routing key and the queue name', async () => {
     const { channel, bindings } = recordingChannel();
     await declareTopology(channel);
 
-    expect(bindings).toHaveLength(76);
+    expect(bindings).toHaveLength(39 * 3);
+    // A replayed message arrives with its queue name as routing key (§8b.1).
+    for (const q of ALL_QUEUES) {
+      expect(bindings).toContainEqual([`${q}.dlq`, dlxOf(q), q]);
+    }
+    expect(bindings).toContainEqual([
+      STAFF_ACCOUNT_QUEUE,
+      'agricontract.user',
+      'user.staff_account_changed',
+    ]);
     // contract-service's mutual termination proposal (D105), on its exchange.
     expect(bindings).toContainEqual([
       'notification-svc.notification.mutual_termination_proposed_requested',
@@ -483,7 +502,9 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
       'category.rejected',
     ]);
     for (const [queue, , key] of bindings as string[][]) {
-      expect(queue.replace(/\.dlq$/, '')).toBe(`notification-svc.${key}`);
+      expect([key, `notification-svc.${key}`]).toContain(
+        queue.replace(/\.dlq$/, ''),
+      );
     }
   });
 
@@ -527,7 +548,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
 
       expect(deleted).toEqual([...RETIRED_QUEUES, ...RETIRED_QUEUES]);
       // Each declaration asserts every queue and its DLQ, then deletes.
-      const asserted = queueNames().length * 2;
+      const asserted = consumedQueues().length * 2;
       const retired = asserted + RETIRED_QUEUES.length;
       expect(order.slice(0, asserted).every((step) => step === 'assert')).toBe(
         true,
@@ -544,7 +565,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
       const touched = [
         ...queues.map(([q]) => q),
         ...bindings.map(([q]) => q),
-        ...queueNames(),
+        ...consumedQueues(),
         ...dlqNames(),
       ];
       for (const queue of RETIRED) expect(touched).not.toContain(queue);
