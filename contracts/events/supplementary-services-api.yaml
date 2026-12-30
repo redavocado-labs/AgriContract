@@ -1262,7 +1262,10 @@ paths:
       operationId: updateProduct
       x-implementation: planned
       summary: Seller edits their own product
-      description: Replaces the writable fields. Existing contracts keep the goods snapshot they froze.
+      description: >-
+        Replaces the writable fields, images included; it takes over from the uncontracted PUT /products/{id}/images
+        (#913). Needs TRADE in the owning organization, otherwise 403 NOT_PRODUCT_OWNER. Existing contracts keep the
+        goods snapshot they froze.
       x-owner: product-service
       x-auth: SELLER
       x-idempotency: required
@@ -3852,7 +3855,7 @@ components:
         name: { type: string, minLength: 1 }
         unit: { type: string, minLength: 1 }
         categoryId: { type: string, minLength: 1 }
-        imageUrls: { type: array, minItems: 1, maxItems: 5, items: { type: string, format: uri } }
+        imageUrls: { type: array, minItems: 1, maxItems: 5, items: { type: string, format: uri }, description: 'Once uploadProductImage is live: only URLs it returned to this organization (PROCESSING accepted, FAILED is 400) or URLs the product already has (#839).' }
         cropYear: { type: integer, minimum: 2000, maximum: 2100 }
         harvestSeason: { type: string, maxLength: 100 }
         certifications: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 200 } }
