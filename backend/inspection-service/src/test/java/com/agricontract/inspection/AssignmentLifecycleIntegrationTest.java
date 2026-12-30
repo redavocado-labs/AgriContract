@@ -74,7 +74,7 @@ import static org.mockito.Mockito.argThat;
 
 @SpringBootTest(properties = {"SERVICE_INTERNAL_SECRET=test-service", "GATEWAY_INTERNAL_SECRET=test-gateway",
         "inspection.assignment.scheduler-enabled=false", "agricontract.eventing.outbox.enabled=false",
-        "inspection.dlq-monitor.enabled=false",
+        "inspection.dlq-monitor.enabled=false", "inspection.dead-letter-ingestion.enabled=false",
         "VIETNAM_HOLIDAYS=2026-01-01", "management.health.rabbit.enabled=false"})
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

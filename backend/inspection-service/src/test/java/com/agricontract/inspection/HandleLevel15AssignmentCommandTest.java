@@ -22,7 +22,8 @@ class HandleLevel15AssignmentCommandTest {
     };
     private final ProcessedEvents receipts = mock(ProcessedEvents.class);
     private final ManageLevel15Assignments lifecycle = mock(ManageLevel15Assignments.class);
-    private final HandleLevel15AssignmentCommand handler = new HandleLevel15AssignmentCommand(lifecycle, receipts, transactions);
+    private final HandleLevel15AssignmentCommand handler = new HandleLevel15AssignmentCommand(lifecycle, receipts, transactions,
+            mock(com.agricontract.inspection.application.port.DeadLetterProposals.class));
     private final UUID eventId = UUID.randomUUID();
     private static final String EVENT_TYPE = "inspection.level1_5_cancelled";
 

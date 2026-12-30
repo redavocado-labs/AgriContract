@@ -98,7 +98,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {"SERVICE_INTERNAL_SECRET=test-service", "GATEWAY_INTERNAL_SECRET=test-gateway",
-        "inspection.assignment.scheduler-enabled=false", "inspection.dlq-monitor.enabled=false",
+        "inspection.assignment.scheduler-enabled=false", "inspection.dlq-monitor.enabled=false", "inspection.dead-letter-ingestion.enabled=false",
         "agricontract.eventing.outbox.enabled=false", "VIETNAM_HOLIDAYS=2026-10-26"})
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -128,6 +128,7 @@ class AssignmentWaitingIntegrationTest {
     @SpyBean JdbcAssignmentWaitingRepository waiting;
     @SpyBean OutboxAssignmentAlerts alerts;
     @SpyBean OutboxWriter outbox;
+    @SpyBean com.agricontract.inspection.infrastructure.persistence.JdbcDeadLetterProposals deadLetterProposals;
     @MockBean InspectorEligibilityPort inspectors;
     @MockBean AuthenticatedInspectorPort identity;
     @Autowired InspectionAuthorization authorization;
@@ -184,6 +185,32 @@ class AssignmentWaitingIntegrationTest {
         assertThat(assignments.find(original.commissionId()).orElseThrow().endedAt()).isEqualTo(clock.instant());
         assertThat(count("processed_event")).isEqualTo(3);
         assertAssignmentPair(2);
+    }
+
+    @Test void staffLockReassignmentAndProposalCancellationShareRollback() {
+        when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
+        deliver(event());
+        String id = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO dead_letter (dead_letter_id, queue, original_routing_key, event_id, body, headers, status, failure_count, first_failed_at, last_failed_at, proposed_by, proposed_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, 'PROPOSED', 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6))",
+                id, AssignmentRabbitConfiguration.STAFF_QUEUE, AssignmentRabbitConfiguration.STAFF_KEY,
+                UUID.randomUUID().toString(), new byte[]{1}, new byte[]{0, 0, 0, 0}, a);
+        try {
+            when(inspectors.loadEligibleInspectors()).thenReturn(pool(a, b));
+            var lock = staffEvent("LOCKED", null);
+            doThrow(new IllegalStateException("cancellation unavailable")).doCallRealMethod().when(deadLetterProposals).cancelForLockedStaff(a);
+            assertThatThrownBy(() -> staffConsumer.accept(lock)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(a);
+            assertThat(jdbc.queryForObject("SELECT status FROM dead_letter WHERE dead_letter_id=?", String.class, id)).isEqualTo("PROPOSED");
+            assertThat(count("processed_event")).isEqualTo(1);
+            staffConsumer.accept(lock);
+            assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(b);
+            assertThat(jdbc.queryForObject("SELECT status FROM dead_letter WHERE dead_letter_id=?", String.class, id)).isEqualTo("OPEN");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dead_letter_action WHERE dead_letter_id=? AND action_type='CANCELLED'", Integer.class, id)).isEqualTo(1);
+        } finally {
+            jdbc.update("DELETE FROM dead_letter_action WHERE dead_letter_id=?", id);
+            jdbc.update("DELETE FROM dead_letter WHERE dead_letter_id=?", id);
+        }
     }
 
     @Test void shorteningToTheDeadlineMovesToWaitingAndHourlyRetryKeepsTheExclusion() {

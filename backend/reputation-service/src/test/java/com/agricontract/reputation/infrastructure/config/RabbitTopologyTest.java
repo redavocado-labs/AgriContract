@@ -3,6 +3,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.*;
 import static org.assertj.core.api.Assertions.*;
 class RabbitTopologyTest {
+    @Test void approvalRulesCoverEveryDeclaredReputationConsumer() {
+        var keys = new java.util.ArrayList<>(RabbitConfiguration.EVENT_KEYS);
+        keys.add(RabbitConfiguration.STAFF_CHANGED);
+        assertThat(keys).containsExactlyInAnyOrder("contract.settled", "milestone.dispute_resolved", "remedy.finalized",
+                "analytics.structuring_pattern_detected", "user.staff_account_changed");
+        for (String key : keys) {
+            assertThat(com.agricontract.reputation.infrastructure.persistence.DeadLetterOperations.approvalRequired(key))
+                    .as(key).isEqualTo(java.util.Set.of("remedy.finalized", "analytics.structuring_pattern_detected",
+                            "user.staff_account_changed").contains(key));
+        }
+        for (String key : java.util.List.of("remedy.any", "breach.detected", "contract.terminated"))
+            assertThat(com.agricontract.reputation.infrastructure.persistence.DeadLetterOperations.approvalRequired(key)).as(key).isTrue();
+    }
     @Test void ownsDlxAndPreservesCanonicalDeadLetterKeys() {
         var topology = new RabbitConfiguration().reputationBindings();
         assertThat(topology.getDeclarablesByType(DirectExchange.class)).singleElement()
@@ -25,21 +38,18 @@ class RabbitTopologyTest {
                         assertThat(binding.getRoutingKey()).isEqualTo(key);
                     });
             assertThat(topology.getDeclarablesByType(Binding.class))
-                    .filteredOn(binding -> binding.getDestination().equals(queueName + ".dlq")).singleElement()
-                    .satisfies(binding -> {
-                        assertThat(binding.getExchange()).isEqualTo("agricontract.reputation.dlx");
-                        assertThat(binding.getRoutingKey()).isEqualTo(key);
-                    });
+                    .filteredOn(binding -> binding.getDestination().equals(queueName + ".dlq"))
+                    .allSatisfy(binding -> assertThat(binding.getExchange()).isEqualTo("agricontract.reputation.dlx"))
+                    .extracting(Binding::getRoutingKey).containsExactlyInAnyOrder(key, queueName);
         }
         assertThat(topology.getDeclarablesByType(Queue.class)).filteredOn(q -> q.getName().equals(RabbitConfiguration.STAFF_QUEUE))
                 .singleElement().satisfies(q -> assertThat(q.getArguments()).containsEntry("x-dead-letter-exchange", "agricontract.reputation.dlx"));
         assertThat(topology.getDeclarablesByType(Binding.class)).filteredOn(b -> b.getDestination().equals(RabbitConfiguration.STAFF_QUEUE))
                 .singleElement().satisfies(b -> assertThat(b.getExchange()).isEqualTo("agricontract.user"));
         assertThat(topology.getDeclarablesByType(Binding.class)).filteredOn(b -> b.getDestination().equals(RabbitConfiguration.STAFF_QUEUE + ".dlq"))
-                .singleElement().satisfies(b -> {
-                    assertThat(b.getExchange()).isEqualTo("agricontract.reputation.dlx");
-                    assertThat(b.getRoutingKey()).isEqualTo(RabbitConfiguration.STAFF_CHANGED);
-                });
+                .allSatisfy(b -> assertThat(b.getExchange()).isEqualTo("agricontract.reputation.dlx"))
+                .extracting(Binding::getRoutingKey)
+                .containsExactlyInAnyOrder(RabbitConfiguration.STAFF_CHANGED, RabbitConfiguration.STAFF_QUEUE);
     }
     @Test void declaredAheadGovernanceQueueMatchesAuditCatalogConventions() {
         var topology = new ConsumerQueuesDeclaredAhead().auditGovernanceQueueDeclaredAhead();

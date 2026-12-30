@@ -18,6 +18,8 @@ public class Level2FileRabbitConfiguration {
         // File Service owns its exchange (D70). The passive binder attaches our queues afterwards.
         return new Declarables(dlx, ready, notice, readyDead, noticeDead,
                 BindingBuilder.bind(readyDead).to(dlx).with("file.ready"),
-                BindingBuilder.bind(noticeDead).to(dlx).with("file.email_notice"));
+                BindingBuilder.bind(readyDead).to(dlx).with(READY_QUEUE),
+                BindingBuilder.bind(noticeDead).to(dlx).with("file.email_notice"),
+                BindingBuilder.bind(noticeDead).to(dlx).with(NOTICE_QUEUE));
     }
 }

@@ -22,7 +22,7 @@ import org.testcontainers.containers.RabbitMQContainer;
 import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest(properties={"SERVICE_INTERNAL_SECRET=test-service-secret","GATEWAY_INTERNAL_SECRET=test-gateway-secret",
-        "VIETNAM_HOLIDAYS=2026-01-01","inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false",
+        "VIETNAM_HOLIDAYS=2026-01-01","inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false", "inspection.dead-letter-ingestion.enabled=false",
         "inspection.level2.files-bind-retry-interval=PT1S","agricontract.eventing.outbox.enabled=false"})
 @Testcontainers @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class Level2IntakeMessagingTest {

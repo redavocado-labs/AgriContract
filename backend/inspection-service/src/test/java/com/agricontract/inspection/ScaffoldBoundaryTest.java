@@ -201,7 +201,8 @@ class ScaffoldBoundaryTest {
                         "InspectorAssignmentController", "Level2Controller", "Level2Controller", "Level2Controller",
                         "Level2Controller", "Level2Controller", "Level2Controller",
                         "Level2IntakeController", "Level2IntakeController", "Level2IntakeController",
-                        "Level2IntakeController", "Level2IntakeController", "Level2IntakeController");
+                        "Level2IntakeController", "Level2IntakeController", "Level2IntakeController",
+                        "DeadLetterController", "DeadLetterController", "DeadLetterController", "DeadLetterController");
     }
 
     @Test

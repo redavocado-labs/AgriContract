@@ -17,8 +17,9 @@ public class DlqMonitor {
     private final ConnectionFactory connections;
     private final List<String> queues;
     private final int timeoutMillis;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public DlqMonitor(ConnectionFactory source, List<String> queues, int timeoutMillis) {
+    public DlqMonitor(ConnectionFactory source, List<String> queues, int timeoutMillis, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.connections = source.clone();
         this.connections.setConnectionTimeout(timeoutMillis);
         this.connections.setHandshakeTimeout(timeoutMillis);
@@ -27,11 +28,18 @@ public class DlqMonitor {
         this.connections.setTopologyRecoveryEnabled(false);
         this.queues = queues;
         this.timeoutMillis = timeoutMillis;
+        this.jdbc = jdbc;
     }
 
     @Scheduled(fixedDelayString = "${inspection.dlq-monitor.interval-ms:300000}",
             initialDelayString = "${inspection.dlq-monitor.interval-ms:300000}")
     public void checkDlqDepth() {
+        try {
+            Long count = jdbc.queryForObject("SELECT COUNT(*) FROM dead_letter WHERE status IN ('OPEN', 'PROPOSED')", Long.class);
+            if (count != null && count > 0) log.warn("event=inspection_dead_letters_pending messageCount={}", count);
+        } catch (RuntimeException failure) {
+            log.warn("event=inspection_dead_letter_count_failed");
+        }
         for (String queue : queues) {
             try {
                 Connection connection = connections.newConnection("inspection-dlq-monitor");

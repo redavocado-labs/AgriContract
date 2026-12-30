@@ -39,8 +39,9 @@ public class AssignmentRabbitConfiguration {
     @Bean
     @ConditionalOnProperty(name = "inspection.dlq-monitor.enabled", havingValue = "true", matchIfMissing = true)
     DlqMonitor dlqMonitor(CachingConnectionFactory connection,
-            @Value("${inspection.dlq-monitor.timeout-ms:3000}") int timeoutMillis) {
-        return new DlqMonitor(connection.getRabbitConnectionFactory(), DLQS, timeoutMillis);
+            @Value("${inspection.dlq-monitor.timeout-ms:3000}") int timeoutMillis,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        return new DlqMonitor(connection.getRabbitConnectionFactory(), DLQS, timeoutMillis, jdbc);
     }
 
     @Bean
@@ -55,12 +56,40 @@ public class AssignmentRabbitConfiguration {
         return new Declarables(exchange, userExchange, dlx, queue, dlq, staffQueue, staffDlq,
                 BindingBuilder.bind(staffQueue).to(userExchange).with(STAFF_KEY),
                 BindingBuilder.bind(staffDlq).to(dlx).with(STAFF_KEY),
+                BindingBuilder.bind(staffDlq).to(dlx).with(STAFF_QUEUE),
                 BindingBuilder.bind(queue).to(exchange).with(KEY),
                 BindingBuilder.bind(queue).to(exchange).with(LEVEL2_KEY),
                 BindingBuilder.bind(queue).to(exchange).with(CANCEL_KEY),
                 BindingBuilder.bind(dlq).to(dlx).with(KEY),
                 BindingBuilder.bind(dlq).to(dlx).with(LEVEL2_KEY),
-                BindingBuilder.bind(dlq).to(dlx).with(CANCEL_KEY));
+                BindingBuilder.bind(dlq).to(dlx).with(CANCEL_KEY),
+                BindingBuilder.bind(dlq).to(dlx).with(QUEUE));
+    }
+
+    @Bean
+    SimpleRabbitListenerContainerFactory deadLetterListenerContainerFactory(ConnectionFactory connection) {
+        var factory = new SimpleRabbitListenerContainerFactory();
+        factory.setConnectionFactory(connection);
+        factory.setDefaultRequeueRejected(true);
+        factory.setPrefetchCount(1);
+        factory.setAdviceChain(RetryInterceptorBuilder.stateless().maxAttempts(3)
+                .backOffOptions(1000, 2, 4000)
+                .recoverer((message, cause) -> {
+                    throw new org.springframework.amqp.ImmediateRequeueAmqpException("Dead letter persistence unavailable");
+                }).build());
+        factory.setContainerCustomizer(container -> container.setMessagePropertiesConverter(
+                new org.springframework.amqp.rabbit.support.DefaultMessagePropertiesConverter() {
+                    @Override
+                    public org.springframework.amqp.core.MessageProperties toMessageProperties(
+                            com.rabbitmq.client.AMQP.BasicProperties source,
+                            com.rabbitmq.client.Envelope envelope, String charset) {
+                        var result = super.toMessageProperties(source, envelope, charset);
+                        result.getHeaders().clear();
+                        if (source.getHeaders() != null) result.setHeaders(source.getHeaders());
+                        return result;
+                    }
+                }));
+        return factory;
     }
 
     @Bean

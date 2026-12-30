@@ -25,7 +25,7 @@ import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest(properties={"SERVICE_INTERNAL_SECRET=test-service-secret","GATEWAY_INTERNAL_SECRET=test-gateway-secret",
         "VIETNAM_HOLIDAYS=2026-01-01","inspection.level2.intake-address=intake@example.org",
-        "inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false","agricontract.eventing.outbox.enabled=false"})
+        "inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false", "inspection.dead-letter-ingestion.enabled=false","agricontract.eventing.outbox.enabled=false"})
 @Testcontainers @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class Level2CommandMessagingIntegrationTest {
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42");

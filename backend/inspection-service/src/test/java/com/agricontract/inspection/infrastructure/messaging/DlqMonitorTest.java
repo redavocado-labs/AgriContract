@@ -38,6 +38,7 @@ class DlqMonitorTest {
     private final ConnectionFactory probe = mock(ConnectionFactory.class);
     private final Connection connection = mock(Connection.class);
     private final Channel channel = mock(Channel.class);
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
     private final Logger logger = (Logger) LoggerFactory.getLogger(DlqMonitor.class);
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
@@ -51,13 +52,33 @@ class DlqMonitorTest {
         when(probe.newConnection("inspection-dlq-monitor")).thenReturn(connection);
         when(connection.createChannel()).thenReturn(channel);
         when(channel.queueDeclarePassive(anyString())).thenReturn(depth(0));
-        monitor = new DlqMonitor(source, List.of(DLQ), TIMEOUT);
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(Long.class))).thenReturn(0L);
+        monitor = new DlqMonitor(source, List.of(DLQ), TIMEOUT, jdbc);
     }
 
     @AfterEach
     void tearDown() {
         logger.detachAppender(logs);
         logs.stop();
+    }
+
+    @Test void countsStoredPendingWhileStillCheckingBroker() throws Exception {
+        when(jdbc.queryForObject("SELECT COUNT(*) FROM dead_letter WHERE status IN ('OPEN', 'PROPOSED')", Long.class)).thenReturn(3L);
+        monitor.checkDlqDepth();
+        assertThat(logs.list).singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
+                .isEqualTo("event=inspection_dead_letters_pending messageCount=3"));
+        verify(channel).queueDeclarePassive(DLQ);
+    }
+
+    @Test void databaseFailureDoesNotPreventBrokerProbe() throws Exception {
+        when(jdbc.queryForObject(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(Long.class)))
+                .thenThrow(new IllegalStateException("private"));
+        monitor.checkDlqDepth();
+        assertThat(logs.list).singleElement().satisfies(event -> {
+            assertThat(event.getFormattedMessage()).isEqualTo("event=inspection_dead_letter_count_failed");
+            assertThat(event.getThrowableProxy()).isNull();
+        });
+        verify(channel).queueDeclarePassive(DLQ);
     }
 
     @Test
@@ -139,6 +160,7 @@ class DlqMonitorTest {
         return new ApplicationContextRunner()
                 .withUserConfiguration(AssignmentRabbitConfiguration.class)
                 .withBean(CachingConnectionFactory.class, () -> springConnection)
+                .withBean(org.springframework.jdbc.core.JdbcTemplate.class, () -> jdbc)
                 .withBean(SimpleRabbitListenerContainerFactoryConfigurer.class,
                         () -> mock(SimpleRabbitListenerContainerFactoryConfigurer.class));
     }

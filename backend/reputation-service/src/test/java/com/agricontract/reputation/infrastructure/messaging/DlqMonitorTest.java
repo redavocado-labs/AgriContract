@@ -22,6 +22,7 @@ class DlqMonitorTest {
     final ConnectionFactory source = mock(ConnectionFactory.class), probe = mock(ConnectionFactory.class);
     final Connection connection = mock(Connection.class);
     final Channel channel = mock(Channel.class);
+    final org.springframework.jdbc.core.JdbcTemplate jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
     final Logger logger = (Logger)LoggerFactory.getLogger(DlqMonitor.class);
     final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     DlqMonitor monitor;
@@ -34,9 +35,27 @@ class DlqMonitorTest {
         when(probe.newConnection("reputation-dlq-monitor")).thenReturn(connection);
         when(connection.createChannel()).thenReturn(channel);
         when(channel.queueDeclarePassive(anyString())).thenReturn(depth(0));
-        monitor = new DlqMonitor(source, 1000, 300000);
+        when(jdbc.queryForObject(anyString(), eq(Long.class))).thenReturn(0L);
+        monitor = new DlqMonitor(source, 1000, 300000, jdbc);
     }
     @AfterEach void cleanup() { logger.detachAppender(logs); logs.stop(); }
+    @Test void reportsStoredOpenAndProposedRecordsAndStillProbesBroker() {
+        when(jdbc.queryForObject("SELECT COUNT(*) FROM dead_letter WHERE status IN ('OPEN', 'PROPOSED')", Long.class)).thenReturn(3L);
+        monitor.checkDlqDepth();
+        assertThat(logs.list).singleElement().satisfies(event ->
+                assertThat(event.getFormattedMessage()).isEqualTo("event=reputation_dead_letters_pending messageCount=3"));
+        try { verify(channel).queueDeclarePassive(RabbitConfiguration.DLQS.getFirst()); }
+        catch (IOException e) { throw new AssertionError(e); }
+    }
+    @Test void databaseFailureIsSanitizedAndBrokerStillProbed() throws Exception {
+        when(jdbc.queryForObject(anyString(), eq(Long.class))).thenThrow(new IllegalStateException("secret"));
+        monitor.checkDlqDepth();
+        assertThat(logs.list).singleElement().satisfies(event -> {
+            assertThat(event.getFormattedMessage()).isEqualTo("event=reputation_dead_letter_count_failed");
+            assertThat(event.getThrowableProxy()).isNull();
+        });
+        verify(channel).queueDeclarePassive(RabbitConfiguration.DLQS.getFirst());
+    }
     @Test void nonemptyQueueEmitsSafeStructuredWarning() throws Exception {
         when(channel.queueDeclarePassive(RabbitConfiguration.DLQS.getFirst()))
                 .thenReturn(depth(7));
@@ -95,7 +114,7 @@ class DlqMonitorTest {
     }
     @ParameterizedTest @CsvSource({"0,300000", "10001,300000", "1000,0", "1000,29999", "1000,3600001"})
     void refusesUnboundedTimeoutsAndTightPolling(int timeout, long interval) {
-        assertThatThrownBy(() -> new DlqMonitor(source, timeout, interval)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new DlqMonitor(source, timeout, interval, jdbc)).isInstanceOf(IllegalArgumentException.class);
     }
     @Test void stalledBrokerHandshakeIsTimeBounded() throws Exception {
         try (var server = new ServerSocket(0)) {
@@ -114,7 +133,7 @@ class DlqMonitorTest {
             real.setHost("127.0.0.1"); real.setPort(server.getLocalPort());
             try {
                 Assertions.assertTimeoutPreemptively(Duration.ofSeconds(8),
-                        () -> new DlqMonitor(real, 1000, 300000).checkDlqDepth());
+                        () -> new DlqMonitor(real, 1000, 300000, jdbc).checkDlqDepth());
                 assertThat(logs.list).hasSize(RabbitConfiguration.DLQS.size());
             } finally { finish.countDown(); server.close(); acceptor.join(2000); }
         }
