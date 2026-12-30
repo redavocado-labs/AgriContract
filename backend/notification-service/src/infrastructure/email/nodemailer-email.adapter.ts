@@ -46,8 +46,11 @@ export const OTP_SMTP_TIMEOUTS: SmtpTimeouts = {
 };
 
 /**
- * SMTP sender with the Java settings (application.yml): plain SMTP on
- * MAIL_HOST:MAIL_PORT, no auth, no STARTTLS, text body, from MAIL_FROM.
+ * SMTP sender, text body, from MAIL_FROM. Without a login (MailHog) it keeps
+ * the Java settings (application.yml): plain SMTP on MAIL_HOST:MAIL_PORT, no
+ * STARTTLS. With MAIL_USER and MAIL_PASSWORD, TLS is required, by STARTTLS or
+ * from the first byte (MAIL_SECURE): a server that offers none fails the send
+ * before the password goes out.
  * Unlike JavaMail's unlimited defaults, timeouts are bounded
  * (DEFAULT_SMTP_TIMEOUTS unless given); a failure is then handled like any
  * other send error.
@@ -69,9 +72,10 @@ export class NodemailerEmailAdapter implements EmailPort {
     this.transport = create({
       host: mail.host,
       port: mail.port,
-      secure: false,
-      ignoreTLS: true,
-      auth: undefined,
+      secure: mail.secure,
+      ...(mail.auth
+        ? { requireTLS: true, auth: mail.auth }
+        : { ignoreTLS: true }),
       ...timeouts,
     });
   }

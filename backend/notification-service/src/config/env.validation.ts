@@ -18,7 +18,15 @@ export interface AppConfig {
     username: string;
     password: string;
   };
-  mail: { host: string; port: number; from: string };
+  mail: {
+    host: string;
+    port: number;
+    from: string;
+    /** MAIL_SECURE: TLS from the first byte (port 465) instead of STARTTLS. */
+    secure: boolean;
+    /** MAIL_USER and MAIL_PASSWORD, set together; null is MailHog, no login. Never logged. */
+    auth: { user: string; pass: string } | null;
+  };
   serverPort: number;
   /**
    * X-Internal-Secret of service-to-service calls (golden-flow-api.yaml
@@ -175,6 +183,24 @@ export function validate(env: Record<string, unknown>): AppConfig {
     };
   };
 
+  /** Compose passes an unset variable as '', so blank means unset. No error quotes a value. */
+  const mailAuth = (): AppConfig['mail']['auth'] => {
+    const [user, pass] = [env.MAIL_USER, env.MAIL_PASSWORD].map((value) =>
+      typeof value === 'string' ? value.trim() : '',
+    );
+    if ((user === '') !== (pass === '')) {
+      errors.push('MAIL_USER and MAIL_PASSWORD must be set together');
+    }
+    return user !== '' && pass !== '' ? { user, pass } : null;
+  };
+
+  const flag = (name: string): boolean => {
+    const value = env[name];
+    if (value === undefined || value === '' || value === 'false') return false;
+    if (value !== 'true') errors.push(`${name} must be true or false`);
+    return value === 'true';
+  };
+
   const required = (name: string): string => {
     const value = env[name];
     if (typeof value !== 'string' || value.trim() === '') {
@@ -202,6 +228,8 @@ export function validate(env: Record<string, unknown>): AppConfig {
       host: text('MAIL_HOST', 'localhost'),
       port: port('MAIL_PORT', 1025),
       from: text('MAIL_FROM', 'noreply@agricontract.com'),
+      secure: flag('MAIL_SECURE'),
+      auth: mailAuth(),
     },
     serverPort: port('SERVER_PORT', 8085),
     serviceInternalSecret: required('SERVICE_INTERNAL_SECRET'),
