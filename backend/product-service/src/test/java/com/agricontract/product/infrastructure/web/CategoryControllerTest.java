@@ -9,6 +9,8 @@ import com.agricontract.product.application.usecase.RenameCategoryUseCase;
 import com.agricontract.product.application.usecase.UnarchiveCategoryUseCase;
 import com.agricontract.product.common.exception.CategoryNotFoundException;
 import com.agricontract.product.common.exception.DuplicateCategoryException;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
+import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.domain.repository.PageQuery;
 import java.time.Instant;
 import com.agricontract.product.application.dto.CategoryResponse;
@@ -84,6 +86,21 @@ class CategoryControllerTest {
     private static CategoryResponse approvedCoffee() {
         return CategoryResponse.builder().categoryId("cat-1").name("Robusta").status(CategoryStatus.APPROVED)
                 .proposedBy("seller-1").commodity(Commodity.COFFEE).build();
+    }
+
+    // ---------- propose (SELLER) ----------
+
+    @Test
+    void propose_emailNotVerified_is409_andUserServiceDown_isStill503() throws Exception {
+        when(proposeCategoryUseCase.execute(any(), any())).thenThrow(new EmailNotVerifiedException())
+                .thenThrow(new UserServiceUnavailableException("down", null));
+
+        mockMvc.perform(as("SELLER", post("/api/v1/categories")).content("{\"name\":\"Robusta\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        mockMvc.perform(as("SELLER", post("/api/v1/categories")).content("{\"name\":\"Robusta\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("USER_SERVICE_UNAVAILABLE"));
     }
 
     // ---------- approve / reject (admin prefix, OPERATOR only) ----------

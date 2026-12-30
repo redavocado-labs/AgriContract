@@ -6,6 +6,7 @@ import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserContactPort;
 import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.common.exception.DuplicateCategoryException;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.domain.model.Category;
 import com.agricontract.product.domain.model.vo.CategoryId;
@@ -87,6 +88,17 @@ class ProposeCategoryUseCaseImplTest {
 
         assertThatThrownBy(() -> useCase.execute(new ProposeCategoryRequest(null, "Ca Phe"), "seller-1"))
                 .isInstanceOf(UserServiceUnavailableException.class);
+
+        verify(categoryRepository, never()).save(any());
+    }
+
+    @Test
+    void execute_emailNotVerified_isRefusedWithoutSaving() {
+        when(categoryRepository.findByNormalizedName("ca phe")).thenReturn(Optional.empty());
+        when(userContactPort.getEmail("seller-1")).thenThrow(new EmailNotVerifiedException());
+
+        assertThatThrownBy(() -> useCase.execute(new ProposeCategoryRequest(null, "Ca Phe"), "seller-1"))
+                .isInstanceOf(EmailNotVerifiedException.class);
 
         verify(categoryRepository, never()).save(any());
     }

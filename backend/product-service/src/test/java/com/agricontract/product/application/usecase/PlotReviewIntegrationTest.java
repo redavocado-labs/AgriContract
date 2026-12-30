@@ -9,8 +9,10 @@ import com.agricontract.product.application.dto.DecidePlotReviewRequest;
 import com.agricontract.product.application.dto.PlotReviewDetail;
 import com.agricontract.product.application.dto.PlotReviewPage;
 import com.agricontract.product.application.port.UserContactPort;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.PlotReviewClosedException;
+import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.domain.model.vo.ForestClass;
 import com.agricontract.product.domain.model.vo.PlotGeometry;
 import com.agricontract.product.domain.model.vo.PlotReviewDecisionType;
@@ -268,6 +270,21 @@ class PlotReviewIntegrationTest {
                 PageQuery.of(0, 20)).totalElements()).isZero();
         // a closed review does not stop a new one: the next finding on that plot opens it
         assertThat(count("plot_review")).isEqualTo(2);
+    }
+
+    @Test
+    void requestEvidence_sellerEmailNotVerified_isUnavailableToTheOperator_andChangesNothing() {
+        register(OTHER_SELLER, "Ho B", square(108.00, 12.60, 0.01));
+        register(SELLER, "Ho A", square(108.005, 12.60, 0.01));
+        String reviewId = onlyOpenReview().reviewId();
+        when(userContactPort.getEmail(SELLER)).thenThrow(new EmailNotVerifiedException());
+
+        assertThatThrownBy(() -> decide.execute(reviewId, OPERATOR, "key-1",
+                new DecidePlotReviewRequest(PlotReviewDecisionType.REQUEST_EVIDENCE, "Please upload the extract")))
+                .isInstanceOf(UserServiceUnavailableException.class);
+
+        assertThat(count("plot_review_decision")).isZero();
+        assertThat(mailCommands()).isEmpty();
     }
 
     @Test

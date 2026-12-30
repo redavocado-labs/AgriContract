@@ -2,6 +2,7 @@ package com.agricontract.product.infrastructure.client;
 
 import com.agricontract.product.application.dto.UserEligibility;
 import com.agricontract.product.common.exception.EligibilityUnavailableException;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.UserProfileNotFoundException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.domain.model.vo.SellerOrganization;
@@ -23,7 +24,7 @@ import static org.assertj.core.api.Assertions.*;
 class InternalUserClientTest {
     private static final String ID = "9b0c8f0e-2f43-4a51-9d8c-1d6f3f1e7a10";
     private static final String VALID = """
-            {"userId":"%s","organizationName":"HTX Ea Tu","email":"private@example.test","role":"SELLER",
+            {"userId":"%s","organizationName":"HTX Ea Tu","email":"private@example.test","emailVerified":true,"role":"SELLER",
              "verificationStatus":"VERIFIED","authorizationExpiresAt":"2027-06-30T16:59:59.999Z",
              "lockedUntil":null}
             """.formatted(ID);
@@ -159,6 +160,15 @@ class InternalUserClientTest {
     }
 
     @Test
+    void getEmail_unverified_isEmailNotVerified_notUnavailable() {
+        body = VALID.replace("\"private@example.test\",\"emailVerified\":true", "null,\"emailVerified\":false");
+
+        assertThatThrownBy(() -> client.getEmail(ID)).isInstanceOf(EmailNotVerifiedException.class);
+        // the eligibility read of the same body does not depend on the email
+        assertThat(client.load(ID)).isPresent();
+    }
+
+    @Test
     void getEmail_slowUserService_timesOutAsUnavailable() {
         delayMs = 1_000;
         assertThatThrownBy(() -> client.getEmail(ID)).isInstanceOf(UserServiceUnavailableException.class);
@@ -181,9 +191,15 @@ class InternalUserClientTest {
     @ValueSource(strings = {
             "not json",
             "[]",
+            "{\"userId\":\"" + ID + "\",\"email\":null,\"emailVerified\":true}",
+            "{\"userId\":\"" + ID + "\",\"email\":\" \",\"emailVerified\":true}",
+            // a missing or non-boolean emailVerified is neither "verified" nor "unverified"
             "{\"userId\":\"" + ID + "\",\"email\":null}",
-            "{\"userId\":\"" + ID + "\",\"email\":\" \"}",
-            "{\"userId\":\"someone-else\",\"email\":\"other@example.test\"}"
+            "{\"userId\":\"" + ID + "\",\"email\":\"private@example.test\"}",
+            "{\"userId\":\"" + ID + "\",\"email\":null,\"emailVerified\":null}",
+            "{\"userId\":\"" + ID + "\",\"email\":null,\"emailVerified\":\"false\"}",
+            "{\"userId\":\"someone-else\",\"email\":\"other@example.test\",\"emailVerified\":true}",
+            "{\"userId\":\"someone-else\",\"email\":null,\"emailVerified\":false}"
     })
     void getEmail_malformedMissingOrMismatchedBody_isUnavailable(String malformed) {
         body = malformed;
