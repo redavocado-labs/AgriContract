@@ -241,12 +241,17 @@ const MYSQL_URL = process.env.PRICING_TEST_MYSQL_URL;
   });
 
   it('listIngestionFailures pages newest first', async () => {
-    await repo.recordIngestionFailure('COFFEE', 'it-older');
+    const older = `it-older ${randomUUID()}`;
+    const newer = `it-newer ${randomUUID()}`;
+    await repo.recordIngestionFailure('COFFEE', older);
     await new Promise((r) => setTimeout(r, 5));
-    await repo.recordIngestionFailure('COFFEE', 'it-newer');
-    const page = await repo.listIngestionFailures(0, 2);
-    assert.deepEqual(page.content.map((f) => f.failureReason), ['it-newer', 'it-older']);
+    await repo.recordIngestionFailure('COFFEE', newer);
+    // Other spec files write failures to the same database meanwhile, so look only at the rows of this test.
+    const page = await repo.listIngestionFailures(0, 100);
+    const mine = page.content.filter((f) => [older, newer].includes(f.failureReason));
+    assert.deepEqual(mine.map((f) => f.failureReason), [newer, older]);
     assert.ok(page.totalElements >= 2);
-    assert.match(page.content[0]!.detectedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.match(mine[0]!.detectedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.equal((await repo.listIngestionFailures(0, 1)).content.length, 1);
   });
 });
