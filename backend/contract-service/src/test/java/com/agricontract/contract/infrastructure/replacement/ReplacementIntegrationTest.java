@@ -337,9 +337,10 @@ class ReplacementIntegrationTest {
 
         assertThat(load(id()).getStatus()).isEqualTo(ContractStatus.SUPERSEDED);
         JsonNode terminated = outbox("contract.terminated", id()).getFirst();
-        FrozenSchemas.assertEvent("contractTerminated", terminated);
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", terminated, "undeliveredQuantity");
         assertThat(terminated.at("/payload/terminationType").asText()).isEqualTo("MUTUAL_REPLACEMENT");
         assertThat(terminated.at("/payload/supersededByContractId").asText()).isEqualTo(draftId);
+        assertThat(terminated.at("/payload/undeliveredQuantity").decimalValue()).isPositive();
         assertThat(terminated.at("/payload/finalBreachingRole").isNull()).isTrue();
         JsonNode mail = outbox("notification.contract_terminated_requested", id()).getFirst();
         FrozenSchemas.assertCommand("contractTerminatedRequested", mail);
@@ -366,7 +367,7 @@ class ReplacementIntegrationTest {
         assertThat(load(draftId).getStatus()).isEqualTo(ContractStatus.WITHDRAWN);
         FrozenSchemas.assertEvent("contractWithdrawn", outbox("contract.withdrawn", draftId).getFirst());
         JsonNode terminated = outbox("contract.terminated", draftId).getFirst();
-        FrozenSchemas.assertEvent("contractTerminated", terminated);
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", terminated, "undeliveredQuantity");
         assertThat(terminated.at("/payload/terminationType").asText()).isEqualTo("WITHDRAW_OFFER");
         assertThat(terminated.at("/payload/requestedBy").asText()).isEqualTo("SYSTEM");
         assertThat(load(id()).getStatus()).isEqualTo(ContractStatus.ACTIVE);

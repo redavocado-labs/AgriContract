@@ -11,6 +11,7 @@ import com.agricontract.contract.domain.model.remedy.RemedyDecision;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
 import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -63,10 +64,14 @@ public interface ContractEventPublisher {
 
     /**
      * contract.terminated after escrow.contract_lock_cleared named the termination decision (D93, D105): lifecycle,
-     * audit and analytics only. The contract is already TERMINATED.
+     * audit and analytics, and the stock product-service gives back to the listing (#820). The contract is already
+     * TERMINATED.
+     *
+     * @param undeliveredQuantity kg of the abandoned milestones, null when there is none
      */
     void contractTerminated(Contract contract, ContractTermination termination, RemedyDecision decision,
-                            Instant terminatedAt, String correlationId, String causationId);
+                            BigDecimal undeliveredQuantity, Instant terminatedAt, String correlationId,
+                            String causationId);
 
     /**
      * notification.contract_terminated_requested for a decided termination (D105): both parties, with all the money it

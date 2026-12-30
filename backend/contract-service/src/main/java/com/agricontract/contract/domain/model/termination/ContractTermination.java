@@ -1,7 +1,9 @@
 package com.agricontract.contract.domain.model.termination;
 
 import com.agricontract.contract.domain.model.consent.SignerRole;
+import com.agricontract.contract.domain.model.milestone.Milestone;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -33,5 +35,22 @@ public record ContractTermination(String remedyDecisionId, String contractId, Te
         if (attributionDecisionId == null && breachCaseId != null) {
             throw new IllegalArgumentException("a breach case comes only with an attribution decision");
         }
+    }
+
+    /**
+     * What goes back to the listing (product design 8b.2, #820): the sum of what the seller still owed for the
+     * milestones this termination abandoned, null when there is none. After a partial force majeure approval that is
+     * the reduced quantity (D127): the rest may be lost.
+     *
+     * @param milestones the milestones of the contract
+     */
+    public BigDecimal undeliveredQuantity(List<Milestone> milestones) {
+        List<Milestone> abandoned = milestones.stream()
+                .filter(m -> affectedMilestoneIds.contains(m.milestoneId())).toList();
+        if (abandoned.size() != affectedMilestoneIds.size()) {
+            throw new IllegalStateException("Termination " + remedyDecisionId + " abandoned "
+                    + affectedMilestoneIds.size() + " milestones, found " + abandoned.size());
+        }
+        return abandoned.stream().map(Milestone::deliverableQuantity).reduce(BigDecimal::add).orElse(null);
     }
 }
