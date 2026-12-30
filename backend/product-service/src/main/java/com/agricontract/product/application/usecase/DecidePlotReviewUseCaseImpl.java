@@ -5,9 +5,11 @@ import com.agricontract.product.application.dto.PlotReviewDetail;
 import com.agricontract.product.application.port.PlotEvidenceRequestPublisher;
 import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.application.port.UserContactPort;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.PlotReviewClosedException;
 import com.agricontract.product.common.exception.PlotReviewNotFoundException;
+import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
@@ -66,7 +68,7 @@ public class DecidePlotReviewUseCaseImpl implements DecidePlotReviewUseCase {
                 .orElseThrow(() -> new PlotReviewNotFoundException(reviewId));
         PlotRegistryEntry plot = plotOf(current);
         String recipientEmail = request.decision() == PlotReviewDecisionType.REQUEST_EVIDENCE
-                && current.getStatus().isOpen() ? userContactPort.getEmail(plot.getSellerId()) : null;
+                && current.getStatus().isOpen() ? emailOf(plot.getSellerId()) : null;
 
         try {
             return transactionRunner.inTransaction(
@@ -74,6 +76,15 @@ public class DecidePlotReviewUseCaseImpl implements DecidePlotReviewUseCase {
         } catch (WriteConflictException e) {
             // a concurrent request with the same key committed first; this one changed nothing
             return replayOf(operatorId, idempotencyKey, id, fingerprint).orElseThrow(() -> e);
+        }
+    }
+
+    private String emailOf(String sellerId) {
+        try {
+            return userContactPort.getEmail(sellerId);
+        } catch (EmailNotVerifiedException e) {
+            // the seller's state, not the calling operator's
+            throw new UserServiceUnavailableException("No verified email for seller " + sellerId, e);
         }
     }
 

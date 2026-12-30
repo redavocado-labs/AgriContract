@@ -4,6 +4,7 @@ import com.agricontract.product.application.port.ListingChangePublisher;
 import com.agricontract.product.application.port.ListingModerationNotifier;
 import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.application.port.UserContactPort;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ListingNotFoundException;
 import com.agricontract.product.common.exception.UserProfileNotFoundException;
@@ -100,7 +101,8 @@ public class ModerateListingUseCaseImpl implements ModerateListingUseCase {
     private String emailOf(String sellerId) {
         try {
             return userContactPort.getEmail(sellerId);
-        } catch (UserProfileNotFoundException e) {
+        } catch (UserProfileNotFoundException | EmailNotVerifiedException e) {
+            // the seller's state, not the calling operator's
             throw new UserServiceUnavailableException("No email for seller " + sellerId, e);
         }
     }

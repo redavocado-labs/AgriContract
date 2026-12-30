@@ -16,6 +16,7 @@ import com.agricontract.product.application.port.SellerReputationPort;
 import com.agricontract.product.application.port.UserContactPort;
 import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserEligibilityPort;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ListingNotFoundException;
 import com.agricontract.product.common.exception.NotListingSellerException;
@@ -305,6 +306,16 @@ class ListingModerationIntegrationTest {
         assertThat(mailCommands()).isEmpty();
         assertThatThrownBy(() -> moderate.execute(OPERATOR, "missing", key(), ListingModerationAction.SUSPEND,
                 "x")).isInstanceOf(ListingNotFoundException.class);
+    }
+
+    @Test
+    void sellerEmailNotVerified_isUnavailableToTheOperator_andChangesNothing() {
+        doThrow(new EmailNotVerifiedException()).when(userContactPort).getEmail(SELLER);
+
+        assertThatThrownBy(() -> suspend(key())).isInstanceOf(UserServiceUnavailableException.class);
+
+        assertThat(listingRepository.findById(LISTING_ID).orElseThrow().isSuspended()).isFalse();
+        assertThat(mailCommands()).isEmpty();
     }
 
     @Test

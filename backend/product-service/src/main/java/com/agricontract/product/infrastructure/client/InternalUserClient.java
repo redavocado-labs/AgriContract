@@ -5,6 +5,7 @@ import com.agricontract.product.application.port.SellerOrganizationPort;
 import com.agricontract.product.application.port.UserContactPort;
 import com.agricontract.product.application.port.UserEligibilityPort;
 import com.agricontract.product.common.exception.EligibilityUnavailableException;
+import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.UserProfileNotFoundException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.domain.model.vo.SellerOrganization;
@@ -79,6 +80,14 @@ public class InternalUserClient implements UserEligibilityPort, UserContactPort,
         try {
             body = read(userId).orElseThrow(() -> new UserProfileNotFoundException(userId));
             requireIdentity(userId, body);
+            // always written by user-service: a missing key is a malformed answer, not "unverified"
+            JsonNode emailVerified = body.get("emailVerified");
+            if (emailVerified == null || !emailVerified.isBoolean()) {
+                throw new InvalidAnswer("malformed_response");
+            }
+            if (!emailVerified.booleanValue()) {
+                throw new EmailNotVerifiedException();
+            }
             return requiredText(body, "email");
         } catch (InvalidAnswer failure) {
             LOG.warn("contact_dependency_failure category={}", failure.category);
