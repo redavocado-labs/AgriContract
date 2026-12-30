@@ -6,6 +6,7 @@ import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.repository.ProductRepository;
 import com.agricontract.product.infrastructure.persistence.entity.ProductJpaEntity;
 import com.agricontract.product.infrastructure.persistence.mapper.ProductMapper;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
@@ -20,6 +21,7 @@ import java.util.Optional;
 public class ProductRepositoryImpl implements ProductRepository {
     private final ProductJpaRepository productJpaRepository;
     private final ProductMapper productMapper;
+    private final EntityManager entityManager;
 
     @Override
     @Transactional
@@ -39,6 +41,15 @@ public class ProductRepositoryImpl implements ProductRepository {
     @Override
     public Optional<Product> findById(ProductId productId) {
         return productJpaRepository.findByProductId(productId.value()).map(productMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Product> lockForEdit(ProductId productId) {
+        return productJpaRepository.lockByProductId(productId.value()).map(entity -> {
+            // the request may have loaded the row before the lock; a query alone would return that older state
+            entityManager.refresh(entity);
+            return productMapper.toDomain(entity);
+        });
     }
 
     @Override

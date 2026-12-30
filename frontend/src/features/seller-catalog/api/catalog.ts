@@ -348,39 +348,75 @@ export interface CreateProductInput {
   certifications?: string[]
 }
 
+function productWireBody(input: CreateProductInput) {
+  return {
+    name: input.name.trim(),
+    unit: input.unit.trim(),
+    categoryId: input.categoryId,
+    imageUrls: input.imageUrls,
+    ...(input.cropYear ? { cropYear: input.cropYear } : {}),
+    ...(input.harvestSeason?.trim()
+      ? { harvestSeason: input.harvestSeason.trim() }
+      : {}),
+    ...(input.certifications?.length
+      ? { certifications: input.certifications }
+      : {}),
+  }
+}
+
 export async function createProduct(
   input: CreateProductInput,
   idempotencyKey: string = newIdempotencyKey()
 ): Promise<ProductResponse> {
   const { data } = await apiClient.post<unknown>(
     "/api/v1/products",
-    {
-      name: input.name.trim(),
-      unit: input.unit.trim(),
-      categoryId: input.categoryId,
-      imageUrls: input.imageUrls,
-      ...(input.cropYear ? { cropYear: input.cropYear } : {}),
-      ...(input.harvestSeason?.trim()
-        ? { harvestSeason: input.harvestSeason.trim() }
-        : {}),
-      ...(input.certifications?.length
-        ? { certifications: input.certifications }
-        : {}),
-    },
+    productWireBody(input),
     { headers: { "Idempotency-Key": idempotencyKey } }
   )
   return productResponseSchema.parse(data)
 }
 
-export async function updateProductImages(
-  productId: string,
-  imageUrls: string[]
-): Promise<ProductResponse> {
-  const { data } = await apiClient.put<unknown>(
-    `/api/v1/products/${encodeURIComponent(productId)}/images`,
-    { imageUrls }
+export async function getProduct(productId: string): Promise<ProductResponse> {
+  const { data } = await apiClient.get<unknown>(
+    `/api/v1/products/${encodeURIComponent(productId)}`
   )
   return productResponseSchema.parse(data)
+}
+
+/** Replaces every writable field; an optional field left out is cleared. */
+export async function updateProduct(
+  productId: string,
+  input: CreateProductInput,
+  idempotencyKey: string
+): Promise<ProductResponse> {
+  const { data } = await apiClient.put<unknown>(
+    `/api/v1/products/${encodeURIComponent(productId)}`,
+    productWireBody(input),
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  )
+  return productResponseSchema.parse(data)
+}
+
+/** updateProduct takes the whole product, so the other fields are read first and sent back unchanged. */
+export async function updateProductImages(
+  productId: string,
+  imageUrls: string[],
+  idempotencyKey: string
+): Promise<ProductResponse> {
+  const product = await getProduct(productId)
+  return updateProduct(
+    productId,
+    {
+      name: product.name,
+      unit: product.unit,
+      categoryId: product.categoryId,
+      imageUrls,
+      cropYear: product.cropYear ?? undefined,
+      harvestSeason: product.harvestSeason ?? undefined,
+      certifications: product.certifications ?? undefined,
+    },
+    idempotencyKey
+  )
 }
 
 const qualitySpecSchema = z.object({
@@ -535,6 +571,8 @@ const catalogErrors: Record<string, string> = {
   CATEGORY_NOT_APPROVED:
     "Ngành hàng chưa được Bộ phận vận hành phê duyệt, chưa thể tạo sản phẩm.",
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm đã chọn.",
+  NOT_PRODUCT_OWNER:
+    "Sản phẩm không thuộc tổ chức của bạn, hoặc bạn chưa có quyền giao dịch.",
   LISTING_NOT_FOUND: "Không tìm thấy nguồn hàng cần sửa.",
   LISTING_FORBIDDEN: "Bạn không có quyền sửa nguồn hàng này.",
   INSUFFICIENT_OFFERED_QUANTITY:

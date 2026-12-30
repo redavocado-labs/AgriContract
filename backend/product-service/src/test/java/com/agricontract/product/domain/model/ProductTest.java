@@ -62,20 +62,47 @@ class ProductTest {
     }
 
     @Test
-    void updateImages_fullReplace_overwritesAll() {
+    void edit_replacesEveryWritableField() {
         Product product = create(List.of("https://cdn.test/a.jpg"));
 
-        product.updateImages(List.of("https://cdn.test/x.jpg", "https://cdn.test/y.jpg"));
+        product.edit("Ca phe Arabica", "kg", "category-2",
+                List.of("https://cdn.test/x.jpg", "https://cdn.test/y.jpg"), 2026, "  ", List.of("4C"));
 
+        assertThat(product.getName()).isEqualTo("Ca phe Arabica");
+        assertThat(product.getCategoryId()).isEqualTo("category-2");
+        assertThat(product.getCropYear()).isEqualTo(2026);
+        assertThat(product.getHarvestSeason()).isNull();
+        assertThat(product.getCertifications()).containsExactly("4C");
         assertThat(product.getImages()).containsExactly("https://cdn.test/x.jpg", "https://cdn.test/y.jpg");
         assertThat(product.getCoverImageUrl()).isEqualTo("https://cdn.test/x.jpg");
     }
 
     @Test
-    void updateImages_invalid_throwsAndKeepsOldState() {
+    void edit_invalidImages_throwsAndKeepsOldState() {
         Product product = create(List.of("https://cdn.test/a.jpg"));
 
-        assertThatThrownBy(() -> product.updateImages(List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> product.edit("Other", "kg", "category-2", List.of(), null, null, null))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(product.getImages()).containsExactly("https://cdn.test/a.jpg");
+        assertThat(product.getCategoryId()).isNotEqualTo("category-2");
+    }
+
+    @Test
+    void owner_isTheOrganization_orTheAccountWithoutOne_orNobody() {
+        Product ofOrganization = create(List.of("https://cdn.test/a.jpg"));
+        ofOrganization.belongsTo("org-1", "seller-1");
+        assertThat(ofOrganization.isOwnedBy("org-1", "seller-2")).isTrue();
+        // the creator moved to another organization, or left
+        assertThat(ofOrganization.isOwnedBy("org-2", "seller-1")).isFalse();
+        assertThat(ofOrganization.isOwnedBy(null, "seller-1")).isFalse();
+
+        Product ofAccount = create(List.of("https://cdn.test/a.jpg"));
+        ofAccount.belongsTo(null, "seller-1");
+        assertThat(ofAccount.isOwnedBy(null, "seller-1")).isTrue();
+        assertThat(ofAccount.isOwnedBy(null, "seller-2")).isFalse();
+
+        Product ofNobody = create(List.of("https://cdn.test/a.jpg"));
+        assertThat(ofNobody.hasOwner()).isFalse();
+        assertThat(ofNobody.isOwnedBy(null, "seller-1")).isFalse();
     }
 }

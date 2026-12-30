@@ -3,22 +3,29 @@ package com.agricontract.product.application.usecase;
 import com.agricontract.product.application.dto.CreateProductRequest;
 import com.agricontract.product.application.dto.ProductResponse;
 import com.agricontract.product.common.exception.CategoryNotApprovedException;
+import com.agricontract.product.application.port.SellerOrganizationPort;
+import com.agricontract.product.application.port.SellerOrganizationPort.SellerMembership;
 import com.agricontract.product.common.exception.CategoryNotFoundException;
+import com.agricontract.product.common.exception.NotProductOwnerException;
 import com.agricontract.product.domain.model.Category;
 import com.agricontract.product.domain.model.Product;
 import com.agricontract.product.domain.model.vo.CategoryId;
 import com.agricontract.product.domain.model.vo.CategoryStatus;
 import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.model.vo.ProductId;
+import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,8 +37,28 @@ class CreateProductUseCaseImplTest {
     @Mock private ProductRepository productRepository;
     @Mock private CategoryRepository categoryRepository;
 
+    @Mock private SellerOrganizationPort organizationPort;
+
     private CreateProductUseCase useCase;
 
+    @BeforeEach
+    void setUp() {
+        useCase = new CreateProductUseCaseImpl(productRepository, new ProductCategories(categoryRepository),
+                new ProductOwnership(organizationPort));
+    }
+
+    private static Product existing(String createdBy) {
+        Product product = Product.create(new ProductId("product-1"), "Gao ST25", "kg", "category-1", IMAGES, null, null, null);
+        product.belongsTo(null, createdBy);
+        return product;
+    }
+
+    private static SellerMembership member(boolean suspended, String organizationStatus, String... permissions) {
+        return new SellerMembership(new SellerOrganization("org-1", "HTX Ea Kar"), suspended, organizationStatus,
+                Set.of(permissions));
+    }
+
+    private static final String SELLER = "seller-1";
     private static final List<String> IMAGES = List.of("https://cdn.test/a.jpg");
 
     private Category approvedCategory() {
@@ -42,12 +69,11 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_approvedCategory_createsProduct() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
         when(productRepository.findById(any())).thenReturn(Optional.empty());
         when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(approvedCategory()));
         when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ProductResponse response = useCase.execute(
+        ProductResponse response = useCase.execute(SELLER,
                 new CreateProductRequest("product-1", "Gao ST25", "kg", "category-1", IMAGES, null, null, null));
 
         assertThat(response.categoryId()).isEqualTo("category-1");
@@ -56,12 +82,11 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_keepsSeasonData_blankHarvestSeasonIsNotDeclared() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
         when(productRepository.findById(any())).thenReturn(Optional.empty());
         when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(approvedCategory()));
         when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ProductResponse response = useCase.execute(new CreateProductRequest("product-1", "Ca phe Robusta", "kg",
+        ProductResponse response = useCase.execute(SELLER, new CreateProductRequest("product-1", "Ca phe Robusta", "kg",
                 "category-1", IMAGES, 2026, "  ", List.of("4C (cam ket)")));
 
         assertThat(response.cropYear()).isEqualTo(2026);
@@ -71,13 +96,12 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_categoryApprovedBeforeCommodityExisted_isNotCoffee() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
         when(productRepository.findById(any())).thenReturn(Optional.empty());
         Category legacy = Category.reconstruct(new CategoryId("category-1"), "Gao", "gao", CategoryStatus.APPROVED,
                 null, "admin", "admin@test.com", null);
         when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(legacy));
 
-        assertThatThrownBy(() -> useCase.execute(
+        assertThatThrownBy(() -> useCase.execute(SELLER,
                 new CreateProductRequest("product-1", "Gao ST25", "kg", "category-1", IMAGES, null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("COFFEE");
 
@@ -86,7 +110,6 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_legacyCategoryAfterOperatorAssignsCommodity_createsProduct() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
         when(productRepository.findById(any())).thenReturn(Optional.empty());
         Category legacy = Category.reconstruct(new CategoryId("category-1"), "Ca phe", "ca phe", CategoryStatus.APPROVED,
                 null, "admin", "admin@test.com", null);
@@ -94,7 +117,7 @@ class CreateProductUseCaseImplTest {
         when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(legacy));
         when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ProductResponse response = useCase.execute(
+        ProductResponse response = useCase.execute(SELLER,
                 new CreateProductRequest("product-1", "Ca phe Robusta", "kg", "category-1", IMAGES, null, null, null));
 
         assertThat(response.categoryId()).isEqualTo("category-1");
@@ -103,11 +126,10 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_categoryNotFound_throws() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
         when(productRepository.findById(any())).thenReturn(Optional.empty());
         when(categoryRepository.findById(new CategoryId("missing"))).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> useCase.execute(
+        assertThatThrownBy(() -> useCase.execute(SELLER,
                 new CreateProductRequest("product-1", "Gao ST25", "kg", "missing", IMAGES, null, null, null)))
                 .isInstanceOf(CategoryNotFoundException.class);
 
@@ -116,12 +138,11 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_categoryPending_throwsNotApproved() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
         when(productRepository.findById(any())).thenReturn(Optional.empty());
         Category pending = Category.propose(new CategoryId("category-1"), "Gao", "gao", "admin", "admin@test.com");
         when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(pending));
 
-        assertThatThrownBy(() -> useCase.execute(
+        assertThatThrownBy(() -> useCase.execute(SELLER,
                 new CreateProductRequest("product-1", "Gao ST25", "kg", "category-1", IMAGES, null, null, null)))
                 .isInstanceOf(CategoryNotApprovedException.class);
 
@@ -130,11 +151,9 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_sameIdSameAttributes_idempotentReturnsExisting() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
-        Product existing = Product.create(new ProductId("product-1"), "Gao ST25", "kg", "category-1", IMAGES, null, null, null);
-        when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(existing));
+        when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(existing(SELLER)));
 
-        ProductResponse response = useCase.execute(
+        ProductResponse response = useCase.execute(SELLER,
                 new CreateProductRequest("product-1", "Gao ST25", "kg", "category-1", IMAGES, null, null, null));
 
         assertThat(response.productId()).isEqualTo("product-1");
@@ -144,12 +163,56 @@ class CreateProductUseCaseImplTest {
 
     @Test
     void execute_sameIdDifferentAttributes_throwsConflict() {
-        useCase = new CreateProductUseCaseImpl(productRepository, categoryRepository);
-        Product existing = Product.create(new ProductId("product-1"), "Gao ST25", "kg", "category-1", IMAGES, null, null, null);
-        when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(existing));
+        when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(existing(SELLER)));
 
-        assertThatThrownBy(() -> useCase.execute(
+        assertThatThrownBy(() -> useCase.execute(SELLER,
                 new CreateProductRequest("product-1", "Gao khac", "kg", "category-1", IMAGES, null, null, null)))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void execute_sameIdOfAnotherSeller_isConflict_notAReplay() {
+        when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(existing("seller-2")));
+
+        assertThatThrownBy(() -> useCase.execute(SELLER,
+                new CreateProductRequest("product-1", "Gao ST25", "kg", "category-1", IMAGES, null, null, null)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void execute_storesTheOrganizationAndTheCreator() {
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(member(false, "VERIFIED", "TRADE")));
+        assertThat(savedProduct().getSellerOrganizationId()).isEqualTo("org-1");
+    }
+
+    @Test
+    void execute_sellerInNoOrganization_ownsItThroughTheirAccount() {
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.empty());
+        assertThat(savedProduct().getSellerOrganizationId()).isNull();
+    }
+
+    private Product savedProduct() {
+        when(productRepository.findById(any())).thenReturn(Optional.empty());
+        when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(approvedCategory()));
+        when(productRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        useCase.execute(SELLER,
+                new CreateProductRequest(null, "Ca phe Robusta", "kg", "category-1", IMAGES, null, null, null));
+        ArgumentCaptor<Product> saved = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).save(saved.capture());
+        assertThat(saved.getValue().getCreatedBy()).isEqualTo(SELLER);
+        return saved.getValue();
+    }
+
+    @Test
+    void execute_memberWhoMayNotTrade_isRefused() {
+        for (SellerMembership membership : List.of(member(false, "VERIFIED", "SIGN", "ADMINISTER"),
+                member(true, "VERIFIED", "TRADE"), member(false, "LOCKED", "TRADE"))) {
+            when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(membership));
+
+            assertThatThrownBy(() -> useCase.execute(SELLER,
+                    new CreateProductRequest(null, "Ca phe Robusta", "kg", "category-1", IMAGES, null, null, null)))
+                    .isInstanceOf(NotProductOwnerException.class);
+        }
+        verify(productRepository, never()).save(any());
     }
 }

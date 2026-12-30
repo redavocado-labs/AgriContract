@@ -2,15 +2,9 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.CreateProductRequest;
 import com.agricontract.product.application.dto.ProductResponse;
-import com.agricontract.product.common.exception.CategoryNotApprovedException;
-import com.agricontract.product.common.exception.CategoryNotFoundException;
 import com.agricontract.product.common.exception.WriteConflictException;
-import com.agricontract.product.domain.model.Category;
 import com.agricontract.product.domain.model.Product;
-import com.agricontract.product.domain.model.vo.CategoryId;
-import com.agricontract.product.domain.model.vo.CategoryStatus;
 import com.agricontract.product.domain.model.vo.ProductId;
-import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,74 +18,55 @@ import java.util.UUID;
 public class CreateProductUseCaseImpl implements CreateProductUseCase {
 
     private final ProductRepository productRepository;
-    private final CategoryRepository categoryRepository;
+    private final ProductCategories categories;
+    private final ProductOwnership ownership;
 
     @Override
-    public ProductResponse execute(CreateProductRequest request) {
+    public ProductResponse execute(String sellerId, CreateProductRequest request) {
+        String organizationId = ownership.organizationForNewProduct(sellerId);
         ProductId productId = (request.productId() != null && !request.productId().isBlank())
                 ? new ProductId(request.productId())
                 : new ProductId(UUID.randomUUID().toString());
 
-        Optional<ProductResponse> matched = assertSameRequestOrConflict(productId, request);
+        Optional<ProductResponse> matched = assertSameRequestOrConflict(sellerId, productId, request);
         if (matched.isPresent()) {
             return matched.get();
         }
 
-        assertCategoryApprovedCoffee(request.categoryId());
+        categories.requireApprovedCoffee(request.categoryId());
 
         Product product = Product.create(productId, request.name(), request.unit(), request.categoryId(),
                 request.imageUrls(), request.cropYear(), request.harvestSeason(), request.certifications());
+        product.belongsTo(organizationId, sellerId);
 
         Product saved;
         try {
             saved = productRepository.save(product);
         } catch (WriteConflictException e) {
-            return assertSameRequestOrConflict(productId, request).orElseThrow(() -> e);
+            return assertSameRequestOrConflict(sellerId, productId, request).orElseThrow(() -> e);
         }
 
-        return toResponse(saved);
+        return ProductResponse.from(saved);
     }
 
-    // Phase 2 creates coffee products only (design §1, matrix 22); a category approved before commodity existed is out
-    private void assertCategoryApprovedCoffee(String categoryId) {
-        Category category = categoryRepository.findById(new CategoryId(categoryId))
-                .orElseThrow(() -> new CategoryNotFoundException(categoryId));
-        if (category.getStatus() != CategoryStatus.APPROVED) {
-            throw new CategoryNotApprovedException(categoryId);
-        }
-        if (!category.isApprovedCoffee()) {
-            throw new IllegalArgumentException("Category " + categoryId + " is not a COFFEE category; Phase 2 accepts coffee only");
-        }
-    }
-
-    private Optional<ProductResponse> assertSameRequestOrConflict(ProductId productId, CreateProductRequest request) {
+    private Optional<ProductResponse> assertSameRequestOrConflict(String sellerId, ProductId productId,
+                                                                  CreateProductRequest request) {
         Product existing = productRepository.findById(productId).orElse(null);
         if (existing == null) {
             return Optional.empty();
         }
-        if (existing.getName().equals(request.name()) &&
+        // another seller's product with the same id is a conflict, never this seller's replay
+        if (sellerId.equals(existing.getCreatedBy()) &&
+                existing.getName().equals(request.name()) &&
                 existing.getUnit().equals(request.unit()) &&
                 Objects.equals(existing.getCategoryId(), request.categoryId()) &&
                 Objects.equals(existing.getImages(), request.imageUrls()) &&
                 Objects.equals(existing.getCropYear(), request.cropYear()) &&
                 Objects.equals(existing.getHarvestSeason(), blankToNull(request.harvestSeason())) &&
                 Objects.equals(existing.getCertifications(), request.certifications())) {
-            return Optional.of(toResponse(existing));
+            return Optional.of(ProductResponse.from(existing));
         }
         throw new IllegalStateException("Product " + productId.value() + " already exists with different attributes");
-    }
-
-    private ProductResponse toResponse(Product product) {
-        return ProductResponse.builder()
-                .productId(product.getProductId().value())
-                .name(product.getName())
-                .unit(product.getUnit())
-                .categoryId(product.getCategoryId())
-                .images(product.getImages())
-                .cropYear(product.getCropYear())
-                .harvestSeason(product.getHarvestSeason())
-                .certifications(product.getCertifications())
-                .build();
     }
 
     private static String blankToNull(String value) {

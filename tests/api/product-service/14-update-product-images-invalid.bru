@@ -1,11 +1,11 @@
 meta {
-  name: PUT /api/v1/products/:productId/images (validation — empty list rejected)
+  name: PUT /api/v1/products/:productId (validation — empty list rejected)
   type: http
   seq: 34
 }
 
 put {
-  url: {{product_service_url}}/api/v1/products/{{product_id}}/images
+  url: {{product_service_url}}/api/v1/products/{{product_id}}
   body: json
   auth: none
 }
@@ -14,10 +14,17 @@ headers {
   X-Gateway-Secret: {{gateway_secret}}
   X-User-Id: {{seller1_sub}}
   X-User-Role: SELLER
+  Idempotency-Key: {{$guid}}
 }
 
 body:json {
   {
+    "name": "Ca phe Robusta Dak Lak",
+    "unit": "kg",
+    "categoryId": "{{category_id}}",
+    "cropYear": 2026,
+    "harvestSeason": "Nien vu 2026/27",
+    "certifications": ["4C (cam ket)"],
     "imageUrls": []
   }
 }

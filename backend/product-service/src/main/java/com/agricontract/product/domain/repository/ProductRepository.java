@@ -12,6 +12,9 @@ public interface ProductRepository {
 
     Optional<Product> findById(ProductId productId);
 
+    /** The product with its row locked until the transaction ends. */
+    Optional<Product> lockForEdit(ProductId productId);
+
     /** The products with these ids that exist, in no particular order (one read for a page of listings, #901). */
     List<Product> findAllById(Collection<ProductId> productIds);
 }
