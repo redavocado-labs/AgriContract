@@ -1805,7 +1805,6 @@ $defs:
               changeType: {enum: [CREATED, UPDATED, REOPENED, CLOSED, SUSPENDED, UNSUSPENDED, EUDR_STATUS_CHANGED]}
               coffeeType: {enum: [ARABICA, ROBUSTA]}
               occurredAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: product-service
         x-consumers: [rfq-service]
         x-source: product-phase2-design.md section 8d; rfq-service-phase2-design.md section 3
@@ -1882,8 +1881,8 @@ $defs:
               authorizationExpiresAt: {type: [string, "null"], format: date-time, description: "INSPECTOR licence expiry after the change; null otherwise."}
               occurredAt: {type: string, format: date-time}
         x-publisher: user-service
-        x-consumers: [audit-service, inspection-service, reputation-service]
-        x-planned-consumers: [contract-service, escrow-service, bank-service, user-service, product-service, rfq-service, notification-service, conversation-service, analytics-service] # DLQ replay proposals, governance 8b.1 (#258)
+        x-consumers: [audit-service, inspection-service, reputation-service, notification-service, conversation-service, analytics-service]
+        x-planned-consumers: [contract-service, escrow-service, bank-service, user-service, product-service, rfq-service] # DLQ replay proposals, governance 8b.1 (#258)
         x-source: user-service-phase2-design.md section 13 (D141); hash-chain-phase2-design.md section 2.4 STAFF_ACCOUNT_CHANGED
         x-side-effect-boundary: "LOCKED: owners cancel pending maker-checker proposals of userId and inspection-service reassigns open Level 1.5 assignments without a report; LICENCE_SHORTENED: reassign assignments whose report deadline is after the new expiry. UNLOCKED restores nothing. audit-service records every action (subject USER)."
   rfqUpdated:

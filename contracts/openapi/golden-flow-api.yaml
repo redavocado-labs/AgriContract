@@ -1299,8 +1299,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
     patch:
       operationId: updateMyProfile
-      x-implementation: planned
-      description: Phone and address only; no new KYC review. Organisation name, tax code and type need a new review and are not editable here.
+      description: Phone, address, province and about; no new KYC review. Organisation name, tax code and type need a new review and are not editable here.
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MyProfileUpdate'}}}}
       responses:
@@ -1441,9 +1440,9 @@ paths:
       security: [{bearerAuth: []}]
       parameters:
         - {name: verificationStatus, in: query, required: false, schema: {enum: [PENDING, VERIFIED, REJECTED]}}
-        - {name: q, in: query, required: false, x-implementation: planned, description: 'Organisation name only (contains). Contact data is never searchable here: rows are not a Restricted read (#155).', schema: {type: string, minLength: 1, maxLength: 100}}
-        - {name: role, in: query, required: false, x-implementation: planned, schema: {enum: [BUYER, SELLER]}}
-        - {name: sort, in: query, required: false, x-implementation: planned, schema: {enum: [OLDEST, NEWEST], default: OLDEST}}
+        - {name: q, in: query, required: false, description: 'Organisation name only (contains). Contact data is never searchable here: rows are not a Restricted read (#155).', schema: {type: string, minLength: 1, maxLength: 100}}
+        - {name: role, in: query, required: false, schema: {enum: [BUYER, SELLER]}}
+        - {name: sort, in: query, required: false, schema: {enum: [OLDEST, NEWEST], default: OLDEST}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2218,7 +2217,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: getMyEligibility
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: What the caller may do now and what blocks them, so every screen gives the same reason and the way out.
       responses:
@@ -2473,7 +2471,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listRoleChanges
-      x-implementation: planned
       x-roles: [ADMIN]
       description: Role change log (role_change_audit), newest first.
       parameters:
@@ -2513,7 +2510,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listKycReads
-      x-implementation: planned
       x-roles: [ADMIN]
       description: Who opened which KYC record (kyc_read_audit), newest first. No KYC data.
       parameters:
@@ -3053,7 +3049,6 @@ paths:
     x-service-owner: user-service
     get:
       x-internal: true
-      x-implementation: planned
       operationId: getOrganizationPartyDetailsInternal
       security: [{serviceAuth: []}]
       description: >-
@@ -3471,7 +3466,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: leaveMyOrganization
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
         A member leaves the organization: permissions and authorization end at once, the account stays. Refused for the
@@ -3482,7 +3476,7 @@ paths:
         '204': {description: Left}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {description: Legal representative or last administrator., content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 'Legal representative, last administrator, a member an OPERATOR suspended, or a caller in no organization.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/admin/security/locks:
     x-service-owner: bank-service
     get:
@@ -5134,20 +5128,20 @@ components:
       type: object
       required: [organizationName, email]
       properties:
-        fullName: {type: string, minLength: 2, maxLength: 120, x-implementation: planned, description: 'Person name (D132): OrganizationMember.displayName and signerDisplayName on signatures.'}
+        fullName: {type: string, minLength: 2, maxLength: 120, description: 'Person name (D132): OrganizationMember.displayName and signerDisplayName on signatures.'}
         organizationName: {type: string, minLength: 1}
         email: {type: string, format: email}
         phone: {type: string}
         address: {type: string}
-        taxCode: {type: string, x-implementation: planned, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Required for COMPANY and COOPERATIVE once implemented.}
-        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
+        taxCode: {type: string, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Required for COMPANY and COOPERATIVE.}
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL]}
     MyProfileUpdate:
       type: object
       minProperties: 1
       additionalProperties: false
       properties:
-        province: {type: string, x-implementation: planned}
-        about: {type: string, maxLength: 1000, x-implementation: planned}
+        province: {type: string}
+        about: {type: string, maxLength: 1000}
         phone: {type: string, minLength: 1, maxLength: 20}
         address: {type: string, minLength: 1, maxLength: 500}
     ContractTermsRevisionList:
@@ -5221,7 +5215,6 @@ components:
         statusCounts:
           type: object
           additionalProperties: {type: integer, minimum: 0}
-          x-implementation: planned
         content:
           type: array
           items:
@@ -5233,8 +5226,8 @@ components:
               organizationName: {type: string}
               role: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
               verificationStatus: {enum: [PENDING, VERIFIED, REJECTED]}
-              submittedAt: {type: string, format: date-time, x-implementation: planned}
-              documentCount: {type: integer, minimum: 0, x-implementation: planned}
+              submittedAt: {type: string, format: date-time}
+              documentCount: {type: integer, minimum: 0}
         page: {type: integer, minimum: 0}
         size: {type: integer, minimum: 1}
         totalElements: {type: integer, minimum: 0}
@@ -5245,8 +5238,7 @@ components:
       additionalProperties: false
       properties:
         duplicateOf:
-          description: Planned. Other profiles with the same phone or tax code; a warning for the Operator, never a block.
-          x-implementation: planned
+          description: Other profiles with the same phone or tax code; a warning for the Operator, never a block.
           type: array
           maxItems: 10
           items:
@@ -5258,8 +5250,7 @@ components:
               organizationName: {type: string}
               match: {enum: [PHONE, TAX_CODE]}
         decisionHistory:
-          description: Planned. Earlier KYC decisions, newest first.
-          x-implementation: planned
+          description: KYC decisions, newest first.
           type: array
           items:
             type: object
@@ -5269,8 +5260,8 @@ components:
               decision: {enum: [VERIFIED, REJECTED]}
               decidedAt: {type: string, format: date-time}
               reason: {type: [string, 'null']}
-        taxCode: {type: [string, 'null'], x-implementation: planned, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Vietnamese tax code.}
-        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
+        taxCode: {type: [string, 'null'], pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Vietnamese tax code.}
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL]}
         userId: {type: string, format: uuid}
         organizationName: {type: string}
         role: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
@@ -5281,8 +5272,8 @@ components:
         verifiedByActorId: {type: [string, 'null']}
         verifiedAt: {type: [string, 'null'], format: date-time}
         rejectionReason: {type: [string, 'null']}
-        address: {type: [string, 'null'], x-implementation: planned}
-        submittedAt: {type: string, format: date-time, x-implementation: planned}
+        address: {type: [string, 'null']}
+        submittedAt: {type: string, format: date-time}
     MyProfile:
       type: object
       required: [userId, organizationName, role, email, emailVerified, phone, address, verificationStatus, authorizationExpiresAt]
@@ -5290,10 +5281,8 @@ components:
       properties:
         province:
           type: [string, 'null']
-          x-implementation: planned
         about:
           type: [string, 'null']
-          x-implementation: planned
         logoUrl:
           type: [string, 'null']
           x-implementation: planned
@@ -5302,8 +5291,8 @@ components:
           - {$ref: '#/components/schemas/ProfileChangeRequest'}
           - {type: 'null'}
           x-implementation: planned
-        taxCode: {type: [string, 'null'], x-implementation: planned, pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Vietnamese tax code.}
-        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
+        taxCode: {type: [string, 'null'], pattern: '^[0-9]{10}(-[0-9]{3})?$', description: Vietnamese tax code.}
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL]}
         userId: {type: string, format: uuid}
         organizationName: {type: string}
         role: {enum: [SELLER, BUYER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}
@@ -5313,9 +5302,9 @@ components:
         address: {type: [string, 'null']}
         verificationStatus: {enum: [PENDING, VERIFIED, REJECTED]}
         authorizationExpiresAt: {type: [string, 'null'], format: date-time}
-        rejectionReason: {type: [string, 'null'], x-implementation: planned, description: Why the last review rejected the profile; shown with the resubmit action.}
-        organizationId: {type: [string, 'null'], format: uuid, x-implementation: planned, description: D132. Null until the caller belongs to an organization; organizationName/authorizationExpiresAt above are the pre-organization model.}
-        organizationPermissions: {type: array, uniqueItems: true, items: {enum: [TRADE, SIGN, ADMINISTER]}, x-implementation: planned}
+        rejectionReason: {type: [string, 'null'], description: Why the last review rejected the profile; shown with the resubmit action.}
+        organizationId: {type: [string, 'null'], format: uuid, description: D132. Null until the caller belongs to an organization; organizationName/authorizationExpiresAt above are the pre-organization model.}
+        organizationPermissions: {type: array, uniqueItems: true, items: {enum: [TRADE, SIGN, ADMINISTER]}}
     ContractPage:
       type: object
       required: [content, page, size, totalElements, totalPages]
@@ -5338,15 +5327,13 @@ components:
       properties:
         province:
           type: [string, 'null']
-          x-implementation: planned
         about:
           type: [string, 'null']
-          x-implementation: planned
         logoUrl:
           type: [string, 'null']
           x-implementation: planned
-        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL], x-implementation: planned}
-        memberSince: {type: string, format: date, x-implementation: planned, description: Day the profile was created (ICT).}
+        businessType: {enum: [COMPANY, COOPERATIVE, HOUSEHOLD, INDIVIDUAL]}
+        memberSince: {type: string, format: date, description: Day the profile was created (ICT).}
         userId: {type: string}
         organizationName: {type: string}
         role: {enum: [BUYER, SELLER, ADMIN, INSPECTOR, OPERATOR, ARBITRATOR]}

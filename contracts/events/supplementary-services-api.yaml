@@ -2642,7 +2642,6 @@ paths:
   /internal/v1/listings/match-candidates:
     post:
       operationId: findListingMatchCandidates
-      x-implementation: planned
       x-owner: product-service
       x-auth: service-to-service
       summary: Listings passing the RFQ hard filters, with the fields rfq-service scores on
@@ -4432,13 +4431,13 @@ components:
     MatchCandidate:
       type: object
       additionalProperties: false
-      required: [listingId, listingVersionToken, sellerOrganizationId, askingUnitPrice, quantityAvailable, minOrderQuantity, plotProvinceCodes, eudrStatus]
+      required: [listingId, listingVersionToken, sellerOrganizationId, productName, askingUnitPrice, quantityAvailable, minOrderQuantity, plotProvinceCodes, eudrStatus]
       properties:
         listingId: {type: string, format: uuid}
         listingVersionToken: {type: string}
         sellerOrganizationId: {type: string, format: uuid}
-        productName: {type: string, x-implementation: planned, description: 'Required once product-service sends it (#835, #947).'}
-        coverImageUrl: {type: [string, 'null'], x-implementation: planned, description: First product image; null when the product has none.}
+        productName: {type: string}
+        coverImageUrl: {type: [string, 'null'], description: First product image; null when the product has none.}
         declaredQualitySpec:
           oneOf: [{$ref: '#/components/schemas/CoffeeQualitySpec'}, {type: 'null'}]
         askingUnitPrice: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
