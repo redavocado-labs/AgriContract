@@ -86,7 +86,7 @@ public class CatalogEventConsumer {
         }
         payload.fieldNames().forEachRemaining(name -> {
             if (!event.required().contains(name) && !event.optional().contains(name)) {
-                log.debug("event=audit_payload_key_ignored eventType={} key={}", event.eventType(), name);
+                log.warn("event=audit_payload_key_ignored eventType={} key={}", event.eventType(), name);
             }
         });
         for (String key : event.uuidKeys()) {

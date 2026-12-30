@@ -54,7 +54,7 @@ class CatalogEventConsumerTest {
             List<String> known = new ArrayList<>(event.required());
             known.addAll(event.optional());
             assertThat(known).as(event.eventType())
-                    .containsExactlyInAnyOrderElementsOf(((Map<String, Object>) payload.get("properties")).keySet());
+                    .containsExactlyInAnyOrderElementsOf(keysOf(payload, "properties", "x-planned-properties"));
             assertThat(event.exchange()).as(event.eventType()).isEqualTo(switch (producer) {
                 case "contract-service" -> CatalogEvent.CONTRACTS;
                 case "inspection-service" -> CatalogEvent.INSPECTION;
@@ -76,6 +76,68 @@ class CatalogEventConsumerTest {
             assertThat(command.sourceEventType()).isEqualTo(sample.getKey());
             assertThat(CanonicalJson.serialize(CanonicalJson.normalizeObject(command.content()))).isNotBlank();
         }
+    }
+
+    /** #1104: without the planned keys the content, and so the record hash, is exactly the payload of today. */
+    @Test
+    void withoutThePlannedKeys_theContentHasOnlyTheKeysThatWereSent() throws Exception {
+        for (Map.Entry<String, Map<String, Object>> sample : samples().entrySet()) {
+            List<String> sent = new ArrayList<>(sample.getValue().keySet());
+            sent.removeAll(CatalogEvent.of(sample.getKey()).excluded());
+            assertThat(consumer.toCommand(body(sample.getKey(), sample.getValue())).content().keySet())
+                    .as(sample.getKey()).containsExactlyInAnyOrderElementsOf(sent);
+        }
+    }
+
+    /** #1104: planned keys are recorded as sent; the subject does not move to the organization yet. */
+    @Test
+    void plannedKeys_areRecordedWhenSent_andTheSubjectStays() throws Exception {
+        for (Map.Entry<String, Map<String, Object>> planned : plannedSamples().entrySet()) {
+            String type = planned.getKey();
+            Map<String, Object> payload = samples().get(type);
+            AuditIngestCommand before = consumer.toCommand(body(type, payload));
+            payload.putAll(planned.getValue());
+            AuditIngestCommand after = consumer.toCommand(body(type, payload));
+
+            Map<String, Object> expected = new LinkedHashMap<>(before.content());
+            planned.getValue().forEach((key, value) -> expected.put(key, String.valueOf(value)));
+            assertThat(after.content()).as(type).isEqualTo(expected);
+            assertThat(after.subjectType()).as(type).isEqualTo(before.subjectType());
+            assertThat(after.subjectId()).as(type).isEqualTo(before.subjectId());
+        }
+    }
+
+    @Test
+    void plannedKeys_followTheFrozenSchema_onNullAndUuid() throws Exception {
+        List<String> notNull = List.of("settledMilestones", "onTimeMilestones", "settledQuantityKg",
+                "settledAmount", "signedAt");
+        for (Map.Entry<String, Map<String, Object>> planned : plannedSamples().entrySet()) {
+            String type = planned.getKey();
+            for (String key : planned.getValue().keySet()) {
+                if (notNull.contains(key)) {
+                    assertThatThrownBy(() -> mutate(type, p -> p.put(key, null))).as(type + " " + key)
+                            .isInstanceOf(InvalidEventPayloadException.class);
+                } else {
+                    Map<String, Object> payload = samples().get(type);
+                    payload.put(key, null);
+                    assertThat(consumer.toCommand(body(type, payload)).content()).as(type)
+                            .containsEntry(key, null);
+                }
+                if (key.endsWith("OrganizationId")) {
+                    assertThatThrownBy(() -> mutate(type, p -> p.put(key, "not-a-uuid"))).as(type + " " + key)
+                            .isInstanceOf(InvalidEventPayloadException.class);
+                }
+            }
+        }
+    }
+
+    /** An unknown key never costs the record: it is left out with a warning, the rest is chained. */
+    @Test
+    void anUnknownKey_isLeftOut_andTheRecordIsKept() throws Exception {
+        Map<String, Object> payload = samples().get("contract.settled");
+        payload.put("extra", "x");
+        assertThat(consumer.toCommand(body("contract.settled", payload)).content())
+                .containsOnlyKeys("contractId", "buyerId", "sellerId");
     }
 
     @Test
@@ -267,6 +329,31 @@ class CatalogEventConsumerTest {
 
     private AuditIngestCommand command(String type, Map<String, Map<String, Object>> samples) throws Exception {
         return consumer.toCommand(body(type, samples.get(type)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> keysOf(Map<String, Object> payload, String... groups) {
+        List<String> keys = new ArrayList<>();
+        for (String group : groups) {
+            keys.addAll(((Map<String, Object>) payload.getOrDefault(group, Map.of())).keySet());
+        }
+        return keys;
+    }
+
+    /** The x-planned-properties of the catalog events, with a value each. */
+    private static Map<String, Map<String, Object>> plannedSamples() {
+        Map<String, Map<String, Object>> s = new LinkedHashMap<>();
+        s.put("remedy.finalized", map("buyerOrganizationId", id(), "sellerOrganizationId", id()));
+        s.put("contract.terminated", map("undeliveredQuantity", new BigDecimal("1250.500")));
+        s.put("contract.settled", map("buyerOrganizationId", id(), "sellerOrganizationId", id(),
+                "settledMilestones", 3, "onTimeMilestones", 2, "settledQuantityKg", new BigDecimal("29400.500"),
+                "settledAmount", "441000000.00", "signedAt", "2026-11-01T03:00:00Z"));
+        s.put("contract.document_generated", map("signingCertificateFingerprint", "AB:".repeat(31) + "CD"));
+        s.put("bank.suspicious_report_created", map("buyerOrganizationId", id(), "sellerOrganizationId", id()));
+        s.put("reputation.elevated_risk_cleared", map("buyerOrganizationId", id(), "sellerOrganizationId", id()));
+        s.put("reputation.governance_action_recorded", map("targetOrganizationId", id(), "buyerOrganizationId", id(),
+                "sellerOrganizationId", id()));
+        return s;
     }
 
     /** One valid payload per catalog event, in the shapes golden-flow-events.yaml freezes. */
