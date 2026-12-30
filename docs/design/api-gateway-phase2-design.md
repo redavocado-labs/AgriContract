@@ -124,7 +124,9 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `/api/v1/admin/security/**` | ADMIN | bank-service — đọc lịch sử `system_lock`/`used_nonce`, admin security workflow; **không** được emergency unlock |
 | `/api/v1/admin/audit/**` | ADMIN | audit-service — verify status, export bằng chứng per-contract (VIAC/toà), trigger EUDR report. **Mới 17/07/2026** — trước đây `AUDIT_SERVICE_URL` có trong config nhưng không route nào dùng tường minh. **24/11/2026 (D97):** gồm nhật ký theo hợp đồng, chuỗi toàn hệ thống và kiểm chuỗi (hash-chain §4.6) |
 | `/api/v1/audit/**` | BUYER, SELLER | audit-service — nhật ký bằng chứng + kiểm chuỗi của hợp đồng mình (hash-chain §4.6, D97, 24/11/2026). Service kiểm người gọi là bên của hợp đồng; ADMIN dùng `/api/v1/admin/audit/**` |
-| Approve replay DLQ nhóm tiền/security/evidence | ADMIN (propose: OPERATOR) | theo service sở hữu queue — governance §8b |
+| `POST /api/v1/admin/dlq/{service}/messages/{id}/decision` (đứng trước dòng dưới) | ADMIN | service trong path — duyệt/từ chối replay nhóm tiền/security/evidence, governance §8b.1 (30/12/2026, #258) |
+| `GET /api/v1/admin/dlq/{service}/messages` | OPERATOR, ADMIN | service trong path — chỉ đọc, không trả payload |
+| `/api/v1/admin/dlq/{service}/**` còn lại | OPERATOR | service trong path — replay, park |
 | `/api/v1/inspector/**` | INSPECTOR | inspection-service |
 | `/api/v1/admin/conversations/**` | OPERATOR, ARBITRATOR | conversation-service — **mới 02/12/2026:** chỉ đọc khi hợp đồng gắn cuộc đang có dispute, bắt buộc lý do, read-audit (conversation design §2.4); `GET /api/v1/admin/conversations?contractId=` chỉ trả metadata (03/12/2026) |
 | `/api/v1/admin/files/**` | OPERATOR | file-service — **mới 03/12/2026 (#868):** đọc `email_intake_failure` (mail report Level 2 không lưu được) |
