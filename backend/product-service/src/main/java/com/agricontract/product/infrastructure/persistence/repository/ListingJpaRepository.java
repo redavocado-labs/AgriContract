@@ -150,6 +150,16 @@ public interface ListingJpaRepository extends JpaRepository<ListingJpaEntity, Lo
             """)
     List<Object[]> countBySellerPerStatus(@Param("sellerId") String sellerId, @Param("pattern") String pattern);
 
+    // openListingCount (#747): what a reserve accepts, but suspended listings count too
+    @Query("""
+            SELECT l.productId, COUNT(l) FROM ListingJpaEntity l
+            WHERE l.productId IN :productIds
+              AND l.status IN (com.agricontract.product.domain.model.vo.ListingStatus.AVAILABLE,
+                               com.agricontract.product.domain.model.vo.ListingStatus.PARTIALLY_COMMITTED)
+            GROUP BY l.productId
+            """)
+    List<Object[]> countOpenByProductIds(@Param("productIds") Collection<String> productIds);
+
     // listSavedListings (#901): newest save first; a suspended listing is hidden as getListing hides it (D158)
     @Query("""
             SELECT l FROM SavedListingJpaEntity s, ListingJpaEntity l

@@ -5,6 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -50,6 +51,10 @@ public class ProductJpaEntity {
 
     @Column(name = "created_by", length = 255, updatable = false)
     private String createdBy;
+
+    // archiveProduct (V27); null = in use
+    @Column(name = "archived_at")
+    private Instant archivedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

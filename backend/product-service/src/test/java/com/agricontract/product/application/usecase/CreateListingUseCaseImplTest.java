@@ -85,6 +85,7 @@ class CreateListingUseCaseImplTest {
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private CreateListingUseCase useCase;
+    private String sellerOrganizationId; // the product's
 
     private static final CoffeeQualitySpecDto SPEC = new CoffeeQualitySpecDto(Commodity.COFFEE, CoffeeType.ROBUSTA,
             new BigDecimal("12.5"), new BigDecimal("0.5"), new BigDecimal("5"));
@@ -92,7 +93,7 @@ class CreateListingUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new CreateListingUseCaseImpl(listingRepository, productRepository, categoryRepository,
-                new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, organizationPort, clock),
+                new ProductOwnership(organizationPort), new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, organizationPort, clock),
                 changePublisher, new InlineTransactionRunner(),
                 new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)));
         lenient().when(userEligibilityPort.load(SELLER)).thenReturn(Optional.of(
@@ -107,6 +108,7 @@ class CreateListingUseCaseImplTest {
         Product product = Product.create(new ProductId("product-1"), "Ca phe Robusta", "kg", "category-1",
                 List.of("https://cdn.test/cover.jpg", "https://cdn.test/2.jpg"), 2026, "Nien vu 2026/27",
                 List.of("4C (cam ket)"));
+        product.belongsTo(sellerOrganizationId, SELLER);
         when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(product));
         when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(
                 Category.reconstruct(new CategoryId("category-1"), "Ca phe Robusta", "ca phe robusta",
@@ -166,6 +168,7 @@ class CreateListingUseCaseImplTest {
 
     @Test
     void execute_sellerInAnOrganization_theListingBelongsToIt() {
+        sellerOrganizationId = "6f1c2a5e-0000-4000-8000-000000000001";
         productExists();
         when(plotRegistryRepository.findAllById(any())).thenReturn(List.of(
                 plot("plot-1", SELLER, GeoVerificationStatus.UNVERIFIED)));

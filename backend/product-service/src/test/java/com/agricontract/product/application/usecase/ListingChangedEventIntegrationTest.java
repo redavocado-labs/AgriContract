@@ -83,7 +83,7 @@ import static org.mockito.Mockito.when;
         ListingModerationRepositoryImpl.class, PlotReviewRepositoryImpl.class, ListingMapperImpl.class,
         ReservationMapperImpl.class, PlotRegistryMapperImpl.class, SpringTransactionRunner.class, ClockConfig.class,
         JacksonAutoConfiguration.class, ListingPlotPicker.class, SellerTradingGate.class, ListingViews.class,
-        ListingStatusChanges.class, CreateListingUseCaseImpl.class, UpdateListingUseCaseImpl.class,
+        ListingStatusChanges.class, CreateListingUseCaseImpl.class, ProductOwnership.class, UpdateListingUseCaseImpl.class,
         CloseListingUseCaseImpl.class, ReopenListingUseCaseImpl.class, ModerateListingUseCaseImpl.class,
         ReserveListingQuantityUseCaseImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -123,9 +123,10 @@ class ListingChangedEventIntegrationTest {
         when(userEligibilityPort.load(anyString())).thenAnswer(inv -> Optional.of(
                 new UserEligibility(inv.getArgument(0), "VERIFIED", null, null)));
         when(userContactPort.getEmail(SELLER)).thenReturn("seller@example.com");
-        when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(Product.create(
-                new ProductId("product-1"), "Ca phe Robusta", "kg", "category-1",
-                List.of("https://cdn.test/cover.jpg"), 2026, null, null)));
+        Product product = Product.create(new ProductId("product-1"), "Ca phe Robusta", "kg", "category-1",
+                List.of("https://cdn.test/cover.jpg"), 2026, null, null);
+        product.belongsTo(null, SELLER);
+        when(productRepository.findById(new ProductId("product-1"))).thenReturn(Optional.of(product));
         when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(
                 Category.reconstruct(new CategoryId("category-1"), "Ca phe", "ca phe", CategoryStatus.APPROVED, null,
                         SELLER, "seller@test", Commodity.COFFEE)));

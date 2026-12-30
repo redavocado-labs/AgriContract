@@ -4,7 +4,9 @@ import com.agricontract.product.domain.model.Category;
 import com.agricontract.product.domain.model.vo.CategoryStatus;
 import com.agricontract.product.domain.model.vo.CategoryId;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface CategoryRepository {
@@ -14,6 +16,9 @@ public interface CategoryRepository {
 
     /** The category with its createdAt and productCount, as the category lists show it (#901). */
     Optional<CategoryListing> findListingById(CategoryId categoryId);
+
+    /** Name per category id, whatever the status; an unknown id is absent (ProductResponse.categoryName, #747). */
+    Map<String, String> findNames(Collection<String> categoryIds);
 
     Optional<Category> findByNormalizedName(String normalizedName);
 

@@ -13,11 +13,12 @@ import org.springframework.stereotype.Service;
 public class GetProductUseCaseImpl implements GetProductUseCase {
 
     private final ProductRepository productRepository;
+    private final ProductViews views;
 
     @Override
     public ProductResponse execute(String productId) {
         return productRepository.findById(new ProductId(productId))
-                .map(ProductResponse::from)
+                .map(views::of)
                 .orElseThrow(() -> new ProductNotFoundException(productId));
     }
 }

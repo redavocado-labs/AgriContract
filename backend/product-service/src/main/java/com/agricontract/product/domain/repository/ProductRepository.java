@@ -17,4 +17,9 @@ public interface ProductRepository {
 
     /** The products with these ids that exist, in no particular order (one read for a page of listings, #901). */
     List<Product> findAllById(Collection<ProductId> productIds);
+
+    /** listMyProducts (#747): the products this caller owns, archived ones included, newest first. */
+    List<Product> findOwned(OwnedProductFilter filter, PageQuery page);
+
+    long countOwned(OwnedProductFilter filter);
 }

@@ -35,6 +35,7 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
     private final ListingRepository listingRepository;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ProductOwnership ownership;
     private final ListingPlotPicker plotPicker;
     private final SellerTradingGate tradingGate;
     private final ListingChangePublisher changePublisher;
@@ -53,6 +54,11 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
 
         Product product = productRepository.findById(new ProductId(request.productId()))
                 .orElseThrow(() -> new ProductNotFoundException(request.productId()));
+        // design §8c: the listing copies the product's name and photo, so only its owner may use it
+        ownership.requireOwner(product, sellerId);
+        if (product.isArchived()) {
+            throw new IllegalArgumentException("productId: product " + request.productId() + " is archived");
+        }
         Category category = coffeeCategoryOf(product);
         ListingRequests.requireSameProductName(product.getName(), request);
         List<ListingPlot> plots = plotPicker.pick(sellerId, request.registryEntryIds());

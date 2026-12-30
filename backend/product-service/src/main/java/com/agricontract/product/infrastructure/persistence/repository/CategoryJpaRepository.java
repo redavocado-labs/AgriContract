@@ -7,11 +7,14 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface CategoryJpaRepository extends JpaRepository<CategoryJpaEntity, Long> {
     Optional<CategoryJpaEntity> findByCategoryId(String categoryId);
+
+    List<CategoryJpaEntity> findByCategoryIdIn(Collection<String> categoryIds);
 
     Optional<CategoryJpaEntity> findByNormalizedName(String normalizedName);
 

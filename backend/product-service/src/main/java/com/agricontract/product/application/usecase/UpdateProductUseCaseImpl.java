@@ -21,7 +21,8 @@ import java.util.Optional;
 
 /**
  * updateProduct (contract, #913): the owner replaces the writable fields, images included. Listings keep the values
- * they copied when they were created (design §8c), and contracts keep their frozen goods snapshot.
+ * they copied when they were created (design §8c), and contracts keep their frozen goods snapshot. An archived product
+ * can still be edited, since its open listings show its images, and stays archived (#747).
  */
 @Service
 @RequiredArgsConstructor
@@ -32,6 +33,7 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
     private final ProductOwnership ownership;
     private final ProductCategories categories;
     private final ProductImages images;
+    private final ProductViews views;
     private final TransactionRunner transactionRunner;
 
     @Override
@@ -77,7 +79,7 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
 
         Product saved = productRepository.save(product);
         editKeyRepository.record(sellerId, idempotencyKey, new EditKey(id, fingerprint));
-        return ProductResponse.from(saved);
+        return views.of(saved);
     }
 
     /**
@@ -91,7 +93,7 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
             return Optional.empty();
         }
         if (applied.get().equals(new EditKey(product.getProductId(), fingerprint))) {
-            return Optional.of(ProductResponse.from(product));
+            return Optional.of(views.of(product));
         }
         throw new IdempotencyKeyReusedException();
     }

@@ -3,9 +3,11 @@ package com.agricontract.product.domain.repository;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingStatus;
+import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.model.vo.RegistryEntryId;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -86,6 +88,12 @@ public interface ListingRepository {
     /** Listings whose plots were copied from this registry entry, any status (getMyPlot, #901). */
     List<Listing> findUsingPlot(RegistryEntryId registryEntryId);
     long countBySellerId(String sellerId);
+
+    /**
+     * openListingCount (#747): AVAILABLE and PARTIALLY_COMMITTED listings of any member per product, suspended ones
+     * included, unlike the marketplace counts. A product without any is absent.
+     */
+    Map<ProductId, Long> countOpenByProduct(Collection<ProductId> productIds);
 
     /**
      * Atomic conditional decrement of quantityAvailable (design §8b.2). Applies only while the listing is AVAILABLE

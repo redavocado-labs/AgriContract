@@ -19,6 +19,7 @@ import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.domain.model.vo.ProductImage;
 import com.agricontract.product.domain.model.vo.ProductImageStatus;
 import com.agricontract.product.domain.repository.ProductImageRepository;
+import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,8 @@ class CreateProductUseCaseImplTest {
     void setUp() {
         useCase = new CreateProductUseCaseImpl(productRepository, new ProductCategories(categoryRepository),
                 new ProductOwnership(organizationPort), new ProductImages(imageRepository,
-                new ProductImageBaseUrl("https://gw.test/")));
+                new ProductImageBaseUrl("https://gw.test/")),
+                new ProductViews(categoryRepository, mock(ListingRepository.class)));
         lenient().when(imageRepository.findAllById(any())).thenReturn(List.of(image(SELLER, null, ProductImageStatus.READY)));
     }
 

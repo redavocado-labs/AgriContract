@@ -29,6 +29,7 @@ public class ProductMapper {
                 .certifications(domain.getCertifications() == null ? null : toJsonArray(domain.getCertifications()))
                 .sellerOrganizationId(domain.getSellerOrganizationId())
                 .createdBy(domain.getCreatedBy())
+                .archivedAt(domain.getArchivedAt())
                 .build();
     }
 
@@ -44,6 +45,7 @@ public class ProductMapper {
                 entity.getCertifications() == null ? null : fromJsonArray(entity.getCertifications())
         );
         product.belongsTo(entity.getSellerOrganizationId(), entity.getCreatedBy());
+        product.archivedSince(entity.getArchivedAt());
         return product;
     }
 

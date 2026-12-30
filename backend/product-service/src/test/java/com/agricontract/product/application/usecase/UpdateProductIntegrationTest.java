@@ -17,6 +17,7 @@ import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.domain.repository.CategoryRepository;
+import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
 import com.agricontract.product.infrastructure.config.ProductImageConfig;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
@@ -62,7 +63,8 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({CreateProductUseCaseImpl.class, UpdateProductUseCaseImpl.class, ProductOwnership.class, ProductImages.class, ProductImageConfig.class,
+@Import({CreateProductUseCaseImpl.class, UpdateProductUseCaseImpl.class, ProductOwnership.class,
+        ProductViews.class, ProductImages.class, ProductImageConfig.class,
         ProductImageRepositoryImpl.class,
         ProductCategories.class, ProductRepositoryImpl.class, ProductEditKeyRepositoryImpl.class,
         ProductMapper.class, SpringTransactionRunner.class, JacksonAutoConfiguration.class})
@@ -84,6 +86,7 @@ class UpdateProductIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @MockBean private SellerOrganizationPort organizationPort;
     @MockBean private CategoryRepository categoryRepository;
+    @MockBean private ListingRepository listingRepository;
 
     @BeforeEach
     void setUp() {
