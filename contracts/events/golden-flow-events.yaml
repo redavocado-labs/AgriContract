@@ -747,7 +747,7 @@ $defs:
             type: object
             required: [contractId, terminationType, requestedBy, finalBreachingRole, breachReasonCode, remedyDecisionId, breachCaseId, affectedMilestoneIds, supersededByContractId, replacesContractId]
             x-planned-properties:
-              undeliveredQuantity: {oneOf: [{$ref: "#/$defs/positiveQuantityKg"}, {type: "null"}], description: "Planned (#820). Quantity not delivered, returned to the listing by product-service."}
+              undeliveredQuantity: {oneOf: [{$ref: "#/$defs/positiveQuantityKg"}, {type: "null"}], description: "Sent by contract-service since #1117; listed here until the analytics-service field-set test accepts an optional property. Quantity still owed on the milestones the termination abandoned, which product-service returns to the listing (#820, product design 8b.2). Null when there is none, and for WITHDRAW_OFFER."}
             properties:
               contractId: {$ref: "#/$defs/uuid"}
               terminationType: {enum: [WITHDRAW_OFFER, MUTUAL_TERMINATION, MUTUAL_REPLACEMENT, TERMINATION_FOR_BREACH, TERMINATION_FOR_FORCE_MAJEURE, ACTIVATION_FAILURE]}
@@ -767,7 +767,7 @@ $defs:
         x-consumers: [audit-service, analytics-service, rfq-service, conversation-service, product-service]
         x-source: milestone-escrow-phase2-design.md sections 6.1, 6.6, 6.7 and 7.2
         x-verification-matrix: [8, 11h, 11i, 11l, 11p, 26g]
-        x-side-effect-boundary: Lifecycle/audit/analytics/notification only. Escrow and reputation MUST NOT consume this event for consequences.
+        x-side-effect-boundary: Lifecycle/audit/analytics/notification, plus the listing stock product-service returns. Escrow and reputation MUST NOT consume this event for consequences.
         x-nullability: finalBreachingRole and breachReasonCode are null for mutual, force-majeure and technical no-fault outcomes. Supersede pointers are non-null only for MUTUAL_REPLACEMENT.
         x-terminal-guard: Except pre-sign WITHDRAW_OFFER, publish only after the expected remedyDecisionId/remedyLegId set is complete in the bank ledger and remaining contract lock is zero.
   breachReported:
