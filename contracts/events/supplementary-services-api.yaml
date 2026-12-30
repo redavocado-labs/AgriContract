@@ -2865,6 +2865,93 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PriceIngestionFailurePage' } } } }
         "400": { description: Validation failure }
         "403": { description: Not OPERATOR }
+  /api/v1/admin/dlq/{service}/messages:
+    get:
+      operationId: listDeadLetters
+      x-implementation: planned
+      x-owner: the service named in the path
+      x-auth: OPERATOR, ADMIN
+      summary: Dead letters of one service, newest failure first (governance design 8b.1, #258)
+      description: Metadata only, never the payload, which may hold personal data.
+      parameters:
+        - { $ref: '#/components/parameters/DlqService' }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/DeadLetterStatus' } }
+        - { name: queue, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DeadLetterPage' } } } }
+        "403": { description: Not OPERATOR or ADMIN }
+  /api/v1/admin/dlq/{service}/messages/{deadLetterId}/replay:
+    post:
+      operationId: replayDeadLetter
+      x-implementation: planned
+      x-owner: the service named in the path
+      x-auth: OPERATOR
+      summary: Send the message again, or propose it when the queue needs approval
+      description: >-
+        From OPEN or PARKED. approvalRequired = false sends it at once (REPLAYED); true records a proposal
+        (PROPOSED) for an ADMIN. eventId and payload never change, so a consumer that already processed it skips it.
+      parameters:
+        - { $ref: '#/components/parameters/DlqService' }
+        - { $ref: '#/components/parameters/DeadLetterId' }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeadLetterReasonRequest' } } } }
+      responses:
+        "200": { description: REPLAYED or PROPOSED, content: { application/json: { schema: { $ref: '#/components/schemas/DeadLetter' } } } }
+        "400": { description: Validation failure }
+        "403": { description: Not OPERATOR }
+        "404": { description: Unknown dead letter }
+        "409": { description: DEAD_LETTER_STATE_CONFLICT }
+        "503": { description: 'The broker did not confirm; nothing changed, try again' }
+  /api/v1/admin/dlq/{service}/messages/{deadLetterId}/decision:
+    post:
+      operationId: decideDeadLetterReplay
+      x-implementation: planned
+      x-owner: the service named in the path
+      x-auth: ADMIN
+      summary: Approve or refuse a proposed replay
+      description: From PROPOSED. Approving sends the message (REPLAYED); refusing returns it to OPEN. The proposer cannot decide.
+      parameters:
+        - { $ref: '#/components/parameters/DlqService' }
+        - { $ref: '#/components/parameters/DeadLetterId' }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approve, reason]
+              properties:
+                approve: { type: boolean }
+                reason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "200": { description: Decided, content: { application/json: { schema: { $ref: '#/components/schemas/DeadLetter' } } } }
+        "400": { description: Validation failure }
+        "403": { description: Not ADMIN }
+        "404": { description: Unknown dead letter }
+        "409": { description: DEAD_LETTER_STATE_CONFLICT or SAME_ACTOR }
+        "503": { description: 'The broker did not confirm; nothing changed, try again' }
+  /api/v1/admin/dlq/{service}/messages/{deadLetterId}/park:
+    post:
+      operationId: parkDeadLetter
+      x-implementation: planned
+      x-owner: the service named in the path
+      x-auth: OPERATOR
+      summary: Mark a message that can no longer be processed; it is kept, not deleted
+      parameters:
+        - { $ref: '#/components/parameters/DlqService' }
+        - { $ref: '#/components/parameters/DeadLetterId' }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeadLetterReasonRequest' } } } }
+      responses:
+        "200": { description: PARKED, content: { application/json: { schema: { $ref: '#/components/schemas/DeadLetter' } } } }
+        "400": { description: Validation failure }
+        "403": { description: Not OPERATOR }
+        "404": { description: Unknown dead letter }
+        "409": { description: DEAD_LETTER_STATE_CONFLICT }
   /api/v1/admin/files/email-intake-failures:
     get:
       operationId: listEmailIntakeFailures
@@ -3190,7 +3277,47 @@ paths:
         "409": { description: Not GENERATION_FAILED }
 
 components:
+  parameters:
+    DlqService: { name: service, in: path, required: true, schema: { enum: [contract, escrow, bank, audit, user, product, rfq, notification, conversation, analytics, file, reputation, inspection] } }
+    DeadLetterId: { name: deadLetterId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
+    DeadLetterStatus: { enum: [OPEN, PROPOSED, REPLAYED, PARKED] }
+    DeadLetterReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    DeadLetter:
+      type: object
+      additionalProperties: false
+      required: [deadLetterId, queue, originalRoutingKey, eventId, eventType, status, approvalRequired, failureCount, firstFailedAt, lastFailedAt]
+      properties:
+        deadLetterId: { type: string, format: uuid }
+        queue: { type: string, description: 'The consumer queue, without .dlq.' }
+        originalRoutingKey: { type: string }
+        eventId: { type: [string, 'null'], format: uuid, description: Null when the envelope cannot be read; such a message can only be parked. }
+        eventType: { type: [string, 'null'] }
+        correlationId: { type: [string, 'null'] }
+        occurredAt: { type: [string, 'null'], format: date-time }
+        status: { $ref: '#/components/schemas/DeadLetterStatus' }
+        approvalRequired: { type: boolean, description: 'Money, security and evidence queues (governance 8b.1).' }
+        failureCount: { type: integer, minimum: 1 }
+        firstFailedAt: { type: string, format: date-time }
+        lastFailedAt: { type: string, format: date-time }
+        proposedBy: { type: [string, 'null'], format: uuid }
+        proposedAt: { type: [string, 'null'], format: date-time }
+        lastReason: { type: [string, 'null'], description: Reason of the latest action. }
+    DeadLetterPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/DeadLetter' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
     PriceIngestionFailurePage:
       type: object
       additionalProperties: false
