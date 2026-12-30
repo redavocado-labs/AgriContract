@@ -1260,7 +1260,6 @@ paths:
         "404": { description: Unknown productId }
     put:
       operationId: updateProduct
-      x-implementation: planned
       summary: Seller edits their own product
       description: >-
         Replaces the writable fields, images included; it takes over from the uncontracted PUT /products/{id}/images
@@ -1286,6 +1285,8 @@ paths:
         "400": { description: Validation failure }
         "403": { description: Not a SELLER or not the owner }
         "404": { description: Unknown productId }
+        "409": { description: "IDEMPOTENCY_KEY_REUSED: the key was used for another product or body" }
+        "503": { description: user-service unavailable (fail closed) }
 
   /api/v1/listings:
     post:
@@ -1298,7 +1299,9 @@ paths:
         listing must be COFFEE and must reference at least one plot whose
         geoVerificationStatus is CHECKED or UNVERIFIED (not PENDING). New rows
         initialize server-owned quantityAvailable from offeredQuantity; clients
-        cannot write the inventory counter.
+        cannot write the inventory counter. The product must belong to the caller's
+        organization, or to the caller when they are in none; otherwise 403
+        NOT_PRODUCT_OWNER (D173, #747).
       x-owner: product-service
       x-auth: SELLER
       parameters:
@@ -1315,7 +1318,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ListingResponse' }
         "400": { description: Validation failure (e.g. plot geo PENDING) }
-        "403": { description: Role/ownership denied or reputation-locked }
+        "403": { description: "Role denied, ACTOR_NOT_ELIGIBLE, reputation-locked, or NOT_PRODUCT_OWNER when the product is not the caller's" }
         "503": { description: user-service unavailable (fail closed) }
     get:
       operationId: searchListings
@@ -2963,6 +2966,7 @@ paths:
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EmailIntakeFailurePage' } } } }
+        "400": { description: "VALIDATION_ERROR: page or size out of range" }
         "403": { description: Not OPERATOR }
   /api/v1/admin/conversations/{conversationId}/messages:
     get:
