@@ -52,3 +52,27 @@ ON DUPLICATE KEY UPDATE
 UPDATE user_profiles
 SET inspector_licence_recorded_at = COALESCE(inspector_licence_recorded_at, NOW(6))
 WHERE user_id IN ('64a24041-1596-4474-b972-3b016f1a194d', 'b7d2e4a1-3c5f-4e8a-9b61-2f4d8c7a1e52');
+
+-- D132 (design §10): one VERIFIED organization per trading account, whose account is its legal representative and so
+-- holds TRADE, SIGN and ADMINISTER with no end. The ids are fixed: other services' seeds and tests may use them.
+-- The tax codes are made up on purpose (they start with 0000), so they never name a real company.
+-- An organization or membership that already exists is left as it is.
+INSERT INTO organization (organization_id, tax_code, type, trading_role, legal_name, address, status, legal_representative_name, legal_representative_user_id, created_at, verified_at)
+VALUES
+  ('a1000000-0000-4000-8000-000000000001', '0000000101', 'ENTERPRISE', 'BUYER',
+   'Công ty TNHH Xuất khẩu Cà phê Tây Nguyên', '58 Nguyễn Thị Thập, P. Tân Phú, Quận 7, TP. Hồ Chí Minh',
+   'VERIFIED', 'Nguyễn Minh Quân', '1de004cd-8493-463c-8f32-6c7b75bcbf16', NOW(6), NOW(6)),
+  ('a1000000-0000-4000-8000-000000000002', '0000000102', 'ENTERPRISE', 'SELLER',
+   'HTX Nông nghiệp Dịch vụ Cà phê Ea Tu', 'Thôn 4, xã Ea Tu, TP. Buôn Ma Thuột, Đắk Lắk',
+   'VERIFIED', 'Y Thắng Niê', '1a5a2ddd-56b9-492a-b966-99f436e0fc85', NOW(6), NOW(6)),
+  ('a1000000-0000-4000-8000-000000000003', '0000000103', 'HOUSEHOLD', 'SELLER',
+   'Hộ kinh doanh Cà phê Cư M''gar', 'Buôn Ea Mdroh, xã Quảng Hiệp, huyện Cư M''gar, Đắk Lắk',
+   'VERIFIED', 'H''Lan Mlô', '5ab029bc-847d-4d1b-aa67-935c6200d459', NOW(6), NOW(6))
+ON DUPLICATE KEY UPDATE organization_id = organization.organization_id;
+
+INSERT INTO organization_membership (user_id, organization_id, legal_representative, can_trade, can_sign, can_administer, status, joined_at)
+VALUES
+  ('1de004cd-8493-463c-8f32-6c7b75bcbf16', 'a1000000-0000-4000-8000-000000000001', TRUE, TRUE, TRUE, TRUE, 'ACTIVE', NOW(6)),
+  ('1a5a2ddd-56b9-492a-b966-99f436e0fc85', 'a1000000-0000-4000-8000-000000000002', TRUE, TRUE, TRUE, TRUE, 'ACTIVE', NOW(6)),
+  ('5ab029bc-847d-4d1b-aa67-935c6200d459', 'a1000000-0000-4000-8000-000000000003', TRUE, TRUE, TRUE, TRUE, 'ACTIVE', NOW(6))
+ON DUPLICATE KEY UPDATE user_id = organization_membership.user_id;
