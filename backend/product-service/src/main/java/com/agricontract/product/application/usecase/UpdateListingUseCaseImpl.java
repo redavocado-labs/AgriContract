@@ -2,6 +2,7 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.ListingResponse;
+import com.agricontract.product.application.port.ListingChangePublisher;
 import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ListingNotFoundException;
@@ -10,6 +11,7 @@ import com.agricontract.product.common.exception.OfferedQuantityBelowReservedExc
 import com.agricontract.product.common.exception.ReservationConflictException;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.Listing;
+import com.agricontract.product.domain.model.vo.ListingChangeType;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
 import com.agricontract.product.domain.model.vo.ProductId;
@@ -41,6 +43,7 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
     private final ListingRepository listingRepository;
     private final ReservationRepository reservationRepository;
     private final ListingEditKeyRepository editKeyRepository;
+    private final ListingChangePublisher changePublisher;
     private final ListingPlotPicker plotPicker;
     private final SellerTradingGate tradingGate;
     private final TransactionRunner transactionRunner;
@@ -104,6 +107,7 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
 
         Listing saved = listingRepository.saveEdit(listing);
         editKeyRepository.record(sellerId, idempotencyKey, new EditKey(id, fingerprint));
+        changePublisher.changed(saved, ListingChangeType.UPDATED);
         return listingViews.of(saved);
     }
 

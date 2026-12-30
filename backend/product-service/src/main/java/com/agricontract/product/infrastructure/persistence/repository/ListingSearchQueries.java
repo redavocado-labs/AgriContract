@@ -7,6 +7,7 @@ import com.agricontract.product.domain.model.vo.Province;
 import com.agricontract.product.domain.repository.ListingFacets;
 import com.agricontract.product.domain.repository.ListingFacets.Count;
 import com.agricontract.product.domain.repository.ListingSearchFilter;
+import com.agricontract.product.domain.repository.MatchCandidateFilter;
 import com.agricontract.product.infrastructure.persistence.entity.ListingJpaEntity;
 import com.agricontract.product.infrastructure.persistence.entity.ListingPlotJpaEntity;
 import com.agricontract.product.infrastructure.persistence.entity.PlotRegistryEntryJpaEntity;
@@ -30,7 +31,7 @@ import java.util.List;
 /**
  * searchListings in the database (#901): the filters, the sort with listingId as tie-break so paging is stable, and
  * the facets over the same search. Only listings a buyer can reserve from now: AVAILABLE or PARTIALLY_COMMITTED and
- * not suspended (D158).
+ * not suspended (D158). RFQ match candidates (design §8d) are read from the same open listings.
  */
 @RequiredArgsConstructor
 class ListingSearchQueries {
@@ -96,6 +97,36 @@ class ListingSearchQueries {
                 range.get(1, BigDecimal.class));
     }
 
+    List<ListingJpaEntity> matchCandidates(MatchCandidateFilter filter, int offset, int limit) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<ListingJpaEntity> query = cb.createQuery(ListingJpaEntity.class);
+        Root<ListingJpaEntity> l = query.from(ListingJpaEntity.class);
+        List<Predicate> where = new ArrayList<>(List.of(
+                l.get("status").in(OPEN),
+                cb.isNull(l.get("suspendedAt")),
+                cb.equal(l.get("qualityType"), filter.coffeeType()),
+                // a NULL counter is sold out and a NULL minimum is a legacy row: neither comparison holds for NULL
+                cb.greaterThan(l.get("quantityAvailable"), BigDecimal.ZERO),
+                cb.lessThanOrEqualTo(l.get("minOrderQuantity"), filter.quantityKg()),
+                cb.isNotNull(l.get("sellerOrganizationId"))));
+        if (filter.listingIds() != null) {
+            where.add(l.get("listingId").in(filter.listingIds()));
+        }
+        if (filter.requireEudrPass()) {
+            // the same rule as EudrStatus.ofPlot; a listing without plots does not pass
+            where.add(cb.exists(plotsOf(cb, query, l, (plot, sub) -> cb.conjunction())));
+            where.add(cb.not(cb.exists(plotsOf(cb, query, l, (plot, sub) -> notLowRisk(cb, plot)))));
+        }
+        query.select(l).where(where.toArray(Predicate[]::new)).orderBy(cb.asc(l.get("listingId")));
+        return entityManager.createQuery(query).setFirstResult(offset).setMaxResults(limit).getResultList();
+    }
+
+    // an unchecked plot (level null) counts
+    private static Predicate notLowRisk(CriteriaBuilder cb, Root<PlotRegistryEntryJpaEntity> plot) {
+        return cb.or(cb.isNull(plot.get("geoRiskLevel")),
+                cb.notEqual(plot.get("geoRiskLevel"), GeoRiskLevel.LOW_RISK));
+    }
+
     private static <T extends Enum<T>> Comparator<Count<T>> byCount() {
         return Comparator.<Count<T>>comparingLong(c -> -c.count()).thenComparing(c -> c.value().name());
     }
@@ -134,10 +165,9 @@ class ListingSearchQueries {
         }
         if (filter.verifiedPlotsOnly()) {
             where.add(cb.exists(plotsOf(cb, query, l, (plot, sub) -> cb.conjunction())));
-            // a plot that is neither LOW_RISK nor verified by field photo; an unchecked plot (level null) counts
+            // a plot that is neither LOW_RISK nor verified by field photo
             where.add(cb.not(cb.exists(plotsOf(cb, query, l, (plot, sub) -> cb.and(
-                    cb.or(cb.isNull(plot.get("geoRiskLevel")),
-                            cb.notEqual(plot.get("geoRiskLevel"), GeoRiskLevel.LOW_RISK)),
+                    notLowRisk(cb, plot),
                     cb.isNull(plot.get("fieldPhotoVerifiedAt")))))));
         }
         if (filter.sellerId() != null) {

@@ -5,7 +5,9 @@ import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
 import com.agricontract.product.application.dto.ListingResponse;
 import com.agricontract.product.application.dto.UserEligibility;
+import com.agricontract.product.application.port.ListingChangePublisher;
 import com.agricontract.product.application.port.UserEligibilityPort;
+import com.agricontract.product.domain.model.vo.ListingChangeType;
 import com.agricontract.product.common.exception.ActorNotEligibleException;
 import com.agricontract.product.common.exception.EligibilityUnavailableException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
@@ -34,6 +36,7 @@ import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.PlotRegistryRepository;
 import com.agricontract.product.domain.repository.PlotReviewRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
+import com.agricontract.product.testsupport.InlineTransactionRunner;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,6 +79,7 @@ class CreateListingUseCaseImplTest {
     @Mock private CategoryRepository categoryRepository;
     @Mock private UserEligibilityPort userEligibilityPort;
     @Mock private SellerOrganizationPort organizationPort;
+    @Mock private ListingChangePublisher changePublisher;
 
     private static final Instant NOW = Instant.parse("2026-11-02T03:00:00Z");
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
@@ -89,6 +93,7 @@ class CreateListingUseCaseImplTest {
     void setUp() {
         useCase = new CreateListingUseCaseImpl(listingRepository, productRepository, categoryRepository,
                 new ListingPlotPicker(plotRegistryRepository), new SellerTradingGate(userEligibilityPort, organizationPort, clock),
+                changePublisher, new InlineTransactionRunner(),
                 new ListingViews(plotRegistryRepository, plotReviewRepository, mock(ProductRepository.class)));
         lenient().when(userEligibilityPort.load(SELLER)).thenReturn(Optional.of(
                 new UserEligibility(SELLER, "VERIFIED", null, null)));

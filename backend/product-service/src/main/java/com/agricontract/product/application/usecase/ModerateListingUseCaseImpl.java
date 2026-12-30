@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.application.port.ListingChangePublisher;
 import com.agricontract.product.application.port.ListingModerationNotifier;
 import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.application.port.UserContactPort;
@@ -9,6 +10,7 @@ import com.agricontract.product.common.exception.UserProfileNotFoundException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.Listing;
+import com.agricontract.product.domain.model.vo.ListingChangeType;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingModerationAction;
 import com.agricontract.product.domain.repository.ListingModerationRepository;
@@ -23,7 +25,8 @@ import java.time.Instant;
 
 /**
  * D158. The seller's email is read from user-service before the transaction; when it cannot be read nothing changes
- * and the answer is 503. The flag, the append-only event and the notification command commit together.
+ * and the answer is 503. The flag, the append-only event, the notification command and listing.changed commit
+ * together.
  */
 @Slf4j
 @Service
@@ -33,6 +36,7 @@ public class ModerateListingUseCaseImpl implements ModerateListingUseCase {
     private final ListingRepository listingRepository;
     private final ListingModerationRepository moderationRepository;
     private final ListingModerationNotifier notifier;
+    private final ListingChangePublisher changePublisher;
     private final UserContactPort userContactPort;
     private final TransactionRunner transactionRunner;
     private final Clock clock;
@@ -75,6 +79,8 @@ public class ModerateListingUseCaseImpl implements ModerateListingUseCase {
         listingRepository.saveSuspension(listing);
         moderationRepository.record(new ModerationEvent(id, action, operatorId, reason, idempotencyKey, now));
         notifier.moderated(listing, recipientEmail, action, reason, now);
+        changePublisher.changed(listing, action == ListingModerationAction.SUSPEND
+                ? ListingChangeType.SUSPENDED : ListingChangeType.UNSUSPENDED);
         log.info("event=listing_moderated listingId={} action={} operatorId={}", id.value(), action, operatorId);
     }
 

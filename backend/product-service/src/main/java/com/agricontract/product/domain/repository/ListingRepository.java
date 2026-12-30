@@ -44,6 +44,14 @@ public interface ListingRepository {
 
     ListingFacets facetsOfOpen(ListingSearchFilter filter);
 
+    /**
+     * findListingMatchCandidates (design §8d): open listings of the coffee type with stock left, a minimum order the
+     * quantity reaches and a seller organization, by listingId. With requireEudrPass every plot must be PASS.
+     *
+     * @param limit at most this many rows from {@code offset} on
+     */
+    List<Listing> findMatchCandidates(MatchCandidateFilter filter, long offset, int limit);
+
     List<Listing> findBySellerId(String sellerId, PageQuery page);
 
     /** listSellerListings (#901): the seller's listings matching the filter, in its order. */
@@ -70,8 +78,10 @@ public interface ListingRepository {
     /**
      * closeListing / reopenListing (#901): writes the status and close reason of a listing locked by
      * {@link #lockForEdit}, and moves its version token on, as a seller edit does.
+     *
+     * @return the listing as stored, with its new version token
      */
-    void saveStatus(Listing listing);
+    Listing saveStatus(Listing listing);
 
     /** Listings whose plots were copied from this registry entry, any status (getMyPlot, #901). */
     List<Listing> findUsingPlot(RegistryEntryId registryEntryId);
