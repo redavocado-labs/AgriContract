@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.application.dto.ReputationViewer;
 import com.agricontract.product.domain.repository.ListingRepository;
@@ -15,8 +16,8 @@ public class ListSavedListingsUseCaseImpl implements ListSavedListingsUseCase {
     private final ListingSearchItems searchItems;
 
     @Override
-    public ListingSearchResult execute(ReputationViewer buyer, PageQuery page) {
+    public ListingSearchResult execute(ListingCaller buyer, PageQuery page) {
         return searchItems.page(listingRepository.findSavedBy(buyer.userId(), page),
-                listingRepository.countSavedBy(buyer.userId()), page, buyer, null);
+                listingRepository.countSavedBy(buyer.userId()), page, ReputationViewer.of(buyer), null);
     }
 }

@@ -6,7 +6,7 @@ import com.agricontract.product.application.dto.ListingSearchQuery;
 import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.application.dto.PagedResult;
 import com.agricontract.product.application.dto.ReputationStatus;
-import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.SellerReputation;
 import com.agricontract.product.application.usecase.CloseListingUseCase;
 import com.agricontract.product.application.usecase.CreateListingUseCase;
@@ -93,7 +93,7 @@ class ListingSearchControllerTest {
                 .andExpect(jsonPath("$.reputationStatus").value("SIGN_IN_REQUIRED"))
                 .andExpect(jsonPath("$.totalElements").value(1));
 
-        assertThat(captured().viewer()).isNull();
+        assertThat(captured().caller()).isNull();
     }
 
     @Test
@@ -116,7 +116,7 @@ class ListingSearchControllerTest {
                 .andExpect(jsonPath("$.size").value(10));
 
         ListingSearchQuery query = captured();
-        assertThat(query.viewer()).isEqualTo(new ReputationViewer("buyer-1", List.of("BUYER")));
+        assertThat(query.caller()).isEqualTo(new ListingCaller("buyer-1", List.of("ROLE_BUYER")));
         assertThat(query.minSellerScore()).isEqualTo(80);
     }
 

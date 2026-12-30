@@ -11,7 +11,7 @@ import com.agricontract.product.application.dto.PlatformStats;
 import com.agricontract.product.application.dto.ProvinceRow;
 import com.agricontract.product.application.dto.ReleaseListingReservationRequest;
 import com.agricontract.product.application.dto.ReputationLookup;
-import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.ReserveListingQuantityRequest;
 import com.agricontract.product.application.dto.SellerListingPage;
 import com.agricontract.product.application.dto.UserEligibility;

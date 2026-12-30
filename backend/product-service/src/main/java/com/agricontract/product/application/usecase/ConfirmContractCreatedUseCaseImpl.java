@@ -19,7 +19,7 @@ import java.util.Optional;
  * contract.created only confirms the reservation is attached to a persisted contract: it never decrements again
  * and never changes reservation state (design §8b.2). Recording it is what keeps the orphan reaper away.
  * Arriving after the reservation was released (reaper or compensation) is an inventory incident: a live contract
- * whose stock was restored. That is logged and alerted once — the eventId is still recorded so redelivery stays
+ * whose stock was restored. That is logged and alerted once — the consumer has claimed the eventId, so redelivery stays
  * quiet — with no reverse transition, re-decrement or second inventory path.
  */
 @Slf4j
@@ -40,10 +40,6 @@ public class ConfirmContractCreatedUseCaseImpl implements ConfirmContractCreated
         ContractId contractId = new ContractId(command.contractId());
         // lock before recording, same order as the reaper, so the reaper either sees this event or released first
         Optional<Reservation> reservation = reservationRepository.lockByContractId(contractId);
-        if (processedContractEventRepository.exists(command.eventId())) {
-            log.debug("Skipping duplicate contract.created {} for contract {}", command.eventId(), contractId.value());
-            return;
-        }
         processedContractEventRepository.record(command.eventId(), ContractLifecycleEventType.CONTRACT_CREATED,
                 contractId);
 

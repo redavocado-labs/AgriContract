@@ -1,6 +1,5 @@
 package com.agricontract.user.infrastructure.web.dto;
 
-import com.agricontract.user.domain.model.vo.Role;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -12,7 +11,7 @@ public class SearchAccountsRequest {
     @Size(max = 100)
     private String q;
 
-    private Role role;
+    private RoleParam role;
 
     @Min(0)
     @Max(10000)

@@ -1,17 +1,21 @@
 package com.agricontract.product.infrastructure.messaging;
 
 import com.agricontract.eventing.EventEnvelopeCodec;
+import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.product.application.dto.ContractLifecycleCommand;
 import com.agricontract.product.application.exception.InvalidEventPayloadException;
 import com.agricontract.product.application.usecase.ApplyContractLifecycleEventUseCase;
 import com.agricontract.product.domain.model.vo.ContractLifecycleEventType;
 import com.agricontract.product.infrastructure.contract.FrozenSchemas;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -21,6 +25,7 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class ContractLifecycleConsumerTest {
@@ -32,7 +37,23 @@ class ContractLifecycleConsumerTest {
     private static final String SELLER_ID = "e4da3b7f-bbce-4345-9777-2b0674a318d5";
 
     private final ApplyContractLifecycleEventUseCase useCase = mock(ApplyContractLifecycleEventUseCase.class);
-    private final ContractLifecycleConsumer consumer = new ContractLifecycleConsumer(new EventEnvelopeCodec(), useCase);
+    private final ProcessedEventStore processedEvents = mock(ProcessedEventStore.class);
+    private final ContractLifecycleConsumer consumer = new ContractLifecycleConsumer(new EventEnvelopeCodec(),
+            processedEvents, useCase, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+
+    @BeforeEach
+    void firstDelivery() {
+        when(processedEvents.markProcessed(eq("product-service.contract-lifecycle"), any())).thenReturn(true);
+    }
+
+    @Test
+    void eventAlreadyClaimed_isAckedWithoutTheUseCase() {
+        when(processedEvents.markProcessed(any(), any())).thenReturn(false);
+
+        consumer.onContractSigned(message(signed("40")));
+
+        verify(useCase, never()).execute(any());
+    }
 
     @Test
     void signed_isHandedToUseCaseWithExactQuantity() {

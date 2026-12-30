@@ -1,6 +1,5 @@
 package com.agricontract.user.infrastructure.web.dto;
 
-import com.agricontract.user.domain.model.vo.Role;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
@@ -11,23 +10,23 @@ import java.io.IOException;
 // Accepts only an exact Role name string (JSON null is handled by Jackson before this runs, then @NotNull rejects it).
 // The default enum deserializer maps integers and numeric strings to ordinals, so {"role":2} or {"role":"2"}
 // would silently assign ADMIN.
-public class StrictRoleDeserializer extends StdScalarDeserializer<Role> {
+public class StrictRoleDeserializer extends StdScalarDeserializer<RoleParam> {
 
     public StrictRoleDeserializer() {
-        super(Role.class);
+        super(RoleParam.class);
     }
 
     @Override
-    public Role deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+    public RoleParam deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
         if (!p.hasToken(JsonToken.VALUE_STRING)) {
-            return (Role) ctxt.handleUnexpectedToken(Role.class, p);
+            return (RoleParam) ctxt.handleUnexpectedToken(RoleParam.class, p);
         }
         String text = p.getText();
-        for (Role role : Role.values()) {
+        for (RoleParam role : RoleParam.values()) {
             if (role.name().equals(text)) {
                 return role;
             }
         }
-        return (Role) ctxt.handleWeirdStringValue(Role.class, text, "expected one of the Role names");
+        return (RoleParam) ctxt.handleWeirdStringValue(RoleParam.class, text, "expected one of the Role names");
     }
 }

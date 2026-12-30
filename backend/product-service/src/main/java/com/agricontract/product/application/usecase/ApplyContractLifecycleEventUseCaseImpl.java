@@ -25,8 +25,9 @@ import java.util.Optional;
  *   <li>contract.activation_failed: SIGNED_RELEASABLE (or RESERVED, if signed is still in flight) -> RELEASED.</li>
  *   <li>contract.withdrawn: RESERVED -> RELEASED.</li>
  * </ul>
- * One transaction per event: lock the reservation, dedup by eventId, one conditional transition. A release restores
- * the quantity in that transaction, so a replay or a concurrent compensation restores it at most once. A state the
+ * One transaction per event, joined to the consumer's (which claims the eventId first, so a redelivery never gets
+ * here): lock the reservation, one conditional transition. A release restores the quantity in that transaction, so a
+ * concurrent compensation restores it at most once. A state the
  * event cannot follow (activation after release, release after commit, ...) is an inventory incident: logged and
  * alerted once, recorded so redelivery stays quiet, never a reverse transition or a second inventory path.
  */
@@ -50,14 +51,8 @@ public class ApplyContractLifecycleEventUseCaseImpl implements ApplyContractLife
 
     private void apply(ContractLifecycleCommand command) {
         ContractId contractId = new ContractId(command.contractId());
-        // lock before the dedup check, same order as contract.created and the reaper
+        // lock before recording, same order as contract.created and the reaper
         Optional<Reservation> locked = reservationRepository.lockByContractId(contractId);
-        if (processedContractEventRepository.exists(command.eventId())) {
-            log.debug("Skipping duplicate {} {} for contract {}", command.eventType().wireName(), command.eventId(),
-                    contractId.value());
-            return;
-        }
-
         if (locked.isEmpty()) {
             incident(command, "without_reservation", null);
         } else if (!locked.get().isSameRequest(new ListingId(command.listingId()), command.reservedQuantity())) {

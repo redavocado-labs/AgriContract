@@ -2,6 +2,7 @@ package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.ListingSearchQuery;
 import com.agricontract.product.application.dto.ListingSearchResult;
+import com.agricontract.product.application.dto.ReputationViewer;
 import com.agricontract.product.common.exception.ReputationSignInRequiredException;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.repository.ListingRepository;
@@ -25,14 +26,15 @@ public class ListActiveListingsUseCaseImpl implements ListActiveListingsUseCase 
 
     @Override
     public ListingSearchResult execute(ListingSearchQuery query) {
-        if (query.viewer() == null && query.minSellerScore() != null) {
+        ReputationViewer viewer = ReputationViewer.of(query.caller());
+        if (viewer == null && query.minSellerScore() != null) {
             throw new ReputationSignInRequiredException();
         }
         PageQuery page = query.page();
         ListingSearchFilter filter = query.filter();
         List<Listing> listings = listingRepository.searchOpen(filter, page);
         long total = listingRepository.countOpen(filter);
-        return searchItems.page(listings, total, page, query.viewer(), query.minSellerScore())
+        return searchItems.page(listings, total, page, viewer, query.minSellerScore())
                 .withFacets(listingRepository.facetsOfOpen(filter));
     }
 }

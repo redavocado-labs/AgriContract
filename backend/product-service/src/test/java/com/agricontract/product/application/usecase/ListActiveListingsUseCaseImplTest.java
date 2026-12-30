@@ -5,7 +5,7 @@ import com.agricontract.product.application.dto.ListingSearchQuery;
 import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.application.dto.ReputationLookup;
 import com.agricontract.product.application.dto.ReputationStatus;
-import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.SellerReputation;
 import com.agricontract.product.application.port.SellerReputationPort;
 import com.agricontract.product.common.exception.ReputationSignInRequiredException;
@@ -42,7 +42,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ListActiveListingsUseCaseImplTest {
     private static final PageQuery PAGE = PageQuery.of(0, 20);
-    private static final ReputationViewer BUYER = new ReputationViewer("buyer-1", List.of("BUYER"));
+    private static final ListingCaller BUYER = new ListingCaller("buyer-1", List.of("ROLE_BUYER"));
 
     @Mock private ListingRepository listingRepository;
     @Mock private SellerReputationPort sellerReputationPort;

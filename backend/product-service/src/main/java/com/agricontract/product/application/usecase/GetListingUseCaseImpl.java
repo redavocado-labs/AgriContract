@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.ListingResponse;
 import com.agricontract.product.application.dto.ReputationViewer;
 import com.agricontract.product.common.exception.ListingNotFoundException;
@@ -19,7 +20,8 @@ public class GetListingUseCaseImpl implements GetListingUseCase {
     private final ListingSearchItems searchItems;
 
     @Override
-    public ListingResponse execute(String listingId, ReputationViewer viewer) {
+    public ListingResponse execute(String listingId, ListingCaller caller) {
+        ReputationViewer viewer = ReputationViewer.of(caller);
         Listing listing = listingRepository.findById(new ListingId(listingId))
                 .orElseThrow(() -> new ListingNotFoundException(listingId));
         boolean staffOrOwner = viewer != null

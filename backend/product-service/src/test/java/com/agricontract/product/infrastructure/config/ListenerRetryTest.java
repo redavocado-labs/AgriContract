@@ -1,6 +1,7 @@
 package com.agricontract.product.infrastructure.config;
 
 import com.agricontract.eventing.EventEnvelopeCodec;
+import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.product.application.usecase.ConfirmContractCreatedUseCase;
 import com.agricontract.product.infrastructure.messaging.ContractCreatedConsumer;
 import com.rabbitmq.client.Channel;
@@ -12,6 +13,8 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.support.ListenerExecutionFailedException;
 import org.springframework.aop.ProxyMethodInvocation;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,7 +32,9 @@ import static org.mockito.Mockito.*;
 class ListenerRetryTest {
 
     private final ConfirmContractCreatedUseCase useCase = mock(ConfirmContractCreatedUseCase.class);
-    private final ContractCreatedConsumer consumer = new ContractCreatedConsumer(new EventEnvelopeCodec(), useCase);
+    private final ProcessedEventStore processedEvents = mock(ProcessedEventStore.class);
+    private final ContractCreatedConsumer consumer = new ContractCreatedConsumer(new EventEnvelopeCodec(), processedEvents,
+            useCase, new TransactionTemplate(mock(PlatformTransactionManager.class)));
     private final MethodInterceptor retry = RabbitMQConfig.listenerRetry(1);
     private final AtomicInteger attempts = new AtomicInteger();
 
@@ -46,6 +51,7 @@ class ListenerRetryTest {
 
     @Test
     void processingFailure_isAttemptedThreeTimesThenRejected() {
+        when(processedEvents.markProcessed(any(), any())).thenReturn(true);
         doThrow(new DataAccessResourceFailureException("test-only outage")).when(useCase).execute(any());
 
         assertThatThrownBy(() -> retry.invoke(delivery(message(validEvent()))))

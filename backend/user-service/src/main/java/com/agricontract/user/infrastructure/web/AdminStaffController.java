@@ -9,6 +9,7 @@ import com.agricontract.user.application.usecase.LockStaffAccountUseCase;
 import com.agricontract.user.application.usecase.SetInspectorLicenceUseCase;
 import com.agricontract.user.infrastructure.web.dto.CreateStaffAccountRequest;
 import com.agricontract.user.infrastructure.web.dto.InspectorLicenceRequest;
+import com.agricontract.user.infrastructure.web.dto.RoleParam;
 import com.agricontract.user.infrastructure.web.dto.StaffLockRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +42,7 @@ public class AdminStaffController {
                                                        @AuthenticationPrincipal String actorId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(createStaffAccountUseCase.execute(
                 new CreateStaffAccountCommand(actorId, idempotencyKey, request.email(), request.displayName(),
-                        request.role())));
+                        RoleParam.toDomain(request.role()))));
     }
 
     @PostMapping("/{userId}/lock")
