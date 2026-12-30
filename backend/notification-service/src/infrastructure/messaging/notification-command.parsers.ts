@@ -52,6 +52,9 @@ import {
   TERMINATION_TYPES,
   type ActivationCancelRequestedCommand,
   type MutualTerminationProposedRequestedCommand,
+  type MutualReplacementProposedRequestedCommand,
+  EVIDENCE_DOCUMENT_REQUEST_STAGES,
+  type EvidenceDocumentRequestRequestedCommand,
   type ContractActivationFailedRequestedCommand,
   type ContractTerminatedRequestedCommand,
   type RemedyLeg,
@@ -814,6 +817,72 @@ export function parseMutualTerminationProposedRequested(
       1,
       MUTUAL_TERMINATION_MAX_PROPOSALS,
     ),
+  };
+}
+
+export const MUTUAL_REPLACEMENT_PROPOSED_REQUESTED =
+  'notification.mutual_replacement_proposed_requested';
+
+/** Payload properties of `mutualReplacementProposedRequested`, all required. */
+export const MUTUAL_REPLACEMENT_PROPOSED_FIELDS = [
+  'contractId',
+  'recipients',
+  'proposedBy',
+  'proposedAt',
+  'expiresAt',
+] as const;
+
+/** contract-service's command (D128, milestone-escrow §6.6), to the other party. */
+export function parseMutualReplacementProposedRequested(
+  body: Buffer,
+): MutualReplacementProposedRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    MUTUAL_REPLACEMENT_PROPOSED_REQUESTED,
+    'contract-service',
+  );
+  payload.only(MUTUAL_REPLACEMENT_PROPOSED_FIELDS);
+
+  return {
+    ...fromEnvelope(envelope),
+    contractId: payload.uuid('contractId'),
+    recipients: payload.recipients(),
+    proposedBy: payload.enumValue('proposedBy', CONTRACT_PARTIES),
+    proposedAt: payload.dateTime('proposedAt'),
+    expiresAt: payload.dateTime('expiresAt'),
+  };
+}
+
+export const EVIDENCE_DOCUMENT_REQUEST_REQUESTED =
+  'notification.evidence_document_request_requested';
+
+/** Payload properties of `evidenceDocumentRequestRequested`, all required. */
+export const EVIDENCE_DOCUMENT_REQUEST_FIELDS = [
+  'packageId',
+  'requestId',
+  'contractId',
+  'stage',
+  'recipients',
+] as const;
+
+/** audit-service's command (D135, hash-chain §8), one per stage of a request. */
+export function parseEvidenceDocumentRequestRequested(
+  body: Buffer,
+): EvidenceDocumentRequestRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    EVIDENCE_DOCUMENT_REQUEST_REQUESTED,
+    'audit-service',
+  );
+  payload.only(EVIDENCE_DOCUMENT_REQUEST_FIELDS);
+
+  return {
+    ...fromEnvelope(envelope),
+    packageId: payload.uuid('packageId'),
+    requestId: payload.uuid('requestId'),
+    contractId: payload.uuid('contractId'),
+    stage: payload.enumValue('stage', EVIDENCE_DOCUMENT_REQUEST_STAGES),
+    recipients: payload.recipients(),
   };
 }
 

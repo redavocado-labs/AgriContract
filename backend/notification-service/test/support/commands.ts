@@ -20,6 +20,8 @@ import type {
   MilestoneFundingStatusRequestedCommand,
   MilestoneStatusRequestedCommand,
   MutualTerminationProposedRequestedCommand,
+  MutualReplacementProposedRequestedCommand,
+  EvidenceDocumentRequestRequestedCommand,
   RemedyFinalizedRequestedCommand,
   NotificationRecipient,
   PlotEvidenceRequestedCommand,
@@ -1687,6 +1689,107 @@ export function proposalCommand(): MutualTerminationProposedRequestedCommand {
     proposalNumber: 1,
   };
 }
+
+/*
+ * `notification.mutual_replacement_proposed_requested` (D128): the buyer
+ * proposed, so the one recipient is the seller.
+ */
+export function replacementEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...proposalEnvelope(),
+    eventId: '2e3d4c5b-6a7f-4e8d-9c0b-1a2f3e4d5c6b',
+    eventType: 'notification.mutual_replacement_proposed_requested',
+    payload: replacementPayload(),
+    ...overrides,
+  };
+}
+
+export function replacementPayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    contractId: CONTRACT_ID,
+    recipients: [{ ...PROPOSAL_RECIPIENT }],
+    proposedBy: 'BUYER',
+    proposedAt: '2026-12-01T03:00:00Z',
+    expiresAt: '2026-12-04T03:00:00Z',
+    ...overrides,
+  };
+}
+
+/** The command the parser is expected to produce from `replacementEnvelope()`. */
+export const replacementCommand =
+  (): MutualReplacementProposedRequestedCommand => ({
+    eventId: replacementEnvelope().eventId as string,
+    occurredAt: replacementEnvelope().occurredAt as string,
+    contractId: CONTRACT_ID,
+    recipients: [{ ...PROPOSAL_RECIPIENT }],
+    proposedBy: 'BUYER',
+    proposedAt: '2026-12-01T03:00:00Z',
+    expiresAt: '2026-12-04T03:00:00Z',
+  });
+
+/*
+ * `notification.evidence_document_request_requested` (D135): the buyer asked
+ * for the originals, so two members of the seller organisation are told.
+ */
+export const EVIDENCE_REQUEST_ID = '3f4e5d6c-7b8a-4f9e-8d1c-2b3a4f5e6d7c';
+const EVIDENCE_PACKAGE_ID = '4a5f6e7d-8c9b-4a0f-9e2d-3c4b5a6f7e8d';
+const EVIDENCE_RECIPIENTS: NotificationRecipient[] = [
+  {
+    userId: '5b6a7f8e-9d0c-4b1a-8f3e-4d5c6b7a8f9e',
+    email: 'seller1@evidence.test',
+    role: 'SELLER',
+  },
+  {
+    userId: '6c7b8a9f-0e1d-4c2b-9a4f-5e6d7c8b9a0f',
+    email: 'seller2@evidence.test',
+    role: 'SELLER',
+  },
+];
+
+export function evidenceEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: '7d8c9b0a-1f2e-4d3c-8b5a-6f7e8d9c0b1a',
+    eventType: 'notification.evidence_document_request_requested',
+    eventVersion: 1,
+    occurredAt: '2026-12-30T03:00:00Z',
+    producer: 'audit-service',
+    aggregateId: EVIDENCE_PACKAGE_ID,
+    correlationId: CONTRACT_ID,
+    causationId: null,
+    payload: evidencePayload(),
+    ...overrides,
+  };
+}
+
+export function evidencePayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    packageId: EVIDENCE_PACKAGE_ID,
+    requestId: EVIDENCE_REQUEST_ID,
+    contractId: CONTRACT_ID,
+    stage: 'REQUESTED',
+    recipients: EVIDENCE_RECIPIENTS.map((r) => ({ ...r })),
+    ...overrides,
+  };
+}
+
+/** The command the parser is expected to produce from `evidenceEnvelope()`. */
+export const evidenceCommand = (): EvidenceDocumentRequestRequestedCommand => ({
+  eventId: evidenceEnvelope().eventId as string,
+  occurredAt: evidenceEnvelope().occurredAt as string,
+  packageId: EVIDENCE_PACKAGE_ID,
+  requestId: EVIDENCE_REQUEST_ID,
+  contractId: CONTRACT_ID,
+  stage: 'REQUESTED',
+  recipients: EVIDENCE_RECIPIENTS.map((r) => ({ ...r })),
+});
 
 /*
  * `notification.level2_commission_requested` (D114/D115), as

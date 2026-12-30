@@ -84,6 +84,31 @@ export const COMMAND_KINDS = {
     notificationType: 'MUTUAL_TERMINATION_PROPOSED',
     templateVersion: 'mutual-termination-proposed/v3',
   },
+  // notification.mutual_replacement_proposed_requested (milestone-escrow
+  // §6.6, D128): one party proposed to replace the contract by a new one.
+  mutualReplacementProposed: {
+    eventType: 'notification.mutual_replacement_proposed_requested',
+    notificationType: 'MUTUAL_REPLACEMENT_PROPOSED',
+    templateVersion: 'mutual-replacement-proposed/v1',
+  },
+  // notification.evidence_document_request_requested (hash-chain §8, D135):
+  // one kind per stage. Rows are keyed by requestId, not eventId, so the type
+  // carries the stage of the contract's dedup key.
+  evidenceDocumentsRequested: {
+    eventType: 'notification.evidence_document_request_requested',
+    notificationType: 'EVIDENCE_DOCUMENTS_REQUESTED',
+    templateVersion: 'evidence-documents-requested/v1',
+  },
+  evidenceDocumentsApproved: {
+    eventType: 'notification.evidence_document_request_requested',
+    notificationType: 'EVIDENCE_DOCUMENTS_APPROVED',
+    templateVersion: 'evidence-documents-approved/v1',
+  },
+  evidenceDocumentsDeclined: {
+    eventType: 'notification.evidence_document_request_requested',
+    notificationType: 'EVIDENCE_DOCUMENTS_DECLINED',
+    templateVersion: 'evidence-documents-declined/v1',
+  },
   // One email per decision, VERIFIED or REJECTED: the template tells them
   // apart, and a user decided twice gets two commands, two eventIds.
   userKycResult: {

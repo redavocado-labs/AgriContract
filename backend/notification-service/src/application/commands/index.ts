@@ -127,6 +127,12 @@ export {
   type MutualTerminationProposedRequestedCommand,
   type MutualTerminationProposer,
 } from './mutual-termination-proposed-requested.command';
+export type { MutualReplacementProposedRequestedCommand } from './mutual-replacement-proposed-requested.command';
+export {
+  EVIDENCE_DOCUMENT_REQUEST_STAGES,
+  type EvidenceDocumentRequestRequestedCommand,
+  type EvidenceDocumentRequestStage,
+} from './evidence-document-request-requested.command';
 export { RECIPIENT_ROLES } from './notification-recipient';
 export type {
   NotificationRecipient,
