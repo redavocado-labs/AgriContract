@@ -1,5 +1,6 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.repository.KycDecisionRepository;
 import com.agricontract.user.application.dto.AdminUserResponse;
 import com.agricontract.user.application.dto.GetKycProfileCommand;
 import com.agricontract.user.domain.model.ReadAuditEntry;
@@ -20,7 +21,10 @@ import java.util.NoSuchElementException;
 public class GetKycProfileUseCaseImpl implements GetKycProfileUseCase {
     private final UserProfileRepository userProfileRepository;
     private final ReadAuditRepository readAuditRepository;
+    private final KycDecisionRepository decisions;
     private final Clock clock;
+
+    static final int MAX_DUPLICATES = 10;
 
     // Audit first, data second: if the entry cannot be stored the exception propagates and nothing is returned.
     // An unknown user is not audited, since no profile data was read.
@@ -32,6 +36,7 @@ public class GetKycProfileUseCaseImpl implements GetKycProfileUseCase {
         readAuditRepository.append(ReadAuditEntry.kycProfileRead(command.actorId(), command.actorRole(),
                 command.targetUserId(), Instant.now(clock).truncatedTo(ChronoUnit.MICROS)));
 
-        return AdminUserResponse.from(profile);
+        return AdminUserResponse.from(profile, decisions.findByUser(command.targetUserId()),
+                userProfileRepository.findSharingPhoneOrTaxCode(profile, MAX_DUPLICATES));
     }
 }

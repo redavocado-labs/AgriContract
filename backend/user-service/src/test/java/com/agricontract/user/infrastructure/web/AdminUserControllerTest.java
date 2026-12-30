@@ -1,5 +1,7 @@
 package com.agricontract.user.infrastructure.web;
 
+import java.util.Map;
+import com.agricontract.user.application.dto.KycQueueResult;
 import com.agricontract.user.application.dto.AdminUserResponse;
 import com.agricontract.user.application.dto.GetKycProfileCommand;
 import com.agricontract.user.application.dto.KycDecisionResponse;
@@ -84,7 +86,8 @@ class AdminUserControllerTest {
     }
 
     private KycQueueItemResponse queueItem() {
-        return new KycQueueItemResponse(TARGET_ID, "HTX Ca Phe", Role.SELLER, VerificationStatus.PENDING);
+        return new KycQueueItemResponse(TARGET_ID, "HTX Ca Phe", Role.SELLER, VerificationStatus.PENDING,
+                Instant.parse("2026-12-01T00:00:00Z"), 2);
     }
 
     private AdminUserResponse fullProfile() {
@@ -195,11 +198,13 @@ class AdminUserControllerTest {
     @Test
     void list_asOperator_returnsPage() throws Exception {
         when(listUsersByVerificationStatusUseCase.execute(
-                new ListUsersByVerificationStatusCommand(VerificationStatus.PENDING, 1, 2)))
-                .thenReturn(new PageResult<>(List.of(queueItem()), 1, 2, 3));
+                new ListUsersByVerificationStatusCommand(VerificationStatus.PENDING, "ca phe", Role.SELLER, true, 1, 2)))
+                .thenReturn(new KycQueueResult(new PageResult<>(List.of(queueItem()), 1, 2, 3),
+                        Map.of(VerificationStatus.PENDING, 3L)));
 
         mockMvc.perform(viaGateway(get("/api/v1/admin/users")
-                        .param("verificationStatus", "PENDING").param("page", "1").param("size", "2"), "OPERATOR"))
+                        .param("verificationStatus", "PENDING").param("page", "1").param("size", "2")
+                        .param("q", "ca phe").param("role", "SELLER").param("sort", "NEWEST"), "OPERATOR"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].userId").value(TARGET_ID))
                 .andExpect(jsonPath("$.content[0].email").doesNotExist())
@@ -209,8 +214,20 @@ class AdminUserControllerTest {
                 .andExpect(jsonPath("$.size").value(2))
                 .andExpect(jsonPath("$.totalElements").value(3))
                 .andExpect(jsonPath("$.totalPages").value(2))
-                .andExpect(jsonPath("$.first").value(false))
-                .andExpect(jsonPath("$.last").value(true));
+                .andExpect(jsonPath("$.statusCounts.PENDING").value(3))
+                .andExpect(jsonPath("$.content[0].documentCount").value(2))
+                // the contract page has no other field
+                .andExpect(jsonPath("$.first").doesNotExist());
+    }
+
+    @Test
+    void list_refusesAStaffRole_anUnknownSort_andAnOversizeQuery() throws Exception {
+        for (String[] bad : new String[][] {{"role", "ADMIN"}, {"sort", "organizationName"}, {"q", "x".repeat(101)},
+                {"q", ""}}) {
+            mockMvc.perform(viaGateway(get("/api/v1/admin/users").param(bad[0], bad[1]), "OPERATOR"))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(listUsersByVerificationStatusUseCase);
     }
 
     // --- KYC detail read (#155) ---
@@ -296,13 +313,14 @@ class AdminUserControllerTest {
     @Test
     void list_defaults_toFirstPageOfTwenty() throws Exception {
         when(listUsersByVerificationStatusUseCase.execute(any()))
-                .thenReturn(new PageResult<>(List.of(), 0, 20, 0));
+                .thenReturn(new KycQueueResult(new PageResult<>(List.of(), 0, 20, 0), Map.of()));
 
         mockMvc.perform(viaGateway(get("/api/v1/admin/users"), "OPERATOR"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.empty").value(true));
+                .andExpect(jsonPath("$.totalPages").value(0));
 
-        verify(listUsersByVerificationStatusUseCase).execute(new ListUsersByVerificationStatusCommand(null, 0, 20));
+        verify(listUsersByVerificationStatusUseCase).execute(
+                new ListUsersByVerificationStatusCommand(null, null, null, false, 0, 20));
     }
 
     @Test

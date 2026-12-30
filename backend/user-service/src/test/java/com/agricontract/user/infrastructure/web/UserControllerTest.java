@@ -1,5 +1,9 @@
 package com.agricontract.user.infrastructure.web;
 
+import java.util.UUID;
+import com.agricontract.user.application.dto.UpdateMyProfileCommand;
+import com.agricontract.user.application.usecase.GetMyEligibilityUseCase;
+import com.agricontract.user.application.usecase.UpdateMyProfileUseCase;
 import com.agricontract.user.application.dto.PublicUserResponse;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.dto.RegisterUserResult;
@@ -35,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,6 +65,8 @@ class UserControllerTest {
     @MockBean private GetUserInfoUseCase getUserInfoUseCase;
     @MockBean private RequestEmailVerificationUseCase requestEmailVerificationUseCase;
     @MockBean private ConfirmEmailVerificationUseCase confirmEmailVerificationUseCase;
+    @MockBean private UpdateMyProfileUseCase updateMyProfileUseCase;
+    @MockBean private GetMyEligibilityUseCase getMyEligibilityUseCase;
 
     private MockHttpServletRequestBuilder viaGateway(MockHttpServletRequestBuilder request) {
         return request
@@ -150,6 +157,55 @@ class UserControllerTest {
         mockMvc.perform(get("/api/v1/users/me").header("X-Gateway-Secret", GATEWAY_SECRET))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(getUserProfileUseCase);
+    }
+
+    // --- updateMyProfile, getMyEligibility (#911) ---
+
+    private MockHttpServletRequestBuilder patchMe(String body) {
+        return viaGateway(patch("/api/v1/users/me")).header("Idempotency-Key", KEY)
+                .contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private static final String KEY = "0b5e6c3a-1d2f-4e5a-8b9c-0d1e2f3a4b5c";
+
+    @Test
+    void updateMyProfile_passesOnlyTheFieldsSent_forThePrincipal() throws Exception {
+        mockMvc.perform(patchMe("{\"phone\":\"0901234567\",\"about\":\"\"}")).andExpect(status().isOk());
+        verify(updateMyProfileUseCase).execute(new UpdateMyProfileCommand(CALLER_ID, UUID.fromString(KEY),
+                "0901234567", null, null, ""));
+    }
+
+    @Test
+    void updateMyProfile_refusesAnEmptyBody_aNull_anUnknownField_aBlankPhone_andAMissingKey() throws Exception {
+        for (String body : new String[] {"{}", "{\"phone\":null,\"address\":\"Ha Noi\"}",
+                "{\"organizationName\":\"Cty khac\"}", "{\"phone\":\"  \"}", "{\"phone\":\"" + "0".repeat(21) + "\"}",
+                "{\"address\":\"\"}", "{\"about\":\"" + "a".repeat(1001) + "\"}"}) {
+            mockMvc.perform(patchMe(body)).andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(viaGateway(patch("/api/v1/users/me")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"0901234567\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/api/v1/users/me").header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"0901234567\"}")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(updateMyProfileUseCase);
+    }
+
+    @Test
+    void eligibility_isForTradingAccountsOnly() throws Exception {
+        mockMvc.perform(viaGateway(get("/api/v1/users/me/eligibility"))).andExpect(status().isOk());
+        verify(getMyEligibilityUseCase).execute(CALLER_ID);
+        mockMvc.perform(get("/api/v1/users/me/eligibility").header("X-Gateway-Secret", GATEWAY_SECRET)
+                .header("X-User-Id", CALLER_ID).header("X-User-Role", "OPERATOR")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void register_refusesAMalformedTaxCode_orBusinessType() throws Exception {
+        for (String extra : new String[] {"\"taxCode\":\"123\"", "\"businessType\":\"BANK\"", "\"fullName\":\"L\""}) {
+            mockMvc.perform(viaGateway(post(REGISTER_URL)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"organizationName\":\"Cty\",\"email\":\"a@test.com\"," + extra + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(registerUserUseCase);
     }
 
     // --- register (#153: email comes from the body, never from a header) ---

@@ -1,5 +1,7 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.agricontract.user.application.usecase.GetOrganizationPartyDetailsUseCase;
+import com.agricontract.user.application.dto.PartyDetailsResponse;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PostMapping;
 import jakarta.validation.Valid;
@@ -24,10 +26,16 @@ public class InternalOrganizationController {
 
     private final GetOrganizationMembershipInternalUseCase membershipUseCase;
     private final CheckOrganizationAuthorityUseCase authorityUseCase;
+    private final GetOrganizationPartyDetailsUseCase partyDetailsUseCase;
 
     @GetMapping("/members/{userId}")
     public OrganizationMembershipInternalResponse getOrganizationMembershipInternal(@PathVariable UUID userId) {
         return membershipUseCase.execute(userId.toString());
+    }
+
+    @GetMapping("/{organizationId}/party-details")
+    public PartyDetailsResponse getOrganizationPartyDetailsInternal(@PathVariable UUID organizationId) {
+        return partyDetailsUseCase.execute(organizationId.toString());
     }
 
     @PostMapping("/authority-checks")

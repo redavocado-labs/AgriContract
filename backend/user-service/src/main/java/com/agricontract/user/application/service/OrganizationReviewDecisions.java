@@ -50,6 +50,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OrganizationReviewDecisions {
 
+    // PartySnapshot.address
+    private static final int MAX_ADDRESS_LENGTH = 500;
+
     private final OrganizationApplicationRepository applications;
     private final OrganizationRepository organizations;
     private final OrganizationMembershipRepository memberships;
@@ -72,7 +75,7 @@ public class OrganizationReviewDecisions {
         String action;
         if (organization == null) {
             organization = Organization.verified(UUID.randomUUID().toString(), application,
-                    legalNameOf(application), now);
+                    legalNameOf(application), addressOf(application), now);
             organizations.insert(organization);
             action = "ORGANIZATION_VERIFIED";
         } else {
@@ -300,5 +303,17 @@ public class OrganizationReviewDecisions {
                 .map(UserProfile::getOrganizationName)
                 .filter(name -> name != null && !name.isBlank())
                 .orElse(application.getTaxCode());
+    }
+
+    // As legalNameOf: the registered address comes with the Casso lookup (#842). Until then it is the address the
+    // applicant's profile has at the approval, which the OPERATOR sees on the KYC profile; null when they gave none.
+    // A copy: later edits of the profile do not change the organization.
+    private String addressOf(OrganizationApplication application) {
+        return users.findById(new UserId(application.getApplicantUserId()))
+                .map(profile -> profile.getContactInfo().address())
+                .filter(address -> !address.isBlank())
+                .map(String::trim)
+                .map(address -> address.substring(0, Math.min(address.length(), MAX_ADDRESS_LENGTH)))
+                .orElse(null);
     }
 }

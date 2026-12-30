@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.web.dto;
 
+import com.agricontract.user.domain.model.vo.BusinessType;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import org.junit.jupiter.api.Test;
@@ -22,5 +23,19 @@ class RequestEnumsTest {
         assertThat(Arrays.stream(VerificationStatusParam.values()).map(VerificationStatusParam::toDomain))
                 .containsExactly(VerificationStatus.values());
         assertThat(VerificationStatusParam.toDomain(null)).isNull();
+    }
+
+    @Test
+    void businessTypeParam_coversEveryType() {
+        assertThat(Arrays.stream(BusinessTypeParam.values()).map(BusinessTypeParam::toDomain))
+                .containsExactly(BusinessType.values());
+        assertThat(BusinessTypeParam.toDomain(null)).isNull();
+    }
+
+    @Test
+    void tradingRoleParam_isBuyerAndSeller() {
+        assertThat(Arrays.stream(TradingRoleParam.values()).map(TradingRoleParam::toRole))
+                .containsExactly(Role.BUYER, Role.SELLER);
+        assertThat(TradingRoleParam.toRole(null)).isNull();
     }
 }

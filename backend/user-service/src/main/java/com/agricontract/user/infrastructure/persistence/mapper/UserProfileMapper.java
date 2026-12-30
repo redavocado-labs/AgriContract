@@ -2,6 +2,7 @@ package com.agricontract.user.infrastructure.persistence.mapper;
 
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
+import com.agricontract.user.domain.model.vo.ProfileDetails;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.infrastructure.persistence.entity.UserProfileJpaEntity;
 import org.mapstruct.Mapper;
@@ -17,6 +18,11 @@ public interface UserProfileMapper {
     @Mapping(target = "email", source = "contactInfo.email")
     @Mapping(target = "phone", source = "contactInfo.phone")
     @Mapping(target = "address", source = "contactInfo.address")
+    @Mapping(target = "fullName", source = "details.fullName")
+    @Mapping(target = "taxCode", source = "details.taxCode")
+    @Mapping(target = "businessType", source = "details.businessType")
+    @Mapping(target = "province", source = "details.province")
+    @Mapping(target = "about", source = "details.about")
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
@@ -34,6 +40,11 @@ public interface UserProfileMapper {
     @Mapping(target = "email", source = "contactInfo.email")
     @Mapping(target = "phone", source = "contactInfo.phone")
     @Mapping(target = "address", source = "contactInfo.address")
+    @Mapping(target = "fullName", source = "details.fullName")
+    @Mapping(target = "taxCode", source = "details.taxCode")
+    @Mapping(target = "businessType", source = "details.businessType")
+    @Mapping(target = "province", source = "details.province")
+    @Mapping(target = "about", source = "details.about")
     void updateEntity(UserProfile domain, @MappingTarget UserProfileJpaEntity entity);
 
     default UserProfile toDomain(UserProfileJpaEntity entity) {
@@ -53,7 +64,10 @@ public interface UserProfileMapper {
                 entity.getStaffLockedAt(),
                 entity.getInspectorLicenceRecordedAt(),
                 // @CreationTimestamp writes the JVM's local time.
-                entity.getCreatedAt() == null ? null : entity.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant()
+                entity.getCreatedAt() == null ? null : entity.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant(),
+                new ProfileDetails(entity.getFullName(), entity.getTaxCode(), entity.getBusinessType(),
+                        entity.getProvince(), entity.getAbout()),
+                entity.getKycSubmittedAt()
         );
     }
 }

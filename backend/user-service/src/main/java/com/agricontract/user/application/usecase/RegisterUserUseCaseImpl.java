@@ -1,8 +1,9 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.model.vo.ProfileDetails;
+import com.agricontract.user.application.service.MyProfiles;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.dto.RegisterUserResult;
-import com.agricontract.user.application.dto.UserProfileResponse;
 import com.agricontract.user.application.exception.VerificationEmailNotSentException;
 import com.agricontract.user.application.service.EmailVerificationCodeIssuer;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
@@ -28,16 +29,19 @@ import java.time.Instant;
 public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
     private final UserProfileRepository userProfileRepository;
     private final EmailVerificationCodeIssuer codeIssuer;
+    private final MyProfiles myProfiles;
 
     @Override
     public RegisterUserResult execute(RegisterUserCommand command) {
         UserId userId = new UserId(command.userId());
         return userProfileRepository.findById(userId)
-                .map(existing -> RegisterUserResult.existing(UserProfileResponse.of(existing)))
+                .map(existing -> RegisterUserResult.existing(myProfiles.of(existing)))
                 .orElseGet(() -> create(command, userId));
     }
 
     private RegisterUserResult create(RegisterUserCommand command, UserId userId) {
+        ProfileDetails details = ProfileDetails.declared(command.fullName(), command.taxCode(),
+                command.businessType());
         // An address another user has proven is refused up front (accepted disclosure, design §4.4); unproven
         // duplicates are allowed and the first user to confirm a code owns the address.
         if (userProfileRepository.isEmailVerifiedByAnotherUser(command.email(), userId)) {
@@ -47,12 +51,13 @@ public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
         try {
             ContactInfo contactInfo = new ContactInfo(command.email(), command.phone(), command.address());
             saved = userProfileRepository.save(
-                    UserProfile.create(userId, command.organizationName(), command.role(), contactInfo));
+                    UserProfile.create(userId, command.organizationName(), command.role(), contactInfo)
+                            .withDetails(details));
         } catch (UserAlreadyExistsException e) {
             UserProfile existing = userProfileRepository.findById(userId).orElseThrow(() -> e);
-            return RegisterUserResult.existing(UserProfileResponse.of(existing));
+            return RegisterUserResult.existing(myProfiles.of(existing));
         }
-        return RegisterUserResult.created(UserProfileResponse.of(saved), sendFirstCode(userId.value()));
+        return RegisterUserResult.created(myProfiles.of(saved), sendFirstCode(userId.value()));
     }
 
     // The code's expiry, or null when no code went out.

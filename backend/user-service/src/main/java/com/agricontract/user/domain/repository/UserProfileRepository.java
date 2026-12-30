@@ -1,5 +1,7 @@
 package com.agricontract.user.domain.repository;
 
+import java.util.Map;
+import java.util.Collection;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
@@ -32,6 +34,13 @@ public interface UserProfileRepository {
 
     record PageSlice<T>(List<T> content, long totalElements) {
     }
+
+    // Profiles that exist among these ids, in no particular order.
+    List<UserProfile> findAllById(Collection<String> userIds);
+
+    // Other BUYER or SELLER profiles with the same phone (digits only, +84 as 0) or tax code, oldest first (#911).
+    List<UserProfile> findSharingPhoneOrTaxCode(UserProfile profile, int limit);
+
     // Insert only: a duplicate userId raises UserAlreadyExistsException.
     UserProfile save(UserProfile userProfile);
 
@@ -59,11 +68,17 @@ public interface UserProfileRepository {
     // True when a user other than userId has already proven this address (case-insensitive).
     boolean isEmailVerifiedByAnotherUser(String email, UserId userId);
 
-    // Oldest registration first, so the KYC queue is reviewed in submission order. page is zero-based. Only profiles
-    // whose email is verified (UserProfile.isEmailVerified()) are listed and counted (D45).
-    List<UserProfile> findByVerificationStatus(VerificationStatus status, int page, int size);
+    // The KYC queue in submission order (registration or last resubmission), oldest first unless newestFirst. page is
+    // zero-based. Only profiles whose email is verified (UserProfile.isEmailVerified()) are listed and counted (D45).
+    List<UserProfile> findKycQueue(VerificationStatus status, KycQueueFilter filter, boolean newestFirst, int page,
+                                   int size);
 
-    long countByVerificationStatus(VerificationStatus status);
+    // How many profiles match the filter in each status; every status is present.
+    Map<VerificationStatus, Long> countKycQueue(KycQueueFilter filter);
+
+    // nameContains: part of organizationName, null for no name filter; role: null for every role.
+    record KycQueueFilter(String nameContains, Role role) {
+    }
 
     // Lock projection (design §2.2). Both apply only when lockRevision is greater than the stored revision, checked
     // and written in one statement, and return false otherwise (older revision or unknown user). Caller's transaction.

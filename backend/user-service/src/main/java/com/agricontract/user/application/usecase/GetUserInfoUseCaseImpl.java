@@ -1,5 +1,7 @@
 package com.agricontract.user.application.usecase;
 
+import java.time.LocalDate;
+import com.agricontract.user.application.service.OrganizationClock;
 import com.agricontract.user.application.dto.PublicUserResponse;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.UserId;
@@ -26,6 +28,11 @@ public class GetUserInfoUseCaseImpl implements GetUserInfoUseCase {
                 .organizationName(profile.getOrganizationName())
                 .role(profile.getRole())
                 .verificationStatus(profile.getVerificationStatus())
+                .businessType(profile.getDetails().businessType())
+                .province(profile.getDetails().province())
+                .about(profile.getDetails().about())
+                .memberSince(profile.getCreatedAt() == null ? null
+                        : LocalDate.ofInstant(profile.getCreatedAt(), OrganizationClock.ZONE))
                 .build();
     }
 }

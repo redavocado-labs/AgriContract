@@ -1,5 +1,6 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.domain.repository.KycDecisionRepository;
 import com.agricontract.user.application.dto.AdminUserResponse;
 import com.agricontract.user.application.dto.GetKycProfileCommand;
 import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
@@ -41,12 +42,14 @@ class GetKycProfileUseCaseImplTest {
 
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private ReadAuditRepository readAuditRepository;
+    @Mock private KycDecisionRepository decisions;
 
     private GetKycProfileUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new GetKycProfileUseCaseImpl(userProfileRepository, readAuditRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+        useCase = new GetKycProfileUseCaseImpl(userProfileRepository, readAuditRepository, decisions,
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private UserProfile pendingProfile() {

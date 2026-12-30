@@ -60,11 +60,11 @@ public class Organization {
      * name is the one the application declared, null when none was given (never the company's name).
      */
     public static Organization verified(String organizationId, OrganizationApplication application,
-                                        String legalName, Instant at) {
+                                        String legalName, String address, Instant at) {
         boolean applicantIsRepresentative = application.getApplicantCapacity()
                 == ApplicantCapacity.LEGAL_REPRESENTATIVE;
         return new Organization(organizationId, application.getTaxCode(), application.getOrganizationType(),
-                application.getTradingRole(), legalName, null, OrganizationStatus.VERIFIED,
+                application.getTradingRole(), legalName, address, OrganizationStatus.VERIFIED,
                 application.getLegalRepresentativeName(),
                 applicantIsRepresentative ? null : application.getLegalRepresentativeContact(),
                 applicantIsRepresentative ? application.getApplicantUserId() : null,

@@ -1,5 +1,7 @@
 package com.agricontract.user.domain.repository;
 
+import java.util.Map;
+import java.util.Collection;
 import com.agricontract.user.domain.model.KycDocument;
 import com.agricontract.user.domain.model.vo.KycDocumentType;
 
@@ -28,6 +30,9 @@ public interface KycDocumentRepository {
     Optional<KycDocument> lockById(String documentId);
 
     long countActive(String userId);
+
+    // Documents not removed, per user; a user without any is absent.
+    Map<String, Long> countActiveByUsers(Collection<String> userIds);
 
     boolean existsReadyActive(String userId, KycDocumentType type);
 }

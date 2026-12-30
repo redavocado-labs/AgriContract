@@ -52,6 +52,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/organizations/reviews/*/proposal",
                                 "/api/v1/admin/organizations/reviews/*/approval",
                                 "/api/v1/admin/organizations/*/members/*/emergency-suspension").hasRole("OPERATOR")
+                        // Audit reads (#911): the role change log and who opened which KYC record
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/role-changes", "/api/v1/admin/kyc-reads")
+                                .hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/**").denyAll()
                         // Organization applications and the caller's own organization (#836)
                         .requestMatchers(HttpMethod.POST, "/api/v1/organizations/applications",
@@ -65,7 +68,7 @@ public class SecurityConfig {
                                 "/api/v1/organizations/invitations/received").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.POST, "/api/v1/organizations/me/members/*/authorization/revoke",
                                 "/api/v1/organizations/me/authorizations", "/api/v1/organizations/me/invitations",
-                                "/api/v1/organizations/invitations/*/accept",
+                                "/api/v1/organizations/invitations/*/accept", "/api/v1/organizations/me/leave",
                                 "/api/v1/organizations/invitations/*/decline").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/organizations/me/members/*/trade-permission")
                                 .hasAnyRole("BUYER", "SELLER")
@@ -81,6 +84,9 @@ public class SecurityConfig {
                         // The caller's own KYC documents and resubmission, every method (#748)
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",
                                 "/api/v1/users/me/kyc/resubmit").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users/me/eligibility").hasAnyRole("BUYER", "SELLER")
+                        // updateMyProfile acts on the principal's own profile (#911)
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/users/me").authenticated()
                         // Profile reads need an end-user principal (design §4.1): /me is the owner's own profile, and
                         // the public DTO is for logged-in users. Service-to-service reads go to /internal/v1/users/{userId}.
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/**").authenticated()

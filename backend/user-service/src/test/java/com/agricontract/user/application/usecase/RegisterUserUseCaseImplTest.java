@@ -1,5 +1,10 @@
 package com.agricontract.user.application.usecase;
 
+import java.time.Clock;
+import org.junit.jupiter.api.BeforeEach;
+import com.agricontract.user.domain.model.vo.BusinessType;
+import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
+import com.agricontract.user.application.service.MyProfiles;
 import com.agricontract.user.application.dto.EmailVerificationSentResponse;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.dto.RegisterUserResult;
@@ -14,7 +19,6 @@ import com.agricontract.user.domain.repository.UserProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -38,7 +42,14 @@ class RegisterUserUseCaseImplTest {
 
     @Mock private UserProfileRepository userProfileRepository;
     @Mock private EmailVerificationCodeIssuer codeIssuer;
-    @InjectMocks private RegisterUserUseCaseImpl useCase;
+    @Mock private OrganizationMembershipRepository memberships;
+    private RegisterUserUseCaseImpl useCase;
+
+    @BeforeEach
+    void setUp() {
+        useCase = new RegisterUserUseCaseImpl(userProfileRepository, codeIssuer,
+                new MyProfiles(memberships, Clock.systemUTC()));
+    }
 
     private static RegisterUserCommand command(String email) {
         return new RegisterUserCommand("user-1", "HTX Ca Phe", Role.SELLER, email, null, null);
@@ -48,6 +59,23 @@ class RegisterUserUseCaseImplTest {
         when(userProfileRepository.findById(USER_ID)).thenReturn(Optional.empty());
         when(userProfileRepository.isEmailVerifiedByAnotherUser("seller@example.com", USER_ID)).thenReturn(false);
         when(userProfileRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void aCompanyOrCooperativeNeedsItsTaxCode_andTheDetailsAreStored() {
+        when(userProfileRepository.findById(USER_ID)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> useCase.execute(new RegisterUserCommand("user-1", "HTX Ca Phe", Role.SELLER,
+                "seller@example.com", null, null, "Tran Thi Lan", null, BusinessType.COOPERATIVE)))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(userProfileRepository, never()).save(any());
+
+        newProfileAccepted();
+        when(codeIssuer.issue("user-1")).thenReturn(new EmailVerificationSentResponse(CODE_EXPIRES_AT));
+        RegisterUserResult result = useCase.execute(new RegisterUserCommand("user-1", "HTX Ca Phe", Role.SELLER,
+                "seller@example.com", null, null, "Tran Thi Lan", "0312345678", BusinessType.COOPERATIVE));
+        assertThat(result.profile().taxCode()).isEqualTo("0312345678");
+        assertThat(result.profile().businessType()).isEqualTo(BusinessType.COOPERATIVE);
+        assertThat(result.profile().organizationPermissions()).isEmpty();
     }
 
     @Test

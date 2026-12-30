@@ -17,6 +17,12 @@ public class OrganizationNotFoundException extends RuntimeException {
         return new OrganizationNotFoundException("ORGANIZATION_NOT_FOUND", "Organization not found: " + id);
     }
 
+    /** The organization exists, but has no registered address to print on a contract. */
+    public static OrganizationNotFoundException address(String id) {
+        return new OrganizationNotFoundException("ORGANIZATION_ADDRESS_NOT_FOUND",
+                "Organization has no registered address: " + id);
+    }
+
     public static OrganizationNotFoundException application(String id) {
         return new OrganizationNotFoundException("ORGANIZATION_APPLICATION_NOT_FOUND",
                 "Organization application not found: " + id);

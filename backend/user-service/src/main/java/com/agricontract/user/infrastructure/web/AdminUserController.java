@@ -3,18 +3,17 @@ package com.agricontract.user.infrastructure.web;
 import com.agricontract.user.application.dto.AdminUserResponse;
 import com.agricontract.user.application.dto.GetKycProfileCommand;
 import com.agricontract.user.application.dto.KycDecisionResponse;
-import com.agricontract.user.application.dto.KycQueueItemResponse;
 import com.agricontract.user.application.dto.ListUsersByVerificationStatusCommand;
-import com.agricontract.user.application.dto.PageResult;
 import com.agricontract.user.application.dto.RejectUserCommand;
 import com.agricontract.user.application.dto.VerifyUserCommand;
 import com.agricontract.user.application.usecase.GetKycProfileUseCase;
 import com.agricontract.user.application.usecase.ListUsersByVerificationStatusUseCase;
 import com.agricontract.user.application.usecase.RejectUserUseCase;
 import com.agricontract.user.application.usecase.VerifyUserUseCase;
-import com.agricontract.user.common.PaginatedResponse;
 import com.agricontract.user.infrastructure.web.dto.AdminUserQueryRequest;
+import com.agricontract.user.infrastructure.web.dto.KycQueuePageResponse;
 import com.agricontract.user.infrastructure.web.dto.RejectUserRequest;
+import com.agricontract.user.infrastructure.web.dto.TradingRoleParam;
 import com.agricontract.user.infrastructure.web.dto.VerificationStatusParam;
 import com.agricontract.user.infrastructure.web.dto.VerifyUserRequest;
 import jakarta.validation.Valid;
@@ -36,14 +35,13 @@ public class AdminUserController {
     private final RejectUserUseCase rejectUserUseCase;
 
     @GetMapping
-    public ResponseEntity<PaginatedResponse<KycQueueItemResponse>> listUsers(
-            @ModelAttribute @Valid AdminUserQueryRequest request
-    ) {
-        PageResult<KycQueueItemResponse> result = listUsersByVerificationStatusUseCase.execute(
-                new ListUsersByVerificationStatusCommand(VerificationStatusParam.toDomain(
-                        request.getVerificationStatus()), request.getPage(), request.getSize()));
-        return ResponseEntity.ok(PaginatedResponse.of(
-                result.content(), result.page(), result.size(), result.totalElements()));
+    public KycQueuePageResponse listUsers(@ModelAttribute @Valid AdminUserQueryRequest request) {
+        return KycQueuePageResponse.from(listUsersByVerificationStatusUseCase.execute(
+                new ListUsersByVerificationStatusCommand(
+                        VerificationStatusParam.toDomain(request.getVerificationStatus()), request.getQ(),
+                        TradingRoleParam.toRole(request.getRole()),
+                        request.getSort() == AdminUserQueryRequest.Sort.NEWEST, request.getPage(),
+                        request.getSize())));
     }
 
     @GetMapping("/{userId}")

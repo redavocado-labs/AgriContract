@@ -1,7 +1,7 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.application.service.MyProfiles;
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
-import com.agricontract.user.application.dto.UserProfileResponse;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.port.VerificationCodes;
@@ -44,6 +44,7 @@ public class ConfirmEmailVerificationUseCaseImpl implements ConfirmEmailVerifica
     private final Clock clock;
     private final TransactionRunner transactionRunner;
     private final IdentityAccounts identityAccounts;
+    private final MyProfiles myProfiles;
 
     @Override
     public EmailVerificationConfirmation execute(String userId, String code) {
@@ -94,6 +95,6 @@ public class ConfirmEmailVerificationUseCaseImpl implements ConfirmEmailVerifica
         profile.markEmailVerified(challenge.getEmail(), now);
         UserProfile saved = userProfileRepository.update(profile);
         challengeRepository.deleteByUserId(userId);
-        return new EmailVerificationConfirmation.Verified(UserProfileResponse.of(saved));
+        return new EmailVerificationConfirmation.Verified(myProfiles.of(saved));
     }
 }

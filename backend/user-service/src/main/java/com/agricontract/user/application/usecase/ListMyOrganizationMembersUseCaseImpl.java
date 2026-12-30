@@ -35,7 +35,7 @@ public class ListMyOrganizationMembersUseCaseImpl implements ListMyOrganizationM
         return memberships.findByOrganization(caller.getOrganizationId()).stream().map(m -> {
             Optional<UserProfile> profile = users.findById(new UserId(m.getUserId()));
             return new OrganizationMemberResponse(m.getUserId(),
-                    profile.map(UserProfile::getOrganizationName).orElse(m.getUserId()),
+                    profile.map(UserProfile::displayName).orElse(m.getUserId()),
                     administers ? profile.map(p -> p.getContactInfo().email()).orElse(null) : null,
                     m.permissionsInEffect(now).stream().sorted().map(Enum::name).toList(),
                     m.isLegalRepresentative(), m.earliestAuthorizationEnd(), m.isSuspended(), m.getJoinedAt());

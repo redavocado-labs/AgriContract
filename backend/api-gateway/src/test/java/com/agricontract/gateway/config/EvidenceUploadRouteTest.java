@@ -194,6 +194,8 @@ class EvidenceUploadRouteTest {
                         "organization-review-document", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/product-images/i1", "product-image-download", 8082),
                 new Expected(HttpMethod.GET, "/api/v1/admin/accounts", "user-service", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/admin/role-changes", "user-service", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/admin/kyc-reads", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/consents", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/consents/statements/TERMS_OF_USE", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/eudr/evidence-packages", "audit-service", 8092),

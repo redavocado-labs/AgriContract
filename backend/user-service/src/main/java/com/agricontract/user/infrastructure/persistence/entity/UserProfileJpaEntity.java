@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.persistence.entity;
 
+import com.agricontract.user.domain.model.vo.BusinessType;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import jakarta.persistence.*;
@@ -9,6 +10,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "user_profiles")
@@ -77,6 +79,26 @@ public class UserProfileJpaEntity {
     @Column(name = "inspector_licence_recorded_at")
     private Instant inspectorLicenceRecordedAt;
 
+    // #911
+    @Column(name = "full_name", length = 120)
+    private String fullName;
+
+    @Column(name = "tax_code", length = 14)
+    private String taxCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "business_type", length = 16)
+    private BusinessType businessType;
+
+    @Column(length = 100)
+    private String province;
+
+    @Column(length = 1000)
+    private String about;
+
+    @Column(name = "kyc_submitted_at", nullable = false)
+    private Instant kycSubmittedAt;
+
     @Version
     @Column(nullable = false)
     private Long version;
@@ -88,4 +110,12 @@ public class UserProfileJpaEntity {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    // A registration enters the KYC queue when it is stored.
+    @PrePersist
+    void enterKycQueue() {
+        if (kycSubmittedAt == null) {
+            kycSubmittedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        }
+    }
 }

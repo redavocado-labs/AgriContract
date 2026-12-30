@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.agricontract.user.application.usecase.LeaveMyOrganizationUseCase;
 import com.agricontract.user.application.dto.OrganizationInvitationResponse;
 import com.agricontract.user.application.usecase.AnswerOrganizationInvitationUseCase;
 import com.agricontract.user.application.usecase.CancelOrganizationInvitationUseCase;
@@ -66,6 +67,7 @@ class OrganizationMemberControllerTest {
     @MockBean private ListOrganizationInvitationsUseCase invitations;
     @MockBean private CancelOrganizationInvitationUseCase cancel;
     @MockBean private AnswerOrganizationInvitationUseCase answer;
+    @MockBean private LeaveMyOrganizationUseCase leave;
 
     private static MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, String role) {
         return request.header("X-Gateway-Secret", "test-gateway-secret").header("X-User-Id", "caller")
@@ -93,6 +95,8 @@ class OrganizationMemberControllerTest {
         mockMvc.perform(as(post(ROOT + "/me/authorizations"), "BUYER").content("{\"memberUserId\":\"" + MEMBER
                         + "\",\"permissions\":[\"SIGN\"],\"documentId\":\"" + MEMBER + "\",\"expiresOn\":\"2027-06-30\"}"))
                 .andExpect(status().isAccepted());
+        mockMvc.perform(as(post(ROOT + "/me/leave"), "SELLER")).andExpect(status().isNoContent());
+        verify(leave).execute("caller", KEY);
         // not swallowed by GET /organizations/{organizationId}
         mockMvc.perform(as(get(ROOT + "/invitations/received"), "BUYER")).andExpect(status().isOk());
     }
@@ -124,6 +128,7 @@ class OrganizationMemberControllerTest {
     void staff_areRefused() throws Exception {
         for (String role : List.of("OPERATOR", "ADMIN")) {
             mockMvc.perform(as(get(ROOT + "/me/members"), role)).andExpect(status().isForbidden());
+            mockMvc.perform(as(post(ROOT + "/me/leave"), role)).andExpect(status().isForbidden());
             mockMvc.perform(as(delete(ROOT + "/me/members/" + MEMBER), role)).andExpect(status().isForbidden());
         }
         verifyNoInteractions(listMembers, remove);
