@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -20,6 +21,7 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
     private final ProductRepository productRepository;
     private final ProductCategories categories;
     private final ProductOwnership ownership;
+    private final ProductImages images;
 
     @Override
     public ProductResponse execute(String sellerId, CreateProductRequest request) {
@@ -37,6 +39,7 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
 
         Product product = Product.create(productId, request.name(), request.unit(), request.categoryId(),
                 request.imageUrls(), request.cropYear(), request.harvestSeason(), request.certifications());
+        images.requireUsable(request.imageUrls(), Set.of(), organizationId, sellerId);
         product.belongsTo(organizationId, sellerId);
 
         Product saved;

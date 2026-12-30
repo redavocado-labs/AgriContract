@@ -5,10 +5,14 @@ import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { Modal } from "@/shared/ui/modal"
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
-import { Textarea } from "@/shared/ui/textarea"
 import { useToast } from "@/shared/ui/toast"
-import { catalogErrorMessage, type SellerListing } from "../api/catalog"
-import { useUpdateProductImages } from "../hooks/use-seller-catalog"
+import {
+  catalogErrorMessage,
+  productImageErrorMessage,
+  type SellerListing,
+} from "../api/catalog"
+import { useProduct, useUpdateProductImages } from "../hooks/use-seller-catalog"
+import { ProductImagesField, type ProductImageItem } from "./product-images-field"
 
 export function ProductImagesDialog({
   open,
@@ -22,7 +26,9 @@ export function ProductImagesDialog({
   const toast = useToast()
   const updateImages = useUpdateProductImages()
   const [productId, setProductId] = useState(listings[0]?.productId ?? "")
-  const [urlsText, setUrlsText] = useState("")
+  // null until the seller changes something: the product's current images, which may be kept as they are
+  const [edited, setEdited] = useState<ProductImageItem[] | null>(null)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
   // a retry of the same change keeps its key; any other change gets a new one
   const lastAttempt = useRef<{ tag: string; key: string } | null>(null)
@@ -32,19 +38,24 @@ export function ProductImagesDialog({
   )
   const selectedProductId = productId || uniqueProducts[0]?.[0] || ""
 
+  const product = useProduct(selectedProductId, open)
+  const current = (product.data?.images ?? []).map((url, index) => ({
+    url,
+    name: `Ảnh hiện tại ${index + 1}`,
+  }))
+  const images = edited ?? current
+  const busy = updateImages.isPending || uploading
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setError("")
-    const urls = urlsText
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
+    const urls = images.map((image) => image.url)
     if (!selectedProductId) {
       setError("Chọn sản phẩm cần cập nhật ảnh.")
       return
     }
-    if (urls.length < 1 || urls.length > 5) {
-      setError("Nhập từ 1 đến 5 đường dẫn ảnh (mỗi dòng 1 đường dẫn).")
+    if (urls.length < 1) {
+      setError("Sản phẩm cần ít nhất 1 ảnh.")
       return
     }
     const tag = JSON.stringify([selectedProductId, urls])
@@ -59,10 +70,10 @@ export function ProductImagesDialog({
       })
       lastAttempt.current = null
       toast.add({ title: "Đã cập nhật ảnh sản phẩm.", type: "success" })
-      setUrlsText("")
+      setEdited(null)
       onOpenChange(false)
     } catch (failure) {
-      setError(catalogErrorMessage(failure))
+      setError(productImageErrorMessage(failure))
     }
   }
 
@@ -74,30 +85,39 @@ export function ProductImagesDialog({
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         <p className="text-caption text-text-secondary">
-          Nhập từ 1 đến 5 đường dẫn ảnh hợp lệ cho sản phẩm (mỗi dòng một đường
-          dẫn).
+          Giữ, bỏ hoặc tải thêm ảnh cho sản phẩm, rồi bấm lưu.
         </p>
         <SelectDropdown
           id="product-images-select"
           label="Sản phẩm"
           value={selectedProductId || null}
-          onChange={(v) => setProductId(v ?? "")}
+          onChange={(v) => {
+            setProductId(v ?? "")
+            setEdited(null)
+            setError("")
+          }}
           options={uniqueProducts.map(([id, name]) => ({
             value: id,
             label: name,
           }))}
-          disabled={updateImages.isPending}
+          disabled={busy}
         />
-        <Textarea
-          id="product-images-urls"
-          label="Đường dẫn ảnh (1–5 ảnh)"
-          required
-          rows={4}
-          placeholder={"https://example.com/anh-1.jpg\nhttps://example.com/anh-2.jpg"}
-          value={urlsText}
-          onChange={(e) => setUrlsText(e.target.value)}
-          disabled={updateImages.isPending}
-        />
+        {product.isError ? (
+          <Banner variant="danger" role="alert">
+            {catalogErrorMessage(product.error)}
+          </Banner>
+        ) : (
+          <ProductImagesField
+            key={selectedProductId}
+            images={images}
+            onAdd={(image) => setEdited((prev) => [...(prev ?? current), image])}
+            onRemove={(url) =>
+              setEdited((prev) => (prev ?? current).filter((i) => i.url !== url))
+            }
+            onUploadingChange={setUploading}
+            disabled={updateImages.isPending || !product.data}
+          />
+        )}
         {error ? (
           <Banner variant="danger" role="alert">
             {error}
@@ -108,11 +128,11 @@ export function ProductImagesDialog({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            disabled={updateImages.isPending}
+            disabled={busy}
           >
             <span>Huỷ</span>
           </Button>
-          <Button type="submit" disabled={updateImages.isPending}>
+          <Button type="submit" disabled={busy || !product.data}>
             <span>{updateImages.isPending ? "Đang lưu…" : "Lưu ảnh sản phẩm"}</span>
           </Button>
         </div>

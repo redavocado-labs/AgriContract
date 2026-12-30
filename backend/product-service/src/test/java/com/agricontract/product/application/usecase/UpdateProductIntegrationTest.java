@@ -18,9 +18,11 @@ import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.domain.repository.CategoryRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
+import com.agricontract.product.infrastructure.config.ProductImageConfig;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.ProductMapper;
 import com.agricontract.product.infrastructure.persistence.repository.ProductEditKeyRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.ProductImageRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ProductRepositoryImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.MySQLContainer;
@@ -59,10 +62,12 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({CreateProductUseCaseImpl.class, UpdateProductUseCaseImpl.class, ProductOwnership.class,
+@Import({CreateProductUseCaseImpl.class, UpdateProductUseCaseImpl.class, ProductOwnership.class, ProductImages.class, ProductImageConfig.class,
+        ProductImageRepositoryImpl.class,
         ProductCategories.class, ProductRepositoryImpl.class, ProductEditKeyRepositoryImpl.class,
         ProductMapper.class, SpringTransactionRunner.class, JacksonAutoConfiguration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
+@TestPropertySource(properties = "product.image.public-base-url=https://gw.test")
 @Testcontainers(disabledWithoutDocker = true)
 class UpdateProductIntegrationTest {
 
@@ -70,8 +75,8 @@ class UpdateProductIntegrationTest {
     @ServiceConnection
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
 
-    private static final List<String> OLD_IMAGES = List.of("https://cdn.test/old.jpg");
-    private static final List<String> NEW_IMAGES = List.of("https://cdn.test/new-1.jpg", "https://cdn.test/new-2.jpg");
+    private static final List<String> OLD_IMAGES = List.of(url(1));
+    private static final List<String> NEW_IMAGES = List.of(url(2), url(3));
 
     @Autowired private CreateProductUseCase createProduct;
     @Autowired private UpdateProductUseCase updateProduct;
@@ -84,12 +89,26 @@ class UpdateProductIntegrationTest {
     void setUp() {
         jdbc.update("DELETE FROM product_edit_keys");
         jdbc.update("DELETE FROM products");
+        jdbc.update("DELETE FROM product_image");
+        for (int n = 1; n <= 4; n++) {
+            jdbc.update("INSERT INTO product_image (image_id, file_id, seller_organization_id, uploaded_by, "
+                    + "idempotency_key, status, content_type, file_size, uploaded_at) VALUES (?, ?, 'org-1', 'owner', ?, "
+                    + "'READY', 'image/png', 9, NOW(6))", id(n), id(n), id(n));
+        }
         category("coffee", true);
         when(organizationPort.membershipOf(any())).thenReturn(Optional.empty());
         member("owner", "org-1", "TRADE");
         member("colleague", "org-1", "TRADE");
         member("signer", "org-1", "SIGN", "ADMINISTER");
         member("rival", "org-2", "TRADE");
+    }
+
+    private static String id(int n) {
+        return "00000000-0000-4000-8000-00000000000" + n;
+    }
+
+    private static String url(int n) {
+        return "https://gw.test/api/v1/product-images/" + id(n);
     }
 
     private void category(String id, boolean approved) {
@@ -185,6 +204,7 @@ class UpdateProductIntegrationTest {
 
     @Test
     void sellerWithoutOrganization_ownsItThroughTheirAccount() {
+        jdbc.update("UPDATE product_image SET seller_organization_id = NULL, uploaded_by = 'solo'");
         String id = productOf("solo");
 
         assertRefused("another-solo", id);
@@ -241,6 +261,36 @@ class UpdateProductIntegrationTest {
         String other = productOf("owner");
         assertThatThrownBy(() -> updateProduct.execute("owner", other, "key-1", body("First", "coffee")))
                 .isInstanceOf(IdempotencyKeyReusedException.class);
+    }
+
+    private UpdateProductRequest withImages(String... urls) {
+        return new UpdateProductRequest("Robusta", "kg", "coffee", List.of(urls), null, null, null);
+    }
+
+    @Test
+    void aUrlTheProductAlreadyHas_isKept_butANewPastedLinkIsRefused() {
+        String id = productOf("owner");
+        String pasted = "https://cdn.test/from-before-uploads.jpg";
+        jdbc.update("UPDATE products SET images = JSON_ARRAY(?)", pasted);
+
+        assertThat(updateProduct.execute("owner", id, "key-1", withImages(pasted, url(4))).images())
+                .containsExactly(pasted, url(4));
+        assertThatThrownBy(() -> updateProduct.execute("owner", id, "key-2",
+                withImages(pasted, "https://cdn.test/another.jpg"))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(stored(id).getImages()).containsExactly(pasted, url(4));
+    }
+
+    @Test
+    void failedImage_orOneOfAnotherOrganization_isRefused_andChangesNothing() {
+        String id = productOf("owner");
+        jdbc.update("UPDATE product_image SET status = 'FAILED' WHERE image_id = ?", id(2));
+        jdbc.update("UPDATE product_image SET seller_organization_id = 'org-2' WHERE image_id = ?", id(3));
+
+        for (String url : List.of(url(2), url(3))) {
+            assertThatThrownBy(() -> updateProduct.execute("owner", id, UUID.randomUUID().toString(), withImages(url)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(stored(id).getImages()).isEqualTo(OLD_IMAGES);
     }
 
     @Test

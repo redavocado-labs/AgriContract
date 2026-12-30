@@ -31,6 +31,7 @@ import com.agricontract.product.infrastructure.persistence.repository.PlotFileRe
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ProcessedFileEventRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.ProductImageRepositoryImpl;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,7 @@ import static org.mockito.Mockito.*;
         ProcessedFileEventRepositoryImpl.class, PlotReviewRepositoryImpl.class, SpringTransactionRunner.class,
         FieldPhotoAttemptRepositoryImpl.class,
         ClockConfig.class, PlotReviewRaiser.class, PlotFileScans.class, UploadCadastralExtractUseCaseImpl.class,
-        RecordPlotFileScanUseCaseImpl.class, ListMyPlotsUseCaseImpl.class})
+        RecordPlotFileScanUseCaseImpl.class, ProductImageRepositoryImpl.class, ListMyPlotsUseCaseImpl.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)
 class PlotFileIntegrationTest {

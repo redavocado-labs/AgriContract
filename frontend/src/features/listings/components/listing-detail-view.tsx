@@ -11,6 +11,7 @@ import { PageHeader } from "@/shared/ui/page-header"
 import { StatusBadge } from "@/shared/ui/status-badge"
 import type { Listing } from "../api/listings"
 import {
+  isShowableProductImage,
   listingPriceUnit,
   listingQuantity,
   listingStatusLabel,
@@ -40,8 +41,11 @@ export function ListingDetailView({
   const isOwn = useIsOwnListing()(listing)
   const spec = listing.declaredQualitySpec
   const title = listing.productName ?? "Nguồn hàng"
-  // Seller-supplied URLs: show https images only, so a listing cannot point the page at an http or data: URL.
-  const images = (listing.imageUrls ?? []).filter((url) => url.startsWith("https://"))
+  // an uploaded image answers 404 until its virus scan passes; leave it out rather than show a broken picture
+  const [broken, setBroken] = useState<string[]>([])
+  const images = (listing.imageUrls ?? []).filter(
+    (url) => isShowableProductImage(url) && !broken.includes(url)
+  )
   const [activeImage, setActiveImage] = useState(0)
   const cover = images[activeImage] ?? images[0]
   const quickFacts: Array<{
@@ -172,6 +176,7 @@ export function ListingDetailView({
             <div className="overflow-hidden rounded-lg border border-border bg-surface-muted">
               <img
                 src={cover}
+                onError={() => setBroken((prev) => [...prev, cover])}
                 alt={title}
                 className="aspect-[16/9] w-full object-cover sm:aspect-[21/9]"
                 referrerPolicy="no-referrer"
@@ -194,6 +199,7 @@ export function ListingDetailView({
                   >
                     <img
                       src={url}
+                      onError={() => setBroken((prev) => [...prev, url])}
                       alt=""
                       className="size-full object-cover"
                       loading="lazy"

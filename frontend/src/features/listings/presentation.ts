@@ -85,3 +85,15 @@ export function regionCoordinates(
     coordinates: [108.05, 12.6667],
   }
 }
+
+/**
+ * Image URLs a listing may show: https, or an uploaded image of our own gateway, which is http on a local stack (issue 839).
+ * Anything else (http elsewhere, data:) is dropped, so a listing cannot point the page at it.
+ */
+export function isShowableProductImage(url: string): boolean {
+  const gateway = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "")
+  return (
+    url.startsWith("https://") ||
+    (gateway !== "" && url.startsWith(`${gateway}/api/v1/product-images/`))
+  )
+}

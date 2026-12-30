@@ -203,5 +203,26 @@ async function listingFixture(bru) {
   }
   if (!bru.getVar('listing_id')) throw new Error('Missing fixture listing ID');
 }
+// A 1x1 PNG uploaded as a product image (uploadProductImage, #839): a product only takes images its seller uploaded.
+async function productImage(bru, url, headers) {
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const response = await request(bru, {
+    method: 'POST',
+    url: url + '/api/v1/product-images',
+    data: png,
+    headers: {
+      ...headers,
+      'content-type': 'image/png',
+      'content-length': String(png.length),
+      'idempotency-key': randomUUID(),
+    },
+  }, 202);
+  return response.data.imageUrl;
+}
+
 module.exports.fixture = fixture;
+module.exports.productImage = productImage;
 module.exports.listingFixture = listingFixture;

@@ -43,6 +43,7 @@ public class SecurityConfig {
                                 "/api/v1/listings",
                                 "/api/v1/listings/{listingId}",
                                 "/api/v1/products/{productId}",
+                                "/api/v1/product-images/{imageId}",
                                 // #901 public reference reads; /listings/suggestions also matches {listingId}
                                 "/api/v1/reference/provinces",
                                 "/api/v1/reference/business-days",

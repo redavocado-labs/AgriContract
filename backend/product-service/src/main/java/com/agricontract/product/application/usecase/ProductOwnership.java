@@ -25,7 +25,8 @@ class ProductOwnership {
         return tradingOrganizationOf(sellerId);
     }
 
-    void requireOwner(Product product, String sellerId) {
+    /** @return the organization this seller acts for, null when they are in none */
+    String requireOwner(Product product, String sellerId) {
         if (!product.hasOwner()) {
             throw new NotProductOwnerException();
         }
@@ -34,6 +35,7 @@ class ProductOwnership {
         if (!product.isOwnedBy(organizationId, sellerId)) {
             throw new NotProductOwnerException();
         }
+        return organizationId;
     }
 
     private String tradingOrganizationOf(String sellerId) {

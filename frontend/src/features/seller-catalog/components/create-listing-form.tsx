@@ -15,6 +15,7 @@ import {
 import { CreateListingPlotsSection } from "./create-listing-plots-section"
 import { CreateListingPricingSection } from "./create-listing-pricing-section"
 import { CreateListingQualitySection } from "./create-listing-quality-section"
+import type { ProductImageItem } from "./product-images-field"
 
 export function CreateListingForm() {
   const navigate = useNavigate()
@@ -45,7 +46,8 @@ export function CreateListingForm() {
   )
   const [warehouseLocation, setWarehouseLocation] = useState("")
   const [estimatedAvailabilityDate, setEstimatedAvailabilityDate] = useState("")
-  const [imageUrlsText, setImageUrlsText] = useState("")
+  const [images, setImages] = useState<ProductImageItem[]>([])
+  const [uploading, setUploading] = useState(false)
   const [selectedPlots, setSelectedPlots] = useState<string[]>([])
   const [error, setError] = useState("")
 
@@ -54,7 +56,7 @@ export function CreateListingForm() {
     JSON.stringify([
       productName.trim(),
       resolvedCategoryId,
-      imageUrlsText.trim(),
+      images.map((image) => image.url),
       cropYear.trim(),
       harvestSeason.trim(),
     ])
@@ -86,7 +88,7 @@ export function CreateListingForm() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (busy) return
+    if (busy || uploading) return
     setError("")
 
     const qty = Number(offeredQuantity)
@@ -96,10 +98,6 @@ export function CreateListingForm() {
     const foreignMatter = Number(foreignMatterPercent)
     const blackBroken = Number(blackBrokenPercent)
     const yearNum = cropYear.trim() ? Number(cropYear) : undefined
-    const imageUrls = imageUrlsText
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
 
     if (!resolvedCategoryId) {
       setError("Chưa có danh mục được duyệt để tạo sản phẩm.")
@@ -125,8 +123,8 @@ export function CreateListingForm() {
       setError("Chọn ít nhất một lô đất đã kiểm tra để gắn vào tin bán.")
       return
     }
-    if (imageUrls.length > 5) {
-      setError("Tối đa 5 đường dẫn ảnh sản phẩm.")
+    if (images.length === 0) {
+      setError("Tải lên ít nhất 1 ảnh sản phẩm.")
       return
     }
 
@@ -136,7 +134,7 @@ export function CreateListingForm() {
           name: productName.trim(),
           unit: "KG",
           categoryId: resolvedCategoryId,
-          imageUrls,
+          imageUrls: images.map((image) => image.url),
           cropYear: yearNum && Number.isInteger(yearNum) ? yearNum : undefined,
           harvestSeason: harvestSeason.trim() || undefined,
         },
@@ -213,8 +211,10 @@ export function CreateListingForm() {
         onWarehouseLocationChange={setWarehouseLocation}
         estimatedAvailabilityDate={estimatedAvailabilityDate}
         onEstimatedAvailabilityDateChange={setEstimatedAvailabilityDate}
-        imageUrlsText={imageUrlsText}
-        onImageUrlsTextChange={setImageUrlsText}
+        images={images}
+        onAddImage={(image) => setImages((prev) => [...prev, image])}
+        onRemoveImage={(url) => setImages((prev) => prev.filter((i) => i.url !== url))}
+        onUploadingChange={setUploading}
         busy={busy}
       />
 
@@ -232,7 +232,7 @@ export function CreateListingForm() {
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy || uploading}>
           <span>{busy ? "Đang tạo tin bán…" : "Đăng tin bán"}</span>
         </Button>
         <Button

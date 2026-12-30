@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { cn } from "@/shared/lib/utils"
@@ -69,6 +70,8 @@ function ListingCard({
   isOwnOrganization = false,
   className,
 }: ListingCardProps) {
+  // an uploaded image answers 404 until its virus scan passes
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
   const detailHref = to ?? `/listings/${encodeURIComponent(id)}`
   const eudr = eudrStatus ? eudrMeta[eudrStatus] : null
   const qtyText =
@@ -87,9 +90,10 @@ function ListingCard({
     >
       {/* Thumbnail */}
       <div className="flex size-18 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-muted lg:size-28">
-        {imageUrl ? (
+        {imageUrl && imageUrl !== brokenUrl ? (
           <img
             src={imageUrl}
+            onError={() => setBrokenUrl(imageUrl)}
             alt={title}
             className="size-full object-cover"
             loading="lazy"

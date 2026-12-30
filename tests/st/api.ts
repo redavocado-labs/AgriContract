@@ -40,6 +40,25 @@ export async function poll<T>(read: () => Promise<T>, accept: (v: T) => boolean,
   throw new Error(`timed out waiting for ${label}`)
 }
 
+/** A 1x1 PNG uploaded as a product image of this seller (uploadProductImage, #839); its URL goes into imageUrls. */
+async function productImage(user: string): Promise<string> {
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  )
+  const res = await fetch(`${GATEWAY}/api/v1/product-images`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${await token(user)}`,
+      "content-type": "image/png",
+      "idempotency-key": randomUUID(),
+    },
+    body: png,
+  })
+  if (res.status !== 202) throw new Error(`product image: ${res.status} ${(await res.text()).slice(0, 300)}`)
+  return (await res.json()).imageUrl
+}
+
 /** A COFFEE listing of seller1 that a buyer can offer on, built as BF-02 builds it. */
 export async function coffeeListing(suffix = Date.now().toString(36)) {
   const cats = (await api("seller1", "GET", "/api/v1/categories", undefined, 200)).data as { categoryId: string; commodity?: string }[]
@@ -51,7 +70,7 @@ export async function coffeeListing(suffix = Date.now().toString(36)) {
   }
   const name = `Robusta ST ${suffix}`
   const product = (await api("seller1", "POST", "/api/v1/products", {
-    name, unit: "kg", categoryId: category, imageUrls: ["https://example.test/st-robusta.jpg"],
+    name, unit: "kg", categoryId: category, imageUrls: [await productImage("seller1")],
     cropYear: 2026, harvestSeason: "2026/27", certifications: [],
   }, 201)).data
   const plot = (await api("seller1", "POST", "/api/v1/plots", {

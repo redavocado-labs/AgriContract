@@ -526,6 +526,8 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-guest}
+      # Origin of uploaded product image URLs (#839): the gateway as the browser reaches it
+      PRODUCT_IMAGE_PUBLIC_BASE_URL: ${PRODUCT_IMAGE_PUBLIC_BASE_URL:-http://localhost:8080}
       # Forest baseline rows the geo check reads (V9). The demo stack uses demo-daklak-v1 (compose.demo.yml, #725).
       PLOT_FOREST_BASELINE_DATASET_VERSION: ${PLOT_FOREST_BASELINE_DATASET_VERSION:-nf2020v1-forty2020v1-a70-b40-daklak}
       # listBusinessDays (#901); same list as contract-service

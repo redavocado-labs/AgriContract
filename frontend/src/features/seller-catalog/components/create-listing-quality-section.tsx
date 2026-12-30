@@ -1,6 +1,6 @@
 import { SelectDropdown } from "@/shared/ui/select-dropdown"
 import { TextInput } from "@/shared/ui/text-input"
-import { Textarea } from "@/shared/ui/textarea"
+import { ProductImagesField, type ProductImageItem } from "./product-images-field"
 
 export interface CreateListingQualitySectionProps {
   coffeeType: "ROBUSTA" | "ARABICA"
@@ -17,8 +17,10 @@ export interface CreateListingQualitySectionProps {
   onWarehouseLocationChange: (value: string) => void
   estimatedAvailabilityDate: string
   onEstimatedAvailabilityDateChange: (value: string) => void
-  imageUrlsText: string
-  onImageUrlsTextChange: (value: string) => void
+  images: ProductImageItem[]
+  onAddImage: (image: ProductImageItem) => void
+  onRemoveImage: (url: string) => void
+  onUploadingChange: (uploading: boolean) => void
   busy: boolean
 }
 
@@ -37,8 +39,10 @@ export function CreateListingQualitySection({
   onWarehouseLocationChange,
   estimatedAvailabilityDate,
   onEstimatedAvailabilityDateChange,
-  imageUrlsText,
-  onImageUrlsTextChange,
+  images,
+  onAddImage,
+  onRemoveImage,
+  onUploadingChange,
   busy,
 }: CreateListingQualitySectionProps) {
   return (
@@ -113,13 +117,11 @@ export function CreateListingQualitySection({
         />
       </div>
 
-      <Textarea
-        id="listing-images"
-        label="Đường dẫn ảnh sản phẩm (tuỳ chọn, tối đa 5 dòng)"
-        rows={2}
-        placeholder="https://example.com/ca-phe-1.jpg"
-        value={imageUrlsText}
-        onChange={(e) => onImageUrlsTextChange(e.target.value)}
+      <ProductImagesField
+        images={images}
+        onAdd={onAddImage}
+        onRemove={onRemoveImage}
+        onUploadingChange={onUploadingChange}
         disabled={busy}
       />
     </section>

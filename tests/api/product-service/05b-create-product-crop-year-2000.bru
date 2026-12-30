@@ -1,7 +1,7 @@
 meta {
   name: POST /api/v1/products (cropYear 2000, limit → 201)
   type: http
-  seq: 10
+  seq: 11
 }
 
 post {
@@ -22,7 +22,7 @@ body:json {
     "unit": "kg",
     "categoryId": "{{category_id}}",
     "imageUrls": [
-      "https://cdn.agricontract.test/products/ca-phe-robusta-1.jpg"
+      "{{product_image_1}}"
     ],
     "cropYear": 2000
   }

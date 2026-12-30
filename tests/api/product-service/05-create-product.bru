@@ -1,7 +1,7 @@
 meta {
   name: POST /api/v1/products (create product with categoryId + imageUrls)
   type: http
-  seq: 9
+  seq: 10
 }
 
 post {
@@ -21,7 +21,7 @@ body:json {
     "name": "Ca phe Robusta Dak Lak",
     "unit": "kg",
     "categoryId": "{{category_id}}",
-    "imageUrls": ["https://cdn.agricontract.test/products/ca-phe-robusta-1.jpg", "https://cdn.agricontract.test/products/ca-phe-robusta-2.jpg"],
+    "imageUrls": ["{{product_image_1}}", "{{product_image_2}}"],
     "cropYear": 2026,
     "harvestSeason": "Nien vu 2026/27",
     "certifications": ["4C (cam ket)"]
