@@ -212,6 +212,40 @@ Hệ đã có retry + DLX + Outbox + idempotency ở từng service; mục này 
 **Không xử lý được → `PARKED`:** khi developer xác nhận event không còn xử lý được đúng nghĩa (dữ liệu nguồn đã đổi, event lỗi thời so với trạng thái hiện tại) — đánh dấu PARKED + lý do + attribution, **giữ message** theo retention log vận hành (2 năm), không xoá. Hệ quả nghiệp vụ (nếu có) xử lý bù bằng hành động nghiệp vụ có attribution — **tuyệt đối không sửa DB tay** (nguyên tắc 7). DLQ nhóm security/evidence tạo operational alert ngay khi rơi vào (đã chốt ở notification §5) — OPERATOR theo dõi queue hằng ngày, không đợi ai hỏi.
 
 
+### 8b.1 API replay và cách làm (mới, 30/12/2026, #258, D168)
+
+Mỗi service tự giữ và tự replay message của queue mình, cùng một mẫu API: `/api/v1/admin/dlq/{service}/**` (`supplementary-services-api.yaml`, 4 operation `listDeadLetters`, `replayDeadLetter`, `decideDeadLetterReplay`, `parkDeadLetter`).
+
+**Chuyển vào bảng trước, thao tác sau.** Service đọc từng `<queue>.dlq` của mình, ghi vào bảng `dead_letter` rồi mới ack; từ đó message không mất khi RabbitMQ bị xoá và không cần bới queue để duyệt. Mỗi dòng: `dead_letter_id`, `queue`, `original_routing_key`, `event_id` (NULL khi envelope hỏng), `event_type`, `correlation_id`, `occurred_at`, body + header nguyên byte, `status`, `failure_count`, `first_failed_at`, `last_failed_at`. Khoá duy nhất `(queue, event_id)`: message replay lại hỏng tiếp thì mở lại dòng cũ và tăng `failure_count`, không tạo dòng mới. `DlqMonitor` cảnh báo theo số dòng `OPEN` + `PROPOSED`, và vẫn cảnh báo khi `.dlq` còn message chưa chuyển được.
+
+**Gửi lại:** publish nguyên byte vào default exchange với routing key = tên queue (có publisher confirm), nên chỉ service đó nhận lại. Header `x-original-routing-key` giữ key gốc; consumer nào phân nhánh theo routing key thì ưu tiên header này. Mỗi queue phải bind thêm **tên queue** vào DLX của service trỏ về `.dlq` của nó, nếu không message replay hỏng lần nữa sẽ mất. `eventId` và payload không đổi; consumer đã xử lý rồi thì tự bỏ qua.
+
+| Trạng thái | Đi tiếp |
+|---|---|
+| `OPEN` | OPERATOR replay: queue thường → `REPLAYED`; queue cần duyệt → `PROPOSED`. OPERATOR park → `PARKED` |
+| `PROPOSED` | ADMIN duyệt → `REPLAYED`; ADMIN từ chối, hoặc người đề xuất bị khoá → `OPEN` |
+| `REPLAYED` | Hỏng lại → `OPEN`, `failure_count + 1`. Không hỏng lại thì giữ nguyên |
+| `PARKED` | Giữ 2 năm; OPERATOR replay lại được như `OPEN` |
+
+**Cần ADMIN duyệt** (thay cách nhận diện chung chung ở bảng trên; dòng không có trong bảng dưới thì OPERATOR tự replay):
+
+| Service | Routing key / queue cần duyệt |
+|---|---|
+| escrow, bank, audit | Mọi queue: escrow và bank đều ra lệnh tiền (kể cả `contract.signed` → khoá cọc), audit là bằng chứng |
+| contract | `escrow.*`, `inspection.report_confirmed` (kết quả tính ra tiền) |
+| user | `reputation.locked`, `reputation.unlocked` |
+| product, rfq, conversation, analytics | `contract.terminated`, `remedy.*`, `breach.*`, `bank.*`, `escrow.*`, `reputation.locked`, `reputation.unlocked` nếu service có nghe |
+| reputation | `remedy.*`, `breach.*`, `contract.terminated`, `analytics.structuring_pattern_detected` |
+| notification | `notification.contract_anchor_requested`, `notification.milestone_anchor_requested`, `notification.verifier_key_anchor_requested`, `notification.security_lock_changed_requested`, `notification.audit_digest_requested`, `notification.audit_failure_requested`, `notification.reconciliation_mismatch_requested` |
+| inspection, file | Theo luật key chung: `contract.terminated`, `remedy.*`, `breach.*`, `bank.*`, `escrow.*` nếu service có nghe |
+| mọi service | `user.staff_account_changed` (khoá tài khoản nhân viên là việc bảo mật) |
+
+Danh sách nằm trong code của từng service, có test đối chiếu với các queue đang khai báo. Message hỏng envelope (không đọc được `eventId`) không replay được, chỉ park.
+
+**Khoá nhân viên:** service nào có queue cần duyệt thì nghe `user.staff_account_changed` bằng queue + DLQ riêng; `LOCKED` → đề xuất đang chờ của người đó về `OPEN`, ghi lý do. Service đã nghe event này (audit, inspection, reputation) dùng lại consumer có sẵn.
+
+**Vết:** mỗi lần đề xuất, duyệt, từ chối, replay, park, huỷ do khoá nhân viên và mỗi lần hỏng lại là một dòng append-only trong `dead_letter_action` (ai, vai trò, lúc nào, `eventId`, lý do). Không ghi thêm vào chuỗi hash: event được replay tự vào chuỗi như thường. API không trả payload vì có thể chứa dữ liệu cá nhân; developer tra bằng `eventId` + log.
+
 ## 8c. Backup & Disaster Recovery tối thiểu (mới, 18/07/2026)
 
 NFR đã có fault tolerance/observability nhưng chưa đặc tả backup/restore. Policy tối thiểu — không multi-region, chỉ policy + demo restore trên môi trường test:
