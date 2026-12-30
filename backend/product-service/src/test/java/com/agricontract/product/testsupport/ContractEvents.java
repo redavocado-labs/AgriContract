@@ -33,7 +33,7 @@ public final class ContractEvents {
                 "\"%s\":\"2026-11-10T03:00:00Z\"".formatted(timestampField));
     }
 
-    /** @param undeliveredQuantity a JSON number or "null"; null leaves the planned field out (#1117) */
+    /** @param undeliveredQuantity a JSON number or "null"; null leaves the field out, as before #1154 */
     public static Message terminated(UUID eventId, String contractId, String terminationType,
                                      String undeliveredQuantity) {
         return new Message(terminatedBody(eventId, contractId, terminationType, undeliveredQuantity)

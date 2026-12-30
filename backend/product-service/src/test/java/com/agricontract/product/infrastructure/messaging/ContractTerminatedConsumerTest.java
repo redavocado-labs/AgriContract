@@ -47,10 +47,10 @@ class ContractTerminatedConsumerTest {
         when(processedEvents.markProcessed(eq("product-service.contract-terminated"), any())).thenReturn(true);
     }
 
-    // the payload contract-service publishes today, for every frozen terminationType
+    // events published before #1154 have no undeliveredQuantity and can still be in a queue
     @ParameterizedTest
     @EnumSource(TerminationType.class)
-    void eventWithoutThePlannedField_matchesTheFrozenSchema_andIsHandedOver(TerminationType type)
+    void eventWithoutUndeliveredQuantity_matchesTheFrozenSchema_andIsHandedOver(TerminationType type)
             throws IOException {
         String body = terminatedBody(EVENT_ID, CONTRACT_ID, type.name(), null);
         FrozenSchemas.assertEvent("contractTerminated", new ObjectMapper().readTree(body));

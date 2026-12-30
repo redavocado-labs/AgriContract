@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * @param undeliveredQuantity null when nothing was left undelivered, or when the producer does not send it yet (#1117)
+ * @param undeliveredQuantity null when nothing was left undelivered, or when the event was published before #1154
  */
 public record ContractTerminatedCommand(
         UUID eventId,

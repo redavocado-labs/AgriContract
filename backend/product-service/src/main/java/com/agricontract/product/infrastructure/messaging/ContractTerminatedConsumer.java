@@ -25,9 +25,10 @@ import static com.agricontract.product.infrastructure.messaging.ContractEventPay
 import static com.agricontract.product.infrastructure.messaging.ContractEventPayloads.uuidText;
 
 /**
- * Consumes contract.terminated (contracts/events/golden-flow-events.yaml#contractTerminated). undeliveredQuantity is
- * accepted before contract-service sends it (#1117). A malformed event goes straight to the DLQ; processing failures
- * are retried, then dead-lettered. The eventId claim and the use case commit in one transaction.
+ * Consumes contract.terminated (contracts/events/golden-flow-events.yaml#contractTerminated). An event without
+ * undeliveredQuantity is accepted: those published before #1154 can still be in a queue. A malformed event goes
+ * straight to the DLQ; processing failures are retried, then dead-lettered. The eventId claim and the use case commit in
+ * one transaction.
  */
 @Slf4j
 @Component
@@ -39,7 +40,8 @@ public class ContractTerminatedConsumer {
 
     private static final String UNDELIVERED_QUANTITY = "undeliveredQuantity";
 
-    // the frozen payload is closed (additionalProperties: false), plus the planned undeliveredQuantity
+    // the frozen payload is closed (additionalProperties: false). contract-service sends undeliveredQuantity too; the
+    // contract lists it under x-planned-properties until the analytics-service test accepts an optional property
     private static final Set<String> PAYLOAD_FIELDS = Set.of("contractId", "terminationType", "requestedBy",
             "finalBreachingRole", "breachReasonCode", "remedyDecisionId", "breachCaseId", "affectedMilestoneIds",
             "supersededByContractId", "replacesContractId", UNDELIVERED_QUANTITY);
