@@ -6,11 +6,9 @@ import com.agricontract.user.application.service.BankAccountHolders;
 import com.agricontract.user.application.service.OrganizationMemberActions;
 import com.agricontract.user.application.service.RequestFingerprint;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
-import com.agricontract.user.domain.exception.OrganizationNotFoundException;
 import com.agricontract.user.domain.exception.OrganizationPermissionDeniedException;
 import com.agricontract.user.domain.model.Organization;
 import com.agricontract.user.domain.model.OrganizationApplication;
-import com.agricontract.user.domain.model.OrganizationMembership;
 import com.agricontract.user.domain.model.OrganizationProfileChange;
 import com.agricontract.user.domain.model.OrganizationReview;
 import com.agricontract.user.domain.model.vo.AuthorizationStatus;
@@ -18,9 +16,7 @@ import com.agricontract.user.domain.model.vo.OrganizationPermission;
 import com.agricontract.user.domain.model.vo.OrganizationReviewKind;
 import com.agricontract.user.domain.repository.OrganizationApplicationRepository;
 import com.agricontract.user.domain.repository.OrganizationAuthorizationRepository;
-import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
 import com.agricontract.user.domain.repository.OrganizationProfileChangeRepository;
-import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.domain.repository.OrganizationReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,7 +30,8 @@ import java.util.UUID;
  * requestProfileChange for the bank account (design §10.6c): two OPERATORs approve, and the old account stays in use
  * until then. The legal representative asks; ADMINISTER is not enough (D177). While the representative has no account,
  * the member who registered the organization asks, as long as their authorization is valid. One open change per
- * organization (409). The bank is asked for the holder first; no answer means no request (503).
+ * organization (409). Both are checked before the bank is asked for the holder, and again under the lock; no answer
+ * from the bank means no request (503).
  */
 @Service
 @RequiredArgsConstructor
@@ -43,8 +40,6 @@ public class RequestProfileChangeUseCaseImpl implements RequestProfileChangeUseC
     static final String OPERATION = "REQUEST_PROFILE_CHANGE";
 
     private final OrganizationMemberActions actions;
-    private final OrganizationMembershipRepository memberships;
-    private final OrganizationRepository organizations;
     private final OrganizationReviewRepository reviews;
     private final OrganizationProfileChangeRepository changes;
     private final OrganizationApplicationRepository applications;
@@ -55,7 +50,11 @@ public class RequestProfileChangeUseCaseImpl implements RequestProfileChangeUseC
     public ProfileChangeResponse execute(RequestProfileChangeCommand c) {
         String fingerprint = RequestFingerprint.of(c.bankCode(), c.accountNumber());
         String holderName = bankAccountHolders.forCommand(c.actorId(), OPERATION, c.idempotencyKey(), fingerprint,
-                c.bankCode(), c.accountNumber(), () -> legalNameOfOrganizationOf(c.actorId()));
+                c.bankCode(), c.accountNumber(), () -> {
+                    OrganizationMemberActions.Acting caller = actions.unlocked(c.actorId());
+                    requireMayRequest(caller);
+                    return caller.organization().getLegalName();
+                });
         String changeId = actions.run(c.actorId(), OPERATION, c.idempotencyKey(), fingerprint,
                 acting -> request(acting, c, holderName));
         OrganizationProfileChange change = changes.findProfileChange(changeId).orElseThrow();
@@ -64,12 +63,8 @@ public class RequestProfileChangeUseCaseImpl implements RequestProfileChangeUseC
 
     private String request(OrganizationMemberActions.Acting acting, RequestProfileChangeCommand c,
                            String holderName) {
-        requireMayChangeBankAccount(acting);
+        requireMayRequest(acting);
         Organization organization = acting.organization();
-        if (reviews.existsOpen(OrganizationReviewKind.PROFILE_CHANGE, organization.getOrganizationId())) {
-            throw new OrganizationApplicationConflictException("A profile change of this organization is already in"
-                    + " review");
-        }
         OrganizationReview review = OrganizationReview.ofProfileChange(UUID.randomUUID().toString(),
                 organization.getTaxCode(), organization.getOrganizationId(), c.actorId(), acting.now());
         reviews.insert(review);
@@ -81,6 +76,14 @@ public class RequestProfileChangeUseCaseImpl implements RequestProfileChangeUseC
                 Map.of("bankCode", change.bankCode(), "bankAccount", change.maskedBankAccount(),
                         "accountHolderName", change.bankAccountHolderName()), acting.now());
         return change.changeId();
+    }
+
+    private void requireMayRequest(OrganizationMemberActions.Acting acting) {
+        requireMayChangeBankAccount(acting);
+        if (reviews.existsOpen(OrganizationReviewKind.PROFILE_CHANGE, acting.organization().getOrganizationId())) {
+            throw new OrganizationApplicationConflictException("A profile change of this organization is already in"
+                    + " review");
+        }
     }
 
     private void requireMayChangeBankAccount(OrganizationMemberActions.Acting acting) {
@@ -109,11 +112,5 @@ public class RequestProfileChangeUseCaseImpl implements RequestProfileChangeUseC
         Instant end = acting.caller().getAuthorizationExpiresAt();
         return opening.getRequestedPermissions().equals(Set.of(OrganizationPermission.TRADE))
                 && end != null && !acting.now().isAfter(end);
-    }
-
-    private String legalNameOfOrganizationOf(String userId) {
-        return memberships.findByUser(userId).map(OrganizationMembership::getOrganizationId)
-                .flatMap(organizations::findById).map(Organization::getLegalName)
-                .orElseThrow(() -> OrganizationNotFoundException.organization("of user " + userId));
     }
 }
