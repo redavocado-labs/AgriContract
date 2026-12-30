@@ -1,6 +1,5 @@
 package com.agricontract.user.infrastructure.web.dto;
 
-import com.agricontract.user.domain.model.vo.VerificationStatus;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
@@ -8,7 +7,7 @@ import lombok.Data;
 // Queue order is fixed server-side (oldest registration first), so no sort parameters are accepted.
 @Data
 public class AdminUserQueryRequest {
-    private VerificationStatus verificationStatus;
+    private VerificationStatusParam verificationStatus;
 
     @Min(0)
     @Max(10000)

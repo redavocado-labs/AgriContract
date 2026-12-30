@@ -7,7 +7,7 @@ import com.agricontract.product.application.dto.ListingSearchQuery;
 import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.application.dto.ReleaseListingReservationRequest;
 import com.agricontract.product.application.dto.ReputationLookup;
-import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.ReserveListingQuantityRequest;
 import com.agricontract.product.application.dto.SellerListingPage;
 import com.agricontract.product.application.dto.UserEligibility;
@@ -99,8 +99,8 @@ class SavedListingIntegrationTest {
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
 
     private static final String SELLER = "seller-1";
-    private static final ReputationViewer BUYER = new ReputationViewer("buyer-1", List.of("BUYER"));
-    private static final ReputationViewer OTHER_BUYER = new ReputationViewer("buyer-2", List.of("BUYER"));
+    private static final ListingCaller BUYER = new ListingCaller("buyer-1", List.of("ROLE_BUYER"));
+    private static final ListingCaller OTHER_BUYER = new ListingCaller("buyer-2", List.of("ROLE_BUYER"));
     private static final PageQuery PAGE = PageQuery.of(0, 20);
 
     @Autowired private SaveListingUseCase save;
@@ -132,7 +132,7 @@ class SavedListingIntegrationTest {
         return "key-" + keys.incrementAndGet();
     }
 
-    private List<String> savedIds(ReputationViewer buyer) {
+    private List<String> savedIds(ListingCaller buyer) {
         return savedListings.execute(buyer, PAGE).page().content().stream()
                 .map(item -> item.listing().listingId()).toList();
     }
@@ -197,7 +197,7 @@ class SavedListingIntegrationTest {
         assertThat(getListing.execute("listing-2", BUYER).saved()).isFalse();
         assertThat(getListing.execute("listing-1", OTHER_BUYER).saved()).isFalse();
         assertThat(getListing.execute("listing-1", null).saved()).isNull();
-        assertThat(getListing.execute("listing-1", new ReputationViewer(SELLER, List.of("SELLER"))).saved())
+        assertThat(getListing.execute("listing-1", new ListingCaller(SELLER, List.of("ROLE_SELLER"))).saved())
                 .isNull();
 
         assertThat(search.execute(new ListingSearchQuery(PAGE, null, BUYER)).page().content())

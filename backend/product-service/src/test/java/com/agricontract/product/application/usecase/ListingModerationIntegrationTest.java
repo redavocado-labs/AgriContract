@@ -7,7 +7,7 @@ import com.agricontract.product.application.dto.ListingSearchQuery;
 import com.agricontract.product.application.dto.PagedResult;
 import com.agricontract.product.application.dto.ReleaseListingReservationRequest;
 import com.agricontract.product.application.dto.ReputationLookup;
-import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.ReserveListingQuantityRequest;
 import com.agricontract.product.application.dto.SellerListingPage;
 import com.agricontract.product.application.dto.StaffListingRow;
@@ -129,7 +129,7 @@ class ListingModerationIntegrationTest {
     private static final String OPERATOR = "operator-1";
     private static final ListingId LISTING_ID = new ListingId("listing-1");
     private static final ListingId OTHER_ID = new ListingId("listing-2");
-    private static final ReputationViewer BUYER = new ReputationViewer("buyer-1", List.of("BUYER"));
+    private static final ListingCaller BUYER = new ListingCaller("buyer-1", List.of("ROLE_BUYER"));
     private static final PageQuery PAGE = PageQuery.of(0, 20);
 
     @Autowired private ModerateListingUseCase moderate;
@@ -192,7 +192,7 @@ class ListingModerationIntegrationTest {
                 }).toList();
     }
 
-    private List<String> searchIds(ReputationViewer viewer) {
+    private List<String> searchIds(ListingCaller viewer) {
         return search.execute(new ListingSearchQuery(PAGE, null, viewer)).page().content().stream()
                 .map(item -> item.listing().listingId()).toList();
     }
@@ -212,17 +212,17 @@ class ListingModerationIntegrationTest {
         assertThatThrownBy(() -> getListing.execute(LISTING_ID.value(), null))
                 .isInstanceOf(ListingNotFoundException.class);
         ListingResponse asSeller = getListing.execute(LISTING_ID.value(),
-                new ReputationViewer(SELLER, List.of("SELLER")));
+                new ListingCaller(SELLER, List.of("ROLE_SELLER")));
         assertThat(asSeller.suspended()).isTrue();
         assertThat(asSeller.suspendedReason()).isEqualTo("Anh sai san pham");
-        assertThat(getListing.execute(LISTING_ID.value(), new ReputationViewer(OPERATOR, List.of("OPERATOR")))
+        assertThat(getListing.execute(LISTING_ID.value(), new ListingCaller(OPERATOR, List.of("ROLE_OPERATOR")))
                 .suspended()).isTrue();
         // status, inventory and the version token stay
         Listing stored = listingRepository.findById(LISTING_ID).orElseThrow();
         assertThat(stored.getStatus()).isEqualTo(ListingStatus.AVAILABLE);
         assertThat(stored.getVersionToken()).isEqualTo(tokenBefore);
         // a listing that is not suspended shows suspended false to its seller and nothing to a buyer
-        assertThat(getListing.execute(OTHER_ID.value(), new ReputationViewer(SELLER, List.of("SELLER"))).suspended())
+        assertThat(getListing.execute(OTHER_ID.value(), new ListingCaller(SELLER, List.of("ROLE_SELLER"))).suspended())
                 .isFalse();
         assertThat(getListing.execute(OTHER_ID.value(), BUYER).suspended()).isNull();
     }

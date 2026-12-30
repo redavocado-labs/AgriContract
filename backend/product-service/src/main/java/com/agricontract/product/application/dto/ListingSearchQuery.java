@@ -7,14 +7,14 @@ import java.util.Objects;
 
 /**
  * @param minSellerScore null = no reputation filter
- * @param viewer         null = anonymous search
+ * @param caller         null = anonymous search
  * @param filter         the database filters and sort (#901)
  */
-public record ListingSearchQuery(PageQuery page, Integer minSellerScore, ReputationViewer viewer,
+public record ListingSearchQuery(PageQuery page, Integer minSellerScore, ListingCaller caller,
                                  ListingSearchFilter filter) {
 
-    public ListingSearchQuery(PageQuery page, Integer minSellerScore, ReputationViewer viewer) {
-        this(page, minSellerScore, viewer, ListingSearchFilter.NONE);
+    public ListingSearchQuery(PageQuery page, Integer minSellerScore, ListingCaller caller) {
+        this(page, minSellerScore, caller, ListingSearchFilter.NONE);
     }
 
     public ListingSearchQuery {

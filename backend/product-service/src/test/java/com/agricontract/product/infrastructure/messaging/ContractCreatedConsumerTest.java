@@ -4,13 +4,17 @@ import com.agricontract.product.application.dto.ContractCreatedCommand;
 import com.agricontract.product.application.exception.InvalidEventPayloadException;
 import com.agricontract.product.application.usecase.ConfirmContractCreatedUseCase;
 import com.agricontract.eventing.EventEnvelopeCodec;
+import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.product.infrastructure.contract.FrozenSchemas;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -19,6 +23,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class ContractCreatedConsumerTest {
@@ -28,7 +33,23 @@ class ContractCreatedConsumerTest {
     private static final String LISTING_ID = "c4ca4238-a0b9-4382-8dcc-509a6f75849b";
 
     private final ConfirmContractCreatedUseCase useCase = mock(ConfirmContractCreatedUseCase.class);
-    private final ContractCreatedConsumer consumer = new ContractCreatedConsumer(new EventEnvelopeCodec(), useCase);
+    private final ProcessedEventStore processedEvents = mock(ProcessedEventStore.class);
+    private final ContractCreatedConsumer consumer = new ContractCreatedConsumer(new EventEnvelopeCodec(), processedEvents,
+            useCase, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+
+    @BeforeEach
+    void firstDelivery() {
+        when(processedEvents.markProcessed(eq("product-service.contract-created"), any())).thenReturn(true);
+    }
+
+    @Test
+    void eventAlreadyClaimed_isAckedWithoutTheUseCase() {
+        when(processedEvents.markProcessed(any(), any())).thenReturn(false);
+
+        consumer.onContractCreated(message(event("contract.created", "40")));
+
+        verify(useCase, never()).execute(any());
+    }
 
     @Test
     void validEvent_isHandedToUseCaseWithExactQuantity() {
@@ -95,6 +116,7 @@ class ContractCreatedConsumerTest {
         assertThatThrownBy(() -> consumer.onContractCreated(message(body)))
                 .isInstanceOf(InvalidEventPayloadException.class);
         verify(useCase, never()).execute(any());
+        verify(processedEvents, never()).markProcessed(any(), any());
     }
 
     private static String event(String eventType, String quantity) {

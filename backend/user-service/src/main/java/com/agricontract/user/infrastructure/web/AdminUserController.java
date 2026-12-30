@@ -15,6 +15,7 @@ import com.agricontract.user.application.usecase.VerifyUserUseCase;
 import com.agricontract.user.common.PaginatedResponse;
 import com.agricontract.user.infrastructure.web.dto.AdminUserQueryRequest;
 import com.agricontract.user.infrastructure.web.dto.RejectUserRequest;
+import com.agricontract.user.infrastructure.web.dto.VerificationStatusParam;
 import com.agricontract.user.infrastructure.web.dto.VerifyUserRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,8 @@ public class AdminUserController {
             @ModelAttribute @Valid AdminUserQueryRequest request
     ) {
         PageResult<KycQueueItemResponse> result = listUsersByVerificationStatusUseCase.execute(
-                new ListUsersByVerificationStatusCommand(request.getVerificationStatus(), request.getPage(), request.getSize()));
+                new ListUsersByVerificationStatusCommand(VerificationStatusParam.toDomain(
+                        request.getVerificationStatus()), request.getPage(), request.getSize()));
         return ResponseEntity.ok(PaginatedResponse.of(
                 result.content(), result.page(), result.size(), result.totalElements()));
     }

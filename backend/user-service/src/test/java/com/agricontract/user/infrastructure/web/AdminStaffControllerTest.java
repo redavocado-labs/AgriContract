@@ -122,6 +122,18 @@ class AdminStaffControllerTest {
         verifyNoInteractions(createUseCase);
     }
 
+    // an ordinal or a role that does not exist fails in Jackson, not in validation
+    @Test
+    void create_roleThatIsNotARoleName_isAMalformedRequest() throws Exception {
+        for (String role : List.of("4", "\"4\"", "\"operator\"", "\"MANAGER\"")) {
+            mockMvc.perform(json(as(post("/api/v1/admin/staff"), "ADMIN"),
+                            "{\"email\":\"op@example.test\",\"displayName\":\"Ban Van hanh\",\"role\":" + role + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+        }
+        verifyNoInteractions(createUseCase);
+    }
+
     @Test
     void create_invalidBodies_areBadRequests() throws Exception {
         for (String body : List.of(

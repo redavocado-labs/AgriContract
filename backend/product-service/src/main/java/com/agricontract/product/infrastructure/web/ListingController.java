@@ -2,6 +2,7 @@ package com.agricontract.product.infrastructure.web;
 
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.ListingFacetsResponse;
 import com.agricontract.product.application.dto.ListingQueryRequest;
 import com.agricontract.product.application.dto.ListingResponse;
@@ -11,7 +12,6 @@ import com.agricontract.product.application.dto.ListingSearchResponse;
 import com.agricontract.product.application.dto.ListingSearchResult;
 import com.agricontract.product.application.dto.ListingSuggestion;
 import com.agricontract.product.application.dto.PagedResult;
-import com.agricontract.product.application.dto.ReputationViewer;
 import com.agricontract.product.application.dto.SavedListingsRequest;
 import com.agricontract.product.application.dto.SellerListingPage;
 import com.agricontract.product.application.usecase.*;
@@ -52,28 +52,24 @@ public class ListingController {
             @ModelAttribute @Valid ListingSearchRequest request, Authentication authentication) {
         PageQuery page = request.toPageQuery();
         ListingSearchResult result = listActiveListingsUseCase.execute(new ListingSearchQuery(
-                page, request.getMinSellerScore(), viewer(authentication), request.toFilter()));
+                page, request.getMinSellerScore(), caller(authentication), request.toFilter()));
         return ResponseEntity.ok(new ListingSearchResponse(PaginatedResponse.from(result.page(), page),
                 result.reputationStatus(),
                 result.facets() == null ? null : ListingFacetsResponse.from(result.facets())));
     }
 
-    private static ReputationViewer viewer(Authentication authentication) {
+    private static ListingCaller caller(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof String userId)) {
             return null;
         }
-        List<String> roles = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .filter(authority -> authority.startsWith("ROLE_"))
-                .map(authority -> authority.substring("ROLE_".length()))
-                .toList();
-        return roles.isEmpty() ? null : new ReputationViewer(userId, roles);
+        return new ListingCaller(userId, authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority).toList());
     }
 
     @GetMapping("/{listingId}")
     public ResponseEntity<ListingResponse> getListing(@PathVariable String listingId, Authentication authentication) {
-        return ResponseEntity.ok(getListingUseCase.execute(listingId, viewer(authentication)));
+        return ResponseEntity.ok(getListingUseCase.execute(listingId, caller(authentication)));
     }
 
     /** suggestListings (#901): public; at most 10 product names, then regions. */
@@ -89,7 +85,7 @@ public class ListingController {
     public ResponseEntity<ListingSearchResponse> listSavedListings(@ModelAttribute @Valid SavedListingsRequest request,
                                                                    Authentication authentication) {
         PageQuery page = request.toPageQuery();
-        ListingSearchResult result = listSavedListingsUseCase.execute(viewer(authentication), page);
+        ListingSearchResult result = listSavedListingsUseCase.execute(caller(authentication), page);
         return ResponseEntity.ok(new ListingSearchResponse(
                 PaginatedResponse.from(result.page(), page), result.reputationStatus()));
     }

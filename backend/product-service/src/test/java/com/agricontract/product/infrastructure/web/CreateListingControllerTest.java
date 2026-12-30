@@ -1,7 +1,7 @@
 package com.agricontract.product.infrastructure.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import com.agricontract.product.application.dto.ReputationViewer;
+import com.agricontract.product.application.dto.ListingCaller;
 import com.agricontract.product.application.dto.ReputationStatus;
 import com.agricontract.product.application.dto.ListingSearchItem;
 import com.agricontract.product.application.dto.ListingSearchResult;
@@ -438,7 +438,7 @@ class CreateListingControllerTest {
                 .andReturn().getResponse().getContentAsString();
         FrozenSchemas.assertApiSchema(FrozenSchemas.SUPPLEMENTARY_API, "ListingSearchPage",
                 objectMapper.readTree(body));
-        verify(listSavedListingsUseCase).execute(new ReputationViewer(SELLER, List.of("BUYER")), PageQuery.of(1, 5));
+        verify(listSavedListingsUseCase).execute(new ListingCaller(SELLER, List.of("ROLE_BUYER")), PageQuery.of(1, 5));
 
         as("BUYER", get("/api/v1/listings/saved").param("size", "101")).andExpect(status().isBadRequest());
         as("SELLER", get("/api/v1/listings/saved")).andExpect(status().isForbidden());
@@ -472,7 +472,7 @@ class CreateListingControllerTest {
         as("BUYER", get("/api/v1/listings/{id}", LISTING))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.saved").value(false));
-        verify(getListingUseCase).execute(LISTING, new ReputationViewer(SELLER, List.of("BUYER")));
+        verify(getListingUseCase).execute(LISTING, new ListingCaller(SELLER, List.of("ROLE_BUYER")));
     }
 
     @Test

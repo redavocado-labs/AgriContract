@@ -3,14 +3,17 @@ package com.agricontract.product.infrastructure.messaging;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.InvalidEnvelopeException;
+import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.product.application.exception.InvalidEventPayloadException;
 import com.agricontract.product.application.dto.ContractCreatedCommand;
 import com.agricontract.product.application.usecase.ConfirmContractCreatedUseCase;
 import com.agricontract.product.infrastructure.config.RabbitMQConfig;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.DateTimeException;
@@ -26,30 +29,48 @@ import static com.agricontract.product.infrastructure.messaging.ContractEventPay
  * Consumes contract.created (contracts/events/golden-flow-events.yaml#contractCreated). The envelope is validated by
  * the shared EventEnvelopeCodec; only the contract.created payload is checked here. A malformed event is rejected
  * straight to the DLQ (not retried, see RabbitMQConfig); processing failures are retried, then dead-lettered.
+ * The eventId claim and the use case commit in one transaction: a redelivery is skipped, a failure leaves no claim.
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ContractCreatedConsumer {
+
+    // stored in processed_event (V22 backfills it): renaming it would process old events again
+    static final String CONSUMER_NAME = "product-service.contract-created";
 
     // the frozen payload is closed (additionalProperties: false)
     private static final Set<String> PAYLOAD_FIELDS = Set.of("contractId", "listingId", "reservedQuantity", "createdAt");
 
     private final EventEnvelopeCodec codec;
+    private final ProcessedEventStore processedEvents;
     private final ConfirmContractCreatedUseCase confirmContractCreatedUseCase;
-
-    public ContractCreatedConsumer(EventEnvelopeCodec codec, ConfirmContractCreatedUseCase confirmContractCreatedUseCase) {
-        this.codec = codec;
-        this.confirmContractCreatedUseCase = confirmContractCreatedUseCase;
-    }
+    private final TransactionTemplate transactionTemplate;
 
     @RabbitListener(queues = RabbitMQConfig.CONTRACT_CREATED_QUEUE)
     public void onContractCreated(Message message) {
-        confirmContractCreatedUseCase.execute(parse(message));
+        EventEnvelope event = parse(message);
+        ContractCreatedCommand command = toCommand(event);
+        transactionTemplate.executeWithoutResult(status -> {
+            if (!processedEvents.markProcessed(CONSUMER_NAME, event)) {
+                log.debug("Skipping duplicate contract.created {} for contract {}", command.eventId(),
+                        command.contractId());
+                return;
+            }
+            confirmContractCreatedUseCase.execute(command);
+        });
     }
 
-    private ContractCreatedCommand parse(Message message) {
+    private EventEnvelope parse(Message message) {
         try {
-            EventEnvelope event = codec.parse(message.getBody());
+            return codec.parse(message.getBody());
+        } catch (InvalidEnvelopeException | IllegalArgumentException e) {
+            throw rejected(e);
+        }
+    }
+
+    private ContractCreatedCommand toCommand(EventEnvelope event) {
+        try {
             if (!"contract.created".equals(event.eventType())
                     || !"contract-service".equals(event.producer())
                     || event.eventVersion() != 1) {
@@ -69,9 +90,13 @@ public class ContractCreatedConsumer {
                     uuidText(payload, "contractId"),
                     uuidText(payload, "listingId"),
                     reservedQuantity);
-        } catch (InvalidEnvelopeException | IllegalArgumentException | DateTimeException e) {
-            log.error("event=contract_created_rejected alert=OPERATOR reason={}", e.getMessage());
-            throw new InvalidEventPayloadException("Invalid contract.created event", e);
+        } catch (IllegalArgumentException | DateTimeException e) {
+            throw rejected(e);
         }
+    }
+
+    private static InvalidEventPayloadException rejected(RuntimeException e) {
+        log.error("event=contract_created_rejected alert=OPERATOR reason={}", e.getMessage());
+        return new InvalidEventPayloadException("Invalid contract.created event", e);
     }
 }

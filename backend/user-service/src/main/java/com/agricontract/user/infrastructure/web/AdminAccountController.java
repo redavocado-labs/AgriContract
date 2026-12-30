@@ -3,6 +3,7 @@ package com.agricontract.user.infrastructure.web;
 import com.agricontract.user.application.dto.SearchAccountsQuery;
 import com.agricontract.user.application.usecase.SearchAccountsUseCase;
 import com.agricontract.user.infrastructure.web.dto.AccountPageResponse;
+import com.agricontract.user.infrastructure.web.dto.RoleParam;
 import com.agricontract.user.infrastructure.web.dto.SearchAccountsRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class AdminAccountController {
     @GetMapping
     public AccountPageResponse search(@ModelAttribute @Valid SearchAccountsRequest request) {
         return AccountPageResponse.from(searchAccountsUseCase.execute(
-                new SearchAccountsQuery(request.getQ(), request.getRole(), request.getPage(), request.getSize())));
+                new SearchAccountsQuery(request.getQ(), RoleParam.toDomain(request.getRole()),
+                        request.getPage(), request.getSize())));
     }
 }

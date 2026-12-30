@@ -1,6 +1,7 @@
 package com.agricontract.product.application.usecase;
 
-import com.agricontract.product.application.dto.ContractLifecycleCommand;
+import com.agricontract.eventing.EventEnvelopeCodec;
+import com.agricontract.eventing.inbox.ProcessedEventStore;
 import com.agricontract.product.application.dto.ReleaseListingReservationRequest;
 import com.agricontract.product.application.dto.ReserveListingQuantityRequest;
 import com.agricontract.product.application.exception.ReservationNotReadyException;
@@ -10,6 +11,7 @@ import com.agricontract.product.domain.model.vo.*;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.ReservationRepository;
 import com.agricontract.product.infrastructure.config.ClockConfig;
+import com.agricontract.product.infrastructure.messaging.ContractLifecycleConsumer;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapperImpl;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
@@ -17,11 +19,13 @@ import com.agricontract.product.infrastructure.persistence.mapper.ReservationMap
 import com.agricontract.product.infrastructure.persistence.repository.ListingRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ProcessedContractEventRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ReservationRepositoryImpl;
+import com.agricontract.product.testsupport.ContractEvents;
 import com.agricontract.product.testsupport.GoodsFixtures;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.amqp.core.Message;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -57,7 +61,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import({ListingRepositoryImpl.class, ReservationRepositoryImpl.class, ProcessedContractEventRepositoryImpl.class,
         ListingMapperImpl.class, ReservationMapperImpl.class, PlotRegistryMapperImpl.class, ClockConfig.class,
         ReserveListingQuantityUseCaseImpl.class, ReleaseListingReservationUseCaseImpl.class, ReservationReleaser.class,
-        ApplyContractLifecycleEventUseCaseImpl.class, SpringTransactionRunner.class})
+        ApplyContractLifecycleEventUseCaseImpl.class, SpringTransactionRunner.class, ContractLifecycleConsumer.class,
+        EventEnvelopeCodec.class, ProcessedEventStore.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)
 @ExtendWith(OutputCaptureExtension.class)
@@ -67,18 +72,19 @@ class ContractLifecycleIntegrationTest {
     @ServiceConnection
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
 
-    private static final ListingId LISTING_ID = new ListingId("listing-1");
-    private static final String CONTRACT = "contract-1";
+    private static final ListingId LISTING_ID = new ListingId("c4ca4238-a0b9-4382-8dcc-509a6f75849b");
+    private static final String CONTRACT = "8f14e45f-ceea-467a-9575-6b4a8a0f3c21";
 
     @Autowired private ReserveListingQuantityUseCase reserveUseCase;
     @Autowired private ReleaseListingReservationUseCase compensation;
-    @Autowired private ApplyContractLifecycleEventUseCase lifecycle;
+    @Autowired private ContractLifecycleConsumer consumer;
     @Autowired private ListingRepository listingRepository;
     @Autowired private ReservationRepository reservationRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("DELETE FROM processed_event");
         jdbcTemplate.update("DELETE FROM processed_contract_events");
         PlotFixtures.deletePlotsAndListings(jdbcTemplate);
         PlotFixtures.insertRegistryEntry(jdbcTemplate, PlotFixtures.PLOT_ID, "seller-1");
@@ -102,8 +108,8 @@ class ContractLifecycleIntegrationTest {
         apply(CONTRACT_SIGNED);
         UUID eventId = UUID.randomUUID();
 
-        lifecycle.execute(command(eventId, CONTRACT_ACTIVATED, "40"));
-        lifecycle.execute(command(eventId, CONTRACT_ACTIVATED, "40"));
+        deliver(eventId, CONTRACT_ACTIVATED, "40");
+        deliver(eventId, CONTRACT_ACTIVATED, "40");
         apply(CONTRACT_ACTIVATED);
 
         assertThat(status()).isEqualTo(ReservationStatus.COMMITTED);
@@ -115,13 +121,13 @@ class ContractLifecycleIntegrationTest {
     void activatedBeforeSigned_isRetried_withNothingRecorded_thenAppliesInOrder() {
         UUID activated = UUID.randomUUID();
 
-        assertThatThrownBy(() -> lifecycle.execute(command(activated, CONTRACT_ACTIVATED, "40")))
+        assertThatThrownBy(() -> deliver(activated, CONTRACT_ACTIVATED, "40"))
                 .isInstanceOf(ReservationNotReadyException.class);
         assertThat(status()).isEqualTo(ReservationStatus.RESERVED);
         assertThat(recorded(activated)).isZero();
 
         apply(CONTRACT_SIGNED);
-        lifecycle.execute(command(activated, CONTRACT_ACTIVATED, "40"));
+        deliver(activated, CONTRACT_ACTIVATED, "40");
 
         assertThat(status()).isEqualTo(ReservationStatus.COMMITTED);
     }
@@ -131,8 +137,8 @@ class ContractLifecycleIntegrationTest {
         apply(CONTRACT_SIGNED);
         UUID eventId = UUID.randomUUID();
 
-        lifecycle.execute(command(eventId, CONTRACT_ACTIVATION_FAILED, "40"));
-        lifecycle.execute(command(eventId, CONTRACT_ACTIVATION_FAILED, "40"));
+        deliver(eventId, CONTRACT_ACTIVATION_FAILED, "40");
+        deliver(eventId, CONTRACT_ACTIVATION_FAILED, "40");
         apply(CONTRACT_ACTIVATION_FAILED);
 
         assertThat(status()).isEqualTo(ReservationStatus.RELEASED);
@@ -155,8 +161,8 @@ class ContractLifecycleIntegrationTest {
         apply(CONTRACT_ACTIVATED);
         UUID eventId = UUID.randomUUID();
 
-        lifecycle.execute(command(eventId, CONTRACT_ACTIVATION_FAILED, "40"));
-        lifecycle.execute(command(eventId, CONTRACT_ACTIVATION_FAILED, "40"));
+        deliver(eventId, CONTRACT_ACTIVATION_FAILED, "40");
+        deliver(eventId, CONTRACT_ACTIVATION_FAILED, "40");
 
         assertThat(status()).isEqualTo(ReservationStatus.COMMITTED);
         assertThat(available()).isEqualByComparingTo("60");
@@ -167,8 +173,8 @@ class ContractLifecycleIntegrationTest {
     void withdrawn_releasesOnce() {
         UUID eventId = UUID.randomUUID();
 
-        lifecycle.execute(command(eventId, CONTRACT_WITHDRAWN, "40"));
-        lifecycle.execute(command(eventId, CONTRACT_WITHDRAWN, "40"));
+        deliver(eventId, CONTRACT_WITHDRAWN, "40");
+        deliver(eventId, CONTRACT_WITHDRAWN, "40");
 
         assertThat(status()).isEqualTo(ReservationStatus.RELEASED);
         assertThat(available()).isEqualByComparingTo("100");
@@ -221,7 +227,7 @@ class ContractLifecycleIntegrationTest {
 
     @Test
     void eventThatDoesNotMatchTheReservation_isAlerted_andChangesNothing(CapturedOutput output) {
-        lifecycle.execute(command(UUID.randomUUID(), CONTRACT_WITHDRAWN, "39"));
+        deliver(UUID.randomUUID(), CONTRACT_WITHDRAWN, "39");
 
         assertThat(status()).isEqualTo(ReservationStatus.RESERVED);
         assertThat(available()).isEqualByComparingTo("60");
@@ -230,8 +236,8 @@ class ContractLifecycleIntegrationTest {
 
     @Test
     void eventWithoutReservation_isAlerted(CapturedOutput output) {
-        lifecycle.execute(new ContractLifecycleCommand(UUID.randomUUID(), CONTRACT_SIGNED, "contract-x",
-                LISTING_ID.value(), new BigDecimal("40")));
+        consumer.onContractSigned(ContractEvents.signed(UUID.randomUUID(), UUID.randomUUID().toString(),
+                LISTING_ID.value(), "40"));
 
         assertThat(output.getAll()).contains("event=contract_signed_without_reservation alert=OPERATOR");
     }
@@ -243,17 +249,46 @@ class ContractLifecycleIntegrationTest {
         // restoring 40 onto a full listing would exceed what it offers
         jdbcTemplate.update("UPDATE listings SET quantity_available = 100 WHERE listing_id = ?", LISTING_ID.value());
 
-        assertThatThrownBy(() -> lifecycle.execute(command(eventId, CONTRACT_WITHDRAWN, "40")))
+        assertThatThrownBy(() -> deliver(eventId, CONTRACT_WITHDRAWN, "40"))
                 .isInstanceOf(InventoryInvariantViolationException.class);
 
         assertThat(status()).isEqualTo(ReservationStatus.RESERVED);
         assertThat(recorded(eventId)).isZero();
 
         jdbcTemplate.update("UPDATE listings SET quantity_available = 60 WHERE listing_id = ?", LISTING_ID.value());
-        lifecycle.execute(command(eventId, CONTRACT_WITHDRAWN, "40"));
+        deliver(eventId, CONTRACT_WITHDRAWN, "40");
 
         assertThat(status()).isEqualTo(ReservationStatus.RELEASED);
         assertThat(available()).isEqualByComparingTo("100");
+        assertThat(recorded(eventId)).isEqualTo(1);
+    }
+
+    // the second delivery waits on the claim of the first, then is skipped instead of failing
+    @Test
+    void sameEventDeliveredConcurrently_isAppliedOnce_andNeitherFails(CapturedOutput output) throws Exception {
+        apply(CONTRACT_SIGNED);
+        apply(CONTRACT_ACTIVATED);
+        UUID eventId = UUID.randomUUID();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<?>> runs = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                runs.add(pool.submit(() -> {
+                    start.await();
+                    deliver(eventId, CONTRACT_WITHDRAWN, "40");
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> run : runs) {
+                run.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(occurrences(output, "event=contract_withdrawn_after_sign alert=OPERATOR")).isEqualTo(1);
         assertThat(recorded(eventId)).isEqualTo(1);
     }
 
@@ -267,7 +302,7 @@ class ContractLifecycleIntegrationTest {
                     CONTRACT_ACTIVATION_FAILED, CONTRACT_ACTIVATION_FAILED)) {
                 runs.add(pool.submit(() -> {
                     start.await();
-                    lifecycle.execute(command(UUID.randomUUID(), type, "40"));
+                    deliver(UUID.randomUUID(), type, "40");
                     return null;
                 }));
             }
@@ -286,11 +321,26 @@ class ContractLifecycleIntegrationTest {
     // ---------- helpers ----------
 
     private void apply(ContractLifecycleEventType type) {
-        lifecycle.execute(command(UUID.randomUUID(), type, "40"));
+        deliver(UUID.randomUUID(), type, "40");
     }
 
-    private static ContractLifecycleCommand command(UUID eventId, ContractLifecycleEventType type, String quantity) {
-        return new ContractLifecycleCommand(eventId, type, CONTRACT, LISTING_ID.value(), new BigDecimal(quantity));
+    // through the consumer: the eventId claim and the transition share its transaction
+    private void deliver(UUID eventId, ContractLifecycleEventType type, String quantity) {
+        switch (type) {
+            case CONTRACT_SIGNED -> consumer.onContractSigned(
+                    ContractEvents.signed(eventId, CONTRACT, LISTING_ID.value(), quantity));
+            case CONTRACT_ACTIVATED -> consumer.onContractActivated(inventory(eventId, type, "activatedAt", quantity));
+            case CONTRACT_ACTIVATION_FAILED -> consumer.onContractActivationFailed(
+                    inventory(eventId, type, "activationFailedAt", quantity));
+            case CONTRACT_WITHDRAWN -> consumer.onContractWithdrawn(inventory(eventId, type, "withdrawnAt", quantity));
+            default -> throw new IllegalArgumentException("not a lifecycle consumer event: " + type);
+        }
+    }
+
+    private static Message inventory(UUID eventId, ContractLifecycleEventType type, String timestampField,
+                                     String quantity) {
+        return ContractEvents.inventory(eventId, type.wireName(), timestampField, CONTRACT, LISTING_ID.value(),
+                quantity);
     }
 
     private void reserve(String contractId, String quantity) {
@@ -308,8 +358,8 @@ class ContractLifecycleIntegrationTest {
     }
 
     private int recorded(UUID eventId) {
-        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM processed_contract_events WHERE event_id = ?",
-                Integer.class, eventId.toString());
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM processed_event WHERE event_id = ?"
+                + " AND consumer_name = 'product-service.contract-lifecycle'", Integer.class, eventId.toString());
     }
 
     private static int occurrences(CapturedOutput output, String text) {

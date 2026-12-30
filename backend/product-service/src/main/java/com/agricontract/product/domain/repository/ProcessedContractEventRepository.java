@@ -5,15 +5,13 @@ import com.agricontract.product.domain.model.vo.ContractLifecycleEventType;
 
 import java.util.UUID;
 
-/** Durable dedup store for consumed contract lifecycle events, keyed by envelope eventId. */
+/**
+ * Which contract lifecycle events were applied, looked up by contract: the orphan reaper and contract.signed need it.
+ * Not the dedup store: the consumer claims the eventId in the shared processed_event table (#881).
+ */
 public interface ProcessedContractEventRepository {
 
-    boolean exists(UUID eventId);
-
-    /**
-     * Insert only — a concurrent duplicate delivery violates the primary key, rolls back the caller's
-     * transaction and is skipped on redelivery.
-     */
+    /** Commits with the caller's transaction. Recording the same eventId again keeps one row. */
     void record(UUID eventId, ContractLifecycleEventType eventType, ContractId contractId);
 
     /** Latest committed state (locking read), so a caller holding the reservation lock sees a just-committed event. */
