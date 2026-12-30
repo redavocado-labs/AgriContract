@@ -125,11 +125,12 @@ public class JdbcRemedyDecisionRepository implements RemedyDecisionRepository {
 
     @Override
     public Set<String> adjudicatedMilestones(String contractId) {
-        return Set.copyOf(jdbc.queryForList("SELECT DISTINCT milestone_id FROM remedy_decision"
-                + " WHERE contract_id = ? AND milestone_id IS NOT NULL AND status = 'FINALIZED'"
-                // #239: the SYSTEM funding-failure attribution moves no money, so its batch is still the termination's
-                // to refund and still counts in the penalty base.
-                + " AND NOT (decision_source = 'SYSTEM' AND breach_reason_code = 'FUNDING_FAILURE')",
+        // A fault without a MILESTONE_PAYMENT leg (FUNDING_FAILURE #239, SIDE_SELLING and LATE_DELIVERY D125) leaves the
+        // batch locked, so it is still the termination's to refund and still counts in the penalty base.
+        return Set.copyOf(jdbc.queryForList("SELECT DISTINCT d.milestone_id FROM remedy_decision d"
+                + " WHERE d.contract_id = ? AND d.milestone_id IS NOT NULL AND d.status = 'FINALIZED'"
+                + " AND EXISTS (SELECT 1 FROM remedy_leg l WHERE l.remedy_decision_id = d.remedy_decision_id"
+                + " AND l.fund_type = 'MILESTONE_PAYMENT')",
                 String.class, contractId));
     }
 
