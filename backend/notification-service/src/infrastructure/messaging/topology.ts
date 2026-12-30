@@ -26,6 +26,7 @@ export const TOPOLOGY = [
       'notification.contract_offer_received_requested',
       'notification.contract_signature_recorded_requested',
       'notification.contract_activated_requested',
+      'notification.mutual_replacement_proposed_requested',
     ],
   },
   {
@@ -77,6 +78,7 @@ export const TOPOLOGY = [
       'notification.milestone_anchor_requested',
       'notification.audit_digest_requested',
       'notification.audit_failure_requested',
+      'notification.evidence_document_request_requested',
     ],
   },
   {
@@ -249,6 +251,11 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * OPERATOR suspended or unsuspended a listing; same exchange, row and DLX as
  * the plot evidence command, and the same rule should product-service declare
  * it ahead.
+ *
+ * `notification.mutual_replacement_proposed_requested` (D128) rides
+ * contract-service's row and `notification.evidence_document_request_requested`
+ * (D135) audit-service's; neither is published yet (#826, #845). The same
+ * byte-for-byte rule holds should a publisher declare its queue ahead.
  */
 export const COMMAND_ROUTING_KEYS = [
   'notification.contract_anchor_requested',
@@ -285,6 +292,8 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.contract_signature_recorded_requested',
   'notification.contract_activated_requested',
   'notification.listing_moderation_requested',
+  'notification.mutual_replacement_proposed_requested',
+  'notification.evidence_document_request_requested',
 ] as const;
 
 export type CommandRoutingKey = (typeof COMMAND_ROUTING_KEYS)[number];

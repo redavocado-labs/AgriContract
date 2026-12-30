@@ -43,6 +43,8 @@ import {
   NotifyReconciliationMismatchUseCase,
   NotifyVerifierKeyAnchorUseCase,
   NotifyMutualTerminationProposedUseCase,
+  NotifyMutualReplacementProposedUseCase,
+  NotifyEvidenceDocumentRequestUseCase,
   NotifyLevel2CommissionRequestedUseCase,
   NotifyContractAnchorUseCase,
   NotifyCategoryApprovedUseCase,
@@ -216,6 +218,14 @@ async function harness(
       sender,
     ),
     contractActivated: new NotifyContractActivatedUseCase(sender),
+    mutualReplacementProposed: new NotifyMutualReplacementProposedUseCase(
+      sender,
+      'http://localhost:5173',
+    ),
+    evidenceDocumentRequest: new NotifyEvidenceDocumentRequestUseCase(
+      sender,
+      'http://localhost:5173',
+    ),
   });
   const consumer = new NotificationEventConsumer(amqp, routes, commands);
   await consumer.onModuleInit();

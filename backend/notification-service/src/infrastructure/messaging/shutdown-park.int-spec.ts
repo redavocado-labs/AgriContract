@@ -50,6 +50,8 @@ import {
   NotifyReconciliationMismatchUseCase,
   NotifyVerifierKeyAnchorUseCase,
   NotifyMutualTerminationProposedUseCase,
+  NotifyMutualReplacementProposedUseCase,
+  NotifyEvidenceDocumentRequestUseCase,
   NotifyLevel2CommissionRequestedUseCase,
   NotifyContractAnchorUseCase,
 } from '../../application/use-cases';
@@ -209,6 +211,14 @@ describe('shutdown park on real MySQL', () => {
         sender,
       ),
       contractActivated: new NotifyContractActivatedUseCase(sender),
+      mutualReplacementProposed: new NotifyMutualReplacementProposedUseCase(
+        sender,
+        'http://localhost:5173',
+      ),
+      evidenceDocumentRequest: new NotifyEvidenceDocumentRequestUseCase(
+        sender,
+        'http://localhost:5173',
+      ),
     });
     const consumer = new NotificationEventConsumer(amqp, routes, commands);
     await consumer.onModuleInit();

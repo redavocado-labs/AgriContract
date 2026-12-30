@@ -30,6 +30,8 @@ import {
   type NotifyReconciliationMismatchUseCase,
   type NotifyVerifierKeyAnchorUseCase,
   type NotifyMutualTerminationProposedUseCase,
+  type NotifyMutualReplacementProposedUseCase,
+  type NotifyEvidenceDocumentRequestUseCase,
   type NotifyContractActivatedUseCase,
   type NotifyContractOfferReceivedUseCase,
   type NotifyContractSignatureRecordedUseCase,
@@ -67,6 +69,8 @@ import {
   parseReconciliationMismatchRequested,
   parseVerifierKeyAnchorRequested,
   parseMutualTerminationProposedRequested,
+  parseMutualReplacementProposedRequested,
+  parseEvidenceDocumentRequestRequested,
   parseContractActivatedRequested,
   parseContractOfferReceivedRequested,
   parseContractSignatureRecordedRequested,
@@ -121,6 +125,8 @@ export interface CommandUseCases {
   reconciliationMismatch: NotifyReconciliationMismatchUseCase;
   verifierKeyAnchor: NotifyVerifierKeyAnchorUseCase;
   mutualTerminationProposed: NotifyMutualTerminationProposedUseCase;
+  mutualReplacementProposed: NotifyMutualReplacementProposedUseCase;
+  evidenceDocumentRequest: NotifyEvidenceDocumentRequestUseCase;
   plotEvidenceRequested: NotifyPlotEvidenceRequestedUseCase;
   contractOfferReceived: NotifyContractOfferReceivedUseCase;
   contractSignatureRecorded: NotifyContractSignatureRecordedUseCase;
@@ -241,6 +247,14 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
     'notification.mutual_termination_proposed_requested': (b) =>
       u.mutualTerminationProposed.execute(
         parseMutualTerminationProposedRequested(b),
+      ),
+    'notification.mutual_replacement_proposed_requested': (b) =>
+      u.mutualReplacementProposed.execute(
+        parseMutualReplacementProposedRequested(b),
+      ),
+    'notification.evidence_document_request_requested': (b) =>
+      u.evidenceDocumentRequest.execute(
+        parseEvidenceDocumentRequestRequested(b),
       ),
     'notification.plot_evidence_requested': (b) =>
       u.plotEvidenceRequested.execute(parsePlotEvidenceRequested(b)),

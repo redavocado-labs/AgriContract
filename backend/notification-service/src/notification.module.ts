@@ -58,6 +58,8 @@ import {
   NotifyListingModerationUseCase,
   NotifyUserLockChangedUseCase,
   NotifyMutualTerminationProposedUseCase,
+  NotifyMutualReplacementProposedUseCase,
+  NotifyEvidenceDocumentRequestUseCase,
   NotifyOrganizationAuthorityNoticeUseCase,
   NotifyOrganizationInvitationUseCase,
   NotifyStaffAccountChangedUseCase,
@@ -249,6 +251,30 @@ const USE_CASES = {
         ),
     },
     {
+      provide: NotifyMutualReplacementProposedUseCase,
+      inject: [NotificationSender, ConfigService],
+      useFactory: (
+        sender: NotificationSender,
+        config: ConfigService<AppConfig, true>,
+      ) =>
+        new NotifyMutualReplacementProposedUseCase(
+          sender,
+          config.get('webAppUrl', { infer: true }),
+        ),
+    },
+    {
+      provide: NotifyEvidenceDocumentRequestUseCase,
+      inject: [NotificationSender, ConfigService],
+      useFactory: (
+        sender: NotificationSender,
+        config: ConfigService<AppConfig, true>,
+      ) =>
+        new NotifyEvidenceDocumentRequestUseCase(
+          sender,
+          config.get('webAppUrl', { infer: true }),
+        ),
+    },
+    {
       provide: NotifyLevel15AssignmentWaitingUseCase,
       inject: [NotificationSender, ConfigService],
       useFactory: (
@@ -349,6 +375,8 @@ const USE_CASES = {
         NotifyContractOfferReceivedUseCase,
         NotifyContractSignatureRecordedUseCase,
         NotifyContractActivatedUseCase,
+        NotifyMutualReplacementProposedUseCase,
+        NotifyEvidenceDocumentRequestUseCase,
       ],
       useFactory: (
         contractAnchor: NotifyContractAnchorUseCase,
@@ -385,6 +413,8 @@ const USE_CASES = {
         contractOfferReceived: NotifyContractOfferReceivedUseCase,
         contractSignatureRecorded: NotifyContractSignatureRecordedUseCase,
         contractActivated: NotifyContractActivatedUseCase,
+        mutualReplacementProposed: NotifyMutualReplacementProposedUseCase,
+        evidenceDocumentRequest: NotifyEvidenceDocumentRequestUseCase,
       ) =>
         commandRoutes({
           contractAnchor,
@@ -421,6 +451,8 @@ const USE_CASES = {
           contractOfferReceived,
           contractSignatureRecorded,
           contractActivated,
+          mutualReplacementProposed,
+          evidenceDocumentRequest,
         }),
     },
     {
