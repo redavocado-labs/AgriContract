@@ -1847,8 +1847,8 @@ $defs:
             additionalProperties: false
             properties:
               consentRecordId: {$ref: "#/$defs/uuid"}
-              code: {enum: [TERMS_OF_USE, TAX_LOOKUP, RFQ_AUTO_INTRODUCTION, LISTING_AUTO_INTRODUCTION, SHARE_ORIGINAL_DOCUMENTS]}
-              scopeType: {enum: [PLATFORM, ORGANIZATION_APPLICATION, RFQ, LISTING, CONTRACT]}
+              code: {enum: [TERMS_OF_USE, RFQ_AUTO_INTRODUCTION, LISTING_AUTO_INTRODUCTION, SHARE_ORIGINAL_DOCUMENTS]}
+              scopeType: {enum: [PLATFORM, RFQ, LISTING, CONTRACT]}
               scopeId: {type: string, minLength: 1}
               action: {enum: [GRANTED, WITHDRAWN]}
               statementVersion: {type: string, minLength: 1}
