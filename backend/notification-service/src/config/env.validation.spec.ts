@@ -24,7 +24,13 @@ describe('validate (env)', () => {
         username: 'guest',
         password: 'guest',
       },
-      mail: { host: 'localhost', port: 1025, from: 'noreply@agricontract.com' },
+      mail: {
+        host: 'localhost',
+        port: 1025,
+        from: 'noreply@agricontract.com',
+        secure: false,
+        auth: null,
+      },
       serverPort: 8085,
       serviceInternalSecret: 'service-test',
       gatewayInternalSecret: 'gateway-test',
@@ -33,6 +39,35 @@ describe('validate (env)', () => {
       webAppUrl: 'http://localhost:5173',
       sms: { adapter: 'mailhog', realNumbers: [], mocean: null },
     });
+  });
+
+  it('reads the SMTP login and MAIL_SECURE; blank, as compose passes them, is unset', () => {
+    expect(
+      validate({
+        MAIL_USER: 'demo@example.test',
+        MAIL_PASSWORD: 'app-password',
+        MAIL_SECURE: 'true',
+      }).mail,
+    ).toMatchObject({
+      secure: true,
+      auth: { user: 'demo@example.test', pass: 'app-password' },
+    });
+    expect(
+      validate({ MAIL_USER: '', MAIL_PASSWORD: '', MAIL_SECURE: '' }).mail,
+    ).toMatchObject({ secure: false, auth: null });
+    expect(() => validate({ MAIL_SECURE: 'yes' })).toThrow(
+      'MAIL_SECURE must be true or false',
+    );
+  });
+
+  it.each([
+    [{ MAIL_USER: 'demo@example.test' }],
+    [{ MAIL_PASSWORD: 'app-password', MAIL_USER: ' ' }],
+  ])('refuses half an SMTP login, quoting no password', (env) => {
+    expect(() => validate(env)).toThrow(
+      'MAIL_USER and MAIL_PASSWORD must be set together',
+    );
+    expect(() => validate(env)).not.toThrow(/app-password/);
   });
 
   it('reads the Mocean settings only with SMS_ADAPTER=mocean, and needs its token then', () => {

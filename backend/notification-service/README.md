@@ -573,11 +573,13 @@ startup with a list of every invalid variable. `.env` files are not read.
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` | `localhost` / `5672` |
 | `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD` | `guest` / `guest` |
 | `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` |
-| `MAIL_FROM` | `noreply@agricontract.com` |
+| `MAIL_FROM` | `noreply@agricontract.com`; with a login, an address that login may send from |
+| `MAIL_USER` / `MAIL_PASSWORD` | none = no login (MailHog). Set together, or the service refuses to start; TLS is then required (STARTTLS, port 587). The password is a secret, never logged |
+| `MAIL_SECURE` | `false`; `true` = TLS from the first byte (port 465) |
 | `SERVER_PORT` | `8085` |
 | `SERVICE_INTERNAL_SECRET` | none, required: the `X-Internal-Secret` of the internal routes; compose requires it in `.env` |
 | `WEB_APP_URL` | `http://localhost:5173`: the web app the organisation emails link to (trailing slash dropped; must be http or https). Compose: same |
-| `SMS_ADAPTER` | `mailhog`; `mocean` sends `SMS_REAL_NUMBERS` through MoceanAPI (OTP SMS endpoint above) |
+| `SMS_ADAPTER` | `mailhog` (mails `<number>@sms.local` through `MAIL_HOST`, so with a real SMTP provider those SMS bounce); `mocean` sends `SMS_REAL_NUMBERS` through MoceanAPI (OTP SMS endpoint above) |
 | `SMS_REAL_NUMBERS` | empty: comma-separated numbers like `84912345678`; others still go to MailHog |
 | `MOCEAN_API_TOKEN` / `MOCEAN_FROM` / `MOCEAN_API_URL` | none (required when `SMS_ADAPTER=mocean`; a secret, never logged) / `AgriContract` / `https://rest.moceanapi.com/rest/2/sms` |
 

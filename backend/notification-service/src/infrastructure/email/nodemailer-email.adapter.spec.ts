@@ -1,4 +1,6 @@
+import { createServer, type AddressInfo } from 'node:net';
 import { ConfigService } from '@nestjs/config';
+import { createTransport } from 'nodemailer';
 import { validate, type AppConfig } from '../../config/env.validation';
 import { EmailDeliveryError } from '../../application/ports/email.port';
 import {
@@ -34,11 +36,75 @@ describe('NodemailerEmailAdapter', () => {
       port: 1025,
       secure: false,
       ignoreTLS: true,
-      auth: undefined,
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 30_000,
     });
+  });
+
+  it.each([
+    ['STARTTLS', '587', 'false', false],
+    ['implicit TLS', '465', 'true', true],
+  ])('requires TLS with a login: %s', (_case, port, MAIL_SECURE, secure) => {
+    const { create } = adapterWith(jest.fn(), {
+      MAIL_PORT: port,
+      MAIL_USER: 'demo@example.test',
+      MAIL_PASSWORD: 'app-password',
+      MAIL_SECURE,
+    });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        secure,
+        requireTLS: true,
+        auth: { user: 'demo@example.test', pass: 'app-password' },
+      }),
+    );
+    expect(create).not.toHaveBeenCalledWith(
+      expect.objectContaining({ ignoreTLS: true }),
+    );
+  });
+
+  it('never logs in to a server without STARTTLS, and the error has no password', async () => {
+    const received: string[] = [];
+    const server = createServer((socket) => {
+      socket.write('220 plain ESMTP\r\n');
+      socket.on('error', () => undefined);
+      socket.on('data', (data) => {
+        const command = data.toString();
+        received.push(command);
+        socket.write(
+          /^EHLO/i.test(command)
+            ? '250-plain\r\n250 AUTH PLAIN LOGIN\r\n'
+            : '502 not implemented\r\n',
+        );
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const config = new ConfigService<AppConfig, true>(
+        validate({
+          GATEWAY_INTERNAL_SECRET: 'gateway-test',
+          SERVICE_INTERNAL_SECRET: 'service-test',
+          MAIL_HOST: '127.0.0.1',
+          MAIL_PORT: String((server.address() as AddressInfo).port),
+          MAIL_USER: 'demo@example.test',
+          MAIL_PASSWORD: 'app-password',
+        }),
+      );
+      const adapter = new NodemailerEmailAdapter(config, createTransport);
+
+      const err: unknown = await adapter
+        .send({ to: 'a@x.test', subject: 's', body: 'b' })
+        .catch((e: unknown) => e);
+
+      expect(err).toBeInstanceOf(EmailDeliveryError);
+      expect(String(err)).not.toContain('app-password');
+      expect(received.join('')).toMatch(/STARTTLS/);
+      expect(received.join('')).not.toMatch(/AUTH|MAIL FROM/i);
+    } finally {
+      server.close();
+    }
   });
 
   it('uses the given timeouts (OTP: well below the caller read timeout of 5s)', () => {
