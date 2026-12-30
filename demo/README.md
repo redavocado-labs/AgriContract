@@ -12,7 +12,7 @@ Mọi thứ phục vụ demo và ST nằm ở thư mục này.
 | `python3 demo/files/make-demo-files.py` | Sinh lại file upload trong `demo/files/` |
 
 Dữ liệu seed:
-- **SQL**, file `backend/scripts/seed/01-product-db.sql` và `02-user-db.sql`: chỉ hồ sơ 7 tài khoản và 1 ngành Cà phê. CI `e2e.yml` cũng dùng 2 file này, nên giữ ở `backend`.
+- **SQL**, file `backend/scripts/seed/01-product-db.sql` và `02-user-db.sql`: chỉ hồ sơ 11 tài khoản, 3 tổ chức (buyer1, seller1, seller2; id cố định) và 1 ngành Cà phê. CI `e2e.yml` cũng dùng 2 file này, nên giữ ở `backend`.
 - **API**, file `demo/seed/seed-demo-data.mjs`: mọi thứ còn lại, đi đúng luồng thật để các service khớp nhau (kiểm tra rừng, ký OTP, khoá tiền, ledger, quét virus file).
 
 Giấy tờ mang dấu dữ liệu demo, dùng tên và số hiệu giả định. [Nguồn ảnh thực địa và sự cố](assets/CREDITS.md) ghi tác giả, địa điểm gốc và giấy phép.
