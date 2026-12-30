@@ -31,6 +31,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +40,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.EntityManagerHolder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -56,6 +60,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -92,6 +97,7 @@ class ConsentLedgerIntegrationTest {
     @Autowired private OrganizationMembershipRepository memberships;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManagerFactory entityManagers;
 
     private String organization;
     private String lan;
@@ -192,6 +198,22 @@ class ConsentLedgerIntegrationTest {
         assertRecords(0);
     }
 
+    // open-in-view: the membership read before the owning service is asked must not answer the read under the lock.
+    @Test
+    void aMemberSuspendedWhileTheOwningServiceAnswers_changesNothing() {
+        when(owners.ownerOrganizationId(ConsentScopeType.LISTING, LISTING)).thenAnswer(call -> {
+            jdbc.update("UPDATE organization_membership SET status = 'SUSPENDED' WHERE user_id = ?", lan);
+            return organization;
+        });
+
+        inOneSessionLikeAWebRequest(() ->
+                assertThatThrownBy(() -> set.execute(change(lan, LISTING_AUTO_INTRODUCTION, LISTING, true)))
+                        .isInstanceOf(OrganizationPermissionDeniedException.class));
+
+        verify(owners).ownerOrganizationId(ConsentScopeType.LISTING, LISTING);
+        assertRecords(0);
+    }
+
     @Test
     void whenTheOwningServiceIsDown_nothingIsRecorded_andTheKeyIsStillFree() {
         when(owners.ownerOrganizationId(any(), anyString())).thenThrow(new DependencyUnavailableException("down"));
@@ -275,6 +297,17 @@ class ConsentLedgerIntegrationTest {
     private void conflict(SetConsentCommand command, String reason) {
         assertThatThrownBy(() -> set.execute(command)).isInstanceOfSatisfying(ConsentConflictException.class,
                 e -> assertThat(e.getReason()).isEqualTo(reason));
+    }
+
+    private void inOneSessionLikeAWebRequest(Runnable request) {
+        EntityManager session = entityManagers.createEntityManager();
+        TransactionSynchronizationManager.bindResource(entityManagers, new EntityManagerHolder(session));
+        try {
+            request.run();
+        } finally {
+            TransactionSynchronizationManager.unbindResource(entityManagers);
+            session.close();
+        }
     }
 
     private void assertRecords(int expected) {

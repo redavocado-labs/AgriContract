@@ -76,7 +76,10 @@ public class SetConsentUseCaseImpl implements SetConsentUseCase {
             return state(actions.once(command.userId(), OPERATION, command.idempotencyKey(), fingerprint,
                     () -> append(command, scopeId, statement, null, OrganizationClock.now(clock))));
         }
-        requireTrade(memberships.findByUser(command.userId()).orElse(null), Instant.now(clock));
+        transactions.inForgottenRead(() -> {
+            requireTrade(memberships.findByUser(command.userId()).orElse(null), Instant.now(clock));
+            return null;
+        });
         String owner = scopeOwners.ownerOrganizationId(code.scopeType(), scopeId);
         return state(actions.run(command.userId(), OPERATION, command.idempotencyKey(), fingerprint, acting -> {
             requireTrade(acting.caller(), acting.now());
