@@ -103,6 +103,12 @@ logging:
 notification-service:
   url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
 
+# Who owns the RFQ or listing a consent is given for (#851): getRfqSummaryInternal, getListingOwnerInternal.
+product-service:
+  url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+rfq-service:
+  url: ${RFQ_SERVICE_URL:http://localhost:8095}
+
 # KYC documents (#748): stored, read and deleted through file-service (storeOnBehalfOf, getFile, deleteFile).
 file-service:
   url: ${FILE_SERVICE_URL:http://localhost:8089}

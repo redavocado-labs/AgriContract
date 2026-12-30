@@ -1,5 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test"
-import { PASSWORD, decodeMail, mail, token } from "./api"
+import { PASSWORD, acceptTerms, decodeMail, mail, token } from "./api"
 
 /** Signs in through the real Keycloak login page, as a user does, and lands back in the web client. */
 export async function signIn(page: Page, username: string, password = PASSWORD) {
@@ -42,6 +42,7 @@ export async function pressSign(page: Page, username: string, password = PASSWOR
 }
 
 export async function session(browser: Browser, username: string, password = PASSWORD) {
+  if (/^(buyer|seller)/.test(username)) await acceptTerms(username)
   const context = await browser.newContext()
   const page = await context.newPage()
   await signIn(page, username, password)

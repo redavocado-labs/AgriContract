@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw"
-import { consentHandlers } from "./consents"
+import { actionConsentHandlers } from "./consents"
 import { kycDocumentHandlers } from "./kyc-documents"
 import { conversationHandlers } from "./conversations"
 import { eudrHandlers } from "./eudr"
@@ -49,7 +49,7 @@ export const plannedHandlers = [
   ...conversationHandlers,
   ...organizationHandlers,
   ...eudrHandlers,
-  ...consentHandlers,
+  ...actionConsentHandlers,
   ...kycDocumentHandlers,
   ...exportHandlers,
 ]

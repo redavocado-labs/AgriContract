@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import {
@@ -22,6 +22,9 @@ import {
 } from "@/features/consents"
 import { TerminationPanel } from "@/features/contracts/components/termination-panel"
 import type { Contract } from "@/features/contracts/types/contract"
+import { OrganizationForm } from "@/features/organization/components/organization-form"
+import { RequireOrganizationProfile } from "@/features/organization/components/organization-guards"
+import { TERMS_OF_USE_STATEMENT } from "@/mocks/fixtures/terms-of-use"
 import { consentHandlers, resetConsentMocks } from "@/mocks/handlers/consents"
 import { TermsPage } from "@/routes/terms-page"
 import { useAuthStore } from "@/shared/auth/auth-store"
@@ -163,14 +166,162 @@ describe("Consent Ledger (D136)", () => {
     )
     expect(historyItems.length).toBeGreaterThanOrEqual(2)
   })
+})
 
-  it("gates consent queries and shows unavailable banner when planned mock is off", () => {
-    vi.stubEnv("VITE_MOCK_API", "")
-    renderWithProviders(<ConsentSettingsPanel />, { roles: ["BUYER"] })
+const PROFILE = {
+  userId: "11111111-1111-4111-8111-111111111111",
+  role: "BUYER",
+  organizationName: "Công ty Tây Nguyên",
+  email: "buyer@example.test",
+  emailVerified: true,
+  phone: null,
+  address: null,
+  verificationStatus: "PENDING",
+}
+const TERMS_LABEL = /Tôi đã đọc, hiểu và đồng ý tuân thủ Điều khoản sử dụng/
 
+function acceptedState(statementVersion: string) {
+  return {
+    code: "TERMS_OF_USE",
+    scopeType: "PLATFORM",
+    scopeId: "platform",
+    granted: true,
+    consentRecordId: "c1000000-0000-4000-8000-000000000001",
+    statementVersion,
+    organizationId: null,
+    changedAt: "2026-11-20T08:00:00Z",
+    changedByUserId: PROFILE.userId,
+  }
+}
+
+function renderGate(roles: ("BUYER" | "OPERATOR")[] = ["BUYER"]) {
+  server.use(
+    http.get("*/api/v1/users/me", () => HttpResponse.json(PROFILE))
+  )
+  renderWithProviders(
+    <Routes>
+      <Route element={<RequireOrganizationProfile />}>
+        <Route path="/" element={<p>Trang làm việc</p>} />
+      </Route>
+    </Routes>,
+    { roles }
+  )
+}
+
+describe("Terms of use gate (#851)", () => {
+  it("lets an account through that accepted the version in force", async () => {
+    renderGate()
+    expect(await screen.findByText("Trang làm việc")).toBeTruthy()
+  })
+
+  it.each([
+    ["never accepted", []],
+    ["accepted an older version", [acceptedState("2025.01")]],
+  ])("blocks an account that %s until it accepts", async (_, states) => {
+    const user = userEvent.setup()
+    let body: Record<string, unknown> | null = null
+    server.use(
+      http.get("*/api/v1/consents", () =>
+        HttpResponse.json(body ? [acceptedState("2026.12")] : states)
+      ),
+      http.put("*/api/v1/consents", async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(acceptedState("2026.12"))
+      })
+    )
+    renderGate()
+
+    const accept = await screen.findByRole("button", {
+      name: "Đồng ý và tiếp tục",
+    })
+    expect(screen.queryByText("Trang làm việc")).toBeNull()
+    expect((accept as HTMLButtonElement).disabled).toBe(true)
+    await user.click(screen.getByRole("checkbox", { name: TERMS_LABEL }))
+    await user.click(accept)
+
+    expect(await screen.findByText("Trang làm việc")).toBeTruthy()
+    expect(body).toEqual({
+      code: "TERMS_OF_USE",
+      scopeType: "PLATFORM",
+      scopeId: "platform",
+      granted: true,
+      statementVersion: TERMS_OF_USE_STATEMENT.statementVersion,
+      presentedStatementHash: TERMS_OF_USE_STATEMENT.statementHash,
+    })
+  })
+
+  it("stays blocked with a retry when the ledger does not answer", async () => {
+    server.use(
+      http.get("*/api/v1/consents", () => new HttpResponse(null, { status: 503 }))
+    )
+    renderGate()
     expect(
-      screen.getByText(/Sổ quản lý đồng ý điện tử chưa được máy chủ hỗ trợ/i)
+      await screen.findByText(/Không kiểm tra được trạng thái chấp thuận/)
     ).toBeTruthy()
+    expect(screen.queryByText("Trang làm việc")).toBeNull()
+  })
+
+  it("never asks internal staff", async () => {
+    server.use(
+      http.get("*/api/v1/consents", () => new HttpResponse(null, { status: 403 }))
+    )
+    renderGate(["OPERATOR"])
+    expect(await screen.findByText("Trang làm việc")).toBeTruthy()
+  })
+})
+
+describe("Terms of use at registration (#851)", () => {
+  it.each([200, 503])(
+    "records the consent right after the profile, and a %i there does not fail the registration",
+    async (consentStatus) => {
+      const user = userEvent.setup()
+      const calls: string[] = []
+      server.use(
+        http.post("*/api/v1/users/register", () => {
+          calls.push("register")
+          return HttpResponse.json(PROFILE, { status: 201 })
+        }),
+        http.get("*/api/v1/users/me", () => HttpResponse.json(PROFILE)),
+        http.put("*/api/v1/consents", () => {
+          calls.push("consent")
+          return HttpResponse.json(
+            consentStatus === 200 ? acceptedState("2026.12") : {},
+            { status: consentStatus }
+          )
+        })
+      )
+      renderWithProviders(<OrganizationForm />)
+
+      await user.type(screen.getByLabelText(/Tên doanh nghiệp/), "Công ty Tây Nguyên")
+      await user.type(screen.getByLabelText(/Email liên hệ/), "buyer@example.test")
+      await user.click(await screen.findByRole("checkbox", { name: TERMS_LABEL }))
+      await user.click(screen.getByRole("button", { name: "Gửi hồ sơ doanh nghiệp" }))
+
+      await waitFor(() => expect(calls).toEqual(["register", "consent"]))
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Gửi hồ sơ doanh nghiệp" })
+        ).toBeTruthy()
+      )
+      expect(screen.queryByRole("alert")).toBeNull()
+    }
+  )
+
+  it("cannot be sent while the wording is not on screen", async () => {
+    server.use(
+      http.get(
+        "*/api/v1/consents/statements/:code",
+        () => new HttpResponse(null, { status: 503 })
+      )
+    )
+    renderWithProviders(<OrganizationForm />)
+    expect(
+      await screen.findByText("Không tải được nội dung cam kết từ máy chủ.")
+    ).toBeTruthy()
+    expect(screen.queryByRole("checkbox", { name: TERMS_LABEL })).toBeNull()
+    expect(
+      (screen.getByRole("button", { name: "Gửi hồ sơ doanh nghiệp" }) as HTMLButtonElement).disabled
+    ).toBe(true)
   })
 })
 

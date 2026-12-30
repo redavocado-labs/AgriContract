@@ -2,6 +2,7 @@ package com.agricontract.user.infrastructure.config;
 
 import com.agricontract.user.application.exception.InvalidEventPayloadException;
 import com.agricontract.user.infrastructure.messaging.DlqMonitor;
+import com.agricontract.user.infrastructure.messaging.OutboxConsentChangePublisher;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
@@ -51,6 +52,8 @@ public class RabbitConfiguration {
     public static final String FILE_FAILED_QUEUE = "user-svc.file.failed";
     public static final String FILE_READY_KEY = "file.ready";
     public static final String FILE_FAILED_KEY = "file.failed";
+    static final String AUDIT_DLX = "agricontract.audit.dlx";
+    static final String AUDIT_CONSENT_QUEUE = "audit-svc." + OutboxConsentChangePublisher.EVENT_TYPE;
     public static final List<String> DLQS = List.of(REPUTATION_LOCK_DLQ, FILE_READY_QUEUE + ".dlq",
             FILE_FAILED_QUEUE + ".dlq");
 
@@ -83,6 +86,19 @@ public class RabbitConfiguration {
         return new Declarables(ready, failed, readyDlq, failedDlq,
                 BindingBuilder.bind(readyDlq).to(dlx).with(FILE_READY_KEY),
                 BindingBuilder.bind(failedDlq).to(dlx).with(FILE_FAILED_KEY));
+    }
+
+    // The outbox poller stops its batch on an event no queue receives, so before audit-service has ever started the
+    // first consent.changed would hold back every later event and mail. Declared exactly as audit-service declares it
+    // (its RabbitConfiguration), so either service may start first (#851).
+    @Bean
+    Declarables auditConsentDeclarables(TopicExchange userExchange) {
+        DirectExchange dlx = new DirectExchange(AUDIT_DLX, true, false);
+        Queue queue = QueueBuilder.durable(AUDIT_CONSENT_QUEUE).deadLetterExchange(AUDIT_DLX).build();
+        Queue dlq = QueueBuilder.durable(AUDIT_CONSENT_QUEUE + ".dlq").build();
+        return new Declarables(dlx, queue, dlq,
+                BindingBuilder.bind(queue).to(userExchange).with(OutboxConsentChangePublisher.EVENT_TYPE),
+                BindingBuilder.bind(dlq).to(dlx).with(OutboxConsentChangePublisher.EVENT_TYPE));
     }
 
     @Bean

@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { isConsentLedgerEnabled } from "../api/capabilities"
 import { fillStatement } from "../lib/fill-statement"
 import {
   getConsentStatement,
@@ -26,7 +25,7 @@ export function useConsentStatement(code: ConsentCode, enabled = true) {
   return useQuery({
     queryKey: consentKeys.statement(code),
     queryFn: ({ signal }) => getConsentStatement(code, signal),
-    enabled: enabled && isConsentLedgerEnabled(),
+    enabled,
     staleTime: 5 * 60 * 1000,
   })
 }
@@ -38,7 +37,7 @@ export function useMyConsents(
   return useQuery({
     queryKey: consentKeys.list(params?.code, params?.scopeId),
     queryFn: ({ signal }) => listMyConsents(params, signal),
-    enabled: enabled && isConsentLedgerEnabled(),
+    enabled,
   })
 }
 
@@ -59,7 +58,7 @@ export function useMyConsentHistory(
   return useQuery({
     queryKey: consentKeys.history(params?.code, params?.scopeId),
     queryFn: ({ signal }) => listMyConsentHistory(params, signal),
-    enabled: enabled && isConsentLedgerEnabled(),
+    enabled,
   })
 }
 

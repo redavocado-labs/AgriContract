@@ -1,0 +1,32 @@
+[
+  {
+    "code": "TERMS_OF_USE",
+    "statementVersion": "2026.12",
+    "text": "Tôi đã đọc, hiểu và đồng ý tuân thủ Điều khoản sử dụng nền tảng AgriContract, bao gồm quy chế giao dịch cà phê theo hợp đồng, cơ chế ký quỹ trung gian, quy trình giám định độc lập khi có bất đồng và nguyên tắc lưu trữ bằng chứng bất biến.",
+    "documentUrl": "/terms"
+  },
+  {
+    "code": "TAX_LOOKUP",
+    "statementVersion": "1.0",
+    "text": "Tôi đồng ý cho AgriContract gửi mã số thuế của tổ chức tới dịch vụ tra cứu doanh nghiệp bên ngoài (VietQR/Casso) để đối chiếu tên, địa chỉ và trạng thái hoạt động. Kết quả chỉ dùng để thẩm định hồ sơ; nhân viên vận hành vẫn duyệt hồ sơ.",
+    "documentUrl": null
+  },
+  {
+    "code": "RFQ_AUTO_INTRODUCTION",
+    "statementVersion": "1.0",
+    "text": "Tôi đồng ý cho phép nền tảng tự động giới thiệu các nhà cung cấp phù hợp với nhu cầu mua (RFQ) đã đăng của tổ chức.",
+    "documentUrl": null
+  },
+  {
+    "code": "LISTING_AUTO_INTRODUCTION",
+    "statementVersion": "1.0",
+    "text": "Tôi đồng ý cho phép nền tảng tự động giới thiệu tin mở bán của tổ chức tới các bên mua có nhu cầu phù hợp.",
+    "documentUrl": null
+  },
+  {
+    "code": "SHARE_ORIGINAL_DOCUMENTS",
+    "statementVersion": "1.0",
+    "text": "Tôi đồng ý cho AgriContract đưa bản gốc giấy tờ pháp lý vùng trồng vào gói bằng chứng EUDR gửi cho bên mua của hợp đồng này, khi bên mua yêu cầu. Tôi cam kết đã được người đứng tên các giấy tờ này đồng ý cho chia sẻ.",
+    "documentUrl": null
+  }
+]

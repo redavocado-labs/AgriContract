@@ -147,31 +147,8 @@ function commonResponsiveApiHandler(
       referenceSource: null,
     })
   }
-  if (path === "/api/v1/consents/statements/TERMS_OF_USE") {
-    return json(200, {
-      code: "TERMS_OF_USE",
-      version: "2026-12-v1",
-      title: "Điều khoản sử dụng nền tảng AgriContract",
-      text: "Tôi đã đọc, hiểu và đồng ý tuân thủ Điều khoản sử dụng nền tảng AgriContract.",
-      statementHash:
-        "a7f4e9c3b1d2f8e6a04c5e7d9b3a1f2e4c6d8a0b2e4f6a8c0d2e4f6a8b0c2d4e",
-      effectiveAt: "2026-12-01T00:00:00Z",
-    })
-  }
-  if (path === "/api/v1/consents") {
-    return json(200, [
-      {
-        code: "TERMS_OF_USE",
-        scopeType: "PLATFORM",
-        scopeId: "platform",
-        granted: true,
-        statementVersion: "2026-12-v1",
-        updatedAt: "2026-12-01T08:00:00Z",
-      },
-    ])
-  }
   if (path === "/api/v1/consents/history") {
-    return json(200, [])
+    return json(200, { content: [], page: 0, size: 20, totalElements: 0 })
   }
   if (path === "/api/v1/notifications/mine") {
     return json(200, {

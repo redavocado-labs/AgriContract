@@ -2,6 +2,7 @@ import { setupWorker } from "msw/browser"
 import { bf04Handlers, installBf04AuthSession } from "./handlers/bf04"
 import { bf04SigningHandlers } from "./handlers/bf04-signing"
 import { bf04ExportHandlers } from "./handlers/bf04-exports"
+import { consentLedgerHandlers } from "./handlers/consents"
 import { contractSignatureHandlers } from "./handlers/contract-signatures"
 import { escrowHandlers } from "./handlers/escrow"
 import { marketplaceHandlers } from "./handlers/marketplace"
@@ -27,6 +28,7 @@ export async function startMocks(mode: MockMode): Promise<void> {
       ? [
           ...bf04SigningHandlers,
           ...plannedHandlers,
+          ...consentLedgerHandlers,
           ...notificationHandlers,
           ...staffHandlers,
           ...escrowHandlers,
