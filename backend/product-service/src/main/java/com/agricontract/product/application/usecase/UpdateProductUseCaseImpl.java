@@ -31,6 +31,7 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
     private final ProductEditKeyRepository editKeyRepository;
     private final ProductOwnership ownership;
     private final ProductCategories categories;
+    private final ProductImages images;
     private final TransactionRunner transactionRunner;
 
     @Override
@@ -39,12 +40,13 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
         ListingRequests.requireIdempotencyKey(idempotencyKey);
         ProductId id = new ProductId(productId);
         // outside the transaction: it asks user-service, and the owner of a product never changes
-        ownership.requireOwner(productRepository.findById(id)
+        String organizationId = ownership.requireOwner(productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(productId)), sellerId);
         String fingerprint = fingerprint(request);
 
         try {
-            return transactionRunner.inTransaction(() -> editLocked(sellerId, id, idempotencyKey, request, fingerprint));
+            return transactionRunner.inTransaction(() -> editLocked(sellerId, organizationId, id,
+                    idempotencyKey, request, fingerprint));
         } catch (WriteConflictException e) {
             // a concurrent request with the same key committed first; this one changed nothing
             return transactionRunner.inTransaction(() -> {
@@ -54,8 +56,8 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
         }
     }
 
-    private ProductResponse editLocked(String sellerId, ProductId id, String idempotencyKey,
-                                       UpdateProductRequest request, String fingerprint) {
+    private ProductResponse editLocked(String sellerId, String organizationId, ProductId id,
+                                       String idempotencyKey, UpdateProductRequest request, String fingerprint) {
         Product product = productRepository.lockForEdit(id)
                 .orElseThrow(() -> new ProductNotFoundException(id.value()));
         Optional<ProductResponse> replayed = replayOf(sellerId, idempotencyKey, fingerprint, product);
@@ -67,8 +69,11 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase {
         if (!request.categoryId().equals(product.getCategoryId())) {
             categories.requireApprovedCoffee(request.categoryId());
         }
+        List<String> currentImages = new ArrayList<>(product.getImages());
         product.edit(request.name(), request.unit(), request.categoryId(), request.imageUrls(), request.cropYear(),
                 request.harvestSeason(), request.certifications());
+
+        images.requireUsable(request.imageUrls(), currentImages, organizationId, sellerId);
 
         Product saved = productRepository.save(product);
         editKeyRepository.record(sellerId, idempotencyKey, new EditKey(id, fingerprint));

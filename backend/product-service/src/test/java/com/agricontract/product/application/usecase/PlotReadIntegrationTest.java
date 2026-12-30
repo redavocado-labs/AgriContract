@@ -40,6 +40,7 @@ import com.agricontract.product.infrastructure.persistence.repository.PlotFileRe
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ProcessedFileEventRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.ProductImageRepositoryImpl;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,7 +85,7 @@ import static org.mockito.Mockito.when;
 @Import({PlotRegistryRepositoryImpl.class, PlotRegistryMapperImpl.class, PlotFileRepositoryImpl.class,
         ProcessedFileEventRepositoryImpl.class, PlotReviewRepositoryImpl.class, SpringTransactionRunner.class,
         FieldPhotoAttemptRepositoryImpl.class, ClockConfig.class, PlotReviewRaiser.class, PlotFileScans.class,
-        UploadCadastralExtractUseCaseImpl.class, RecordPlotFileScanUseCaseImpl.class, ListMyPlotsUseCaseImpl.class,
+        UploadCadastralExtractUseCaseImpl.class, RecordPlotFileScanUseCaseImpl.class, ProductImageRepositoryImpl.class, ListMyPlotsUseCaseImpl.class,
         SellerPlots.class, GetMyPlotUseCaseImpl.class, ListMyPlotFilesUseCaseImpl.class,
         DownloadMyPlotFileUseCaseImpl.class, DownloadPlotReviewFileUseCaseImpl.class,
         PreviewPlotImportUseCaseImpl.class, ListPlotReviewsUseCaseImpl.class, GetPlotReviewUseCaseImpl.class,

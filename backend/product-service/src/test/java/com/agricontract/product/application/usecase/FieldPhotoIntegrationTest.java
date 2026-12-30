@@ -27,6 +27,7 @@ import com.agricontract.product.infrastructure.persistence.repository.PlotFileRe
 import com.agricontract.product.infrastructure.persistence.repository.PlotRegistryRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.PlotReviewRepositoryImpl;
 import com.agricontract.product.infrastructure.persistence.repository.ProcessedFileEventRepositoryImpl;
+import com.agricontract.product.infrastructure.persistence.repository.ProductImageRepositoryImpl;
 import com.agricontract.product.testsupport.PlotFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,7 +73,7 @@ import static org.mockito.Mockito.*;
         FieldPhotoAttemptRepositoryImpl.class, ProcessedFileEventRepositoryImpl.class, PlotReviewRepositoryImpl.class,
         SpringTransactionRunner.class, PlotReviewRaiser.class, PlotFileScans.class,
         MetadataExtractorPhotoExifReader.class,
-        SubmitFieldPhotoUseCaseImpl.class, RecordPlotFileScanUseCaseImpl.class, FieldPhotoIntegrationTest.FixedClock.class})
+        SubmitFieldPhotoUseCaseImpl.class, RecordPlotFileScanUseCaseImpl.class, ProductImageRepositoryImpl.class, FieldPhotoIntegrationTest.FixedClock.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers(disabledWithoutDocker = true)
 class FieldPhotoIntegrationTest {

@@ -1,7 +1,7 @@
 meta {
   name: PUT /api/v1/products/:productId (6 images, max + 1 → 400)
   type: http
-  seq: 36
+  seq: 38
 }
 
 put {
@@ -26,12 +26,12 @@ body:json {
     "harvestSeason": "Nien vu 2026/27",
     "certifications": ["4C (cam ket)"],
     "imageUrls": [
-      "https://cdn.agricontract.test/products/ca-phe-robusta-1.jpg",
-      "https://cdn.agricontract.test/products/ca-phe-robusta-2.jpg",
-      "https://cdn.agricontract.test/products/ca-phe-robusta-3.jpg",
-      "https://cdn.agricontract.test/products/ca-phe-robusta-4.jpg",
-      "https://cdn.agricontract.test/products/ca-phe-robusta-5.jpg",
-      "https://cdn.agricontract.test/products/ca-phe-robusta-6.jpg"
+      "{{product_image_1}}",
+      "{{product_image_2}}",
+      "{{product_image_3}}",
+      "{{product_image_4}}",
+      "{{product_image_5}}",
+      "{{product_image_6}}"
     ]
   }
 }

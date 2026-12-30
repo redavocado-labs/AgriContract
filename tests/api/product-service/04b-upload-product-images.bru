@@ -1,0 +1,46 @@
+meta {
+  name: POST /api/v1/product-images (upload a PNG → 202)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{product_service_url}}/api/v1/product-images
+  body: text
+  auth: none
+}
+
+headers {
+  X-Gateway-Secret: {{gateway_secret}}
+  X-User-Id: {{seller1_sub}}
+  X-User-Role: SELLER
+  Idempotency-Key: {{$guid}}
+  Content-Type: image/png
+}
+
+body:text {
+  replaced by the image in the pre-request script
+}
+
+script:pre-request {
+  // The other requests of this folder use product_image_1..6: a product only takes images its seller uploaded (#839).
+  const { productImage, variable } = require('./e2e/helpers.js');
+  const { photo } = require('./e2e/milestone.js');
+  for (let i = 1; i <= 6; i++) {
+    bru.setVar('product_image_' + i, await productImage(bru, variable(bru, 'product_service_url'), {
+      'X-Gateway-Secret': variable(bru, 'gateway_secret'),
+      'X-User-Id': variable(bru, 'seller1_sub'),
+      'X-User-Role': 'SELLER',
+    }));
+  }
+  req.setBody(photo);
+  req.setHeader('Content-Length', String(photo.length));
+}
+
+tests {
+  test("should return 202 with the image URL", function() {
+    expect(res.getStatus()).to.equal(202);
+    expect(res.getBody().imageUrl).to.contain("/api/v1/product-images/" + res.getBody().imageId);
+    expect(res.getBody().status).to.be.oneOf(["PROCESSING", "READY"]);
+  });
+}

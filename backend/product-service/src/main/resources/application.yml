@@ -65,6 +65,9 @@ product:
     # Comma-separated YYYY-MM-DD Vietnam public holidays (shared/java-business-calendar), served by
     # listBusinessDays (#901). Required: startup fails without it.
     vietnam-holidays: ${VIETNAM_HOLIDAYS:}
+  image:
+    # Origin of the imageUrl uploadProductImage returns: the gateway as browsers reach it. Products keep the full URL.
+    public-base-url: ${PRODUCT_IMAGE_PUBLIC_BASE_URL:http://localhost:8080}
   dlq-monitor:
     # WARN event=product_dlq_nonempty while product-svc.*.dlq has messages
     enabled: ${PRODUCT_DLQ_MONITOR_ENABLED:true}

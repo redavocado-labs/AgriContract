@@ -108,7 +108,7 @@ Compose refuses to start while a required secret is missing. The Keycloak realm,
 | Mode | Command | Host ports |
 |---|---|---|
 | Development | `docker compose up -d --build` | Everything in `compose.dev.yml`: databases, RabbitMQ, Redis, storage and the services themselves (`COMPOSE_FILE` in `.env`) |
-| Demo | `docker compose -f docker-compose.yml up -d --build` | Gateway 8080, Keycloak 8180 and the MailHog inbox 8025, nothing else. `compose.demo.yml` adds storage 8333 on loopback for the product photos |
+| Demo | `docker compose -f docker-compose.yml up -d --build` | Gateway 8080, Keycloak 8180 and the MailHog inbox 8025, nothing else. |
 
 The first build takes several minutes. Then load the seed data:
 

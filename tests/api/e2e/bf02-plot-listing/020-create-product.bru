@@ -20,12 +20,18 @@ body:json {
     "unit": "kg",
     "categoryId": "{{category_id}}",
     "imageUrls": [
-      "https://example.test/bruno-robusta.jpg"
+      "{{product_image_url}}"
     ],
     "cropYear": 2026,
     "harvestSeason": "2026/27",
     "certifications": []
   }
+}
+
+script:pre-request {
+  const { productImage, variable } = require('./e2e/helpers.js');
+  bru.setVar('product_image_url', await productImage(bru, variable(bru, 'base_url'),
+    { Authorization: 'Bearer ' + variable(bru, 'seller_token') }));
 }
 
 script:post-response {

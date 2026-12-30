@@ -1,7 +1,7 @@
 meta {
   name: PUT /api/v1/products/:productId (full replace)
   type: http
-  seq: 33
+  seq: 35
 }
 
 put {
@@ -25,7 +25,7 @@ body:json {
     "cropYear": 2026,
     "harvestSeason": "Nien vu 2026/27",
     "certifications": ["4C (cam ket)"],
-    "imageUrls": ["https://cdn.agricontract.test/products/ca-phe-robusta-new-cover.jpg"]
+    "imageUrls": ["{{product_image_3}}"]
   }
 }
 
@@ -36,6 +36,6 @@ tests {
 
   test("images fully replaced (only 1 entry now)", function() {
     expect(res.getBody().images.length).to.equal(1);
-    expect(res.getBody().images[0]).to.equal("https://cdn.agricontract.test/products/ca-phe-robusta-new-cover.jpg");
+    expect(res.getBody().images[0]).to.equal(bru.getVar("product_image_3"));
   });
 }

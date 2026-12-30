@@ -338,6 +338,31 @@ export const productResponseSchema = z.object({
 })
 export type ProductResponse = z.infer<typeof productResponseSchema>
 
+export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+export const PRODUCT_IMAGE_TYPES = ["image/jpeg", "image/png"] as const
+export const PRODUCT_IMAGES_MAX = 5
+
+const productImageAcceptedSchema = z.object({
+  imageId: z.string().uuid(),
+  imageUrl: z.string().url(),
+  status: z.enum(["PROCESSING", "READY", "FAILED"]),
+})
+export type ProductImageAccepted = z.infer<typeof productImageAcceptedSchema>
+
+/** uploadProductImage (issue 839): the raw file; the returned imageUrl goes into the product's imageUrls. */
+export async function uploadProductImage(
+  file: File,
+  idempotencyKey: string
+): Promise<ProductImageAccepted> {
+  const { data } = await apiClient.post<unknown>("/api/v1/product-images", file, {
+    headers: {
+      "Content-Type": plotFileContentType(file) || "application/octet-stream",
+      "Idempotency-Key": idempotencyKey,
+    },
+  })
+  return productImageAcceptedSchema.parse(data)
+}
+
 export interface CreateProductInput {
   name: string
   unit: string
@@ -594,6 +619,15 @@ const catalogErrors: Record<string, string> = {
   // MSG25
   PHOTO_OUTSIDE_PLOT:
     "Ảnh không được chụp bên trong lô đất đã đăng ký. Hãy chụp ảnh mới tại lô bằng máy ảnh.",
+}
+
+/** Errors of uploading product images and of saving a product with them, where the limits differ from plot files. */
+export function productImageErrorMessage(error: unknown): string {
+  const { status } = parseApiError(error)
+  if (status === 413) return "Ảnh vượt quá 5 MB. Vui lòng chọn ảnh nhỏ hơn."
+  if (status === 400)
+    return "Có ảnh không hợp lệ hoặc không qua được kiểm tra an toàn. Hãy bỏ ảnh đó và tải ảnh JPG hoặc PNG khác."
+  return catalogErrorMessage(error)
 }
 
 export function catalogErrorMessage(error: unknown): string {

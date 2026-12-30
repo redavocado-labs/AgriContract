@@ -8,7 +8,7 @@
 // Uploads use demo/files (python3 demo/files/make-demo-files.py).
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,9 +19,6 @@ const DEMO = resolve(ROOT, 'demo/files');
 const API = process.env.API_URL ?? 'http://localhost:8080';
 const MAILHOG = process.env.MAILHOG_URL ?? 'http://localhost:8025';
 const KEYCLOAK = (process.env.KEYCLOAK_URL ?? 'http://localhost:8180') + '/realms/agricontract/protocol/openid-connect';
-// Product pictures (demo/files/0-anh-san-pham, Wikimedia Commons): put in the object storage, in the bucket that
-// infra/seaweedfs/s3.json opens for anonymous reads, so the browser can show them.
-const IMAGES = process.env.IMAGE_BASE_URL ?? 'http://localhost:8333/agricontract-public/products';
 const CLIENT = 'agricontract-frontend';
 const PASSWORD = 'pass123';
 const COFFEE_CATEGORY = '5b0c1a4e-7d2f-4c61-9a3b-0e8f2d6c1a02';
@@ -206,9 +203,28 @@ const consentHash = (action, fields) =>
 
 const tokens = {};
 
-async function product(seller, body) {
+// Product pictures (demo/files/0-anh-san-pham, Wikimedia Commons), uploaded once per seller (uploadProductImage, #839):
+// a product only takes images its own seller uploaded.
+const uploadedImages = new Map();
+
+async function productImages(seller, names) {
+  const urls = [];
+  for (const name of names) {
+    const id = seller + '/' + name;
+    if (!uploadedImages.has(id)) {
+      const { data } = await api(tokens[seller], 'POST', '/api/v1/product-images',
+        { raw: readFileSync(resolve(DEMO, '0-anh-san-pham', name)), contentType: 'image/jpeg' });
+      uploadedImages.set(id, data.imageUrl);
+    }
+    urls.push(uploadedImages.get(id));
+  }
+  return urls;
+}
+
+async function product(seller, { images, ...body }) {
+  const imageUrls = await productImages(seller, images);
   const { data } = await api(tokens[seller], 'POST', '/api/v1/products', {
-    body: { unit: 'kg', categoryId: COFFEE_CATEGORY, ...body },
+    body: { unit: 'kg', categoryId: COFFEE_CATEGORY, imageUrls, ...body },
   });
   log(`product  ${data.productId}  ${body.name}`);
   return data.productId;
@@ -461,18 +477,6 @@ async function forceMajeureScenario(listing16, later) {
   log('FORCE MAJEURE', flooded, 'claim', claim);
 }
 
-// The filer of the object storage container writes straight into the bucket (it is not published on the host).
-function uploadProductImages() {
-  const dir = resolve(DEMO, '0-anh-san-pham');
-  for (const name of readdirSync(dir).filter((f) => f.endsWith('.jpg'))) {
-    execFileSync('docker', ['cp', '-q', join(dir, name), `object-storage:/tmp/${name}`]);
-    const status = execFileSync('docker', ['exec', 'object-storage', 'curl', '-s', '-o', '/dev/null', '-w', '%{http_code}',
-      '-F', `file=@/tmp/${name};type=image/jpeg`, `http://localhost:8888/buckets/agricontract-public/products/${name}`]).toString();
-    if (!['200', '201'].includes(status)) throw new Error(`product image ${name}: filer answered ${status}`);
-  }
-  log('product images →', IMAGES);
-}
-
 // ------------------------------------------------------------------ main
 
 async function main() {
@@ -518,18 +522,17 @@ async function main() {
   }
 
   console.log('==> Products');
-  uploadProductImages();
   const robusta16 = await product('seller1', {
     name: 'Cà phê nhân Robusta sàng 16 – Ea Tu',
-    imageUrls: [IMAGES + '/robusta-sang-16.jpg', IMAGES + '/ca-phe-robusta-phoi.jpg', IMAGES + '/ca-phe-robusta-tren-cay.jpg'],
+    images: ['robusta-sang-16.jpg', 'ca-phe-robusta-phoi.jpg', 'ca-phe-robusta-tren-cay.jpg'],
     cropYear: 2026, harvestSeason: '2026/27', certifications: ['4C'],
   });
   const robustaXo = await product('seller1', {
-    name: 'Cà phê nhân Robusta xô – Ea Tu', imageUrls: [IMAGES + '/robusta-xo.jpg', IMAGES + '/robusta-hat-sau-phoi.jpg', IMAGES + '/vuon-robusta-xen-canh.jpg'],
+    name: 'Cà phê nhân Robusta xô – Ea Tu', images: ['robusta-xo.jpg', 'robusta-hat-sau-phoi.jpg', 'vuon-robusta-xen-canh.jpg'],
     cropYear: 2026, harvestSeason: '2026/27', certifications: [],
   });
   const robusta18 = await product('seller2', {
-    name: "Cà phê nhân Robusta sàng 18 – Cư M'gar", imageUrls: [IMAGES + '/robusta-sang-18.jpg', IMAGES + '/robusta-chum-qua.jpg', IMAGES + '/robusta-cay-trong-vuon.jpg'],
+    name: "Cà phê nhân Robusta sàng 18 – Cư M'gar", images: ['robusta-sang-18.jpg', 'robusta-chum-qua.jpg', 'robusta-cay-trong-vuon.jpg'],
     cropYear: 2026, harvestSeason: '2026/27', certifications: ['VietGAP'],
   });
 
@@ -562,8 +565,8 @@ async function main() {
   });
   const robustaHoney = await product('seller2', {
     name: "Cà phê Robusta honey sơ chế – Cư M'gar",
-    imageUrls: [IMAGES + '/robusta-chum-qua.jpg', IMAGES + '/san-phoi-hat-ca-phe.jpg',
-      IMAGES + '/robusta-hat-sau-phoi.jpg'],
+    images: ['robusta-chum-qua.jpg', 'san-phoi-hat-ca-phe.jpg',
+      'robusta-hat-sau-phoi.jpg'],
     cropYear: 2026, harvestSeason: '2026/27', certifications: [],
   });
   const plotD = await plot('seller2', {
@@ -592,7 +595,7 @@ async function main() {
   for (const [seller, label, region, price, image, registryEntryId] of catalogueRows) {
     const productId = await product(seller, {
       name: 'Cà phê ' + label + ' – ' + region,
-      imageUrls: [IMAGES + '/' + image, IMAGES + '/robusta-cay-trong-vuon.jpg'],
+      images: [image, 'robusta-cay-trong-vuon.jpg'],
       cropYear: 2026, harvestSeason: '2026/27', certifications: [],
     });
     expansionListings.push(await listing(seller, {

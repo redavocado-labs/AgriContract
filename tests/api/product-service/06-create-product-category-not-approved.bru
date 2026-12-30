@@ -1,7 +1,7 @@
 meta {
   name: POST /api/v1/products (rejected category — 400 CategoryNotApproved)
   type: http
-  seq: 14
+  seq: 15
 }
 
 post {
@@ -21,7 +21,7 @@ body:json {
     "name": "San Pham Loi",
     "unit": "kg",
     "categoryId": "{{category_id_reject}}",
-    "imageUrls": ["https://cdn.agricontract.test/products/x.jpg"]
+    "imageUrls": ["{{product_image_1}}"]
   }
 }
 

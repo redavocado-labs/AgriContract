@@ -85,13 +85,19 @@ export async function coffeeListing(api, trace, t, { offeredQuantity = 5000 } = 
     category = { categoryId: proposed.body.categoryId };
   }
 
+  const image = await api.post('/api/v1/product-images', {
+    token: t.seller,
+    headers: { 'content-type': 'image/png' },
+    body: PNG,
+    expect: [202],
+  });
   const product = await api.post('/api/v1/products', {
     token: t.seller,
     body: {
       name: 'Ca phe Robusta Dak Lak (e2e)',
       unit: 'kg',
       categoryId: category.categoryId,
-      imageUrls: ['https://cdn.agricontract.test/products/e2e.jpg'],
+      imageUrls: [image.body.imageUrl],
       cropYear: 2026,
       harvestSeason: 'Nien vu 2026/27',
       certifications: [],

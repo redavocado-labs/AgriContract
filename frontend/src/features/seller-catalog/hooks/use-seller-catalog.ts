@@ -4,6 +4,7 @@ import {
   createProduct,
   createSellerListing,
   deletePlot,
+  getProduct,
   importPlotsKml,
   listApprovedCategories,
   listMyPlots,
@@ -15,6 +16,7 @@ import {
   updateProductImages,
   updateSellerListing,
   uploadCadastralExtract,
+  uploadProductImage,
   type AddPlotManuallyInput,
   type CreateOrUpdateListingInput,
   type CreateProductInput,
@@ -219,6 +221,21 @@ export function useSubmitFieldPhoto() {
   })
 }
 
+export function useProduct(productId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["seller-product", productId],
+    queryFn: () => getProduct(productId),
+    enabled: enabled && productId !== "",
+  })
+}
+
+export function useUploadProductImage() {
+  return useMutation({
+    mutationFn: ({ file, idempotencyKey }: { file: File; idempotencyKey: string }) =>
+      uploadProductImage(file, idempotencyKey),
+  })
+}
+
 export function useUpdateProductImages() {
   const cache = useQueryClient()
   return useMutation({
@@ -231,7 +248,8 @@ export function useUpdateProductImages() {
       imageUrls: string[]
       idempotencyKey: string
     }) => updateProductImages(productId, imageUrls, idempotencyKey),
-    onSuccess: () => {
+    onSuccess: (product) => {
+      cache.setQueryData(["seller-product", product.productId], product)
       void cache.invalidateQueries({ queryKey: ["seller-listings"] })
     },
   })

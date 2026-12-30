@@ -15,6 +15,7 @@ import {
 } from "@/features/listings"
 import { searchMarketplace } from "@/features/listings/api/listings"
 import {
+  isShowableProductImage,
   listingPriceUnit,
   listingStatusLabel,
   listingStatusVariant,
@@ -213,7 +214,7 @@ export function MarketplacePage() {
                     id={listing.listingId}
                     title={listing.productName ?? "Nguồn hàng"}
                     isOwnOrganization={isOwnListing(listing)}
-                    imageUrl={listing.imageUrls?.find((url) => url.startsWith("https://"))}
+                    imageUrl={listing.imageUrls?.find(isShowableProductImage)}
                     region={listing.regionText}
                     quantityAvailableKg={listing.quantityAvailable ?? 0}
                     minOrderKg={listing.minOrderQuantity}

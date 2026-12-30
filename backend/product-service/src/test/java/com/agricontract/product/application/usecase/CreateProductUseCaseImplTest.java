@@ -1,6 +1,7 @@
 package com.agricontract.product.application.usecase;
 
 import com.agricontract.product.application.dto.CreateProductRequest;
+import com.agricontract.product.application.dto.ProductImageBaseUrl;
 import com.agricontract.product.application.dto.ProductResponse;
 import com.agricontract.product.common.exception.CategoryNotApprovedException;
 import com.agricontract.product.application.port.SellerOrganizationPort;
@@ -15,6 +16,9 @@ import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.model.vo.SellerOrganization;
 import com.agricontract.product.domain.repository.CategoryRepository;
+import com.agricontract.product.domain.model.vo.ProductImage;
+import com.agricontract.product.domain.model.vo.ProductImageStatus;
+import com.agricontract.product.domain.repository.ProductImageRepository;
 import com.agricontract.product.domain.repository.ProductRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +41,7 @@ class CreateProductUseCaseImplTest {
 
     @Mock private ProductRepository productRepository;
     @Mock private CategoryRepository categoryRepository;
+    @Mock private ProductImageRepository imageRepository;
 
     @Mock private SellerOrganizationPort organizationPort;
 
@@ -44,7 +50,9 @@ class CreateProductUseCaseImplTest {
     @BeforeEach
     void setUp() {
         useCase = new CreateProductUseCaseImpl(productRepository, new ProductCategories(categoryRepository),
-                new ProductOwnership(organizationPort));
+                new ProductOwnership(organizationPort), new ProductImages(imageRepository,
+                new ProductImageBaseUrl("https://gw.test/")));
+        lenient().when(imageRepository.findAllById(any())).thenReturn(List.of(image(SELLER, null, ProductImageStatus.READY)));
     }
 
     private static Product existing(String createdBy) {
@@ -59,7 +67,59 @@ class CreateProductUseCaseImplTest {
     }
 
     private static final String SELLER = "seller-1";
-    private static final List<String> IMAGES = List.of("https://cdn.test/a.jpg");
+    private static final String IMAGE_ID = "11111111-1111-4111-8111-111111111111";
+    private static final List<String> IMAGES = List.of("https://gw.test/api/v1/product-images/" + IMAGE_ID);
+
+    private static ProductImage image(String uploadedBy, String organizationId, ProductImageStatus status) {
+        return new ProductImage(IMAGE_ID, "file-1", organizationId, uploadedBy, "key-1", status, "image/png", 9,
+                Instant.EPOCH, null, null);
+    }
+
+    private void assertImageRefused(List<String> urls) {
+        when(productRepository.findById(any())).thenReturn(Optional.empty());
+        when(categoryRepository.findById(new CategoryId("category-1"))).thenReturn(Optional.of(approvedCategory()));
+
+        assertThatThrownBy(() -> useCase.execute(SELLER,
+                new CreateProductRequest(null, "Ca phe Robusta", "kg", "category-1", urls, null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void execute_pastedLink_orUrlThatIsNotAnImageId_isRefused() {
+        for (String url : List.of("https://cdn.test/a.jpg", "https://gw.test/api/v1/product-images/a.jpg",
+                "https://other.test/api/v1/product-images/" + IMAGE_ID, IMAGES.get(0) + "?v=2")) {
+            assertImageRefused(List.of(url));
+        }
+    }
+
+    @Test
+    void execute_imageThatDoesNotExist_isRefused() {
+        when(imageRepository.findAllById(any())).thenReturn(List.of());
+        assertImageRefused(IMAGES);
+    }
+
+    @Test
+    void execute_imageOfAnotherAccountOrOrganization_isRefused() {
+        when(imageRepository.findAllById(any())).thenReturn(List.of(image("seller-2", null, ProductImageStatus.READY)));
+        assertImageRefused(IMAGES);
+        when(imageRepository.findAllById(any())).thenReturn(List.of(image(SELLER, "org-9", ProductImageStatus.READY)));
+        assertImageRefused(IMAGES);
+    }
+
+    @Test
+    void execute_failedImage_isRefused() {
+        when(imageRepository.findAllById(any())).thenReturn(List.of(image(SELLER, null, ProductImageStatus.FAILED)));
+        assertImageRefused(IMAGES);
+    }
+
+    @Test
+    void execute_colleaguesImageStillProcessing_isAccepted() {
+        when(organizationPort.membershipOf(SELLER)).thenReturn(Optional.of(member(false, "VERIFIED", "TRADE")));
+        when(imageRepository.findAllById(any()))
+                .thenReturn(List.of(image("colleague", "org-1", ProductImageStatus.PROCESSING)));
+        assertThat(savedProduct().getImages()).isEqualTo(IMAGES);
+    }
 
     private Category approvedCategory() {
         Category category = Category.propose(new CategoryId("category-1"), "Gao", "gao", "admin", "admin@test.com");
