@@ -39,6 +39,8 @@ public class ContractSignedConsumer {
     static final List<String> PAYLOAD_KEYS = List.of("contractId", "listingId", "reservedQuantity", "commodity",
             "buyerId", "sellerId", "totalAmount", "buyerDepositAmount", "sellerDepositAmount", "signedContentHash",
             "signedAt");
+    /** x-planned-properties (D132): nullable, written only when the producer sends them (#1104). */
+    static final List<String> PLANNED_KEYS = List.of("buyerOrganizationId", "sellerOrganizationId");
     private static final List<String> UUID_KEYS = List.of("contractId", "listingId", "buyerId", "sellerId");
     private static final Pattern UUID =
             Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
@@ -78,13 +80,23 @@ public class ContractSignedConsumer {
         for (String key : PAYLOAD_KEYS) {
             content.put(key, value(payload, key));
         }
+        for (String key : PLANNED_KEYS) {
+            if (payload.has(key)) {
+                content.put(key, payload.get(key).isNull() ? null : value(payload, key));
+            }
+        }
         payload.fieldNames().forEachRemaining(name -> {
-            if (!PAYLOAD_KEYS.contains(name)) {
-                log.debug("event=audit_payload_key_ignored eventType={} key={}", EVENT_TYPE, name);
+            if (!PAYLOAD_KEYS.contains(name) && !PLANNED_KEYS.contains(name)) {
+                log.warn("event=audit_payload_key_ignored eventType={} key={}", EVENT_TYPE, name);
             }
         });
         for (String key : UUID_KEYS) {
             if (!UUID.matcher(content.get(key)).matches()) {
+                throw new InvalidEventPayloadException(key + " is not a UUID");
+            }
+        }
+        for (String key : PLANNED_KEYS) {
+            if (content.get(key) != null && !UUID.matcher(content.get(key)).matches()) {
                 throw new InvalidEventPayloadException(key + " is not a UUID");
             }
         }
