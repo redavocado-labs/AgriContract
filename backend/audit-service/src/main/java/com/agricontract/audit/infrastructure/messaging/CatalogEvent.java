@@ -15,7 +15,8 @@ import java.util.function.Function;
  *
  * @param exchange      the producer's topic exchange; the routing key is the event type
  * @param required      payload keys that must be present (null allowed only when also in {@code nullable})
- * @param optional      payload keys kept when present
+ * @param optional      payload keys kept when present, x-planned-properties included: a record cannot be completed
+ *                      later, so audit-service knows a planned key before its producer sends it (#1104)
  * @param excluded      payload keys never written to the chain (contact data: governance §6 minimisation)
  * @param uuidKeys      keys whose non-null value must be a UUID
  * @param hashKeys      keys whose value must be 64 lowercase hex characters
@@ -41,6 +42,8 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
     static final String REPUTATION = "agricontract.reputation";
     static final String USER = "agricontract.user";
     static final String CONVERSATION = "agricontract.conversation";
+    /** Planned (D132). The subject stays the user pair until #847 settles the organization pair. */
+    private static final List<String> ORGANIZATION_PAIR_KEYS = List.of("buyerOrganizationId", "sellerOrganizationId");
     private static final Set<String> RISK_CLEAR_ACTOR_KEYS = Set.of(
             "clearedByArbitratorId", "proposedByOperatorId", "approvedByArbitratorId");
 
@@ -95,24 +98,30 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                     List.of("remedyDecisionId", "attributionDecisionId", "breachCaseId", "contractId", "buyerId",
                             "sellerId", "affectedMilestoneIds", "settledMilestoneCount", "finalBreachingRole",
                             "breachReasonCode", "qualityDisposition", "decisionSource", "penaltyEligible",
-                            "reputationEligible", "remedyLegs"), List.of(),
-                    Set.of("breachCaseId", "finalBreachingRole", "breachReasonCode", "qualityDisposition"),
+                            "reputationEligible", "remedyLegs"), ORGANIZATION_PAIR_KEYS,
+                    Set.of("breachCaseId", "finalBreachingRole", "breachReasonCode", "qualityDisposition",
+                            "buyerOrganizationId", "sellerOrganizationId"),
                     Set.of("remedyDecisionId", "attributionDecisionId", "breachCaseId", "contractId", "buyerId",
-                            "sellerId"), Set.of(), null),
+                            "sellerId", "buyerOrganizationId", "sellerOrganizationId"), Set.of(), null),
             contract("contract.terminated", "CONTRACT_TERMINATED",
                     List.of("contractId", "terminationType", "requestedBy", "finalBreachingRole", "breachReasonCode",
                             "remedyDecisionId", "breachCaseId", "affectedMilestoneIds", "supersededByContractId",
-                            "replacesContractId"), List.of(),
+                            "replacesContractId"), List.of("undeliveredQuantity"),
                     Set.of("requestedBy", "finalBreachingRole", "breachReasonCode", "remedyDecisionId",
-                            "breachCaseId", "supersededByContractId", "replacesContractId"),
+                            "breachCaseId", "supersededByContractId", "replacesContractId", "undeliveredQuantity"),
                     Set.of("contractId", "remedyDecisionId", "breachCaseId", "supersededByContractId",
                             "replacesContractId"), Set.of(), null),
             contract("contract.settled", "CONTRACT_SETTLED",
-                    List.of("contractId", "buyerId", "sellerId"), List.of(), Set.of(),
-                    Set.of("contractId", "buyerId", "sellerId"), Set.of(), null),
+                    List.of("contractId", "buyerId", "sellerId"),
+                    List.of("buyerOrganizationId", "sellerOrganizationId", "settledMilestones", "onTimeMilestones",
+                            "settledQuantityKg", "settledAmount", "signedAt"),
+                    Set.of("buyerOrganizationId", "sellerOrganizationId"),
+                    Set.of("contractId", "buyerId", "sellerId", "buyerOrganizationId", "sellerOrganizationId"),
+                    Set.of(), null),
             contract("contract.document_generated", "CONTRACT_DOCUMENT_GENERATED",
                     List.of("documentId", "contractId", "documentType", "fileId", "sourceContentHash",
-                            "documentFileHash", "templateCode", "templateVersion", "generatedAt"), List.of(), Set.of(),
+                            "documentFileHash", "templateCode", "templateVersion", "generatedAt"),
+                    List.of("signingCertificateFingerprint"), Set.of("signingCertificateFingerprint"),
                     Set.of("documentId", "contractId", "fileId"), Set.of("sourceContentHash", "documentFileHash"),
                     "sourceContentHash"),
             new CatalogEvent("inspection.report_confirmed", INSPECTION,
@@ -154,24 +163,28 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                     Set.of("transferId", "relatedEntryId", "contractId", "userId"), Set.of(), null,
                     p -> "LARGE_TRANSACTION_FLAGGED", SubjectType.CONTRACT),
             new CatalogEvent("bank.suspicious_report_created", BANK,
-                    List.of("buyerId", "sellerId", "windowEnd", "reportHash"), List.of(), Set.of(), Set.of(),
-                    Set.of("buyerId", "sellerId"), Set.of("reportHash"), "reportHash", p -> "STRUCTURING_REPORT",
-                    SubjectType.USER_PAIR),
+                    List.of("buyerId", "sellerId", "windowEnd", "reportHash"), ORGANIZATION_PAIR_KEYS,
+                    Set.copyOf(ORGANIZATION_PAIR_KEYS), Set.of(),
+                    Set.of("buyerId", "sellerId", "buyerOrganizationId", "sellerOrganizationId"), Set.of("reportHash"),
+                    "reportHash", p -> "STRUCTURING_REPORT", SubjectType.USER_PAIR),
             new CatalogEvent("reputation.elevated_risk_cleared", REPUTATION,
                     List.of("buyerId", "sellerId", "clearReason", "clearedByArbitratorId", "reason",
-                            "proposedByOperatorId", "approvedByArbitratorId"), List.of(), RISK_CLEAR_ACTOR_KEYS,
-                    Set.of(),
+                            "proposedByOperatorId", "approvedByArbitratorId"), ORGANIZATION_PAIR_KEYS,
+                    Set.of("clearedByArbitratorId", "proposedByOperatorId", "approvedByArbitratorId",
+                            "buyerOrganizationId", "sellerOrganizationId"), Set.of(),
                     Set.of("buyerId", "sellerId", "clearedByArbitratorId", "proposedByOperatorId",
-                            "approvedByArbitratorId"), Set.of(), null, CatalogEvent::riskClearedSourceType,
-                    SubjectType.USER_PAIR),
+                            "approvedByArbitratorId", "buyerOrganizationId", "sellerOrganizationId"), Set.of(), null,
+                    CatalogEvent::riskClearedSourceType, SubjectType.USER_PAIR),
             // D116: one record per maker-checker step. CANCELLED (D141) is written by the system, no arbitrator.
             new CatalogEvent("reputation.governance_action_recorded", REPUTATION,
                     List.of("actionId", "actionType", "stage", "lockEntryId", "targetUserId", "buyerId", "sellerId",
-                            "operatorId", "arbitratorId", "reason", "note", "occurredAt"), List.of(),
-                    Set.of("lockEntryId", "targetUserId", "buyerId", "sellerId", "arbitratorId", "note"), Set.of(),
+                            "operatorId", "arbitratorId", "reason", "note", "occurredAt"),
+                    List.of("targetOrganizationId", "buyerOrganizationId", "sellerOrganizationId"),
+                    Set.of("lockEntryId", "targetUserId", "buyerId", "sellerId", "arbitratorId", "note",
+                            "targetOrganizationId", "buyerOrganizationId", "sellerOrganizationId"), Set.of(),
                     Set.of("actionId", "lockEntryId", "targetUserId", "buyerId", "sellerId", "operatorId",
-                            "arbitratorId"), Set.of(), null, CatalogEvent::governanceSourceType,
-                    CatalogEvent::governanceSubject),
+                            "arbitratorId", "targetOrganizationId", "buyerOrganizationId", "sellerOrganizationId"),
+                    Set.of(), null, CatalogEvent::governanceSourceType, CatalogEvent::governanceSubject),
             // D141: ADMIN creates and locks staff alone, so every change leaves a record that cannot be removed.
             new CatalogEvent("user.staff_account_changed", USER,
                     List.of("userId", "role", "action", "actorUserId", "reason", "occurredAt"),
