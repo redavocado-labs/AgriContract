@@ -32,7 +32,7 @@ Phần cuối có bảng nguồn để team kiểm từng điều. Trang `/terms
 
 2.1. Bên mua và bên bán là **tổ chức**. Mỗi người dùng đăng nhập bằng tài khoản cá nhân và hoạt động trong một tổ chức. Tổ chức giao cho từng thành viên các quyền: giao dịch, ký hợp đồng, quản trị tổ chức.
 
-2.2. Để được giao dịch, tổ chức phải nộp hồ sơ: mã số thuế, giấy tờ pháp lý, người đại diện, tài khoản ngân hàng đứng tên tổ chức. Nhân viên vận hành của nền tảng duyệt hồ sơ này. Nếu người dùng đồng ý, nền tảng tra mã số thuế qua dịch vụ tra cứu bên ngoài để đối chiếu tên và trạng thái doanh nghiệp. Kết quả tra cứu không thay cho việc nhân viên duyệt.
+2.2. Để được giao dịch, tổ chức phải nộp hồ sơ: mã số thuế, giấy tờ pháp lý, người đại diện, tài khoản ngân hàng đứng tên tổ chức. Nhân viên vận hành của nền tảng duyệt hồ sơ này. Nền tảng tra mã số thuế qua dịch vụ tra cứu bên ngoài để đối chiếu tên và trạng thái doanh nghiệp. Kết quả tra cứu không thay cho việc nhân viên duyệt.
 
 2.3. Người mua và người bán phải xác minh số điện thoại bằng mã OTP trước khi nộp hồ sơ. Mỗi số điện thoại chỉ gắn với một tài khoản.
 
@@ -104,7 +104,6 @@ Phần cuối có bảng nguồn để team kiểm từng điều. Trang `/terms
 ## Điều 8. Các tuỳ chọn đồng ý
 
 8.1. Đồng ý với Điều khoản sử dụng là bắt buộc để dùng nền tảng. Các mục sau là tuỳ chọn, mặc định **tắt**, và có thể bật hoặc rút lại bất cứ lúc nào trong hồ sơ tổ chức:
-- tra mã số thuế qua dịch vụ bên ngoài;
 - nhận giới thiệu tự động theo yêu cầu mua;
 - cho giới thiệu tự động hàng đang đăng bán;
 - chia sẻ bản gốc giấy tờ vùng trồng trong hợp đồng.
@@ -145,7 +144,7 @@ Yêu cầu xoá dữ liệu không áp dụng cho dữ liệu gắn với hợp 
 |---|---|
 | 1.1–1.2 | product scope (project overview); D13; pricing ghi nguồn |
 | 1.3–1.4 | D142 (không ví, tài khoản tổ chức, ký quỹ chung, bank mock, Known Limitation tra tên) |
-| 2.1–2.2 | D132; D133 + consent `TAX_LOOKUP` (Casso không bỏ qua OPERATOR) |
+| 2.1–2.2 | D132; D133, D176 (tra mã số thuế không cần đồng ý riêng; Casso không bỏ qua OPERATOR) |
 | 2.3, 2.5–2.6 | D141 (SĐT bắt buộc BUYER/SELLER, 1 SĐT 1 tài khoản, 2 luồng khôi phục, 2 ngày làm việc, "Không phải tôi") |
 | 2.4 | D132 (basis LEGAL_REPRESENTATIVE / AUTHORIZATION_LETTER; chữ ký không bị vô hiệu ngược) |
 | 3 | CLAUDE.md role rules; data-governance §5.4 (không fallback, tách OPERATOR/ARBITRATOR); D141 (hạn giấy phép INSPECTOR) |

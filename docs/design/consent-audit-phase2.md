@@ -53,7 +53,7 @@ Mức: **OK** · **XONG** (đã sửa theo cột Việc; câu nguyên văn nằm
 | Mã | Hiện trạng | Việc |
 |---|---|---|
 | `TERMS_OF_USE` | **Không có** bước chấp thuận Điều khoản sử dụng + Quy chế ở đăng ký | Thêm vào trang đăng ký (Keycloak theme) hoặc màn đầu sau đăng nhập; chặn dùng tiếp khi chưa đồng ý phiên bản đang hiệu lực |
-| `TAX_LOOKUP`, `RFQ_AUTO_INTRODUCTION`, `LISTING_AUTO_INTRODUCTION`, `SHARE_ORIGINAL_DOCUMENTS` | Tính năng mới, làm cùng sổ consent | Theo user-service §12 |
+| `RFQ_AUTO_INTRODUCTION`, `LISTING_AUTO_INTRODUCTION`, `SHARE_ORIGINAL_DOCUMENTS` | Tính năng mới, làm cùng sổ consent | Theo user-service §12 |
 
 ## 5. Luồng xử lý dữ liệu cá nhân còn thiếu căn cứ hoặc thông báo
 
@@ -74,7 +74,7 @@ Căn cứ đề xuất là ý kiến sản phẩm; điều khoản chính thức
 
 ## 6. Kế hoạch sửa
 
-**Trong #830 (spec, đã làm):** sổ consent (user-service §12), mã `TERMS_OF_USE`/`TAX_LOOKUP`/`RFQ_AUTO_INTRODUCTION`/`LISTING_AUTO_INTRODUCTION`/`SHARE_ORIGINAL_DOCUMENTS`, báo cáo này.
+**Trong #830 (spec, đã làm):** sổ consent (user-service §12), mã `TERMS_OF_USE`/`RFQ_AUTO_INTRODUCTION`/`LISTING_AUTO_INTRODUCTION`/`SHARE_ORIGINAL_DOCUMENTS`, báo cáo này.
 
 **PR code riêng (Kai làm, D136 — kể cả service teammate), sau khi #830 merge:**
 1. contract-service: câu chữ bản mới — `CONFIRM_CLEAN_RECEIPT` 1.1, `CONTEST_MILESTONE_FLAG` 1.1, `CONCEDE_DISPUTE` 1.1, `SETTLE_DISPUTE` 1.1; API đọc câu chữ consent hành động; FE bỏ câu chép tay.

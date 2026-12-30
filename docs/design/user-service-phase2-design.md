@@ -380,12 +380,12 @@ Mọi thao tác trên tổ chức, thành viên, ủy quyền, giấy tờ là a
 
 Casso (API `GET https://api.vietqr.io/v2/business/{MST}`, key do nhóm đã đăng ký) trả **MST, tên doanh nghiệp (kèm tên quốc tế/viết tắt nếu có), địa chỉ, trạng thái người nộp thuế** ("NNT đang hoạt động"…) cùng metadata nguồn (Cục Thuế, dữ liệu có thể trễ ~3 tuần). **Không có người đại diện hay chủ sở hữu.**
 
-- Backend gọi (user-service), key nằm ở biến môi trường, **không** ở frontend. Gọi khi người nộp nhập MST trong luồng §10.6, sau khi người nộp tick đồng ý cho AgriContract tra cứu (`TAX_LOOKUP`, sổ consent §12).
+- Backend gọi (user-service), key nằm ở biến môi trường, **không** ở frontend. Gọi khi người nộp nhập MST trong luồng §10.6. **Không cần consent riêng (30/12/2026, D176):** không gửi MST ra ngoài thì không tra được, và MST của doanh nghiệp là thông tin công khai. Form ghi một dòng dưới ô MST cho người nộp biết: "Mã số thuế sẽ được tra qua dịch vụ bên ngoài (VietQR) để đối chiếu tên, địa chỉ và trạng thái hoạt động." Điều khoản sử dụng 2.2 cũng nói việc này.
 - Lưu tối thiểu: MST, tên, trạng thái, `requestId`/thời điểm tra, nguồn, phiên bản tích hợp. Không lưu nguyên response; không trả raw response ra FE.
 - Kết quả có hạn **30 ngày**, quá hạn → `EXPIRED_RECHECK_REQUIRED`. Casso lỗi → `SOURCE_UNAVAILABLE`, OPERATOR tra tay trên nguồn chính thức và ghi nguồn, URL/mã tra cứu, thời điểm, người tra, kết quả (`OPERATOR_VERIFIED`, không gọi là xác minh tự động).
 - `tax_status: VALID_ACTIVE | INVALID | INACTIVE | SOURCE_UNAVAILABLE | EXPIRED_RECHECK_REQUIRED`.
 - **Casso không thay OPERATOR:** chỉ chứng minh MST có thật, đang hoạt động, đúng tên. Người đại diện, quyền quản trị, quyền ký, giấy ủy quyền vẫn do OPERATOR đối chiếu ĐKKD/CCCD. Dữ liệu trễ nên công ty vừa giải thể vẫn có thể hiện "đang hoạt động".
-- **OPERATOR tra lại (02/12/2026):** trong hồ sơ đang duyệt, OPERATOR bấm tra lại Casso (`recheckReviewTaxCode`, nằm trong consent `TAX_LOOKUP` của người nộp) hoặc nhập kết quả tra tay khi Casso lỗi (`recordManualTaxLookup`, `method = OPERATOR_MANUAL`: nguồn, link/mã tra cứu, thời điểm, người tra). Với tổ chức đã xác minh, OPERATOR tra lại khi quá hạn 30 ngày (`recheckOrganizationTaxCode`, căn cứ: xác minh định kỳ ghi trong Điều khoản sử dụng); kết quả khác `VALID_ACTIVE` mở hồ sơ duyệt lại, không tự khoá tổ chức. Luật "trả cùng một câu" chỉ áp cho người nộp, không áp cho OPERATOR. Mọi lần tra ghi log.
+- **OPERATOR tra lại (02/12/2026):** trong hồ sơ đang duyệt, OPERATOR bấm tra lại Casso (`recheckReviewTaxCode`) hoặc nhập kết quả tra tay khi Casso lỗi (`recordManualTaxLookup`, `method = OPERATOR_MANUAL`: nguồn, link/mã tra cứu, thời điểm, người tra). Với tổ chức đã xác minh, OPERATOR tra lại khi quá hạn 30 ngày (`recheckOrganizationTaxCode`, căn cứ: xác minh định kỳ ghi trong Điều khoản sử dụng); kết quả khác `VALID_ACTIVE` mở hồ sơ duyệt lại, không tự khoá tổ chức. Luật "trả cùng một câu" chỉ áp cho người nộp, không áp cho OPERATOR. Mọi lần tra ghi log.
 - Không crawl MST hàng loạt, không có ô tìm MST tự do cho người ngoài.
 - TODO: quota và điều khoản lưu dữ liệu theo hợp đồng key (chưa có tài liệu công khai — Cường kiểm dashboard).
 
@@ -396,14 +396,13 @@ Có 2 loại consent:
 | Loại | Ví dụ | Lưu ở đâu |
 |---|---|---|
 | **Gắn hành động** — xác nhận 1 lần cho đúng hành động, không rút | ký, khai cân, khai bất khả kháng, tất toán tranh chấp | Giữ nguyên `ConsentEvidence` cùng hành động (contract-document-consent §4) |
-| **Bật/tắt được** — còn hiệu lực tới khi rút | Điều khoản sử dụng + Quy chế, nhận giới thiệu theo RFQ, cho gửi thay listing, chia sẻ giấy tờ gốc với buyer của hợp đồng, cho tra MST qua Casso | **Sổ consent ở user-service** (mục này) |
+| **Bật/tắt được** — còn hiệu lực tới khi rút | Điều khoản sử dụng + Quy chế, nhận giới thiệu theo RFQ, cho gửi thay listing, chia sẻ giấy tờ gốc với buyer của hợp đồng | **Sổ consent ở user-service** (mục này) |
 
 Mã consent bật/tắt:
 
 | Mã | Phạm vi (`scopeType`) | Ai bật | Ai kiểm trước khi làm |
 |---|---|---|---|
 | `TERMS_OF_USE` | `PLATFORM` | mọi tài khoản, khi đăng ký và khi có phiên bản mới | gateway/FE chặn dùng tiếp khi phiên bản active chưa được đồng ý |
-| `TAX_LOOKUP` | `ORGANIZATION_APPLICATION` (MST) | người nộp hồ sơ | user-service trước khi gọi Casso (§11) |
 | `RFQ_AUTO_INTRODUCTION` | `RFQ` | thành viên `TRADE` của tổ chức buyer | rfq-service ngay trước khi gửi giới thiệu |
 | `LISTING_AUTO_INTRODUCTION` | `LISTING` | thành viên `TRADE` của tổ chức seller | rfq-service ngay trước khi gửi giới thiệu |
 | `SHARE_ORIGINAL_DOCUMENTS` | `CONTRACT` | thành viên `TRADE` của tổ chức seller (tự cam kết đã được người đứng tên giấy tờ đồng ý) | audit-service khi đưa file gốc vào gói bằng chứng EUDR |
@@ -413,7 +412,6 @@ Câu chữ hiện hành (D145, 03/12/2026). Đây là nguồn duy nhất: user-s
 | Mã | Phiên bản | Câu chữ | `documentUrl` |
 |---|---|---|---|
 | `TERMS_OF_USE` | `2026.12` | Tôi đã đọc, hiểu và đồng ý tuân thủ Điều khoản sử dụng nền tảng AgriContract, bao gồm quy chế giao dịch cà phê theo hợp đồng, cơ chế ký quỹ trung gian, quy trình giám định độc lập khi có bất đồng và nguyên tắc lưu trữ bằng chứng bất biến. | `/terms` (nội dung: `terms-of-use.md` bản 2026.12) |
-| `TAX_LOOKUP` | `1.0` | Tôi đồng ý cho AgriContract gửi mã số thuế của tổ chức tới dịch vụ tra cứu doanh nghiệp bên ngoài (VietQR/Casso) để đối chiếu tên, địa chỉ và trạng thái hoạt động. Kết quả chỉ dùng để thẩm định hồ sơ; nhân viên vận hành vẫn duyệt hồ sơ. | — |
 | `RFQ_AUTO_INTRODUCTION` | `1.0` | Tôi đồng ý cho phép nền tảng tự động giới thiệu các nhà cung cấp phù hợp với nhu cầu mua (RFQ) đã đăng của tổ chức. | — |
 | `LISTING_AUTO_INTRODUCTION` | `1.0` | Tôi đồng ý cho phép nền tảng tự động giới thiệu tin mở bán của tổ chức tới các bên mua có nhu cầu phù hợp. | — |
 | `SHARE_ORIGINAL_DOCUMENTS` | `1.0` | Tôi đồng ý cho AgriContract đưa bản gốc giấy tờ pháp lý vùng trồng vào gói bằng chứng EUDR gửi cho bên mua của hợp đồng này, khi bên mua yêu cầu. Tôi cam kết đã được người đứng tên các giấy tờ này đồng ý cho chia sẻ. | — |
