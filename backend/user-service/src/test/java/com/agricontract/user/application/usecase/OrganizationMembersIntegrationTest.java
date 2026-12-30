@@ -205,6 +205,57 @@ class OrganizationMembersIntegrationTest {
     }
 
     @Test
+    void anInvitation_stopsWorkingWhenItsSenderIsRemoved_butCanStillBeDeclined() {
+        String nam = join("Nam", Set.of(ADMINISTER));
+        String lan = trader("Lan", Role.BUYER);
+        String binh = trader("Binh", Role.BUYER);
+        String forLan = inviteFrom(nam, lan);
+        String forBinh = inviteFrom(nam, binh);
+        remove.execute(representative, UUID.randomUUID(), nam);
+
+        assertAcceptRefused(lan, forLan);
+        answer.decline(binh, UUID.randomUUID(), forBinh);
+        assertThat(invitations.received(binh)).extracting(OrganizationInvitationResponse::status)
+                .containsExactly("DECLINED");
+
+        // the sender coming back as a member without ADMINISTER, or in another organization, does not revive it
+        answer.accept(nam, UUID.randomUUID(), inviteFor(nam));
+        assertAcceptRefused(lan, forLan);
+        remove.execute(representative, UUID.randomUUID(), nam);
+        applyAs(nam, "0399999999", null);
+        assertAcceptRefused(lan, forLan);
+    }
+
+    @Test
+    void anInvitationOfTheRepresentative_isRefusedWhileSuspended_andWorksOnceTheSuspensionEnds() {
+        String lan = trader("Lan", Role.BUYER);
+        String forLan = inviteWithAdminister(lan);
+        suspend(representative);
+        assertAcceptRefused(lan, forLan);
+
+        jdbc.update("UPDATE organization_membership SET status = 'ACTIVE', suspended_at = NULL,"
+                + " suspension_reason = NULL WHERE user_id = ?", representative);
+        answer.accept(lan, UUID.randomUUID(), forLan);
+        assertThat(authority.execute(lan, organizationId, ADMINISTER).allowed()).isTrue();
+    }
+
+    @Test
+    void afterAChangeOfRepresentative_anOfferOfAdministerIsRefused_evenIfTheSenderStillAdministers() {
+        String lan = trader("Lan", Role.BUYER);
+        String binh = trader("Binh", Role.BUYER);
+        String administer = inviteWithAdminister(lan);
+        String tradeOnly = inviteFor(binh);
+        // replaced, then given ADMINISTER again
+        jdbc.update("UPDATE organization_membership SET legal_representative = FALSE WHERE user_id = ?",
+                representative);
+        assertThat(authority.execute(representative, organizationId, ADMINISTER).allowed()).isTrue();
+
+        assertAcceptRefused(lan, administer);
+        answer.accept(binh, UUID.randomUUID(), tradeOnly);
+        assertThat(authority.execute(binh, organizationId, TRADE).allowed()).isTrue();
+    }
+
+    @Test
     void onlyTheRepresentativeInvitesAnAdministrator_neverSign_andATradeMemberInvitesNobody() {
         String nam = join("Nam", Set.of(TRADE, ADMINISTER));
         String lan = join("Lan", Set.of(TRADE));
@@ -338,15 +389,14 @@ class OrganizationMembersIntegrationTest {
     }
 
     @Test
-    void removal_endsEverythingAtOnce_exceptForTheRepresentative_theCaller_andASuspendedMember() throws Exception {
+    void removal_endsEverythingAtOnce_exceptForTheRepresentative_andTheCaller() throws Exception {
         String nam = withLetter("Nam", Set.of(SIGN, ADMINISTER), 6);
         String lan = join("Lan", Set.of(TRADE));
         assertThatThrownBy(() -> remove.execute(nam, UUID.randomUUID(), representative))
                 .isInstanceOf(OrganizationMembershipConflictException.class);
         assertThatThrownBy(() -> remove.execute(nam, UUID.randomUUID(), nam))
                 .isInstanceOf(OrganizationMembershipConflictException.class);
-        jdbc.update("UPDATE organization_membership SET status = 'SUSPENDED', suspended_at = ?,"
-                + " suspension_reason = 'test' WHERE user_id = ?", utc(SEEDED), lan);
+        suspend(lan);
         assertThat(authority.execute(lan, organizationId, TRADE).reason()).isEqualTo("MEMBER_SUSPENDED");
         assertThatThrownBy(() -> remove.execute(nam, UUID.randomUUID(), lan))
                 .isInstanceOf(OrganizationMembershipConflictException.class);
@@ -363,6 +413,21 @@ class OrganizationMembersIntegrationTest {
         // free to join again
         answer.accept(nam, UUID.randomUUID(), inviteFor(nam));
         assertThat(authority.execute(nam, organizationId, SIGN).reason()).isEqualTo("PERMISSION_MISSING");
+    }
+
+    @Test
+    void aSuspendedMember_isRemovedOnlyByTheRepresentative() {
+        String nam = join("Nam", Set.of(ADMINISTER));
+        String lan = withLetter("Lan", Set.of(SIGN, ADMINISTER), 6);
+        suspend(lan);
+        assertThatThrownBy(() -> remove.execute(nam, UUID.randomUUID(), lan))
+                .isInstanceOf(OrganizationMembershipConflictException.class);
+
+        remove.execute(representative, UUID.randomUUID(), lan);
+
+        assertThat(authority.execute(lan, organizationId, TRADE).reason()).isEqualTo("NOT_A_MEMBER");
+        assertThat(letters.execute(representative)).extracting(OrganizationAuthorizationResponse::status)
+                .containsExactly("REVOKED");
     }
 
     @Test
@@ -470,6 +535,42 @@ class OrganizationMembersIntegrationTest {
             pool.shutdownNow();
         }
         assertThat(members.execute(representative)).hasSize(2);
+    }
+
+    @Test
+    void aLockOfTheOrganization_isAppliedWhenTheUserIsStaleOrUnknown() {
+        String lan = join("Lan", Set.of(TRADE));
+        Instant until = Instant.now().plus(Duration.ofDays(30)).truncatedTo(ChronoUnit.MICROS);
+        String event = UUID.randomUUID().toString();
+        applyLock.execute(new ApplyLockChangeCommand(event, event, representative, LockAction.UNLOCKED, null,
+                "SIDE_SELLING", 9));
+        lock(LockAction.LOCKED, until, 2);
+        assertThat(authority.execute(lan, organizationId, TRADE).reason()).isEqualTo("ORGANIZATION_LOCKED");
+        lock(LockAction.UNLOCKED, null, 3);
+
+        applyLock.execute(new ApplyLockChangeCommand(event, event, UUID.randomUUID().toString(), LockAction.LOCKED,
+                until, "SIDE_SELLING", 4, organizationId));
+        assertThat(authority.execute(lan, organizationId, TRADE).reason()).isEqualTo("ORGANIZATION_LOCKED");
+    }
+
+    private void assertAcceptRefused(String userId, String invitationId) {
+        assertThatThrownBy(() -> answer.accept(userId, UUID.randomUUID(), invitationId))
+                .isInstanceOfSatisfying(OrganizationMembershipConflictException.class, e ->
+                        assertThat(e.getReason()).isEqualTo(OrganizationMembershipConflictException.INVITATION));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_membership WHERE user_id = ?",
+                Integer.class, userId)).isZero();
+        assertThat(invitations.received(userId)).extracting(OrganizationInvitationResponse::status)
+                .containsExactly("PENDING");
+    }
+
+    private void suspend(String userId) {
+        jdbc.update("UPDATE organization_membership SET status = 'SUSPENDED', suspended_at = ?,"
+                + " suspension_reason = 'test' WHERE user_id = ?", utc(SEEDED), userId);
+    }
+
+    private String inviteWithAdminister(String userId) {
+        return invite.execute(representative, UUID.randomUUID(), userId + "@example.com", Set.of(ADMINISTER))
+                .invitationId();
     }
 
     private Void removeAfter(CountDownLatch start, String actor, String target) throws InterruptedException {
