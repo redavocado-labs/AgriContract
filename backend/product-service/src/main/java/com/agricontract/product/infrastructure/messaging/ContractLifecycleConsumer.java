@@ -116,7 +116,7 @@ public class ContractLifecycleConsumer {
             if (!fields.containsAll(payload.keySet())) {
                 throw new IllegalArgumentException("Unknown payload field");
             }
-            BigDecimal reservedQuantity = quantity(payload.get("reservedQuantity"));
+            BigDecimal reservedQuantity = quantity(payload, "reservedQuantity");
             OffsetDateTime.parse(text(payload, timestampField));
             return new ContractLifecycleCommand(
                     event.eventId(),

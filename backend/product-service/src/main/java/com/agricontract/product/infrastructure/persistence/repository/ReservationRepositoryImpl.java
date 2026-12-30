@@ -81,6 +81,12 @@ public class ReservationRepositoryImpl implements ReservationRepository {
     }
 
     @Override
+    @Transactional
+    public boolean terminate(ContractId contractId, BigDecimal returnedQuantity) {
+        return reservationJpaRepository.terminate(contractId.value(), returnedQuantity, LocalDateTime.now()) == 1;
+    }
+
+    @Override
     public Map<ListingId, Long> countOpenByListing(Collection<ListingId> listingIds) {
         if (listingIds.isEmpty()) {
             return Map.of();

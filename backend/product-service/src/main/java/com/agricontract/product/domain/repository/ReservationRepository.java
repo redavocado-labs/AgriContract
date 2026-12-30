@@ -45,11 +45,22 @@ public interface ReservationRepository {
     boolean transition(ContractId contractId, ReservationStatus expected, ReservationStatus target);
 
     /**
+     * COMMITTED -> TERMINATED, keeping the quantity given back to the listing (contract.terminated, #820). Conditional
+     * like {@link #transition}, so it applies at most once per contract.
+     *
+     * @return true if this call performed the transition
+     */
+    boolean terminate(ContractId contractId, BigDecimal returnedQuantity);
+
+    /**
      * Open reservations per listing (listSellerListings reservedOffers, #901): RESERVED or SIGNED_RELEASABLE, the
      * offers still in progress. A listing without any is left out of the map.
      */
     Map<ListingId, Long> countOpenByListing(Collection<ListingId> listingIds);
 
-    /** Sum of the listing's reservations that are not RELEASED (RESERVED, SIGNED_RELEASABLE, COMMITTED); 0 if none. */
+    /**
+     * What the listing's reservations still hold: every reservation that is not RELEASED, minus what a TERMINATED one
+     * gave back; 0 if none.
+     */
     BigDecimal sumUnreleasedQuantity(ListingId listingId);
 }

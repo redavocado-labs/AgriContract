@@ -14,14 +14,14 @@ final class ContractEventPayloads {
     }
 
     // The codec reads decimals as Double. Going through toString keeps the shortest decimal form, which is exact for
-    // every value reserved_quantity DECIMAL(15,3) can hold; new BigDecimal(double) would not be.
-    static BigDecimal quantity(Object value) {
-        if (!(value instanceof Number number)) {
-            throw new IllegalArgumentException("reservedQuantity must be a positive number");
+    // every value a DECIMAL(15,3) quantity can hold; new BigDecimal(double) would not be.
+    static BigDecimal quantity(Map<String, Object> payload, String field) {
+        if (!(payload.get(field) instanceof Number number)) {
+            throw new IllegalArgumentException(field + " must be a positive number");
         }
         BigDecimal quantity = new BigDecimal(number.toString());
         if (quantity.signum() <= 0) {
-            throw new IllegalArgumentException("reservedQuantity must be a positive number");
+            throw new IllegalArgumentException(field + " must be a positive number");
         }
         return quantity;
     }

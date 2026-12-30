@@ -30,6 +30,9 @@ public class ReservationJpaEntity {
     @Column(name = "reserved_quantity", nullable = false, precision = 15, scale = 3)
     private BigDecimal reservedQuantity;
 
+    @Column(name = "returned_quantity", nullable = false, precision = 15, scale = 3)
+    private BigDecimal returnedQuantity;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ReservationStatus status;

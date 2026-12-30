@@ -63,8 +63,10 @@ class ReservationTest {
         // signed is not a hard commit, but reserved can never skip straight to committed
         assertThat(RESERVED.canTransitionTo(COMMITTED)).isFalse();
         for (ReservationStatus target : ReservationStatus.values()) {
-            assertThat(COMMITTED.canTransitionTo(target)).isFalse();
+            // committed stock only comes back when the contract is terminated (#820)
+            assertThat(COMMITTED.canTransitionTo(target)).isEqualTo(target == TERMINATED);
             assertThat(RELEASED.canTransitionTo(target)).isFalse();
+            assertThat(TERMINATED.canTransitionTo(target)).isFalse();
         }
     }
 }

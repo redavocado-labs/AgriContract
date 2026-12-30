@@ -10,7 +10,9 @@ public enum ContractLifecycleEventType {
     /** RESERVED | SIGNED_RELEASABLE -> RELEASED, quantity restored. */
     CONTRACT_ACTIVATION_FAILED("contract.activation_failed"),
     /** RESERVED -> RELEASED before the second signature, quantity restored. */
-    CONTRACT_WITHDRAWN("contract.withdrawn");
+    CONTRACT_WITHDRAWN("contract.withdrawn"),
+    /** COMMITTED -> TERMINATED, the undelivered quantity restored. */
+    CONTRACT_TERMINATED("contract.terminated");
 
     private final String wireName;
 

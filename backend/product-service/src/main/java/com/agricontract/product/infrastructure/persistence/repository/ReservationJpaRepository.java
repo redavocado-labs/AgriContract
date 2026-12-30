@@ -58,8 +58,19 @@ public interface ReservationJpaRepository extends JpaRepository<ReservationJpaEn
                    @Param("target") ReservationStatus target,
                    @Param("now") LocalDateTime now);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            SELECT COALESCE(SUM(r.reservedQuantity), 0) FROM ReservationJpaEntity r
+            UPDATE ReservationJpaEntity r
+            SET r.status = com.agricontract.product.domain.model.vo.ReservationStatus.TERMINATED,
+                r.returnedQuantity = :returnedQuantity, r.updatedAt = :now
+            WHERE r.contractId = :contractId
+              AND r.status = com.agricontract.product.domain.model.vo.ReservationStatus.COMMITTED
+            """)
+    int terminate(@Param("contractId") String contractId, @Param("returnedQuantity") BigDecimal returnedQuantity,
+                  @Param("now") LocalDateTime now);
+
+    @Query("""
+            SELECT COALESCE(SUM(r.reservedQuantity - r.returnedQuantity), 0) FROM ReservationJpaEntity r
             WHERE r.listingId = :listingId
               AND r.status <> com.agricontract.product.domain.model.vo.ReservationStatus.RELEASED
             """)

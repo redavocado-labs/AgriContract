@@ -8,13 +8,15 @@ import lombok.Getter;
 import java.math.BigDecimal;
 
 // Aggregate Root — identified by contractId (one reservation per contract)
-// State machine: RESERVED → SIGNED_RELEASABLE → COMMITTED; RESERVED | SIGNED_RELEASABLE → RELEASED
+// State machine: RESERVED → SIGNED_RELEASABLE → COMMITTED → TERMINATED; RESERVED | SIGNED_RELEASABLE → RELEASED
 @Getter
 public class Reservation {
 
     private ContractId contractId;
     private ListingId listingId;
     private BigDecimal reservedQuantity;
+    /** What contract.terminated gave back to the listing; 0 unless TERMINATED. */
+    private BigDecimal returnedQuantity;
     private ReservationStatus status;
 
     private Reservation() {
@@ -30,16 +32,19 @@ public class Reservation {
         reservation.contractId = contractId;
         reservation.listingId = listingId;
         reservation.reservedQuantity = reservedQuantity;
+        reservation.returnedQuantity = BigDecimal.ZERO;
         reservation.status = ReservationStatus.RESERVED;
         return reservation;
     }
 
     public static Reservation reconstruct(ContractId contractId, ListingId listingId,
-                                          BigDecimal reservedQuantity, ReservationStatus status) {
+                                          BigDecimal reservedQuantity, BigDecimal returnedQuantity,
+                                          ReservationStatus status) {
         Reservation reservation = new Reservation();
         reservation.contractId = contractId;
         reservation.listingId = listingId;
         reservation.reservedQuantity = reservedQuantity;
+        reservation.returnedQuantity = returnedQuantity;
         reservation.status = status;
         return reservation;
     }

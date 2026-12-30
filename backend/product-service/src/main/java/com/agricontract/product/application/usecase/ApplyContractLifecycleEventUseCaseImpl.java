@@ -46,6 +46,9 @@ public class ApplyContractLifecycleEventUseCaseImpl implements ApplyContractLife
         if (command.eventType() == ContractLifecycleEventType.CONTRACT_CREATED) {
             throw new IllegalArgumentException("contract.created is handled by ConfirmContractCreatedUseCase");
         }
+        if (command.eventType() == ContractLifecycleEventType.CONTRACT_TERMINATED) {
+            throw new IllegalArgumentException("contract.terminated is handled by ApplyContractTerminatedUseCase");
+        }
         transactionRunner.inTransaction(() -> apply(command));
     }
 
@@ -76,7 +79,7 @@ public class ApplyContractLifecycleEventUseCaseImpl implements ApplyContractLife
     private void signed(ContractLifecycleCommand command, Reservation reservation) {
         switch (reservation.getStatus()) {
             case RESERVED -> move(command, reservation, ReservationStatus.SIGNED_RELEASABLE);
-            case SIGNED_RELEASABLE, COMMITTED -> alreadyPast(command, reservation);
+            case SIGNED_RELEASABLE, COMMITTED, TERMINATED -> alreadyPast(command, reservation);
             case RELEASED -> {
                 // activation_failed may have overtaken signed on its own queue: the release was legitimate
                 if (processedContractEventRepository.hasRecorded(reservation.getContractId(),
@@ -92,7 +95,7 @@ public class ApplyContractLifecycleEventUseCaseImpl implements ApplyContractLife
     private void activated(ContractLifecycleCommand command, Reservation reservation) {
         switch (reservation.getStatus()) {
             case SIGNED_RELEASABLE -> move(command, reservation, ReservationStatus.COMMITTED);
-            case COMMITTED -> alreadyPast(command, reservation);
+            case COMMITTED, TERMINATED -> alreadyPast(command, reservation);
             case RESERVED -> throw new ReservationNotReadyException("contract.activated for contract "
                     + reservation.getContractId().value() + " before contract.signed was applied");
             case RELEASED -> incident(command, "after_release", reservation);
@@ -104,7 +107,7 @@ public class ApplyContractLifecycleEventUseCaseImpl implements ApplyContractLife
             case RESERVED, SIGNED_RELEASABLE -> release(command, reservation);
             case RELEASED -> alreadyPast(command, reservation);
             // committed inventory is never restored (design §8b.2)
-            case COMMITTED -> incident(command, "after_commit", reservation);
+            case COMMITTED, TERMINATED -> incident(command, "after_commit", reservation);
         }
     }
 
@@ -114,7 +117,7 @@ public class ApplyContractLifecycleEventUseCaseImpl implements ApplyContractLife
             // e.g. the reaper or a create compensation released it first
             case RELEASED -> alreadyPast(command, reservation);
             // a withdraw is only possible before the second signature
-            case SIGNED_RELEASABLE, COMMITTED -> incident(command, "after_sign", reservation);
+            case SIGNED_RELEASABLE, COMMITTED, TERMINATED -> incident(command, "after_sign", reservation);
         }
     }
 
