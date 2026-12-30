@@ -11,6 +11,7 @@ import com.agricontract.product.common.exception.OfferedQuantityBelowReservedExc
 import com.agricontract.product.common.exception.ReservationConflictException;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.Listing;
+import com.agricontract.product.domain.model.vo.CoffeeType;
 import com.agricontract.product.domain.model.vo.ListingChangeType;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
@@ -102,11 +103,15 @@ public class UpdateListingUseCaseImpl implements UpdateListingUseCase {
         if (request.offeredQuantity().compareTo(reserved) < 0) {
             throw new OfferedQuantityBelowReservedException(reserved);
         }
+        CoffeeType previousType = listing.getGoods().declaredQualitySpec().type();
         listing.edit(request.offeredQuantity(), request.minOrderQuantity(), request.askingUnitPriceValue(), plots,
                 ListingRequests.goods(listing.getGoods(), request), reserved);
 
         Listing saved = listingRepository.saveEdit(listing);
         editKeyRepository.record(sellerId, idempotencyKey, new EditKey(id, fingerprint));
+        if (saved.getGoods().declaredQualitySpec().type() != previousType) {
+            changePublisher.changedFromType(saved, previousType);
+        }
         changePublisher.changed(saved, ListingChangeType.UPDATED);
         return listingViews.of(saved);
     }

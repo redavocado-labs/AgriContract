@@ -2,6 +2,7 @@ package com.agricontract.product.infrastructure.messaging;
 
 import com.agricontract.product.application.port.ListingChangePublisher;
 import com.agricontract.product.domain.model.Listing;
+import com.agricontract.product.domain.model.vo.CoffeeType;
 import com.agricontract.product.domain.model.vo.ListingChangeType;
 import com.agricontract.product.infrastructure.persistence.entity.ProductDomainEventJpaEntity;
 import com.agricontract.product.infrastructure.persistence.repository.ProductDomainEventJpaRepository;
@@ -36,13 +37,22 @@ public class OutboxListingChangePublisher implements ListingChangePublisher {
             // the event requires coffeeType, and a listing without one never matches an RFQ
             return;
         }
+        store(listing, changeType, listing.getGoods().declaredQualitySpec().type());
+    }
+
+    @Override
+    public void changedFromType(Listing listing, CoffeeType previousType) {
+        store(listing, ListingChangeType.UPDATED, previousType);
+    }
+
+    private void store(Listing listing, ListingChangeType changeType, CoffeeType coffeeType) {
         String listingId = listing.getListingId().value();
         String occurredAt = clock.instant().toString();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("listingId", listingId);
         payload.put("listingVersionToken", listing.getVersionToken());
         payload.put("changeType", changeType.name());
-        payload.put("coffeeType", listing.getGoods().declaredQualitySpec().type().name());
+        payload.put("coffeeType", coffeeType.name());
         payload.put("occurredAt", occurredAt);
 
         String eventId = UUID.randomUUID().toString();
