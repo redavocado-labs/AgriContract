@@ -9,6 +9,7 @@ import com.agricontract.product.common.exception.EmailNotVerifiedException;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.PlotReviewClosedException;
 import com.agricontract.product.common.exception.PlotReviewNotFoundException;
+import com.agricontract.product.common.exception.UserProfileNotFoundException;
 import com.agricontract.product.common.exception.UserServiceUnavailableException;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
@@ -82,7 +83,7 @@ public class DecidePlotReviewUseCaseImpl implements DecidePlotReviewUseCase {
     private String emailOf(String sellerId) {
         try {
             return userContactPort.getEmail(sellerId);
-        } catch (EmailNotVerifiedException e) {
+        } catch (UserProfileNotFoundException | EmailNotVerifiedException e) {
             // the seller's state, not the calling operator's
             throw new UserServiceUnavailableException("No verified email for seller " + sellerId, e);
         }

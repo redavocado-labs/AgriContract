@@ -595,6 +595,7 @@ const catalogErrors: Record<string, string> = {
   PLOT_NOT_OWNED: "Có lô đất không thuộc tài khoản người bán hiện tại.",
   CATEGORY_NOT_APPROVED:
     "Ngành hàng chưa được Bộ phận vận hành phê duyệt, chưa thể tạo sản phẩm.",
+  EMAIL_NOT_VERIFIED: "Bạn cần xác minh email trước khi đề xuất ngành hàng.",
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm đã chọn.",
   NOT_PRODUCT_OWNER:
     "Sản phẩm không thuộc tổ chức của bạn, hoặc bạn chưa có quyền giao dịch.",
