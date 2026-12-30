@@ -74,6 +74,11 @@ Current explicit `409` codes occupy these slots:
 | `REMEDY_RETRY_NOT_ALLOWED` | `*_STATE_CONFLICT` (OPERATOR retryRemedyLegs on a contract that is not ACTIVE, milestone-escrow §6.8 D93) |
 | `SETTLEMENT_PROPOSAL_CONFLICT` | `*_STATE_CONFLICT` (a proposal is already open, the acceptance amount differs from it, the proposer accepts its own proposal, or there is no open proposal to withdraw, D57) |
 | `CONSENT_CONTENT_MISMATCH` | `*_VERSION_MISMATCH` |
+| `ORGANIZATION_MEMBER_STATE_CONFLICT` | `*_STATE_CONFLICT` (the member's or organization's state does not allow the action, e.g. removing the legal representative, or the account already belongs to an organization; #837) |
+| `ORGANIZATION_INVITATION_STATE_CONFLICT` | `*_STATE_CONFLICT` (the invitation is decided, expired or already open, or its sender may no longer give what it offers; #837) |
+| `ORGANIZATION_AUTHORIZATION_STATE_CONFLICT` | `*_STATE_CONFLICT` (a letter for this member is already in review, or the member needs none; #837) |
+| `DEAD_LETTER_STATE_CONFLICT` | `*_STATE_CONFLICT` (the dead letter is not at the step the action needs, or its envelope cannot be read so it can only be parked; #258) |
+| `SAME_ACTOR` | `*_STATE_CONFLICT` (decideDeadLetterReplay by the person who proposed it, #258) |
 | `CONSENT_NOT_WITHDRAWABLE` | `*_STATE_CONFLICT` (setConsent withdraws TERMS_OF_USE while the account is in use, #851) |
 | `CONVERSATION_READ_ONLY` | `*_STATE_CONFLICT` (conversation-service: RFQ conversation after the RFQ closed, CONTRACT conversation after its contract is final, D151) |
 | `RFQ_NOT_OPEN` | `*_STATE_CONFLICT` (openRfqConversation on a CLOSED RFQ) |
@@ -91,7 +96,7 @@ escrow-service also returns `404 CONTRACT_ESCROW_NOT_FOUND` (getContractEscrow o
 
 conversation-service also returns `403 NOT_RFQ_OWNER`, `403 LISTING_NOT_OWNED` and `404 CONVERSATION_NOT_FOUND` (a conversation the caller's organization may not see is a 404, so its existence is not revealed).
 
-user-service also returns `403 TRADING_ROLE_MISMATCH` (the realm role differs from the application's `tradingRole`), `403 ORGANIZATION_PERMISSION_REQUIRED`, and `404 ORGANIZATION_NOT_FOUND`, `ORGANIZATION_APPLICATION_NOT_FOUND`, `ORGANIZATION_REVIEW_NOT_FOUND`, `ORGANIZATION_MEMBER_NOT_FOUND`, `ORGANIZATION_REVIEW_DOCUMENT_NOT_FOUND`. audit-service returns `503 SIGNING_CERTIFICATE_UNAVAILABLE` (D165).
+user-service also returns `403 TRADING_ROLE_MISMATCH` (the realm role differs from the application's `tradingRole`), `403 ORGANIZATION_PERMISSION_REQUIRED`, and `404 ORGANIZATION_NOT_FOUND`, `ORGANIZATION_APPLICATION_NOT_FOUND`, `ORGANIZATION_REVIEW_NOT_FOUND`, `ORGANIZATION_MEMBER_NOT_FOUND`, `ORGANIZATION_INVITATION_NOT_FOUND`, `ORGANIZATION_REVIEW_DOCUMENT_NOT_FOUND`. audit-service returns `503 SIGNING_CERTIFICATE_UNAVAILABLE` (D165).
 
 All current catalog scenarios that can return `409` without naming a canonical code are `*_STATE_CONFLICT`: immutable terms after the first signature; stale or no-longer-acceptable price proposals; funding already requested; an adjustment already accepted; a milestone already `SETTLED` or `WITHDRAWN`; a case already resolved; OTP/challenge binding or superseded-challenge conflicts; reservation replay with different payload; pending supersede/refund transitions; maker-checker conflicts; and mandatory-inspection state conflicts. The same classification applies to any other state-transition or duplicate-with-different-state conflict in this catalog. If a `409` code is ambiguous, classify it as `*_STATE_CONFLICT`; refreshing instead of blindly retrying is the safer default.
 
