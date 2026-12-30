@@ -12,6 +12,7 @@ import com.agricontract.product.domain.model.vo.ListingSuspension;
 import com.agricontract.product.domain.repository.ListingFacets;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.ListingSearchFilter;
+import com.agricontract.product.domain.repository.MatchCandidateFilter;
 import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.SellerListingFilter;
 import com.agricontract.product.domain.repository.StaffListingFilter;
@@ -179,6 +180,14 @@ public class ListingRepositoryImpl implements ListingRepository {
     }
 
     @Override
+    public List<Listing> findMatchCandidates(MatchCandidateFilter filter, long offset, int limit) {
+        if (offset > Integer.MAX_VALUE || (filter.listingIds() != null && filter.listingIds().isEmpty())) {
+            return List.of();
+        }
+        return toDomain(new ListingSearchQueries(entityManager).matchCandidates(filter, (int) offset, limit));
+    }
+
+    @Override
     public List<Listing> findBySellerId(String sellerId, PageQuery page) {
         return toDomain(listingJpaRepository.findBySellerId(sellerId, toPageable(page)).getContent());
     }
@@ -245,13 +254,14 @@ public class ListingRepositoryImpl implements ListingRepository {
     }
 
     @Override
-    public void saveStatus(Listing listing) {
+    public Listing saveStatus(Listing listing) {
         int updated = listingJpaRepository.applyStatus(listing.getListingId().value(), listing.getStatus(),
                 listing.getCloseReason() == null ? null : listing.getCloseReason().name(),
                 nextUpdatedAt(listing.getUpdatedAt()));
         if (updated != 1) {
             throw new IllegalStateException("Listing " + listing.getListingId().value() + " was not locked");
         }
+        return findById(listing.getListingId()).orElseThrow();
     }
 
     @Override

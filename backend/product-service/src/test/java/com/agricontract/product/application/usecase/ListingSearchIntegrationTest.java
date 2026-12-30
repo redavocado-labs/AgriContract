@@ -41,6 +41,7 @@ import com.agricontract.product.domain.repository.ProductRepository;
 import com.agricontract.product.domain.repository.ReservationRepository;
 import com.agricontract.product.domain.repository.SellerListingFilter;
 import com.agricontract.product.infrastructure.config.ClockConfig;
+import com.agricontract.product.infrastructure.messaging.OutboxListingChangePublisher;
 import com.agricontract.product.infrastructure.messaging.OutboxListingModerationNotifier;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapperImpl;
@@ -95,7 +96,8 @@ import static org.mockito.Mockito.when;
 /** searchListings filters, sort and facets, createdAt and imageUrls on real MySQL (#901). */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ListingRepositoryImpl.class, ReservationRepositoryImpl.class, PlotRegistryRepositoryImpl.class,
+@Import({OutboxListingChangePublisher.class, ListingRepositoryImpl.class,
+        ReservationRepositoryImpl.class, PlotRegistryRepositoryImpl.class,
         ListingEditKeyRepositoryImpl.class, ListingMapperImpl.class, ReservationMapperImpl.class,
         PlotRegistryMapperImpl.class, SpringTransactionRunner.class, ClockConfig.class, ListingViews.class,
         PlotReviewRepositoryImpl.class, SavedListingRepositoryImpl.class, ListingSearchItems.class,

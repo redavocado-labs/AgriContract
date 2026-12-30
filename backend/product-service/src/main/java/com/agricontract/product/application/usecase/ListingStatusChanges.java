@@ -1,5 +1,6 @@
 package com.agricontract.product.application.usecase;
 
+import com.agricontract.product.application.port.ListingChangePublisher;
 import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ListingNotFoundException;
@@ -7,6 +8,7 @@ import com.agricontract.product.common.exception.NotListingSellerException;
 import com.agricontract.product.common.exception.ReservationConflictException;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.Listing;
+import com.agricontract.product.domain.model.vo.ListingChangeType;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.repository.ListingEditKeyRepository.EditKey;
 import com.agricontract.product.domain.repository.ListingEditKeyRepository;
@@ -30,10 +32,20 @@ import java.util.function.Predicate;
 @RequiredArgsConstructor
 class ListingStatusChanges {
 
-    enum Operation { CLOSE, REOPEN }
+    enum Operation {
+        CLOSE(ListingChangeType.CLOSED),
+        REOPEN(ListingChangeType.REOPENED);
+
+        private final ListingChangeType changeType;
+
+        Operation(ListingChangeType changeType) {
+            this.changeType = changeType;
+        }
+    }
 
     private final ListingRepository listingRepository;
     private final ListingEditKeyRepository editKeyRepository;
+    private final ListingChangePublisher changePublisher;
     private final TransactionRunner transactionRunner;
 
     /**
@@ -63,7 +75,7 @@ class ListingStatusChanges {
                             e.getMessage());
                 }
                 if (changed) {
-                    listingRepository.saveStatus(listing);
+                    changePublisher.changed(listingRepository.saveStatus(listing), operation.changeType);
                 }
                 editKeyRepository.record(sellerId, idempotencyKey, new EditKey(id, fingerprint));
                 return null;

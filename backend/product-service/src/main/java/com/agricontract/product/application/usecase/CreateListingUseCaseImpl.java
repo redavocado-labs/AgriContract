@@ -3,6 +3,8 @@ package com.agricontract.product.application.usecase;
 import com.agricontract.product.application.dto.CreateListingRequest;
 import com.agricontract.product.application.dto.CreatedListing;
 import com.agricontract.product.application.dto.ListingResponse;
+import com.agricontract.product.application.port.ListingChangePublisher;
+import com.agricontract.product.application.port.TransactionRunner;
 import com.agricontract.product.common.exception.IdempotencyKeyReusedException;
 import com.agricontract.product.common.exception.ProductNotFoundException;
 import com.agricontract.product.common.exception.WriteConflictException;
@@ -10,6 +12,7 @@ import com.agricontract.product.domain.model.Category;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.Product;
 import com.agricontract.product.domain.model.vo.CategoryId;
+import com.agricontract.product.domain.model.vo.ListingChangeType;
 import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingId;
 import com.agricontract.product.domain.model.vo.ListingPlot;
@@ -34,6 +37,8 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
     private final CategoryRepository categoryRepository;
     private final ListingPlotPicker plotPicker;
     private final SellerTradingGate tradingGate;
+    private final ListingChangePublisher changePublisher;
+    private final TransactionRunner transactionRunner;
     private final ListingViews listingViews;
 
     @Override
@@ -76,7 +81,11 @@ public class CreateListingUseCaseImpl implements CreateListingUseCase {
 
         Listing saved;
         try {
-            saved = listingRepository.save(listing, idempotencyKey);
+            saved = transactionRunner.inTransaction(() -> {
+                Listing created = listingRepository.save(listing, idempotencyKey);
+                changePublisher.changed(created, ListingChangeType.CREATED);
+                return created;
+            });
         } catch (WriteConflictException e) {
             // a concurrent request with the same key committed first
             return new CreatedListing(replayOf(sellerId, idempotencyKey, request).orElseThrow(() -> e), false);

@@ -22,6 +22,7 @@ import com.agricontract.product.domain.model.vo.*;
 import com.agricontract.product.domain.repository.ListingRepository;
 import com.agricontract.product.domain.repository.ReservationRepository;
 import com.agricontract.product.infrastructure.config.ClockConfig;
+import com.agricontract.product.infrastructure.messaging.OutboxListingChangePublisher;
 import com.agricontract.product.infrastructure.persistence.SpringTransactionRunner;
 import com.agricontract.product.infrastructure.persistence.mapper.ListingMapperImpl;
 import com.agricontract.product.infrastructure.persistence.mapper.PlotRegistryMapperImpl;
@@ -74,7 +75,8 @@ import static org.mockito.Mockito.when;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ListingRepositoryImpl.class, ReservationRepositoryImpl.class, PlotRegistryRepositoryImpl.class,
+@Import({OutboxListingChangePublisher.class, ListingRepositoryImpl.class,
+        ReservationRepositoryImpl.class, PlotRegistryRepositoryImpl.class,
         ListingEditKeyRepositoryImpl.class, ListingMapperImpl.class, ReservationMapperImpl.class,
         PlotRegistryMapperImpl.class, SpringTransactionRunner.class, ClockConfig.class,
         UpdateListingUseCaseImpl.class, ListingPlotPicker.class, SellerTradingGate.class,
@@ -108,6 +110,7 @@ class UpdateListingIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("DELETE FROM product_domain_events");
         PlotFixtures.deletePlotsAndListings(jdbcTemplate);
         PlotFixtures.insertRegistryEntry(jdbcTemplate, PlotFixtures.PLOT_ID, SELLER);
         PlotFixtures.insertRegistryEntry(jdbcTemplate, PLOT_2, SELLER);
