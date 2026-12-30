@@ -12,6 +12,7 @@ import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.Product;
 import com.agricontract.product.domain.model.vo.CategoryId;
 import com.agricontract.product.domain.model.vo.CategoryStatus;
+import com.agricontract.product.domain.model.vo.CoffeeQualitySpec;
 import com.agricontract.product.domain.model.vo.CoffeeType;
 import com.agricontract.product.domain.model.vo.Commodity;
 import com.agricontract.product.domain.model.vo.ListingId;
@@ -137,9 +138,13 @@ class ListingChangedEventIntegrationTest {
     }
 
     private static CreateListingRequest request() {
+        return request(GoodsFixtures.robusta());
+    }
+
+    private static CreateListingRequest request(CoffeeQualitySpec spec) {
         return new CreateListingRequest("product-1", "Ca phe Robusta", "KG", new BigDecimal("40000"),
                 new BigDecimal("1000"), "52000.00", List.of(PlotFixtures.PLOT_ID), "Buon Ma Thuot",
-                CoffeeQualitySpecDto.from(GoodsFixtures.robusta()), null, null, LocalDate.of(2026, 12, 1), null);
+                CoffeeQualitySpecDto.from(spec), null, null, LocalDate.of(2026, 12, 1), null);
     }
 
     private String key() {
@@ -203,6 +208,30 @@ class ListingChangedEventIntegrationTest {
         reopen.execute(SELLER, LISTING, key());
         assertLast("REOPENED", LISTING);
         assertThat(changeTypes()).containsExactly("UPDATED", "CLOSED", "REOPENED");
+    }
+
+    @Test
+    void anEditOfTheCoffeeType_alsoReachesTheRfqsOfTheOldType_onceForARepeatedKey() throws Exception {
+        listing();
+        CoffeeQualitySpec robusta = GoodsFixtures.robusta();
+        CreateListingRequest arabica = request(new CoffeeQualitySpec(CoffeeType.ARABICA, robusta.moisturePercent(),
+                robusta.foreignMatterPercent(), robusta.blackBrokenBeansPercent()));
+        String edit = key();
+
+        update.execute(SELLER, LISTING, edit, arabica);
+        update.execute(SELLER, LISTING, edit, arabica);
+
+        List<JsonNode> events = events();
+        assertThat(events).extracting(event -> event.at("/payload/coffeeType").asText())
+                .containsExactly("ROBUSTA", "ARABICA");
+        assertThat(events).extracting(event -> event.at("/payload/changeType").asText()).containsOnly("UPDATED");
+        assertThat(events).extracting(event -> event.at("/payload/listingVersionToken").asText())
+                .containsOnly(token(LISTING));
+        assertThat(events).extracting(event -> event.get("eventId").asText()).doesNotHaveDuplicates();
+
+        // the type stays ARABICA: one event
+        update.execute(SELLER, LISTING, key(), arabica);
+        assertThat(events()).hasSize(3);
     }
 
     @Test
