@@ -10,7 +10,6 @@ const publicConsentClient = axios.create({
 
 export const consentCodeSchema = z.enum([
   "TERMS_OF_USE",
-  "TAX_LOOKUP",
   "RFQ_AUTO_INTRODUCTION",
   "LISTING_AUTO_INTRODUCTION",
   "SHARE_ORIGINAL_DOCUMENTS",
@@ -19,7 +18,6 @@ export type ConsentCode = z.infer<typeof consentCodeSchema>
 
 export const consentScopeTypeSchema = z.enum([
   "PLATFORM",
-  "ORGANIZATION_APPLICATION",
   "RFQ",
   "LISTING",
   "CONTRACT",

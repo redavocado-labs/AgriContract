@@ -14,11 +14,6 @@ export const CONSENT_CODE_META: Record<
     summary:
       "Chấp thuận quy chế giao dịch, ký quỹ trung gian, giám định độc lập và cơ chế giải quyết tranh chấp trên AgriContract.",
   },
-  TAX_LOOKUP: {
-    title: "Đối chiếu thông tin mã số thuế",
-    summary:
-      "Cho phép hệ thống đối chiếu thông tin công khai từ cổng thông tin thuế khi xác minh hồ sơ doanh nghiệp hoặc hợp tác xã.",
-  },
   RFQ_AUTO_INTRODUCTION: {
     title: "Tự động giới thiệu nguồn hàng theo nhu cầu mua",
     summary:
@@ -38,7 +33,6 @@ export const CONSENT_CODE_META: Record<
 
 export const CONSENT_SCOPE_LABEL: Record<ConsentScopeType, string> = {
   PLATFORM: "Toàn nền tảng",
-  ORGANIZATION_APPLICATION: "Hồ sơ tổ chức",
   RFQ: "Nhu cầu mua (RFQ)",
   LISTING: "Tin mở bán",
   CONTRACT: "Hợp đồng",
