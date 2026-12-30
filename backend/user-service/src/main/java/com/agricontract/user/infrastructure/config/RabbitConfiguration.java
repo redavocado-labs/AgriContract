@@ -37,7 +37,8 @@ import java.util.Set;
  * reputation.locked/unlocked come in on agricontract.reputation; both routing keys share one queue so they are
  * consumed in publish order. The reputation exchange is declared here too (idempotent), so the binding exists
  * before reputation-service first publishes. file.ready/file.failed come in on file-service's agricontract.files, bound
- * by FilesExchangeBinder (#748).
+ * by FilesExchangeBinder (#748). user.staff_account_changed, this service's own event, comes back in on the user
+ * exchange to cancel the replay proposals of a locked staff member (#1086).
  * Each .dlq is also bound with its queue's own name: a replayed message (#1086) carries that as routing key, and would
  * be lost if it failed again.
  */

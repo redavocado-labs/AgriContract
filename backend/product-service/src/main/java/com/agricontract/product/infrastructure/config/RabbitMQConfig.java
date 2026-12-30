@@ -40,7 +40,8 @@ import java.util.Set;
  * contract.signed, contract.activated, contract.activation_failed, contract.withdrawn and contract.terminated from
  * agricontract.contracts,
  * one queue each (product-svc.&lt;routingKey&gt;; contract-service declares some ahead with the same arguments),
- * and file.ready/file.failed from file-service's agricontract.files (UC10).
+ * file.ready/file.failed from file-service's agricontract.files (UC10), and user.staff_account_changed from
+ * user-service, to cancel the replay proposals of a locked staff member (#1086).
  * Processing failures are retried 3 times (1s/2s/4s); a rejected
  * (malformed) delivery is not retried. Exhausted or rejected deliveries go to the DLQ through the service-owned DLX,
  * bound with the original routing key and with the queue's own name: a replayed message (#1086) carries that as routing
@@ -69,8 +70,8 @@ public class RabbitMQConfig {
     public static final String STAFF_QUEUE = QUEUE_PREFIX + DeadLetterQueues.STAFF_ACCOUNT_CHANGED;
     static final List<String> QUEUES = Stream.of(CONTRACT_QUEUES, FILE_QUEUES, List.of(STAFF_QUEUE))
             .flatMap(List::stream).toList();
-    /** Replay needs an ADMIN (governance design 8b.1): staff accounts are security events. */
-    static final Set<String> APPROVAL_QUEUES = Set.of(STAFF_QUEUE);
+    /** Replay needs an ADMIN (governance design 8b.1): money, and staff accounts as security events. */
+    static final Set<String> APPROVAL_QUEUES = Set.of(CONTRACT_TERMINATED_QUEUE, STAFF_QUEUE);
     public static final List<String> DLQS = QUEUES.stream().map(queue -> queue + ".dlq").toList();
     private static final String DLX = "agricontract.product.dlx";
 

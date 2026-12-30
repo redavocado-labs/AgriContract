@@ -12,7 +12,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * Warns while dead letters wait for staff (#1086) or a DLQ is non-empty. Passive counts only; isolated connections cannot close or block consumer channels.
+ * Warns while dead letters wait for staff (#1086) or a DLQ is non-empty. Passive counts only; isolated
+ * connections cannot close or block consumer channels.
  */
 public class DlqMonitor {
     private static final Logger LOG = LoggerFactory.getLogger(DlqMonitor.class);

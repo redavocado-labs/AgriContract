@@ -49,7 +49,8 @@ class DeadLetterTopologyTest {
                 .toList();
 
         assertThat(deadLetters.approvalQueues()).containsExactlyInAnyOrderElementsOf(expected)
-                .containsExactlyInAnyOrder("product-svc.user.staff_account_changed");
+                .containsExactlyInAnyOrder("product-svc.contract.terminated",
+                        "product-svc.user.staff_account_changed");
     }
 
     private List<String> keysTo(String dlq) {
