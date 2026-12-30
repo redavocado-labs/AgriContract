@@ -2410,7 +2410,11 @@ paths:
       operationId: requestProfileChange
       x-implementation: planned
       x-roles: [BUYER, SELLER]
-      description: Asks for a new organisation name, tax code or bank account (D142); the old values stay valid until an OPERATOR approves.
+      description: >-
+        Asks for a new organisation name, tax code or bank account (D142); the old values stay valid until an OPERATOR approves.
+        bankAccount (D177): only the legal representative; while the representative has no account on the platform, the
+        member who registered the organization, as long as their authorization is valid. Anyone else, an ADMINISTER member
+        included, gets 403 ORGANIZATION_PERMISSION_REQUIRED. An account the bank does not know is 400 VALIDATION_FAILED.
       parameters:
       - name: Idempotency-Key
         in: header
@@ -2438,6 +2442,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '503': {description: 'DEPENDENCY_UNAVAILABLE: bank-service does not answer the account holder lookup; nothing is stored (D172).', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/users/me/kyc/renew-authorization:
     x-service-owner: user-service
     post:
@@ -2663,6 +2668,7 @@ paths:
         Every valid tax code gets the same 202 body and message; whether the organization already exists
         is decided internally by the OPERATOR review. The caller's realm role must equal tradingRole.
         An authorized applicant must give the legal representative's email (D149).
+        An account the bank does not know is 400 VALIDATION_FAILED.
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OrganizationApplicationRequest'}}}}
       responses:
@@ -2671,6 +2677,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '503': {description: 'DEPENDENCY_UNAVAILABLE: bank-service does not answer the account holder lookup; nothing is stored (D172).', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/organizations/applications/mine:
     x-service-owner: user-service
     get:
