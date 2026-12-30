@@ -5,6 +5,7 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
+import { DeadLetterError } from '@agricontract/eventing';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { ConversationError } from '../../application/errors';
@@ -78,7 +79,10 @@ function map(exception: unknown): {
   code: string;
   message: string;
 } {
-  if (exception instanceof ConversationError) {
+  if (
+    exception instanceof ConversationError ||
+    exception instanceof DeadLetterError
+  ) {
     return {
       status: exception.status,
       code: exception.code,

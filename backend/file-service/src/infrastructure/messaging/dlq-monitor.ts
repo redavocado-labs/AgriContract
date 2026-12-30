@@ -8,15 +8,17 @@ import { ConfigService } from '@nestjs/config';
 import { failureCode } from '../../application/file-errors';
 import type { AppConfig } from '../../config/env.validation';
 import { AmqpService } from './amqp.service';
+import { DeadLetterIntake } from './dead-letter.intake';
 import { VIRUS_SCAN_DLQ } from './topology';
 
 /**
- * Warns while file-service.virus-scan.dlq holds messages, every
- * FILE_DLQ_CHECK_INTERVAL_MS (5 minutes by default, 0 turns it off), like
- * notification-service's DlqMonitor. A job lands there when storage or clamd
- * stayed down through its 3 attempts, and its file stays PROCESSING until a
- * person fixes the cause and replays the message: without this nobody would
- * know. The check is passive (checkQueue) and never takes a message.
+ * Warns while dead letters wait for staff, and while file-service.virus-scan.dlq
+ * holds messages that could not be stored, every FILE_DLQ_CHECK_INTERVAL_MS
+ * (5 minutes by default, 0 turns it off), like notification-service's
+ * DlqMonitor. A job dies when storage or clamd stayed down through its 3
+ * attempts, and its file stays PROCESSING until a person fixes the cause and
+ * replays the message: without this nobody would know. The check is passive
+ * (checkQueue) and never takes a message.
  */
 @Injectable()
 export class DlqMonitor
@@ -30,6 +32,7 @@ export class DlqMonitor
   constructor(
     private readonly amqp: AmqpService,
     private readonly config: ConfigService<AppConfig, true>,
+    private readonly deadLetters: DeadLetterIntake,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -55,6 +58,16 @@ export class DlqMonitor
   }
 
   async checkOnce(): Promise<void> {
+    try {
+      const waiting = await this.deadLetters.letters.countWaiting();
+      if (waiting > 0) {
+        this.logger.warn(
+          `${waiting} dead letter(s) wait for replay or park: their files stay PROCESSING`,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Dead letter count failed (${failureCode(err)})`);
+    }
     const channels = this.amqp.channels();
     if (!channels) {
       this.logger.warn(
@@ -67,7 +80,7 @@ export class DlqMonitor
         await channels.consume.checkQueue(VIRUS_SCAN_DLQ);
       if (messageCount > 0) {
         this.logger.warn(
-          `DLQ ${VIRUS_SCAN_DLQ} has ${messageCount} message(s): their files stay PROCESSING; fix the cause, then replay them`,
+          `DLQ ${VIRUS_SCAN_DLQ} has ${messageCount} message(s) not stored in dead_letter`,
         );
       }
     } catch (err) {

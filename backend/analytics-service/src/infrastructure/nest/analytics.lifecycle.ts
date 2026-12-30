@@ -3,10 +3,15 @@ import amqp from 'amqplib';
 import mysql from 'mysql2/promise';
 import {
   AmqpConfirmPublisher,
+  DeadLetters,
+  MysqlDeadLetterStore,
   MysqlOutboxStore,
   MysqlProcessedEventStore,
   MysqlTransactionRunner,
   OutboxPoller,
+  STAFF_ACCOUNT_CHANGED,
+  resendDeadLetter,
+  startDeadLetterIntake,
   type AmqpChannelLike,
   type AmqpConfirmChannelLike,
   type Logger,
@@ -18,7 +23,14 @@ import { ScanAmlPatterns } from '../../application/usecase/scanAmlPatterns';
 import { AmlScanJob } from '../amlScanJob';
 import type { Config } from '../config';
 import { gracefulShutdown } from '../lifecycle';
-import { ANALYTICS_EXCHANGE, declarePublishTopology, type TopologyChannel } from '../messaging/topology';
+import {
+  ANALYTICS_EXCHANGE,
+  APPROVAL_QUEUES,
+  CONSUMED,
+  declarePublishTopology,
+  queueName,
+  type TopologyChannel,
+} from '../messaging/topology';
 import { MysqlAmlClusterReader, MysqlEventOutbox, MysqlReportedPatternStore } from '../persistence/mysqlAmlPatterns';
 import { MysqlIngestedEventStore } from '../persistence/ingestedEventStore';
 import { PeriodicJob } from '../periodicJob';
@@ -44,6 +56,8 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
   private connection: Awaited<ReturnType<typeof amqp.connect>> | undefined;
   private channels: Array<{ close(): Promise<void> }> = [];
   private runtime: AnalyticsRuntime | undefined;
+  private letters: DeadLetters<MysqlConnectionLike> | undefined;
+  private deadLetterIntake: { stop(): Promise<void> } | undefined;
   private poller: OutboxPoller<MysqlConnectionLike> | undefined;
   private amlJob: AmlScanJob | undefined;
   private retentionJob: PeriodicJob | undefined;
@@ -62,6 +76,11 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
   /** The MySQL pool once startup has reached MySQL (the report reads use it); undefined before that. */
   queryPool(): ReturnType<typeof mysql.createPool> | undefined {
     return this.ready ? this.pool : undefined;
+  }
+
+  /** The dead letters of this service, once it is ready. */
+  deadLetters(): DeadLetters<MysqlConnectionLike> | undefined {
+    return this.ready ? this.letters : undefined;
   }
 
   onApplicationBootstrap(): void {
@@ -131,6 +150,14 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
     });
     const transactions = new MysqlTransactionRunner(pool);
     if (this.shuttingDown) throw new StartupAborted();
+    const letters = new DeadLetters<MysqlConnectionLike>({
+      store: new MysqlDeadLetterStore(),
+      transactions,
+      send: (letter) => resendDeadLetter(publishChannel as unknown as AmqpConfirmChannelLike, letter),
+      approvalQueues: APPROVAL_QUEUES,
+      logger,
+    });
+    this.letters = letters;
 
     this.runtime = await startAnalytics({
       consumeChannel: consumeChannel as unknown as AmqpChannelLike & TopologyChannel,
@@ -141,6 +168,14 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
       projections: this.projections,
       logger,
       dlqMonitorIntervalMs: config.dlqMonitorIntervalMs,
+      countWaiting: () => letters.countWaiting(),
+    });
+    this.deadLetterIntake = await startDeadLetterIntake({
+      channel: consumeChannel as unknown as AmqpChannelLike,
+      queues: CONSUMED.map((s) => queueName(s.eventType)),
+      staffQueue: queueName(STAFF_ACCOUNT_CHANGED),
+      letters,
+      logger,
     });
 
     this.poller = new OutboxPoller({
@@ -196,6 +231,7 @@ export class AnalyticsLifecycle implements OnApplicationBootstrap, BeforeApplica
         stopHttp: async () => {},
         stopConsuming: async () => {
           await this.runtime?.stopConsuming();
+          await this.deadLetterIntake?.stop();
         },
         stopBackgroundWork: async () => {
           await this.amlJob?.stop();

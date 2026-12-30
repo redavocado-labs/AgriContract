@@ -1,5 +1,5 @@
 import type { Logger } from '@agricontract/eventing';
-import { SUBSCRIPTIONS, deadLetterQueueName } from './topology';
+import { CONSUMED, deadLetterQueueName } from './topology';
 
 /** Subset of an amqplib Channel. Use a dedicated channel: a failed checkQueue closes the channel it ran on. */
 export interface QueueProbe {
@@ -15,10 +15,13 @@ export interface DlqMonitorOptions {
   intervalMs: number;
   logger: Logger;
   queues?: readonly string[];
+  /** Dead letters that wait for staff (OPEN or PROPOSED). */
+  countWaiting?: () => Promise<number>;
 }
 
 /**
- * Review rules §3: every consumer queue has a DLQ and a monitor warning while it is not empty. Polls the
+ * Review rules §3: every consumer queue has a DLQ and a monitor warning while it is not empty, which now means
+ * that messages could not be stored in dead_letter; stored ones that wait for staff are counted there. Polls the
  * depth of each analytics DLQ on a fixed interval (one pass at a time, so it is bounded) and logs a
  * warning with queue name and depth only, never message content.
  */
@@ -31,12 +34,18 @@ export class DlqMonitor {
     private readonly probe: QueueProbe,
     private readonly options: DlqMonitorOptions,
   ) {
-    this.queues = options.queues ?? SUBSCRIPTIONS.map((s) => deadLetterQueueName(s.eventType));
+    this.queues = options.queues ?? CONSUMED.map((s) => deadLetterQueueName(s.eventType));
   }
 
   /** One pass over all DLQs. Never throws: a failed probe is logged and the next queue is still checked. */
   async checkOnce(): Promise<DlqDepth[]> {
     const depths: DlqDepth[] = [];
+    try {
+      const waiting = (await this.options.countWaiting?.()) ?? 0;
+      if (waiting > 0) this.options.logger.warn('Dead letters wait for replay or park', { waiting });
+    } catch (err) {
+      this.options.logger.warn('Could not count dead letters', { error: err instanceof Error ? err.message : String(err) });
+    }
     for (const queue of this.queues) {
       try {
         const { messageCount } = await this.probe.checkQueue(queue);

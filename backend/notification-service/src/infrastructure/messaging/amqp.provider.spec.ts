@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Channel, ChannelModel } from 'amqplib';
 import { validate, type AppConfig } from '../../config/env.validation';
 import { AmqpService, PREFETCH, type AmqpConnect } from './amqp.provider';
-import { RETIRED_QUEUES, TOPOLOGY, queueNames } from './topology';
+import { RETIRED_QUEUES, TOPOLOGY, consumedQueues } from './topology';
 
 class FakeChannel extends EventEmitter {
   prefetch = jest.fn(() => Promise.resolve());
@@ -21,7 +21,7 @@ class FakeConnection extends EventEmitter {
   constructor(readonly channel = new FakeChannel()) {
     super();
   }
-  createChannel = jest.fn(() => Promise.resolve(this.channel));
+  createConfirmChannel = jest.fn(() => Promise.resolve(this.channel));
   close = jest.fn(() => Promise.resolve());
 }
 
@@ -118,7 +118,7 @@ describe('AmqpService', () => {
     await jest.advanceTimersByTimeAsync(0);
     expect(first.channel.prefetch).toHaveBeenCalledWith(PREFETCH);
     expect(first.channel.assertQueue).toHaveBeenCalledTimes(
-      queueNames().length * 2,
+      consumedQueues().length * 2,
     );
     expect(first.channel.deleteQueue.mock.calls.map(([q]) => q)).toEqual(
       RETIRED_QUEUES,
@@ -137,8 +137,9 @@ describe('AmqpService', () => {
     expect(second.channel.assertExchange).toHaveBeenCalledTimes(
       TOPOLOGY.length * 2,
     );
+    // The queue by its key, its DLQ by the same key and by the queue name.
     expect(second.channel.bindQueue).toHaveBeenCalledTimes(
-      queueNames().length * 2,
+      consumedQueues().length * 3,
     );
     expect(ready).toHaveBeenCalledTimes(2);
     expect(ready).toHaveBeenLastCalledWith(second.channel);
@@ -262,6 +263,6 @@ describe('AmqpService', () => {
     expect(service.isHealthy()).toBe(false);
     conn.emit('close'); // late close event after shutdown: no reconnect
     await jest.advanceTimersByTimeAsync(60_000);
-    expect(conn.createChannel).toHaveBeenCalledTimes(1);
+    expect(conn.createConfirmChannel).toHaveBeenCalledTimes(1);
   });
 });

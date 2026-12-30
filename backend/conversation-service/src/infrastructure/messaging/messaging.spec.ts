@@ -20,9 +20,11 @@ import {
 } from './event-parsers';
 import {
   DLX,
+  STAFF_ACCOUNT_QUEUE,
   TOPOLOGY,
+  consumedQueues,
   declareTopology,
-  dlqName,
+  dlqNames,
   queueName,
   routingKeys,
 } from './topology';
@@ -74,9 +76,21 @@ describe('topology', () => {
         (row.routingKeys as readonly string[]).includes(key),
       )!.exchange;
       expect(calls).toContain(`queue ${queueName(key)} ${DLX}`);
-      expect(calls).toContain(`queue ${dlqName(key)} -`);
+      expect(calls).toContain(`queue ${queueName(key)}.dlq -`);
       expect(calls).toContain(`bind ${queueName(key)} ${exchange} ${key}`);
-      expect(calls).toContain(`bind ${dlqName(key)} ${DLX} ${key}`);
+      expect(calls).toContain(`bind ${queueName(key)}.dlq ${DLX} ${key}`);
+    }
+    // #1087: locked staff lose their replay proposals, and a replayed message
+    // arrives with its queue name as routing key.
+    expect(calls).toContain(
+      `bind ${STAFF_ACCOUNT_QUEUE} agricontract.user user.staff_account_changed`,
+    );
+    expect(consumedQueues()).toHaveLength(12);
+    expect(dlqNames()).toHaveLength(12);
+    for (const queue of consumedQueues()) {
+      expect(calls).toContain(`queue ${queue} ${DLX}`);
+      expect(calls).toContain(`queue ${queue}.dlq -`);
+      expect(calls).toContain(`bind ${queue}.dlq ${DLX} ${queue}`);
     }
     expect(queueName('contract.created')).toBe(
       'conversation-svc.contract.created',

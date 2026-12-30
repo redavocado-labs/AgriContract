@@ -1,4 +1,5 @@
 import { STATUS_CODES } from 'node:http';
+import { DeadLetterError } from '@agricontract/eventing';
 import { InvalidReportQuery, ReportsUnavailable } from '../../application/errors';
 
 /** Shared AgriContract error envelope (docs/contracts/error-catalog.md). */
@@ -27,6 +28,7 @@ export class HttpError extends Error {
 /** The single place where application errors become HTTP status + wire code; undefined means 500. */
 export function toHttpError(err: unknown): HttpError | undefined {
   if (err instanceof HttpError) return err;
+  if (err instanceof DeadLetterError) return new HttpError(err.status, err.code, err.message);
   if (err instanceof InvalidReportQuery) return new HttpError(400, 'VALIDATION_ERROR', err.message);
   if (err instanceof ReportsUnavailable) return new HttpError(503, 'SERVICE_UNAVAILABLE', err.message);
   return undefined;

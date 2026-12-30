@@ -13,6 +13,8 @@ import {
 import { buildProjections } from '../src/infrastructure/persistence/projections';
 import {
   ANALYTICS_DLX,
+  APPROVAL_QUEUES,
+  CONSUMED,
   CONTRACTS_EXCHANGE,
   SUBSCRIPTIONS,
   deadLetterQueueName,
@@ -37,14 +39,22 @@ describe('RabbitMQ topology', () => {
   it('every subscription has a durable queue + DLQ bound by its eventType', async () => {
     const broker = new FakeBroker();
     await declareTopology(broker);
-    for (const { eventType, exchange } of SUBSCRIPTIONS) {
+    for (const { eventType, exchange } of CONSUMED) {
       const q = broker.queues.get(queueName(eventType));
       assert.equal(q?.options.durable, true, eventType);
       assert.equal(q?.options.arguments?.['x-dead-letter-exchange'], ANALYTICS_DLX);
       assert.equal(broker.queues.get(deadLetterQueueName(eventType))?.options.durable, true);
       assert.ok(broker.bindings.some((b) => b.queue === queueName(eventType) && b.exchange === exchange && b.key === eventType));
       assert.ok(broker.bindings.some((b) => b.queue === deadLetterQueueName(eventType) && b.exchange === ANALYTICS_DLX && b.key === eventType));
+      // A replayed message arrives with its queue name as routing key (data-governance §8b.1).
+      assert.ok(broker.bindings.some((b) => b.queue === deadLetterQueueName(eventType) && b.exchange === ANALYTICS_DLX && b.key === queueName(eventType)));
     }
+  });
+
+  it('replays of money, breach, reputation and staff events need an ADMIN (data-governance §8b.1)', () => {
+    const rule = /^(contract\.terminated|remedy\..+|breach\..+|bank\..+|escrow\..+|reputation\.(un)?locked|user\.staff_account_changed)$/;
+    deepEqual(APPROVAL_QUEUES, CONSUMED.filter((s) => rule.test(s.eventType)).map((s) => queueName(s.eventType)));
+    deepEqual(APPROVAL_QUEUES, ['analytics-svc.contract.terminated', 'analytics-svc.user.staff_account_changed']);
   });
 
   it('queues cannot push back on producers: no length limit, overflow policy, TTL or expiry', () => {
@@ -83,7 +93,7 @@ describe('frozen event contract', () => {
 
   it('every subscribed event type is a canonical event in golden-flow-events.yaml', () => {
     assert.ok(canonical.size > 20, 'catalog parsed');
-    for (const { eventType } of SUBSCRIPTIONS) assert.ok(canonical.has(eventType), `${eventType} is not canonical`);
+    for (const { eventType } of CONSUMED) assert.ok(canonical.has(eventType), `${eventType} is not canonical`);
   });
 
   it('subscriptions cover the analytics consumer rows of the integration map', () => {
@@ -221,6 +231,7 @@ describe('persistence and config', () => {
       'V4__create_contract_outcome_facts.sql',
       'V5__create_aml_pattern_scan.sql',
       'V6__index_ingested_event_received_at.sql',
+      'V7__create_dead_letter_tables.sql',
     ]);
   });
 

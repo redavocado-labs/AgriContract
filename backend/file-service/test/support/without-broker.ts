@@ -2,6 +2,7 @@ import type { TestingModuleBuilder } from '@nestjs/testing';
 import { IntakePoller } from '../../src/infrastructure/intake/intake-poller';
 import { LifecycleScheduler } from '../../src/infrastructure/lifecycle/lifecycle-scheduler';
 import { AmqpService } from '../../src/infrastructure/messaging/amqp.service';
+import { DeadLetterIntake } from '../../src/infrastructure/messaging/dead-letter.intake';
 import { DlqMonitor } from '../../src/infrastructure/messaging/dlq-monitor';
 import { ScanWorker } from '../../src/infrastructure/messaging/scan-worker';
 
@@ -19,6 +20,8 @@ export function withoutBroker(
     .overrideProvider(AmqpService)
     .useValue({})
     .overrideProvider(ScanWorker)
+    .useValue({})
+    .overrideProvider(DeadLetterIntake)
     .useValue({})
     .overrideProvider(DlqMonitor)
     .useValue({})

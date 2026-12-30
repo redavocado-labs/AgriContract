@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { startAnalytics, type AnalyticsRuntime } from '../src/infrastructure/runtime';
 import {
+  CONSUMED,
   CONTRACTS_EXCHANGE,
   SUBSCRIPTIONS,
   deadLetterQueueName,
@@ -103,7 +104,7 @@ describe('production wiring: stop, publish, restart, replay', () => {
       assert.ok(broker.queues.has(deadLetterQueueName(eventType)));
     }
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(broker.checkCalls, SUBSCRIPTIONS.length, 'the monitor checked every DLQ at startup');
+    assert.equal(broker.checkCalls, CONSUMED.length, 'the monitor checked every DLQ at startup');
     assert.equal(logger.entries.filter((e) => e.level === 'warn').length, 0, 'empty DLQs produce no warning');
   });
 

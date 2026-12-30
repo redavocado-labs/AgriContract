@@ -44,7 +44,7 @@ class FakeConnection extends EventEmitter {
   constructor(readonly channel: FakeChannel) {
     super();
   }
-  createChannel = jest.fn(() => Promise.resolve(this.channel));
+  createConfirmChannel = jest.fn(() => Promise.resolve(this.channel));
   close = jest.fn(() => Promise.resolve());
 }
 

@@ -155,8 +155,9 @@ invalid event goes to the DLQ without a landing row and without a dedup marker.
 
 ## Dead-letter queues
 
-Each queue has a DLQ. A monitor checks the depth of every DLQ every `DLQ_MONITOR_INTERVAL_MS` (30 s) on its own
-channel and logs a warning with the queue name and depth while it is not empty (no message content).
+Each queue has a DLQ, whose messages the service moves to `dead_letter` for staff. Every `DLQ_MONITOR_INTERVAL_MS`
+(30 s) a monitor logs a warning while dead letters wait for replay or park, and, with the queue name and depth, while
+a DLQ holds messages not stored there (no message content).
 
 ## Shutdown
 

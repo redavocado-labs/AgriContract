@@ -1,12 +1,17 @@
 import { Logger } from '@nestjs/common';
 import { SCHEDULE_INTERVAL_OPTIONS } from '@nestjs/schedule/dist/schedule.constants';
 import type { AmqpService } from './amqp.provider';
+import type { DeadLetterIntake } from './dead-letter.intake';
 import { DLQ_CHECK_INTERVAL_MS, DlqMonitor } from './dlq-monitor';
 import { dlqNames } from './topology';
 
 function monitorWith(
   counts: Record<string, number>,
-  options: { healthy?: boolean; failOn?: string } = {},
+  options: {
+    healthy?: boolean;
+    failOn?: string;
+    waiting?: () => Promise<number>;
+  } = {},
 ) {
   const checkQueue = jest.fn((queue: string) =>
     queue === options.failOn
@@ -17,7 +22,10 @@ function monitorWith(
     isHealthy: () => options.healthy ?? true,
     getChannel: () => ({ checkQueue }),
   } as unknown as AmqpService;
-  return { monitor: new DlqMonitor(amqp), checkQueue };
+  const deadLetters = {
+    letters: { countWaiting: options.waiting ?? (() => Promise.resolve(0)) },
+  } as unknown as DeadLetterIntake;
+  return { monitor: new DlqMonitor(amqp, deadLetters), checkQueue };
 }
 
 describe('DlqMonitor', () => {
@@ -60,9 +68,27 @@ describe('DlqMonitor', () => {
     await monitor.checkDlqDepth();
 
     expect(warn.mock.calls.map(([m]) => m as string)).toEqual([
-      'DLQ notification-svc.notification.contract_anchor_requested.dlq has 2 message(s) — need manual fix',
-      'DLQ notification-svc.category.rejected.dlq has 1 message(s) — need manual fix',
+      'DLQ notification-svc.notification.contract_anchor_requested.dlq has 2 message(s) — not stored in dead_letter',
+      'DLQ notification-svc.category.rejected.dlq has 1 message(s) — not stored in dead_letter',
     ]);
+  });
+
+  it('warns while dead letters wait for staff, also without a broker, and survives a database error', async () => {
+    await monitorWith(
+      {},
+      { healthy: false, waiting: () => Promise.resolve(4) },
+    ).monitor.checkDlqDepth();
+    expect(warn).toHaveBeenCalledWith(
+      '4 dead letter(s) wait for replay or park',
+    );
+
+    const { monitor, checkQueue } = monitorWith(
+      {},
+      { waiting: () => Promise.reject(new Error('ECONNREFUSED')) },
+    );
+    await monitor.checkDlqDepth();
+    expect(warn).toHaveBeenCalledWith('Dead letter count failed: ECONNREFUSED');
+    expect(checkQueue).toHaveBeenCalledTimes(dlqNames().length);
   });
 
   it('skips the check without crashing while the channel is not ready', async () => {

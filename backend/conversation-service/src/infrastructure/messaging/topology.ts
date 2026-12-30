@@ -1,3 +1,4 @@
+import { STAFF_ACCOUNT_CHANGED, USER_EXCHANGE } from '@agricontract/eventing';
 import type { Channel } from 'amqplib';
 import { CONVERSATION_EXCHANGE } from './chain-head-envelope';
 
@@ -49,10 +50,16 @@ export const producerOf = (routingKey: RoutingKey): string =>
 export const queueName = (routingKey: RoutingKey): string =>
   `conversation-svc.${routingKey}`;
 
-export const dlqName = (routingKey: RoutingKey): string =>
-  `${queueName(routingKey)}.dlq`;
+/** user.staff_account_changed: a locked OPERATOR loses their replay proposals (DeadLetterIntake). */
+export const STAFF_ACCOUNT_QUEUE = `conversation-svc.${STAFF_ACCOUNT_CHANGED}`;
 
-export const dlqNames = (): string[] => routingKeys().map(dlqName);
+export const consumedQueues = (): string[] => [
+  ...routingKeys().map(queueName),
+  STAFF_ACCOUNT_QUEUE,
+];
+
+export const dlqNames = (): string[] =>
+  consumedQueues().map((queue) => `${queue}.dlq`);
 
 export type TopologyChannel = Pick<
   Channel,
@@ -64,20 +71,27 @@ export async function declareTopology(channel: TopologyChannel): Promise<void> {
     durable: true,
     autoDelete: false,
   });
-  for (const row of TOPOLOGY) {
+  const staff = {
+    exchange: USER_EXCHANGE,
+    routingKeys: [STAFF_ACCOUNT_CHANGED],
+  };
+  for (const row of [...TOPOLOGY, staff]) {
     await channel.assertExchange(row.exchange, 'topic', {
       durable: true,
       autoDelete: false,
     });
     for (const routingKey of row.routingKeys) {
-      const queue = queueName(routingKey);
+      const queue = `conversation-svc.${routingKey}`;
+      const dlq = `${queue}.dlq`;
       await channel.assertQueue(queue, {
         durable: true,
         arguments: { 'x-dead-letter-exchange': DLX },
       });
-      await channel.assertQueue(dlqName(routingKey), { durable: true });
+      await channel.assertQueue(dlq, { durable: true });
       await channel.bindQueue(queue, row.exchange, routingKey);
-      await channel.bindQueue(dlqName(routingKey), DLX, routingKey);
+      await channel.bindQueue(dlq, DLX, routingKey);
+      // A replayed message carries its queue's own name as routing key.
+      await channel.bindQueue(dlq, DLX, queue);
     }
   }
   // Our own outbox exchange (conversation.chain_head_recorded → audit-service, D151).

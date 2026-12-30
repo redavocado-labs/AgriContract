@@ -8,3 +8,5 @@ export const CONTRACT_OUTCOME_FACTS = 'ANALYTICS_CONTRACT_OUTCOME_FACTS';
 export const PROJECTIONS = 'ANALYTICS_PROJECTIONS';
 /** ReportReader of the UC53 reports. */
 export const REPORT_READER = 'ANALYTICS_REPORT_READER';
+/** () => DeadLetters of this service, undefined while it starts. */
+export const DEAD_LETTERS = 'ANALYTICS_DEAD_LETTERS';

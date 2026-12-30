@@ -54,7 +54,7 @@ export const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
 // RFC 4122 textual form only (36 chars, any version, case-insensitive). Deliberately stricter than
 // ajv-formats' `uuid`, which also accepts a "urn:uuid:" prefix: event_id columns are CHAR(36) and the
 // Java producers never send the prefix, so a prefixed id could validate here and then fail on insert.
-const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 // RFC 3339 date-time; time zone is mandatory ("Z" or +hh:mm). Java Instant serialises as ...Z.
 const DATE_TIME_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-](\d{2}):(\d{2}))$/;
@@ -195,7 +195,7 @@ function toIsoInstant(value: Date | string): string {
   return value.toISOString();
 }
 
-function isRfc3339DateTime(value: string): boolean {
+export function isRfc3339DateTime(value: string): boolean {
   const m = DATE_TIME_PATTERN.exec(value);
   if (!m) return false;
   const [, y, mo, d, h, mi, s, tzh, tzm] = m;
@@ -213,6 +213,6 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -7,7 +7,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Channel, ChannelModel, Options } from 'amqplib';
+import type { Channel, ChannelModel, ConfirmChannel, Options } from 'amqplib';
 import type { AppConfig } from '../../config/env.validation';
 import { describeError } from '../describe-error';
 import { declareTopology } from './topology';
@@ -43,7 +43,7 @@ export class AmqpService
   private readonly logger = new Logger(AmqpService.name);
   private readonly readyCallbacks: ChannelReadyCallback[] = [];
   private connection?: ChannelModel;
-  private channel?: Channel;
+  private channel?: ConfirmChannel;
   private retryTimer?: NodeJS.Timeout;
   private failures = 0;
   private stopped = false;
@@ -62,7 +62,7 @@ export class AmqpService
     return this.channel !== undefined;
   }
 
-  getChannel(): Channel {
+  getChannel(): ConfirmChannel {
     if (!this.channel) throw new Error('RabbitMQ channel is not ready');
     return this.channel;
   }
@@ -99,7 +99,7 @@ export class AmqpService
     const rabbit = this.config.get('rabbitmq', { infer: true });
     const target = `${rabbit.host}:${rabbit.port}`;
     let connection: ChannelModel | undefined;
-    let channel: Channel | undefined;
+    let channel: ConfirmChannel | undefined;
     let step: 'connect' | 'topology' = 'connect';
 
     try {
@@ -120,7 +120,8 @@ export class AmqpService
       );
       conn.on('close', () => this.lost(conn, 'connection closed'));
 
-      channel = await conn.createChannel();
+      // A confirm channel, for the replay of dead letters; consumers work on it as on any channel.
+      channel = await conn.createConfirmChannel();
       const ch = channel;
       ch.on('error', (err: Error) =>
         this.logger.warn(`RabbitMQ channel error: ${err.message}`),
