@@ -64,6 +64,23 @@ class ContractSignedConsumerTest {
         assertThat(consumer.toCommand(JSON.writeValueAsBytes(event)).content()).doesNotContainKey("extra");
     }
 
+    /** #1104: the organization ids are written when sent, null included; absent, the content is the old one. */
+    @Test
+    void keepsThePlannedOrganizationIds_whenTheProducerSendsThem() throws Exception {
+        Map<String, Object> event = validEvent();
+        String buyerOrganization = id();
+        payload(event).put("buyerOrganizationId", buyerOrganization);
+        payload(event).put("sellerOrganizationId", null);
+        assertThat(consumer.toCommand(JSON.writeValueAsBytes(event)).content())
+                .containsEntry("buyerOrganizationId", buyerOrganization)
+                .containsEntry("sellerOrganizationId", null)
+                .hasSize(ContractSignedConsumer.PAYLOAD_KEYS.size() + 2);
+
+        for (String key : ContractSignedConsumer.PLANNED_KEYS) {
+            assertInvalid(e -> payload(e).put(key, "not-a-uuid"));
+        }
+    }
+
     @Test
     void acceptsAMatchingEnvelopeSubject() throws Exception {
         Map<String, Object> event = validEvent();
