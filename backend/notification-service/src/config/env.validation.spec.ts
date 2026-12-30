@@ -37,7 +37,12 @@ describe('validate (env)', () => {
       operatorEmail: null,
       fileServiceUrl: 'http://localhost:8089',
       webAppUrl: 'http://localhost:5173',
-      sms: { adapter: 'mailhog', realNumbers: [], mocean: null },
+      sms: {
+        adapter: 'mailhog',
+        realNumbers: [],
+        mailhog: { host: 'localhost', port: 1025 },
+        mocean: null,
+      },
     });
   });
 
@@ -80,6 +85,7 @@ describe('validate (env)', () => {
     ).toEqual({
       adapter: 'mocean',
       realNumbers: ['84912345678', '841234567890'],
+      mailhog: { host: 'localhost', port: 1025 },
       mocean: {
         token: 'apit-x',
         from: 'AgriContract',

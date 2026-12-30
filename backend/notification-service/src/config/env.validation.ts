@@ -72,6 +72,8 @@ export interface AppConfig {
   sms: {
     adapter: SmsAdapterName;
     realNumbers: string[];
+    /** SMS_MAIL_HOST and SMS_MAIL_PORT: the MailHog of those mails, never MAIL_HOST, which may be a real provider. */
+    mailhog: { host: string; port: number };
     /** Null unless the adapter is `mocean`. Never logged. */
     mocean: { token: string; from: string; url: string } | null;
   };
@@ -145,7 +147,8 @@ export function validate(env: Record<string, unknown>): AppConfig {
   };
 
   /*
-   * SMS_ADAPTER, SMS_REAL_NUMBERS (comma-separated, 84… form) and, for
+   * SMS_ADAPTER, SMS_REAL_NUMBERS (comma-separated, 84… form),
+   * SMS_MAIL_HOST and SMS_MAIL_PORT (the MailHog of the SMS mails) and, for
    * mocean, MOCEAN_API_TOKEN (required; a secret: no error quotes it),
    * MOCEAN_FROM and MOCEAN_API_URL.
    */
@@ -165,8 +168,12 @@ export function validate(env: Record<string, unknown>): AppConfig {
     if (realNumbers.some((n) => !PHONE.test(n))) {
       errors.push('SMS_REAL_NUMBERS must list numbers like 84912345678');
     }
+    const mailhog = {
+      host: text('SMS_MAIL_HOST', 'localhost'),
+      port: port('SMS_MAIL_PORT', 1025),
+    };
     if (adapter !== 'mocean') {
-      return { adapter: 'mailhog', realNumbers, mocean: null };
+      return { adapter: 'mailhog', realNumbers, mailhog, mocean: null };
     }
     const token = env.MOCEAN_API_TOKEN;
     if (typeof token !== 'string' || token.trim() === '') {
@@ -175,6 +182,7 @@ export function validate(env: Record<string, unknown>): AppConfig {
     return {
       adapter: 'mocean',
       realNumbers,
+      mailhog,
       mocean: {
         token: typeof token === 'string' ? token.trim() : '',
         from: text('MOCEAN_FROM', 'AgriContract').trim(),
