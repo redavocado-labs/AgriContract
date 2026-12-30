@@ -34,17 +34,19 @@ public class ApplyLockChangeUseCaseImpl implements ApplyLockChangeUseCase {
     }
 
     private LockChangeOutcome apply(ApplyLockChangeCommand command) {
-        // D132: the lock is the organization's. The user projection follows too, since contract-service and
-        // product-service still read the lock per user.
+        // User row first, organization row second: the order of OrganizationMemberActions. The other way round, a lock
+        // event and an action of the same member can deadlock.
+        UserId userId = new UserId(command.userId());
+        boolean applied = command.action() == LockAction.LOCKED
+                ? userProfileRepository.applyLock(userId, command.until(), command.lockRevision())
+                : userProfileRepository.applyUnlock(userId, command.until(), command.lockRevision());
+        // D132: the lock is the organization's, so it is applied also when the user's revision is stale or the user is
+        // unknown. The user projection stays, since contract-service and product-service still read the lock per user.
         if (command.organizationId() != null && !organizationRepository.applyLockChange(command.organizationId(),
                 command.until(), command.lockRevision())) {
             log.warn("event=organization_lock_not_applied organizationId={} lockRevision={} reason=stale_or_unknown",
                     command.organizationId(), command.lockRevision());
         }
-        UserId userId = new UserId(command.userId());
-        boolean applied = command.action() == LockAction.LOCKED
-                ? userProfileRepository.applyLock(userId, command.until(), command.lockRevision())
-                : userProfileRepository.applyUnlock(userId, command.until(), command.lockRevision());
         if (!applied) {
             return userProfileRepository.existsById(userId) ? LockChangeOutcome.STALE : LockChangeOutcome.UNKNOWN_USER;
         }

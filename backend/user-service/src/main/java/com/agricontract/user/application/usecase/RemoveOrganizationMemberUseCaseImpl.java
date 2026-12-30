@@ -18,8 +18,9 @@ import java.util.UUID;
 
 /**
  * removeOrganizationMember (design §10.4): effective at once, no OPERATOR step; what the member did stays in the audit
- * trail. Refused with 409 for the legal representative, for the caller (leaving is its own operation) and for a member
- * an OPERATOR suspended: removing and inviting them again would undo the suspension.
+ * trail. Refused with 409 for the legal representative and for the caller (leaving is its own operation). Only the legal
+ * representative removes a member an OPERATOR suspended: the suspension was asked for on the representative's side, and
+ * another administrator could undo it by removing and inviting them again.
  */
 @Service
 @RequiredArgsConstructor
@@ -41,8 +42,8 @@ public class RemoveOrganizationMemberUseCaseImpl implements RemoveOrganizationMe
             if (memberUserId.equals(actorId)) {
                 throw conflict("You cannot remove yourself");
             }
-            if (member.isSuspended()) {
-                throw conflict("An OPERATOR suspended this member; the membership stays until that is settled");
+            if (member.isSuspended() && !a.caller().isLegalRepresentative()) {
+                throw conflict("An OPERATOR suspended this member; only the legal representative can remove them");
             }
             boolean signed = member.permissionsInEffect(a.now()).contains(OrganizationPermission.SIGN);
             String organizationId = a.organization().getOrganizationId();

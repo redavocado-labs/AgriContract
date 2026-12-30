@@ -14,6 +14,9 @@ import com.agricontract.user.domain.repository.UserProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -23,6 +26,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -81,7 +85,24 @@ class ApplyLockChangeUseCaseImplTest {
 
         assertThat(useCase.execute(command)).isEqualTo(LockChangeOutcome.APPLIED);
 
+        // the lock order of OrganizationMemberActions
+        InOrder order = inOrder(repository, organizations);
+        order.verify(repository).applyLock(ID, UNTIL, 5);
+        order.verify(organizations).applyLockChange("org", UNTIL, 5);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, STALE", "false, UNKNOWN_USER"})
+    void theOrganizationLock_isAppliedAlsoWhenTheUserIsStaleOrUnknown(boolean userExists, LockChangeOutcome outcome) {
+        when(repository.applyLock(ID, UNTIL, 5)).thenReturn(false);
+        when(repository.existsById(ID)).thenReturn(userExists);
+
+        assertThat(useCase.execute(new ApplyLockChangeCommand("0b6f5c3e-9d1a-4e2b-8c7d-6a5b4c3d2e1f",
+                "0b6f5c3e-9d1a-4e2b-8c7d-6a5b4c3d2e1f", USER_ID, LockAction.LOCKED, UNTIL, "SIDE_SELLING", 5, "org")))
+                .isEqualTo(outcome);
+
         verify(organizations).applyLockChange("org", UNTIL, 5);
+        verifyNoInteractions(publisher);
     }
 
     @Test
