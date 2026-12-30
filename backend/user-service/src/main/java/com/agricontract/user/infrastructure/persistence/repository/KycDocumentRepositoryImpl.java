@@ -90,4 +90,10 @@ public class KycDocumentRepositoryImpl implements KycDocumentRepository {
     public boolean existsReadyActive(String userId, KycDocumentType type) {
         return jpaRepository.existsByUserIdAndTypeAndStatusAndDeletedAtIsNull(userId, type, KycDocumentStatus.READY);
     }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteAllByUser(String userId) {
+        jpaRepository.deleteAllByUserId(userId);
+    }
 }

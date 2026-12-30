@@ -35,4 +35,7 @@ public interface KycDocumentRepository {
     Map<String, Long> countActiveByUsers(Collection<String> userIds);
 
     boolean existsReadyActive(String userId, KycDocumentType type);
+
+    // Every row of the user, removed ones included; the files are the caller's concern. Caller's transaction.
+    void deleteAllByUser(String userId);
 }
