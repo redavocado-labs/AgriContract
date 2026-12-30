@@ -465,6 +465,29 @@ class VerifySignIntegrationTest {
     }
 
     @Test
+    void signerRecoveryStartedSinceTheCodeWasSent_isRefused() {
+        Code seller = codeFor(SELLER, SignerRole.SELLER);
+        Stubs.profiles.put(SELLER, recovering(SELLER));
+
+        assertThatThrownBy(() -> verify.execute(command(SELLER, UUID.randomUUID(), seller, seller.code(),
+                Instant.now()))).isInstanceOf(SignerNotEligibleException.class)
+                .extracting("code").isEqualTo(SignerNotEligibleException.RECOVERY_PENDING);
+        assertThat(signatures.findByContractId(id())).isEmpty();
+    }
+
+    @Test
+    void firstSignerRecoveringBeforeTheSecondSigns_contractStaysUnsigned() {
+        Code seller = codeFor(SELLER, SignerRole.SELLER);
+        verify.execute(command(SELLER, UUID.randomUUID(), seller, seller.code(), Instant.now()));
+        Code buyer = codeFor(BUYER, SignerRole.BUYER);
+        Stubs.profiles.put(SELLER, recovering(SELLER));
+
+        assertThatThrownBy(() -> verify.execute(command(BUYER, UUID.randomUUID(), buyer, buyer.code(),
+                Instant.now()))).extracting("code").isEqualTo(ContractConflictException.COUNTERPARTY_NOT_ELIGIBLE);
+        assertThat(status()).isEqualTo(ContractStatus.OFFERED);
+    }
+
+    @Test
     void userServiceDown_failsClosed() {
         Code seller = codeFor(SELLER, SignerRole.SELLER);
         Stubs.userServiceDown = true;
@@ -544,9 +567,14 @@ class VerifySignIntegrationTest {
         return new VerifySignCommand(id(), user, key, code.otpId(), typed, authTime, null);
     }
 
+    private static UserInfo recovering(String user) {
+        return new UserInfo(user, "HTX " + user, user + "@x.test", user.equals(BUYER) ? "BUYER" : "SELLER",
+                "VERIFIED", null, null, true);
+    }
+
     private static UserInfo profile(String user, Instant lockedUntil) {
         return new UserInfo(user, "HTX " + user, user + "@x.test", user.equals(BUYER) ? "BUYER" : "SELLER",
-                "VERIFIED", null, lockedUntil);
+                "VERIFIED", null, lockedUntil, false);
     }
 
     /** contract.signed envelopes in event_outbox for this contract, as JSON. */

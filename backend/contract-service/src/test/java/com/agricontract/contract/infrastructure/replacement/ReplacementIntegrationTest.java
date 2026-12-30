@@ -397,7 +397,7 @@ class ReplacementIntegrationTest {
     }
 
     private static UserInfo user(String id, String org, String email) {
-        return new UserInfo(id, org, email, "BUYER", "VERIFIED", null, null);
+        return new UserInfo(id, org, email, "BUYER", "VERIFIED", null, null, false);
     }
 
     private List<Milestone> insertMilestones() {

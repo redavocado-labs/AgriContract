@@ -73,6 +73,11 @@ class SignerEligibilityTest {
     }
 
     @Test
+    void accountRecoveryWaiting_isRefused() {
+        refused(recovering(), SignerNotEligibleException.RECOVERY_PENDING);
+    }
+
+    @Test
     void noEmailToSendTheCodeTo_isRefused() {
         refused(user("VERIFIED", null, null, " "), SignerNotEligibleException.NO_EMAIL);
         refused(user("VERIFIED", null, null, null), SignerNotEligibleException.NO_EMAIL);
@@ -107,12 +112,14 @@ class SignerEligibilityTest {
                 user("PENDING", null, null, "s@x.test"),
                 user("VERIFIED", NOW, null, "s@x.test"),
                 user("VERIFIED", null, NOW.plusSeconds(1), "s@x.test"),
+                recovering(),
                 null}) {
             when(users.findUser("seller-1")).thenReturn(Optional.ofNullable(blocked));
 
             assertThatThrownBy(() -> eligibility.requireCounterpartyEligible("seller-1"))
                     .isInstanceOf(ContractConflictException.class)
                     .hasMessageNotContaining("lock")
+                    .hasMessageNotContaining("recover")
                     .extracting("code").isEqualTo(ContractConflictException.COUNTERPARTY_NOT_ELIGIBLE);
         }
     }
@@ -130,6 +137,11 @@ class SignerEligibilityTest {
         eligibility.requireMayOffer(user("VERIFIED", null, null, "b@x.test"));
         // an authorization that ends later and a lock that already ended do not block an offer
         eligibility.requireMayOffer(user("VERIFIED", NOW.plusSeconds(1), NOW.minusSeconds(1), "b@x.test"));
+    }
+
+    @Test
+    void offer_buyerWithAnAccountRecoveryWaiting_mayStillOffer() {
+        eligibility.requireMayOffer(recovering());
     }
 
     @Test
@@ -154,7 +166,11 @@ class SignerEligibilityTest {
                 .extracting("code").isEqualTo(code);
     }
 
+    private static UserInfo recovering() {
+        return new UserInfo("seller-1", "HTX Bán", "s@x.test", "SELLER", "VERIFIED", null, null, true);
+    }
+
     private static UserInfo user(String status, Instant authorizationEnds, Instant lockedUntil, String email) {
-        return new UserInfo("seller-1", "HTX Bán", email, "SELLER", status, authorizationEnds, lockedUntil);
+        return new UserInfo("seller-1", "HTX Bán", email, "SELLER", status, authorizationEnds, lockedUntil, false);
     }
 }
