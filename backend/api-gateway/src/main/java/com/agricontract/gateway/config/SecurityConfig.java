@@ -180,7 +180,9 @@ public class SecurityConfig {
                                 "/api/v1/consents/statements/{code:" + UPPER_CODE + "}").permitAll()
                         // #838 (D132): a legal representative without an account; rate limited per IP on its route.
                         .pathMatchers(HttpMethod.POST,
-                                "/api/v1/public/organizations/representative-requests").permitAll()
+                                "/api/v1/public/organizations/representative-requests",
+                                // #1125 (D141): account recovery without signing in, rate limited the same way.
+                                "/api/v1/public/account-recovery/**").permitAll()
                         // Coarse staff gate (gateway design 3.3, SRS v1.6): each action takes exactly its own staff
                         // role, no ADMIN fallback. Exact method+path matchers sit before the wildcards they narrow;
                         // the owning service still re-checks role and resource.
@@ -197,6 +199,16 @@ public class SecurityConfig {
                         // D141 (#875): OPERATOR enters the INSPECTOR licence; ADMIN creates, locks and unlocks staff.
                         .pathMatchers(HttpMethod.PUT, "/api/v1/admin/staff/*/inspector-licence").hasRole("OPERATOR")
                         .pathMatchers("/api/v1/admin/staff", "/api/v1/admin/staff/**").hasRole("ADMIN")
+                        // #1125 (D141): OPERATOR decides a recovery request that lost both email and phone.
+                        .pathMatchers("/api/v1/admin/account-recovery", "/api/v1/admin/account-recovery/**")
+                                .hasRole("OPERATOR")
+                        // #1125 (governance design 8b.1): ADMIN decides a proposed replay, OPERATOR replays and parks,
+                        // both read the list.
+                        .pathMatchers(HttpMethod.POST, "/api/v1/admin/dlq/*/messages/*/decision").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.GET, "/api/v1/admin/dlq/*/messages").hasAnyRole("OPERATOR", "ADMIN")
+                        .pathMatchers("/api/v1/admin/dlq/**").hasRole("OPERATOR")
+                        // #1125 (D142): getMyBankAccount, the caller's own organization account.
+                        .pathMatchers("/api/v1/bank/accounts/me").hasAnyRole("BUYER", "SELLER")
                         // searchAccounts: a read-only lookup by organization name, the one deliberate exception to one
                         // staff role per path (gateway design 3.3, 22/12/2026).
                         .pathMatchers("/api/v1/admin/accounts").hasAnyRole("ADMIN", "OPERATOR", "ARBITRATOR")

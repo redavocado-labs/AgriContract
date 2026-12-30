@@ -215,6 +215,35 @@ spring:
             request-body-limit-bytes: ${GATEWAY_REPRESENTATIVE_REQUEST_MAX_BODY_BYTES:20971520}
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
 
+        # #1125 (D141): the account recovery form carries two scanned documents of up to 10 MiB each (CCCD and, for an
+        # organization representative, the business registration) plus the text fields. No JWT, so a per-IP bucket;
+        # user-service holds the limit per phone number. Must stay above account-recovery, which also matches it.
+        - id: account-recovery-request
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          order: 0
+          predicates:
+            - Path=/api/v1/public/account-recovery/requests
+            - Method=POST
+          filters:
+            - name: ClientIpRateLimit
+              args:
+                requestsPerMinute: ${GATEWAY_RECOVERY_REQUEST_RATE_LIMIT_PER_MINUTE:5}
+          metadata:
+            request-body-limit-bytes: ${GATEWAY_RECOVERY_REQUEST_MAX_BODY_BYTES:22020096}
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+        # #1125 (D141): the JSON steps of account recovery (phone code, new email code, the "Not me" link). One bucket
+        # for all of them: a recovery by phone takes three calls, so 10 per minute leaves room for a mistyped code.
+        - id: account-recovery
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          order: 0
+          predicates:
+            - Path=/api/v1/public/account-recovery/**
+            - Method=POST
+          filters:
+            - name: ClientIpRateLimit
+              args:
+                requestsPerMinute: ${GATEWAY_RECOVERY_RATE_LIMIT_PER_MINUTE:10}
+
         # #838 (D135): an EUDR evidence package file is a download, so it gets the longer timeout (gateway design 5.1).
         - id: eudr-evidence-package-file
           uri: ${AUDIT_SERVICE_URL:http://localhost:8092}
@@ -261,6 +290,8 @@ spring:
           predicates:
             - Path=/ws/v1/notifications
 
+        # #1125 (governance design 8b.1): each service serves its own dead letters, so /api/v1/admin/dlq/{service}/**
+        # sits on that service's route below. A name that is on none of them has no route: 404.
         - id: user-service
           uri: ${USER_SERVICE_URL:http://localhost:8081}
           order: 1
@@ -268,42 +299,42 @@ spring:
             # KYC admin API is owned by user-service; other /api/v1/admin/** prefixes belong to their own services.
             # #838 (D132, D136): organizations, members, authorizations and the caller's own consent ledger.
             # searchAccounts (/api/v1/admin/accounts) is the staff lookup by organization name.
-            - Path=/api/v1/users/**, /api/v1/admin/users/**, /api/v1/admin/staff/**, /api/v1/admin/accounts, /api/v1/organizations/**, /api/v1/admin/organizations/**, /api/v1/admin/role-changes, /api/v1/admin/kyc-reads, /api/v1/consents/**
+            - Path=/api/v1/users/**, /api/v1/admin/users/**, /api/v1/admin/staff/**, /api/v1/admin/accounts, /api/v1/organizations/**, /api/v1/admin/organizations/**, /api/v1/admin/role-changes, /api/v1/admin/kyc-reads, /api/v1/consents/**, /api/v1/admin/account-recovery/**, /api/v1/admin/dlq/user/**
         - id: product-service
           uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
           order: 1
           predicates:
-            - Path=/api/v1/products/**, /api/v1/listings/**, /api/v1/categories/**, /api/v1/plots/**, /api/v1/admin/categories/**, /api/v1/admin/products/**, /api/v1/admin/plot-reviews/**, /api/v1/product-images/**, /api/v1/admin/listings/**, /api/v1/reference/**, /api/v1/public/stats
+            - Path=/api/v1/products/**, /api/v1/listings/**, /api/v1/categories/**, /api/v1/plots/**, /api/v1/admin/categories/**, /api/v1/admin/products/**, /api/v1/admin/plot-reviews/**, /api/v1/product-images/**, /api/v1/admin/listings/**, /api/v1/reference/**, /api/v1/public/stats, /api/v1/admin/dlq/product/**
         - id: contract-service
           uri: ${CONTRACT_SERVICE_URL:http://localhost:8083}
           order: 1
           predicates:
-            - Path=/api/v1/contracts/**, /api/v1/arbitration/**, /api/v1/admin/contracts/**
+            - Path=/api/v1/contracts/**, /api/v1/arbitration/**, /api/v1/admin/contracts/**, /api/v1/admin/dlq/contract/**
         - id: escrow-service
           uri: ${ESCROW_SERVICE_URL:http://localhost:8084}
           order: 1
           predicates:
-            - Path=/api/v1/escrows/**
+            - Path=/api/v1/escrows/**, /api/v1/admin/dlq/escrow/**
         - id: bank-service
           uri: ${BANK_SERVICE_URL:http://localhost:8086}
           order: 1
           predicates:
-            - Path=/api/v1/admin/security/**
+            - Path=/api/v1/admin/security/**, /api/v1/bank/accounts/me, /api/v1/admin/dlq/bank/**
         - id: inspection-service
           uri: ${INSPECTION_SERVICE_URL:http://localhost:8087}
           order: 1
           predicates:
-            - Path=/api/v1/inspections/**, /api/v1/inspector/**, /api/v1/admin/inspections/**
+            - Path=/api/v1/inspections/**, /api/v1/inspector/**, /api/v1/admin/inspections/**, /api/v1/admin/dlq/inspection/**
         - id: reputation-service
           uri: ${REPUTATION_SERVICE_URL:http://localhost:8088}
           order: 1
           predicates:
-            - Path=/api/v1/reputation/**, /api/v1/admin/reputation/**
+            - Path=/api/v1/reputation/**, /api/v1/admin/reputation/**, /api/v1/admin/dlq/reputation/**
         - id: rfq-service
           uri: ${RFQ_SERVICE_URL:http://localhost:8095}
           order: 1
           predicates:
-            - Path=/api/v1/rfqs, /api/v1/rfqs/**
+            - Path=/api/v1/rfqs, /api/v1/rfqs/**, /api/v1/admin/dlq/rfq/**
         - id: pricing-service
           uri: ${PRICING_SERVICE_URL:http://localhost:8091}
           order: 1
@@ -314,19 +345,19 @@ spring:
           order: 1
           predicates:
             # D97: /api/v1/audit/** is a contract party's evidence log; audit-service checks the party itself
-            - Path=/api/v1/audit/**, /api/v1/admin/audit/**, /api/v1/eudr/**, /api/v1/admin/eudr/**
+            - Path=/api/v1/audit/**, /api/v1/admin/audit/**, /api/v1/eudr/**, /api/v1/admin/eudr/**, /api/v1/admin/dlq/audit/**
         - id: analytics-service
           uri: ${ANALYTICS_SERVICE_URL:http://localhost:8093}
           order: 1
           predicates:
-            - Path=/api/v1/analytics/**, /api/v1/admin/analytics/**
+            - Path=/api/v1/analytics/**, /api/v1/admin/analytics/**, /api/v1/admin/dlq/analytics/**
         # #943 (#905): file-service's first route through the gateway, OPERATOR reads of its own failure rows
         # (listEmailIntakeFailures). Raw upload/download and every other file-service path stay internal.
         - id: file-service
           uri: ${FILE_SERVICE_URL:http://localhost:8089}
           order: 1
           predicates:
-            - Path=/api/v1/admin/files/**
+            - Path=/api/v1/admin/files/**, /api/v1/admin/dlq/file/**
         # #838 (D130): RFQs of a buyer organization; role and trade permission are checked by rfq-service.
         - id: rfq-service
           uri: ${RFQ_SERVICE_URL:http://localhost:8095}
@@ -338,14 +369,14 @@ spring:
           uri: ${CONVERSATION_SERVICE_URL:http://localhost:8094}
           order: 1
           predicates:
-            - Path=/api/v1/conversations/**, /api/v1/admin/conversations/**
+            - Path=/api/v1/conversations/**, /api/v1/admin/conversations/**, /api/v1/admin/dlq/conversation/**
         # #906 (D147): the caller's in-app notifications and email preferences. /internal/v1/notifications/** (OTP)
         # is still never routed.
         - id: notification-service
           uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
           order: 1
           predicates:
-            - Path=/api/v1/notifications/**
+            - Path=/api/v1/notifications/**, /api/v1/admin/dlq/notification/**
 
 gateway:
   internal-secret: ${GATEWAY_INTERNAL_SECRET}

@@ -27,10 +27,14 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -133,6 +137,9 @@ class GatewayBoundaryTest {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private RouteLocator routes;
 
     /** Lets a test move time past the 30 seconds of a websocket ticket (D160). */
     @TestConfiguration
@@ -543,7 +550,15 @@ class GatewayBoundaryTest {
             new StaffAction("GET", "/api/v1/arbitration/contracts/" + LISTING_ID, "ARBITRATOR"),
             new StaffAction("GET", "/api/v1/escrows/failed-legs", "OPERATOR"),
             new StaffAction("GET", "/api/v1/admin/inspections/assignments?status=PENDING", "OPERATOR"),
-            new StaffAction("GET", "/api/v1/admin/prices/ingestion-failures", "OPERATOR")
+            new StaffAction("GET", "/api/v1/admin/prices/ingestion-failures", "OPERATOR"),
+            // #1125: account recovery decisions, the caller's bank account, dead letters of one service
+            new StaffAction("GET", "/api/v1/admin/account-recovery/requests?status=SUBMITTED", "OPERATOR"),
+            new StaffAction("POST", "/api/v1/admin/account-recovery/requests/" + LISTING_ID + "/decision", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/bank/accounts/me", "BUYER", "SELLER"),
+            new StaffAction("GET", "/api/v1/admin/dlq/user/messages?status=OPEN", "OPERATOR", "ADMIN"),
+            new StaffAction("POST", "/api/v1/admin/dlq/user/messages/" + LISTING_ID + "/decision", "ADMIN"),
+            new StaffAction("POST", "/api/v1/admin/dlq/user/messages/" + LISTING_ID + "/replay", "OPERATOR"),
+            new StaffAction("POST", "/api/v1/admin/dlq/user/messages/" + LISTING_ID + "/park", "OPERATOR")
     );
 
     private record StaffAction(String method, String path, String... allowedRoles) {
@@ -1627,6 +1642,14 @@ class GatewayBoundaryTest {
             "GET, /api/v1/admin/contracts",
             "GET, /api/v1/admin/files/email-intake-failures",
             "GET, /ws/v1/notifications",
+            "GET, /api/v1/admin/account-recovery/requests",
+            "POST, /api/v1/admin/account-recovery/requests/" + LISTING_ID + "/decision",
+            "GET, /api/v1/bank/accounts/me",
+            "GET, /api/v1/admin/dlq/bank/messages",
+            "POST, /api/v1/admin/dlq/bank/messages/" + LISTING_ID + "/decision",
+            "POST, /api/v1/admin/dlq/bank/messages/" + LISTING_ID + "/replay",
+            "POST, /api/v1/admin/dlq/bank/messages/" + LISTING_ID + "/park",
+            "GET, /api/v1/public/account-recovery/requests",
             // only the exact public reads are open, not their siblings or other methods
             "GET, /api/v1/reference/other",
             "POST, /api/v1/public/stats",
@@ -1697,6 +1720,105 @@ class GatewayBoundaryTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + SELLER_TOKEN)
                 .exchange()
                 .expectStatus().isUnauthorized();
+        assertNotForwarded();
+    }
+
+    // #1125: account recovery, dead letters
+
+    /** The names of the DlqService parameter in supplementary-services-api.yaml. */
+    @ParameterizedTest
+    @ValueSource(strings = {"contract", "escrow", "bank", "audit", "user", "product", "rfq", "notification",
+            "conversation", "analytics", "file", "reputation", "inspection"})
+    void deadLetters_goToTheServiceNamedInThePath(String service) {
+        for (String path : List.of("/messages", "/messages/" + LISTING_ID + "/replay")) {
+            MockServerWebExchange exchange = MockServerWebExchange.from(
+                    MockServerHttpRequest.get("/api/v1/admin/dlq/" + service + path));
+
+            Route route = routes.getRoutes()
+                    .filterWhen(candidate -> Mono.from(candidate.getPredicate().apply(exchange)))
+                    .blockFirst(Duration.ofSeconds(5));
+
+            assertThat(route).isNotNull();
+            assertThat(route.getId()).isEqualTo(service + "-service");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pricing", "unknown", "USER", "user-service"})
+    void deadLetters_ofAnUnknownService_are404AndNeverForwarded(String service) throws InterruptedException {
+        client.get().uri("/api/v1/admin/dlq/" + service + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + OPERATOR_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+
+        assertNotForwarded();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/phone", "/phone/confirm", "/email/confirm", "/requests",
+            "/requests/" + LISTING_ID + "/objection"})
+    void accountRecovery_withoutToken_isForwardedWithoutIdentity(String step) throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(202));
+
+        client.post().uri("/api/v1/public/account-recovery" + step)
+                .header("X-Forwarded-For", newClientIp())
+                .header("X-User-Id", "attacker")
+                .header("X-User-Role", "ADMIN")
+                .bodyValue("{}")
+                .exchange()
+                .expectStatus().isAccepted();
+
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getPath()).isEqualTo("/api/v1/public/account-recovery" + step);
+        assertThat(received.getHeader("X-User-Id")).isNull();
+        assertThat(received.getHeader("X-User-Role")).isNull();
+        assertThat(received.getHeaders().values("X-Gateway-Secret")).containsExactly(SECRET);
+    }
+
+    @Test
+    void accountRecoveryForm_takesTwoFullDocuments_theOtherStepsKeepTheJsonCap() throws InterruptedException {
+        downstream.enqueue(new MockResponse().setResponseCode(202));
+        byte[] form = new byte[20 * 1024 * 1024 + 4096];
+
+        client.post().uri("/api/v1/public/account-recovery/requests")
+                .header("X-Forwarded-For", newClientIp())
+                .bodyValue(form)
+                .exchange()
+                .expectStatus().isAccepted();
+        RecordedRequest received = downstream.takeRequest(2, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.getBodySize()).isEqualTo(form.length);
+
+        client.post().uri("/api/v1/public/account-recovery/phone")
+                .header("X-Forwarded-For", newClientIp())
+                .bodyValue(new byte[1024 * 1024 + 1])
+                .exchange()
+                .expectStatus().isEqualTo(413);
+        assertNotForwarded();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/requests, /requests, 5", "/phone, /phone/confirm, 10"})
+    void accountRecovery_overPerIpLimit_isRejectedWith429AndNeverForwarded(String step, String nextStep, int limit)
+            throws InterruptedException {
+        String ip = newClientIp();
+        for (int i = 0; i < limit; i++) {
+            downstream.enqueue(new MockResponse().setResponseCode(202));
+            client.post().uri("/api/v1/public/account-recovery" + step)
+                    .header("X-Forwarded-For", ip)
+                    .bodyValue("{}")
+                    .exchange()
+                    .expectStatus().isAccepted();
+            assertThat(downstream.takeRequest(2, TimeUnit.SECONDS)).isNotNull();
+        }
+
+        client.post().uri("/api/v1/public/account-recovery" + nextStep)
+                .header("X-Forwarded-For", ip)
+                .bodyValue("{}")
+                .exchange()
+                .expectStatus().isEqualTo(429)
+                .expectHeader().exists("Retry-After");
         assertNotForwarded();
     }
 
