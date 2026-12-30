@@ -9,6 +9,8 @@ import static com.agricontract.inspection.Level2IntakeFixtures.*;
 import com.agricontract.inspection.application.exception.Level2IntakeException;
 import com.agricontract.inspection.application.port.*;
 import com.agricontract.inspection.application.usecase.ReviewLevel2Reports;
+import com.agricontract.inspection.application.usecase.Level2ReportIntake;
+import com.agricontract.inspection.application.dto.Email;
 import com.agricontract.inspection.infrastructure.config.Level2IntakeConfiguration;
 import com.agricontract.inspection.infrastructure.files.*;
 import com.agricontract.inspection.infrastructure.messaging.Level2FileEventsConsumer;
@@ -60,6 +62,7 @@ class Level2IntakeIntegrationTest {
     @Autowired MockMvc mvc; @Autowired JdbcTemplate jdbc;
     @Autowired Level2FileEventsConsumer consumer; @Autowired JdbcLevel2IntakeStore store;
     @Autowired TransactionRunner transactions; @Autowired ReviewLevel2Reports workflow;
+    @Autowired Level2ReportIntake intake;
     @Autowired Level2IntakeFiles fileAdapter; @Autowired FileAttachmentRecovery attachments; @Autowired Level2Operator operator;
     @Autowired Level2RequestedHandler commissioning;
     @MockBean InternalUserEligibilityClient users;
@@ -346,13 +349,76 @@ class Level2IntakeIntegrationTest {
     }
     @Test void concurrentFileDeliveriesAndReviewsSerialize() throws Exception {
         String file=Level2Fixtures.uuid();race(() -> consumer.accept(message(event("file.ready",ready(file,"report")))));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isEqualTo(1);verify(files,times(1)).getReady(file);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isEqualTo(1);verify(files,atLeastOnce()).getReady(file);
         String c=commission("REQUESTED",null),r=jdbc.queryForObject("SELECT report_id FROM inspection_report",String.class);
         jdbc.update("UPDATE inspection_report SET opened_by_operator_id=?,opened_at=CURRENT_TIMESTAMP(6) WHERE report_id=?",ACTOR,r);
         var request=new Level2ReviewRequestParser().review(review("REJECT",c));var wins=new java.util.concurrent.atomic.AtomicInteger();
         race(() -> { directActor("OPERATOR");try {localReview().review(r,Level2Fixtures.uuid(),request);wins.incrementAndGet();}
             catch(Level2IntakeException conflict){assertThat(conflict.code()).isEqualTo("REPORT_STATE_CONFLICT");}finally{SecurityContextHolder.clearContext();} });
         assertThat(wins.get()).isEqualTo(1);assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox",Integer.class)).isZero();
+    }
+    @Test void concurrentDownloadsHoldNoClaimAndOnlyOneReportCommits() throws Exception {
+        String file=Level2Fixtures.uuid();
+        var entered=new CountDownLatch(2); var release=new CountDownLatch(1);
+        when(files.getReady(file)).thenAnswer(call -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            entered.countDown();
+            if (!release.await(15,TimeUnit.SECONDS)) throw new IllegalStateException("download gate timed out");
+            return new byte[]{1,2,3};
+        });
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var first=pool.submit(() -> consumer.accept(message(event("file.ready",ready(file,"report")))));
+            var second=pool.submit(() -> consumer.accept(message(event("file.ready",ready(file,"report")))));
+            try {
+                assertThat(entered.await(15,TimeUnit.SECONDS)).isTrue();
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_file_receipt",Integer.class)).isZero();
+            } finally { release.countDown(); }
+            first.get(25,TimeUnit.SECONDS);second.get(25,TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_file_receipt",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isEqualTo(1);
+        verify(files,times(2)).getReady(file);
+        doThrow(new FileServiceClient.Unavailable("offline")).when(files).getReady(file);
+        consumer.accept(message(event("file.ready",ready(file,"report"))));
+        verify(files,times(2)).getReady(file);
+    }
+    @Test void intakeRollsBackClaimOnInsertFailureAndRefusesEnclosingTransaction() {
+        String file=Level2Fixtures.uuid(), eventId=Level2Fixtures.uuid();
+        var invalid=new Email("example.org","PASS","report","invalid-date");
+        assertThatThrownBy(() -> intake.attachment(eventId,file,invalid,"{}"))
+                .isInstanceOf(java.time.DateTimeException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_file_receipt",Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isZero();
+        assertThatThrownBy(() -> transactions.inTransaction(() -> intake.attachment(eventId,file,invalid,"{}")))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        verify(files,times(1)).getReady(file);
+        var valid=new Email("example.org","PASS","report","2026-10-23T03:00:00Z");
+        intake.attachment(eventId,file,valid,"{}");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_file_receipt",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isEqualTo(1);
+    }
+    @Test void failedConcurrentDownloadIsAcknowledgedWhenAnotherDeliveryCommitted() throws Exception {
+        String file=Level2Fixtures.uuid();
+        var slowEntered=new CountDownLatch(1); var releaseFailure=new CountDownLatch(1);
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        when(files.getReady(file)).thenAnswer(call -> {
+            if (calls.getAndIncrement()==0) {
+                slowEntered.countDown();
+                if (!releaseFailure.await(15,TimeUnit.SECONDS)) throw new IllegalStateException("download gate timed out");
+                throw new FileServiceClient.Unavailable("offline");
+            }
+            return new byte[]{1,2,3};
+        });
+        try(var pool=Executors.newSingleThreadExecutor()) {
+            var slow=pool.submit(() -> consumer.accept(message(event("file.ready",ready(file,"report")))));
+            try {
+                assertThat(slowEntered.await(15,TimeUnit.SECONDS)).isTrue();
+                consumer.accept(message(event("file.ready",ready(file,"report"))));
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM level2_file_receipt",Integer.class)).isEqualTo(1);
+            } finally { releaseFailure.countDown(); }
+            slow.get(25,TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inspection_report",Integer.class)).isEqualTo(1);
     }
     private void race(Runnable work) throws Exception {var start=new CountDownLatch(1);try(var pool=Executors.newFixedThreadPool(2)) {
         var tasks=new ArrayList<Future<?>>();for(int i=0;i<2;i++)tasks.add(pool.submit(() -> {try{start.await();work.run();}catch(InterruptedException e){throw new RuntimeException(e);}}));

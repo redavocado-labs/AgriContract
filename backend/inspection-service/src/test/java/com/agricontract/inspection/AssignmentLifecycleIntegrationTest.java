@@ -148,6 +148,12 @@ class AssignmentLifecycleIntegrationTest {
         return new EventEnvelope(UUID.randomUUID(), "inspection.level1_5_requested", 1, NOW,
                 "contract-service", contract, UUID.randomUUID().toString(), null, null, payload);
     }
+    private EventEnvelope cancellationEvent() {
+        return new EventEnvelope(UUID.randomUUID(), "inspection.level1_5_cancelled", 1, NOW,
+                "contract-service", contract, UUID.randomUUID().toString(), null, null,
+                java.util.Map.of("contractId",contract,"milestoneId",milestone,
+                        "reason","DISPUTE_SETTLED","cancelledAt",NOW.toString()));
+    }
     void deliver(EventEnvelope e) {
         consumer.accept(new Message(canonicalBytes(e)));
     }
@@ -412,6 +418,47 @@ class AssignmentLifecycleIntegrationTest {
         concurrent(() -> deliver(same), () -> deliver(same));
         assertThat(rows()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event", Integer.class)).isEqualTo(1);
+    }
+    @Test void cancellationSerializesConcurrentReassignmentDuringEmailLookup() throws Exception {
+        deliver(event()); var first=active(); var cancelled=cancellationEvent();
+        var entered=new CountDownLatch(1); var release=new CountDownLatch(1);
+        when(inspectors.loadInspectorEmail(first.inspectorId())).thenAnswer(call -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            entered.countDown();
+            if (!release.await(15,TimeUnit.SECONDS)) throw new IllegalStateException("email wait timed out");
+            return "old@example.org";
+        });
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var cancellation=pool.submit(() -> deliver(cancelled));
+            java.util.concurrent.Future<?> timeout;
+            try {
+                assertThat(entered.await(15,TimeUnit.SECONDS)).isTrue();
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event WHERE event_id=?",Integer.class,cancelled.eventId().toString())).isZero();
+                when(clock.instant()).thenReturn(first.reportDueAt());
+                timeout=pool.submit(() -> lifecycle.timeout(first.commissionId()));
+                assertThatThrownBy(() -> timeout.get(1,TimeUnit.SECONDS))
+                        .isInstanceOf(java.util.concurrent.TimeoutException.class);
+            } finally { release.countDown(); }
+            cancellation.get(25,TimeUnit.SECONDS);
+            timeout.get(25,TimeUnit.SECONDS);
+        }
+        assertThat(assignments.active(contract,milestone)).isEmpty();
+        assertThat(rows()).isEqualTo(1);
+        verify(alerts).cancelled(argThat(a -> a.commissionId().equals(first.commissionId())), org.mockito.ArgumentMatchers.eq("old@example.org"), any(), any());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event WHERE event_id=?",Integer.class,cancelled.eventId().toString())).isEqualTo(1);
+    }
+    @Test void cancellationNotificationFailureRollsBackReceiptAndCanRetry() {
+        deliver(event()); var assignment=active(); var cancelled=cancellationEvent();
+        org.mockito.Mockito.doThrow(new IllegalStateException("notification unavailable"))
+                .doNothing().when(alerts).cancelled(any(),any(),any(),any());
+        assertThatThrownBy(() -> deliver(cancelled)).isInstanceOf(IllegalStateException.class)
+                .hasMessage("notification unavailable");
+        assertThat(assignments.find(assignment.commissionId()).orElseThrow().endedAt()).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event WHERE event_id=?",Integer.class,cancelled.eventId().toString())).isZero();
+        deliver(cancelled); deliver(cancelled);
+        assertThat(assignments.find(assignment.commissionId()).orElseThrow().endedAt()).isEqualTo(NOW);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM processed_event WHERE event_id=?",Integer.class,cancelled.eventId().toString())).isEqualTo(1);
+        verify(inspectors,times(2)).loadInspectorEmail(assignment.inspectorId());
     }
     @Test void concurrentTimeoutsCreateOnlyOneReplacement() throws Exception {
         deliver(event()); var first = active();

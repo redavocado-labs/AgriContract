@@ -35,6 +35,13 @@ public class SpringTransactionRunner implements TransactionRunner {
     }
 
     @Override
+    public void requireNoTransaction() {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalTransactionStateException("File intake must start outside a transaction");
+        }
+    }
+
+    @Override
     public <T> T inTransaction(Supplier<T> work) {
         return required.execute(status -> work.get());
     }
