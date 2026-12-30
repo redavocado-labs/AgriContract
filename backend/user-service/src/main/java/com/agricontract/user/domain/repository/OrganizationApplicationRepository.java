@@ -21,6 +21,9 @@ public interface OrganizationApplicationRepository {
     // The applicant's own, newest first.
     List<OrganizationApplication> findByApplicant(String applicantUserId);
 
+    // The approved application that opened the organization (the first one approved for it); later ones joined it.
+    Optional<OrganizationApplication> findOpening(String organizationId);
+
     // SUBMITTED or NEEDS_MORE_DOCUMENTS.
     boolean existsOpenByApplicant(String applicantUserId);
 

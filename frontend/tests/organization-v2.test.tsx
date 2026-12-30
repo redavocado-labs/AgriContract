@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 
 import { getOrgReviewActions, type OrgReview } from "@/features/organization"
@@ -167,6 +168,36 @@ describe("Organization & Casso pages (MSW planned handlers)", () => {
     )
     expect(
       await screen.findByText(/Vận hành viên tra tay trên cổng chính thức/)
+    ).toBeTruthy()
+  })
+
+  it("loads a page of reviews that contains a PROFILE_CHANGE", async () => {
+    server.use(
+      http.get("*/api/v1/admin/organizations/reviews", () =>
+        HttpResponse.json({
+          content: [
+            { ...sampleReview, kind: "APPLICATION" },
+            {
+              ...sampleReview,
+              reviewId: "63000000-0000-4000-8000-000000000009",
+              kind: "PROFILE_CHANGE",
+              taxCode: "0312345678",
+            },
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 2,
+          totalPages: 1,
+        })
+      )
+    )
+    renderRoute("/operations/organizations", "OPERATOR", "op-checker-2")
+
+    expect(
+      await screen.findByText("Đổi thông tin tổ chức — MST 0312345678")
+    ).toBeTruthy()
+    expect(
+      screen.getByText("Đăng ký tổ chức mới — MST 0316892451")
     ).toBeTruthy()
   })
 })

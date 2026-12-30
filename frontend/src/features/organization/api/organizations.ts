@@ -154,6 +154,7 @@ export const orgReviewSchema = z.object({
     "AUTHORIZATION",
     "REPRESENTATIVE_CHANGE",
     "REPRESENTATIVE_REQUEST",
+    "PROFILE_CHANGE",
   ]),
   stage: z.enum([
     "WAITING_MAKER",

@@ -92,7 +92,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",
                                 "/api/v1/users/me/kyc/resubmit").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me/eligibility").hasAnyRole("BUYER", "SELLER")
-                        // requestProfileChange; the use case checks ADMINISTER (#884)
+                        // requestProfileChange; the use case checks who may ask (D177, #884)
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/me/profile-change")
                                 .hasAnyRole("BUYER", "SELLER")
                         // updateMyProfile acts on the principal's own profile (#911)

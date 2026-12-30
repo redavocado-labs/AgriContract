@@ -20,6 +20,7 @@ import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
 import com.agricontract.user.domain.exception.OrganizationNotFoundException;
 import com.agricontract.user.domain.exception.OrganizationPermissionDeniedException;
+import com.agricontract.user.domain.model.OrganizationMembership;
 import com.agricontract.user.domain.model.ReviewCheck;
 import com.agricontract.user.domain.model.ReviewProposal;
 import com.agricontract.user.domain.model.UserProfile;
@@ -33,16 +34,20 @@ import com.agricontract.user.domain.model.vo.ReviewOutcome;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.TradingRole;
 import com.agricontract.user.domain.model.vo.UserId;
+import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import com.agricontract.user.infrastructure.contract.FrozenSchemas;
 import com.agricontract.user.testsupport.KycDocumentFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -95,6 +100,10 @@ class OrganizationBankAccountIntegrationTest {
     @Autowired private ListOrganizationReviewsUseCase listReviews;
     @Autowired private GetMyOrganizationUseCase myOrganization;
     @Autowired private UserProfileRepository profiles;
+    @Autowired private RevokeMemberAuthorizationUseCase revoke;
+    @Autowired private LeaveMyOrganizationUseCase leave;
+    @Autowired private OrganizationMembershipRepository memberships;
+    @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
 
     private String operatorA;
@@ -309,17 +318,76 @@ class OrganizationBankAccountIntegrationTest {
     }
 
     @Test
-    void change_needsAdminister_andAnOrganization() {
+    void change_isRefusedToAMemberWithAdminister_whileTheRepresentativeHasAnAccount() {
         verifiedOrganization("HTX F");
-        String employee = trader("Lan");
-        approveFully(reviewOfApplication(submit.execute(application(employee, OrganizationType.ENTERPRISE,
-                "Nguyễn Văn Hùng", Set.of(OrganizationPermission.TRADE))).applicationId()));
+        String administrator = member("Lan", Set.of(OrganizationPermission.TRADE, OrganizationPermission.ADMINISTER));
 
-        assertThatThrownBy(() -> requestChange.execute(change(employee, "ACB", "99998888")))
-                .isInstanceOf(OrganizationPermissionDeniedException.class);
+        assertRefused(administrator);
         assertThatThrownBy(() -> requestChange.execute(change(trader("Tu"), "ACB", "99998888")))
                 .isInstanceOf(OrganizationNotFoundException.class);
         assertThat(count("organization_profile_change")).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"TRADE", "SIGN", "ADMINISTER"})
+    void change_byTheRegistrant_whileTheRepresentativeHasNoAccount_andNotByAnotherMember(
+            OrganizationPermission byLetter) {
+        String registrant = member("HTX G", Set.of(byLetter));
+        String administrator = member("Lan", Set.of(OrganizationPermission.TRADE, OrganizationPermission.ADMINISTER));
+
+        assertRefused(administrator);
+        assertThat(requestChange.execute(change(registrant, "ACB", "99998888")).status()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void change_byTheRegistrant_isRefusedOnceTheRepresentativeHasAnAccount() {
+        String registrant = member("HTX H", Set.of(OrganizationPermission.ADMINISTER));
+        String representative = verifiedOrganization("Giam doc");
+
+        assertRefused(registrant);
+        assertThat(requestChange.execute(change(representative, "ACB", "99998888")).status()).isEqualTo("PENDING");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"TRADE", "ADMINISTER"})
+    void change_byTheRegistrant_isRefusedAfterTheirAuthorizationEnded(OrganizationPermission byLetter) {
+        String registrant = member("HTX I", Set.of(byLetter));
+        jdbc.update("UPDATE organization_authorization SET expires_at = '2026-01-01 00:00:00'");
+        jdbc.update("UPDATE organization_membership SET authorization_expires_at = '2026-01-01 00:00:00'");
+
+        assertRefused(registrant);
+    }
+
+    @Test
+    void change_byTheRegistrant_isRefusedAfterTheirLetterWasRevoked() {
+        String registrant = member("HTX K", Set.of(OrganizationPermission.TRADE, OrganizationPermission.ADMINISTER));
+        String administrator = member("Lan", Set.of(OrganizationPermission.ADMINISTER));
+        revoke.execute(administrator, UUID.randomUUID(), registrant, Set.of(OrganizationPermission.ADMINISTER),
+                "Thu hoi");
+
+        assertRefused(registrant);
+    }
+
+    @Test
+    void change_byTheRegistrant_isRefusedAfterTheyLeft_alsoWhenInvitedBack() {
+        String registrant = member("HTX L", Set.of(OrganizationPermission.TRADE));
+        String administrator = member("Lan", Set.of(OrganizationPermission.ADMINISTER));
+        String organizationId = myOrganization.execute(administrator).organizationId();
+        leave.execute(registrant, UUID.randomUUID());
+
+        assertThatThrownBy(() -> requestChange.execute(change(registrant, "ACB", "99998888")))
+                .isInstanceOf(OrganizationNotFoundException.class);
+        transactions.executeWithoutResult(tx -> memberships.insert(OrganizationMembership.invited(organizationId,
+                registrant, Set.of(OrganizationPermission.TRADE), Instant.now())));
+        assertRefused(registrant);
+    }
+
+    @Test
+    void change_byASuspendedRepresentative_isRefused() {
+        String representative = verifiedOrganization("HTX M");
+        jdbc.update("UPDATE organization_membership SET status = 'SUSPENDED' WHERE user_id = ?", representative);
+
+        assertRefused(representative);
     }
 
     // --- helpers ---
@@ -327,6 +395,20 @@ class OrganizationBankAccountIntegrationTest {
     private void bankAnswers(String holder) {
         org.mockito.Mockito.reset(bank);
         when(bank.holderOf(any(), any(), any())).thenReturn(Optional.of(holder));
+    }
+
+    private void assertRefused(String userId) {
+        assertThatThrownBy(() -> requestChange.execute(change(userId, "ACB", "99998888")))
+                .isInstanceOf(OrganizationPermissionDeniedException.class);
+        assertThat(count("organization_profile_change")).isZero();
+    }
+
+    // Approved with an authorization letter; the first one opens the organization, whose representative has no account.
+    private String member(String name, Set<OrganizationPermission> letterPermissions) {
+        String userId = trader(name);
+        approveFully(reviewOfApplication(submit.execute(application(userId, OrganizationType.ENTERPRISE,
+                "Nguyễn Văn Hùng", letterPermissions)).applicationId()));
+        return userId;
     }
 
     // Its own event is removed, so a test sees only what follows.

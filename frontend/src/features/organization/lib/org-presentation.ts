@@ -70,6 +70,8 @@ export function reviewKindLabel(kind: OrgReview["kind"]): string {
       return "Thay đổi đại diện pháp luật"
     case "REPRESENTATIVE_REQUEST":
       return "Công văn đại diện pháp luật"
+    case "PROFILE_CHANGE":
+      return "Đổi thông tin tổ chức"
   }
 }
 
