@@ -16,9 +16,9 @@ export const SMS_MAIL_DOMAIN = 'sms.local';
 
 /**
  * The default SMS adapter (design §2.3): the text goes by mail to
- * `<number>@sms.local` through the same SMTP server, subject `SMS`, so dev,
- * CI and a rehearsal see mails and SMS side by side in MailHog. Nothing
- * leaves the machine.
+ * `<number>@sms.local`, subject `SMS`, so dev, CI and a rehearsal see mails
+ * and SMS side by side in MailHog. `email` must send to SMS_MAIL_HOST, not
+ * MAIL_HOST: nothing leaves the machine, even with a real SMTP provider.
  */
 export class MailHogSmsAdapter implements SmsPort {
   constructor(private readonly email: EmailPort) {}

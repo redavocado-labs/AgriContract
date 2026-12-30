@@ -47,6 +47,24 @@ export function smsPortOf(
   );
 }
 
+/** SMS_MAIL_HOST without a login: never the server or the login of MAIL_* (design §2.3). */
+const smsMailHog = (
+  config: ConfigService<AppConfig, true>,
+  create: CreateMailTransport,
+): EmailPort => {
+  const mail: AppConfig['mail'] = {
+    ...config.get('sms', { infer: true }).mailhog,
+    from: config.get('mail', { infer: true }).from,
+    secure: false,
+    auth: null,
+  };
+  return new NodemailerEmailAdapter(
+    new ConfigService<AppConfig, true>({ mail }),
+    create,
+    OTP_SMTP_TIMEOUTS,
+  );
+};
+
 @Module({
   imports: [PersistenceModule],
   controllers: [OtpEmailController, OtpSmsController],
@@ -76,9 +94,15 @@ export function smsPortOf(
     },
     {
       provide: SMS_PORT,
-      inject: [ConfigService, OTP_EMAIL_PORT],
-      useFactory: (config: ConfigService<AppConfig, true>, email: EmailPort) =>
-        smsPortOf(config.get('sms', { infer: true }), email),
+      inject: [ConfigService, CREATE_MAIL_TRANSPORT],
+      useFactory: (
+        config: ConfigService<AppConfig, true>,
+        create: CreateMailTransport,
+      ) =>
+        smsPortOf(
+          config.get('sms', { infer: true }),
+          smsMailHog(config, create),
+        ),
     },
     {
       provide: SendOtpSmsUseCase,

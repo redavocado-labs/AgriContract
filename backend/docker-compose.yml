@@ -900,6 +900,9 @@ services:
       # SMS port of the OTP SMS (D141): MailHog unless SMS_ADAPTER=mocean in .env.
       SMS_ADAPTER: ${SMS_ADAPTER:-mailhog}
       SMS_REAL_NUMBERS: ${SMS_REAL_NUMBERS:-}
+      # MailHog of those SMS, also when MAIL_HOST is a real provider.
+      SMS_MAIL_HOST: ${SMS_MAIL_HOST:-mailhog}
+      SMS_MAIL_PORT: ${SMS_MAIL_PORT:-1025}
       MOCEAN_API_TOKEN: ${MOCEAN_API_TOKEN:-}
     depends_on:
       notification-db:

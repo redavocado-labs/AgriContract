@@ -579,8 +579,9 @@ startup with a list of every invalid variable. `.env` files are not read.
 | `SERVER_PORT` | `8085` |
 | `SERVICE_INTERNAL_SECRET` | none, required: the `X-Internal-Secret` of the internal routes; compose requires it in `.env` |
 | `WEB_APP_URL` | `http://localhost:5173`: the web app the organisation emails link to (trailing slash dropped; must be http or https). Compose: same |
-| `SMS_ADAPTER` | `mailhog` (mails `<number>@sms.local` through `MAIL_HOST`, so with a real SMTP provider those SMS bounce); `mocean` sends `SMS_REAL_NUMBERS` through MoceanAPI (OTP SMS endpoint above) |
+| `SMS_ADAPTER` | `mailhog`; `mocean` sends `SMS_REAL_NUMBERS` through MoceanAPI (OTP SMS endpoint above) |
 | `SMS_REAL_NUMBERS` | empty: comma-separated numbers like `84912345678`; others still go to MailHog |
+| `SMS_MAIL_HOST` / `SMS_MAIL_PORT` | `localhost` / `1025`: the MailHog of the SMS, without a login, also when `MAIL_HOST` is a real provider. Compose: `mailhog` |
 | `MOCEAN_API_TOKEN` / `MOCEAN_FROM` / `MOCEAN_API_URL` | none (required when `SMS_ADAPTER=mocean`; a secret, never logged) / `AgriContract` / `https://rest.moceanapi.com/rest/2/sms` |
 
 | `GATEWAY_INTERNAL_SECRET` | none, required: the `X-Gateway-Secret` of `/api/v1/notifications/**` and `/ws/v1/notifications` |
