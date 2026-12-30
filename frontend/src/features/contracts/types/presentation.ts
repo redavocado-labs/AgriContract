@@ -224,6 +224,8 @@ const errorMessages: Record<string, string> = {
   SIGNER_NOT_VERIFIED: "Hồ sơ chưa được xác minh nên chưa thể ký.",
   SIGNER_AUTHORIZATION_EXPIRED: "Ủy quyền đại diện đã hết hạn.",
   SIGNER_LOCKED: "Tài khoản ký đang bị khóa.",
+  SIGNER_RECOVERY_PENDING:
+    "Tài khoản đang trong thời gian khôi phục nên chưa thể ký hợp đồng.",
   SIGNER_EMAIL_MISSING: "Tài khoản chưa có email nhận OTP.",
   SIGNER_PROFILE_NOT_FOUND: "Chưa tìm thấy hồ sơ người ký.",
   OTP_ALREADY_USED: "Mã OTP đã được sử dụng. Tải lại trạng thái trước khi tiếp tục.",
