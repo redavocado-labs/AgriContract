@@ -55,7 +55,7 @@ The architecture contains 12 business services. `api-gateway` is an edge compone
 | Attribution B | contract | `breach.reported`; `REPORTED -> UNDER_REVIEW -> RESOLVED` | contract workflow | Allegation has no money/reputation consequence |
 | Consequence | contract | `remedy.finalized` | escrow, reputation, audit | Sole trigger for quality-resolution/termination money and negative reputation; quality payload carries disposition plus final attribution |
 | Money command | escrow | canonical `bank.*_requested` with `sourceEventId`, `fundType`, `remedyDecisionId`, `remedyLegId` | bank | `sourceEventId` blocks command replay; `remedyLegId` blocks duplicate leg |
-| Termination | contract | `contract.terminated` | audit, analytics | Lifecycle only; notification receives `notification.contract_terminated_requested`, not the domain event |
+| Termination | contract | `contract.terminated` | audit, analytics, rfq, conversation, product | Lifecycle, plus `undeliveredQuantity` that product-service returns to the listing; no money or reputation consequence; notification receives `notification.contract_terminated_requested`, not the domain event |
 | Completion | contract | `contract.settled` | reputation, analytics | Positive history/lifecycle only; no money trigger |
 | Reconciliation | bank / contract | typed internal audit read plus existing `/internal/v1/bank/ledger` filtered by `contractId` | audit / bank | Bank detects ledger/audit mismatch; contract verifies every expected remedy leg and zero remaining lock before terminal transition |
 
