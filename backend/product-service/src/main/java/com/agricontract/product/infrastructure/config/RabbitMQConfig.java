@@ -34,7 +34,8 @@ import java.util.Map;
 
 /**
  * product-service publishes category.approved/category.rejected to agricontract.events and consumes contract.created,
- * contract.signed, contract.activated, contract.activation_failed and contract.withdrawn from agricontract.contracts,
+ * contract.signed, contract.activated, contract.activation_failed, contract.withdrawn and contract.terminated from
+ * agricontract.contracts,
  * one queue each (product-svc.&lt;routingKey&gt;; contract-service declares some ahead with the same arguments),
  * and file.ready/file.failed from file-service's agricontract.files (UC10).
  * Processing failures are retried 3 times (1s/2s/4s); a rejected
@@ -50,9 +51,11 @@ public class RabbitMQConfig {
     public static final String CONTRACT_ACTIVATED_QUEUE = QUEUE_PREFIX + "contract.activated";
     public static final String CONTRACT_ACTIVATION_FAILED_QUEUE = QUEUE_PREFIX + "contract.activation_failed";
     public static final String CONTRACT_WITHDRAWN_QUEUE = QUEUE_PREFIX + "contract.withdrawn";
+    public static final String CONTRACT_TERMINATED_QUEUE = QUEUE_PREFIX + "contract.terminated";
     /** The routing key is the queue name without the prefix. */
     static final List<String> CONTRACT_QUEUES = List.of(CONTRACT_CREATED_QUEUE, CONTRACT_SIGNED_QUEUE,
-            CONTRACT_ACTIVATED_QUEUE, CONTRACT_ACTIVATION_FAILED_QUEUE, CONTRACT_WITHDRAWN_QUEUE);
+            CONTRACT_ACTIVATED_QUEUE, CONTRACT_ACTIVATION_FAILED_QUEUE, CONTRACT_WITHDRAWN_QUEUE,
+            CONTRACT_TERMINATED_QUEUE);
     // UC10 (D104): file-service's scan results, bound to its exchange by FilesExchangeBinder (D70)
     public static final String FILES_EXCHANGE = "agricontract.files";
     public static final String FILE_READY_QUEUE = QUEUE_PREFIX + "file.ready";

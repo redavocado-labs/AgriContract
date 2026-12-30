@@ -14,6 +14,7 @@ public interface ReservationMapper {
                 .contractId(domain.getContractId().value())
                 .listingId(domain.getListingId().value())
                 .reservedQuantity(domain.getReservedQuantity())
+                .returnedQuantity(domain.getReturnedQuantity())
                 .status(domain.getStatus())
                 .build();
     }
@@ -23,6 +24,7 @@ public interface ReservationMapper {
                 new ContractId(entity.getContractId()),
                 new ListingId(entity.getListingId()),
                 entity.getReservedQuantity(),
+                entity.getReturnedQuantity(),
                 entity.getStatus()
         );
     }

@@ -83,7 +83,7 @@ public class ContractCreatedConsumer {
             if (!PAYLOAD_FIELDS.containsAll(payload.keySet())) {
                 throw new IllegalArgumentException("Unknown payload field");
             }
-            BigDecimal reservedQuantity = quantity(payload.get("reservedQuantity"));
+            BigDecimal reservedQuantity = quantity(payload, "reservedQuantity");
             OffsetDateTime.parse(text(payload, "createdAt"));
             return new ContractCreatedCommand(
                     event.eventId(),

@@ -81,6 +81,10 @@ public class ReserveListingQuantityUseCaseImpl implements ReserveListingQuantity
                 throw new ReservationConflictException(RESERVATION_STATE_CONFLICT,
                         "Reservation for contract " + contractId.value() + " exists with a different listing or quantity");
             }
+            if (existing.getStatus() == ReservationStatus.TERMINATED) {
+                throw new ReservationConflictException(RESERVATION_STATE_CONFLICT,
+                        "Reservation for contract " + contractId.value() + " ended with its contract");
+            }
             if (existing.getStatus() == ReservationStatus.RELEASED) {
                 // the quantity is back on the listing; reviving it would let a contract hold unreserved goods
                 throw new ReservationConflictException(RESERVATION_STATE_CONFLICT,

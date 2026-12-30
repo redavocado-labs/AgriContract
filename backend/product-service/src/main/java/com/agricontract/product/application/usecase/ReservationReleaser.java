@@ -8,11 +8,13 @@ import com.agricontract.product.domain.repository.ReservationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+
 /**
- * -> RELEASED plus the counter restore, shared by compensation release, the orphan reaper and the withdrawn /
- * activation_failed consumers. Must run inside the caller's transaction so status and counter commit together and
- * the quantity is restored exactly once. Seller-closed and PAUSED listings only get the counter back (see
- * releaseAvailable).
+ * -> RELEASED or TERMINATED plus the counter restore, shared by compensation release, the orphan reaper and the
+ * withdrawn / activation_failed / terminated consumers. Must run inside the caller's transaction so status and
+ * counter commit together and the quantity is restored exactly once. Seller-closed and PAUSED listings only get the
+ * counter back (see releaseAvailable).
  */
 @Component
 @RequiredArgsConstructor
@@ -38,10 +40,29 @@ class ReservationReleaser {
         if (!reservationRepository.transition(reservation.getContractId(), from, ReservationStatus.RELEASED)) {
             return false;
         }
-        if (!listingRepository.releaseAvailable(reservation.getListingId(), reservation.getReservedQuantity())) {
-            throw new InventoryInvariantViolationException("Restoring " + reservation.getReservedQuantity()
-                    + " to listing " + reservation.getListingId().value() + " would exceed its offered quantity");
+        restore(reservation, reservation.getReservedQuantity());
+        return true;
+    }
+
+    /**
+     * COMMITTED -> TERMINATED, giving back only {@code returned}; 0 ends the reservation without touching the listing.
+     *
+     * @return false if the reservation was no longer COMMITTED
+     */
+    boolean terminate(Reservation reservation, BigDecimal returned) {
+        if (!reservationRepository.terminate(reservation.getContractId(), returned)) {
+            return false;
+        }
+        if (returned.signum() > 0) {
+            restore(reservation, returned);
         }
         return true;
+    }
+
+    private void restore(Reservation reservation, BigDecimal quantity) {
+        if (!listingRepository.releaseAvailable(reservation.getListingId(), quantity)) {
+            throw new InventoryInvariantViolationException("Restoring " + quantity
+                    + " to listing " + reservation.getListingId().value() + " would exceed its offered quantity");
+        }
     }
 }

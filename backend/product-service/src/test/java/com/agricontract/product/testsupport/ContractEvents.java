@@ -33,6 +33,27 @@ public final class ContractEvents {
                 "\"%s\":\"2026-11-10T03:00:00Z\"".formatted(timestampField));
     }
 
+    /** @param undeliveredQuantity a JSON number or "null"; null leaves the planned field out (#1117) */
+    public static Message terminated(UUID eventId, String contractId, String terminationType,
+                                     String undeliveredQuantity) {
+        return new Message(terminatedBody(eventId, contractId, terminationType, undeliveredQuantity)
+                .getBytes(StandardCharsets.UTF_8), new MessageProperties());
+    }
+
+    public static String terminatedBody(UUID eventId, String contractId, String terminationType,
+                                        String undeliveredQuantity) {
+        return """
+                {"eventId":"%s","eventType":"contract.terminated","eventVersion":1,
+                 "occurredAt":"2026-11-10T03:00:00Z","producer":"contract-service","aggregateId":"%s",
+                 "payload":{"contractId":"%s","terminationType":"%s","requestedBy":"BUYER",
+                            "finalBreachingRole":null,"breachReasonCode":null,
+                            "remedyDecisionId":"3c59dc04-8e88-4024-bbe8-079a5c74d079","breachCaseId":null,
+                            "affectedMilestoneIds":["b6d767d2-f8ed-4d21-a44b-0e5886680cb9"],
+                            "supersededByContractId":null,"replacesContractId":null%s}}
+                """.formatted(eventId, contractId, contractId, terminationType,
+                undeliveredQuantity == null ? "" : ",\"undeliveredQuantity\":" + undeliveredQuantity);
+    }
+
     private static Message event(UUID eventId, String eventType, String contractId, String listingId, String quantity,
                                  String otherFields) {
         String body = """
