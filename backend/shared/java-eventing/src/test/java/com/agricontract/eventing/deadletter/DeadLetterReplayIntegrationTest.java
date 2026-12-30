@@ -58,6 +58,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.contains;
@@ -168,12 +169,19 @@ class DeadLetterReplayIntegrationTest {
 
     @BeforeAll
     static void start() {
-        context = new SpringApplicationBuilder(Service.class).web(WebApplicationType.NONE).run(
-                "--spring.rabbitmq.host=" + rabbit.getHost(), "--spring.rabbitmq.port=" + rabbit.getAmqpPort(),
-                "--spring.rabbitmq.publisher-confirm-type=correlated", "--spring.rabbitmq.publisher-returns=true",
-                "--spring.rabbitmq.listener.simple.default-requeue-rejected=false");
+        context = startService();
         context.getBean(JdbcTemplate.class).execute(
                 "CREATE TABLE handled (event_id CHAR(36), body LONGBLOB, routing_key VARCHAR(255))");
+    }
+
+    private static ConfigurableApplicationContext startService(String... extra) {
+        List<String> args = new ArrayList<>(List.of(
+                "--spring.rabbitmq.host=" + rabbit.getHost(), "--spring.rabbitmq.port=" + rabbit.getAmqpPort(),
+                "--spring.rabbitmq.publisher-confirm-type=correlated", "--spring.rabbitmq.publisher-returns=true",
+                "--spring.rabbitmq.listener.simple.default-requeue-rejected=false"));
+        args.addAll(List.of(extra));
+        return new SpringApplicationBuilder(Service.class).web(WebApplicationType.NONE)
+                .run(args.toArray(String[]::new));
     }
 
     @AfterAll
@@ -320,6 +328,63 @@ class DeadLetterReplayIntegrationTest {
         act("replay", mine, OPERATOR, "OPERATOR", reason()).andExpect(status().isOk());
         send(DeadLetterQueues.STAFF_ACCOUNT_CHANGED, locked);
         await().during(Duration.ofSeconds(1)).atMost(WAIT).until(() -> "PROPOSED".equals(statusOf(mine)));
+    }
+
+    @Test
+    void withTheSharedListenerOff_nothingConsumesTheStaffQueue() throws Exception {
+        // a virtual host of its own: the other context listens on the same queue names
+        for (List<String> command : List.of(List.of("rabbitmqctl", "add_vhost", "own-consumer"),
+                List.of("rabbitmqctl", "set_permissions", "-p", "own-consumer", rabbit.getAdminUsername(),
+                        ".*", ".*", ".*"))) {
+            assertThat(rabbit.execInContainer(command.toArray(String[]::new)).getExitCode()).isZero();
+        }
+        try (ConfigurableApplicationContext service = startService("--spring.rabbitmq.virtual-host=own-consumer",
+                "--" + DeadLetterAutoConfiguration.STAFF_LISTENER_PROPERTY + "=false")) {
+            AmqpAdmin admin = service.getBean(AmqpAdmin.class);
+            // the rest of the package runs
+            await().atMost(WAIT).until(() -> admin.getQueueInfo(PLAIN).getConsumerCount() == 1
+                    && admin.getQueueInfo(STAFF + ".dlq").getConsumerCount() == 1);
+
+            service.getBean(RabbitTemplate.class).send(EXCHANGE, DeadLetterQueues.STAFF_ACCOUNT_CHANGED,
+                    message(staff("LOCKED")));
+
+            await().during(Duration.ofSeconds(1)).atMost(WAIT).until(() ->
+                    admin.getQueueInfo(STAFF).getConsumerCount() == 0
+                            && admin.getQueueInfo(STAFF).getMessageCount() == 1);
+        }
+    }
+
+    @Test
+    void aServicesOwnConsumer_cancelsOnlyThatUsersProposals_inItsOwnTransaction() throws Exception {
+        String mine = dead("test.money", MONEY, event("test.money", Map.of()));
+        String other = dead("test.money", MONEY, event("test.money", Map.of()));
+        act("replay", mine, OPERATOR, "OPERATOR", reason()).andExpect(status().isOk());
+        act("replay", other, UUID.randomUUID(), "OPERATOR", reason()).andExpect(status().isOk());
+        DeadLetters deadLetters = context.getBean(DeadLetters.class);
+        TransactionTemplate caller = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+        ProcessedEventStore processed = context.getBean(ProcessedEventStore.class);
+        EventEnvelope lock = staff("LOCKED");
+        String locked = OPERATOR.toString().toUpperCase();
+
+        assertThatThrownBy(() -> deadLetters.cancelProposalsOf(locked, lock.eventId()))
+                .isInstanceOf(IllegalStateException.class);
+        caller.executeWithoutResult(status -> {
+            deadLetters.cancelProposalsOf(locked, lock.eventId());
+            status.setRollbackOnly();
+        });
+        assertThat(statusOf(mine)).isEqualTo("PROPOSED");
+
+        caller.executeWithoutResult(status -> {
+            assertThat(processed.markProcessed("test.staff", lock)).isTrue();
+            deadLetters.cancelProposalsOf(locked, lock.eventId());
+        });
+
+        assertThat(statusOf(mine)).isEqualTo("OPEN");
+        assertThat(statusOf(other)).isEqualTo("PROPOSED");
+        assertThat(trail(mine)).last().asString().startsWith("CANCELLED").contains(lock.eventId().toString());
+        // only the caller's claim: the package did not claim the event under its own name
+        assertThat(jdbc.queryForList("SELECT consumer_name FROM processed_event WHERE event_id = ?", String.class,
+                lock.eventId().toString())).containsExactly("test.staff");
     }
 
     @Test

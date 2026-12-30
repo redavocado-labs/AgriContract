@@ -5,7 +5,8 @@ import java.util.Set;
 
 /**
  * The queues of one service whose dead letters staff handle (data-governance design §8b.1). A service that declares
- * this bean gets the intake, the staff lock listener and the four operations under /api/v1/admin/dlq/{service}.
+ * this bean gets the intake, the staff lock listener (it can be turned off, see DeadLetterAutoConfiguration) and the
+ * four operations under /api/v1/admin/dlq/{service}.
  *
  * @param service        the {service} of the path, e.g. "user"
  * @param queues         every consumer queue of the service, without .dlq, staffQueue included
