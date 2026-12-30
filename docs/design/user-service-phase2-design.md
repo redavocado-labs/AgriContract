@@ -143,9 +143,12 @@ Mọi quyết định ghi audit metadata; việc đưa quyết định KYC vào 
   "role": "BUYER",
   "verificationStatus": "VERIFIED",
   "authorizationExpiresAt": "2027-06-30T16:59:59.999Z",
-  "lockedUntil": null
+  "lockedUntil": null,
+  "recoveryPending": false
 }
 ```
+
+`recoveryPending` (30/12/2026, #876, planned): `true` khi tài khoản có yêu cầu khôi phục ở `WAITING`/`OBJECTED` (§14); contract-service từ chối ký. Thiếu field = `false` cho tới khi #876 xong.
 
 `GET /internal/v1/users/inspectors/eligible` (bổ sung 27/10/2026, #208) trả mảng `[{"userId": "..."}]` — pool để inspection-service chọn assignee Level 1.5 (#160). Eligible = role `INSPECTOR` + `verificationStatus = VERIFIED` + `authorizationExpiresAt` `NULL` hoặc lớn hơn hẳn clock UTC của user-service. Không lọc reputation lock. Pool rỗng → `200 []`.
 
@@ -354,7 +357,7 @@ Tạo tài khoản + xác minh email (D45/D47)
 
 Ngoài đời tiền của bên mua/bán nằm ở tài khoản ngân hàng của chính tổ chức; sàn chỉ ra lệnh khoá/chuyển qua ngân hàng, **không giữ tiền và không có chức năng nạp tiền**. "Nạp tiền" = kế toán công ty chuyển tiền vào tài khoản công ty, xảy ra ở ngân hàng.
 
-- **Khai lúc đăng ký:** người nộp nhập `bankCode` + số tài khoản. user-service gọi `POST /internal/v1/bank/account-name-lookups` (bank-service) lấy tên chủ tài khoản, trả cho người nộp qua `lookupBankAccountName` để xác nhận như với Casso; tên lệch tên pháp nhân thì vẫn nộp được nhưng hồ sơ mang tín hiệu bất thường (§10.7) cho OPERATOR. Tài khoản phải đứng tên tổ chức (hộ kinh doanh: tên chủ hộ).
+- **Khai lúc đăng ký:** người nộp nhập `bankCode` + số tài khoản. user-service gọi `POST /internal/v1/bank/account-name-lookups` (bank-service) lấy tên chủ tài khoản, trả cho người nộp qua `lookupBankAccountName` để xác nhận như với Casso; tên lệch tên pháp nhân thì vẫn nộp được nhưng hồ sơ mang tín hiệu bất thường (§10.7) cho OPERATOR. bank-service không trả lời → `503`, **chưa nộp được hồ sơ**, FE hiện "Dịch vụ hiện không khả dụng, vui lòng thử lại sau." (30/12/2026, D172); khác Casso (§11) vì OPERATOR không có nguồn nào để tra tay số tài khoản. Tài khoản phải đứng tên tổ chức (hộ kinh doanh: tên chủ hộ).
 - **OPERATOR** thấy số tài khoản (đã che), tên chủ tài khoản tra được và kết quả so tên trong `OrganizationReview.submission`.
 - **Tổ chức VERIFIED** → user-service publish `user.organization_bank_account_set` (outbox) → bank-service mở/gắn tài khoản giả lập cho tổ chức. Đổi tài khoản sau đó = `requestProfileChange` (kind `PROFILE_CHANGE`), OPERATOR duyệt rồi publish lại event; tiền đang khoá trong ký quỹ không đổi, chỉ các lần chuyển sau đi tài khoản mới.
 - Thành viên xem tài khoản đã che (`MyOrganization.maskedBankAccount`) và số dư qua `getMyBankAccount` (bank-service).
@@ -422,6 +425,7 @@ Câu chữ hiện hành (D145, 03/12/2026). Đây là nguồn duy nhất: user-s
 - **Kiểm "lúc này còn đồng ý không"** qua `checkConsentInternal` — đồng bộ, nhanh, các service gọi ngay trước khi làm (kể cả việc đã xếp hàng). user-service không trả lời được → coi như **không** đồng ý (fail-closed: không gửi giới thiệu, không chia sẻ file).
 - Mỗi thay đổi ghi outbox `consent.changed` → audit-service đưa vào chuỗi hash (bằng chứng không sửa được). audit-service **không** giữ trạng thái để tra — kho bằng chứng không thành phụ thuộc đồng bộ của luồng giao dịch. Cùng khuôn với đổi role.
 - Rút lại có hiệu lực ngay cho việc **sau** thời điểm rút; việc đã làm trước đó vẫn hợp lệ.
+- **Chi tiết cho #851 (30/12/2026):** (1) `TERMS_OF_USE`: FE gọi `setConsent` ngay sau `registerUser`, không thêm field vào đăng ký; FE đọc trạng thái consent và chặn dùng tiếp khi phiên bản active chưa được đồng ý. (2) `checkConsentInternal` với scope `PLATFORM` → `400`, vì consent đó thuộc một người mà request không mang `userId`. (3) `setConsent` theo RFQ/listing/hợp đồng: user-service hỏi service sở hữu xem scope có thuộc tổ chức người gọi không, không tin client (nếu tin, tổ chức khác tắt/bật hộ được); không thuộc → `403`, service kia không trả lời → `503`, không ghi dòng nào. (4) Mã `409`: `CONSENT_STATEMENT_OUTDATED`, `CONSENT_CONTENT_MISMATCH` như consent hành động; rút `TERMS_OF_USE` → `CONSENT_NOT_WITHDRAWABLE`.
 
 ## 13. Tài khoản nhân viên do ADMIN quản lý (mới 03/12/2026 — D141)
 
@@ -462,9 +466,13 @@ Khoá vì lý do gì cũng xử lý như nhau: hệ thống không biết khoá 
 |---|---|
 | Quên mật khẩu | Keycloak (quên mật khẩu qua email) |
 | Mất email, còn số điện thoại | OTP qua SMS → khai email mới → OTP tới email mới (`VERIFY_EMAIL`) → cập nhật email trên Keycloak và hồ sơ. Lấy lại ngay. Sau đó báo về email cũ và các thành viên khác của tổ chức |
-| Mất cả email lẫn số điện thoại, hoặc đổi số điện thoại | Yêu cầu khôi phục công khai (không cần đăng nhập) kèm CCCD, thêm ĐKKD nếu là đại diện tổ chức → OPERATOR đối chiếu với hồ sơ đã lưu → **chờ 2 ngày làm việc**, trong lúc đó tài khoản không ký được. Thông báo gửi về email cũ, số điện thoại cũ và các thành viên khác của tổ chức; ai bấm "Không phải tôi" → dừng, OPERATOR xem lại. Hết hạn không ai phản đối → cập nhật kênh mới |
+| Mất cả email lẫn số điện thoại, hoặc đổi số điện thoại | Yêu cầu khôi phục công khai (không cần đăng nhập) kèm CCCD, thêm ĐKKD nếu là đại diện tổ chức → OPERATOR đối chiếu với hồ sơ đã lưu và **gọi số điện thoại cũ** (D171) → duyệt thì **chờ 2 ngày làm việc**, trong lúc đó tài khoản không ký được. Lúc duyệt, thông báo gửi về email cũ và các thành viên khác của tổ chức; ai bấm "Không phải tôi" → dừng, OPERATOR xem lại. Hết hạn không ai phản đối → cập nhật kênh mới |
 
-Vì sao chờ 2 ngày và báo về kênh cũ: chủ thật mất cả hai kênh thì không ai đọc thông báo, chỉ chậm 2 ngày; kẻ giả mạo nộp CCCD giả thì chủ thật vẫn đang cầm email / điện thoại, thấy thông báo và chặn được. 2 ngày làm việc cùng cỡ cửa sổ phản đối GB-50.
+**Gọi số cũ thay cho SMS (30/12/2026, D171, sửa D141):** SMS chỉ chở được mã OTP (như D149) nên không gửi thông báo "Không phải tôi" tới số cũ. Trước khi duyệt, OPERATOR gọi số cũ: chủ thật nghe máy và nói không phải mình → từ chối; không ai nghe → vẫn duyệt được, vẫn chờ 2 ngày. Kết quả cuộc gọi ghi vào lý do quyết định.
+
+**Trạng thái yêu cầu (30/12/2026, #876):** `SUBMITTED` → duyệt → `WAITING` (`waitUntil` = +2 ngày làm việc, lịch VN dùng chung `java-business-calendar`; thông báo `REQUESTED` gửi lúc này) → hết hạn → `COMPLETED`. "Không phải tôi" chỉ có ở `WAITING` (link nằm trong thông báo) → `OBJECTED`; OPERATOR xem lại rồi duyệt → `COMPLETED` ngay, không chờ thêm, hoặc từ chối → `REJECTED`. Trong `WAITING` và `OBJECTED`, `InternalUserInfoResponse.recoveryPending = true` (§4.3) và contract-service từ chối ký; không dùng `lockedUntil`, vì đó là khoá uy tín và còn chặn cả offer, tin bán.
+
+Vì sao chờ 2 ngày và báo về kênh cũ: chủ thật mất cả hai kênh thì không ai đọc thông báo, chỉ chậm 2 ngày; kẻ giả mạo nộp CCCD giả thì chủ thật vẫn đang cầm email / điện thoại, thấy thông báo hoặc nghe cuộc gọi và chặn được. 2 ngày làm việc cùng cỡ cửa sổ phản đối GB-50.
 
 Tài khoản giữ nguyên `userId` / Keycloak `sub`: hợp đồng, chữ ký, lịch sử không đổi. Không đóng băng tiền khi có yêu cầu khôi phục — hậu quả tiền chỉ đi qua quyết định quy lỗi.
 
