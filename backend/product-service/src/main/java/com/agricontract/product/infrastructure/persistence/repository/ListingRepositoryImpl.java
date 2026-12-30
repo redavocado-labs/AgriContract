@@ -2,6 +2,7 @@ package com.agricontract.product.infrastructure.persistence.repository;
 
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.Listing;
+import com.agricontract.product.domain.model.vo.ProductId;
 import com.agricontract.product.domain.model.vo.CoffeeQualitySpec;
 import com.agricontract.product.domain.model.vo.ListingGoods;
 import com.agricontract.product.domain.model.vo.ListingId;
@@ -218,6 +219,15 @@ public class ListingRepositoryImpl implements ListingRepository {
     public long countForStaff(StaffListingFilter filter) {
         return listingJpaRepository.countForStaff(filter.status(), filter.suspended(),
                 filter.contains() == null ? null : LikePatterns.contains(filter.contains()));
+    }
+
+    @Override
+    public Map<ProductId, Long> countOpenByProduct(Collection<ProductId> productIds) {
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        return listingJpaRepository.countOpenByProductIds(productIds.stream().map(ProductId::value).toList()).stream()
+                .collect(Collectors.toMap(row -> new ProductId((String) row[0]), row -> ((Number) row[1]).longValue()));
     }
 
     @Override

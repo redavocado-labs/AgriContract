@@ -5,6 +5,7 @@ import lombok.Getter;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -29,6 +30,8 @@ public class Product {
     // the seller is in none. Both null on a product from before owners were stored.
     private String sellerOrganizationId;
     private String createdBy;
+    // archiveProduct (#747): hidden from the picker for good, an edit does not bring it back; null = in use
+    private Instant archivedAt;
 
     private Product() {
     }
@@ -68,6 +71,23 @@ public class Product {
     public void belongsTo(String sellerOrganizationId, String createdBy) {
         this.sellerOrganizationId = sellerOrganizationId;
         this.createdBy = createdBy;
+    }
+
+    /** Restores the stored state; see {@link #archive}. */
+    public void archivedSince(Instant archivedAt) {
+        this.archivedAt = archivedAt;
+    }
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
+
+    /** No new listing can use it from now on; the listings and contracts that do are untouched. */
+    public void archive(Instant now) {
+        if (isArchived()) {
+            throw new IllegalStateException("Product " + productId.value() + " is already archived");
+        }
+        this.archivedAt = now;
     }
 
     public boolean hasOwner() {

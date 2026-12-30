@@ -3,12 +3,15 @@ package com.agricontract.product.infrastructure.persistence.repository;
 import com.agricontract.product.common.exception.WriteConflictException;
 import com.agricontract.product.domain.model.Product;
 import com.agricontract.product.domain.model.vo.ProductId;
+import com.agricontract.product.domain.repository.OwnedProductFilter;
+import com.agricontract.product.domain.repository.PageQuery;
 import com.agricontract.product.domain.repository.ProductRepository;
 import com.agricontract.product.infrastructure.persistence.entity.ProductJpaEntity;
 import com.agricontract.product.infrastructure.persistence.mapper.ProductMapper;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,5 +62,20 @@ public class ProductRepositoryImpl implements ProductRepository {
         }
         return productJpaRepository.findByProductIdIn(productIds.stream().map(ProductId::value).distinct().toList())
                 .stream().map(productMapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Product> findOwned(OwnedProductFilter filter, PageQuery page) {
+        return productJpaRepository.findOwned(filter.organizationId(), filter.userId(), pattern(filter),
+                PageRequest.of(page.page(), page.size())).stream().map(productMapper::toDomain).toList();
+    }
+
+    @Override
+    public long countOwned(OwnedProductFilter filter) {
+        return productJpaRepository.countOwned(filter.organizationId(), filter.userId(), pattern(filter));
+    }
+
+    private static String pattern(OwnedProductFilter filter) {
+        return filter.nameContains() == null ? null : LikePatterns.contains(filter.nameContains());
     }
 }

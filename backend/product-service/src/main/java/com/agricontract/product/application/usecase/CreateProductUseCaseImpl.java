@@ -22,6 +22,7 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
     private final ProductCategories categories;
     private final ProductOwnership ownership;
     private final ProductImages images;
+    private final ProductViews views;
 
     @Override
     public ProductResponse execute(String sellerId, CreateProductRequest request) {
@@ -49,7 +50,7 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
             return assertSameRequestOrConflict(sellerId, productId, request).orElseThrow(() -> e);
         }
 
-        return ProductResponse.from(saved);
+        return views.of(saved);
     }
 
     private Optional<ProductResponse> assertSameRequestOrConflict(String sellerId, ProductId productId,
@@ -67,7 +68,7 @@ public class CreateProductUseCaseImpl implements CreateProductUseCase {
                 Objects.equals(existing.getCropYear(), request.cropYear()) &&
                 Objects.equals(existing.getHarvestSeason(), blankToNull(request.harvestSeason())) &&
                 Objects.equals(existing.getCertifications(), request.certifications())) {
-            return Optional.of(ProductResponse.from(existing));
+            return Optional.of(views.of(existing));
         }
         throw new IllegalStateException("Product " + productId.value() + " already exists with different attributes");
     }

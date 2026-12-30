@@ -22,10 +22,12 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Repository
 @RequiredArgsConstructor
@@ -78,6 +80,15 @@ public class CategoryRepositoryImpl implements CategoryRepository {
     public Optional<CategoryListing> findListingById(CategoryId categoryId) {
         return categoryJpaRepository.findByCategoryId(categoryId.value())
                 .map(entity -> listings(List.of(entity)).get(0));
+    }
+
+    @Override
+    public Map<String, String> findNames(Collection<String> categoryIds) {
+        if (categoryIds.isEmpty()) {
+            return Map.of();
+        }
+        return categoryJpaRepository.findByCategoryIdIn(categoryIds).stream()
+                .collect(Collectors.toMap(CategoryJpaEntity::getCategoryId, CategoryJpaEntity::getName));
     }
 
     @Override
