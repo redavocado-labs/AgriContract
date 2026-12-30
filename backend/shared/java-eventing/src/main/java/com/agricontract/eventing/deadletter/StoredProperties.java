@@ -11,6 +11,7 @@ import org.springframework.amqp.core.MessageProperties;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -39,7 +40,7 @@ final class StoredProperties {
         stored.put("timestamp", received.getTimestamp() == null ? null : received.getTimestamp().getTime());
         stored.put("type", received.getType());
         stored.put("appId", received.getAppId());
-        stored.values().removeIf(java.util.Objects::isNull);
+        stored.values().removeIf(Objects::isNull);
         try {
             return JSON.writeValueAsString(stored);
         } catch (JsonProcessingException e) {
