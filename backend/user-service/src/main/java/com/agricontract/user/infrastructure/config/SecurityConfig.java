@@ -81,6 +81,12 @@ public class SecurityConfig {
                         // A legal representative without an account (design §10.5); rate limited at the gateway
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/organizations/representative-requests")
                                 .permitAll()
+                        // Consent ledger (#851, D136): the wording is public, the ledger is a trading account's own
+                        .requestMatchers(HttpMethod.GET, "/api/v1/consents/statements/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/consents", "/api/v1/consents/history")
+                                .hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/consents").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers("/api/v1/consents/**").denyAll()
                         // The caller's own KYC documents and resubmission, every method (#748)
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",
                                 "/api/v1/users/me/kyc/resubmit").hasAnyRole("BUYER", "SELLER")

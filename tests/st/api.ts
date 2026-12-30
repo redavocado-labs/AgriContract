@@ -31,6 +31,15 @@ export async function api(user: string, method: string, path: string, body?: unk
   return { status: res.status, data }
 }
 
+/** The seeded parties never registered through the form, so the web client would first ask them for the terms (#851). */
+export async function acceptTerms(user: string) {
+  const terms = (await api(user, "GET", "/api/v1/consents/statements/TERMS_OF_USE", undefined, 200)).data
+  await api(user, "PUT", "/api/v1/consents", {
+    code: "TERMS_OF_USE", scopeType: "PLATFORM", scopeId: "platform", granted: true,
+    statementVersion: terms.statementVersion, presentedStatementHash: terms.statementHash,
+  }, 200)
+}
+
 export async function poll<T>(read: () => Promise<T>, accept: (v: T) => boolean, label: string, attempts = 45) {
   for (let i = 0; i < attempts; i++) {
     const v = await read()

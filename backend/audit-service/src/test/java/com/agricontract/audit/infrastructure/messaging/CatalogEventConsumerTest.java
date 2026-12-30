@@ -66,7 +66,7 @@ class CatalogEventConsumerTest {
             });
         }
         assertThat(CatalogEvent.ALL).extracting(CatalogEvent::eventType).doesNotHaveDuplicates()
-                .doesNotContain("contract.signed").hasSize(22);
+                .doesNotContain("contract.signed").hasSize(23);
     }
 
     @Test
@@ -249,6 +249,23 @@ class CatalogEventConsumerTest {
         }
     }
 
+    /** D136 (#851): a consent belongs to the person who gave it, also when it is their organization's. */
+    @Test
+    void consentChanges_areRecordedUnderThePersonWhoGaveThem() throws Exception {
+        Map<String, Object> payload = samples().get("consent.changed");
+        AuditIngestCommand granted = consumer.toCommand(body("consent.changed", payload));
+        assertThat(granted.sourceType()).isEqualTo("CONSENT_CHANGED");
+        assertThat(granted.subjectType()).isEqualTo(SubjectType.USER);
+        assertThat(granted.subjectId()).isEqualTo(payload.get("actorUserId"));
+        assertThat(granted.sourceHash()).isEqualTo(HASH_A);
+        assertThat(granted.content()).containsEntry("scopeType", "LISTING").containsEntry("statementVersion", "1.0");
+
+        payload.put("action", "WITHDRAWN");
+        payload.put("organizationId", null);
+        assertThat(consumer.toCommand(body("consent.changed", payload)).content())
+                .containsEntry("action", "WITHDRAWN").containsEntry("organizationId", null);
+    }
+
     @Test
     void amlExpiry_keepsNullActors_andRejectsAnActorOnExpiry() throws Exception {
         String eventType = "reputation.elevated_risk_cleared";
@@ -288,6 +305,9 @@ class CatalogEventConsumerTest {
         bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("buyerId", id())));
         bad.add(() -> mutate("reputation.governance_action_recorded", p -> p.put("operatorId", null)));
         bad.add(() -> mutate("user.staff_account_changed", p -> p.put("action", "DELETED")));
+        bad.add(() -> mutate("consent.changed", p -> p.put("action", "EXPIRED")));
+        bad.add(() -> mutate("consent.changed", p -> p.put("statementHash", "abc")));
+        bad.add(() -> mutate("consent.changed", p -> p.remove("actorUserId")));
         bad.add(() -> mutate("bank.large_transaction_flagged", p -> p.put("transferId", "not-a-uuid")));
         bad.add(() -> mutate("conversation.chain_head_recorded", p -> p.put("headHash", "not-a-hash")));
         bad.add(() -> mutate("conversation.chain_head_recorded", p -> p.put("conversationId", "not-a-uuid")));
@@ -420,6 +440,9 @@ class CatalogEventConsumerTest {
         s.put("user.staff_account_changed", map("userId", id(), "role", "OPERATOR", "action", "CREATED",
                 "actorUserId", id(), "reason", null, "authorizationExpiresAt", null,
                 "occurredAt", "2026-11-24T03:00:00Z"));
+        s.put("consent.changed", map("consentRecordId", id(), "code", "LISTING_AUTO_INTRODUCTION", "scopeType",
+                "LISTING", "scopeId", id(), "action", "GRANTED", "statementVersion", "1.0", "statementHash", HASH_A,
+                "actorUserId", id(), "organizationId", id(), "recordedAt", "2026-12-30T03:00:00.123456Z"));
         return s;
     }
 

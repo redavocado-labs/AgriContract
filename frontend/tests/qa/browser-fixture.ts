@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { test as base, type Page, type Request, type Route } from "@playwright/test"
 import { createServer } from "vite"
 import { SERVER_ACTION_STATEMENTS } from "../../src/mocks/fixtures/action-statements"
+import { TERMS_OF_USE_STATEMENT } from "../../src/mocks/fixtures/terms-of-use"
 
 export const contractId = "00000000-0000-4000-8000-000000000001"
 export const otherContractId = "00000000-0000-4000-8000-000000000002"
@@ -66,6 +67,19 @@ export function evidenceDto(id: string, status: "PROCESSING" | "READY" | "FAILED
     uploadedAt: now.toISOString(),
     status,
   }
+}
+
+/** The trading account of the scenarios has accepted the terms of use in force. */
+export const acceptedTermsDto = {
+  code: TERMS_OF_USE_STATEMENT.code,
+  scopeType: TERMS_OF_USE_STATEMENT.scopeType,
+  scopeId: "platform",
+  granted: true,
+  consentRecordId: "00000000-0000-4000-8000-000000000009",
+  statementVersion: TERMS_OF_USE_STATEMENT.statementVersion,
+  organizationId: null,
+  changedAt: "2026-11-20T08:00:00Z",
+  changedByUserId: null,
 }
 
 export const json = (status: number, body: unknown) => ({ status, json: body })
@@ -231,6 +245,19 @@ async function configureScenario(
         request.headers()["authorization"]
       ) {
         return route.fulfill(json(200, SERVER_ACTION_STATEMENTS))
+      }
+      if (
+        request.method() === "GET" &&
+        url.pathname === "/api/v1/consents/statements/TERMS_OF_USE"
+      ) {
+        return route.fulfill(json(200, TERMS_OF_USE_STATEMENT))
+      }
+      if (
+        request.method() === "GET" &&
+        url.pathname === "/api/v1/consents" &&
+        request.headers()["authorization"]
+      ) {
+        return route.fulfill(json(200, [acceptedTermsDto]))
       }
       unexpected.push(`${request.method()} ${url.pathname}`)
     } catch (error) {

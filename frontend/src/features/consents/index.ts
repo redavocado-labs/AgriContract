@@ -1,8 +1,4 @@
 export {
-  consentCapabilities,
-  isConsentLedgerEnabled,
-} from "./api/capabilities"
-export {
   getConsentStatement,
   listActiveActionConsentStatements,
   listMyConsentHistory,
@@ -38,4 +34,6 @@ export {
   consentErrorMessage,
 } from "./lib/presentation"
 export { StatementUnavailable } from "./components/statement-unavailable"
+export { TermsOfUseField } from "./components/terms-of-use-field"
+export { TermsOfUseGate } from "./components/terms-of-use-gate"
 export { ConsentSettingsPanel } from "./components/consent-settings-panel"

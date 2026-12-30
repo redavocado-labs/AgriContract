@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
+import { TermsOfUseGate } from "@/features/consents"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { AppLogoutButton, AppShell, buildAppNavItems } from "@/shared/layout"
 import { Banner } from "@/shared/ui/banner"
@@ -8,7 +9,8 @@ import { useOrganizationPermissions } from "../hooks/use-organization-permission
 import { ProfileError, ProfileLoading } from "./profile-state"
 
 // Mounted inside Phase B RequireAuth. Only trading parties (BUYER / SELLER)
-// require an organization profile; internal staff roles pass straight through.
+// require an organization profile and the terms of use in force (D136);
+// internal staff roles pass straight through.
 export function RequireOrganizationProfile() {
   const { roles } = useAuthStore()
   const { pathname } = useLocation()
@@ -35,7 +37,20 @@ export function RequireOrganizationProfile() {
       </AppShell>
     )
   if (profile.data === null) return <Navigate to="/onboarding" replace />
-  return <Outlet />
+  return (
+    <TermsOfUseGate
+      renderBlocked={(prompt) => (
+        <AppShell
+          items={buildAppNavItems(roles, pathname)}
+          accountSlot={<AppLogoutButton />}
+        >
+          {prompt}
+        </AppShell>
+      )}
+    >
+      <Outlet />
+    </TermsOfUseGate>
+  )
 }
 
 // For future create/sign routes and actions only, never blanket-block read routes.

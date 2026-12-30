@@ -1,6 +1,8 @@
 package com.agricontract.user.infrastructure.web.dto;
 
 import com.agricontract.user.domain.model.vo.BusinessType;
+import com.agricontract.user.domain.model.vo.ConsentCode;
+import com.agricontract.user.domain.model.vo.ConsentScopeType;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
 import org.junit.jupiter.api.Test;
@@ -37,5 +39,14 @@ class RequestEnumsTest {
         assertThat(Arrays.stream(TradingRoleParam.values()).map(TradingRoleParam::toRole))
                 .containsExactly(Role.BUYER, Role.SELLER);
         assertThat(TradingRoleParam.toRole(null)).isNull();
+    }
+
+    @Test
+    void consentParams_coverEveryCodeAndScope() {
+        assertThat(Arrays.stream(ConsentCodeParam.values()).map(param -> param.toDomain()))
+                .containsExactly(ConsentCode.values());
+        assertThat(ConsentCodeParam.toDomain(null)).isNull();
+        assertThat(Arrays.stream(ConsentScopeTypeParam.values()).map(param -> param.toDomain()))
+                .containsExactly(ConsentScopeType.values());
     }
 }

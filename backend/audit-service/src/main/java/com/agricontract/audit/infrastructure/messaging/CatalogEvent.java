@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * One event of the audit ingestion catalog (hash-chain §2.4, #255, D98), read from golden-flow-events.yaml as frozen.
@@ -49,14 +50,15 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
 
     /**
      * The subject id: the contract, "buyerId:sellerId" for a pair, "SYSTEM" for the system, the user for a user
-     * (userId of a staff account change, targetUserId of an UNLOCK_EARLY governance step).
+     * (userId of a staff account change, targetUserId of an UNLOCK_EARLY governance step, actorUserId of a consent).
      */
     static String subjectId(SubjectType type, Map<String, Object> content) {
         return switch (type) {
             case CONTRACT -> (String) content.get("contractId");
             case USER_PAIR -> content.get("buyerId") + ":" + content.get("sellerId");
             case SYSTEM -> "SYSTEM";
-            case USER -> (String) (content.containsKey("userId") ? content.get("userId") : content.get("targetUserId"));
+            case USER -> (String) Stream.of("userId", "targetUserId", "actorUserId").filter(content::containsKey)
+                    .findFirst().map(content::get).orElseThrow();
         };
     }
 
@@ -192,6 +194,16 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                     Set.of("userId", "actorUserId"), Set.of(), null, p -> switch (p.path("action").asText()) {
                         case "CREATED", "LOCKED", "UNLOCKED", "LICENCE_SHORTENED" -> "STAFF_ACCOUNT_CHANGED";
                         default -> throw new InvalidEventPayloadException("Unknown staff account action");
+                    }, SubjectType.USER),
+            // D136 (#851): which wording a person agreed to or withdrew, and when. Evidence only: "is it granted" is
+            // answered by user-service.
+            new CatalogEvent("consent.changed", USER,
+                    List.of("consentRecordId", "code", "scopeType", "scopeId", "action", "statementVersion",
+                            "statementHash", "actorUserId", "recordedAt"), List.of("organizationId"),
+                    Set.of("organizationId"), Set.of(), Set.of("consentRecordId", "actorUserId", "organizationId"),
+                    Set.of("statementHash"), "statementHash", p -> switch (p.path("action").asText()) {
+                        case "GRANTED", "WITHDRAWN" -> "CONSENT_CHANGED";
+                        default -> throw new InvalidEventPayloadException("Unknown consent action");
                     }, SubjectType.USER));
 
     private static final Set<String> GOVERNANCE_STAGES = Set.of("PROPOSED", "APPROVED", "REJECTED", "CANCELLED");

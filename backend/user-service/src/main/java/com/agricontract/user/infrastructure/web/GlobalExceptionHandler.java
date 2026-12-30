@@ -2,6 +2,7 @@ package com.agricontract.user.infrastructure.web;
 
 import com.agricontract.user.domain.exception.OrganizationMembershipConflictException;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
+import com.agricontract.user.application.exception.DependencyUnavailableException;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
 import com.agricontract.user.application.exception.IdempotencyKeyReusedException;
 import com.agricontract.user.application.exception.IdentityAccountExistsException;
@@ -10,6 +11,9 @@ import com.agricontract.user.application.exception.KycFileInvalidException;
 import com.agricontract.user.application.exception.KycFileTooLargeException;
 import com.agricontract.user.application.exception.VerificationEmailNotSentException;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
+import com.agricontract.user.domain.exception.ConsentConflictException;
+import com.agricontract.user.domain.exception.ConsentNotFoundException;
+import com.agricontract.user.domain.exception.ConsentScopeNotOwnedException;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
 import com.agricontract.user.domain.exception.EmailVerificationConflictException;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
@@ -236,6 +240,32 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
     public ResponseEntity<ErrorEnvelope> handleTradingRoleMismatch(TradingRoleMismatchException ex,
                                                                    HttpServletRequest request) {
         return envelope(HttpStatus.FORBIDDEN, TradingRoleMismatchException.CODE, ex.getMessage(), request);
+    }
+
+    // Consent ledger (#851)
+    @ExceptionHandler(ConsentConflictException.class)
+    public ResponseEntity<ErrorEnvelope> handleConsentConflict(ConsentConflictException ex,
+                                                               HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ConsentScopeNotOwnedException.class)
+    public ResponseEntity<ErrorEnvelope> handleConsentScopeNotOwned(ConsentScopeNotOwnedException ex,
+                                                                    HttpServletRequest request) {
+        return envelope(HttpStatus.FORBIDDEN, ConsentScopeNotOwnedException.CODE, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ConsentNotFoundException.class)
+    public ResponseEntity<ErrorEnvelope> handleConsentNotFound(ConsentNotFoundException ex,
+                                                               HttpServletRequest request) {
+        return envelope(HttpStatus.NOT_FOUND, ex.getCode(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DependencyUnavailableException.class)
+    public ResponseEntity<ErrorEnvelope> handleDependencyUnavailable(DependencyUnavailableException ex,
+                                                                     HttpServletRequest request) {
+        return envelope(HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE",
+                "A service this needs is unavailable; try again", request);
     }
 
     // submitRepresentativeRequest without its letter, or a part over the multipart limits (10 MiB a file).

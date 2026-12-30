@@ -55,7 +55,7 @@ export function consentActionMeta(action: ConsentRecord["action"]): {
 
 export function consentErrorMessage(failure: unknown): string {
   const { status, code } = parseApiError(failure)
-  if (code === "TERMS_OF_USE_CANNOT_BE_WITHDRAWN") {
+  if (code === "CONSENT_NOT_WITHDRAWABLE") {
     return "Không thể rút đồng ý Điều khoản sử dụng khi tài khoản đang hoạt động."
   }
   if (status === 409) {
