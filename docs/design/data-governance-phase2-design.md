@@ -240,7 +240,7 @@ Mỗi service tự giữ và tự replay message của queue mình, cùng một 
 | inspection, file | Theo luật key chung: `contract.terminated`, `remedy.*`, `breach.*`, `bank.*`, `escrow.*` nếu service có nghe |
 | mọi service | `user.staff_account_changed` (khoá tài khoản nhân viên là việc bảo mật) |
 
-Danh sách nằm trong code của từng service, có test đối chiếu với các queue đang khai báo. Message hỏng envelope (không đọc được `eventId`) không replay được, chỉ park.
+Danh sách nằm trong code của từng service, có test đối chiếu với các queue đang khai báo. Message hỏng envelope (không đọc được `eventId`) không replay được, chỉ park. OTP gửi qua HTTP (notification §2.2–2.3), không vào queue nào nên không có gì để replay; người dùng xin mã mới.
 
 **Khoá nhân viên:** service nào có queue cần duyệt thì nghe `user.staff_account_changed` bằng queue + DLQ riêng; `LOCKED` → đề xuất đang chờ của người đó về `OPEN`, ghi lý do. Service đã nghe event này (audit, inspection, reputation) dùng lại consumer có sẵn.
 
