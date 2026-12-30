@@ -315,4 +315,8 @@ describe("Sửa lô / Xoá lô", () => {
   it("explains 409 PLOT_UNDER_REVIEW", () => {
     expect(catalogErrorMessage(apiError(409, "PLOT_UNDER_REVIEW"))).toMatch(/đang được vận hành xem xét/)
   })
+
+  it("explains 409 EMAIL_NOT_VERIFIED in Vietnamese (#474)", () => {
+    expect(catalogErrorMessage(apiError(409, "EMAIL_NOT_VERIFIED"))).toMatch(/xác minh email/)
+  })
 })
