@@ -7,6 +7,7 @@ import com.agricontract.user.infrastructure.persistence.entity.KycDocumentJpaEnt
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -37,6 +38,10 @@ public interface KycDocumentJpaRepository extends JpaRepository<KycDocumentJpaEn
 
     boolean existsByUserIdAndTypeAndStatusAndDeletedAtIsNull(String userId, KycDocumentType type,
                                                              KycDocumentStatus status);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from KycDocumentJpaEntity d where d.userId = :userId")
+    int deleteAllByUserId(@Param("userId") String userId);
 
     // SELECT ... FOR UPDATE on the primary key: the row, or the gap where it would be inserted.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

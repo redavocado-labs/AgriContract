@@ -2,6 +2,8 @@ package com.agricontract.user.infrastructure.keycloak;
 
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
 import com.agricontract.user.application.dto.RegisterUserCommand;
+import com.agricontract.user.application.exception.FileServiceUnavailableException;
+import com.agricontract.user.application.port.KycFileStore;
 import com.agricontract.user.application.port.VerificationEmailSender;
 import com.agricontract.user.application.usecase.ConfirmEmailVerificationUseCase;
 import com.agricontract.user.application.usecase.PurgeUnverifiedAccountsUseCase;
@@ -9,6 +11,7 @@ import com.agricontract.user.application.usecase.RegisterUserUseCase;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.UserProfileRepository;
+import com.agricontract.user.testsupport.KycDocumentFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -53,6 +56,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -104,6 +110,7 @@ class UnverifiedAccountPurgeIntegrationTest {
     }
 
     @MockBean private VerificationEmailSender sender;
+    @MockBean private KycFileStore fileStore;
 
     @Autowired private PurgeUnverifiedAccountsUseCase purge;
     @Autowired private RegisterUserUseCase registerUseCase;
@@ -118,6 +125,7 @@ class UnverifiedAccountPurgeIntegrationTest {
     void setUp() {
         clock.reset();
         jdbcTemplate.update("DELETE FROM email_verification_challenge");
+        jdbcTemplate.update("DELETE FROM kyc_document");
         jdbcTemplate.update("DELETE FROM user_profiles");
     }
 
@@ -137,6 +145,52 @@ class UnverifiedAccountPurgeIntegrationTest {
                 .isZero();
         // Keycloak refuses a second account with the same email while the first exists.
         assertThat(createAccount(email, "BUYER", false)).isNotBlank();
+    }
+
+    @Test
+    void kycDocumentsOfAnUnverifiedAccount_areDeletedWithTheirFiles() {
+        String email = uniqueEmail();
+        String userId = createAccount(email, "SELLER", false);
+        register(userId, email);
+        String license = KycDocumentFixtures.insertReadyBusinessLicense(jdbcTemplate, userId);
+        String letter = KycDocumentFixtures.insertReadyAuthorizationLetter(jdbcTemplate, userId);
+        String othersLicense = KycDocumentFixtures.insertReadyBusinessLicense(jdbcTemplate, "another-user");
+
+        clock.advance(Duration.ofHours(25));
+        purge.execute();
+
+        verify(fileStore).delete(license);
+        verify(fileStore).delete(letter);
+        verify(fileStore, never()).delete(othersLicense);
+        assertThat(documentRows(userId)).isZero();
+        assertThat(documentRows("another-user")).isOne();
+        assertThat(profiles.existsById(new UserId(userId))).isFalse();
+        assertThat(accountExists(userId)).isFalse();
+    }
+
+    @Test
+    void fileServiceDown_keepsTheAccount_andTheNextRunFinishes() {
+        String email = uniqueEmail();
+        String userId = createAccount(email, "SELLER", false);
+        register(userId, email);
+        String license = KycDocumentFixtures.insertReadyBusinessLicense(jdbcTemplate, userId);
+        doThrow(new FileServiceUnavailableException("down")).when(fileStore).delete(license);
+
+        clock.advance(Duration.ofHours(25));
+        purge.execute();
+
+        assertThat(accountExists(userId)).isTrue();
+        assertThat(profiles.existsById(new UserId(userId))).isTrue();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM kyc_document WHERE document_id = ? AND deleted_at IS NULL", Integer.class,
+                license)).isOne();
+
+        doNothing().when(fileStore).delete(license);
+        purge.execute();
+
+        assertThat(accountExists(userId)).isFalse();
+        assertThat(profiles.existsById(new UserId(userId))).isFalse();
+        assertThat(documentRows(userId)).isZero();
     }
 
     @Test
@@ -231,6 +285,11 @@ class UnverifiedAccountPurgeIntegrationTest {
 
     private void register(String userId, String email) {
         registerUseCase.execute(new RegisterUserCommand(userId, "HTX Ca Phe", Role.SELLER, email, null, null));
+    }
+
+    private int documentRows(String userId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM kyc_document WHERE user_id = ?", Integer.class,
+                userId);
     }
 
     private String registerAndCaptureCode(String userId, String email) {

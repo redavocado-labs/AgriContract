@@ -1,13 +1,19 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.application.exception.FileServiceUnavailableException;
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
 import com.agricontract.user.application.port.IdentityAccounts;
+import com.agricontract.user.application.port.KycFileStore;
+import com.agricontract.user.domain.exception.KycDocumentConflictException;
+import com.agricontract.user.domain.model.KycDocument;
 import com.agricontract.user.domain.model.UnverifiedAccountPolicy;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
+import com.agricontract.user.domain.model.vo.KycDocumentType;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.EmailVerificationChallengeRepository;
+import com.agricontract.user.domain.repository.KycDocumentRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import com.agricontract.user.testsupport.DirectTransactionRunner;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,12 +45,14 @@ class PurgeUnverifiedAccountsUseCaseImplTest {
     @Mock private IdentityAccounts accounts;
     @Mock private UserProfileRepository profiles;
     @Mock private EmailVerificationChallengeRepository challenges;
+    @Mock private KycDocumentRepository documents;
+    @Mock private KycFileStore fileStore;
 
     private PurgeUnverifiedAccountsUseCaseImpl useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new PurgeUnverifiedAccountsUseCaseImpl(accounts, profiles, challenges,
+        useCase = new PurgeUnverifiedAccountsUseCaseImpl(accounts, profiles, challenges, documents, fileStore,
                 new UnverifiedAccountPolicy(Duration.ofHours(24)), Clock.fixed(NOW, ZoneOffset.UTC),
                 new DirectTransactionRunner());
     }
@@ -102,6 +110,94 @@ class PurgeUnverifiedAccountsUseCaseImplTest {
         verify(accounts).markEmailVerified("u1");
         verify(accounts, never()).delete(any());
         verify(profiles, never()).deleteById(any());
+    }
+
+    @Test
+    void documentsGoFirst_fileBeforeRow_thenTheAccount() {
+        KycDocument document = document("d1");
+        candidateWithDocuments(document);
+
+        assertThat(useCase.execute()).isEqualTo(1);
+
+        assertThat(document.isRemoved()).isTrue();
+        InOrder order = inOrder(fileStore, documents, profiles, accounts);
+        order.verify(fileStore).delete("d1");
+        order.verify(documents).update(document);
+        order.verify(documents).deleteAllByUser("u1");
+        order.verify(profiles).deleteById(new UserId("u1"));
+        order.verify(accounts).delete("u1");
+    }
+
+    @Test
+    void fileServiceDown_keepsTheAccount() {
+        candidateWithDocuments(document("d1"));
+        doThrow(new FileServiceUnavailableException("down")).when(fileStore).delete("d1");
+
+        assertThat(useCase.execute()).isZero();
+        assertAccountKept();
+        verify(documents, never()).update(any());
+    }
+
+    @Test
+    void legalHold_keepsTheAccount() {
+        candidateWithDocuments(document("d1"));
+        doThrow(new KycDocumentConflictException(KycDocumentConflictException.LEGAL_HOLD, "held"))
+                .when(fileStore).delete("d1");
+
+        assertThat(useCase.execute()).isZero();
+        assertAccountKept();
+    }
+
+    @Test
+    void keycloakDown_afterTheFilesWent_leavesNoDocumentListed() {
+        KycDocument document = document("d1");
+        candidateWithDocuments(document);
+        doThrow(new IdentityProviderUnavailableException("down", null)).when(accounts).delete("u1");
+
+        assertThat(useCase.execute()).isZero();
+        assertThat(document.isRemoved()).isTrue();
+        verify(documents).update(document);
+    }
+
+    @Test
+    void documentUploadedMeanwhile_waitsForTheNextRun() {
+        when(accounts.unverifiedSelfRegisteredCreatedBefore(any())).thenReturn(List.of("u1"));
+        when(profiles.findByIdForUpdate(new UserId("u1"))).thenReturn(Optional.of(profile("u1")));
+        when(documents.countActive("u1")).thenReturn(1L);
+
+        assertThat(useCase.execute()).isZero();
+        assertAccountKept();
+    }
+
+    @Test
+    void verifiedBeforeTheLock_keepsTheDocuments() {
+        UserProfile verified = profile("u1");
+        verified.markEmailVerified("u1@example.test", NOW.minusSeconds(60));
+        when(accounts.unverifiedSelfRegisteredCreatedBefore(any())).thenReturn(List.of("u1"));
+        when(profiles.findByIdForUpdate(new UserId("u1"))).thenReturn(Optional.of(verified));
+        when(documents.findActiveByUser("u1")).thenReturn(List.of(document("d1")));
+
+        assertThat(useCase.execute()).isZero();
+        assertAccountKept();
+        verify(fileStore, never()).delete(any());
+    }
+
+    private void candidateWithDocuments(KycDocument document) {
+        when(accounts.unverifiedSelfRegisteredCreatedBefore(any())).thenReturn(List.of("u1"));
+        when(profiles.findByIdForUpdate(new UserId("u1"))).thenReturn(Optional.of(profile("u1")));
+        when(documents.findActiveByUser("u1")).thenReturn(List.of(document));
+        when(documents.findActive("u1", document.getDocumentId())).thenReturn(Optional.of(document));
+    }
+
+    private void assertAccountKept() {
+        verify(documents, never()).deleteAllByUser(any());
+        verify(profiles, never()).deleteById(any());
+        verify(accounts, never()).delete(any());
+    }
+
+    private static KycDocument document(String documentId) {
+        return KycDocument.uploaded(documentId, "u1", KycDocumentType.BUSINESS_LICENSE, "application/pdf", 1024,
+                "key-" + documentId, NOW.minus(Duration.ofHours(25)));
     }
 
     private static UserProfile profile(String userId) {
