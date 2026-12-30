@@ -50,7 +50,6 @@ import java.util.UUID;
 
 import static com.agricontract.user.domain.model.vo.ConsentCode.LISTING_AUTO_INTRODUCTION;
 import static com.agricontract.user.domain.model.vo.ConsentCode.RFQ_AUTO_INTRODUCTION;
-import static com.agricontract.user.domain.model.vo.ConsentCode.TAX_LOOKUP;
 import static com.agricontract.user.domain.model.vo.ConsentCode.TERMS_OF_USE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -235,16 +234,15 @@ class ConsentLedgerIntegrationTest {
     @Test
     void theInternalCheck_answersInOrder_andRefusesPlatform() {
         set.execute(change(lan, LISTING_AUTO_INTRODUCTION, LISTING, true));
-        set.execute(change(lan, TAX_LOOKUP, TAX_CODE, true));
         String other = UUID.randomUUID().toString();
 
         List<ConsentStateResponse> answers = check.execute(List.of(
                 query(LISTING_AUTO_INTRODUCTION, other), query(LISTING_AUTO_INTRODUCTION, LISTING),
-                query(RFQ_AUTO_INTRODUCTION, LISTING), query(TAX_LOOKUP, TAX_CODE)));
+                query(RFQ_AUTO_INTRODUCTION, LISTING)));
 
-        assertThat(answers).extracting(ConsentStateResponse::granted).containsExactly(false, true, false, true);
+        assertThat(answers).extracting(ConsentStateResponse::granted).containsExactly(false, true, false);
         assertThat(answers).extracting(ConsentStateResponse::scopeId)
-                .containsExactly(other, LISTING, LISTING, TAX_CODE);
+                .containsExactly(other, LISTING, LISTING);
         assertThatThrownBy(() -> check.execute(List.of(query(TERMS_OF_USE, "platform"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }

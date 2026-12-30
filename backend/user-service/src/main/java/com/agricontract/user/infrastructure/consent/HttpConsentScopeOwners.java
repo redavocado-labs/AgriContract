@@ -63,7 +63,7 @@ public class HttpConsentScopeOwners implements ConsentScopeOwners {
                     scopeId);
             case CONTRACT -> throw new DependencyUnavailableException(
                     "contract-service does not tell the organizations of a contract yet");
-            case PLATFORM, ORGANIZATION_APPLICATION -> throw new IllegalArgumentException(
+            case PLATFORM -> throw new IllegalArgumentException(
                     scopeType + " does not belong to an organization");
         };
     }

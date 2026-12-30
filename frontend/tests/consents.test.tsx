@@ -109,6 +109,49 @@ function sampleActiveContract(overrides?: Partial<Contract>): Contract {
   } as Contract
 }
 
+const LISTING_LABEL = /tự động giới thiệu tin mở bán của tổ chức/
+const LISTING_WORDING = {
+  code: "LISTING_AUTO_INTRODUCTION",
+  scopeType: "LISTING",
+  statementVersion: "7.1",
+  statementHash: "a".repeat(64),
+  text: "Câu chữ chỉ có ở máy chủ.",
+  documentUrl: null,
+}
+
+/** The first read answers the first wording, every later read the last one. */
+function serveListingWordings(...wordings: (typeof LISTING_WORDING)[]) {
+  let reads = 0
+  server.use(
+    http.get("*/api/v1/consents/statements/LISTING_AUTO_INTRODUCTION", () =>
+      HttpResponse.json(wordings[Math.min(reads++, wordings.length - 1)])
+    )
+  )
+}
+
+/** Collects the PUT bodies; with a hash in force, any other hash is a 409. */
+function captureConsentPuts(hashInForce?: string) {
+  const bodies: Record<string, unknown>[] = []
+  server.use(
+    http.put("*/api/v1/consents", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>
+      bodies.push(body)
+      if (hashInForce && body.presentedStatementHash !== hashInForce)
+        return HttpResponse.json(
+          { code: "CONSENT_STATEMENT_OUTDATED" },
+          { status: 409 }
+        )
+      return HttpResponse.json({
+        code: body.code,
+        scopeType: body.scopeType,
+        scopeId: body.scopeId,
+        granted: body.granted,
+      })
+    })
+  )
+  return bodies
+}
+
 describe("Consent Ledger (D136)", () => {
   it("locks TERMS_OF_USE when granted and allows toggling optional consents for parties", () => {
     expect(
@@ -153,10 +196,14 @@ describe("Consent Ledger (D136)", () => {
     expect(await screen.findByText("Điều khoản sử dụng nền tảng")).toBeTruthy()
     expect(screen.getByText("Bắt buộc")).toBeTruthy()
 
-    const enableButton = screen.getByRole("button", { name: "Bật đồng ý" })
-    await user.click(enableButton)
+    await user.click(screen.getByRole("button", { name: "Bật đồng ý" }))
+    await user.click(await screen.findByRole("checkbox", { name: LISTING_LABEL }))
+    await user.click(screen.getByRole("button", { name: "Xác nhận đồng ý" }))
 
     expect(await screen.findByText("Đã bật đồng ý")).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: "Xác nhận đồng ý" })
+    ).toBeNull()
 
     await user.click(
       screen.getByRole("button", { name: "Xem lịch sử thay đổi đồng ý" })
@@ -165,6 +212,107 @@ describe("Consent Ledger (D136)", () => {
       "Tự động giới thiệu tin bán tới bên mua phù hợp"
     )
     expect(historyItems.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("shows the server's wording before a grant and sends the version and hash of that wording", async () => {
+    const user = userEvent.setup()
+    const bodies = captureConsentPuts()
+    serveListingWordings(LISTING_WORDING)
+    renderWithProviders(<ConsentSettingsPanel />, { roles: ["SELLER"] })
+
+    await user.click(await screen.findByRole("button", { name: "Bật đồng ý" }))
+    const dialog = await screen.findByRole("dialog")
+    const checkbox = await within(dialog).findByRole("checkbox", {
+      name: LISTING_WORDING.text,
+    })
+    expect(within(dialog).getByText("Phiên bản 7.1")).toBeTruthy()
+    const confirm = within(dialog).getByRole("button", { name: "Xác nhận đồng ý" })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    expect(bodies).toEqual([])
+
+    await user.click(checkbox)
+    await user.click(confirm)
+
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      code: "LISTING_AUTO_INTRODUCTION",
+      granted: true,
+      statementVersion: "7.1",
+      presentedStatementHash: LISTING_WORDING.statementHash,
+    })
+  })
+
+  it("asks again with the new wording when the one on screen is no longer in force", async () => {
+    const user = userEvent.setup()
+    const next = {
+      ...LISTING_WORDING,
+      statementVersion: "7.2",
+      statementHash: "b".repeat(64),
+      text: "Câu chữ mới của máy chủ.",
+    }
+    const bodies = captureConsentPuts(next.statementHash)
+    serveListingWordings(LISTING_WORDING, next)
+    renderWithProviders(<ConsentSettingsPanel />, { roles: ["SELLER"] })
+
+    await user.click(await screen.findByRole("button", { name: "Bật đồng ý" }))
+    await user.click(
+      await screen.findByRole("checkbox", { name: LISTING_WORDING.text })
+    )
+    await user.click(screen.getByRole("button", { name: "Xác nhận đồng ý" }))
+
+    const renewed = await screen.findByRole("checkbox", { name: next.text })
+    const confirm = screen.getByRole("button", { name: "Xác nhận đồng ý" })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    await user.click(renewed)
+    await user.click(confirm)
+
+    await waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies.map((body) => body.presentedStatementHash)).toEqual([
+      LISTING_WORDING.statementHash,
+      next.statementHash,
+    ])
+  })
+
+  it("records nothing when the dialog is cancelled or the wording cannot be loaded", async () => {
+    const user = userEvent.setup()
+    const bodies = captureConsentPuts()
+    server.use(
+      http.get(
+        "*/api/v1/consents/statements/:code",
+        () => new HttpResponse(null, { status: 503 })
+      )
+    )
+    renderWithProviders(<ConsentSettingsPanel />, { roles: ["SELLER"] })
+
+    await user.click(await screen.findByRole("button", { name: "Bật đồng ý" }))
+    expect(
+      await screen.findByText("Không tải được nội dung cam kết từ máy chủ.")
+    ).toBeTruthy()
+    expect(
+      (screen.getByRole("button", { name: "Xác nhận đồng ý" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true)
+    await user.click(screen.getByRole("button", { name: "Huỷ" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(bodies).toEqual([])
+  })
+
+  it("withdraws with one click", async () => {
+    const user = userEvent.setup()
+    const bodies = captureConsentPuts()
+    renderWithProviders(<ConsentSettingsPanel />, { roles: ["BUYER"] })
+
+    await user.click(await screen.findByRole("button", { name: "Rút đồng ý" }))
+
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      code: "RFQ_AUTO_INTRODUCTION",
+      granted: false,
+    })
+    expect(
+      screen.queryByRole("button", { name: "Xác nhận đồng ý" })
+    ).toBeNull()
   })
 })
 

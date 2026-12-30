@@ -5,7 +5,6 @@ import com.agricontract.user.domain.model.vo.ConsentScopeType;
 // Contract ConsentScopeType as a request value.
 public enum ConsentScopeTypeParam {
     PLATFORM,
-    ORGANIZATION_APPLICATION,
     RFQ,
     LISTING,
     CONTRACT;

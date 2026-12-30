@@ -17,15 +17,6 @@ const MOCK_LISTING_ID = "44444444-4444-4444-8444-444444444444"
 /** The wording served by user-service (consent-statements.json). */
 const STATEMENTS: Record<ConsentCode, ConsentStatement> = {
   TERMS_OF_USE: TERMS_OF_USE_STATEMENT,
-  TAX_LOOKUP: {
-    code: "TAX_LOOKUP",
-    scopeType: "ORGANIZATION_APPLICATION",
-    statementVersion: "1.0",
-    statementHash:
-      "22c61e424951ab070f9cd09d0d1cc856cb708a5d0cb2ef53d4f100d2ca5e0c01",
-    text: "Tôi đồng ý cho AgriContract gửi mã số thuế của tổ chức tới dịch vụ tra cứu doanh nghiệp bên ngoài (VietQR/Casso) để đối chiếu tên, địa chỉ và trạng thái hoạt động. Kết quả chỉ dùng để thẩm định hồ sơ; nhân viên vận hành vẫn duyệt hồ sơ.",
-    documentUrl: null,
-  },
   RFQ_AUTO_INTRODUCTION: {
     code: "RFQ_AUTO_INTRODUCTION",
     scopeType: "RFQ",
@@ -77,14 +68,13 @@ function initialConsentHistory(): ConsentRecord[] {
   return [
     record(4, "LISTING_AUTO_INTRODUCTION", MOCK_LISTING_ID, "WITHDRAWN", "2026-11-26T03:30:00Z"),
     record(3, "RFQ_AUTO_INTRODUCTION", MOCK_RFQ_ID, "GRANTED", "2026-11-25T03:30:00Z"),
-    record(2, "TAX_LOOKUP", "6001248932", "GRANTED", "2026-11-20T08:05:00Z"),
     record(1, "TERMS_OF_USE", "platform", "GRANTED", "2026-11-20T08:00:00Z"),
   ]
 }
 
-/** Terms of use and the tax lookup are personal, the other codes belong to the organization. */
+/** The terms of use are personal, the other codes belong to the organization. */
 function consentOrganizationId(code: ConsentCode) {
-  return code === "TERMS_OF_USE" || code === "TAX_LOOKUP" ? null : MOCK_ORG_ID
+  return code === "TERMS_OF_USE" ? null : MOCK_ORG_ID
 }
 
 function initialConsentStates(): ConsentState[] {

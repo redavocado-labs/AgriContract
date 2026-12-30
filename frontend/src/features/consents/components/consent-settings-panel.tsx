@@ -25,6 +25,7 @@ import {
   consentActionMeta,
   consentErrorMessage,
 } from "../lib/presentation"
+import { GrantConsentDialog } from "./grant-consent-dialog"
 
 export function ConsentSettingsPanel() {
   const { roles } = useAuthStore()
@@ -35,27 +36,31 @@ export function ConsentSettingsPanel() {
   const setConsentMutation = useSetConsent()
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const [inlineError, setInlineError] = useState<string | null>(null)
+  const [granting, setGranting] = useState<ConsentState | null>(null)
 
-  async function handleToggle(item: ConsentState) {
+  function showSaved(item: ConsentState, granted: boolean) {
+    toast.add({
+      title: granted ? "Đã bật đồng ý" : "Đã rút đồng ý",
+      description: CONSENT_CODE_META[item.code].title,
+      type: "success",
+    })
+  }
+
+  async function handleWithdraw(item: ConsentState) {
     const key = `${item.code}:${item.scopeType}:${item.scopeId}`
     setPendingKey(key)
     setInlineError(null)
     try {
       const statement = await getConsentStatement(item.code)
-      const nextGranted = !item.granted
       await setConsentMutation.mutateAsync({
         code: item.code,
         scopeType: item.scopeType,
         scopeId: item.scopeId,
-        granted: nextGranted,
+        granted: false,
         statementVersion: statement.statementVersion,
         presentedStatementHash: statement.statementHash,
       })
-      toast.add({
-        title: nextGranted ? "Đã bật đồng ý" : "Đã rút đồng ý",
-        description: CONSENT_CODE_META[item.code].title,
-        type: "success",
-      })
+      showSaved(item, false)
     } catch (failure) {
       const message = consentErrorMessage(failure)
       setInlineError(message)
@@ -165,7 +170,14 @@ export function ConsentSettingsPanel() {
                       type="button"
                       variant={item.granted ? "outline" : "default"}
                       disabled={isBusy || pendingKey !== null}
-                      onClick={() => void handleToggle(item)}
+                      onClick={() => {
+                        if (item.granted) {
+                          void handleWithdraw(item)
+                          return
+                        }
+                        setInlineError(null)
+                        setGranting(item)
+                      }}
                     >
                       <span>
                         {isBusy
@@ -251,6 +263,17 @@ export function ConsentSettingsPanel() {
           </div>
         ) : null}
       </div>
+
+      {granting ? (
+        <GrantConsentDialog
+          item={granting}
+          onClose={() => setGranting(null)}
+          onGranted={() => {
+            showSaved(granting, true)
+            setGranting(null)
+          }}
+        />
+      ) : null}
     </section>
   )
 }
