@@ -9,6 +9,10 @@ import { TextInput } from "@/shared/ui/text-input"
 import { useTaxLookup } from "../hooks/use-organizations"
 import { organizationError, taxStatusMeta } from "../lib/org-presentation"
 
+/** Câu chữ của thiết kế §11 (D176), hiện cả khi ô MST đang báo lỗi. */
+const TAX_LOOKUP_NOTICE =
+  "Mã số thuế sẽ được tra qua dịch vụ bên ngoài (VietQR) để đối chiếu tên, địa chỉ và trạng thái hoạt động."
+
 interface TaxLookupCardProps {
   initialTaxCode?: string
 }
@@ -44,14 +48,23 @@ export function TaxLookupCard({ initialTaxCode = "" }: TaxLookupCardProps) {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <TextInput
-          id="org-tax-lookup"
-          label="Mã số thuế"
-          placeholder="VD: 0316892451"
-          value={taxCode}
-          error={validationError ?? undefined}
-          onChange={(event) => setTaxCode(event.target.value)}
-        />
+        <div>
+          <TextInput
+            id="org-tax-lookup"
+            label="Mã số thuế"
+            placeholder="VD: 0316892451"
+            value={taxCode}
+            error={validationError ?? undefined}
+            aria-describedby="org-tax-lookup-notice"
+            onChange={(event) => setTaxCode(event.target.value)}
+          />
+          <p
+            id="org-tax-lookup-notice"
+            className="mt-1 text-caption text-text-secondary"
+          >
+            {TAX_LOOKUP_NOTICE}
+          </p>
+        </div>
         <Button
           type="submit"
           size="lg"
