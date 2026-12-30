@@ -13,8 +13,10 @@ import java.time.Instant;
 
 /**
  * Who may start signing (signature design §6 InitiateSign steps 1-2, user-service design §5): a fresh password
- * entry, a verified profile, an authorization that has not ended, no reputation lock, and an email on file to send
- * the code to. Making an offer takes the same profile conditions (user-service design §3, #232). user-service is asked directly; if it cannot answer the caller gets an error, never a pass.
+ * entry, a verified profile, an authorization that has not ended, no reputation lock, no account recovery waiting
+ * (D141), and an email on file to send the code to. Making an offer takes the same profile conditions except the
+ * recovery one (user-service design §3 and §14, #232). user-service is asked directly; if it cannot
+ * answer the caller gets an error, never a pass.
  */
 @Service
 @Slf4j
@@ -59,6 +61,10 @@ public class SignerEligibility {
             throw refuse(userId, SignerNotEligibleException.LOCKED,
                     "Your account is locked from new contracts until " + user.lockedUntil() + ".");
         }
+        if (user.recoveryPending()) {
+            throw refuse(userId, SignerNotEligibleException.RECOVERY_PENDING,
+                    "Your account is being recovered, so it cannot sign until the recovery is finished.");
+        }
         if (user.email() == null || user.email().isBlank()) {
             throw refuse(userId, SignerNotEligibleException.NO_EMAIL,
                     "Your profile has no email to send the signing code to.");
@@ -68,8 +74,9 @@ public class SignerEligibility {
 
     /**
      * The other party must still be allowed to sign (D37): a contract never becomes SIGNED with a party that is
-     * unverified, past its authorization or reputation-locked, even if that party signed earlier. The reason stays
-     * in the log; the caller only learns that the other party cannot sign now, and may withdraw the offer.
+     * unverified, past its authorization, reputation-locked or being recovered, even if that party signed
+     * earlier. The reason stays in the log; the caller only learns that the other party cannot sign now, and may
+     * withdraw the offer.
      */
     public void requireCounterpartyEligible(String counterpartyId) {
         Instant now = clock.instant();
@@ -78,6 +85,7 @@ public class SignerEligibility {
                 : !VERIFIED.equals(user.verificationStatus()) ? SignerNotEligibleException.NOT_VERIFIED
                 : authorizationEnded(user, now) ? SignerNotEligibleException.AUTHORIZATION_EXPIRED
                 : locked(user, now) ? SignerNotEligibleException.LOCKED
+                : user.recoveryPending() ? SignerNotEligibleException.RECOVERY_PENDING
                 : null;
         if (reason != null) {
             log.warn("Signing refused: counterparty {} is not eligible ({})", counterpartyId, reason);
@@ -87,10 +95,10 @@ public class SignerEligibility {
     }
 
     /**
-     * Who may make an offer (user-service design §3, "Tạo offer"): the same conditions as signing, checked on the
-     * profile the create already read: verified, authorization not ended, no reputation lock. Fail-closed like
-     * signing: the caller reads the profile through user-service, which throws when it cannot answer. Checked before
-     * the reservation, so a buyer who may not contract never holds a listing's quantity.
+     * Who may make an offer (user-service design §3, "Tạo offer"): checked on the profile the create already
+     * read: verified, authorization not ended, no reputation lock. An account recovery does not stop offers.
+     * Fail-closed like signing: the caller reads the profile through user-service, which throws when it cannot
+     * answer. Checked before the reservation, so a buyer who may not contract never holds a listing's quantity.
      */
     public void requireMayOffer(UserInfo buyer) {
         Instant now = clock.instant();

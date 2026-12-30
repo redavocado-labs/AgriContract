@@ -7,6 +7,7 @@ public class SignerNotEligibleException extends RuntimeException {
     public static final String NOT_VERIFIED = "SIGNER_NOT_VERIFIED";
     public static final String AUTHORIZATION_EXPIRED = "SIGNER_AUTHORIZATION_EXPIRED";
     public static final String LOCKED = "SIGNER_LOCKED";
+    public static final String RECOVERY_PENDING = "SIGNER_RECOVERY_PENDING";
     public static final String NO_EMAIL = "SIGNER_EMAIL_MISSING";
 
     private final String code;

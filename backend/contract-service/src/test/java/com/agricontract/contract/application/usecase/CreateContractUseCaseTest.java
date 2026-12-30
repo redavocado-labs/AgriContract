@@ -171,9 +171,9 @@ class CreateContractUseCaseTest {
     @Test
     void buyerWhoMayNotContract_isA403_beforeAnyListingCallOrReservation() {
         UserInfo[] refused = {
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "PENDING", null, null),
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", NOW, null),
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60)),
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "PENDING", null, null, false),
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", NOW, null, false),
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60), false),
         };
         String[] codes = {SignerNotEligibleException.NOT_VERIFIED, SignerNotEligibleException.AUTHORIZATION_EXPIRED,
                 SignerNotEligibleException.LOCKED};
@@ -201,7 +201,7 @@ class CreateContractUseCaseTest {
     @Test
     void lockedBuyerReplayingAnEarlierCreate_isRefusedToo() {
         when(users.findUser(BUYER)).thenReturn(Optional.of(
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60))));
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60), false)));
         when(idempotency.lookup(eq(BUYER), anyString(), any(), anyString()))
                 .thenReturn(Optional.of(IdempotencyStore.Outcome.REPLAY));
 
@@ -388,7 +388,7 @@ class CreateContractUseCaseTest {
     }
 
     private static UserInfo user(String id, String email) {
-        return new UserInfo(id, "HTX " + id.substring(0, 4), email, "BUYER", "VERIFIED", null, null);
+        return new UserInfo(id, "HTX " + id.substring(0, 4), email, "BUYER", "VERIFIED", null, null, false);
     }
 
     private static ContractTermsInput withQuality(ContractTermsInput t,

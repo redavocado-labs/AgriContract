@@ -34,6 +34,7 @@ class UserServiceClientTest {
              "role":"BUYER","verificationStatus":"VERIFIED","authorizationExpiresAt":null,"lockedUntil":null}
             """;
 
+    private static final AtomicReference<String> body = new AtomicReference<>();
     private static final AtomicReference<String> lastPath = new AtomicReference<>();
     private static final AtomicReference<String> lastSecret = new AtomicReference<>();
     private static final HttpServer server = startServer();
@@ -55,6 +56,7 @@ class UserServiceClientTest {
 
     @BeforeEach
     void reset() {
+        body.set(INTERNAL_BODY);
         lastPath.set(null);
         lastSecret.set(null);
     }
@@ -70,7 +72,19 @@ class UserServiceClientTest {
 
         assertThat(lastPath.get()).isEqualTo("/internal/v1/users/buyer-1");
         assertThat(lastSecret.get()).isEqualTo("test-internal-secret");
-        assertThat(user).isEqualTo(new UserInfo("buyer-1", "Buyer Corp", "buyer@agricontract.test", "BUYER", "VERIFIED", null, null));
+        assertThat(user).isEqualTo(new UserInfo("buyer-1", "Buyer Corp", "buyer@agricontract.test", "BUYER", "VERIFIED", null, null, false));
+    }
+
+    /** The body above has no recoveryPending, as user-service answers until #876: that reads as false. */
+    @Test
+    void recoveryPending_isReadFromTheBody_andAMissingOrFalseFieldIsFalse() {
+        assertThat(userServiceClient.getUser("buyer-1").recoveryPending()).isFalse();
+
+        body.set(INTERNAL_BODY.replace("\"lockedUntil\":null", "\"lockedUntil\":null,\"recoveryPending\":false"));
+        assertThat(userServiceClient.getUser("buyer-1").recoveryPending()).isFalse();
+
+        body.set(INTERNAL_BODY.replace("\"lockedUntil\":null", "\"lockedUntil\":null,\"recoveryPending\":true"));
+        assertThat(userServiceClient.getUser("buyer-1").recoveryPending()).isTrue();
     }
 
     private static HttpServer startServer() {
@@ -79,10 +93,10 @@ class UserServiceClientTest {
             httpServer.createContext("/", exchange -> {
                 lastPath.set(exchange.getRequestURI().getPath());
                 lastSecret.set(exchange.getRequestHeaders().getFirst("X-Internal-Secret"));
-                byte[] body = INTERNAL_BODY.getBytes(StandardCharsets.UTF_8);
+                byte[] response = body.get().getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, body.length);
-                exchange.getResponseBody().write(body);
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
                 exchange.close();
             });
             httpServer.start();
