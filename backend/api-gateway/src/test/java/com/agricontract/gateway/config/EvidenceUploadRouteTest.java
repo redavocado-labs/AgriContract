@@ -45,7 +45,7 @@ class EvidenceUploadRouteTest {
                 .containsExactlyInAnyOrder("contract-milestone-evidence-upload", "product-plot-kml-import",
                         "product-plot-kml-update", "product-plot-file-upload", "inspection-report-file-upload",
                         "user-kyc-document-upload", "inspection-level2-manual-report-upload",
-                        "product-image-upload", "organization-representative-request");
+                        "product-image-upload", "organization-representative-request", "account-recovery-request");
     }
 
     // UC10 / UC11 (D104): the two plot file uploads, and only those, get the 10 MiB cap on product-service
