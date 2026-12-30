@@ -27,11 +27,13 @@ public class ProductMapper {
                 .cropYear(domain.getCropYear())
                 .harvestSeason(domain.getHarvestSeason())
                 .certifications(domain.getCertifications() == null ? null : toJsonArray(domain.getCertifications()))
+                .sellerOrganizationId(domain.getSellerOrganizationId())
+                .createdBy(domain.getCreatedBy())
                 .build();
     }
 
     public Product toDomain(ProductJpaEntity entity) {
-        return Product.reconstruct(
+        Product product = Product.reconstruct(
                 new ProductId(entity.getProductId()),
                 entity.getName(),
                 entity.getUnit(),
@@ -41,6 +43,8 @@ public class ProductMapper {
                 entity.getHarvestSeason(),
                 entity.getCertifications() == null ? null : fromJsonArray(entity.getCertifications())
         );
+        product.belongsTo(entity.getSellerOrganizationId(), entity.getCreatedBy());
+        return product;
     }
 
     private String toJsonArray(List<String> values) {

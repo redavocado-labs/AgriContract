@@ -222,8 +222,15 @@ export function useSubmitFieldPhoto() {
 export function useUpdateProductImages() {
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: ({ productId, imageUrls }: { productId: string; imageUrls: string[] }) =>
-      updateProductImages(productId, imageUrls),
+    mutationFn: ({
+      productId,
+      imageUrls,
+      idempotencyKey,
+    }: {
+      productId: string
+      imageUrls: string[]
+      idempotencyKey: string
+    }) => updateProductImages(productId, imageUrls, idempotencyKey),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ["seller-listings"] })
     },

@@ -4,5 +4,5 @@ import com.agricontract.product.application.dto.CreateProductRequest;
 import com.agricontract.product.application.dto.ProductResponse;
 
 public interface CreateProductUseCase {
-    ProductResponse execute(CreateProductRequest request);
+    ProductResponse execute(String sellerId, CreateProductRequest request);
 }

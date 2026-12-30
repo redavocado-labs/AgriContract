@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
-/** Helpers shared by createListing and updateListing, which take the same body. */
+/** Helpers shared by createListing and updateListing, which take the same body; updateProduct uses the key helpers. */
 final class ListingRequests {
 
     static final int MAX_IDEMPOTENCY_KEY_LENGTH = 255;
@@ -85,8 +85,7 @@ final class ListingRequests {
      */
     static String fingerprint(CreateListingRequest request) {
         CoffeeQualitySpec spec = request.declaredQualitySpec().toDomain();
-        StringBuilder canonical = new StringBuilder();
-        Stream.of(
+        return fingerprint(Stream.of(
                 request.productId(),
                 request.productName().trim(),
                 plain(request.offeredQuantity()),
@@ -102,7 +101,13 @@ final class ListingRequests {
                 blankToNull(request.warehouseLocation()),
                 request.estimatedAvailabilityDate() == null ? null : request.estimatedAvailabilityDate().toString(),
                 request.traceabilityEvidencePackageId()
-        ).forEach(part -> // length-prefixed, so free text cannot shift a value into the next field
+        ).toList());
+    }
+
+    /** SHA-256 of the parts in order; a null part differs from an empty one. */
+    static String fingerprint(List<String> parts) {
+        StringBuilder canonical = new StringBuilder();
+        parts.forEach(part -> // length-prefixed, so free text cannot shift a value into the next field
                 canonical.append(part == null ? "-" : part.length() + ":" + part).append(';'));
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

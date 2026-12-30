@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 
+import { newIdempotencyKey } from "@/shared/api/client"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
 import { Modal } from "@/shared/ui/modal"
@@ -23,6 +24,8 @@ export function ProductImagesDialog({
   const [productId, setProductId] = useState(listings[0]?.productId ?? "")
   const [urlsText, setUrlsText] = useState("")
   const [error, setError] = useState("")
+  // a retry of the same change keeps its key; any other change gets a new one
+  const lastAttempt = useRef<{ tag: string; key: string } | null>(null)
 
   const uniqueProducts = Array.from(
     new Map(listings.map((l) => [l.productId, l.productName])).entries()
@@ -44,11 +47,17 @@ export function ProductImagesDialog({
       setError("Nhập từ 1 đến 5 đường dẫn ảnh (mỗi dòng 1 đường dẫn).")
       return
     }
+    const tag = JSON.stringify([selectedProductId, urls])
+    if (lastAttempt.current?.tag !== tag) {
+      lastAttempt.current = { tag, key: newIdempotencyKey() }
+    }
     try {
       await updateImages.mutateAsync({
         productId: selectedProductId,
         imageUrls: urls,
+        idempotencyKey: lastAttempt.current.key,
       })
+      lastAttempt.current = null
       toast.add({ title: "Đã cập nhật ảnh sản phẩm.", type: "success" })
       setUrlsText("")
       onOpenChange(false)

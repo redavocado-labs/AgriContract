@@ -44,6 +44,13 @@ public class ProductJpaEntity {
     @Column(columnDefinition = "JSON")
     private String certifications;
 
+    // owner (V23), set on insert and never updated; both null on older rows
+    @Column(name = "seller_organization_id", length = 36, updatable = false)
+    private String sellerOrganizationId;
+
+    @Column(name = "created_by", length = 255, updatable = false)
+    private String createdBy;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

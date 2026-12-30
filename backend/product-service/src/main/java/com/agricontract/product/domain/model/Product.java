@@ -25,6 +25,10 @@ public class Product {
     private String harvestSeason;
     // free-text commitments for future goods, not certificates the platform verified
     private List<String> certifications;
+    // owner (design §8c, D169), set when the product is created: the organization, or the account that created it while
+    // the seller is in none. Both null on a product from before owners were stored.
+    private String sellerOrganizationId;
+    private String createdBy;
 
     private Product() {
     }
@@ -60,21 +64,36 @@ public class Product {
         return product;
     }
 
-    public void updateDetails(String name, String unit, String categoryId) {
-        if (this.productId == null) {
-            throw new IllegalArgumentException("Product id is null");
-        }
-        this.name = name;
-        this.unit = unit;
-        this.categoryId = categoryId;
+    /** @param sellerOrganizationId null when the creating seller is in no organization */
+    public void belongsTo(String sellerOrganizationId, String createdBy) {
+        this.sellerOrganizationId = sellerOrganizationId;
+        this.createdBy = createdBy;
+    }
+
+    public boolean hasOwner() {
+        return sellerOrganizationId != null || createdBy != null;
+    }
+
+    /** The organization decides when the product has one; its creator has no right of their own then. */
+    public boolean isOwnedBy(String organizationId, String userId) {
+        return sellerOrganizationId != null
+                ? sellerOrganizationId.equals(organizationId)
+                : createdBy != null && createdBy.equals(userId);
     }
 
     /**
-     * Images have no identity — full replace only, no add/remove of individual entries.
+     * Replaces every writable field. Images have no identity: full replace only, no add/remove of individual entries.
      */
-    public void updateImages(List<String> images) {
+    public void edit(String name, String unit, String categoryId, List<String> images,
+                     Integer cropYear, String harvestSeason, List<String> certifications) {
         validateImages(images);
+        this.name = name;
+        this.unit = unit;
+        this.categoryId = categoryId;
         this.images = images;
+        this.cropYear = cropYear;
+        this.harvestSeason = blankToNull(harvestSeason);
+        this.certifications = certifications == null ? null : List.copyOf(certifications);
     }
 
     public String getCoverImageUrl() {
