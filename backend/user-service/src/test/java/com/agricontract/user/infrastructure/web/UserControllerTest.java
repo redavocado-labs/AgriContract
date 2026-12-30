@@ -1,9 +1,12 @@
 package com.agricontract.user.infrastructure.web;
 
 import java.util.UUID;
+import com.agricontract.user.application.dto.ProfileChangeResponse;
+import com.agricontract.user.application.dto.RequestProfileChangeCommand;
 import com.agricontract.user.application.dto.UpdateMyProfileCommand;
 import com.agricontract.user.application.usecase.GetMyEligibilityUseCase;
 import com.agricontract.user.application.usecase.UpdateMyProfileUseCase;
+import com.agricontract.user.application.usecase.RequestProfileChangeUseCase;
 import com.agricontract.user.application.dto.PublicUserResponse;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.dto.RegisterUserResult;
@@ -67,6 +70,7 @@ class UserControllerTest {
     @MockBean private ConfirmEmailVerificationUseCase confirmEmailVerificationUseCase;
     @MockBean private UpdateMyProfileUseCase updateMyProfileUseCase;
     @MockBean private GetMyEligibilityUseCase getMyEligibilityUseCase;
+    @MockBean private RequestProfileChangeUseCase requestProfileChangeUseCase;
 
     private MockHttpServletRequestBuilder viaGateway(MockHttpServletRequestBuilder request) {
         return request
@@ -378,5 +382,31 @@ class UserControllerTest {
                         .content("{\"organizationName\":\"HTX\",\"email\":\"taken@example.com\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_CLAIMED"));
+    }
+
+    @Test
+    void profileChange_takesABankAccountOnly_fromATrader() throws Exception {
+        String key = "0b5e6c3a-1d2f-4e5a-8b9c-0d1e2f3a4b5c";
+        String body = "{\"bankAccount\":{\"bankCode\":\"VCB\",\"accountNumber\":\"0011234567\"}}";
+        when(requestProfileChangeUseCase.execute(new RequestProfileChangeCommand(CALLER_ID, UUID.fromString(key),
+                "VCB", "0011234567"))).thenReturn(new ProfileChangeResponse("PENDING", null, null,
+                Instant.parse("2026-12-30T03:00:00Z"), null));
+
+        mockMvc.perform(post("/api/v1/users/me/profile-change").header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", CALLER_ID).header("X-User-Role", "BUYER").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"));
+        for (String refused : new String[]{"{}", "{\"organizationName\":\"Ten moi\"}",
+                body.replace("}}", "},\"taxCode\":\"0312345678\"}")}) {
+            mockMvc.perform(post("/api/v1/users/me/profile-change").header("X-Gateway-Secret", GATEWAY_SECRET)
+                            .header("X-User-Id", CALLER_ID).header("X-User-Role", "BUYER")
+                            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(refused))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(post("/api/v1/users/me/profile-change").header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "op-1").header("X-User-Role", "OPERATOR").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        verify(requestProfileChangeUseCase, times(1)).execute(any());
     }
 }

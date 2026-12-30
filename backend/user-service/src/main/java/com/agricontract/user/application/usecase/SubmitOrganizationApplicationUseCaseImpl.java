@@ -5,6 +5,8 @@ import com.agricontract.user.application.dto.SubmitOrganizationApplicationComman
 import com.agricontract.user.application.exception.IdempotencyKeyReusedException;
 import com.agricontract.user.application.port.IdempotencyStore;
 import com.agricontract.user.application.port.TransactionRunner;
+import com.agricontract.user.application.service.BankAccountHolders;
+import com.agricontract.user.application.service.LegalNames;
 import com.agricontract.user.application.service.OrganizationClock;
 import com.agricontract.user.application.service.OrganizationDocuments;
 import com.agricontract.user.application.service.RequestFingerprint;
@@ -44,7 +46,8 @@ import java.util.UUID;
  * realm role must equal tradingRole (403 TRADING_ROLE_MISMATCH); an account already in an organization, or with an
  * open application, gets 409 ORGANIZATION_APPLICATION_STATE_CONFLICT. One transaction under the profile row lock:
  * the application, its review and the audit row commit together, and a repeated Idempotency-Key answers the first
- * application.
+ * application. The bank is asked for the account holder first, outside that transaction: no answer means no
+ * application (503, D172), and a holder other than the organization is stored for the OPERATOR to see.
  */
 @Slf4j
 @Service
@@ -60,12 +63,16 @@ public class SubmitOrganizationApplicationUseCaseImpl implements SubmitOrganizat
     private final OrganizationReviewRepository reviews;
     private final OrganizationMembershipRepository memberships;
     private final OrganizationAuditRepository audit;
+    private final BankAccountHolders bankAccountHolders;
+    private final LegalNames legalNames;
     private final IdempotencyStore idempotency;
     private final TransactionRunner transactions;
     private final Clock clock;
 
     @Override
     public OrganizationApplicationReceipt execute(SubmitOrganizationApplicationCommand c) {
+        String holderName = bankAccountHolders.forCommand(c.actorId(), OPERATION, c.idempotencyKey(), fingerprint(c),
+                c.bankCode(), c.bankAccountNumber(), () -> legalNames.declaredBy(c.actorId()).orElse(null));
         return transactions.inTransaction(() -> {
             UserProfile applicant = users.findByIdForUpdate(new UserId(c.actorId()))
                     .orElseThrow(() -> new NoSuchElementException("User not found: " + c.actorId()));
@@ -96,7 +103,8 @@ public class SubmitOrganizationApplicationUseCaseImpl implements SubmitOrganizat
             OrganizationApplication application = OrganizationApplication.submit(UUID.randomUUID().toString(),
                     c.actorId(), c.taxCode(), c.organizationType(), c.tradingRole(), c.applicantCapacity(),
                     c.legalRepresentativeName(), c.legalRepresentativeContact(), c.requestedPermissions(),
-                    c.authorizationExpiresOn(), c.bankCode(), c.bankAccountNumber(), c.confirmedTaxLookup(),
+                    c.authorizationExpiresOn(), c.bankCode(), c.bankAccountNumber(), holderName,
+                    c.confirmedTaxLookup(),
                     c.confirmedBankAccount(), c.documentIds(), now, OrganizationClock.today(clock));
             OrganizationDocuments.requireReady(documents, c.actorId(), application.getDocumentIds());
             if (application.getApplicantCapacity() == ApplicantCapacity.AUTHORIZED_PERSON

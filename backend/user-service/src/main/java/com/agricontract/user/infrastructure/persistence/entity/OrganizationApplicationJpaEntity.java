@@ -72,6 +72,9 @@ public class OrganizationApplicationJpaEntity {
     @Column(name = "bank_account_number", nullable = false, length = 19)
     private String bankAccountNumber;
 
+    @Column(name = "bank_account_holder_name", length = 200)
+    private String bankAccountHolderName;
+
     @Column(name = "confirmed_tax_lookup", nullable = false)
     private boolean confirmedTaxLookup;
 

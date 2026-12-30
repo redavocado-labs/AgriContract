@@ -8,6 +8,7 @@ import com.agricontract.user.application.dto.OrganizationReviewResponse;
 import com.agricontract.user.application.dto.ProposeOrganizationReviewCommand;
 import com.agricontract.user.application.dto.StaffLockCommand;
 import com.agricontract.user.application.dto.SubmitOrganizationApplicationCommand;
+import com.agricontract.user.application.port.BankAccountNames;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.LockedStaffDenylist;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
@@ -88,6 +89,7 @@ class OrganizationReviewIntegrationTest {
 
     @MockBean private IdentityAccounts identityAccounts;
     @MockBean private LockedStaffDenylist denylist;
+    @MockBean private BankAccountNames bankAccountNames;
 
     @Autowired private SubmitOrganizationApplicationUseCase submit;
     @Autowired private ListMyOrganizationApplicationsUseCase listMine;
@@ -108,6 +110,9 @@ class OrganizationReviewIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(bankAccountNames.holderOf(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.Optional.of("CTY THU MUA"));
         for (String table : List.of("organization_audit_event", "organization_membership", "organization_review",
                 "organization_application_document", "organization_application", "organization",
                 "idempotency_record", "kyc_read_audit", "kyc_document", "event_outbox", "user_profiles")) {

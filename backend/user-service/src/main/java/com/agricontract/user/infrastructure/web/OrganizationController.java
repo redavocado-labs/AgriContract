@@ -1,6 +1,7 @@
 package com.agricontract.user.infrastructure.web;
 
 import com.agricontract.user.application.dto.AddApplicationDocumentsCommand;
+import com.agricontract.user.application.dto.BankAccountNameLookupResult;
 import com.agricontract.user.application.dto.MyOrganizationResponse;
 import com.agricontract.user.application.dto.OrganizationApplicationReceipt;
 import com.agricontract.user.application.dto.OrganizationApplicationStatusResponse;
@@ -11,9 +12,11 @@ import com.agricontract.user.application.usecase.AddOrganizationApplicationDocum
 import com.agricontract.user.application.usecase.GetMyOrganizationUseCase;
 import com.agricontract.user.application.usecase.GetPublicOrganizationUseCase;
 import com.agricontract.user.application.usecase.ListMyOrganizationApplicationsUseCase;
+import com.agricontract.user.application.usecase.LookupBankAccountNameUseCase;
 import com.agricontract.user.application.usecase.SubmitOrganizationApplicationUseCase;
 import com.agricontract.user.application.usecase.SubmitRepresentativeChangeUseCase;
 import com.agricontract.user.infrastructure.web.dto.AddApplicationDocumentsRequest;
+import com.agricontract.user.infrastructure.web.dto.BankAccountLookupRequest;
 import com.agricontract.user.infrastructure.web.dto.OrganizationApplicationRequest;
 import com.agricontract.user.infrastructure.web.dto.RepresentativeChangeRequest;
 import jakarta.validation.Valid;
@@ -45,6 +48,15 @@ public class OrganizationController {
     private final GetMyOrganizationUseCase getMyOrganizationUseCase;
     private final GetPublicOrganizationUseCase getPublicOrganizationUseCase;
     private final SubmitRepresentativeChangeUseCase representativeChangeUseCase;
+    private final LookupBankAccountNameUseCase lookupBankAccountNameUseCase;
+
+    // The holder name for "this is my company's account" (D142), before the application or a change of account.
+    @PostMapping("/bank-account-lookup")
+    public BankAccountNameLookupResult lookupBankAccountName(@RequestBody @Valid BankAccountLookupRequest request,
+                                                             @AuthenticationPrincipal String userId) {
+        return lookupBankAccountNameUseCase.execute(userId, request.taxCode(), request.bankAccount().bankCode(),
+                request.bankAccount().accountNumber());
+    }
 
     @PostMapping("/applications")
     public ResponseEntity<OrganizationApplicationReceipt> submitOrganizationApplication(

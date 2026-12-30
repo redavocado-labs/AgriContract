@@ -3,6 +3,7 @@ package com.agricontract.user.application.dto;
 import com.agricontract.user.application.service.OrganizationClock;
 import com.agricontract.user.domain.model.OrganizationAuthorization;
 import com.agricontract.user.domain.model.OrganizationApplication;
+import com.agricontract.user.domain.model.OrganizationProfileChange;
 import com.agricontract.user.domain.model.OrganizationReview;
 import com.agricontract.user.domain.model.RepresentativeChange;
 import com.agricontract.user.domain.model.RepresentativeRequest;
@@ -13,8 +14,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * OrganizationReview. taxVerification stays null until the Casso lookup (#842); the bank holder name and its match
- * until the bank lookup (#884).
+ * OrganizationReview. taxVerification stays null until the Casso lookup (#842); the bank holder name and its match are
+ * null for an application submitted before the bank lookup (#884).
  */
 public record OrganizationReviewResponse(String reviewId, String kind, String stage, String taxCode,
                                          String organizationName, String applicantDisplayName,
@@ -49,13 +50,18 @@ public record OrganizationReviewResponse(String reviewId, String kind, String st
                     a.getLetterNumber(), null, null, null, null, null);
         }
 
-        public static Submission of(OrganizationApplication a) {
+        public static Submission of(OrganizationProfileChange c, Boolean holderMatchesLegalName) {
+            return new Submission(null, null, null, null, null, List.of(), null, null, null, null, null, null,
+                    c.maskedBankAccount(), c.bankCode(), c.bankAccountHolderName(), holderMatchesLegalName);
+        }
+
+        public static Submission of(OrganizationApplication a, Boolean holderMatchesLegalName) {
             return new Submission(a.getOrganizationType().name(), a.getTradingRole().name(),
                     a.getApplicantCapacity().name(), a.getLegalRepresentativeName(),
                     a.getLegalRepresentativeContact(),
                     a.getRequestedPermissions().stream().sorted().map(Enum::name).toList(),
                     a.getAuthorizationExpiresOn(), null, null, null, null, null, a.maskedBankAccount(),
-                    a.getBankCode(), null, null);
+                    a.getBankCode(), a.getBankAccountHolderName(), holderMatchesLegalName);
         }
     }
 

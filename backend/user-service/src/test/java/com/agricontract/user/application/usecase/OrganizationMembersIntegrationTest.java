@@ -11,6 +11,7 @@ import com.agricontract.user.application.dto.OrganizationReviewResponse;
 import com.agricontract.user.application.dto.ProposeOrganizationReviewCommand;
 import com.agricontract.user.application.dto.SubmitOrganizationApplicationCommand;
 import com.agricontract.user.application.dto.SubmitOrganizationAuthorizationCommand;
+import com.agricontract.user.application.port.BankAccountNames;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.KycFileStore;
 import com.agricontract.user.application.port.LockedStaffDenylist;
@@ -92,6 +93,7 @@ class OrganizationMembersIntegrationTest {
 
     @MockBean private IdentityAccounts identityAccounts;
     @MockBean private LockedStaffDenylist denylist;
+    @MockBean private BankAccountNames bankAccountNames;
     @MockBean private KycFileStore fileStore;
 
     @Autowired private SubmitOrganizationApplicationUseCase apply;
@@ -123,6 +125,9 @@ class OrganizationMembersIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(bankAccountNames.holderOf(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.Optional.of("CTY THU MUA"));
         for (String table : List.of("organization_authorization_reminder", "organization_authorization",
                 "organization_invitation", "organization_notice_token", "organization_audit_event",
                 "organization_membership", "organization_review", "organization_application_document",

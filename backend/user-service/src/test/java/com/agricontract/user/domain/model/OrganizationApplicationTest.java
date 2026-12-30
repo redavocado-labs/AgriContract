@@ -56,14 +56,14 @@ class OrganizationApplicationTest {
     @Test
     void taxCodeDocumentsAndConfirmations_areChecked() {
         assertThatThrownBy(() -> OrganizationApplication.submit("a", "u", "031234567", OrganizationType.ENTERPRISE,
-                TradingRole.SELLER, ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null, null, null, "VCB", "001234",
+                TradingRole.SELLER, ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null, null, null, "VCB", "001234", "CTY A",
                 true, true, List.of("d"), NOW, TODAY)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> OrganizationApplication.submit("a", "u", "0312345678-001",
                 OrganizationType.ENTERPRISE, TradingRole.SELLER, ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null,
-                null, null, "VCB", "001234", false, true, List.of("d"), NOW, TODAY))
+                null, null, "VCB", "001234", "CTY A", false, true, List.of("d"), NOW, TODAY))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> OrganizationApplication.submit("a", "u", "0312345678", OrganizationType.HOUSEHOLD,
-                TradingRole.SELLER, ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null, null, null, "VCB", "001234",
+                TradingRole.SELLER, ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null, null, null, "VCB", "001234", "CTY A",
                 true, true, List.of("d", "d"), NOW, TODAY)).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -119,7 +119,7 @@ class OrganizationApplicationTest {
     private static OrganizationApplication submit(ApplicantCapacity capacity, String name, String contact,
                                                   Set<OrganizationPermission> permissions, LocalDate end) {
         return OrganizationApplication.submit("a", "u", "0312345678", OrganizationType.ENTERPRISE,
-                TradingRole.SELLER, capacity, name, contact, permissions, end, "VCB", "0001234567", true, true,
+                TradingRole.SELLER, capacity, name, contact, permissions, end, "VCB", "0001234567", "CTY A", true, true,
                 List.of("d"), NOW, TODAY);
     }
 }

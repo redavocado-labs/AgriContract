@@ -109,6 +109,10 @@ product-service:
 rfq-service:
   url: ${RFQ_SERVICE_URL:http://localhost:8095}
 
+# Account holder name of an organization's bank account (#884): POST /internal/v1/bank/account-name-lookups.
+bank-service:
+  url: ${BANK_SERVICE_URL:http://localhost:8086}
+
 # KYC documents (#748): stored, read and deleted through file-service (storeOnBehalfOf, getFile, deleteFile).
 file-service:
   url: ${FILE_SERVICE_URL:http://localhost:8089}

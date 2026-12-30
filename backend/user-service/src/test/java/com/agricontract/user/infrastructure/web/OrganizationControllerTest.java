@@ -1,5 +1,8 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.agricontract.user.application.dto.BankAccountNameLookupResult;
+import com.agricontract.user.application.exception.BankAccountNotFoundException;
+import com.agricontract.user.application.exception.DependencyUnavailableException;
 import com.agricontract.user.application.dto.ApproveOrganizationReviewCommand;
 import com.agricontract.user.application.dto.OrganizationApplicationReceipt;
 import com.agricontract.user.application.dto.SubmitOrganizationApplicationCommand;
@@ -9,6 +12,7 @@ import com.agricontract.user.application.usecase.GetMyOrganizationUseCase;
 import com.agricontract.user.application.usecase.GetOrganizationReviewUseCase;
 import com.agricontract.user.application.usecase.GetPublicOrganizationUseCase;
 import com.agricontract.user.application.usecase.ListMyOrganizationApplicationsUseCase;
+import com.agricontract.user.application.usecase.LookupBankAccountNameUseCase;
 import com.agricontract.user.application.usecase.ListOrganizationReviewsUseCase;
 import com.agricontract.user.application.usecase.ProposeOrganizationReviewDecisionUseCase;
 import com.agricontract.user.application.usecase.SubmitOrganizationApplicationUseCase;
@@ -71,6 +75,7 @@ class OrganizationControllerTest {
     @MockBean private ProposeOrganizationReviewDecisionUseCase propose;
     @MockBean private ApproveOrganizationReviewUseCase approve;
     @MockBean private SubmitRepresentativeChangeUseCase representativeChange;
+    @MockBean private LookupBankAccountNameUseCase bankLookup;
     @MockBean private DownloadOrganizationReviewDocumentUseCase download;
     @MockBean private SuspendOrganizationMemberEmergencyUseCase suspend;
 
@@ -206,5 +211,42 @@ class OrganizationControllerTest {
                                 + "\"documentIds\":[\"" + DOC + "\"]}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(representativeChange);
+    }
+
+    @Test
+    void bankAccountLookup_answersTheHolderName_andIsForTraders() throws Exception {
+        String body = "{\"bankAccount\":{\"bankCode\":\"VCB\",\"accountNumber\":\"0011234567\"},"
+                + "\"taxCode\":\"0312345678\"}";
+        when(bankLookup.execute("seller-1", "0312345678", "VCB", "0011234567"))
+                .thenReturn(new BankAccountNameLookupResult("VCB", "******4567", "HTX CA PHE", true));
+
+        mockMvc.perform(as(post("/api/v1/organizations/bank-account-lookup"), "seller-1", "SELLER")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maskedAccountNumber").value("******4567"))
+                .andExpect(jsonPath("$.accountHolderName").value("HTX CA PHE"))
+                .andExpect(jsonPath("$.matchesLegalName").value(true));
+        mockMvc.perform(as(post("/api/v1/organizations/bank-account-lookup"), "op-1", "OPERATOR")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(as(post("/api/v1/organizations/bank-account-lookup"), "seller-1", "SELLER")
+                        .contentType(MediaType.APPLICATION_JSON).content(body.replace("0011234567", "12-34")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void bankAccountLookup_unknownAccountIs404_andNoAnswerFromTheBankIs503() throws Exception {
+        String body = "{\"bankAccount\":{\"bankCode\":\"VCB\",\"accountNumber\":\"0011234567\"},"
+                + "\"taxCode\":\"0312345678\"}";
+        when(bankLookup.execute(any(), any(), any(), any())).thenThrow(new BankAccountNotFoundException())
+                .thenThrow(new DependencyUnavailableException("bank-service down"));
+
+        mockMvc.perform(as(post("/api/v1/organizations/bank-account-lookup"), "seller-1", "SELLER")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_FOUND"));
+        mockMvc.perform(as(post("/api/v1/organizations/bank-account-lookup"), "seller-1", "SELLER")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("DEPENDENCY_UNAVAILABLE"));
     }
 }

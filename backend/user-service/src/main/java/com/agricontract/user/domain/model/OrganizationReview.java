@@ -94,6 +94,14 @@ public class OrganizationReview {
                 OrganizationReviewStage.WAITING_MAKER, null, null, null, null, null, null, null, at, null, 0);
     }
 
+    /** Another bank account of the organization (requestProfileChange, design §10.6c). */
+    public static OrganizationReview ofProfileChange(String reviewId, String taxCode, String organizationId,
+                                                     String requestedByUserId, Instant at) {
+        return new OrganizationReview(reviewId, OrganizationReviewKind.PROFILE_CHANGE, taxCode, null,
+                requestedByUserId, Objects.requireNonNull(organizationId, "organizationId"),
+                OrganizationReviewStage.WAITING_MAKER, null, null, null, null, null, null, null, at, null, 0);
+    }
+
     public static OrganizationReview reconstitute(String reviewId, OrganizationReviewKind kind, String taxCode,
                                                   String applicationId, String applicantUserId,
                                                   String existingOrganizationId, OrganizationReviewStage stage,

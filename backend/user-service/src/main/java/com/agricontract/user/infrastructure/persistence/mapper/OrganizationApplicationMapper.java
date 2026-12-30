@@ -28,6 +28,7 @@ public interface OrganizationApplicationMapper {
         e.setAuthorizationExpiresOn(d.getAuthorizationExpiresOn());
         e.setBankCode(d.getBankCode());
         e.setBankAccountNumber(d.getBankAccountNumber());
+        e.setBankAccountHolderName(d.getBankAccountHolderName());
         e.setConfirmedTaxLookup(d.isConfirmedTaxLookup());
         e.setConfirmedBankAccount(d.isConfirmedBankAccount());
         e.setSubmittedAt(d.getSubmittedAt());
@@ -49,7 +50,8 @@ public interface OrganizationApplicationMapper {
                 e.getOrganizationType(), e.getTradingRole(), e.getApplicantCapacity(),
                 e.getLegalRepresentativeName(), e.getLegalRepresentativeContact(),
                 splitPermissions(e.getRequestedPermissions()), e.getAuthorizationExpiresOn(), e.getBankCode(),
-                e.getBankAccountNumber(), e.isConfirmedTaxLookup(), e.isConfirmedBankAccount(), e.getSubmittedAt(),
+                e.getBankAccountNumber(), e.getBankAccountHolderName(), e.isConfirmedTaxLookup(),
+                e.isConfirmedBankAccount(), e.getSubmittedAt(),
                 new ArrayList<>(e.getDocumentIds()), e.getStatus(), JsonColumns.readStrings(e.getRequestedDocuments()),
                 e.getRejectionReason(), e.getDecidedAt());
     }

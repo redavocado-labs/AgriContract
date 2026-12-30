@@ -1,5 +1,6 @@
 package com.agricontract.user.application.service;
 
+import com.agricontract.user.application.port.OrganizationBankAccountPublisher;
 import com.agricontract.user.domain.exception.DuplicateMembershipException;
 import com.agricontract.user.domain.exception.OrganizationApplicationConflictException;
 import com.agricontract.user.domain.exception.OrganizationReviewConflictException;
@@ -8,10 +9,10 @@ import com.agricontract.user.domain.model.OrganizationApplication;
 import com.agricontract.user.domain.model.OrganizationAuditEvent;
 import com.agricontract.user.domain.model.OrganizationAuthorization;
 import com.agricontract.user.domain.model.OrganizationMembership;
+import com.agricontract.user.domain.model.OrganizationProfileChange;
 import com.agricontract.user.domain.model.OrganizationReview;
 import com.agricontract.user.domain.model.RepresentativeChange;
 import com.agricontract.user.domain.model.RepresentativeRequest;
-import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ApplicantCapacity;
 import com.agricontract.user.domain.model.vo.OrganizationPermission;
 import com.agricontract.user.domain.model.vo.UserId;
@@ -19,6 +20,7 @@ import com.agricontract.user.domain.repository.OrganizationApplicationRepository
 import com.agricontract.user.domain.repository.OrganizationAuditRepository;
 import com.agricontract.user.domain.repository.OrganizationAuthorizationRepository;
 import com.agricontract.user.domain.repository.OrganizationMembershipRepository;
+import com.agricontract.user.domain.repository.OrganizationProfileChangeRepository;
 import com.agricontract.user.domain.repository.OrganizationRepository;
 import com.agricontract.user.domain.repository.RepresentativeChangeRepository;
 import com.agricontract.user.domain.repository.RepresentativeRequestRepository;
@@ -62,6 +64,9 @@ public class OrganizationReviewDecisions {
     private final RepresentativeRequestRepository requests;
     private final OrganizationAuthorizationRepository authorizations;
     private final OrganizationNotices notices;
+    private final OrganizationProfileChangeRepository profileChanges;
+    private final OrganizationBankAccountPublisher bankAccounts;
+    private final LegalNames legalNames;
 
     public void applicationApproved(OrganizationReview review, String checkerId, Instant now) {
         OrganizationApplication application = lockApplication(review);
@@ -77,6 +82,7 @@ public class OrganizationReviewDecisions {
             organization = Organization.verified(UUID.randomUUID().toString(), application,
                     legalNameOf(application), addressOf(application), now);
             organizations.insert(organization);
+            bankAccountSet(organization, now);
             action = "ORGANIZATION_VERIFIED";
         } else {
             if (organization.getTradingRole() != application.getTradingRole()) {
@@ -171,6 +177,40 @@ public class OrganizationReviewDecisions {
         audit.append(new OrganizationAuditEvent(checkerId, "OPERATOR", "REPRESENTATIVE_CHANGED",
                 organization.getOrganizationId(), null, review.getReviewId(), review.getOverrideReason(), details,
                 now));
+    }
+
+    /**
+     * Two OPERATORs approved another bank account (design §10.6c, requestProfileChange): it replaces the stored one
+     * and bank-service is told. Money already in escrow is not moved.
+     */
+    public void profileChanged(OrganizationReview review, String checkerId, Instant now) {
+        OrganizationProfileChange change = profileChanges.findProfileChangeByReview(review.getReviewId())
+                .orElseThrow(() -> new IllegalStateException("No profile change for review " + review.getReviewId()));
+        Organization organization = organizations.lockById(change.organizationId()).orElseThrow();
+        Map<String, Object> details = new HashMap<>();
+        details.put("previousBankCode", organization.getBankCode());
+        details.put("previousBankAccount", organization.maskedBankAccount());
+        organization.bankAccountChanged(change.bankCode(), change.bankAccountNumber(),
+                change.bankAccountHolderName());
+        organizations.update(organization);
+        details.put("bankCode", organization.getBankCode());
+        details.put("bankAccount", organization.maskedBankAccount());
+        details.put("accountHolderName", organization.getBankAccountHolderName());
+        audit.append(new OrganizationAuditEvent(checkerId, "OPERATOR", "BANK_ACCOUNT_CHANGED",
+                organization.getOrganizationId(), null, review.getReviewId(), review.getOverrideReason(), details,
+                now));
+        bankAccountSet(organization, now);
+    }
+
+    // The event needs the holder name. An application submitted before the bank lookup existed (#884) has none: the
+    // organization declares its account again with requestProfileChange.
+    private void bankAccountSet(Organization organization, Instant now) {
+        if (organization.getBankAccountHolderName() == null) {
+            log.warn("event=organization_bank_account_not_published organizationId={} reason=no_holder_name",
+                    organization.getOrganizationId());
+            return;
+        }
+        bankAccounts.bankAccountSet(organization, now);
     }
 
     /** The maker rejected a change of representative: the suspensions made while it waited end (design §10.5). */
@@ -296,13 +336,8 @@ public class OrganizationReviewDecisions {
         return application;
     }
 
-    // The tax registry name comes with the Casso lookup (#842). Until then the organization is named after the name
-    // the applicant registered with (UserProfile.organizationName, which D132 replaces), else its tax code.
     private String legalNameOf(OrganizationApplication application) {
-        return users.findById(new UserId(application.getApplicantUserId()))
-                .map(UserProfile::getOrganizationName)
-                .filter(name -> name != null && !name.isBlank())
-                .orElse(application.getTaxCode());
+        return legalNames.declaredBy(application.getApplicantUserId()).orElse(application.getTaxCode());
     }
 
     // As legalNameOf: the registered address comes with the Casso lookup (#842). Until then it is the address the

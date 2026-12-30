@@ -2,6 +2,7 @@ package com.agricontract.user.infrastructure.web;
 
 import com.agricontract.user.domain.exception.OrganizationMembershipConflictException;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
+import com.agricontract.user.application.exception.BankAccountNotFoundException;
 import com.agricontract.user.application.exception.DependencyUnavailableException;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
 import com.agricontract.user.application.exception.IdempotencyKeyReusedException;
@@ -259,6 +260,13 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
     public ResponseEntity<ErrorEnvelope> handleConsentNotFound(ConsentNotFoundException ex,
                                                                HttpServletRequest request) {
         return envelope(HttpStatus.NOT_FOUND, ex.getCode(), ex.getMessage(), request);
+    }
+
+    // lookupBankAccountName (#884)
+    @ExceptionHandler(BankAccountNotFoundException.class)
+    public ResponseEntity<ErrorEnvelope> handleBankAccountNotFound(BankAccountNotFoundException ex,
+                                                                   HttpServletRequest request) {
+        return envelope(HttpStatus.NOT_FOUND, BankAccountNotFoundException.CODE, ex.getMessage(), request);
     }
 
     @ExceptionHandler(DependencyUnavailableException.class)
