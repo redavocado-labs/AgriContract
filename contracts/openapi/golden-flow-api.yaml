@@ -2730,6 +2730,7 @@ paths:
         '200': {description: Members., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationMember'}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/organizations/me/members/{userId}:
     x-service-owner: user-service
     delete:
@@ -2810,6 +2811,7 @@ paths:
       responses:
         '200': {description: Authorization letters and their review state., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationAuthorization'}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
     post:
       operationId: submitOrganizationAuthorization
       x-implementation: planned
@@ -2836,6 +2838,7 @@ paths:
         '200': {description: Pending and past invitations., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationInvitation'}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
     post:
       operationId: inviteOrganizationMember
       x-implementation: planned
