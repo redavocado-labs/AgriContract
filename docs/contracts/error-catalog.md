@@ -74,6 +74,7 @@ Current explicit `409` codes occupy these slots:
 | `REMEDY_RETRY_NOT_ALLOWED` | `*_STATE_CONFLICT` (OPERATOR retryRemedyLegs on a contract that is not ACTIVE, milestone-escrow §6.8 D93) |
 | `SETTLEMENT_PROPOSAL_CONFLICT` | `*_STATE_CONFLICT` (a proposal is already open, the acceptance amount differs from it, the proposer accepts its own proposal, or there is no open proposal to withdraw, D57) |
 | `CONSENT_CONTENT_MISMATCH` | `*_VERSION_MISMATCH` |
+| `CONSENT_NOT_WITHDRAWABLE` | `*_STATE_CONFLICT` (setConsent withdraws TERMS_OF_USE while the account is in use, #851) |
 | `CONVERSATION_READ_ONLY` | `*_STATE_CONFLICT` (conversation-service: RFQ conversation after the RFQ closed, CONTRACT conversation after its contract is final, D151) |
 | `RFQ_NOT_OPEN` | `*_STATE_CONFLICT` (openRfqConversation on a CLOSED RFQ) |
 | `OWN_LISTING` | `*_STATE_CONFLICT` (a buyer opens an RFQ conversation for its own organization's listing) |
