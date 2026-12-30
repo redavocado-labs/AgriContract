@@ -13,6 +13,7 @@ public interface RemedyDecisionRepository {
 
     List<RemedyDecision> findCurrentFaults(String contractId);
 
+    /** Milestones whose batch a FINALIZED decision already paid out or refunded; a termination leaves them alone. */
     Set<String> adjudicatedMilestones(String contractId);
 
     /** Inserts the decision and its legs. At most one decision per breach case. */

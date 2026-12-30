@@ -520,6 +520,34 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(load().getStatus()).isEqualTo(ContractStatus.TERMINATED);
     }
 
+    /** D125 option C: a final SIDE_SELLING fault moves no money, so the batch is still locked when the buyer leaves. */
+    @Test
+    void aFaultWithoutMoneyOnAFundedMilestone_stillRefundsItsBatch_andReturnsItsStock() throws Exception {
+        Milestone funded = insertMilestones(true).getFirst();
+        String basisId = UUID.randomUUID().toString();
+        tx.inTransaction(() -> remedyDecisions.insert(new RemedyDecision(basisId, id(), null, funded.milestoneId(),
+                RemedyStatus.FINALIZED, SignerRole.SELLER, BreachReasonCode.SIDE_SELLING, null,
+                DecisionSource.ARBITRATOR, VndAmount.parse("0.00"), VndAmount.parse("0.00"), 0, List.of(),
+                NOW.minusSeconds(60), NOW.minusSeconds(60))));
+
+        SignChallengeView challenge = breach.initiate(initiateExecute(BUYER, basisId, UUID.randomUUID()));
+        breach.execute(new TerminationCommands.Execute(id(), BUYER, UUID.randomUUID(), basisId, null,
+                new TerminationCommands.Code(challenge.otpId(), codeOf(challenge), NOW)));
+
+        RemedyDecision refund = remedyDecisions.findCurrentByMilestoneId(funded.milestoneId()).orElseThrow();
+        assertThat(refund.buyerRefund()).isEqualTo(funded.batchAmount());
+        assertThat(remedyDecisions.adjudicatedMilestones(id())).as("its money moved now")
+                .containsExactly(funded.milestoneId());
+
+        consumer.onLockCleared(message(lockCleared(List.of(refund.remedyDecisionId(),
+                load().getPendingTerminalDecisionId()))));
+        JsonNode event = outbox("contract.terminated").getFirst();
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", event, "undeliveredQuantity");
+        assertThat(event.at("/payload/affectedMilestoneIds")).extracting(JsonNode::asText)
+                .contains(funded.milestoneId());
+        assertThat(event.at("/payload/undeliveredQuantity").decimalValue()).isEqualByComparingTo(totalQuantity());
+    }
+
     /** D137: every refusal below leaves the contract running and the same Idempotency-Key usable. */
     @Test
     void confirmingNeedsTheRightCode_aFreshLogin_andTheStatementInForce() {
