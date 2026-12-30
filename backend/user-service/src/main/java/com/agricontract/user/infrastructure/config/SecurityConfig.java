@@ -55,6 +55,8 @@ public class SecurityConfig {
                         // Audit reads (#911): the role change log and who opened which KYC record
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/role-changes", "/api/v1/admin/kyc-reads")
                                 .hasRole("ADMIN")
+                        // Dead letters (#1086): DeadLetterController checks the exact role of each operation
+                        .requestMatchers("/api/v1/admin/dlq/user/**").hasAnyRole("OPERATOR", "ADMIN")
                         .requestMatchers("/api/v1/admin/**").denyAll()
                         // Organization applications and the caller's own organization (#836)
                         .requestMatchers(HttpMethod.POST, "/api/v1/organizations/applications",

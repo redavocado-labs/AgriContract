@@ -1,1 +1,2 @@
 com.agricontract.eventing.EventingAutoConfiguration
+com.agricontract.eventing.deadletter.DeadLetterAutoConfiguration

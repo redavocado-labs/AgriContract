@@ -33,6 +33,7 @@ class DlqMonitorTest {
     private final Logger logger = (Logger) LoggerFactory.getLogger(DlqMonitor.class);
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
     private DlqMonitor monitor;
+    private long waiting;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -42,7 +43,7 @@ class DlqMonitorTest {
         when(probe.newConnection("product-dlq-monitor")).thenReturn(connection);
         when(connection.createChannel()).thenReturn(channel);
         when(channel.queueDeclarePassive(anyString())).thenReturn(depth(0));
-        monitor = new DlqMonitor(source, 1000, 300000);
+        monitor = new DlqMonitor(source, 1000, 300000, () -> waiting);
     }
 
     @AfterEach
@@ -67,6 +68,16 @@ class DlqMonitorTest {
     }
 
     @Test
+    void deadLettersWaitingForStaff_logWarnWithTheCount() {
+        waiting = 3;
+
+        monitor.checkDlqDepth();
+
+        assertThat(logs.list).singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
+                .isEqualTo("event=product_dead_letters_waiting count=3"));
+    }
+
+    @Test
     void everyDlqIsProbed_andEmptyOnesLogNothing() throws Exception {
         monitor.checkDlqDepth();
 
@@ -75,7 +86,8 @@ class DlqMonitorTest {
                 "product-svc.contract.created.dlq", "product-svc.contract.signed.dlq",
                 "product-svc.contract.activated.dlq", "product-svc.contract.activation_failed.dlq",
                 "product-svc.contract.withdrawn.dlq", "product-svc.contract.terminated.dlq",
-                "product-svc.file.ready.dlq", "product-svc.file.failed.dlq");
+                "product-svc.file.ready.dlq", "product-svc.file.failed.dlq",
+                "product-svc.user.staff_account_changed.dlq");
         for (String dlq : RabbitMQConfig.DLQS) {
             verify(channel).queueDeclarePassive(dlq);
         }
@@ -114,7 +126,7 @@ class DlqMonitorTest {
     @ParameterizedTest
     @CsvSource({"0,300000", "10001,300000", "1000,29999", "1000,3600001"})
     void outOfBoundsTiming_isRefused(int timeout, long interval) {
-        assertThatThrownBy(() -> new DlqMonitor(source, timeout, interval))
+        assertThatThrownBy(() -> new DlqMonitor(source, timeout, interval, () -> 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

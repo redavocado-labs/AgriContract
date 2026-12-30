@@ -1,5 +1,7 @@
 package com.agricontract.product.infrastructure.config;
 
+import com.agricontract.eventing.deadletter.DeadLetterQueues;
+import com.agricontract.eventing.deadletter.DeadLetters;
 import com.agricontract.product.application.exception.InvalidEventPayloadException;
 import com.agricontract.product.infrastructure.messaging.DlqMonitor;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -31,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * product-service publishes category.approved/category.rejected to agricontract.events and consumes contract.created,
@@ -40,7 +43,8 @@ import java.util.Map;
  * and file.ready/file.failed from file-service's agricontract.files (UC10).
  * Processing failures are retried 3 times (1s/2s/4s); a rejected
  * (malformed) delivery is not retried. Exhausted or rejected deliveries go to the DLQ through the service-owned DLX,
- * bound with the original routing key, and DlqMonitor warns while a DLQ is non-empty (same as reputation-service).
+ * bound with the original routing key and with the queue's own name: a replayed message (#1086) carries that as routing
+ * key, and would be lost if it failed again. DlqMonitor warns while dead letters wait (same as reputation-service).
  */
 @Configuration
 public class RabbitMQConfig {
@@ -61,8 +65,13 @@ public class RabbitMQConfig {
     public static final String FILE_READY_QUEUE = QUEUE_PREFIX + "file.ready";
     public static final String FILE_FAILED_QUEUE = QUEUE_PREFIX + "file.failed";
     static final List<String> FILE_QUEUES = List.of(FILE_READY_QUEUE, FILE_FAILED_QUEUE);
-    public static final List<String> DLQS = Stream.concat(CONTRACT_QUEUES.stream(),
-            FILE_QUEUES.stream()).map(queue -> queue + ".dlq").toList();
+    /** user-service's event, consumed to cancel the replay proposals of a locked staff member (#1086). */
+    public static final String STAFF_QUEUE = QUEUE_PREFIX + DeadLetterQueues.STAFF_ACCOUNT_CHANGED;
+    static final List<String> QUEUES = Stream.of(CONTRACT_QUEUES, FILE_QUEUES, List.of(STAFF_QUEUE))
+            .flatMap(List::stream).toList();
+    /** Replay needs an ADMIN (governance design 8b.1): staff accounts are security events. */
+    static final Set<String> APPROVAL_QUEUES = Set.of(STAFF_QUEUE);
+    public static final List<String> DLQS = QUEUES.stream().map(queue -> queue + ".dlq").toList();
     private static final String DLX = "agricontract.product.dlx";
 
     @Bean
@@ -82,9 +91,27 @@ public class RabbitMQConfig {
             Queue dlq = QueueBuilder.durable(queueName + ".dlq").build();
             declarables.addAll(List.of(queue, dlq,
                     BindingBuilder.bind(queue).to(contracts).with(routingKey),
-                    BindingBuilder.bind(dlq).to(dlx).with(routingKey)));
+                    BindingBuilder.bind(dlq).to(dlx).with(routingKey),
+                    BindingBuilder.bind(dlq).to(dlx).with(queueName)));
         }
         return new Declarables(declarables);
+    }
+
+    @Bean
+    public Declarables staffAccountDeclarables() {
+        TopicExchange users = new TopicExchange("agricontract.user", true, false);
+        DirectExchange dlx = new DirectExchange(DLX, true, false);
+        Queue queue = QueueBuilder.durable(STAFF_QUEUE).deadLetterExchange(DLX).build();
+        Queue dlq = QueueBuilder.durable(STAFF_QUEUE + ".dlq").build();
+        return new Declarables(users, dlx, queue, dlq,
+                BindingBuilder.bind(queue).to(users).with(DeadLetterQueues.STAFF_ACCOUNT_CHANGED),
+                BindingBuilder.bind(dlq).to(dlx).with(DeadLetterQueues.STAFF_ACCOUNT_CHANGED),
+                BindingBuilder.bind(dlq).to(dlx).with(STAFF_QUEUE));
+    }
+
+    @Bean
+    public DeadLetterQueues deadLetterQueues() {
+        return new DeadLetterQueues("product", QUEUES, APPROVAL_QUEUES, STAFF_QUEUE);
     }
 
     // Our queues and DLQs only; the agricontract.files exchange is file-service's and is bound by FilesExchangeBinder.
@@ -96,7 +123,8 @@ public class RabbitMQConfig {
             String routingKey = queueName.substring(QUEUE_PREFIX.length());
             Queue queue = QueueBuilder.durable(queueName).deadLetterExchange(DLX).build();
             Queue dlq = QueueBuilder.durable(queueName + ".dlq").build();
-            declarables.addAll(List.of(queue, dlq, BindingBuilder.bind(dlq).to(dlx).with(routingKey)));
+            declarables.addAll(List.of(queue, dlq, BindingBuilder.bind(dlq).to(dlx).with(routingKey),
+                    BindingBuilder.bind(dlq).to(dlx).with(queueName)));
         }
         return new Declarables(declarables);
     }
@@ -130,10 +158,11 @@ public class RabbitMQConfig {
 
     @Bean
     @ConditionalOnProperty(name = "product.dlq-monitor.enabled", havingValue = "true", matchIfMissing = true)
-    public DlqMonitor productDlqMonitor(CachingConnectionFactory connectionFactory,
+    public DlqMonitor productDlqMonitor(CachingConnectionFactory connectionFactory, DeadLetters deadLetters,
                                         @Value("${product.dlq-monitor.timeout-ms:3000}") int timeout,
                                         @Value("${product.dlq-monitor.interval-ms:300000}") long interval) {
-        return new DlqMonitor(connectionFactory.getRabbitConnectionFactory(), timeout, interval);
+        return new DlqMonitor(connectionFactory.getRabbitConnectionFactory(), timeout, interval,
+                deadLetters::countWaiting);
     }
 
     @Bean
