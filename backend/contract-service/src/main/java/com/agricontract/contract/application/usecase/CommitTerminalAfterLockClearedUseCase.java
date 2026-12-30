@@ -11,6 +11,7 @@ import com.agricontract.contract.domain.model.termination.ContractTermination;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.repository.ContractRepository;
 import com.agricontract.contract.domain.repository.ContractTerminationRepository;
+import com.agricontract.contract.domain.repository.MilestoneRepository;
 import com.agricontract.contract.domain.repository.RemedyDecisionRepository;
 import com.agricontract.contract.domain.repository.SignatureRepository;
 import com.agricontract.contract.domain.model.signature.Signature;
@@ -18,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -37,6 +39,7 @@ public class CommitTerminalAfterLockClearedUseCase {
     private final ContractRepository contracts;
     private final RemedyDecisionRepository remedyDecisions;
     private final ContractTerminationRepository terminations;
+    private final MilestoneRepository milestones;
     private final ContractEventPublisher events;
     private final SignatureRepository signatures;
     private final Clock clock;
@@ -91,12 +94,16 @@ public class CommitTerminalAfterLockClearedUseCase {
                             + decisionId));
             ContractTermination termination = terminations.findByRemedyDecisionId(decisionId).orElseThrow(() ->
                     new IllegalStateException("Decision " + decisionId + " has no termination record"));
-            events.contractTerminated(contract, termination, decision, now, command.correlationId(),
+            // Nothing changes on the milestones while the contract waits (TerminationGuard.requireOperating).
+            BigDecimal undelivered = termination.undeliveredQuantity(milestones.findByContractId(command.contractId()));
+            events.contractTerminated(contract, termination, decision, undelivered, now, command.correlationId(),
                     command.eventId());
             events.contractTerminatedNoticeRequested(contract, termination, decision, milestoneRefunds(termination),
                     now, command.correlationId(), command.eventId());
-            log.info("event=contract_terminated contractId={} decisionId={} terminationType={} eventId={}",
-                    command.contractId(), decisionId, termination.terminationType(), command.eventId());
+            log.info("event=contract_terminated contractId={} decisionId={} terminationType={}"
+                            + " undeliveredKg={} eventId={}", command.contractId(), decisionId,
+                    termination.terminationType(), undelivered == null ? null : undelivered.toPlainString(),
+                    command.eventId());
             if (contract.getStatus() == ContractStatus.SUPERSEDED) {
                 activateReplacement(contract, now);
             }

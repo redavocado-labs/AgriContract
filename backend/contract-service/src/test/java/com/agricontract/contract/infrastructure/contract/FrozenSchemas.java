@@ -25,6 +25,12 @@ public final class FrozenSchemas {
     }
 
     public static void assertEvent(String definition, JsonNode instance) throws IOException {
+        assertEventWithPlanned(definition, instance);
+    }
+
+    /** The same, for an event that already sends these x-planned-properties (the docs PR promotes them later). */
+    public static void assertEventWithPlanned(String definition, JsonNode instance, String... planned)
+            throws IOException {
         ObjectNode schema = read("events/golden-flow-events.yaml");
         // Resolve the external envelope locally: no network access, no copied contract.
         ObjectNode envelope = read("events/event-envelope.yaml");
@@ -32,6 +38,7 @@ public final class FrozenSchemas {
         ((ObjectNode) envelope.path("properties").path("subject")).put("$ref", "#/$defs/envelope/$defs/subject");
         ((ObjectNode) schema.get("$defs")).set("envelope", envelope);
         replaceEnvelopeRef(schema);
+        promote(schema.at("/$defs/" + definition), planned);
         schema.remove("oneOf");
         schema.put("$ref", "#/$defs/" + definition);
         assertThat(FACTORY.getSchema(schema, CONFIG).validate(instance)).as(definition).isEmpty();
@@ -56,6 +63,18 @@ public final class FrozenSchemas {
 
     private static ObjectNode read(String file) throws IOException {
         return (ObjectNode) YAML.readTree(Path.of(System.getProperty("contracts.directory"), file).toFile());
+    }
+
+    private static void promote(JsonNode node, String... planned) {
+        if (node.path("x-planned-properties").isObject()) {
+            for (String field : planned) {
+                JsonNode property = node.path("x-planned-properties").path(field);
+                if (!property.isMissingNode()) {
+                    ((ObjectNode) node.get("properties")).set(field, property);
+                }
+            }
+        }
+        node.elements().forEachRemaining(child -> promote(child, planned));
     }
 
     private static void replaceEnvelopeRef(JsonNode node) {

@@ -160,12 +160,12 @@ class OutboxContractEventPublisherTest {
         publisher.offerWithdrawnTerminated(contract, SignerRole.SELLER, WITHDRAWN_AT);
 
         JsonNode json = new ObjectMapper().readTree(new EventEnvelopeCodec().toJson(appended()));
-        FrozenSchemas.assertEvent("contractTerminated", json);
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", json, "undeliveredQuantity");
         assertThat(json.at("/eventType").asText()).isEqualTo("contract.terminated");
         assertThat(json.at("/payload/terminationType").asText()).isEqualTo("WITHDRAW_OFFER");
         assertThat(json.at("/payload/requestedBy").asText()).isEqualTo("SELLER");
         for (String field : new String[] {"finalBreachingRole", "breachReasonCode", "remedyDecisionId",
-                "breachCaseId", "supersededByContractId", "replacesContractId"}) {
+                "breachCaseId", "supersededByContractId", "replacesContractId", "undeliveredQuantity"}) {
             assertThat(json.at("/payload").has(field)).as(field + " on the wire").isTrue();
             assertThat(json.at("/payload/" + field).isNull()).as(field).isTrue();
         }

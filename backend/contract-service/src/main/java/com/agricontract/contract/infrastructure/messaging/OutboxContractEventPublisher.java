@@ -78,6 +78,7 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     static final String CONTRACT_ACTIVATED_REQUESTED = "notification.contract_activated_requested";
     static final String TERMS_REVISED = "contract.terms_revised";
     static final String WITHDRAW_OFFER = "WITHDRAW_OFFER";
+    static final String UNDELIVERED_QUANTITY = "undeliveredQuantity";
     static final String MILESTONE_FUNDING_REQUESTED = "milestone.funding_requested";
     static final String MILESTONE_SELLER_WEIGHED = "milestone.seller_weighed";
     static final String MILESTONE_BUYER_RECEIVED = "milestone.buyer_received";
@@ -280,11 +281,16 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void contractTerminated(Contract contract, ContractTermination termination, RemedyDecision decision,
-                                   Instant terminatedAt, String correlationId, String causationId) {
+                                   BigDecimal undeliveredQuantity, Instant terminatedAt, String correlationId,
+                                   String causationId) {
         requireTerminated(contract, termination, decision, CONTRACT_TERMINATED);
         String contractId = uuid(contract.getContractId().value(), "contractId");
+        Map<String, Object> payload = decidedTermination(contract, contractId, termination, decision);
+        // Not in decidedTermination: the notification command is a closed schema without it.
+        payload.put(UNDELIVERED_QUANTITY, undeliveredQuantity == null ? null
+                : new BigDecimal(undeliveredQuantity.stripTrailingZeros().toPlainString()));
         outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED, 1, terminatedAt, PRODUCER,
-                contractId, correlationId, causationId, null, decidedTermination(contract, contractId, termination, decision)));
+                contractId, correlationId, causationId, null, payload));
     }
 
     /** notification-commands.yaml contractTerminatedRequested for a decided termination (D105): both parties. */
@@ -536,8 +542,11 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     public void offerWithdrawnTerminated(Contract contract, SignerRole requestedBy, Instant withdrawnAt) {
         requireWithdrawn(contract, CONTRACT_TERMINATED);
         String contractId = uuid(contract.getContractId().value(), "contractId");
+        Map<String, Object> payload = withdrawOfferTermination(contractId, requestedBy);
+        // contract.withdrawn already gives the whole reservation back.
+        payload.put(UNDELIVERED_QUANTITY, null);
         outbox.append(new EventEnvelope(UUID.randomUUID(), CONTRACT_TERMINATED, 1, withdrawnAt, PRODUCER, contractId,
-                contractId, null, null, withdrawOfferTermination(contractId, requestedBy)));
+                contractId, null, null, payload));
     }
 
     /** notification-commands.yaml contractTerminatedRequested, WITHDRAW_OFFER: no legs; to the other party, or to both when it expired. */

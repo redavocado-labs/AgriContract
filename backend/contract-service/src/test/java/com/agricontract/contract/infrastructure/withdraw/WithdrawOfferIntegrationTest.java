@@ -181,7 +181,7 @@ class WithdrawOfferIntegrationTest {
         FrozenSchemas.assertEvent("contractWithdrawn", withdrawn.get(0));
         List<JsonNode> terminated = outbox("contract.terminated");
         assertThat(terminated).hasSize(1);
-        FrozenSchemas.assertEvent("contractTerminated", terminated.get(0));
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", terminated.get(0), "undeliveredQuantity");
         assertThat(terminated.get(0).at("/payload/terminationType").asText()).isEqualTo("WITHDRAW_OFFER");
         assertThat(terminated.get(0).at("/payload/requestedBy").asText()).isEqualTo("BUYER");
         List<JsonNode> notices = outbox("notification.contract_terminated_requested");
@@ -311,7 +311,7 @@ class WithdrawOfferIntegrationTest {
         FrozenSchemas.assertEvent("contractWithdrawn", withdrawn.get(0));
         List<JsonNode> terminated = outbox("contract.terminated");
         assertThat(terminated).hasSize(1);
-        FrozenSchemas.assertEvent("contractTerminated", terminated.get(0));
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", terminated.get(0), "undeliveredQuantity");
         assertThat(terminated.get(0).at("/payload/terminationType").asText()).isEqualTo("WITHDRAW_OFFER");
         assertThat(terminated.get(0).at("/payload/requestedBy").asText()).isEqualTo("SYSTEM");
         List<JsonNode> notices = outbox("notification.contract_terminated_requested");

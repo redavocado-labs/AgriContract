@@ -71,6 +71,7 @@ import com.agricontract.contract.domain.model.remedy.RemedyType;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
 import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
 import com.agricontract.contract.domain.model.termination.TerminationType;
+import com.agricontract.contract.domain.model.terms.MilestoneTerm;
 import com.agricontract.contract.domain.model.terms.VndAmount;
 import com.agricontract.contract.infrastructure.persistence.signature.JdbcSignatureRepository;
 import com.agricontract.contract.infrastructure.terms.ContractTermsConfiguration;
@@ -80,6 +81,7 @@ import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.EventingAutoConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -230,7 +232,7 @@ class ContractTerminalGuardIntegrationTest {
         consumer.onLockCleared(message(lockCleared(List.of(decisionId))));
 
         JsonNode event = outbox("contract.terminated").get(0);
-        FrozenSchemas.assertEvent("contractTerminated", event);
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", event, "undeliveredQuantity");
         assertThat(event.at("/payload/terminationType").asText()).isEqualTo("TERMINATION_FOR_BREACH");
         assertThat(event.at("/payload/finalBreachingRole").asText()).isEqualTo("SELLER");
         assertThat(event.at("/payload/breachReasonCode").asText()).isEqualTo("QUALITY_BELOW_COMMITTED");
@@ -433,7 +435,7 @@ class ContractTerminalGuardIntegrationTest {
         List<JsonNode> terminated = outbox("contract.terminated");
         assertThat(terminated).hasSize(1);
         JsonNode event = terminated.getFirst();
-        FrozenSchemas.assertEvent("contractTerminated", event);
+        FrozenSchemas.assertEventWithPlanned("contractTerminated", event, "undeliveredQuantity");
         assertThat(event.get("causationId").asText()).isEqualTo(cleared.eventId().toString());
         assertThat(event.at("/payload/terminationType").asText()).isEqualTo("MUTUAL_TERMINATION");
         assertThat(event.at("/payload/requestedBy").asText()).isEqualTo("SELLER");
@@ -442,6 +444,7 @@ class ContractTerminalGuardIntegrationTest {
         assertThat(event.at("/payload/remedyDecisionId").asText()).isEqualTo(decisionId);
         assertThat(event.at("/payload/affectedMilestoneIds")).extracting(JsonNode::asText)
                 .containsExactlyElementsOf(abandonedIds);
+        assertThat(event.at("/payload/undeliveredQuantity").decimalValue()).isEqualByComparingTo(totalQuantity());
 
         List<JsonNode> mails = outbox("notification.contract_terminated_requested");
         assertThat(mails).hasSize(1);
@@ -618,6 +621,11 @@ class ContractTerminalGuardIntegrationTest {
     private List<String> consents(String action) {
         return jdbc.queryForList("SELECT actor_user_id FROM consent_evidence WHERE action_type = ? AND subject_id = ?",
                 String.class, action, id());
+    }
+
+    private static BigDecimal totalQuantity() {
+        return input().milestoneSchedule().stream().map(MilestoneTerm::committedQuantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private List<Milestone> insertMilestones(boolean lockFirst) {
