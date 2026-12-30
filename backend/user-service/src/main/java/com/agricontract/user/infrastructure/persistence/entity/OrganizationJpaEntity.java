@@ -62,6 +62,9 @@ public class OrganizationJpaEntity {
     @Column(name = "bank_account_number", length = 19)
     private String bankAccountNumber;
 
+    @Column(name = "bank_account_holder_name", length = 200)
+    private String bankAccountHolderName;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

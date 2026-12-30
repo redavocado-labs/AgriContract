@@ -29,7 +29,7 @@ public record OrganizationApplicationRequest(
         @Valid LegalRepresentative legalRepresentative,
         Set<OrganizationPermission> requestedPermissions,
         LocalDate authorizationExpiresOn,
-        @NotNull @Valid BankAccount bankAccount,
+        @NotNull @Valid OrganizationBankAccountInput bankAccount,
         @NotNull Boolean confirmedBankAccount
 ) {
     static final String UUID_PATTERN = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
@@ -40,15 +40,6 @@ public record OrganizationApplicationRequest(
         @JsonAnySetter
         void rejectUnknownProperty(String name, Object value) {
             throw new IllegalArgumentException("Unknown property: legalRepresentative." + name);
-        }
-    }
-
-    // OrganizationBankAccountInput (D142).
-    public record BankAccount(@NotBlank @Size(min = 2, max = 20) String bankCode,
-                              @NotNull @Pattern(regexp = "^[0-9]{6,19}$") String accountNumber) {
-        @JsonAnySetter
-        void rejectUnknownProperty(String name, Object value) {
-            throw new IllegalArgumentException("Unknown property: bankAccount." + name);
         }
     }
 

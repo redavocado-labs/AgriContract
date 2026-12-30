@@ -43,6 +43,9 @@ public class OrganizationRepositoryImpl implements OrganizationRepository {
         entity.setLegalRepresentativeUserId(organization.getLegalRepresentativeUserId());
         entity.setLegalRepresentativeName(organization.getLegalRepresentativeName());
         entity.setLegalRepresentativeContact(organization.getLegalRepresentativeContact());
+        entity.setBankCode(organization.getBankCode());
+        entity.setBankAccountNumber(organization.getBankAccountNumber());
+        entity.setBankAccountHolderName(organization.getBankAccountHolderName());
         jpaRepository.saveAndFlush(entity);
     }
 

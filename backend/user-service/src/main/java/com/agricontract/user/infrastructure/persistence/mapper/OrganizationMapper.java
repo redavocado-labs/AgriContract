@@ -21,6 +21,7 @@ public interface OrganizationMapper {
         entity.setLegalRepresentativeUserId(domain.getLegalRepresentativeUserId());
         entity.setBankCode(domain.getBankCode());
         entity.setBankAccountNumber(domain.getBankAccountNumber());
+        entity.setBankAccountHolderName(domain.getBankAccountHolderName());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setVerifiedAt(domain.getVerifiedAt());
         return entity;
@@ -30,7 +31,7 @@ public interface OrganizationMapper {
         return Organization.reconstitute(e.getOrganizationId(), e.getTaxCode(), e.getType(), e.getTradingRole(),
                 e.getLegalName(), e.getAddress(), e.getStatus(), e.getLegalRepresentativeName(),
                 e.getLegalRepresentativeContact(), e.getLegalRepresentativeUserId(), e.getBankCode(),
-                e.getBankAccountNumber(), e.getCreatedAt(), e.getVerifiedAt(),
+                e.getBankAccountNumber(), e.getBankAccountHolderName(), e.getCreatedAt(), e.getVerifiedAt(),
                 e.getLockedUntil());
     }
 }

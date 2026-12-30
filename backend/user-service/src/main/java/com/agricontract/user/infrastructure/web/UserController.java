@@ -1,6 +1,10 @@
 package com.agricontract.user.infrastructure.web;
 
 import java.util.UUID;
+import com.agricontract.user.infrastructure.web.dto.ProfileChangeRequestBody;
+import com.agricontract.user.application.dto.ProfileChangeResponse;
+import com.agricontract.user.application.dto.RequestProfileChangeCommand;
+import com.agricontract.user.application.usecase.RequestProfileChangeUseCase;
 import com.agricontract.user.infrastructure.web.dto.UpdateMyProfileRequest;
 import com.agricontract.user.infrastructure.web.dto.BusinessTypeParam;
 import com.agricontract.user.application.usecase.UpdateMyProfileUseCase;
@@ -41,6 +45,7 @@ public class UserController {
     private final ConfirmEmailVerificationUseCase confirmEmailVerificationUseCase;
     private final UpdateMyProfileUseCase updateMyProfileUseCase;
     private final GetMyEligibilityUseCase getMyEligibilityUseCase;
+    private final RequestProfileChangeUseCase requestProfileChangeUseCase;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterUserResponse> register(
@@ -78,6 +83,16 @@ public class UserController {
                                                @AuthenticationPrincipal String userId) {
         return updateMyProfileUseCase.execute(new UpdateMyProfileCommand(userId, idempotencyKey, req.getPhone(),
                 req.getAddress(), req.getProvince(), req.getAbout()));
+    }
+
+    // Another bank account for the caller's organization (D142); the old one is used until two OPERATORs approve.
+    @PostMapping("/me/profile-change")
+    public ResponseEntity<ProfileChangeResponse> requestProfileChange(
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey,
+            @RequestBody @Valid ProfileChangeRequestBody req,
+            @AuthenticationPrincipal String userId) {
+        return ResponseEntity.status(201).body(requestProfileChangeUseCase.execute(new RequestProfileChangeCommand(
+                userId, idempotencyKey, req.bankAccount().bankCode(), req.bankAccount().accountNumber())));
     }
 
     // What the caller may do now and what blocks them (BUYER, SELLER).

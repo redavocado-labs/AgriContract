@@ -100,7 +100,7 @@ class OrganizationReviewTest {
     private static OrganizationReview review() {
         OrganizationApplication application = OrganizationApplication.submit("app-1", "user-1", "0312345678",
                 OrganizationType.ENTERPRISE, TradingRole.SELLER, ApplicantCapacity.LEGAL_REPRESENTATIVE, null, null,
-                null, null, "VCB", "0011234567", true, true, List.of("doc-1"), NOW, LocalDate.of(2026, 12, 22));
+                null, null, "VCB", "0011234567", "CTY A", true, true, List.of("doc-1"), NOW, LocalDate.of(2026, 12, 22));
         return OrganizationReview.ofApplication("review-1", application, null, NOW);
     }
 

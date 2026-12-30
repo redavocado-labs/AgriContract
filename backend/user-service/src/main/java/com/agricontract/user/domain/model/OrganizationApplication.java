@@ -40,6 +40,8 @@ public class OrganizationApplication {
     private final LocalDate authorizationExpiresOn;
     private final String bankCode;
     private final String bankAccountNumber;
+    // As the bank returned it at the submission (D142); null for an application submitted before #884.
+    private final String bankAccountHolderName;
     private final boolean confirmedTaxLookup;
     private final boolean confirmedBankAccount;
     private final Instant submittedAt;
@@ -55,7 +57,8 @@ public class OrganizationApplication {
                                     String legalRepresentativeContact,
                                     Set<OrganizationPermission> requestedPermissions,
                                     LocalDate authorizationExpiresOn, String bankCode, String bankAccountNumber,
-                                    boolean confirmedTaxLookup, boolean confirmedBankAccount, Instant submittedAt,
+                                    String bankAccountHolderName, boolean confirmedTaxLookup,
+                                    boolean confirmedBankAccount, Instant submittedAt,
                                     List<String> documentIds, OrganizationApplicationStatus status,
                                     List<String> requestedDocuments, String rejectionReason, Instant decidedAt) {
         this.applicationId = Objects.requireNonNull(applicationId, "applicationId");
@@ -71,6 +74,7 @@ public class OrganizationApplication {
         this.authorizationExpiresOn = authorizationExpiresOn;
         this.bankCode = bankCode;
         this.bankAccountNumber = bankAccountNumber;
+        this.bankAccountHolderName = bankAccountHolderName;
         this.confirmedTaxLookup = confirmedTaxLookup;
         this.confirmedBankAccount = confirmedBankAccount;
         this.submittedAt = Objects.requireNonNull(submittedAt, "submittedAt");
@@ -92,7 +96,8 @@ public class OrganizationApplication {
                                                  String legalRepresentativeContact,
                                                  Set<OrganizationPermission> requestedPermissions,
                                                  LocalDate authorizationExpiresOn, String bankCode,
-                                                 String bankAccountNumber, boolean confirmedTaxLookup,
+                                                 String bankAccountNumber, String bankAccountHolderName,
+                                                 boolean confirmedTaxLookup,
                                                  boolean confirmedBankAccount, List<String> documentIds,
                                                  Instant now, LocalDate today) {
         if (taxCode == null || !TAX_CODE.matcher(taxCode).matches()) {
@@ -138,7 +143,8 @@ public class OrganizationApplication {
         return new OrganizationApplication(applicationId, applicantUserId, taxCode, type, tradingRole, capacity,
                 legalRepresentativeName == null ? null : legalRepresentativeName.trim(),
                 legalRepresentativeContact == null ? null : legalRepresentativeContact.trim(), permissions,
-                authorizationExpiresOn, bankCode, bankAccountNumber, true, true, now, documentIds,
+                authorizationExpiresOn, bankCode, bankAccountNumber,
+                Objects.requireNonNull(bankAccountHolderName, "bankAccountHolderName"), true, true, now, documentIds,
                 OrganizationApplicationStatus.SUBMITTED, List.of(), null, null);
     }
 
@@ -148,7 +154,8 @@ public class OrganizationApplication {
                                                        String legalRepresentativeContact,
                                                        Set<OrganizationPermission> requestedPermissions,
                                                        LocalDate authorizationExpiresOn, String bankCode,
-                                                       String bankAccountNumber, boolean confirmedTaxLookup,
+                                                       String bankAccountNumber, String bankAccountHolderName,
+                                                       boolean confirmedTaxLookup,
                                                        boolean confirmedBankAccount, Instant submittedAt,
                                                        List<String> documentIds,
                                                        OrganizationApplicationStatus status,
@@ -156,7 +163,8 @@ public class OrganizationApplication {
                                                        Instant decidedAt) {
         return new OrganizationApplication(applicationId, applicantUserId, taxCode, type, tradingRole, capacity,
                 legalRepresentativeName, legalRepresentativeContact, requestedPermissions, authorizationExpiresOn,
-                bankCode, bankAccountNumber, confirmedTaxLookup, confirmedBankAccount, submittedAt, documentIds,
+                bankCode, bankAccountNumber, bankAccountHolderName, confirmedTaxLookup, confirmedBankAccount,
+                submittedAt, documentIds,
                 status, requestedDocuments, rejectionReason, decidedAt);
     }
 

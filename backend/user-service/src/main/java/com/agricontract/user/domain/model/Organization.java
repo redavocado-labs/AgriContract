@@ -22,10 +22,12 @@ public class Organization {
     private final TradingRole tradingRole;
     private final String legalName;
     private final String address;
-    private final String bankCode;
-    private final String bankAccountNumber;
     private final Instant createdAt;
     private final Instant verifiedAt;
+    private String bankCode;
+    private String bankAccountNumber;
+    // As the bank returned it (D142); null for an organization approved before the lookup existed (#884).
+    private String bankAccountHolderName;
     private OrganizationStatus status;
     private String legalRepresentativeName;
     private String legalRepresentativeContact;
@@ -37,7 +39,7 @@ public class Organization {
                          String legalName, String address, OrganizationStatus status,
                          String legalRepresentativeName, String legalRepresentativeContact,
                          String legalRepresentativeUserId, String bankCode, String bankAccountNumber,
-                         Instant createdAt, Instant verifiedAt) {
+                         String bankAccountHolderName, Instant createdAt, Instant verifiedAt) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.taxCode = Objects.requireNonNull(taxCode, "taxCode");
         this.type = Objects.requireNonNull(type, "type");
@@ -50,6 +52,7 @@ public class Organization {
         this.legalRepresentativeUserId = legalRepresentativeUserId;
         this.bankCode = bankCode;
         this.bankAccountNumber = bankAccountNumber;
+        this.bankAccountHolderName = bankAccountHolderName;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.verifiedAt = verifiedAt;
     }
@@ -68,18 +71,20 @@ public class Organization {
                 application.getLegalRepresentativeName(),
                 applicantIsRepresentative ? null : application.getLegalRepresentativeContact(),
                 applicantIsRepresentative ? application.getApplicantUserId() : null,
-                application.getBankCode(), application.getBankAccountNumber(), at, at);
+                application.getBankCode(), application.getBankAccountNumber(),
+                application.getBankAccountHolderName(), at, at);
     }
 
     public static Organization reconstitute(String organizationId, String taxCode, OrganizationType type,
                                             TradingRole tradingRole, String legalName, String address,
                                             OrganizationStatus status, String legalRepresentativeName,
                                             String legalRepresentativeContact, String legalRepresentativeUserId,
-                                            String bankCode, String bankAccountNumber, Instant createdAt,
+                                            String bankCode, String bankAccountNumber,
+                                            String bankAccountHolderName, Instant createdAt,
                                             Instant verifiedAt, Instant lockedUntil) {
         Organization organization = new Organization(organizationId, taxCode, type, tradingRole, legalName, address, status,
                 legalRepresentativeName, legalRepresentativeContact, legalRepresentativeUserId, bankCode,
-                bankAccountNumber, createdAt, verifiedAt);
+                bankAccountNumber, bankAccountHolderName, createdAt, verifiedAt);
         organization.lockedUntil = lockedUntil;
         return organization;
     }
@@ -106,6 +111,13 @@ public class Organization {
         this.legalRepresentativeUserId = userId;
     }
 
+    /** Two OPERATORs approved another bank account (design §10.6c); later transfers go to it. */
+    public void bankAccountChanged(String bankCode, String accountNumber, String holderName) {
+        this.bankCode = Objects.requireNonNull(bankCode, "bankCode");
+        this.bankAccountNumber = Objects.requireNonNull(accountNumber, "accountNumber");
+        this.bankAccountHolderName = Objects.requireNonNull(holderName, "holderName");
+    }
+
     public boolean isVerified() {
         return status == OrganizationStatus.VERIFIED;
     }
@@ -119,7 +131,7 @@ public class Organization {
     }
 
     /** "****1234": last 4 digits only (D142); null stays null. */
-    static String mask(String accountNumber) {
+    public static String mask(String accountNumber) {
         if (accountNumber == null) {
             return null;
         }

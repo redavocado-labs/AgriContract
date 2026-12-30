@@ -3,6 +3,7 @@ package com.agricontract.user.infrastructure.config;
 import com.agricontract.user.application.exception.InvalidEventPayloadException;
 import com.agricontract.user.infrastructure.messaging.DlqMonitor;
 import com.agricontract.user.infrastructure.messaging.OutboxConsentChangePublisher;
+import com.agricontract.user.infrastructure.messaging.OutboxOrganizationBankAccountPublisher;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
@@ -54,6 +55,8 @@ public class RabbitConfiguration {
     public static final String FILE_FAILED_KEY = "file.failed";
     static final String AUDIT_DLX = "agricontract.audit.dlx";
     static final String AUDIT_CONSENT_QUEUE = "audit-svc." + OutboxConsentChangePublisher.EVENT_TYPE;
+    static final String BANK_DLX = "agricontract.bank.dlx";
+    static final String BANK_ACCOUNT_SET_QUEUE = "bank-svc." + OutboxOrganizationBankAccountPublisher.EVENT_TYPE;
     public static final List<String> DLQS = List.of(REPUTATION_LOCK_DLQ, FILE_READY_QUEUE + ".dlq",
             FILE_FAILED_QUEUE + ".dlq");
 
@@ -99,6 +102,20 @@ public class RabbitConfiguration {
         return new Declarables(dlx, queue, dlq,
                 BindingBuilder.bind(queue).to(userExchange).with(OutboxConsentChangePublisher.EVENT_TYPE),
                 BindingBuilder.bind(dlq).to(dlx).with(OutboxConsentChangePublisher.EVENT_TYPE));
+    }
+
+    // The outbox poller stops its batch on an event no queue receives, and bank-service consumes this one only from
+    // #797 on: without the queue the first verified organization would hold back every later event and mail. Declared
+    // as bank-service declares its own queues (RabbitConfiguration.commandQueue), so its declaration is then a no-op
+    // and the accounts set meanwhile are waiting for it.
+    @Bean
+    Declarables bankAccountSetDeclarables(TopicExchange userExchange) {
+        DirectExchange dlx = new DirectExchange(BANK_DLX, true, false);
+        Queue queue = QueueBuilder.durable(BANK_ACCOUNT_SET_QUEUE).deadLetterExchange(BANK_DLX).build();
+        Queue dlq = QueueBuilder.durable(BANK_ACCOUNT_SET_QUEUE + ".dlq").build();
+        return new Declarables(dlx, queue, dlq,
+                BindingBuilder.bind(queue).to(userExchange).with(OutboxOrganizationBankAccountPublisher.EVENT_TYPE),
+                BindingBuilder.bind(dlq).to(dlx).with(OutboxOrganizationBankAccountPublisher.EVENT_TYPE));
     }
 
     @Bean

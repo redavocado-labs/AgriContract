@@ -10,7 +10,7 @@ public interface OrganizationRepository {
     // DuplicateOrganizationException (taxCode UNIQUE, also for two approvals at once).
     void insert(Organization organization);
 
-    // Status or representative account of an existing organization. Caller's transaction.
+    // Status, representative or bank account of an existing organization. Caller's transaction.
     void update(Organization organization);
 
     Optional<Organization> findById(String organizationId);

@@ -58,6 +58,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/admin/**").denyAll()
                         // Organization applications and the caller's own organization (#836)
                         .requestMatchers(HttpMethod.POST, "/api/v1/organizations/applications",
+                                "/api/v1/organizations/bank-account-lookup",
                                 "/api/v1/organizations/applications/*/documents",
                                 "/api/v1/organizations/me/representative-changes").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/organizations/applications/mine",
@@ -91,6 +92,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",
                                 "/api/v1/users/me/kyc/resubmit").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me/eligibility").hasAnyRole("BUYER", "SELLER")
+                        // requestProfileChange; the use case checks ADMINISTER (#884)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users/me/profile-change")
+                                .hasAnyRole("BUYER", "SELLER")
                         // updateMyProfile acts on the principal's own profile (#911)
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/users/me").authenticated()
                         // Profile reads need an end-user principal (design §4.1): /me is the owner's own profile, and
