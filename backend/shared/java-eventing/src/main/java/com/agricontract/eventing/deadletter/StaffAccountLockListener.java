@@ -42,7 +42,7 @@ public class StaffAccountLockListener {
             throw new AmqpRejectAndDontRequeueException("Not a user.staff_account_changed event");
         }
         if ("LOCKED".equals(action)) {
-            deadLetters.cancelProposalsOf(userId.toLowerCase(), event);
+            deadLetters.onStaffLocked(userId, event);
         }
     }
 }

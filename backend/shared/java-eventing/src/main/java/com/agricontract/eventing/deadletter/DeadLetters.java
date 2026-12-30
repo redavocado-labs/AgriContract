@@ -6,11 +6,13 @@ import com.agricontract.web.error.ApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 
 /**
@@ -93,21 +95,33 @@ public class DeadLetters {
         });
     }
 
-    /** The proposer's account was locked: their pending proposals go back to OPEN. A repeated event is skipped. */
-    void cancelProposalsOf(String userId, EventEnvelope lock) {
+    /** For the shared listener: claims the event and cancels in one transaction. A repeated event is skipped. */
+    void onStaffLocked(String userId, EventEnvelope lock) {
         transactions.executeWithoutResult(status -> {
-            if (!processedEvents.markProcessed(queues.staffQueue(), lock)) {
-                return;
-            }
-            List<String[]> proposals = store.lockProposalsOf(userId);
-            for (String[] proposal : proposals) {
-                store.apply(DeadLetterAction.CANCELLED, proposal[0], proposal[1], null, null,
-                        "The proposer's account was locked (event " + lock.eventId() + ")", null);
-            }
-            if (!proposals.isEmpty()) {
-                log.info("event=dead_letter_proposals_cancelled userId={} count={}", userId, proposals.size());
+            if (processedEvents.markProcessed(queues.staffQueue(), lock)) {
+                cancelProposalsOf(userId, lock.eventId());
             }
         });
+    }
+
+    /**
+     * The proposer's account was locked: their pending proposals go back to OPEN. For a service that turned the shared
+     * listener off: its own consumer calls this inside the transaction in which it claimed the event.
+     *
+     * @throws IllegalStateException without an active transaction
+     */
+    public void cancelProposalsOf(String userId, UUID lockEventId) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("cancelProposalsOf needs the caller's transaction");
+        }
+        List<String[]> proposals = store.lockProposalsOf(userId.toLowerCase());
+        for (String[] proposal : proposals) {
+            store.apply(DeadLetterAction.CANCELLED, proposal[0], proposal[1], null, null,
+                    "The proposer's account was locked (event " + lockEventId + ")", null);
+        }
+        if (!proposals.isEmpty()) {
+            log.info("event=dead_letter_proposals_cancelled userId={} count={}", userId, proposals.size());
+        }
     }
 
     /**

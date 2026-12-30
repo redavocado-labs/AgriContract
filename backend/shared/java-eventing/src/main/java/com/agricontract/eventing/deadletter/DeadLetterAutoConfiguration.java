@@ -11,6 +11,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.amqp.RabbitProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,11 +25,16 @@ import java.time.Duration;
  * deadLetterQueues (StaffAccountLockListener looks it up by name). The service also copies db/eventing/V2 into its
  * migrations, binds each queue's own name on its DLX to the .dlq, and lets OPERATOR and ADMIN reach
  * /api/v1/admin/dlq/{service} in its security chain.
+ *
+ * <p>A service that already consumes its staff queue sets {@value #STAFF_LISTENER_PROPERTY}=false, or two listeners
+ * would share the events; its own consumer then calls {@link DeadLetters#cancelProposalsOf}.
  */
 @AutoConfiguration(after = EventingAutoConfiguration.class)
 @ConditionalOnClass({JdbcTemplate.class, RabbitTemplate.class, RestController.class, ApiException.class})
 @ConditionalOnBean(DeadLetterQueues.class)
 public class DeadLetterAutoConfiguration {
+
+    static final String STAFF_LISTENER_PROPERTY = "agricontract.eventing.dead-letter.staff-listener-enabled";
 
     private static final Duration CONFIRM_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration STORE_RETRY_DELAY = Duration.ofSeconds(5);
@@ -56,6 +62,7 @@ public class DeadLetterAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(name = STAFF_LISTENER_PROPERTY, havingValue = "true", matchIfMissing = true)
     StaffAccountLockListener staffAccountLockListener(EventEnvelopeCodec codec, DeadLetters deadLetters) {
         return new StaffAccountLockListener(codec, deadLetters);
     }
