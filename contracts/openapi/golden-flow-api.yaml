@@ -2632,8 +2632,9 @@ paths:
       x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
-        User-service design §11. Calls Casso from the backend after the caller has given the TAX_LOOKUP
-        consent. Returns only the public tax-registry facts so the caller can confirm "this is my company";
+        User-service design §11. Calls Casso from the backend. No separate consent (D176): the
+        form tells the caller that the tax code is looked up at an outside service. Returns only the
+        public tax-registry facts so the caller can confirm "this is my company";
         never says whether the tax code already has an organization on the platform. No legal
         representative is returned (Casso does not provide one).
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
@@ -3384,7 +3385,7 @@ paths:
       x-roles: [OPERATOR]
       description: >-
         User-service §11. Calls Casso again for the tax code of the review (e.g. after SOURCE_UNAVAILABLE) and stores the
-        result on the review. Covered by the applicant's TAX_LOOKUP consent for this application. Logged with the operator.
+        result on the review. Logged with the operator.
       parameters:
         - {name: reviewId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -6315,9 +6316,9 @@ components:
             letterNumber: {type: [string, 'null']}
             authorizationExpiresAt: {type: [string, 'null'], format: date-time}
     ConsentCode:
-      enum: [TERMS_OF_USE, TAX_LOOKUP, RFQ_AUTO_INTRODUCTION, LISTING_AUTO_INTRODUCTION, SHARE_ORIGINAL_DOCUMENTS]
+      enum: [TERMS_OF_USE, RFQ_AUTO_INTRODUCTION, LISTING_AUTO_INTRODUCTION, SHARE_ORIGINAL_DOCUMENTS]
     ConsentScopeType:
-      enum: [PLATFORM, ORGANIZATION_APPLICATION, RFQ, LISTING, CONTRACT]
+      enum: [PLATFORM, RFQ, LISTING, CONTRACT]
     ConsentStatement:
       type: object
       additionalProperties: false
@@ -6336,7 +6337,7 @@ components:
       properties:
         code: {$ref: '#/components/schemas/ConsentCode'}
         scopeType: {$ref: '#/components/schemas/ConsentScopeType'}
-        scopeId: {type: string, description: 'PLATFORM uses "platform"; ORGANIZATION_APPLICATION uses the tax code; otherwise the RFQ, listing or contract id.'}
+        scopeId: {type: string, description: 'PLATFORM uses "platform"; otherwise the RFQ, listing or contract id.'}
         granted: {type: boolean}
         statementVersion: {type: string}
         presentedStatementHash: {type: string, pattern: '^[0-9a-f]{64}$'}
