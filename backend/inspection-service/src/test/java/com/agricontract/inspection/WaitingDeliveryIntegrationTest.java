@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 
 /** Production consumer, transaction runner, outbox bean and scheduled publisher; no notification-service process. */
 @SpringBootTest(properties = {"SERVICE_INTERNAL_SECRET=test-service", "GATEWAY_INTERNAL_SECRET=test-gateway",
-        "inspection.assignment.scheduler-enabled=false", "inspection.dlq-monitor.enabled=false",
+        "inspection.assignment.scheduler-enabled=false", "inspection.dlq-monitor.enabled=false", "inspection.dead-letter-ingestion.enabled=false",
         "VIETNAM_HOLIDAYS=2026-01-01"})
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

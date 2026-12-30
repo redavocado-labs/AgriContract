@@ -103,6 +103,7 @@ public class ManageGovernanceActions {
                 actions.cancel(action.id(), now);
                 events.recorded(action, "CANCELLED", null, "PROPOSER_LOCKED", now);
             }
+            actions.cancelDeadLetterProposals(userId);
         });
     }
 

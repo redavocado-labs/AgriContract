@@ -150,8 +150,12 @@ processed-event claim, assignment changes, and outbox writes commit together.
 Invalid payloads go directly to the DLQ. Transient failures use the listener retry policy.
 
 `inspection-svc.user.staff_account_changed` receives staff events from `agricontract.user`.
-The passive DLQ monitor includes its `.dlq` and `inspection-svc.inspection.level1_5_requested.dlq`.
-It checks queues without consuming messages, using an isolated connection with bounded timeouts.
-It warns on nonempty queues or probe failures without logging payloads or broker details.
+The service persists deliveries from all four owned DLQs before acknowledgment and exposes metadata-only operations under `/api/v1/admin/dlq/inspection/**`. Apply the migrations and `ops/dead-letter-grants.sql` for the deployment's runtime account. The default Compose configuration uses `root`; that account is not restricted by these grants. Append-only enforcement requires a separate runtime account without broader schema, global, or inherited write privileges on `dead_letter_action`, plus a separate migration account configured through `spring.flyway.user` and `spring.flyway.password`. An unreadable envelope has no event ID and can only be parked; redelivery after commit but before ACK can create another such row.
+
+The monitor counts stored `OPEN` and `PROPOSED` records and passively probes the four broker DLQs using isolated connections. The passive broker count includes ready messages but not unacknowledged in-flight deliveries, so it is not a total of all broker-held messages. Probe and database failures are logged without payloads or broker details.
+
+Replay sends the stored bytes to the original queue with mandatory routing and publisher confirmation. Broker confirmation and MySQL commit are not atomic: a timeout or connection loss can leave the broker outcome unknown, and a retry can redeliver the original event ID. Consumers must retain their event-ID deduplication. A `503` means no confirmed database transition, not proof the broker did not accept the delivery.
+
+The current gateway has no route or access rule for `/api/v1/admin/dlq/inspection/**`; the service endpoint requires an authenticated gateway identity and is not reachable through the gateway until that routing is added in #1125.
 Configure `inspection.dlq-monitor.enabled` (default true), `.interval-ms` (300000),
 and `.timeout-ms` (3000) through Spring configuration.

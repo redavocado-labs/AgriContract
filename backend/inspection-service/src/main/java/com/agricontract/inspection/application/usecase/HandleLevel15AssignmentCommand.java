@@ -5,6 +5,7 @@ import com.agricontract.inspection.application.dto.Level15AssignmentCancelledCom
 import com.agricontract.inspection.application.dto.StaffAccountChangedCommand;
 import com.agricontract.inspection.application.port.ProcessedEvents;
 import com.agricontract.inspection.application.port.TransactionRunner;
+import com.agricontract.inspection.application.port.DeadLetterProposals;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,7 @@ public class HandleLevel15AssignmentCommand {
     private final ManageLevel15Assignments assignments;
     private final ProcessedEvents processedEvents;
     private final TransactionRunner transactions;
+    private final DeadLetterProposals deadLetters;
 
     public void requested(Level15AssignmentRequestedCommand command) {
         transactions.inReadCommittedTransaction(() -> {
@@ -33,6 +35,8 @@ public class HandleLevel15AssignmentCommand {
         transactions.inReadCommittedTransaction(() -> {
             if (processedEvents.claim(command.eventId(), command.eventType())) {
                 assignments.staffChanged(command);
+                if (command.action() == StaffAccountChangedCommand.Action.LOCKED)
+                    deadLetters.cancelForLockedStaff(command.userId());
             }
         });
     }

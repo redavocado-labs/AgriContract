@@ -48,6 +48,10 @@ public class InspectionConfiguration {
                         .requestMatchers(new AndRequestMatcher(new DispatcherTypeRequestMatcher(DispatcherType.ERROR),
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/dlq/inspection/messages").hasAnyRole("OPERATOR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/dlq/inspection/messages/*/decision").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/dlq/inspection/messages/*/replay",
+                                "/api/v1/admin/dlq/inspection/messages/*/park").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/inspections/*/milestones/*/report-files/*")
                                 .hasAnyRole("BUYER", "SELLER", "ARBITRATOR", "OPERATOR", "INSPECTOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/inspections/level2/reports/*/file").hasRole("OPERATOR")

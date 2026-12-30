@@ -24,6 +24,7 @@ public interface GovernanceActionStore {
     void lockProposer(UUID proposer);
     boolean claimStaffEvent(UUID eventId);
     List<Action> pendingByProposer(UUID proposer);
+    void cancelDeadLetterProposals(UUID proposer);
     void cancel(UUID actionId, Instant decidedAt);
     void appendOverride(Action action, UUID arbitrator);
     void decide(UUID actionId, String status, UUID arbitrator, String note, Instant decidedAt);

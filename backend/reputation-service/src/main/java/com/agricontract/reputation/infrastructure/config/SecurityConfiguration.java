@@ -54,6 +54,10 @@ public class SecurityConfiguration {
                         .requestMatchers(new AndRequestMatcher(new DispatcherTypeRequestMatcher(DispatcherType.ERROR),
                                 new AntPathRequestMatcher("/error"))).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/dlq/reputation/messages").hasAnyRole("OPERATOR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/dlq/reputation/messages/*/decision").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/dlq/reputation/messages/*/replay",
+                                "/api/v1/admin/dlq/reputation/messages/*/park").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/api/v1/reputation/*/public-summary").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/reputation/actions/propose").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/reputation/actions/*/approve",

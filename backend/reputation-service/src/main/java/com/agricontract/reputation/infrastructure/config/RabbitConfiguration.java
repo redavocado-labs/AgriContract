@@ -41,22 +41,49 @@ public class RabbitConfiguration {
             var dlq = QueueBuilder.durable(queue.getName() + ".dlq").build();
             var source = STRUCTURING_DETECTED.equals(key) ? analytics : exchange;
             declarations.addAll(List.of(queue, dlq, BindingBuilder.bind(queue).to(source).with(key),
-                    BindingBuilder.bind(dlq).to(dlx).with(key)));
+                    BindingBuilder.bind(dlq).to(dlx).with(key),
+                    BindingBuilder.bind(dlq).to(dlx).with(queueName)));
         }
         var users = new TopicExchange("agricontract.user", true, false);
         var staffQueue = QueueBuilder.durable(STAFF_QUEUE).deadLetterExchange(DLX).build();
         var staffDlq = QueueBuilder.durable(STAFF_QUEUE + ".dlq").build();
         declarations.addAll(List.of(users, staffQueue, staffDlq,
                 BindingBuilder.bind(staffQueue).to(users).with(STAFF_CHANGED),
-                BindingBuilder.bind(staffDlq).to(dlx).with(STAFF_CHANGED)));
+                BindingBuilder.bind(staffDlq).to(dlx).with(STAFF_CHANGED),
+                BindingBuilder.bind(staffDlq).to(dlx).with(STAFF_QUEUE)));
         return new Declarables(declarations);
     }
     @Bean
     @ConditionalOnProperty(name = "reputation.dlq-monitor.enabled", havingValue = "true", matchIfMissing = true)
     DlqMonitor reputationDlqMonitor(CachingConnectionFactory connection,
             @Value("${reputation.dlq-monitor.timeout-ms:3000}") int timeout,
-            @Value("${reputation.dlq-monitor.interval-ms:300000}") long interval) {
-        return new DlqMonitor(connection.getRabbitConnectionFactory(), timeout, interval);
+            @Value("${reputation.dlq-monitor.interval-ms:300000}") long interval,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        return new DlqMonitor(connection.getRabbitConnectionFactory(), timeout, interval, jdbc);
+    }
+    @Bean
+    SimpleRabbitListenerContainerFactory deadLetterListenerContainerFactory(ConnectionFactory connection) {
+        var factory = new SimpleRabbitListenerContainerFactory();
+        factory.setConnectionFactory(connection);
+        factory.setDefaultRequeueRejected(true);
+        factory.setPrefetchCount(1);
+        factory.setAdviceChain(RetryInterceptorBuilder.stateless().maxAttempts(3)
+                .backOffOptions(1000, 2, 4000)
+                .recoverer((message, cause) -> {
+                    throw new org.springframework.amqp.ImmediateRequeueAmqpException("Dead letter persistence unavailable");
+                }).build());
+        factory.setContainerCustomizer(container -> container.setMessagePropertiesConverter(
+                new org.springframework.amqp.rabbit.support.DefaultMessagePropertiesConverter() {
+                    @Override
+                    public MessageProperties toMessageProperties(com.rabbitmq.client.AMQP.BasicProperties source,
+                            com.rabbitmq.client.Envelope envelope, String charset) {
+                        var result = super.toMessageProperties(source, envelope, charset);
+                        result.getHeaders().clear();
+                        if (source.getHeaders() != null) result.setHeaders(source.getHeaders());
+                        return result;
+                    }
+                }));
+        return factory;
     }
     @Bean
     SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
