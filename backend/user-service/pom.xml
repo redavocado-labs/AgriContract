@@ -30,6 +30,12 @@
             <artifactId>java-web-error</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- 2 business days an account recovery waits (#876) -->
+        <dependency>
+            <groupId>com.agricontract</groupId>
+            <artifactId>java-business-calendar</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

@@ -13,6 +13,11 @@ import com.agricontract.user.application.dto.UpdateMyProfileCommand;
 import com.agricontract.user.application.dto.MyEligibilityResponse;
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
 import com.agricontract.user.application.dto.EmailVerificationSentResponse;
+import com.agricontract.user.application.dto.PhoneVerificationConfirmation;
+import com.agricontract.user.application.dto.PhoneVerificationSentResponse;
+import com.agricontract.user.application.usecase.ConfirmPhoneVerificationUseCase;
+import com.agricontract.user.application.usecase.SendPhoneVerificationCodeUseCase;
+import com.agricontract.user.infrastructure.web.dto.PhoneVerificationRequest;
 import com.agricontract.user.infrastructure.web.dto.RegisterUserResponse;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.usecase.ConfirmEmailVerificationUseCase;
@@ -46,6 +51,8 @@ public class UserController {
     private final UpdateMyProfileUseCase updateMyProfileUseCase;
     private final GetMyEligibilityUseCase getMyEligibilityUseCase;
     private final RequestProfileChangeUseCase requestProfileChangeUseCase;
+    private final SendPhoneVerificationCodeUseCase sendPhoneVerificationCodeUseCase;
+    private final ConfirmPhoneVerificationUseCase confirmPhoneVerificationUseCase;
 
     @PostMapping("/register")
     public ResponseEntity<RegisterUserResponse> register(
@@ -118,6 +125,27 @@ public class UserController {
         return switch (confirmEmailVerificationUseCase.execute(userId, req.code())) {
             case EmailVerificationConfirmation.Verified verified -> ResponseEntity.ok(verified.profile());
             case EmailVerificationConfirmation.Rejected rejected ->
+                    throw new InvalidVerificationCodeException(rejected.attemptsLeft());
+        };
+    }
+
+    // D141 (design §14): SMS code to the phone typed on the onboarding page, before the profile is submitted.
+    @PostMapping("/me/phone-verification")
+    public ResponseEntity<PhoneVerificationSentResponse> sendPhoneVerificationCode(
+            @AuthenticationPrincipal String userId,
+            @RequestBody @Valid PhoneVerificationRequest req
+    ) {
+        return ResponseEntity.status(202).body(sendPhoneVerificationCodeUseCase.execute(userId, req.phone()));
+    }
+
+    @PostMapping("/me/phone-verification/confirm")
+    public ResponseEntity<Void> confirmPhoneVerification(
+            @AuthenticationPrincipal String userId,
+            @RequestBody @Valid ConfirmEmailVerificationRequest req
+    ) {
+        return switch (confirmPhoneVerificationUseCase.execute(userId, req.code())) {
+            case PhoneVerificationConfirmation.Verified verified -> ResponseEntity.ok().build();
+            case PhoneVerificationConfirmation.Rejected rejected ->
                     throw new InvalidVerificationCodeException(rejected.attemptsLeft());
         };
     }

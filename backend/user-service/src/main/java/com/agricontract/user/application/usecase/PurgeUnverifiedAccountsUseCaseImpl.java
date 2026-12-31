@@ -10,6 +10,8 @@ import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.EmailVerificationChallengeRepository;
 import com.agricontract.user.domain.repository.KycDocumentRepository;
+import com.agricontract.user.domain.repository.PhoneRecoveryRepository;
+import com.agricontract.user.domain.repository.PhoneVerificationChallengeRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +44,8 @@ public class PurgeUnverifiedAccountsUseCaseImpl implements PurgeUnverifiedAccoun
     private final IdentityAccounts accounts;
     private final UserProfileRepository userProfileRepository;
     private final EmailVerificationChallengeRepository challengeRepository;
+    private final PhoneVerificationChallengeRepository phoneChallenges;
+    private final PhoneRecoveryRepository phoneRecoveries;
     private final KycDocumentRepository documents;
     private final KycFileStore fileStore;
     private final UnverifiedAccountPolicy policy;
@@ -89,6 +93,10 @@ public class PurgeUnverifiedAccountsUseCaseImpl implements PurgeUnverifiedAccoun
                 return Outcome.NEW_DOCUMENT;
             }
             documents.deleteAllByUser(userId);
+            // A phone code is keyed by the login, so it may exist without a profile.
+            phoneChallenges.deleteByUserId(userId);
+            phoneRecoveries.deleteChallenge(userId);
+            phoneRecoveries.deleteTicket(userId);
             if (profile.isPresent()) {
                 challengeRepository.deleteByUserId(userId);
                 userProfileRepository.deleteById(profile.get().getUserId());

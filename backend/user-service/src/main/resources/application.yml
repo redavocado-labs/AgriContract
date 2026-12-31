@@ -47,6 +47,20 @@ user:
     resend-cooldown-seconds: 60
     # #993: no fallback, like the internal secrets: the service refuses to start without a pepper.
     pepper: ${EMAIL_VERIFICATION_PEPPER}
+  # D141: SMS code for the onboarding phone, same rules as the email code (sendOtpSms, notification-service).
+  phone-verification:
+    expiry-seconds: 600
+    max-attempts: 5
+    resend-cooldown-seconds: 60
+  calendar:
+    # Comma-separated YYYY-MM-DD Vietnam public holidays (shared/java-business-calendar), for the 2 business days an
+    # account recovery waits (#876). Required: startup fails without it.
+    vietnam-holidays: ${VIETNAM_HOLIDAYS:}
+  # D141 (design §14): recoveries whose wait ended without an objection.
+  account-recovery:
+    completion:
+      enabled: ${ACCOUNT_RECOVERY_COMPLETION_ENABLED:true}
+      interval-ms: ${ACCOUNT_RECOVERY_COMPLETION_INTERVAL_MS:60000}
   # D59: self-registered accounts not verified within max-age of creation are deleted (Keycloak + profile).
   unverified-account:
     max-age: ${UNVERIFIED_ACCOUNT_MAX_AGE:PT24H}
@@ -99,7 +113,8 @@ logging:
   level:
     com.agricontract: ${LOG_LEVEL_AGRICONTRACT:INFO}
 
-# Verification email goes through notification-service (POST /internal/v1/notifications/otp-email, VERIFY_EMAIL).
+# Verification email and SMS go through notification-service (otp-email VERIFY_EMAIL, otp-sms VERIFY_PHONE and
+# RECOVER_ACCOUNT).
 notification-service:
   url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
 

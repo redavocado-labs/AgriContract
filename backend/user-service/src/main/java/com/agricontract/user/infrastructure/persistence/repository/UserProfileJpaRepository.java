@@ -88,6 +88,24 @@ public interface UserProfileJpaRepository extends JpaRepository<UserProfileJpaEn
 
     boolean existsByVerifiedEmailAndUserIdNot(String verifiedEmail, String userId);
 
+    @Query("""
+            select u.userId from UserProfileJpaEntity u
+            where u.verifiedPhone = :phone
+              and u.role in (com.agricontract.user.domain.model.vo.Role.BUYER,
+                             com.agricontract.user.domain.model.vo.Role.SELLER)
+            """)
+    Optional<String> findTraderIdByVerifiedPhone(@Param("phone") String phone);
+
+    @Query("""
+            select u.userId from UserProfileJpaEntity u
+            where u.verifiedEmail = :email
+              and u.role in (com.agricontract.user.domain.model.vo.Role.BUYER,
+                             com.agricontract.user.domain.model.vo.Role.SELLER)
+            """)
+    Optional<String> findTraderIdByVerifiedEmail(@Param("email") String email);
+
+    boolean existsByVerifiedPhoneAndUserIdNot(String verifiedPhone, String userId);
+
     // D45: the KYC queue lists only profiles whose proven address is still the contact address, the same rule as
     // UserProfile.isEmailVerified() (case-insensitive, like the unique key on verified_email).
     // pattern as in search.

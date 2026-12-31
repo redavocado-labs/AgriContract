@@ -19,7 +19,8 @@ public record InternalUserInfoResponse(String userId,
                                        VerificationStatus verificationStatus,
                                        Instant authorizationExpiresAt,
                                        Instant lockedUntil,
-                                       String phone
+                                       String phone,
+                                       boolean recoveryPending
 ) {
     // The phone must never reach a log (D186), and Spring logs response bodies through toString at DEBUG.
     @Override

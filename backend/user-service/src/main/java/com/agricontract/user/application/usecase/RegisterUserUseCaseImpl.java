@@ -9,9 +9,13 @@ import com.agricontract.user.application.service.EmailVerificationCodeIssuer;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
 import com.agricontract.user.domain.exception.EmailVerificationConflictException;
+import com.agricontract.user.domain.exception.PhoneAlreadyClaimedException;
+import com.agricontract.user.domain.exception.PhoneNotVerifiedException;
+import com.agricontract.user.domain.model.PhoneVerificationChallenge;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
 import com.agricontract.user.domain.model.vo.UserId;
+import com.agricontract.user.domain.repository.PhoneVerificationChallengeRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +27,8 @@ import java.time.Instant;
 // and the first code is emailed right after it is saved. Registration does not fail when that email does not go out,
 // since the profile is already stored; the result says so and the client offers a resend.
 // An existing profile is returned as is (200), whatever the body says, and gets no new code.
+// D141 (design §14): a new profile needs the phone verified by SMS code on the onboarding page, and the body phone must
+// be that number; otherwise 400 PHONE_NOT_VERIFIED. The phone becomes the profile's verified phone (one per account).
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -30,6 +36,7 @@ public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
     private final UserProfileRepository userProfileRepository;
     private final EmailVerificationCodeIssuer codeIssuer;
     private final MyProfiles myProfiles;
+    private final PhoneVerificationChallengeRepository phoneChallengeRepository;
 
     @Override
     public RegisterUserResult execute(RegisterUserCommand command) {
@@ -47,16 +54,26 @@ public class RegisterUserUseCaseImpl implements RegisterUserUseCase {
         if (userProfileRepository.isEmailVerifiedByAnotherUser(command.email(), userId)) {
             throw new EmailAlreadyClaimedException();
         }
+        PhoneVerificationChallenge phoneProof = phoneChallengeRepository.findByUserId(userId.value())
+                .filter(challenge -> challenge.proves(command.phone()))
+                .orElseThrow(PhoneNotVerifiedException::new);
+        if (userProfileRepository.isPhoneVerifiedByAnotherUser(phoneProof.getPhone(), userId)) {
+            throw new PhoneAlreadyClaimedException();
+        }
         UserProfile saved;
         try {
             ContactInfo contactInfo = new ContactInfo(command.email(), command.phone(), command.address());
-            saved = userProfileRepository.save(
-                    UserProfile.create(userId, command.organizationName(), command.role(), contactInfo)
-                            .withDetails(details));
+            UserProfile profile = UserProfile.create(userId, command.organizationName(), command.role(), contactInfo)
+                    .withDetails(details);
+            profile.markPhoneVerified(phoneProof.getPhone(), phoneProof.getVerifiedAt());
+            // The unique key on verified_phone settles a race with another account (409 PHONE_ALREADY_CLAIMED).
+            saved = userProfileRepository.save(profile);
         } catch (UserAlreadyExistsException e) {
             UserProfile existing = userProfileRepository.findById(userId).orElseThrow(() -> e);
             return RegisterUserResult.existing(myProfiles.of(existing));
         }
+        // The proof is on the profile now; a leftover row would only be replaced by the next request.
+        phoneChallengeRepository.deleteByUserId(userId.value());
         return RegisterUserResult.created(myProfiles.of(saved), sendFirstCode(userId.value()));
     }
 

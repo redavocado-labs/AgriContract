@@ -14,6 +14,8 @@ import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.EmailVerificationChallengeRepository;
 import com.agricontract.user.domain.repository.KycDocumentRepository;
+import com.agricontract.user.domain.repository.PhoneRecoveryRepository;
+import com.agricontract.user.domain.repository.PhoneVerificationChallengeRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import com.agricontract.user.testsupport.DirectTransactionRunner;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,8 @@ class PurgeUnverifiedAccountsUseCaseImplTest {
     @Mock private IdentityAccounts accounts;
     @Mock private UserProfileRepository profiles;
     @Mock private EmailVerificationChallengeRepository challenges;
+    @Mock private PhoneVerificationChallengeRepository phoneChallenges;
+    @Mock private PhoneRecoveryRepository phoneRecoveries;
     @Mock private KycDocumentRepository documents;
     @Mock private KycFileStore fileStore;
 
@@ -52,7 +56,8 @@ class PurgeUnverifiedAccountsUseCaseImplTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new PurgeUnverifiedAccountsUseCaseImpl(accounts, profiles, challenges, documents, fileStore,
+        useCase = new PurgeUnverifiedAccountsUseCaseImpl(accounts, profiles, challenges, phoneChallenges,
+                phoneRecoveries, documents, fileStore,
                 new UnverifiedAccountPolicy(Duration.ofHours(24)), Clock.fixed(NOW, ZoneOffset.UTC),
                 new DirectTransactionRunner());
     }

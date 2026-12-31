@@ -30,6 +30,12 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import com.agricontract.user.application.dto.PhoneVerificationConfirmation;
+import com.agricontract.user.application.dto.PhoneVerificationSentResponse;
+import com.agricontract.user.domain.exception.PhoneAlreadyClaimedException;
+import com.agricontract.user.domain.exception.PhoneNotVerifiedException;
+import com.agricontract.user.application.usecase.ConfirmPhoneVerificationUseCase;
+import com.agricontract.user.application.usecase.SendPhoneVerificationCodeUseCase;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
@@ -71,6 +77,8 @@ class UserControllerTest {
     @MockBean private UpdateMyProfileUseCase updateMyProfileUseCase;
     @MockBean private GetMyEligibilityUseCase getMyEligibilityUseCase;
     @MockBean private RequestProfileChangeUseCase requestProfileChangeUseCase;
+    @MockBean private SendPhoneVerificationCodeUseCase sendPhoneVerificationCodeUseCase;
+    @MockBean private ConfirmPhoneVerificationUseCase confirmPhoneVerificationUseCase;
 
     private MockHttpServletRequestBuilder viaGateway(MockHttpServletRequestBuilder request) {
         return request
@@ -408,5 +416,79 @@ class UserControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
         verify(requestProfileChangeUseCase, times(1)).execute(any());
+    }
+
+    @Test
+    void sendPhoneVerificationCode_seller_accepted() throws Exception {
+        when(sendPhoneVerificationCodeUseCase.execute(CALLER_ID, "84912345678"))
+                .thenReturn(new PhoneVerificationSentResponse(Instant.parse("2026-12-20T10:10:00Z")));
+
+        mockMvc.perform(viaGateway(post("/api/v1/users/me/phone-verification"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"84912345678\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.expiresAt").exists());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"phone\":\"0912345678\"}", "{\"phone\":\"+84912345678\"}",
+            "{\"phone\":\"8491234\"}"})
+    void sendPhoneVerificationCode_malformedPhone_badRequest(String body) throws Exception {
+        mockMvc.perform(viaGateway(post("/api/v1/users/me/phone-verification"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(sendPhoneVerificationCodeUseCase);
+    }
+
+    @Test
+    void sendPhoneVerificationCode_staff_forbidden() throws Exception {
+        mockMvc.perform(post("/api/v1/users/me/phone-verification")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", CALLER_ID)
+                        .header("X-User-Role", "OPERATOR")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"84912345678\"}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(sendPhoneVerificationCodeUseCase);
+    }
+
+    @Test
+    void sendPhoneVerificationCode_phoneOfAnotherAccount_conflict() throws Exception {
+        when(sendPhoneVerificationCodeUseCase.execute(CALLER_ID, "84912345678"))
+                .thenThrow(new PhoneAlreadyClaimedException());
+
+        mockMvc.perform(viaGateway(post("/api/v1/users/me/phone-verification"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"84912345678\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PHONE_ALREADY_CLAIMED"));
+    }
+
+    @Test
+    void confirmPhoneVerification_rightCode_ok() throws Exception {
+        when(confirmPhoneVerificationUseCase.execute(CALLER_ID, "123456"))
+                .thenReturn(new PhoneVerificationConfirmation.Verified());
+
+        mockMvc.perform(viaGateway(post("/api/v1/users/me/phone-verification/confirm"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"123456\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void confirmPhoneVerification_wrongCode_badRequest() throws Exception {
+        when(confirmPhoneVerificationUseCase.execute(CALLER_ID, "000000"))
+                .thenReturn(new PhoneVerificationConfirmation.Rejected(4));
+
+        mockMvc.perform(viaGateway(post("/api/v1/users/me/phone-verification/confirm"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"000000\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_CODE_INVALID"));
+    }
+
+    @Test
+    void register_phoneNotVerified_badRequest() throws Exception {
+        when(registerUserUseCase.execute(any())).thenThrow(new PhoneNotVerifiedException());
+
+        mockMvc.perform(viaGateway(post(REGISTER_URL)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"organizationName\":\"HTX\",\"email\":\"a@example.com\",\"phone\":\"84912345678\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PHONE_NOT_VERIFIED"));
     }
 }

@@ -57,6 +57,10 @@ public class SecurityConfig {
                                 .hasRole("ADMIN")
                         // Dead letters (#1086): DeadLetterController checks the exact role of each operation
                         .requestMatchers("/api/v1/admin/dlq/user/**").hasAnyRole("OPERATOR", "ADMIN")
+                        // Account recovery by papers (#876, design §14): the OPERATOR queue and decision
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/account-recovery/requests").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/account-recovery/requests/*/decision")
+                                .hasRole("OPERATOR")
                         .requestMatchers("/api/v1/admin/**").denyAll()
                         // Organization applications and the caller's own organization (#836)
                         .requestMatchers(HttpMethod.POST, "/api/v1/organizations/applications",
@@ -84,12 +88,17 @@ public class SecurityConfig {
                         // A legal representative without an account (design §10.5); rate limited at the gateway
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/organizations/representative-requests")
                                 .permitAll()
+                        // Account recovery without a login (#876, design §14); rate limited at the gateway
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/account-recovery/**").permitAll()
                         // Consent ledger (#851, D136): the wording is public, the ledger is a trading account's own
                         .requestMatchers(HttpMethod.GET, "/api/v1/consents/statements/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/consents", "/api/v1/consents/history")
                                 .hasAnyRole("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/consents").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers("/api/v1/consents/**").denyAll()
+                        // D141: only self-registered accounts verify a phone; staff accounts have none (§13).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users/me/phone-verification",
+                                "/api/v1/users/me/phone-verification/confirm").hasAnyRole("BUYER", "SELLER")
                         // The caller's own KYC documents and resubmission, every method (#748)
                         .requestMatchers("/api/v1/users/me/kyc-documents", "/api/v1/users/me/kyc-documents/*",
                                 "/api/v1/users/me/kyc/resubmit").hasAnyRole("BUYER", "SELLER")

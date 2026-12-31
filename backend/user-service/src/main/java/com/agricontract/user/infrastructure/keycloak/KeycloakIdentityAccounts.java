@@ -113,6 +113,23 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     }
 
     @Override
+    public void changeEmail(String userId, String newEmail) {
+        try {
+            authorized(bearer -> restClient.put()
+                    .uri("/admin/realms/{realm}/users/{id}", properties.realm(), userId)
+                    .header("Authorization", bearer)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("email", newEmail, "emailVerified", true))
+                    .retrieve()
+                    .toBodilessEntity());
+        } catch (HttpClientErrorException.Conflict exists) {
+            throw new IdentityAccountExistsException();
+        } catch (RestClientException e) {
+            throw unavailable("change email", e);
+        }
+    }
+
+    @Override
     public void delete(String userId) {
         try {
             authorized(bearer -> restClient.delete()

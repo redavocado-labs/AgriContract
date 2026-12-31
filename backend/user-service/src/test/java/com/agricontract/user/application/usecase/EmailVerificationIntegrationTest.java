@@ -1,5 +1,6 @@
 package com.agricontract.user.application.usecase;
 
+
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.dto.RegisterUserResult;
@@ -10,6 +11,7 @@ import com.agricontract.user.domain.exception.EmailVerificationConflictException
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.UserProfileRepository;
+import com.agricontract.user.testsupport.VerifiedPhones;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +79,7 @@ class EmailVerificationIntegrationTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("DELETE FROM email_verification_challenge");
+        jdbcTemplate.update("DELETE FROM phone_verification_challenge");
         jdbcTemplate.update("DELETE FROM user_profiles");
     }
 
@@ -287,8 +290,9 @@ class EmailVerificationIntegrationTest {
     }
 
     private RegisterUserResult register(String userId, String email) {
+        String phone = VerifiedPhones.verifiedBeforeRegister(jdbcTemplate, userId);
         return registerUserUseCase.execute(new RegisterUserCommand(userId, "HTX Ca Phe", Role.SELLER, email,
-                null, null));
+                phone, null));
     }
 
     private String registerAndCaptureCode(String userId, String email) {

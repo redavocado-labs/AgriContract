@@ -67,7 +67,9 @@ public interface UserProfileMapper {
                 entity.getCreatedAt() == null ? null : entity.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant(),
                 new ProfileDetails(entity.getFullName(), entity.getTaxCode(), entity.getBusinessType(),
                         entity.getProvince(), entity.getAbout()),
-                entity.getKycSubmittedAt()
+                entity.getKycSubmittedAt(),
+                entity.getVerifiedPhone(),
+                entity.getPhoneVerifiedAt()
         );
     }
 }

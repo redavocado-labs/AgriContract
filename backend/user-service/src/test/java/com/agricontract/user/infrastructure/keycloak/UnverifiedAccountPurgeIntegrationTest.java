@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.keycloak;
 
+
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
@@ -16,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.agricontract.user.testsupport.VerifiedPhones;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -126,6 +128,7 @@ class UnverifiedAccountPurgeIntegrationTest {
         clock.reset();
         jdbcTemplate.update("DELETE FROM email_verification_challenge");
         jdbcTemplate.update("DELETE FROM kyc_document");
+        jdbcTemplate.update("DELETE FROM phone_verification_challenge");
         jdbcTemplate.update("DELETE FROM user_profiles");
     }
 
@@ -284,7 +287,8 @@ class UnverifiedAccountPurgeIntegrationTest {
     // ── user-service side ───────────────────────────────────────────
 
     private void register(String userId, String email) {
-        registerUseCase.execute(new RegisterUserCommand(userId, "HTX Ca Phe", Role.SELLER, email, null, null));
+        String phone = VerifiedPhones.verifiedBeforeRegister(jdbcTemplate, userId);
+        registerUseCase.execute(new RegisterUserCommand(userId, "HTX Ca Phe", Role.SELLER, email, phone, null));
     }
 
     private int documentRows(String userId) {
