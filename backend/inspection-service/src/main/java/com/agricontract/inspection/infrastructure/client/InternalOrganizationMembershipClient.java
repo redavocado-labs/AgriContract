@@ -1,5 +1,6 @@
 package com.agricontract.inspection.infrastructure.client;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.inspection.application.exception.Level2IntakeException;
 import com.agricontract.inspection.application.port.OrganizationMemberships;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -41,6 +42,10 @@ public class InternalOrganizationMembershipClient implements OrganizationMembers
         factory.setConnectTimeout(connectTimeout);
         factory.setReadTimeout(readTimeout);
         http = new RestTemplate(factory);
+        http.getInterceptors().add((request, body, execution) -> {
+            CorrelationIds.current().ifPresent(id -> request.getHeaders().set(CorrelationIds.HEADER, id));
+            return execution.execute(request, body);
+        });
         http.setErrorHandler(new ResponseErrorHandler() {
             @Override public boolean hasError(org.springframework.http.client.ClientHttpResponse response) { return false; }
             @Override public void handleError(org.springframework.http.client.ClientHttpResponse response) {}

@@ -1,5 +1,6 @@
 package com.agricontract.inspection.infrastructure.files;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.inspection.application.dto.StoredFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpMethod;
@@ -46,6 +47,10 @@ public final class FileServiceClient implements com.agricontract.inspection.appl
         factory.setConnectTimeout(connectTimeoutMs);
         factory.setReadTimeout(readTimeoutMs);
         this.http = new RestTemplate(factory);
+        this.http.getInterceptors().add((request, body, execution) -> {
+            CorrelationIds.current().ifPresent(id -> request.getHeaders().set(CorrelationIds.HEADER, id));
+            return execution.execute(request, body);
+        });
         this.http.setErrorHandler(new ResponseErrorHandler() {
             @Override public boolean hasError(org.springframework.http.client.ClientHttpResponse response) { return false; }
             @Override public void handleError(org.springframework.http.client.ClientHttpResponse response) {}
