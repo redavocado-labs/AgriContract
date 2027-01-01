@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.file;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
 import com.agricontract.user.application.exception.KycFileInvalidException;
 import com.agricontract.user.application.exception.KycFileTooLargeException;
@@ -59,7 +60,7 @@ public class HttpKycFileStore implements KycFileStore {
     @Override
     public StoredFile store(String actingUserId, String idempotencyKey, String contentType, long contentLength,
                             InputStream body) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files"))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(baseUri.resolve("internal/v1/files")))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .header("X-Acting-User-Id", actingUserId)
@@ -80,8 +81,8 @@ public class HttpKycFileStore implements KycFileStore {
 
     @Override
     public void confirmAttached(String fileId) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId
-                        + "/confirm-attached"))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(
+                        baseUri.resolve("internal/v1/files/" + fileId + "/confirm-attached")))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .header("Idempotency-Key", stableKey("confirm-attached", fileId))
@@ -96,7 +97,8 @@ public class HttpKycFileStore implements KycFileStore {
 
     @Override
     public FileContent open(String fileId) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(
+                        baseUri.resolve("internal/v1/files/" + fileId)))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .GET()
@@ -127,7 +129,8 @@ public class HttpKycFileStore implements KycFileStore {
 
     @Override
     public void delete(String fileId) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(
+                        baseUri.resolve("internal/v1/files/" + fileId)))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .header("Idempotency-Key", stableKey("delete", fileId))

@@ -1,5 +1,6 @@
 package com.agricontract.product.infrastructure.file;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.product.application.port.PlotFileStore;
 import com.agricontract.product.common.exception.FileServiceUnavailableException;
 import com.agricontract.product.common.exception.PlotFileInvalidException;
@@ -54,7 +55,7 @@ public class HttpPlotFileStore implements PlotFileStore {
     @Override
     public StoredFile store(String actingUserId, String idempotencyKey, String contentType, long contentLength,
                             InputStream body) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files"))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(baseUri.resolve("internal/v1/files")))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .header("X-Acting-User-Id", actingUserId)
@@ -91,7 +92,8 @@ public class HttpPlotFileStore implements PlotFileStore {
 
     @Override
     public FileContent open(String fileId) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(
+                        baseUri.resolve("internal/v1/files/" + fileId)))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .GET()

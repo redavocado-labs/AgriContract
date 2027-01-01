@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.consent;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.user.application.exception.DependencyUnavailableException;
 import com.agricontract.user.domain.exception.ConsentNotFoundException;
 import com.agricontract.user.domain.model.vo.ConsentScopeType;
@@ -25,7 +26,10 @@ class HttpConsentScopeOwnersTest {
     private static final String ID = "9b0c8f0e-2f43-4a51-9d8c-1d6f3f1e7a10";
     private static final String OWNER = "6f1c2a5e-0000-4000-8000-000000000001";
 
+    private static final String CORRELATION_ID = "3f0b7c1e-5a52-4f0e-9a53-0c1d2e3f4a5b";
+
     private final List<String> calls = new ArrayList<>();
+    private final List<String> correlationIds = new ArrayList<>();
     private HttpServer server;
     private HttpConsentScopeOwners owners;
     private int status = 200;
@@ -37,6 +41,7 @@ class HttpConsentScopeOwnersTest {
         server.createContext("/", exchange -> {
             calls.add(exchange.getRequestURI().getPath() + " "
                     + exchange.getRequestHeaders().getFirst("X-Internal-Secret"));
+            correlationIds.add(exchange.getRequestHeaders().getFirst(CorrelationIds.HEADER));
             byte[] out = body.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, out.length);
             exchange.getResponseBody().write(out);
@@ -85,6 +90,17 @@ class HttpConsentScopeOwnersTest {
     void aContract_hasNoOwnerReadYet() {
         unavailable(ConsentScopeType.CONTRACT);
         assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void sendsTheCorrelationIdOfTheRequest_andNoneOutsideOne() {
+        body = "{\"buyerOrganizationId\":\"" + OWNER + "\"}";
+        try (CorrelationIds.Scope ignored = CorrelationIds.open(CORRELATION_ID)) {
+            owners.ownerOrganizationId(ConsentScopeType.RFQ, ID);
+        }
+        owners.ownerOrganizationId(ConsentScopeType.RFQ, ID);
+
+        assertThat(correlationIds).containsExactly(CORRELATION_ID, null);
     }
 
     private void unavailable(ConsentScopeType type) {

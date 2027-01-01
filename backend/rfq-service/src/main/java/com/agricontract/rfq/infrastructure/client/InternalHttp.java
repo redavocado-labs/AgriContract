@@ -23,7 +23,9 @@ public final class InternalHttp {
     private final RestClient client;
     private final String dependency;
 
-    public InternalHttp(String dependency, String baseUrl, String secret, int connectTimeoutMs, int readTimeoutMs) {
+    /** {@code builder} is the injected prototype bean: it carries the interceptor that forwards the correlationId. */
+    public InternalHttp(RestClient.Builder builder, String dependency, String baseUrl, String secret,
+                        int connectTimeoutMs, int readTimeoutMs) {
         if (secret == null || secret.isBlank()) {
             throw new IllegalArgumentException("SERVICE_INTERNAL_SECRET must be configured");
         }
@@ -31,7 +33,7 @@ public final class InternalHttp {
                 .followRedirects(HttpClient.Redirect.NEVER).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(transport);
         factory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
-        this.client = RestClient.builder().requestFactory(factory).baseUrl(baseUrl)
+        this.client = builder.requestFactory(factory).baseUrl(baseUrl)
                 .defaultHeader("X-Internal-Secret", secret).build();
         this.dependency = dependency;
     }
