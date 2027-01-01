@@ -1,5 +1,7 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.domain.model.history.ContractMoment;
+import com.agricontract.contract.domain.repository.ContractMomentRepository;
 import com.agricontract.contract.application.exception.ActivationRefusedException;
 import com.agricontract.contract.application.port.ContractEventPublisher;
 import com.agricontract.contract.domain.model.Contract;
@@ -25,6 +27,7 @@ import java.time.temporal.ChronoUnit;
 public class CompleteActivationFailureUseCase {
     private final ContractRepository contracts;
     private final ContractEventPublisher events;
+    private final ContractMomentRepository moments;
     private final Clock clock;
 
     public void execute(String contractId, String eventId, String correlationId) {
@@ -42,6 +45,7 @@ public class CompleteActivationFailureUseCase {
         contract.failActivation();
         contracts.save(contract);
         Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        moments.append(ContractMoment.ended(contractId, ContractMoment.Type.TERMINATED, null, now));
         events.contractActivationFailed(contract, now, correlationId, eventId);
         log.info("event=contract_activation_failed_final contractId={}", contractId);
     }

@@ -119,7 +119,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({SpringTransactionRunner.class, ContractLockClearedConsumer.class, CommitTerminalAfterLockClearedUseCase.class,
+@Import({com.agricontract.contract.infrastructure.persistence.history.JdbcContractMomentRepository.class, SpringTransactionRunner.class, ContractLockClearedConsumer.class, CommitTerminalAfterLockClearedUseCase.class,
         OutboxContractEventPublisher.class, JdbcIdempotencyStore.class, BusinessCalendarConfiguration.class,
         ContractRepositoryImpl.class, JdbcSignatureRepository.class, JdbcOtpChallengeRepository.class,
         ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class, ConsentConfiguration.class,

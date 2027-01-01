@@ -56,7 +56,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class,
         com.agricontract.eventing.EventingAutoConfiguration.class})
-@Import({SpringTransactionRunner.class, UpdateContractTermsUseCase.class, JdbcIdempotencyStore.class, ContractRepositoryImpl.class, JdbcSignatureRepository.class,
+@Import({com.agricontract.contract.infrastructure.persistence.history.JdbcTermsRevisionRepository.class, SpringTransactionRunner.class, UpdateContractTermsUseCase.class, JdbcIdempotencyStore.class, ContractRepositoryImpl.class, JdbcSignatureRepository.class,
         ContractMapper.class, JcsTermsCanonicalizer.class, ContractTermsConfiguration.class,
         com.agricontract.contract.infrastructure.config.BusinessCalendarConfiguration.class,
         com.agricontract.contract.infrastructure.messaging.OutboxContractEventPublisher.class,

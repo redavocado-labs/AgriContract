@@ -1,5 +1,7 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.domain.model.history.ContractMoment;
+import com.agricontract.contract.domain.repository.ContractMomentRepository;
 import com.agricontract.contract.application.dto.WithdrawOfferCommand;
 import com.agricontract.contract.application.exception.ContractNotFoundException;
 import com.agricontract.contract.application.exception.IdempotencyKeyReusedException;
@@ -42,6 +44,7 @@ public class WithdrawOfferUseCase {
     private final IdempotencyStore idempotencyStore;
     private final OtpChallengeRepository challenges;
     private final ContractEventPublisher events;
+    private final ContractMomentRepository moments;
     private final ReplacementProposalRepository replacements;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -68,6 +71,7 @@ public class WithdrawOfferUseCase {
             if (contract.isReplacementDraft()) {
                 replacements.close(command.contractId(), now); // D128: the old contract stays ACTIVE as it is.
             }
+            moments.append(ContractMoment.ended(command.contractId(), ContractMoment.Type.WITHDRAWN, requestedBy, now));
             events.contractWithdrawn(contract, now);
             events.offerWithdrawnTerminated(contract, requestedBy, now);
             events.offerWithdrawnNoticeRequested(contract, requestedBy, now);

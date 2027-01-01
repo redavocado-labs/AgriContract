@@ -1,5 +1,7 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.domain.model.history.ContractMoment;
+import com.agricontract.contract.domain.repository.ContractMomentRepository;
 import com.agricontract.contract.application.dto.ContractLockClearedCommand;
 import com.agricontract.contract.application.exception.TerminalCommitRefusedException;
 import com.agricontract.contract.application.port.ContractEventPublisher;
@@ -41,6 +43,7 @@ public class CommitTerminalAfterLockClearedUseCase {
     private final ContractTerminationRepository terminations;
     private final MilestoneRepository milestones;
     private final ContractEventPublisher events;
+    private final ContractMomentRepository moments;
     private final SignatureRepository signatures;
     private final Clock clock;
 
@@ -94,6 +97,9 @@ public class CommitTerminalAfterLockClearedUseCase {
                             + decisionId));
             ContractTermination termination = terminations.findByRemedyDecisionId(decisionId).orElseThrow(() ->
                     new IllegalStateException("Decision " + decisionId + " has no termination record"));
+            moments.append(ContractMoment.ended(command.contractId(),
+                    contract.getStatus() == ContractStatus.SUPERSEDED ? ContractMoment.Type.SUPERSEDED
+                            : ContractMoment.Type.TERMINATED, termination.requestedBy(), now));
             // Nothing changes on the milestones while the contract waits (TerminationGuard.requireOperating).
             BigDecimal undelivered = termination.undeliveredQuantity(milestones.findByContractId(command.contractId()));
             events.contractTerminated(contract, termination, decision, undelivered, now, command.correlationId(),

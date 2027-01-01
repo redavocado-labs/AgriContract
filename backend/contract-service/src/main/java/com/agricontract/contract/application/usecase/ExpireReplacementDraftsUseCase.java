@@ -1,5 +1,7 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.domain.model.history.ContractMoment;
+import com.agricontract.contract.domain.repository.ContractMomentRepository;
 import com.agricontract.contract.application.port.ContractEventPublisher;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.domain.model.Contract;
@@ -33,6 +35,7 @@ public class ExpireReplacementDraftsUseCase {
     private final ContractRepository contracts;
     private final OtpChallengeRepository challenges;
     private final ContractEventPublisher events;
+    private final ContractMomentRepository moments;
     private final TransactionRunner transactions;
     private final Clock clock;
 
@@ -58,6 +61,7 @@ public class ExpireReplacementDraftsUseCase {
             draft.expireReplacementDraft();
             contracts.save(draft);
             challenges.expireAllUsable(draftId, now);
+            moments.append(ContractMoment.ended(draftId, ContractMoment.Type.WITHDRAWN, null, now));
             events.contractWithdrawn(draft, now);
             events.offerWithdrawnTerminated(draft, null, now);
             log.info("event=replacement_draft_lapsed draftId={} replaces={}", draftId, draft.getReplacesContractId());
