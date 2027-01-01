@@ -74,7 +74,7 @@ REGISTER → PENDING ──verify──▶ VERIFIED
 - user-service có client Keycloak riêng `user-service` (confidential, service account, chỉ `realm-management` `view-users` + `manage-users`, secret `KEYCLOAK_USER_SERVICE_SECRET`);
 - bản ghi gốc của việc xác minh là DB user-service (`verified_email`, `email_verified_at`); cờ `emailVerified` bên Keycloak là bản sao. Nhập đúng OTP → ghi DB rồi đặt `emailVerified = true` bên Keycloak **một lần**; Keycloak lỗi thì chỉ log, người dùng vẫn thành công (không outbox, không job báo lại riêng — realm `verifyEmail: false`, không chỗ nào đọc claim `email_verified`);
 - job hỏi Keycloak các user `emailVerified = false` tạo trước mốc cắt rồi lọc realm role BUYER/SELLER (role `view-users` không liệt kê được thành viên của role) → bắt được cả người bỏ ngang trước onboarding (chưa có hồ sơ bên user-service). Trước khi xoá từng người, job khoá và đọc hồ sơ user-service: hồ sơ ghi đã xác minh (Keycloak lỡ cập nhật) → đặt lại cờ Keycloak, không xoá; còn lại → xoá hồ sơ + challenge rồi xoá tài khoản Keycloak cuối cùng trong cùng transaction (Keycloak lỗi → hồ sơ giữ nguyên, lần sau thử lại). Confirm khoá cùng dòng hồ sơ trước nên không chạy chen được;
-- file giấy phép: chưa xoá — file-service (#116) và luồng upload giấy phép chưa có; follow-up #502;
+- giấy tờ KYC: xoá từng file ở file-service và đánh dấu dòng đã gỡ, xong mới xoá dòng, hồ sơ và tài khoản Keycloak; file-service hoặc Keycloak lỗi → giữ tài khoản, lần sau thử lại (#502);
 - trang đăng ký Keycloak báo khi trùng email: "Email này đang chờ xác minh bởi một đăng ký khác. Nếu đây là email của bạn, thử lại sau 24 giờ."
 
 ## 3. Enforcement Matrix

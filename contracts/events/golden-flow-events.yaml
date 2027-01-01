@@ -1610,8 +1610,9 @@ $defs:
           sellerId null); CLEAR_ELEVATED_RISK sets buyerId and sellerId (lockEntryId, targetUserId
           null). arbitratorId and note are null at PROPOSED. At CANCELLED arbitratorId is null,
           reason keeps the proposal's reason and note is PROPOSER_LOCKED. audit-service stores it as source_type
-          REPUTATION_GOVERNANCE_ACTION (subject USER for UNLOCK_EARLY, USER_PAIR for
-          CLEAR_ELEVATED_RISK). reputation.unlocked keeps its payload: user-service reads it with
+          REPUTATION_GOVERNANCE_ACTION (subject USER for UNLOCK_EARLY; for CLEAR_ELEVATED_RISK
+          ORGANIZATION_PAIR when both organization ids are sent, buyerId and sellerId may then be
+          null, and USER_PAIR otherwise; #847). reputation.unlocked keeps its payload: user-service reads it with
           an exact key set.
   inspectionLevel2Requested:
     allOf:
@@ -1856,7 +1857,6 @@ $defs:
               actorUserId: {$ref: "#/$defs/uuid"}
               organizationId: {$ref: "#/$defs/nullableUuid"}
               recordedAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: user-service
         x-consumers: [audit-service]
         x-source: user-service-phase2-design.md section 12; hash-chain-phase2-design.md section 2
@@ -1960,7 +1960,6 @@ $defs:
               revisedBy: {$ref: "#/$defs/uuid"}
               conversationId: {$ref: "#/$defs/nullableUuid"}
               revisedAt: {type: string, format: date-time}
-        x-implementation: planned
         x-publisher: contract-service
         x-consumers: [conversation-service]
         x-source: milestone-escrow-phase2-design.md (PATCH terms, D34); conversation-service-phase2-design.md (TERMS_CHANGED system message)

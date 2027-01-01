@@ -57,6 +57,7 @@ Current explicit `409` codes occupy these slots:
 | `ROLE_SEPARATION_VIOLATION` | `*_STATE_CONFLICT` |
 | `EMAIL_ALREADY_CLAIMED` | `*_STATE_CONFLICT` |
 | `EMAIL_ALREADY_VERIFIED` | `*_STATE_CONFLICT` |
+| `EMAIL_NOT_VERIFIED` | `*_STATE_CONFLICT` (createContract by a buyer, or proposeCategory by a seller, whose email is not verified; #473, #474) |
 | `VERIFICATION_NOT_REQUESTED` | `*_STATE_CONFLICT` |
 | `VERIFICATION_EXPIRED` | `*_STATE_CONFLICT` |
 | `VERIFICATION_ATTEMPTS_EXHAUSTED` | `*_STATE_CONFLICT` |
