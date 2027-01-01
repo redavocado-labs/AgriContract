@@ -172,6 +172,8 @@ const errorMessages: Record<string, string> = {
     "Bạn đang có vi phạm chưa xử lý hoặc đang trong hạn khắc phục nên chưa thể chấm dứt do lỗi bên kia.",
   TERMINATION_BASIS_INVALID:
     "Quyết định quy lỗi không còn hợp lệ để chấm dứt hợp đồng.",
+  CONTRACT_NOT_ACTIVE:
+    "Chỉ xem được thông tin liên lạc của bên kia khi hợp đồng đang có hiệu lực.",
   DISPUTE_EXIT_NOT_ALLOWED: "Giai đoạn hiện tại đã đóng thao tác kết thúc tranh chấp.",
   SETTLEMENT_PROPOSAL_CONFLICT: "Đề xuất đã thay đổi hoặc không còn khả dụng. Vui lòng tải lại.",
   BREACH_CASE_ACTION_NOT_ALLOWED: "Hồ sơ hiện tại không cho phép thao tác này. Tải lại để kiểm tra trạng thái và hạn phản đối.",
