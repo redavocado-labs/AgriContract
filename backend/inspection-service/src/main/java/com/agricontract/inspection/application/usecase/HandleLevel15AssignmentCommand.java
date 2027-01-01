@@ -36,7 +36,7 @@ public class HandleLevel15AssignmentCommand {
             if (processedEvents.claim(command.eventId(), command.eventType())) {
                 assignments.staffChanged(command);
                 if (command.action() == StaffAccountChangedCommand.Action.LOCKED)
-                    deadLetters.cancelForLockedStaff(command.userId());
+                    deadLetters.cancelForLockedStaff(command.userId(), command.eventId());
             }
         });
     }

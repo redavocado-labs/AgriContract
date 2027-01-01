@@ -14,7 +14,7 @@ class GovernanceViewsTest {
     private final PairRiskState pairs = mock(PairRiskState.class);
     private final GovernanceEventPublisher events = mock(GovernanceEventPublisher.class);
     private final ManageGovernanceActions actions = new ManageGovernanceActions(new DirectTransactionRunner(),
-            store, mock(LockEventLifecycle.class), pairs, events);
+            store, mock(LockEventLifecycle.class), pairs, events, (userId, eventId) -> { });
     private final UUID actorId = UUID.randomUUID(), id = UUID.randomUUID(), entry = UUID.randomUUID(),
             user = UUID.randomUUID(), buyer = UUID.randomUUID(), seller = UUID.randomUUID();
     private final Instant now = Instant.parse("2026-12-01T00:00:00Z");

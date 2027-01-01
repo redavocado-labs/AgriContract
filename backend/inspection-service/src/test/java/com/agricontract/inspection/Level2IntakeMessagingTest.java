@@ -26,6 +26,13 @@ import org.testcontainers.junit.jupiter.*;
         "inspection.level2.files-bind-retry-interval=PT1S","agricontract.eventing.outbox.enabled=false"})
 @Testcontainers @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class Level2IntakeMessagingTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("deadLetterIntakeContainer")
+    org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer deadLetterIntake;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stopDeadLetterIntakeForBrokerAssertions() { deadLetterIntake.stop(); }
+
     @Container static final MySQLContainer<?> MYSQL=new MySQLContainer<>("mysql:8.0.42");
     @Container static final RabbitMQContainer RABBIT=new RabbitMQContainer("rabbitmq:3.13-alpine");
     @DynamicPropertySource static void config(DynamicPropertyRegistry p) {

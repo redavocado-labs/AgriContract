@@ -54,6 +54,8 @@ inspection:
 
 agricontract:
   eventing:
+    dead-letter:
+      staff-listener-enabled: false
     outbox:
       enabled: true
       exchange: agricontract.inspection

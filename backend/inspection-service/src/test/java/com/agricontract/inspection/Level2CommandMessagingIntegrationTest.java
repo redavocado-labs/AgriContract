@@ -28,6 +28,13 @@ import org.testcontainers.junit.jupiter.*;
         "inspection.assignment.scheduler-enabled=false","inspection.dlq-monitor.enabled=false", "inspection.dead-letter-ingestion.enabled=false","agricontract.eventing.outbox.enabled=false"})
 @Testcontainers @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class Level2CommandMessagingIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("deadLetterIntakeContainer")
+    org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer deadLetterIntake;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stopDeadLetterIntakeForBrokerAssertions() { deadLetterIntake.stop(); }
+
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42");
     @Container static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.13-alpine");
     @DynamicPropertySource static void config(DynamicPropertyRegistry p) {

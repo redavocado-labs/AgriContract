@@ -37,6 +37,13 @@ import static org.mockito.Mockito.when;
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class WaitingDeliveryIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("deadLetterIntakeContainer")
+    org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer deadLetterIntake;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stopDeadLetterIntakeForBrokerAssertions() { deadLetterIntake.stop(); }
+
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42").withDatabaseName("inspection_db");
     @Container static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.13-alpine");
     @DynamicPropertySource static void infrastructure(DynamicPropertyRegistry p) {

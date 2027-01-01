@@ -57,6 +57,7 @@ class ReputationRabbitMySqlTest {
     static final String REMEDY = "reputation-svc.remedy.finalized";
     static final String STRUCTURING = "reputation-svc.analytics.structuring_pattern_detected";
     static final String STAFF = "reputation-svc.user.staff_account_changed";
+    static final String STAFF_CHANGED = "user.staff_account_changed";
     static final String BROKER_USER = "reputation_test";
     static final String BROKER_PASSWORD = "test-only-broker-password";
     static final GenericContainer<?> RABBIT = new GenericContainer<>("rabbitmq:3.13.7-management")
@@ -82,6 +83,8 @@ class ReputationRabbitMySqlTest {
     @Autowired JdbcTemplate runtime;
     @Autowired ObjectMapper json;
     @Autowired DlqMonitor monitor;
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("deadLetterIntakeContainer")
+    org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer deadLetterIntake;
     @SpyBean(proxyTargetAware = true) JdbcFactRepository facts;
     @SpyBean(proxyTargetAware = true) RemedyDeliveryReceipt remedyReceipts;
     @SpyBean(proxyTargetAware = true) JdbcRemedyDecisionLedger decisionLedger;
@@ -91,6 +94,9 @@ class ReputationRabbitMySqlTest {
     final HttpClient management = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @BeforeEach void resetFixtures() {
+        deadLetterIntake.stop();
+        ReputationDatabaseFixture.ADMIN.update("DELETE FROM dead_letter_action");
+        ReputationDatabaseFixture.ADMIN.update("DELETE FROM dead_letter");
         reset(facts, remedyReceipts, lockPublisher, pairStore, governanceStore);
         brokerAdmin.purgeQueue(AUDIT_QUEUE, false);
         brokerAdmin.purgeQueue(AUDIT_DLQ, false);
@@ -110,6 +116,28 @@ class ReputationRabbitMySqlTest {
 
     @Autowired com.agricontract.reputation.application.usecase.ManageGovernanceActions governance;
     @Autowired com.agricontract.reputation.application.usecase.ManagePairRisk risk;
+
+    @Test void staffLockCancelsReplayProposalOnceThroughExistingConsumer() {
+        UUID eventId = UUID.randomUUID(), userId = UUID.randomUUID(), letterId = UUID.randomUUID();
+        ReputationDatabaseFixture.ADMIN.update("INSERT INTO dead_letter (dead_letter_id,queue,original_routing_key,event_id,body,properties,status,failure_count,first_failed_at,last_failed_at,proposed_by,proposed_at) VALUES (?,?,?,? ,?, '{}','PROPOSED',1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),?,UTC_TIMESTAMP(3))",
+                letterId.toString(), STAFF, STAFF_CHANGED, UUID.randomUUID().toString(), new byte[]{1}, userId.toString());
+        var event = json.createObjectNode();
+        event.put("eventId", eventId.toString()); event.put("eventType", STAFF_CHANGED);
+        event.put("eventVersion", 1); event.put("occurredAt", "2026-12-01T00:00:00Z");
+        event.put("producer", "user-service"); event.put("aggregateId", userId.toString());
+        var subject = event.putObject("subject"); subject.put("type", "USER"); subject.put("id", userId.toString());
+        var payload = event.putObject("payload"); payload.put("userId", userId.toString()); payload.put("role", "OPERATOR");
+        payload.put("action", "LOCKED"); payload.put("actorUserId", UUID.randomUUID().toString());
+        payload.put("reason", "locked"); payload.put("occurredAt", "2026-12-01T00:00:00Z");
+        rabbit.send("agricontract.user", STAFF_CHANGED, ReputationFactConsumerTest.message(event));
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(runtime.queryForObject(
+                "SELECT status FROM dead_letter WHERE dead_letter_id=?", String.class, letterId.toString())).isEqualTo("OPEN"));
+        rabbit.send("agricontract.user", STAFF_CHANGED, ReputationFactConsumerTest.message(event));
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(runtime.queryForObject(
+                "SELECT COUNT(*) FROM governance_staff_event_receipt WHERE event_id=?", Integer.class, eventId.toString())).isEqualTo(1));
+        assertThat(runtime.queryForObject("SELECT COUNT(*) FROM dead_letter_action WHERE dead_letter_id=? AND action='CANCELLED'",
+                Integer.class, letterId.toString())).isEqualTo(1);
+    }
 
     @Test void staffEventRetriesAndDeadLettersOnItsOwnQueue() {
         UUID eventId = UUID.randomUUID(), userId = UUID.randomUUID();

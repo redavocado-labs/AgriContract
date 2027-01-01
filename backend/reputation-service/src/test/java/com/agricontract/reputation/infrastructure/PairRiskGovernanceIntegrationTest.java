@@ -178,7 +178,7 @@ class PairRiskGovernanceIntegrationTest {
                 publisher.riskCleared(a, actor, now);
             }
         };
-        var failing = new ManageGovernanceActions(transactions, store, locks, pairState, broken);
+        var failing = new ManageGovernanceActions(transactions, store, locks, pairState, broken, (userId, eventId) -> { });
         UUID key = UUID.randomUUID();
         assertThatThrownBy(() -> failing.approve(checker(), action, key, "yes"))
                 .isInstanceOf(IllegalStateException.class);
