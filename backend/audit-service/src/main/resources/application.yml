@@ -24,6 +24,9 @@ agricontract:
     outbox:
       enabled: true
       exchange: agricontract.audit
+    dead-letter:
+      # audit records user.staff_account_changed itself and cancels the proposals there (#258).
+      staff-listener-enabled: false
 audit:
   external-verifier:
     api-key: ${AUDIT_EXTERNAL_VERIFIER_API_KEY}

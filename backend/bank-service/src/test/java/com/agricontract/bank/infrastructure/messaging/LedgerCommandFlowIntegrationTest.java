@@ -75,6 +75,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -92,6 +93,9 @@ class LedgerCommandFlowIntegrationTest {
             .withDatabaseName("bank_db").withUsername("bank_migration")
             .withPassword("test-only-migration-password").withEnv("MYSQL_ROOT_HOST", "%");
     static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.13-management");
+    private static final String MESSAGES = "/api/v1/admin/dlq/bank/messages";
+    private static final String DLQ_OPERATOR = UUID.randomUUID().toString();
+    private static final String DLQ_ADMIN = UUID.randomUUID().toString();
     static final String RESULTS = "test.bank-lock-results";
     static final ObjectMapper JSON = new ObjectMapper();
     private static final String SECURITY = "test.bank-security";
@@ -200,8 +204,6 @@ class LedgerCommandFlowIntegrationTest {
             admin.declareBinding(BindingBuilder.bind(results).to(exchange).with(amlEvent));
         }
         admin.purgeQueue(RESULTS, false);
-        admin.purgeQueue(RabbitConfiguration.LOCK_REQUEST_DLQ, false);
-        admin.purgeQueue(RabbitConfiguration.SEIZE_REQUEST_QUEUE + ".dlq", false);
     }
 
     @Test
@@ -455,8 +457,7 @@ class LedgerCommandFlowIntegrationTest {
         request.remove("correlationId");
         send(request);
 
-        Message dead = rabbit.receive(RabbitConfiguration.LOCK_REQUEST_DLQ, 10_000);
-        assertThat(dead).isNotNull();
+        deadLetter(RabbitConfiguration.LOCK_REQUEST_QUEUE, request.get("eventId"));
         assertThat(rabbit.receive(RESULTS, 1_000)).isNull();
     }
 
@@ -561,16 +562,13 @@ class LedgerCommandFlowIntegrationTest {
 
     @Test
     void malformedStructuringPayloadGoesStraightToItsDlq() throws Exception {
-        admin.purgeQueue(RabbitConfiguration.STRUCTURING_PATTERN_DLQ, false);
         Map<String, Object> event = structuringPattern();
         Map<String, Object> payload = structuringPayload(event);
         payload.put("nearThresholdCount", "3");
         event.put("payload", payload);
         send(RabbitConfiguration.ANALYTICS_EXCHANGE, event);
 
-        Message dead = rabbit.receive(RabbitConfiguration.STRUCTURING_PATTERN_DLQ, 10_000);
-        assertThat(dead).isNotNull();
-        assertThat(JSON.readTree(dead.getBody()).get("eventId").asText()).isEqualTo(event.get("eventId"));
+        deadLetter(RabbitConfiguration.STRUCTURING_PATTERN_QUEUE, event.get("eventId"));
         verify(structuringConsumer).onStructuringPatternDetected(any(Message.class));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM suspicious_transaction_report WHERE source_event_id = ?",
                 Integer.class, event.get("eventId"))).isZero();
@@ -927,5 +925,86 @@ class LedgerCommandFlowIntegrationTest {
             return results.size() >= count;
         });
         return results;
+    }
+
+    // ---- #258: DLQ replay ----
+
+    @Test
+    void aDeadLetterIsReplayedOnlyWithAnAdmin_andASecondFailureComesBackToItsRow() throws Exception {
+        String id = offContractMessage(RabbitConfiguration.RELEASE_REQUEST_QUEUE);
+
+        act(id, "replay", "OPERATOR", "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PROPOSED"));
+        act(id, "decision", "OPERATOR", "\"approve\":true,").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        act(id, "decision", "ADMIN", "\"approve\":true,").andExpect(status().isOk());
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject("SELECT failure_count FROM dead_letter"
+                + " WHERE dead_letter_id = ? AND status = 'OPEN'", Integer.class, id), count -> count == 2);
+        act(id, "park", "OPERATOR", "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARKED"));
+        act(id, "park", "OPERATOR", "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DEAD_LETTER_STATE_CONFLICT"));
+    }
+
+    @Test
+    void aLockedOperatorLosesTheirProposal() throws Exception {
+        String id = offContractMessage(RabbitConfiguration.RELEASE_REQUEST_QUEUE);
+        act(id, "replay", "OPERATOR", "").andExpect(jsonPath("$.status").value("PROPOSED"));
+
+        rabbit.send("agricontract.user", "user.staff_account_changed", MessageBuilder.withBody(
+                JSON.writeValueAsBytes(staffLocked(DLQ_OPERATOR)))
+                .setContentType(MessageProperties.CONTENT_TYPE_JSON).build());
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> "OPEN".equals(jdbc.queryForObject(
+                "SELECT status FROM dead_letter WHERE dead_letter_id = ?", String.class, id)));
+    }
+
+    @Test
+    void deadLetters_onlyForStaffThroughTheGateway_andBadRequestsAre4xx() throws Exception {
+        for (String role : List.of("BUYER", "SELLER", "INSPECTOR", "ARBITRATOR")) {
+            mvc.perform(as(get(MESSAGES), role)).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+        for (String role : List.of("OPERATOR", "ADMIN")) {
+            mvc.perform(as(get(MESSAGES), role)).andExpect(status().isOk());
+        }
+        mvc.perform(get(MESSAGES).header("X-User-Id", DLQ_OPERATOR).header("X-User-Role", "OPERATOR"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(as(get(MESSAGES + "?status=NOPE"), "OPERATOR")).andExpect(status().isBadRequest());
+        act("not-a-uuid", "park", "OPERATOR", "").andExpect(status().isBadRequest());
+        act(UUID.randomUUID().toString(), "park", "OPERATOR", "").andExpect(status().isNotFound());
+    }
+
+    /** A message no consumer accepts, straight to the queue; returns its dead letter id. */
+    private String offContractMessage(String queue) {
+        String eventId = UUID.randomUUID().toString();
+        rabbit.send("", queue, MessageBuilder.withBody(("{\"eventId\":\"" + eventId
+                + "\",\"eventType\":\"off.contract\"}").getBytes(StandardCharsets.UTF_8))
+                .setContentType(MessageProperties.CONTENT_TYPE_JSON).build());
+        return deadLetter(queue, eventId);
+    }
+
+    private String deadLetter(String queue, Object eventId) {
+        String sql = "SELECT dead_letter_id FROM dead_letter WHERE queue = ? AND event_id = ?";
+        await().atMost(Duration.ofSeconds(20)).until(() -> !jdbc.queryForList(sql, queue, eventId).isEmpty());
+        return jdbc.queryForObject(sql, String.class, queue, eventId);
+    }
+
+    private ResultActions act(String id, String operation, String role, String extra) throws Exception {
+        return mvc.perform(as(post(MESSAGES + "/" + id + "/" + operation), role)
+                .header("Idempotency-Key", UUID.randomUUID()).contentType(APPLICATION_JSON)
+                .content("{" + extra + "\"reason\":\"consumer fixed in release 12\"}"));
+    }
+
+    private static MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, String role) {
+        return request.header("X-Gateway-Secret", "test-only-gateway-secret").header("X-User-Role", role)
+                .header("X-User-Id", "OPERATOR".equals(role) ? DLQ_OPERATOR : DLQ_ADMIN);
+    }
+
+    private static Map<String, Object> staffLocked(String userId) {
+        return Map.of("eventId", UUID.randomUUID().toString(), "eventType", "user.staff_account_changed",
+                "eventVersion", 1, "occurredAt", "2026-11-29T12:00:00Z", "correlationId", UUID.randomUUID().toString(),
+                "producer", "user-service", "aggregateId", userId,
+                "payload", Map.of("userId", userId, "role", "OPERATOR", "action", "LOCKED", "actorUserId", DLQ_ADMIN,
+                        "reason", "left the company", "occurredAt", "2026-11-29T12:00:00Z"));
     }
 }

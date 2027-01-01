@@ -60,7 +60,7 @@ class RemedyFinalizedFlowIntegrationTest {
     static final String RELEASE_COMMANDS = "test.remedy-flow.release-commands";
     static final String REFUND_COMMANDS = "test.remedy-flow.refund-commands";
     static final String SEIZE_COMMANDS = "test.remedy-flow.seize-commands";
-    static final String REMEDY_DLQ = RabbitMQConfig.REMEDY_FINALIZED_QUEUE + ".dlq";
+    static final String REMEDY_QUEUE = RabbitMQConfig.REMEDY_FINALIZED_QUEUE;
     static final ObjectMapper JSON = new ObjectMapper();
 
     static final AtomicInteger LEDGER_STATUS = new AtomicInteger(200);
@@ -124,7 +124,7 @@ class RemedyFinalizedFlowIntegrationTest {
         bind(escrow, RELEASE_COMMANDS, "bank.release_requested");
         bind(escrow, REFUND_COMMANDS, "bank.refund_requested");
         bind(escrow, SEIZE_COMMANDS, "bank.seize_requested");
-        admin.purgeQueue(REMEDY_DLQ, false);
+        DeadLetterRows.clear(jdbc);
         LEDGER_STATUS.set(200);
         LEDGER_CALLS.set(0);
         LEDGER_DELAY_MS.set(0);
@@ -214,7 +214,7 @@ class RemedyFinalizedFlowIntegrationTest {
         assertThat(legCount(c)).isZero();
         assertThat(processed(event)).as("acked, not retried").isEqualTo(1);
         assertThat(rabbit.receive(REFUND_COMMANDS, 1_500)).isNull();
-        assertThat(rabbit.receive(REMEDY_DLQ, 200)).as("a rejected decision is not dead-lettered").isNull();
+        DeadLetterRows.assertNone(jdbc, REMEDY_QUEUE);
 
         send(withNewEventId(event), "agricontract.contracts");                       // replay: ignored
         assertThat(rabbit.receive(REFUND_COMMANDS, 1_500)).isNull();
@@ -230,7 +230,7 @@ class RemedyFinalizedFlowIntegrationTest {
                 leg(id(), "PAYMENT_REFUND", "BUYER_DEPOSIT", "BUYER", "10.00"));
         send(event, "agricontract.contracts");
 
-        assertThat(receiveOne(REMEDY_DLQ).get("eventId").asText()).isEqualTo(event.get("eventId"));
+        assertThat(DeadLetterRows.takeOne(jdbc, REMEDY_QUEUE).get("eventId").asText()).isEqualTo(event.get("eventId"));
         assertThat(LEDGER_CALLS.get()).as("retried by the listener").isGreaterThanOrEqualTo(2);
         assertThat(rabbit.receive(REFUND_COMMANDS, 500)).isNull();
         assertThat(legCount(c)).isZero();
@@ -282,7 +282,7 @@ class RemedyFinalizedFlowIntegrationTest {
         send(event);
 
         await().atMost(Duration.ofSeconds(10)).until(() -> processed(event) == 1);
-        assertThat(rabbit.receive(RabbitMQConfig.SEIZE_COMPLETED_QUEUE + ".dlq", 500)).isNull();
+        DeadLetterRows.assertNone(jdbc, RabbitMQConfig.SEIZE_COMPLETED_QUEUE);
     }
 
     @Test

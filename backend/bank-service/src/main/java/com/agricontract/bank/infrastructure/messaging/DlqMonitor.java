@@ -6,9 +6,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
- * Warns while a DLQ holds messages, so a rejected money command is noticed instead of sitting there. Passive count
+ * Warns while dead letters wait for staff in dead_letter (#258) or a DLQ holds messages that were not moved there, so a rejected money command is noticed instead of sitting there. Passive count
  * on its own short-lived connection: it cannot block or close the consumer's channels. Same approach as
  * reputation-service.
  */
@@ -18,8 +19,9 @@ public class DlqMonitor {
     private final ConnectionFactory connections;
     private final List<String> queues;
     private final int timeoutMillis;
+    private final LongSupplier waiting;
 
-    public DlqMonitor(ConnectionFactory source, List<String> queues, int timeoutMillis) {
+    public DlqMonitor(ConnectionFactory source, List<String> queues, int timeoutMillis, LongSupplier waiting) {
         this.connections = source.clone();
         this.connections.setConnectionTimeout(timeoutMillis);
         this.connections.setHandshakeTimeout(timeoutMillis);
@@ -28,11 +30,13 @@ public class DlqMonitor {
         this.connections.setTopologyRecoveryEnabled(false);
         this.queues = queues;
         this.timeoutMillis = timeoutMillis;
+        this.waiting = waiting;
     }
 
     @Scheduled(fixedDelayString = "${bank.dlq-monitor.interval-ms:300000}",
             initialDelayString = "${bank.dlq-monitor.interval-ms:300000}")
     public void checkDlqDepth() {
+        checkWaiting();
         for (String queue : queues) {
             try {
                 Connection connection = connections.newConnection("bank-dlq-monitor");
@@ -48,6 +52,17 @@ public class DlqMonitor {
                 // Never log broker details or message bodies.
                 log.warn("event=bank_dlq_probe_failed queue={}", queue);
             }
+        }
+    }
+
+    private void checkWaiting() {
+        try {
+            long count = waiting.getAsLong();
+            if (count > 0) {
+                log.warn("event=bank_dead_letters_waiting count={}", count);
+            }
+        } catch (RuntimeException failure) {
+            log.warn("event=bank_dead_letters_count_failed error={}", failure.getClass().getSimpleName());
         }
     }
 }

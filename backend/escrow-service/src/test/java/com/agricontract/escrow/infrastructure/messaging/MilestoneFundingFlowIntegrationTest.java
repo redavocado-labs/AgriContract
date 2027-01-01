@@ -44,7 +44,7 @@ class MilestoneFundingFlowIntegrationTest {
     static final String LOCK_COMMANDS = "test.milestone-flow.lock-commands";
     static final String FUNDED_EVENTS = "test.milestone-flow.funded";
     static final String FAILED_EVENTS = "test.milestone-flow.funding-failed";
-    static final String COMPLETED_DLQ = RabbitMQConfig.LOCK_COMPLETED_QUEUE + ".dlq";
+    static final String COMPLETED_QUEUE = RabbitMQConfig.LOCK_COMPLETED_QUEUE;
     static final ObjectMapper JSON = new ObjectMapper();
 
     static {
@@ -76,7 +76,7 @@ class MilestoneFundingFlowIntegrationTest {
         bind(escrow, LOCK_COMMANDS, "bank.lock_requested");
         bind(escrow, FUNDED_EVENTS, "escrow.milestone_funded");
         bind(escrow, FAILED_EVENTS, "escrow.milestone_funding_failed");
-        admin.purgeQueue(COMPLETED_DLQ, false);
+        DeadLetterRows.clear(jdbc);
     }
 
     @Test
@@ -187,7 +187,7 @@ class MilestoneFundingFlowIntegrationTest {
         payload(wrongAmount).put("amount", "150000001.00");
         send(wrongAmount);
 
-        assertThat(receiveOne(COMPLETED_DLQ)).isNotNull();
+        assertThat(DeadLetterRows.takeOne(jdbc, COMPLETED_QUEUE)).isNotNull();
         assertThat(status(payload(request))).isEqualTo("FUNDING_PENDING");
         assertThat(rabbit.receive(FUNDED_EVENTS, 1_000)).isNull();
     }

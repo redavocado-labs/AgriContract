@@ -53,8 +53,8 @@ class MilestoneSettlementFlowIntegrationTest {
     static final String RELEASE_COMMANDS = "test.settlement-flow.release-commands";
     static final String REFUND_COMMANDS = "test.settlement-flow.refund-commands";
     static final String FUNDED_EVENTS = "test.settlement-flow.funded";
-    static final String SETTLED_DLQ = RabbitMQConfig.MILESTONE_SETTLED_QUEUE + ".dlq";
-    static final String RELEASE_COMPLETED_DLQ = RabbitMQConfig.RELEASE_COMPLETED_QUEUE + ".dlq";
+    static final String SETTLED_QUEUE = RabbitMQConfig.MILESTONE_SETTLED_QUEUE;
+    static final String RELEASE_COMPLETED_QUEUE = RabbitMQConfig.RELEASE_COMPLETED_QUEUE;
     static final ObjectMapper JSON = new ObjectMapper();
 
     static {
@@ -94,8 +94,7 @@ class MilestoneSettlementFlowIntegrationTest {
         bind(escrow, RELEASE_COMMANDS, "bank.release_requested");
         bind(escrow, REFUND_COMMANDS, "bank.refund_requested");
         bind(escrow, FUNDED_EVENTS, "escrow.milestone_funded");
-        admin.purgeQueue(SETTLED_DLQ, false);
-        admin.purgeQueue(RELEASE_COMPLETED_DLQ, false);
+        DeadLetterRows.clear(jdbc);
     }
 
     @Test
@@ -116,7 +115,7 @@ class MilestoneSettlementFlowIntegrationTest {
         send(again(settled, "292500000.00"), "agricontract.contracts");              // repeat, other eventId
         Map<String, Object> conflicting = again(settled, "300000000.00");
         send(conflicting, "agricontract.contracts");                                 // conflicting amounts
-        assertThat(receiveOne(SETTLED_DLQ).get("eventId").asText()).as("a conflict is not acked")
+        assertThat(DeadLetterRows.takeOne(jdbc, SETTLED_QUEUE).get("eventId").asText()).as("a conflict is not acked")
                 .isEqualTo(conflicting.get("eventId"));
         assertThat(processed(conflicting)).isZero();
         assertThat(rabbit.receive(RELEASE_COMMANDS, 2_500)).as("replay emits no second command").isNull();
@@ -152,7 +151,7 @@ class MilestoneSettlementFlowIntegrationTest {
         Funded funded = fund("150000000.00");
         send(milestoneSettled(funded, "150000000.00", "150000001.00"), "agricontract.contracts");
 
-        assertThat(receiveOne(SETTLED_DLQ)).isNotNull();
+        assertThat(DeadLetterRows.takeOne(jdbc, SETTLED_QUEUE)).isNotNull();
         assertThat(rabbit.receive(RELEASE_COMMANDS, 1_000)).isNull();
         assertThat(rabbit.receive(REFUND_COMMANDS, 500)).isNull();
         assertThat(status(funded)).isEqualTo("LOCKED");
@@ -165,7 +164,7 @@ class MilestoneSettlementFlowIntegrationTest {
         Map<String, Object> settled = milestoneSettled(unknown, "150000000.00", "150000000.00");
         send(settled, "agricontract.contracts");
 
-        assertThat(receiveOne(SETTLED_DLQ).get("eventId").asText()).isEqualTo(settled.get("eventId"));
+        assertThat(DeadLetterRows.takeOne(jdbc, SETTLED_QUEUE).get("eventId").asText()).isEqualTo(settled.get("eventId"));
         assertThat(processed(settled)).isZero();
         assertThat(rabbit.receive(RELEASE_COMMANDS, 1_000)).isNull();
     }
@@ -176,7 +175,7 @@ class MilestoneSettlementFlowIntegrationTest {
         Map<String, Object> settled = milestoneSettled(pending, "150000000.00", "150000000.00");
         send(settled, "agricontract.contracts");
 
-        assertThat(receiveOne(SETTLED_DLQ).get("eventId").asText()).isEqualTo(settled.get("eventId"));
+        assertThat(DeadLetterRows.takeOne(jdbc, SETTLED_QUEUE).get("eventId").asText()).isEqualTo(settled.get("eventId"));
         assertThat(status(pending)).isEqualTo("FUNDING_PENDING");
         assertThat(legCount(pending)).isZero();
         assertThat(rabbit.receive(RELEASE_COMMANDS, 1_000)).isNull();
@@ -190,7 +189,7 @@ class MilestoneSettlementFlowIntegrationTest {
         Map<String, Object> settled = milestoneSettled(otherBuyer, "150000000.00", "100000000.00");
         send(settled, "agricontract.contracts");
 
-        assertThat(receiveOne(SETTLED_DLQ).get("eventId").asText()).isEqualTo(settled.get("eventId"));
+        assertThat(DeadLetterRows.takeOne(jdbc, SETTLED_QUEUE).get("eventId").asText()).isEqualTo(settled.get("eventId"));
         assertThat(status(funded)).isEqualTo("LOCKED");
         assertThat(legCount(funded)).isZero();
         assertThat(rabbit.receive(REFUND_COMMANDS, 1_000)).isNull();
@@ -208,7 +207,7 @@ class MilestoneSettlementFlowIntegrationTest {
                         anyString(), anyString()));
         send(settled, "agricontract.contracts");
 
-        assertThat(receiveOne(SETTLED_DLQ).get("eventId").asText()).isEqualTo(settled.get("eventId"));
+        assertThat(DeadLetterRows.takeOne(jdbc, SETTLED_QUEUE).get("eventId").asText()).isEqualTo(settled.get("eventId"));
         assertThat(legCount(funded)).isZero();
         assertThat(processed(settled)).isZero();
         assertThat(status(funded)).isEqualTo("LOCKED");
@@ -241,7 +240,7 @@ class MilestoneSettlementFlowIntegrationTest {
         payload(wrongAmount).put("amount", "149999999.00");
         send(wrongAmount);
 
-        assertThat(receiveOne(RELEASE_COMPLETED_DLQ)).isNotNull();
+        assertThat(DeadLetterRows.takeOne(jdbc, RELEASE_COMPLETED_QUEUE)).isNotNull();
         assertThat(legStatus(release)).isEqualTo("REQUESTED");
         assertThat(status(funded)).isEqualTo("SETTLING");
     }

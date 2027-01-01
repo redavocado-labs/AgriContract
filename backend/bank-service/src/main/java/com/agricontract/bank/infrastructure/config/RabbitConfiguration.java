@@ -2,6 +2,8 @@ package com.agricontract.bank.infrastructure.config;
 
 import com.agricontract.bank.infrastructure.messaging.DlqMonitor;
 import com.agricontract.bank.infrastructure.messaging.InvalidEventPayloadException;
+import com.agricontract.eventing.deadletter.DeadLetterQueues;
+import com.agricontract.eventing.deadletter.DeadLetters;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarable;
@@ -25,6 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Commands arrive on escrow's exchange; results leave on bank's own exchange (published by the java-eventing outbox
@@ -50,22 +53,33 @@ public class RabbitConfiguration {
     public static final String STRUCTURING_PATTERN_KEY = "analytics.structuring_pattern_detected";
     public static final String STRUCTURING_PATTERN_QUEUE = "bank-svc." + STRUCTURING_PATTERN_KEY;
     public static final String STRUCTURING_PATTERN_DLQ = STRUCTURING_PATTERN_QUEUE + ".dlq";
-    public static final List<String> DLQS = List.of(LOCK_REQUEST_DLQ, RELEASE_REQUEST_QUEUE + ".dlq",
-            REFUND_REQUEST_QUEUE + ".dlq", SEIZE_REQUEST_QUEUE + ".dlq", STRUCTURING_PATTERN_DLQ);
+    /** Consumed by the shared listener to cancel the replay proposals of a locked staff member (#258). */
+    public static final String STAFF_QUEUE = "bank-svc." + DeadLetterQueues.STAFF_ACCOUNT_CHANGED;
+    static final List<String> QUEUES = List.of(LOCK_REQUEST_QUEUE, RELEASE_REQUEST_QUEUE, REFUND_REQUEST_QUEUE,
+            SEIZE_REQUEST_QUEUE, STRUCTURING_PATTERN_QUEUE, STAFF_QUEUE);
+    public static final List<String> DLQS = QUEUES.stream().map(queue -> queue + ".dlq").toList();
 
     @Bean
     Declarables bankTopology() {
         TopicExchange escrow = new TopicExchange(ESCROW_EXCHANGE, true, false);
         TopicExchange analytics = new TopicExchange(ANALYTICS_EXCHANGE, true, false);
         TopicExchange bank = new TopicExchange(BANK_EXCHANGE, true, false);
+        TopicExchange user = new TopicExchange("agricontract.user", true, false);
         DirectExchange dlx = new DirectExchange(DLX, true, false);
-        List<Declarable> declarables = new ArrayList<>(List.of(escrow, analytics, bank, dlx));
+        List<Declarable> declarables = new ArrayList<>(List.of(escrow, analytics, bank, user, dlx));
         commandQueue(declarables, LOCK_REQUEST_QUEUE, LOCK_REQUEST_KEY, escrow, dlx);
         commandQueue(declarables, RELEASE_REQUEST_QUEUE, RELEASE_REQUEST_KEY, escrow, dlx);
         commandQueue(declarables, REFUND_REQUEST_QUEUE, REFUND_REQUEST_KEY, escrow, dlx);
         commandQueue(declarables, SEIZE_REQUEST_QUEUE, SEIZE_REQUEST_KEY, escrow, dlx);
         commandQueue(declarables, STRUCTURING_PATTERN_QUEUE, STRUCTURING_PATTERN_KEY, analytics, dlx);
+        commandQueue(declarables, STAFF_QUEUE, DeadLetterQueues.STAFF_ACCOUNT_CHANGED, user, dlx);
         return new Declarables(declarables);
+    }
+
+    /** Every queue is about money, suspicious trades or staff accounts: every replay needs an ADMIN (design 8b.1). */
+    @Bean
+    DeadLetterQueues deadLetterQueues() {
+        return new DeadLetterQueues("bank", QUEUES, Set.copyOf(QUEUES), STAFF_QUEUE);
     }
 
     private static void commandQueue(List<Declarable> declarables, String queueName, String routingKey,
@@ -77,6 +91,8 @@ public class RabbitConfiguration {
         declarables.add(BindingBuilder.bind(queue).to(source).with(routingKey));
         // Dead-lettered messages keep their original routing key.
         declarables.add(BindingBuilder.bind(dlq).to(dlx).with(routingKey));
+        // A replayed message (#258) carries its queue's own name: it would be lost if it failed again.
+        declarables.add(BindingBuilder.bind(dlq).to(dlx).with(queueName));
     }
 
     @Bean
@@ -103,8 +119,9 @@ public class RabbitConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "bank.dlq-monitor.enabled", havingValue = "true", matchIfMissing = true)
-    DlqMonitor bankDlqMonitor(CachingConnectionFactory connectionFactory,
+    DlqMonitor bankDlqMonitor(CachingConnectionFactory connectionFactory, DeadLetters deadLetters,
                               @Value("${bank.dlq-monitor.timeout-ms:3000}") int timeoutMillis) {
-        return new DlqMonitor(connectionFactory.getRabbitConnectionFactory(), DLQS, timeoutMillis);
+        return new DlqMonitor(connectionFactory.getRabbitConnectionFactory(), DLQS, timeoutMillis,
+                deadLetters::countWaiting);
     }
 }

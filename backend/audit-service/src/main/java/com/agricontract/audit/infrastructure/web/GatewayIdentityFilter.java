@@ -78,8 +78,9 @@ public class GatewayIdentityFilter extends OncePerRequestFilter {
                 && userId != null && UUID_TEXT.matcher(userId).matches() && roles != null) {
             Set<String> roleSet = Arrays.stream(roles.split(",", -1)).map(String::trim).collect(Collectors.toSet());
             if (!roleSet.isEmpty() && ROLES.containsAll(roleSet)) {
-                request.setAttribute(VIEWER, new Viewer(userId.toLowerCase(), Set.copyOf(roleSet)));
-                chain.doFilter(request, response);
+                Viewer viewer = new Viewer(userId.toLowerCase(), Set.copyOf(roleSet));
+                request.setAttribute(VIEWER, viewer);
+                chain.doFilter(new GatewayUserRequest(request, viewer.userId(), viewer.roles()), response);
                 return;
             }
         }

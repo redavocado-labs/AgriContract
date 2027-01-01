@@ -41,7 +41,7 @@ class ContractSignedFlowIntegrationTest {
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42").withDatabaseName("escrow_db");
     static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.13-management");
     static final String LOCK_COMMANDS = "test.escrow-lock-commands";
-    static final String DLQ = RabbitMQConfig.CONTRACT_SIGNED_QUEUE + ".dlq";
+    static final String SIGNED_QUEUE = RabbitMQConfig.CONTRACT_SIGNED_QUEUE;
     static final ObjectMapper JSON = new ObjectMapper();
 
     static {
@@ -72,7 +72,7 @@ class ContractSignedFlowIntegrationTest {
         admin.declareBinding(BindingBuilder.bind(commands)
                 .to(new TopicExchange("agricontract.escrow")).with("bank.#"));
         admin.purgeQueue(LOCK_COMMANDS, false);
-        admin.purgeQueue(DLQ, false);
+        DeadLetterRows.clear(jdbc);
     }
 
     @Test
@@ -125,7 +125,7 @@ class ContractSignedFlowIntegrationTest {
         payload(event).put("note", "not in the schema");
         send(event);
 
-        assertThat(rabbit.receive(DLQ, 10_000)).isNotNull();
+        assertThat(DeadLetterRows.takeOne(jdbc, SIGNED_QUEUE)).isNotNull();
         assertNothingStoredFor(event);
     }
 
@@ -135,7 +135,7 @@ class ContractSignedFlowIntegrationTest {
         payload(event).put("buyerDepositAmount", "0.00"); // passes the money pattern, the buyer deposit must be > 0
         send(event);
 
-        assertThat(rabbit.receive(DLQ, 10_000)).isNotNull();
+        assertThat(DeadLetterRows.takeOne(jdbc, SIGNED_QUEUE)).isNotNull();
         assertNothingStoredFor(event);
     }
 
@@ -153,7 +153,7 @@ class ContractSignedFlowIntegrationTest {
         payload(second).put("contractId", contractId);
         send(second);
 
-        assertThat(rabbit.receive(DLQ, 20_000)).as("dead-lettered after the retries").isNotNull();
+        assertThat(DeadLetterRows.takeOne(jdbc, SIGNED_QUEUE)).as("dead-lettered after the retries").isNotNull();
         assertThat(count("SELECT COUNT(*) FROM processed_event WHERE event_id = ?", second.get("eventId"))).isZero();
         assertThat(count("SELECT COUNT(*) FROM deposit_leg WHERE contract_id = ?", contractId)).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM event_outbox WHERE aggregate_id = ?", contractId)).isEqualTo(2);
