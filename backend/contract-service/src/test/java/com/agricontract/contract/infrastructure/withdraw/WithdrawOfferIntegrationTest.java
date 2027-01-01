@@ -107,7 +107,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, JdbcMilestoneRepository.class, JdbcBreachCaseRepository.class, JdbcMutualTerminationProposalRepository.class, JdbcRemedyDecisionRepository.class, JdbcContractTerminationRepository.class, BusinessCalendarConfiguration.class, SpringTransactionRunner.class, WithdrawOfferUseCase.class, ExpireOffersUseCase.class, InitiateSignUseCase.class, VerifyOtpAndSignUseCase.class,
+@Import({com.agricontract.contract.infrastructure.persistence.history.JdbcContractMomentRepository.class, JdbcReplacementProposalRepository.class, ReplacementSigning.class, ReplacementGuard.class, JdbcMilestoneRepository.class, JdbcBreachCaseRepository.class, JdbcMutualTerminationProposalRepository.class, JdbcRemedyDecisionRepository.class, JdbcContractTerminationRepository.class, BusinessCalendarConfiguration.class, SpringTransactionRunner.class, WithdrawOfferUseCase.class, ExpireOffersUseCase.class, InitiateSignUseCase.class, VerifyOtpAndSignUseCase.class,
         SignerEligibility.class, OtpChallengeIssuer.class, SigningConsentRecorder.class,
         JdbcOtpChallengeRepository.class, JdbcSignatureRepository.class, JdbcConsentEvidenceRepository.class,
         JdbcIdempotencyStore.class, OtpConfiguration.class, ConsentConfiguration.class, ContractRepositoryImpl.class,

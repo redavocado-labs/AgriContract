@@ -1,5 +1,7 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.domain.model.history.ContractMoment;
+import com.agricontract.contract.domain.repository.ContractMomentRepository;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.dto.MilestoneFundingResultCommand;
 import com.agricontract.contract.application.exception.MilestoneFundingRefusedException;
@@ -41,6 +43,7 @@ public class RecordMilestoneFundingResultUseCase {
     private final MilestoneRepository milestones;
     private final ContractRepository contracts;
     private final ContractEventPublisher events;
+    private final ContractMomentRepository moments;
     private final MilestoneNotificationSettings notifications;
     private final VietnamBusinessDays calendar;
     private final Clock clock;
@@ -77,6 +80,8 @@ public class RecordMilestoneFundingResultUseCase {
             }
             milestones.update(milestone);
             Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            moments.append(new ContractMoment(command.contractId(), ContractMoment.Type.FUNDING_FAILED, null,
+                    milestone.milestoneIndex(), milestone.batchAmount(), now));
             FundingCure current = cures.find(milestone.milestoneId()).orElse(null);
             FundingCure cure = current == null
                     ? FundingCure.INSUFFICIENT_BALANCE.equals(command.reason())

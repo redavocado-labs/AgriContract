@@ -1,5 +1,8 @@
 package com.agricontract.contract.application.usecase;
 
+import com.agricontract.contract.domain.model.consent.SignerRole;
+import com.agricontract.contract.domain.model.history.TermsRevision;
+import com.agricontract.contract.domain.repository.TermsRevisionRepository;
 import com.agricontract.calendar.VietnamBusinessDays;
 import com.agricontract.contract.application.port.TransactionRunner;
 import com.agricontract.contract.application.dto.CoffeeContractView;
@@ -44,6 +47,7 @@ public class UpdateContractTermsUseCase {
     private final TransactionRunner transactions;
     private final VietnamBusinessDays calendar;
     private final ContractEventPublisher events;
+    private final TermsRevisionRepository revisions;
     private final Clock clock;
 
     public CoffeeContractView execute(UpdateContractTermsCommand command) {
@@ -79,12 +83,16 @@ public class UpdateContractTermsUseCase {
         // goodsTerms stay as frozen at offer time; the template is the current one (a revision always re-signs).
         ContractTermsSnapshot revised = ContractTermsSnapshot.assemble(command.terms(),
                 contract.getCoffeeTerms().snapshot().goodsTerms(), currentTemplate, rules);
+        CanonicalTerms previous = contract.getCoffeeTerms();
         contract.reviseCoffeeTerms(command.actorId(), CanonicalTerms.of(revised, canonicalizer));
         // D139: every terms change, by either party, restarts the offer's validity.
         contract.openOfferUntil(calendar.deadline(Instant.now(clock), contract.getOfferValidityBusinessDays()));
         contractRepository.save(contract);
-        events.termsRevised(contract, contract.roleOf(command.actorId()).orElseThrow(),
-                Instant.now(clock).truncatedTo(ChronoUnit.MICROS));
+        SignerRole revisedBy = contract.roleOf(command.actorId()).orElseThrow();
+        Instant revisedAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+        revisions.append(new TermsRevision(command.contractId(), contract.getTermsVersion(), revisedBy, revisedAt,
+                previous.canonicalJson(), contract.getCoffeeTerms().canonicalJson()));
+        events.termsRevised(contract, revisedBy, revisedAt);
         log.info("Contract {} terms revised by {}, signedContentHash {}", command.contractId(), command.actorId(),
                 contract.getCoffeeTerms().signedContentHash());
         return CoffeeContractView.from(contract);

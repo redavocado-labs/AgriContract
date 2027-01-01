@@ -79,7 +79,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration({JacksonAutoConfiguration.class, EventingAutoConfiguration.class})
-@Import({com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class,
+@Import({com.agricontract.contract.infrastructure.persistence.history.JdbcContractMomentRepository.class, com.agricontract.contract.infrastructure.persistence.milestone.JdbcFundingCureRepository.class,
         com.agricontract.contract.infrastructure.config.MilestoneDeliveryConfiguration.class,
         BusinessCalendarConfiguration.class, SpringTransactionRunner.class, MilestoneFunding.class,
         JdbcMilestoneRepository.class, RequestDueMilestoneFundingUseCase.class,
