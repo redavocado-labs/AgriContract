@@ -171,9 +171,10 @@ class CreateContractUseCaseTest {
     @Test
     void buyerWhoMayNotContract_isA403_beforeAnyListingCallOrReservation() {
         UserInfo[] refused = {
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "PENDING", null, null, false),
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", NOW, null, false),
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60), false),
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "PENDING", null, null, false, true),
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", NOW, null, false, true),
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60),
+                        false, true),
         };
         String[] codes = {SignerNotEligibleException.NOT_VERIFIED, SignerNotEligibleException.AUTHORIZATION_EXPIRED,
                 SignerNotEligibleException.LOCKED};
@@ -189,6 +190,42 @@ class CreateContractUseCaseTest {
         verify(contracts, never()).save(any());
     }
 
+    // #473: user-service hides the email of an account that has not confirmed it.
+    @Test
+    void buyerWithAnUnverifiedEmail_isToldSo_beforeAnyListingCall() {
+        when(users.findUser(BUYER)).thenReturn(Optional.of(withoutEmail(BUYER, false)));
+
+        assertConflict("EMAIL_NOT_VERIFIED");
+        verifyNoInteractions(listings, events);
+    }
+
+    @Test
+    void buyerWithoutAnEmail_andNoWordOnItsVerification_staysIncomplete() {
+        when(users.findUser(BUYER)).thenReturn(Optional.of(withoutEmail(BUYER, null)));
+
+        assertConflict("PARTY_PROFILE_INCOMPLETE");
+        verifyNoInteractions(listings, events);
+    }
+
+    @Test
+    void sellerWithAnUnverifiedEmail_isNotRevealedToTheBuyer() {
+        when(users.findUser(SELLER)).thenReturn(Optional.of(withoutEmail(SELLER, false)));
+
+        assertConflict("PARTY_PROFILE_INCOMPLETE");
+        verify(listings, never()).reserve(anyString(), anyString(), any(), anyString());
+    }
+
+    private void assertConflict(String code) {
+        assertThatThrownBy(() -> useCase.execute(command(input())))
+                .isInstanceOf(ContractConflictException.class)
+                .extracting("code").isEqualTo(code);
+        verify(contracts, never()).save(any());
+    }
+
+    private static UserInfo withoutEmail(String id, Boolean emailVerified) {
+        return new UserInfo(id, "HTX Mua", null, "BUYER", "PENDING", null, null, false, emailVerified);
+    }
+
     @Test
     void buyerEligibilityUnknown_failsClosed_beforeAnyListingCall() {
         when(users.findUser(BUYER)).thenThrow(new UserServiceUnavailableException("down", null));
@@ -201,7 +238,8 @@ class CreateContractUseCaseTest {
     @Test
     void lockedBuyerReplayingAnEarlierCreate_isRefusedToo() {
         when(users.findUser(BUYER)).thenReturn(Optional.of(
-                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60), false)));
+                new UserInfo(BUYER, "HTX Mua", "buyer@example.com", "BUYER", "VERIFIED", null, NOW.plusSeconds(60),
+                        false, true)));
         when(idempotency.lookup(eq(BUYER), anyString(), any(), anyString()))
                 .thenReturn(Optional.of(IdempotencyStore.Outcome.REPLAY));
 
@@ -388,7 +426,7 @@ class CreateContractUseCaseTest {
     }
 
     private static UserInfo user(String id, String email) {
-        return new UserInfo(id, "HTX " + id.substring(0, 4), email, "BUYER", "VERIFIED", null, null, false);
+        return new UserInfo(id, "HTX " + id.substring(0, 4), email, "BUYER", "VERIFIED", null, null, false, true);
     }
 
     private static ContractTermsInput withQuality(ContractTermsInput t,

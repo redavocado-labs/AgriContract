@@ -227,6 +227,7 @@ const errorMessages: Record<string, string> = {
   SIGNER_RECOVERY_PENDING:
     "Tài khoản đang trong thời gian khôi phục nên chưa thể ký hợp đồng.",
   SIGNER_EMAIL_MISSING: "Tài khoản chưa có email nhận OTP.",
+  EMAIL_NOT_VERIFIED: "Bạn cần xác minh email trước khi gửi đề nghị hợp đồng.",
   SIGNER_PROFILE_NOT_FOUND: "Chưa tìm thấy hồ sơ người ký.",
   OTP_ALREADY_USED: "Mã OTP đã được sử dụng. Tải lại trạng thái trước khi tiếp tục.",
   OTP_INVALID: "Mã OTP không đúng. Vui lòng kiểm tra lại email.",

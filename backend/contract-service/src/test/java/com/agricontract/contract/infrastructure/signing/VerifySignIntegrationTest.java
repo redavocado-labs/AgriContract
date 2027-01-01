@@ -569,12 +569,12 @@ class VerifySignIntegrationTest {
 
     private static UserInfo recovering(String user) {
         return new UserInfo(user, "HTX " + user, user + "@x.test", user.equals(BUYER) ? "BUYER" : "SELLER",
-                "VERIFIED", null, null, true);
+                "VERIFIED", null, null, true, true);
     }
 
     private static UserInfo profile(String user, Instant lockedUntil) {
         return new UserInfo(user, "HTX " + user, user + "@x.test", user.equals(BUYER) ? "BUYER" : "SELLER",
-                "VERIFIED", null, lockedUntil, false);
+                "VERIFIED", null, lockedUntil, false, true);
     }
 
     /** contract.signed envelopes in event_outbox for this contract, as JSON. */

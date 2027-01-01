@@ -72,7 +72,8 @@ class UserServiceClientTest {
 
         assertThat(lastPath.get()).isEqualTo("/internal/v1/users/buyer-1");
         assertThat(lastSecret.get()).isEqualTo("test-internal-secret");
-        assertThat(user).isEqualTo(new UserInfo("buyer-1", "Buyer Corp", "buyer@agricontract.test", "BUYER", "VERIFIED", null, null, false));
+        assertThat(user).isEqualTo(new UserInfo("buyer-1", "Buyer Corp", "buyer@agricontract.test", "BUYER",
+                "VERIFIED", null, null, false, null));
     }
 
     /** The body above has no recoveryPending, as user-service answers until #876: that reads as false. */
@@ -85,6 +86,14 @@ class UserServiceClientTest {
 
         body.set(INTERNAL_BODY.replace("\"lockedUntil\":null", "\"lockedUntil\":null,\"recoveryPending\":true"));
         assertThat(userServiceClient.getUser("buyer-1").recoveryPending()).isTrue();
+    }
+
+    @Test
+    void emailVerified_isReadFromTheBody_andAMissingFieldIsNull() {
+        assertThat(userServiceClient.getUser("buyer-1").emailVerified()).isNull();
+
+        body.set(INTERNAL_BODY.replace("\"lockedUntil\":null", "\"lockedUntil\":null,\"emailVerified\":false"));
+        assertThat(userServiceClient.getUser("buyer-1").emailVerified()).isFalse();
     }
 
     private static HttpServer startServer() {

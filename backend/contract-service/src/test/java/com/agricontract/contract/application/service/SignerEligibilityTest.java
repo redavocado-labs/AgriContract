@@ -167,10 +167,11 @@ class SignerEligibilityTest {
     }
 
     private static UserInfo recovering() {
-        return new UserInfo("seller-1", "HTX Bán", "s@x.test", "SELLER", "VERIFIED", null, null, true);
+        return new UserInfo("seller-1", "HTX Bán", "s@x.test", "SELLER", "VERIFIED", null, null, true, true);
     }
 
     private static UserInfo user(String status, Instant authorizationEnds, Instant lockedUntil, String email) {
-        return new UserInfo("seller-1", "HTX Bán", email, "SELLER", status, authorizationEnds, lockedUntil, false);
+        return new UserInfo("seller-1", "HTX Bán", email, "SELLER", status, authorizationEnds, lockedUntil, false,
+                true);
     }
 }

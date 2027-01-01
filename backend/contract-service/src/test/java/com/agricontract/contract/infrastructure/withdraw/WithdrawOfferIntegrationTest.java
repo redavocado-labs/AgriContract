@@ -164,9 +164,10 @@ class WithdrawOfferIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        Stubs.profiles.put(BUYER, new UserInfo(BUYER, "HTX Mua", "buyer@x.test", "BUYER", "VERIFIED", null, null, false));
+        Stubs.profiles.put(BUYER, new UserInfo(BUYER, "HTX Mua", "buyer@x.test", "BUYER", "VERIFIED", null, null,
+                false, true));
         Stubs.profiles.put(SELLER, new UserInfo(SELLER, "HTX Bán", "seller@x.test", "SELLER", "VERIFIED", null,
-                null, false));
+                null, false, true));
         Stubs.sent.clear();
         contract = offered();
     }

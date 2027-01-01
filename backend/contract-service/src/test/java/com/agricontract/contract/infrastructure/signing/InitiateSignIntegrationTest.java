@@ -148,7 +148,8 @@ class InitiateSignIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        Stubs.profile.set(new UserInfo(SELLER, "HTX Bán", "seller.profile@x.test", "SELLER", "VERIFIED", null, null, false));
+        Stubs.profile.set(new UserInfo(SELLER, "HTX Bán", "seller.profile@x.test", "SELLER", "VERIFIED", null, null,
+                false, true));
         Stubs.sent.clear();
         Stubs.emailFailure.set(null);
         contract = offered();
@@ -268,7 +269,8 @@ class InitiateSignIntegrationTest {
     @Test
     void theOtherPartysCodes_doNotCountTowardsTheLimits() {
         useCase.execute(command(UUID.randomUUID()));
-        Stubs.profile.set(new UserInfo(BUYER, "HTX Mua", "buyer.profile@x.test", "BUYER", "VERIFIED", null, null, false));
+        Stubs.profile.set(new UserInfo(BUYER, "HTX Mua", "buyer.profile@x.test", "BUYER", "VERIFIED", null, null,
+                false, true));
 
         SignChallengeView buyer = useCase.execute(new InitiateSignCommand(contract.getContractId().value(), BUYER,
                 UUID.randomUUID(), SignerRole.BUYER, "1.0", contract.getCoffeeTerms().signedContentHash(),
@@ -282,7 +284,7 @@ class InitiateSignIntegrationTest {
     @Test
     void ineligibleSigner_leavesNoTrace() {
         Stubs.profile.set(new UserInfo(SELLER, "HTX Bán", "s@x.test", "SELLER", "VERIFIED", null,
-                Instant.now().plusSeconds(86400), false));
+                Instant.now().plusSeconds(86400), false, true));
 
         assertThatThrownBy(() -> useCase.execute(command(UUID.randomUUID())))
                 .isInstanceOf(SignerNotEligibleException.class)
@@ -292,7 +294,7 @@ class InitiateSignIntegrationTest {
 
     @Test
     void signerWithAnAccountRecoveryWaiting_leavesNoTrace() {
-        Stubs.profile.set(new UserInfo(SELLER, "HTX Bán", "s@x.test", "SELLER", "VERIFIED", null, null, true));
+        Stubs.profile.set(new UserInfo(SELLER, "HTX Bán", "s@x.test", "SELLER", "VERIFIED", null, null, true, true));
 
         assertThatThrownBy(() -> useCase.execute(command(UUID.randomUUID())))
                 .isInstanceOf(SignerNotEligibleException.class)
