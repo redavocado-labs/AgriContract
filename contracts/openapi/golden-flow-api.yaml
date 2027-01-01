@@ -1613,7 +1613,7 @@ paths:
       description: >-
         D182. First step of the papers flow: sends one code to the new email (VERIFY_EMAIL) and another to the new phone
         (VERIFY_PHONE). At most 5 codes per phone number per Vietnam calendar day. Whether another account uses the email or phone is
-        not told here; the OPERATOR sees it when approving.
+        not told here but by submitAccountRecoveryRequest, which knows the account being recovered (D187).
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryContactsRequest'}}}}
       responses: {'202': {description: Both codes sent., content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryTicket'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '409': {description: 'VERIFICATION_RESEND_TOO_SOON or VERIFICATION_DAILY_LIMIT.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'VERIFICATION_EMAIL_NOT_SENT or VERIFICATION_SMS_NOT_SENT; the ticket is dropped and the caller may start again.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /api/v1/public/account-recovery/contacts/confirm:
@@ -1638,9 +1638,10 @@ paths:
         D141. Lost both email and phone, or wants to change the phone: CCCD (plus ĐKKD for an organization representative)
         and the ticket of the new email and phone, both confirmed first (startRecoveryContacts, D182). OPERATOR reviews and calls the old phone (D171); on approval 2 business days start, and the
         old email and the other organization members are notified with a "Not me" link; no signing on the account
-        meanwhile. 202 whether or not an account matched.
+        meanwhile. 202 whether or not an account matched. A new email or phone verified by an account other than the one being
+        recovered is refused with 409, the same answer when no account matched (D187).
       requestBody: {required: true, content: {multipart/form-data: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestForm'}}}}
-      responses: {'202': {description: Received.}, '400': {description: 'Malformed form or file, or RECOVERY_CONTACTS_NOT_VERIFIED: the ticket is unknown, not confirmed, expired or already used.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'FILE_SERVICE_UNAVAILABLE; safe to retry, the ticket is not used up.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
+      responses: {'202': {description: Received.}, '400': {description: 'Malformed form or file, or RECOVERY_CONTACTS_NOT_VERIFIED: the ticket is unknown, not confirmed, expired or already used.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '409': {description: 'EMAIL_ALREADY_CLAIMED or PHONE_ALREADY_CLAIMED: another account has verified the new email or phone. Nothing is stored and the ticket is not used up.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'FILE_SERVICE_UNAVAILABLE; safe to retry, the ticket is not used up.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /api/v1/public/account-recovery/requests/{requestId}/objection:
     x-service-owner: user-service
     post:
@@ -1705,7 +1706,9 @@ paths:
       description: >-
         D141. APPROVE starts the 2-business-day wait (or, after an objection, completes the recovery at once); REJECT closes it. The
         reason carries the result of the call to the old phone (D171). Completing removes the old password and ends every open session
-        (D183). If another account verified the new email or phone during the wait, the system closes the request as REJECTED.
+        (D183). If another account verified the new email or phone during the wait, the system closes the request as REJECTED. While the
+        new email is only on a self-registered login that never verified it, a due request stays WAITING and is tried again, and an
+        approval after an objection answers 409 EMAIL_ALREADY_CLAIMED; that login is deleted after 24 hours (D187).
       parameters: [{name: requestId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryDecisionRequest'}}}}
       responses: {'200': {description: Decided., content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestView'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {description: 'ACCOUNT_RECOVERY_STATE_CONFLICT, RECOVERY_ACCOUNT_NOT_MATCHED, RECOVERY_ALREADY_PENDING, EMAIL_ALREADY_CLAIMED, PHONE_ALREADY_CLAIMED, FILE_NOT_READY, FILE_REJECTED or IDEMPOTENCY_KEY_REUSED.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
