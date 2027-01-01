@@ -1,5 +1,6 @@
 package com.agricontract.product.infrastructure.messaging;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.product.application.port.ListingChangePublisher;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.CoffeeType;
@@ -17,8 +18,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * listing.changed in the canonical event envelope, through this service's outbox. Each change starts its own chain,
- * so correlationId is the event's own id and there is no causationId.
+ * listing.changed in the canonical event envelope, through this service's outbox. correlationId is the one of the
+ * request or message that changed the listing, or the event's own id outside one (D185); there is no causationId.
  */
 @Component
 @RequiredArgsConstructor
@@ -63,7 +64,7 @@ public class OutboxListingChangePublisher implements ListingChangePublisher {
         envelope.put("occurredAt", occurredAt);
         envelope.put("producer", PRODUCER);
         envelope.put("aggregateId", listingId);
-        envelope.put("correlationId", eventId);
+        envelope.put("correlationId", CorrelationIds.current().orElse(eventId));
         envelope.put("causationId", null);
         envelope.put("payload", payload);
 

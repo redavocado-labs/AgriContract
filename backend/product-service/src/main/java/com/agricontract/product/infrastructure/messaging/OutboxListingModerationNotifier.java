@@ -1,5 +1,6 @@
 package com.agricontract.product.infrastructure.messaging;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.product.application.port.ListingModerationNotifier;
 import com.agricontract.product.domain.model.Listing;
 import com.agricontract.product.domain.model.vo.ListingModerationAction;
@@ -17,8 +18,8 @@ import java.util.UUID;
 
 /**
  * notification.listing_moderation_requested in the commandEnvelope of notification-commands.yaml, through this
- * service's outbox like {@link OutboxPlotEvidenceRequestPublisher}. The OPERATOR's action starts its own chain, so
- * correlationId is the command's eventId and there is no causationId.
+ * service's outbox like {@link OutboxPlotEvidenceRequestPublisher}. correlationId is the one of the OPERATOR's
+ * request, or the command's eventId outside one (D185); there is no causationId.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,7 +52,7 @@ public class OutboxListingModerationNotifier implements ListingModerationNotifie
         envelope.put("occurredAt", occurredAt.toString());
         envelope.put("producer", PRODUCER);
         envelope.put("aggregateId", listingId);
-        envelope.put("correlationId", eventId);
+        envelope.put("correlationId", CorrelationIds.current().orElse(eventId));
         envelope.put("causationId", null);
         envelope.put("payload", payload);
 
