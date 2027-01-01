@@ -24,6 +24,7 @@ import java.util.List;
  * @param breachCaseId       D125: the milestone's latest breach case, whoever opened it, null when none
  * @param forceMajeure       D127: the milestone's latest force majeure claim, null when none
  * @param forceMajeureClaimsLeft D127: claims the seller may still file on the milestone
+ * @param guide              #1052: the inspection, and for this caller the actions, the next step and the amounts
  */
 public record MilestoneDetailView(String contractId, Milestone milestone, VndAmount effectiveUnitPrice,
                                   LocalDate effectiveDeliveryDeadline,
@@ -33,7 +34,7 @@ public record MilestoneDetailView(String contractId, Milestone milestone, VndAmo
                                   List<MilestoneEvidenceFile> evidence, DisputeExitBlock disputeExit,
                                   RemedyDecisionView remedyDecision,
                                   String breachCaseId, ForceMajeureCommands.ClaimView forceMajeure,
-                                  int forceMajeureClaimsLeft) {
+                                  int forceMajeureClaimsLeft, MilestoneGuideViews.Guide guide) {
 
     /**
      * D92 (MilestoneDisputeExitView): openProposal is null when no settlement proposal is open. D99: each refund is the

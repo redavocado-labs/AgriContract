@@ -270,8 +270,13 @@ class ForceMajeureIntegrationTest {
                 .noneMatch(c -> c.breachCaseId().equals(claimId));
         assertThat(fmQueue.execute(0, 100).content()).anyMatch(v -> v.claim().forceMajeureClaimId().equals(claimId));
 
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo(" | ARBITRATOR DECISION");
+
         decide(first, claimId, ARBITRATOR, ForceMajeureDecision.APPROVED);
 
+        assertThat(guideOf(first, BUYER, "BUYER")).as("an approval goes against the buyer")
+                .isEqualTo("CONTEST | BUYER CONTEST_WINDOW");
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo(" | BUYER CONTEST_WINDOW");
         BreachCase decided = breachCases.findById(claimId).orElseThrow();
         assertThat(decided.status()).isEqualTo(BreachCaseStatus.RESOLVED);
         assertThat(decided.finalBreachingRole()).isNull();
@@ -329,8 +334,10 @@ class ForceMajeureIntegrationTest {
 
         assertThatThrownBy(() -> contest.contest(new BreachCaseCommands.Contest(id(), claimId, BUYER,
                 UUID.randomUUID(), "Not me", List.of()))).isInstanceOf(UnauthorizedContractAccessException.class);
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo("CONTEST | SELLER CONTEST_WINDOW");
         contest.contest(new BreachCaseCommands.Contest(id(), claimId, SELLER, UUID.randomUUID(),
                 "The commune confirms the storm", List.of()));
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo("ADD_CONTEST_EVIDENCE | ARBITRATOR DECISION");
         assertThat(breachCases.findById(claimId).orElseThrow().contestStatus()).isEqualTo(ContestStatus.CONTESTED);
         assertCode(() -> decide(first, claimId, ARBITRATOR, ForceMajeureDecision.APPROVED), "SAME_ARBITRATOR");
 
@@ -671,5 +678,13 @@ class ForceMajeureIntegrationTest {
                 "seller@example.com", terms);
         contracts.save(offered);
         return offered;
+    }
+
+    /** What the detail offers this caller and what it waits for (#1052): "ACTION, ... | WAITING_ON STEP". */
+    private String guideOf(Milestone milestone, String actor, String role) {
+        MilestoneDetailResponse r = MilestoneDetailResponse.from(detail.execute(id(), milestone.milestoneId(), actor,
+                java.util.Set.of(role)));
+        return String.join(", ", r.availableActions()) + " | " + (r.nextStep() == null ? "-"
+                : r.nextStep().waitingOn() + " " + r.nextStep().type());
     }
 }

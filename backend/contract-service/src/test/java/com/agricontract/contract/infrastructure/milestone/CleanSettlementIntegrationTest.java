@@ -404,6 +404,17 @@ class CleanSettlementIntegrationTest {
         receivedByTheBuyer(first, "9000");
         assertThat(MilestoneDetailResponse.from(detail.execute(id(), first.milestoneId(), BUYER,
                 java.util.Set.of("BUYER"))).settlement()).isNull();
+        // #1052: the preview is what the confirm below pays.
+        var choosing = MilestoneDetailResponse.from(detail.execute(id(), first.milestoneId(), BUYER,
+                java.util.Set.of("BUYER")));
+        assertThat(choosing.availableActions()).containsExactly("CONFIRM", "FLAG", "REPORT_BREACH");
+        assertThat(choosing.nextStep()).isEqualTo(new MilestoneDetailResponse.NextStepView("BUYER", "CONFIRM_OR_FLAG",
+                choosing.buyerReceipt().confirmWindowClosesAt(), first.milestoneId()));
+        assertThat(choosing.outcomePreview()).containsExactly(
+                new MilestoneDetailResponse.OutcomeView("CONFIRM", "901312500.00", "1187500.00"),
+                new MilestoneDetailResponse.OutcomeView("NO_RESPONSE", "901312500.00", "1187500.00"));
+        assertThat(choosing.inspection()).isNull();
+        assertThat(choosing.measured()).isNull();
 
         confirm.execute(confirmCommand(first, BUYER, UUID.randomUUID()));
 
