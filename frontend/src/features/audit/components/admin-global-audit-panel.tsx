@@ -19,6 +19,8 @@ const SUBJECT_OPTIONS: { value: AuditSubjectType | "ALL"; label: string }[] = [
   { value: "ALL", label: "Tất cả chủ thể" },
   { value: "CONTRACT", label: "Hợp đồng" },
   { value: "USER_PAIR", label: "Cặp người dùng" },
+  { value: "ORGANIZATION_PAIR", label: "Cặp tổ chức" },
+  { value: "USER", label: "Người dùng" },
   { value: "SYSTEM", label: "Hệ thống" },
 ]
 

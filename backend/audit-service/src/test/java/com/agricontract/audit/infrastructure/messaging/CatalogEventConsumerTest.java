@@ -102,8 +102,14 @@ class CatalogEventConsumerTest {
             Map<String, Object> expected = new LinkedHashMap<>(before.content());
             planned.getValue().forEach((key, value) -> expected.put(key, String.valueOf(value)));
             assertThat(after.content()).as(type).isEqualTo(expected);
-            assertThat(after.subjectType()).as(type).isEqualTo(before.subjectType());
-            assertThat(after.subjectId()).as(type).isEqualTo(before.subjectId());
+            if (before.subjectType() == SubjectType.USER_PAIR) {
+                assertThat(after.subjectType()).as(type).isEqualTo(SubjectType.ORGANIZATION_PAIR);
+                assertThat(after.subjectId()).as(type).isEqualTo(planned.getValue().get("buyerOrganizationId") + ":"
+                        + planned.getValue().get("sellerOrganizationId"));
+            } else {
+                assertThat(after.subjectType()).as(type).isEqualTo(before.subjectType());
+                assertThat(after.subjectId()).as(type).isEqualTo(before.subjectId());
+            }
         }
     }
 
@@ -232,6 +238,39 @@ class CatalogEventConsumerTest {
         AuditIngestCommand pair = consumer.toCommand(body(type, clear));
         assertThat(pair.subjectType()).isEqualTo(SubjectType.USER_PAIR);
         assertThat(pair.subjectId()).isEqualTo(buyer + ":" + seller);
+    }
+
+    /** #847 (D132): the organization pair replaces the user pair, which may then be null. */
+    @Test
+    void clearingARisk_isRecordedUnderTheOrganizationPair_onceBothAreNamed() throws Exception {
+        String type = "reputation.governance_action_recorded";
+        String buyer = id();
+        String seller = id();
+        Map<String, Object> clear = samples().get(type);
+        clear.putAll(map("actionType", "CLEAR_ELEVATED_RISK", "lockEntryId", null, "targetUserId", null,
+                "buyerId", null, "sellerId", null, "buyerOrganizationId", buyer, "sellerOrganizationId", seller));
+        AuditIngestCommand pair = consumer.toCommand(body(type, clear));
+        assertThat(pair.subjectType()).isEqualTo(SubjectType.ORGANIZATION_PAIR);
+        assertThat(pair.subjectId()).isEqualTo(buyer + ":" + seller);
+
+        clear.put("sellerOrganizationId", null);
+        assertThatThrownBy(() -> consumer.toCommand(body(type, clear)))
+                .isInstanceOf(InvalidEventPayloadException.class);
+
+        clear.putAll(map("buyerId", id(), "sellerId", id()));
+        assertThat(consumer.toCommand(body(type, clear)).subjectType()).isEqualTo(SubjectType.USER_PAIR);
+    }
+
+    /** The codec refuses a subject type it does not know, so the envelope must read before the payload can. */
+    @Test
+    void anEnvelopeWithAnOrganizationPairSubject_isRead() throws Exception {
+        String type = "reputation.elevated_risk_cleared";
+        Map<String, Object> payload = samples().get(type);
+        payload.putAll(plannedSamples().get(type));
+        String pair = payload.get("buyerOrganizationId") + ":" + payload.get("sellerOrganizationId");
+        Map<String, Object> event = envelope(type, payload);
+        event.put("subject", Map.of("type", "ORGANIZATION_PAIR", "id", pair));
+        assertThat(consumer.toCommand(JSON.writeValueAsBytes(event)).subjectId()).isEqualTo(pair);
     }
 
     /** #972 (D141): every create / lock / unlock / licence change of a staff account, subject the staff user. */

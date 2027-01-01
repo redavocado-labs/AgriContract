@@ -43,19 +43,21 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
     static final String REPUTATION = "agricontract.reputation";
     static final String USER = "agricontract.user";
     static final String CONVERSATION = "agricontract.conversation";
-    /** Planned (D132). The subject stays the user pair until #847 settles the organization pair. */
+    /** Planned (D132). A risk event that names both organizations belongs to that pair, not to the user pair (#847). */
     private static final List<String> ORGANIZATION_PAIR_KEYS = List.of("buyerOrganizationId", "sellerOrganizationId");
     private static final Set<String> RISK_CLEAR_ACTOR_KEYS = Set.of(
             "clearedByArbitratorId", "proposedByOperatorId", "approvedByArbitratorId");
 
     /**
-     * The subject id: the contract, "buyerId:sellerId" for a pair, "SYSTEM" for the system, the user for a user
-     * (userId of a staff account change, targetUserId of an UNLOCK_EARLY governance step, actorUserId of a consent).
+     * The subject id: the contract, "buyer:seller" for a user or an organization pair, "SYSTEM" for the system, the
+     * user for a user (userId of a staff account change, targetUserId of an UNLOCK_EARLY governance step, actorUserId
+     * of a consent).
      */
     static String subjectId(SubjectType type, Map<String, Object> content) {
         return switch (type) {
             case CONTRACT -> (String) content.get("contractId");
             case USER_PAIR -> content.get("buyerId") + ":" + content.get("sellerId");
+            case ORGANIZATION_PAIR -> content.get("buyerOrganizationId") + ":" + content.get("sellerOrganizationId");
             case SYSTEM -> "SYSTEM";
             case USER -> (String) Stream.of("userId", "targetUserId", "actorUserId").filter(content::containsKey)
                     .findFirst().map(content::get).orElseThrow();
@@ -168,7 +170,7 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                     List.of("buyerId", "sellerId", "windowEnd", "reportHash"), ORGANIZATION_PAIR_KEYS,
                     Set.copyOf(ORGANIZATION_PAIR_KEYS), Set.of(),
                     Set.of("buyerId", "sellerId", "buyerOrganizationId", "sellerOrganizationId"), Set.of("reportHash"),
-                    "reportHash", p -> "STRUCTURING_REPORT", SubjectType.USER_PAIR),
+                    "reportHash", p -> "STRUCTURING_REPORT", CatalogEvent::pairSubject),
             new CatalogEvent("reputation.elevated_risk_cleared", REPUTATION,
                     List.of("buyerId", "sellerId", "clearReason", "clearedByArbitratorId", "reason",
                             "proposedByOperatorId", "approvedByArbitratorId"), ORGANIZATION_PAIR_KEYS,
@@ -176,7 +178,7 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                             "buyerOrganizationId", "sellerOrganizationId"), Set.of(),
                     Set.of("buyerId", "sellerId", "clearedByArbitratorId", "proposedByOperatorId",
                             "approvedByArbitratorId", "buyerOrganizationId", "sellerOrganizationId"), Set.of(), null,
-                    CatalogEvent::riskClearedSourceType, SubjectType.USER_PAIR),
+                    CatalogEvent::riskClearedSourceType, CatalogEvent::pairSubject),
             // D116: one record per maker-checker step. CANCELLED (D141) is written by the system, no arbitrator.
             new CatalogEvent("reputation.governance_action_recorded", REPUTATION,
                     List.of("actionId", "actionType", "stage", "lockEntryId", "targetUserId", "buyerId", "sellerId",
@@ -215,7 +217,11 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
         return "REPUTATION_GOVERNANCE_ACTION";
     }
 
-    /** golden-flow-events contract note: UNLOCK_EARLY names the user, CLEAR_ELEVATED_RISK the pair; never both. */
+    /**
+     * golden-flow-events contract note: UNLOCK_EARLY names the user, CLEAR_ELEVATED_RISK the pair; never both.
+     * The organization pair replaces the user pair (D132, reputation design §8), so buyerId and sellerId may then be
+     * null.
+     */
     private static SubjectType governanceSubject(JsonNode payload) {
         boolean user = switch (payload.path("actionType").asText()) {
             case "UNLOCK_EARLY" -> true;
@@ -228,6 +234,9 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
                         + " for " + payload.path("actionType").asText());
             }
         }
+        if (!user && namesOrganizationPair(payload)) {
+            return SubjectType.ORGANIZATION_PAIR;
+        }
         for (String key : List.of("buyerId", "sellerId")) {
             if (payload.path(key).isNull() != user) {
                 throw new InvalidEventPayloadException(key + (user ? " must be null" : " is required")
@@ -235,6 +244,15 @@ public record CatalogEvent(String eventType, String exchange, List<String> requi
             }
         }
         return user ? SubjectType.USER : SubjectType.USER_PAIR;
+    }
+
+    private static SubjectType pairSubject(JsonNode payload) {
+        return namesOrganizationPair(payload) ? SubjectType.ORGANIZATION_PAIR : SubjectType.USER_PAIR;
+    }
+
+    /** One organization alone names no pair: the record then stays with the user pair instead of being lost. */
+    private static boolean namesOrganizationPair(JsonNode payload) {
+        return ORGANIZATION_PAIR_KEYS.stream().allMatch(payload::hasNonNull);
     }
 
     private static String riskClearedSourceType(JsonNode payload) {

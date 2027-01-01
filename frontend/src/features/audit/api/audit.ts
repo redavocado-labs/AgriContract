@@ -4,7 +4,13 @@ import { parseApiError } from "@/shared/api/errors"
 
 const hexHash = z.string().regex(/^[a-f0-9]{64}$/)
 
-export const subjectTypeSchema = z.enum(["CONTRACT", "USER_PAIR", "SYSTEM"])
+export const subjectTypeSchema = z.enum([
+  "CONTRACT",
+  "USER_PAIR",
+  "SYSTEM",
+  "USER",
+  "ORGANIZATION_PAIR",
+])
 export type AuditSubjectType = z.infer<typeof subjectTypeSchema>
 
 export const anchorStatusSchema = z.enum(["NOT_ANCHORED", "ANCHORED"])

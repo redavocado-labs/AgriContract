@@ -229,6 +229,10 @@ export function formatSubjectLabel(
       return `Hợp đồng ${shortId(subjectId)}`
     case "USER_PAIR":
       return `Cặp người dùng ${shortId(subjectId)}`
+    case "ORGANIZATION_PAIR":
+      return `Cặp tổ chức ${shortId(subjectId)}`
+    case "USER":
+      return `Người dùng ${shortId(subjectId)}`
     case "SYSTEM":
       return "Hệ thống"
   }

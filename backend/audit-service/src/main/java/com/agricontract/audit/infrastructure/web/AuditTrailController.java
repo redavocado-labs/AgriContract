@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.Instant;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 
 /**
@@ -113,7 +114,8 @@ public class AuditTrailController {
             try {
                 filter = SubjectType.valueOf(subjectType);
             } catch (IllegalArgumentException e) {
-                throw AuditApiException.invalid("subjectType must be CONTRACT, USER_PAIR, SYSTEM or USER");
+                throw AuditApiException.invalid("subjectType must be one of "
+                        + Arrays.toString(SubjectType.values()));
             }
         }
         if (eventType != null && (eventType.isBlank() || eventType.length() > 100)) {
