@@ -37,6 +37,7 @@ oneOf:
   - {$ref: "#/$defs/staffAccountChangedRequested"}
   - {$ref: "#/$defs/inspectorLicenceReminderRequested"}
   - {$ref: "#/$defs/accountRecoveryNoticeRequested"}
+  - {$ref: "#/$defs/accountRecoveryResultRequested"}
   - {$ref: "#/$defs/mutualReplacementProposedRequested"}
   - {$ref: "#/$defs/evidenceDocumentRequestRequested"}
   - {$ref: "#/$defs/contractOfferReceivedRequested"}
@@ -846,6 +847,28 @@ $defs:
               waitUntil: {type: [string, "null"], format: date-time}
               objectionLinkToken: {type: [string, "null"], description: Single-use token for the "Not me" link; REQUESTED only.}
               recipients: {$ref: "#/$defs/recipients"}
+  accountRecoveryResultRequested:
+    x-publisher: user-service
+    x-consumers: [notification-service]
+    x-implementation: planned
+    x-source: user-service-phase2-design.md section 14 (D184)
+    x-deduplication-key: eventId + recipientEmail + ACCOUNT_RECOVERY_RESULT
+    x-semantics: >-
+      Tells the person who sent a papers request how it ended, at the new email they confirmed before sending it (D182); they cannot sign in to look. REJECTED gives no reason and the payload has no account, so the mail is the same whether or not an account matched. Not sent when the request was closed by a recovery by phone (D181).
+    allOf:
+      - {$ref: "#/$defs/commandEnvelope"}
+      - type: object
+        properties:
+          eventType: {const: notification.account_recovery_result_requested}
+          producer: {const: user-service}
+          payload:
+            type: object
+            required: [requestId, recipientEmail, result]
+            additionalProperties: false
+            properties:
+              requestId: {$ref: "#/$defs/uuid"}
+              recipientEmail: {type: string, format: email}
+              result: {enum: [COMPLETED, REJECTED]}
   mutualReplacementProposedRequested:
     x-publisher: contract-service
     x-consumers: [notification-service]
