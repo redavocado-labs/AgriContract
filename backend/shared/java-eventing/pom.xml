@@ -49,6 +49,12 @@
             <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
+        <!-- Forwards X-Correlation-Id on Feign calls (#530); only contract-service has Feign. -->
+        <dependency>
+            <groupId>io.github.openfeign</groupId>
+            <artifactId>feign-core</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- Supplied by the service's embedded server. -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
