@@ -69,6 +69,7 @@ Current explicit `409` codes occupy these slots:
 | `RECOVERY_ACCOUNT_NOT_MATCHED` | `*_STATE_CONFLICT` (approving a recovery request that matched no account, #876) |
 | `ACCOUNT_RECOVERY_STATE_CONFLICT` | `*_STATE_CONFLICT` (the recovery request is not at the step the decision needs, #876) |
 | `MILESTONE_ACTION_NOT_ALLOWED` | `*_STATE_CONFLICT` |
+| `CONTRACT_NOT_ACTIVE` | `*_STATE_CONFLICT` (getCounterpartyContact: contact details are shown only while the contract is ACTIVE, D186) |
 | `WEIGH_CORRECTION_CLOSED` | `*_STATE_CONFLICT` |
 | `EVIDENCE_NOT_READY` | `*_STATE_CONFLICT` (the file is still being scanned; the client may submit again once it is READY) |
 | `EVIDENCE_REJECTED` | `*_STATE_CONFLICT` |

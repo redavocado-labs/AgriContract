@@ -62,7 +62,7 @@ Căn cứ đề xuất là ý kiến sản phẩm; điều khoản chính thức
 | Luồng | Dữ liệu cá nhân | Hiện trạng | Căn cứ đề xuất | Việc |
 |---|---|---|---|---|
 | Đăng ký + KYC | CCCD, giấy phép, SĐT, địa chỉ người đại diện | Không có thông báo mục đích, người được xem, thời hạn lưu | Thực hiện hợp đồng dịch vụ + nghĩa vụ xác minh; phải thông báo | Thông báo xử lý dữ liệu nằm trong `TERMS_OF_USE` (mục KYC) + dòng nhắc ngay ở form upload |
-| Xem liên lạc bên kia (`getCounterpartyContact`, planned) | SĐT, địa chỉ | YAML đã ghi `x-decision-needed`: cần dòng đồng ý | Thực hiện hợp đồng (giao hàng), chỉ khi ACTIVE, ghi log | Ghi rõ trong `TERMS_OF_USE`; giữ giới hạn "chỉ khi ACTIVE + ghi log mỗi lần đọc" |
+| Xem liên lạc bên kia (`getCounterpartyContact`, planned) | SĐT, địa chỉ | Đã chốt (D186, 01/01/2027): không cần dòng đồng ý riêng | Thực hiện hợp đồng (giao hàng), chỉ khi ACTIVE, ghi log | Ghi rõ trong `TERMS_OF_USE`; giữ giới hạn "chỉ khi ACTIVE + ghi log mỗi lần đọc" |
 | Giấy tờ lô đất (trích lục, sổ đỏ, công văn) | Tên, số giấy tờ của người đứng tên (có thể không phải seller) | Seller bấm upload là xong, không có cam kết về người thứ ba | Seller cam kết đã được người đứng tên đồng ý | Dòng cam kết bắt buộc ở form upload (consent hành động `UPLOAD_THIRD_PARTY_DOCUMENT`, tầng vận hành); chia sẻ cho buyer chỉ qua `SHARE_ORIGINAL_DOCUMENTS` |
 | Ảnh thực địa (UC11) | Vị trí GPS + thời điểm chụp | Không có thông báo | Thực hiện dịch vụ xác minh lô | Dòng thông báo ở nút chụp: "Ảnh và vị trí GPS được lưu làm bằng chứng của lô" |
 | Chat (conversation-service) | Nội dung trao đổi, tên người gửi | Mới | Thực hiện dịch vụ; lưu làm bằng chứng | Câu cố định ở khung chat: tin không sửa/xoá được, OPERATOR/ARBITRATOR chỉ đọc khi tranh chấp |

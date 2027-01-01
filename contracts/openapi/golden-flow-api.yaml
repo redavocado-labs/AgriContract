@@ -127,10 +127,13 @@ paths:
     get:
       operationId: getCounterpartyContact
       x-implementation: planned
-      x-decision-needed: Disclosing phone and address between parties needs a consent line at registration (Decree 13/2023).
       x-roles: [BUYER, SELLER]
       x-domain-ownership-check: true
-      description: The other party's phone and address, to arrange delivery. Only while the contract is ACTIVE; every read is logged.
+      description: >-
+        D186. The other party's phone and address, to arrange delivery. Only while the contract is ACTIVE (409
+        CONTRACT_NOT_ACTIVE otherwise); every read is logged. The basis is performing the contract, stated in the Terms
+        of Use 9.1, so there is no separate consent. phone is null until user-service returns it (user-service design
+        4.3) or when the user has none; address is null when the organization has none.
       parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         '200': {description: Contact., content: {application/json: {schema: {$ref: '#/components/schemas/ContractContact'}}}}
@@ -138,6 +141,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '503': {description: user-service did not answer; safe to retry.}
   /api/v1/contracts/{contractId}/terms-revisions:
     x-service-owner: contract-service
     get:
@@ -954,7 +958,7 @@ paths:
         (requestedBy BUYER, allegedBreachingRole SELLER, SHORTFALL for QUANTITY or QUALITY_BELOW_COMMITTED for QUALITY)
         and inspection.level1_5_requested is published with reason DISPUTE_ROUTED (straight to Level 1.5). consent is
         the CONTEST_MILESTONE_FLAG statement. Accepting the buyer's position actively is concede (D57).
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentInput'}}}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MilestoneRespondRequest'}}}}
       responses:
         '204': {description: "Milestone is CONTESTED and Level 1.5 is requested; a repeat of the same Idempotency-Key returns 204."}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -5856,7 +5860,7 @@ components:
       additionalProperties: false
       properties:
         agreedSellerEntitlementAmount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
-        agreedBuyerRefundAmount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$', description: D99. The locked batch minus agreedSellerEntitlementAmount, server-computed.}
+        agreedBuyerRefundAmount: {type: string, pattern: '^[0-9]+\.[0-9]{2}$', description: 'D99. The locked batch minus agreedSellerEntitlementAmount, server-computed.'}
         proposedByRole: {enum: [BUYER, SELLER]}
         proposedAt: {type: string, format: date-time}
     MilestoneSellerDeclarationView:
@@ -5892,6 +5896,7 @@ components:
           x-implementation: planned
         responseNote:
           type: [string, 'null']
+          description: D186. The seller's note when they contested; null when they wrote none or the system contested.
           x-implementation: planned
         issueType: {enum: [QUANTITY, QUALITY]}
         flaggedAt: {type: string, format: date-time}
@@ -5951,6 +5956,15 @@ components:
             the consent hash; today''s backend rejects it.', x-implementation: planned}
         issueType: {enum: [QUANTITY, QUALITY], description: "QUANTITY disputes the weight only; QUALITY disputes quality, the inspection checks quantity and metrics (D82)."}
         consent: {$ref: '#/components/schemas/ConsentInput'}
+    MilestoneRespondRequest:
+      type: object
+      description: The CONTEST_MILESTONE_FLAG consent, flat as in ConsentInput, and an optional note (D186).
+      required: [statementVersion, presentedContentHash]
+      additionalProperties: false
+      properties:
+        statementVersion: {type: string, minLength: 1}
+        presentedContentHash: {type: string, pattern: '^[a-f0-9]{64}$', description: 'As in ConsentInput.'}
+        note: {type: string, minLength: 1, maxLength: 1000, description: 'D186. Why the seller contests, in their own words. Display only, outside the consent hash; no effect on money or on the decision.', x-implementation: planned}
     BuyerReceivedRequest:
       type: object
       required: [buyerReceivedWeight, buyerEvidenceFileId, consent]
