@@ -12,4 +12,14 @@ public interface UserServiceClient {
     // /api/v1/users/{userId} carries no email and requires an end-user principal.
     @GetMapping("/internal/v1/users/{userId}")
     UserInfo getUser(@PathVariable("userId") String userId);
+
+    /** The same read, for the phone only getCounterpartyContact may use (D186). */
+    @GetMapping("/internal/v1/users/{userId}")
+    UserContactInfo getContactInfo(@PathVariable("userId") String userId);
+
+    @GetMapping("/internal/v1/organizations/members/{userId}")
+    OrganizationMembershipInfo getOrganizationMembership(@PathVariable("userId") String userId);
+
+    @GetMapping("/internal/v1/organizations/{organizationId}/party-details")
+    OrganizationPartyDetails getOrganizationPartyDetails(@PathVariable("organizationId") String organizationId);
 }
