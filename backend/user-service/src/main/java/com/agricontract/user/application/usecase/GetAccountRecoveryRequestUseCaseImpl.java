@@ -8,6 +8,7 @@ import com.agricontract.user.domain.exception.AccountRecoveryNotFoundException;
 import com.agricontract.user.domain.model.AccountRecoveryRequest;
 import com.agricontract.user.domain.model.ReadAuditEntry;
 import com.agricontract.user.domain.model.UserProfile;
+import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
 import com.agricontract.user.domain.model.vo.RecoveryDocumentType;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.AccountRecoveryRequestRepository;
@@ -50,7 +51,11 @@ public class GetAccountRecoveryRequestUseCaseImpl implements GetAccountRecoveryR
                 request.getSystemCloseReason());
     }
 
+    // Once decided or closed, the phone kept then: the account may have a new one by now.
     private String oldPhone(AccountRecoveryRequest request) {
+        if (request.getStatus() != AccountRecoveryStatus.SUBMITTED) {
+            return request.getOldPhone();
+        }
         return request.getUserId() == null ? null
                 : users.findById(new UserId(request.getUserId())).map(UserProfile::getVerifiedPhone).orElse(null);
     }

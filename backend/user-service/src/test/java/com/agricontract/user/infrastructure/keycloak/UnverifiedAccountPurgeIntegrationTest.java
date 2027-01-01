@@ -4,8 +4,11 @@ package com.agricontract.user.infrastructure.keycloak;
 import com.agricontract.user.application.dto.EmailVerificationConfirmation;
 import com.agricontract.user.application.dto.RegisterUserCommand;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
+import com.agricontract.user.application.port.IdentityAccounts;
+import com.agricontract.user.application.port.IdentityAccounts.EmailHolder;
 import com.agricontract.user.application.port.KycFileStore;
 import com.agricontract.user.application.port.VerificationEmailSender;
+import com.agricontract.user.application.usecase.CompleteDueAccountRecoveriesUseCase;
 import com.agricontract.user.application.usecase.ConfirmEmailVerificationUseCase;
 import com.agricontract.user.application.usecase.PurgeUnverifiedAccountsUseCase;
 import com.agricontract.user.application.usecase.RegisterUserUseCase;
@@ -115,6 +118,8 @@ class UnverifiedAccountPurgeIntegrationTest {
     @MockBean private KycFileStore fileStore;
 
     @Autowired private PurgeUnverifiedAccountsUseCase purge;
+    @Autowired private CompleteDueAccountRecoveriesUseCase completeDueRecoveries;
+    @Autowired private IdentityAccounts identityAccounts;
     @Autowired private RegisterUserUseCase registerUseCase;
     @Autowired private ConfirmEmailVerificationUseCase confirmUseCase;
     @Autowired private UserProfileRepository profiles;
@@ -128,6 +133,7 @@ class UnverifiedAccountPurgeIntegrationTest {
         clock.reset();
         jdbcTemplate.update("DELETE FROM email_verification_challenge");
         jdbcTemplate.update("DELETE FROM kyc_document");
+        jdbcTemplate.update("DELETE FROM account_recovery_request");
         jdbcTemplate.update("DELETE FROM phone_verification_challenge");
         jdbcTemplate.update("DELETE FROM user_profiles");
     }
@@ -260,6 +266,56 @@ class UnverifiedAccountPurgeIntegrationTest {
         for (String seed : List.of("buyer1", "seller1", "seller2", "service-account-user-service")) {
             assertThat(findByUsername(seed)).as(seed).isNotNull();
         }
+    }
+
+    // D187: a papers recovery whose new email sits on a login that never verified it.
+    @Test
+    void aDueRecovery_waitsForThePurgeOfTheUnverifiedLogin_thenCompletes() {
+        String oldEmail = uniqueEmail();
+        String newEmail = uniqueEmail();
+        String owner = createAccount(oldEmail, "SELLER", false);
+        confirmUseCase.execute(owner, registerAndCaptureCode(owner, oldEmail));
+        String squatter = createAccount(newEmail, "BUYER", false);
+        String requestId = UUID.randomUUID().toString();
+        jdbcTemplate.update("INSERT INTO account_recovery_request (request_id, user_id, status,"
+                + " account_email_or_phone, full_name, id_number, new_email, new_phone, id_document_file_id,"
+                + " submitted_at, wait_until) VALUES (?, ?, 'WAITING', ?, 'Tran Thi Lan', '012345678901', ?,"
+                + " '84987654321', 'file-1', '2026-01-01', '2026-01-02')", requestId, owner, oldEmail, newEmail);
+
+        assertThat(completeDueRecoveries.execute()).isZero();
+        assertThat(recoveryStatus(requestId)).isEqualTo("WAITING");
+        assertThat(profiles.findById(new UserId(owner)).orElseThrow().getVerifiedEmail()).isEqualTo(oldEmail);
+
+        clock.advance(Duration.ofHours(25));
+        purge.execute();
+        assertThat(accountExists(squatter)).isFalse();
+
+        assertThat(completeDueRecoveries.execute()).isEqualTo(1);
+        assertThat(recoveryStatus(requestId)).isEqualTo("COMPLETED");
+        assertThat(profiles.findById(new UserId(owner)).orElseThrow().getVerifiedEmail()).isEqualTo(newEmail);
+        assertThat(identityAccounts.otherHolderOf(newEmail, "nobody")).isEqualTo(EmailHolder.PERMANENT);
+    }
+
+    @Test
+    void otherHolderOf_tellsALoginThePurgeDeletes_fromOneItKeeps() {
+        String unverified = uniqueEmail();
+        String verified = uniqueEmail();
+        String staff = uniqueEmail();
+        String unverifiedId = createAccount(unverified, "BUYER", false);
+        createAccount(verified, "SELLER", true);
+        createAccount(staff, "OPERATOR", false);
+
+        assertThat(identityAccounts.otherHolderOf(uniqueEmail(), "nobody")).isEqualTo(EmailHolder.NONE);
+        assertThat(identityAccounts.otherHolderOf(unverified, unverifiedId)).isEqualTo(EmailHolder.NONE);
+        assertThat(identityAccounts.otherHolderOf(unverified, "nobody"))
+                .isEqualTo(EmailHolder.UNVERIFIED_SELF_REGISTERED);
+        assertThat(identityAccounts.otherHolderOf(verified, "nobody")).isEqualTo(EmailHolder.PERMANENT);
+        assertThat(identityAccounts.otherHolderOf(staff, "nobody")).isEqualTo(EmailHolder.PERMANENT);
+    }
+
+    private String recoveryStatus(String requestId) {
+        return jdbcTemplate.queryForObject("SELECT status FROM account_recovery_request WHERE request_id = ?",
+                String.class, requestId);
     }
 
     @Test

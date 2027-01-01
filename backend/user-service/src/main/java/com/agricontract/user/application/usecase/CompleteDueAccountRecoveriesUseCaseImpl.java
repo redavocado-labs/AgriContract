@@ -5,6 +5,7 @@ import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.service.AccountRecoveryCompletion;
 import com.agricontract.user.application.service.AccountRecoveryNotices;
 import com.agricontract.user.application.service.OrganizationClock;
+import com.agricontract.user.application.service.RecoveryContactOwners;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
 import com.agricontract.user.domain.exception.PhoneAlreadyClaimedException;
 import com.agricontract.user.domain.model.AccountRecoveryRequest;
@@ -22,8 +23,10 @@ import java.time.Instant;
 
 /**
  * Completes the requests whose wait ended without an objection (design §14). Each has its own transaction, and one that
- * fails (Keycloak down) stays WAITING for the next run. When another account proved the new email or phone during the
- * wait the recovery cannot be applied: the request is REJECTED with CONTACT_TAKEN and nothing else changes (D183).
+ * fails (Keycloak down) stays WAITING for the next run. When another account has the new email or phone by then, the
+ * recovery cannot be applied: the request is REJECTED with CONTACT_TAKEN and nothing else changes (D183). An email that
+ * is only on a self-registered login that never verified it is worth waiting for: the request stays WAITING until the
+ * 24-hour purge has deleted that login (D187).
  */
 @Slf4j
 @Service
@@ -36,6 +39,7 @@ public class CompleteDueAccountRecoveriesUseCaseImpl implements CompleteDueAccou
     private final UserProfileRepository users;
     private final AccountRecoveryCompletion completion;
     private final AccountRecoveryNotices notices;
+    private final RecoveryContactOwners contactOwners;
     private final TransactionRunner transactions;
     private final Clock clock;
 
@@ -44,18 +48,33 @@ public class CompleteDueAccountRecoveriesUseCaseImpl implements CompleteDueAccou
         int completed = 0;
         for (String requestId : requests.findDue(Instant.now(clock), BATCH)) {
             try {
-                if (transactions.inTransaction(() -> complete(requestId))) {
+                if (settle(requestId)) {
                     completed++;
                 }
-            } catch (EmailAlreadyClaimedException | PhoneAlreadyClaimedException | IdentityAccountExistsException e) {
-                log.warn("event=account_recovery_contacts_taken requestId={} reason={}", requestId,
-                        e.getClass().getSimpleName());
-                transactions.inTransaction(() -> closeContactTaken(requestId));
             } catch (RuntimeException e) {
                 log.error("event=account_recovery_completion_failed requestId={}", requestId, e);
             }
         }
         return completed;
+    }
+
+    private boolean settle(String requestId) {
+        try {
+            return transactions.inTransaction(() -> complete(requestId));
+        } catch (EmailAlreadyClaimedException | PhoneAlreadyClaimedException e) {
+            log.warn("event=account_recovery_contacts_taken requestId={} reason={}", requestId,
+                    e.getClass().getSimpleName());
+            transactions.inTransaction(() -> closeContactTaken(requestId));
+        } catch (IdentityAccountExistsException e) {
+            AccountRecoveryRequest request = requests.findById(requestId).orElseThrow();
+            if (contactOwners.isOnAPermanentLogin(request.getSubmission().newEmail(), request.getUserId())) {
+                log.warn("event=account_recovery_contacts_taken requestId={} reason=permanent_login", requestId);
+                transactions.inTransaction(() -> closeContactTaken(requestId));
+            } else {
+                log.info("event=account_recovery_waits_for_purge requestId={}", requestId);
+            }
+        }
+        return false;
     }
 
     private boolean complete(String requestId) {

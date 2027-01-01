@@ -22,6 +22,14 @@ CREATE TABLE phone_verification_challenge (
     PRIMARY KEY (user_id)
 );
 
+-- Phones that asked for a recovery code (D187): the public step only inserts here and answers; a job looks the phone up,
+-- texts the code and deletes the row. The phone is not unique, so an insert never waits for a row the job is handling.
+CREATE TABLE phone_recovery_start (
+    id    BIGINT      NOT NULL AUTO_INCREMENT,
+    phone VARCHAR(15) NOT NULL,
+    PRIMARY KEY (id)
+);
+
 -- Recovery by the verified phone: the SMS code of an account, replaced by the next one. Same rules as above.
 CREATE TABLE phone_recovery_challenge (
     user_id       VARCHAR(255) NOT NULL,
@@ -77,7 +85,8 @@ CREATE TABLE recovery_contact_ticket (
 -- Recovery by identity papers. user_id is NULL when nothing matched the old email or phone. pending_user_id lets one
 -- account have one request WAITING or OBJECTED at a time; requests only SUBMITTED do not block each other, so a stranger
 -- cannot keep the owner from asking. system_close_reason is set when the system, not an OPERATOR, rejected the request
--- (RECOVERED_BY_PHONE, CONTACT_TAKEN); decided_by is then NULL. objection_token_hash is SHA-256 of the
+-- (RECOVERED_BY_PHONE, CONTACT_TAKEN); decided_by is then NULL. old_phone is the verified phone of the account when
+-- the request left SUBMITTED, because completing the request replaces it on the profile. objection_token_hash is SHA-256 of the
 -- "Not me" token; the token is only mailed.
 CREATE TABLE account_recovery_request (
     request_id                    CHAR(36)     NOT NULL,
@@ -96,6 +105,7 @@ CREATE TABLE account_recovery_request (
     decided_by                    VARCHAR(255) NULL,
     closed_at                     DATETIME(6)  NULL,
     system_close_reason           VARCHAR(20)  NULL,
+    old_phone                     VARCHAR(15)  NULL,
     pending_user_id               VARCHAR(255) AS (IF(status IN ('WAITING', 'OBJECTED'), user_id, NULL)) STORED,
     PRIMARY KEY (request_id),
     CONSTRAINT uk_account_recovery_pending UNIQUE (pending_user_id),

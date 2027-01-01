@@ -43,10 +43,11 @@ public class JdbcAccountRecoveryRequestRepository implements AccountRecoveryRequ
     public void update(AccountRecoveryRequest r) {
         try {
             jdbc.update("UPDATE account_recovery_request SET status = ?, wait_until = ?, objection_token_hash = ?,"
-                            + " decided_by = ?, closed_at = ?, system_close_reason = ? WHERE request_id = ?",
+                            + " decided_by = ?, closed_at = ?, system_close_reason = ?, old_phone = ? WHERE request_id = ?",
                     r.getStatus().name(), timestamp(r.getWaitUntil()), r.getObjectionTokenHash(), r.getDecidedBy(),
                     timestamp(r.getClosedAt()),
-                    r.getSystemCloseReason() == null ? null : r.getSystemCloseReason().name(), r.getRequestId());
+                    r.getSystemCloseReason() == null ? null : r.getSystemCloseReason().name(), r.getOldPhone(),
+                    r.getRequestId());
         } catch (DuplicateKeyException otherPending) {
             throw new AccountRecoveryConflictException(AccountRecoveryConflictException.ALREADY_PENDING,
                     "another recovery request of this account is WAITING or OBJECTED");
@@ -121,7 +122,8 @@ public class JdbcAccountRecoveryRequestRepository implements AccountRecoveryRequ
                         rs.getString("business_registration_file_id")),
                 rs.getTimestamp("submitted_at").toInstant(), AccountRecoveryStatus.valueOf(rs.getString("status")),
                 instant(rs, "wait_until"), rs.getString("objection_token_hash"), rs.getString("decided_by"),
-                instant(rs, "closed_at"), closeReason == null ? null : SystemCloseReason.valueOf(closeReason));
+                instant(rs, "closed_at"), closeReason == null ? null : SystemCloseReason.valueOf(closeReason),
+                rs.getString("old_phone"));
     }
 
     private static Timestamp timestamp(Instant value) {

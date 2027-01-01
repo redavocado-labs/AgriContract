@@ -8,6 +8,7 @@ import com.agricontract.user.application.port.IdempotencyStore;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.service.AccountRecoveryCompletion;
 import com.agricontract.user.application.service.AccountRecoveryNotices;
+import com.agricontract.user.application.service.RecoveryContactOwners;
 import com.agricontract.user.application.service.RecoveryDocumentScans;
 import com.agricontract.user.application.service.ActingStaff;
 import com.agricontract.user.application.service.NoticeTokens;
@@ -32,7 +33,9 @@ import java.time.Instant;
 /**
  * decideAccountRecoveryRequest (design §14, D171). The first APPROVE starts the wait of 2 business days and mails the
  * "Not me" link; an APPROVE after an objection completes the recovery at once; REJECT closes the request. The reason
- * carries the result of the call to the old phone. An approval needs every file scanned clean, as KYC does.
+ * carries the result of the call to the old phone. An approval needs every file scanned clean, as KYC does. A new email
+ * or phone of another account is 409 and changes nothing; after an objection that includes an email on a login that
+ * never verified it, since nothing would wait for its purge (D187).
  */
 @Slf4j
 @Service
@@ -47,6 +50,7 @@ public class DecideAccountRecoveryRequestUseCaseImpl implements DecideAccountRec
     private final RecoveryDocumentScans scans;
     private final AccountRecoveryNotices notices;
     private final AccountRecoveryCompletion completion;
+    private final RecoveryContactOwners contactOwners;
     private final IdempotencyStore idempotency;
     private final VietnamBusinessDays calendar;
     private final TransactionRunner transactions;
@@ -69,6 +73,10 @@ public class DecideAccountRecoveryRequestUseCaseImpl implements DecideAccountRec
             Instant now = OrganizationClock.now(clock);
             requests.recordDecision(request.getRequestId(), c.actorId(), c.approve(), c.reason().trim(), now);
             if (!c.approve()) {
+                if (request.getStatus() == AccountRecoveryStatus.SUBMITTED && request.getUserId() != null) {
+                    request.keepOldPhone(users.findById(new UserId(request.getUserId()))
+                            .map(UserProfile::getVerifiedPhone).orElse(null));
+                }
                 request.reject(c.actorId(), now);
                 requests.update(request);
                 notices.sendResult(request, now);
@@ -90,7 +98,9 @@ public class DecideAccountRecoveryRequestUseCaseImpl implements DecideAccountRec
         request.startWaiting(operatorId, calendar.deadline(now, WAIT_BUSINESS_DAYS), NoticeTokens.hash(token));
         request.getSubmission().fileIds().forEach(scans::requireReady);
         UserProfile account = accountForUpdate(request);
-        completion.requireContactsFree(request, account.getUserId());
+        contactOwners.requireFree(request.getSubmission().newEmail(), request.getSubmission().newPhone(),
+                request.getUserId());
+        request.keepOldPhone(account.getVerifiedPhone());
         requests.update(request);
         notices.send(account, account.verifiedContactEmail(), request.getRequestId(), AccountRecoveryStage.REQUESTED,
                 request.getWaitUntil(), token, now);

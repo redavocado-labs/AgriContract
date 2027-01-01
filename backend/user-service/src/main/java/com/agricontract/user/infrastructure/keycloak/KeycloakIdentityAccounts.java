@@ -124,17 +124,41 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     }
 
     private void requireEmailFree(String userId, String email) {
+        if (!otherHolders(email, userId).isEmpty()) {
+            throw new IdentityAccountExistsException();
+        }
+    }
+
+    private List<KeycloakUser> otherHolders(String email, String userId) {
         try {
             KeycloakUser[] holders = authorized(bearer -> restClient.get()
-                    .uri("/admin/realms/{realm}/users?exact=true&email={email}", properties.realm(), email)
+                    .uri("/admin/realms/{realm}/users?exact=true&briefRepresentation=false&email={email}",
+                            properties.realm(), email)
                     .header("Authorization", bearer)
                     .retrieve()
                     .body(KeycloakUser[].class));
-            if (holders != null && Arrays.stream(holders).anyMatch(holder -> !userId.equals(holder.id()))) {
-                throw new IdentityAccountExistsException();
-            }
+            return holders == null ? List.of()
+                    : Arrays.stream(holders).filter(holder -> !userId.equals(holder.id())).toList();
         } catch (RestClientException e) {
             throw unavailable("look up the new email", e);
+        }
+    }
+
+    // The same test as unverifiedSelfRegisteredCreatedBefore, for a cutoff that will come.
+    @Override
+    public EmailHolder otherHolderOf(String email, String userId) {
+        List<KeycloakUser> holders = otherHolders(email, userId);
+        if (holders.isEmpty()) {
+            return EmailHolder.NONE;
+        }
+        try {
+            return holders.stream().allMatch(holder -> holder.isUnverifiedAndCreatedBefore(Instant.MAX)
+                    && hasSelfRegisteredRole(holder.id()))
+                    ? EmailHolder.UNVERIFIED_SELF_REGISTERED : EmailHolder.PERMANENT;
+        } catch (HttpClientErrorException.NotFound purgedMeanwhile) {
+            return EmailHolder.NONE;
+        } catch (RestClientException e) {
+            throw unavailable("read the roles of the login with the new email", e);
         }
     }
 

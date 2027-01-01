@@ -26,6 +26,12 @@ spring:
     # Required by the outbox poller: it must know a command was routed and confirmed before marking it published.
     publisher-confirm-type: correlated
     publisher-returns: true
+  task:
+    scheduling:
+      pool:
+        # The default is one thread for every job: a slow purge would hold up the recovery SMS, and a slow SMS provider
+        # the outbox. One job never runs twice at once.
+        size: 3
   data:
     redis:
       # D162: the gateway's locked-staff denylist. Short timeouts: the call runs while the account row is locked.
@@ -58,6 +64,10 @@ user:
     vietnam-holidays: ${VIETNAM_HOLIDAYS:}
   # D141 (design §14): recoveries whose wait ended without an objection.
   account-recovery:
+    # D187: texts the codes of startPhoneRecovery, which only stores the phone.
+    phone-code:
+      enabled: ${PHONE_RECOVERY_CODE_ENABLED:true}
+      interval-ms: ${PHONE_RECOVERY_CODE_INTERVAL_MS:1000}
     completion:
       enabled: ${ACCOUNT_RECOVERY_COMPLETION_ENABLED:true}
       interval-ms: ${ACCOUNT_RECOVERY_COMPLETION_INTERVAL_MS:60000}

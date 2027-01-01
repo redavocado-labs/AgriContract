@@ -26,6 +26,8 @@ public class AccountRecoveryRequest {
     private String decidedBy;
     private Instant closedAt;
     private SystemCloseReason systemCloseReason;
+    // Null while SUBMITTED, when nothing matched, or when the account had no verified phone.
+    private String oldPhone;
 
     // What the public form carried; the files are file-service ids. businessRegistrationFileId may be null.
     public record Submission(String accountEmailOrPhone, String fullName, String idNumber, String newEmail,
@@ -49,7 +51,8 @@ public class AccountRecoveryRequest {
 
     public AccountRecoveryRequest(String requestId, String userId, Submission submission, Instant submittedAt,
                                   AccountRecoveryStatus status, Instant waitUntil, String objectionTokenHash,
-                                  String decidedBy, Instant closedAt, SystemCloseReason systemCloseReason) {
+                                  String decidedBy, Instant closedAt, SystemCloseReason systemCloseReason,
+                                  String oldPhone) {
         this.requestId = requestId;
         this.userId = userId;
         this.submission = submission;
@@ -60,12 +63,18 @@ public class AccountRecoveryRequest {
         this.decidedBy = decidedBy;
         this.closedAt = closedAt;
         this.systemCloseReason = systemCloseReason;
+        this.oldPhone = oldPhone;
     }
 
     public static AccountRecoveryRequest submitted(String requestId, String userId, Submission submission,
                                                    Instant now) {
         return new AccountRecoveryRequest(requestId, userId, submission, now, AccountRecoveryStatus.SUBMITTED, null,
-                null, null, null, null);
+                null, null, null, null, null);
+    }
+
+    /** The verified phone of the account when the request leaves SUBMITTED; completing it replaces that phone. */
+    public void keepOldPhone(String phone) {
+        this.oldPhone = phone;
     }
 
     /** First approval: the wait starts and the notices carry the "Not me" token. */

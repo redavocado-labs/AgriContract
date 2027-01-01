@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -19,6 +20,22 @@ import java.util.Optional;
 public class JdbcPhoneRecoveryRepository implements PhoneRecoveryRepository {
 
     private final JdbcTemplate jdbc;
+
+    @Override
+    public void addStart(String phone) {
+        jdbc.update("INSERT INTO phone_recovery_start (phone) VALUES (?)", phone);
+    }
+
+    @Override
+    public List<PendingStart> nextStarts(int limit) {
+        return jdbc.query("SELECT id, phone FROM phone_recovery_start ORDER BY id LIMIT ?",
+                (rs, row) -> new PendingStart(rs.getLong("id"), rs.getString("phone")), limit);
+    }
+
+    @Override
+    public void deleteStart(long id) {
+        jdbc.update("DELETE FROM phone_recovery_start WHERE id = ?", id);
+    }
 
     @Override
     public Optional<PhoneVerificationChallenge> lockChallenge(String userId) {

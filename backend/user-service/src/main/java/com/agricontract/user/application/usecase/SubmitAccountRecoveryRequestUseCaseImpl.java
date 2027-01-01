@@ -6,6 +6,7 @@ import com.agricontract.user.application.exception.KycFileTooLargeException;
 import com.agricontract.user.application.port.KycFileStore;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.service.OrganizationClock;
+import com.agricontract.user.application.service.RecoveryContactOwners;
 import com.agricontract.user.domain.exception.RecoveryContactsNotVerifiedException;
 import com.agricontract.user.domain.model.AccountRecoveryRequest;
 import com.agricontract.user.domain.model.RecoveryContactTicket;
@@ -27,7 +28,8 @@ import java.util.regex.Pattern;
  * answered the same way, matched to an account or not. The files are stored for the matched account, or for the
  * request's own id when nothing matched, and scanned like KYC files; an OPERATOR cannot approve before that. The new
  * email and phone come from the confirmed ticket (D182), which is used up with the insert: when file-service fails the
- * same ticket can be sent again.
+ * same ticket can be sent again. So it can when another account has the new email or phone (409, D187); the answer does
+ * not depend on whether an account matched.
  */
 @Slf4j
 @Service
@@ -39,6 +41,7 @@ public class SubmitAccountRecoveryRequestUseCaseImpl implements SubmitAccountRec
     private final UserProfileRepository users;
     private final AccountRecoveryRequestRepository requests;
     private final RecoveryContactRepository contacts;
+    private final RecoveryContactOwners contactOwners;
     private final KycFileStore fileStore;
     private final TransactionRunner transactions;
     private final Clock clock;
@@ -53,6 +56,7 @@ public class SubmitAccountRecoveryRequestUseCaseImpl implements SubmitAccountRec
         String requestId = UUID.randomUUID().toString();
         String userId = accountOf(s.accountEmailOrPhone().trim()).orElse(null);
         String owner = userId == null ? requestId : userId;
+        contactOwners.requireFree(ticket.getNewEmail(), ticket.getNewPhone(), owner);
         String idDocument = store(owner, requestId, "id-document", s.idDocument());
         String businessRegistration = s.businessRegistration() == null ? null
                 : store(owner, requestId, "business-registration", s.businessRegistration());

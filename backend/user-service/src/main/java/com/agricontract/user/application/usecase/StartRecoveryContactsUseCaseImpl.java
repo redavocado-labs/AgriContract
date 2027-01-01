@@ -22,8 +22,8 @@ import java.util.UUID;
 
 /**
  * startRecoveryContacts (design §14, D182): one code to the new email and another to the new phone of a papers request.
- * No account is looked up, so an email or phone another account uses is not told here; the OPERATOR gets that 409. As
- * for the other codes, the ticket commits before they go out and is dropped when one of them is not sent. There is no
+ * No account is looked up, so an email or phone another account uses is not told here but when the form is sent (D187).
+ * As for the other codes, the ticket commits before they go out and is dropped when one of them is not sent. There is no
  * account yet, so the ticket id stands in for the recipient's user id.
  */
 @Service
@@ -46,14 +46,19 @@ public class StartRecoveryContactsUseCaseImpl implements StartRecoveryContactsUs
         RecoveryContactTicket ticket = transactions.inTransaction(() -> store(newEmail.trim(), newPhone, emailCode,
                 phoneCode));
         String ticketId = ticket.getTicketId();
+        // The email first: it costs nothing when the SMS is then not sent.
         try {
-            // The email first: it costs nothing when the SMS is then not sent.
             emailSender.send(UUID.randomUUID().toString(), ticketId, ticket.getNewEmail(), emailCode,
                     ticket.getExpiresAt());
+        } catch (RuntimeException sendFailure) {
+            drop(ticket, false, sendFailure);
+            throw sendFailure;
+        }
+        try {
             smsSender.send(UUID.randomUUID().toString(), ticketId, newPhone, phoneCode, ticket.getExpiresAt(),
                     OtpSmsSender.Purpose.VERIFY_PHONE);
         } catch (RuntimeException sendFailure) {
-            drop(ticketId, sendFailure);
+            drop(ticket, true, sendFailure);
             throw sendFailure;
         }
         return new RecoveryTicketResponse(ticketId, ticket.getExpiresAt());
@@ -79,11 +84,17 @@ public class StartRecoveryContactsUseCaseImpl implements StartRecoveryContactsUs
         return ticket;
     }
 
-    private void drop(String ticketId, RuntimeException sendFailure) {
+    // smsAttempted: a failed SMS may have been delivered, so its code still counts toward the day's limit.
+    private void drop(RecoveryContactTicket ticket, boolean smsAttempted, RuntimeException sendFailure) {
         try {
-            transactions.inTransaction(() -> contacts.delete(ticketId));
+            transactions.inTransaction(() -> {
+                contacts.delete(ticket.getTicketId());
+                if (!smsAttempted) {
+                    smsLimit.giveBack(Scope.PHONE, ticket.getNewPhone(), ticket.getSentAt());
+                }
+            });
         } catch (RuntimeException dropFailure) {
-            log.warn("event=recovery_contact_ticket_not_dropped ticketId={} reason={}", ticketId,
+            log.warn("event=recovery_contact_ticket_not_dropped ticketId={} reason={}", ticket.getTicketId(),
                     dropFailure.getClass().getSimpleName());
             sendFailure.addSuppressed(dropFailure);
         }

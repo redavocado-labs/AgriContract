@@ -22,6 +22,8 @@ import com.agricontract.user.domain.exception.AccountRecoveryConflictException;
 import com.agricontract.user.domain.exception.AccountRecoveryNotFoundException;
 import com.agricontract.user.domain.exception.PhoneVerificationConflictException;
 import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
+import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
+import com.agricontract.user.domain.exception.PhoneAlreadyClaimedException;
 import com.agricontract.user.domain.exception.RecoveryCodeRejectedException;
 import com.agricontract.user.domain.exception.RecoveryContactsNotVerifiedException;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
@@ -149,6 +151,21 @@ class AccountRecoveryControllerTest {
                         .header("X-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("RECOVERY_CONTACTS_NOT_VERIFIED"));
+    }
+
+    @Test
+    void submit_withAContactOfAnotherAccount_is409WithItsCode() throws Exception {
+        doThrow(new EmailAlreadyClaimedException()).doThrow(new PhoneAlreadyClaimedException())
+                .when(submit).execute(any());
+        for (String code : List.of("EMAIL_ALREADY_CLAIMED", "PHONE_ALREADY_CLAIMED")) {
+            mockMvc.perform(multipart(PUBLIC + "/requests")
+                            .file(new MockMultipartFile("idDocument", "id.png", "image/png", new byte[]{1, 2}))
+                            .param("accountEmailOrPhone", "old@example.com").param("fullName", "Tran Thi Lan")
+                            .param("idNumber", "012345678901").param("contactTicketId", ID)
+                            .header("X-Gateway-Secret", "test-gateway-secret"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(code));
+        }
     }
 
     @Test

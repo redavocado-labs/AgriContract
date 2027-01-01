@@ -11,6 +11,7 @@ import com.agricontract.user.domain.model.AccountRecoveryRequest;
 import com.agricontract.user.domain.model.RecoveryEmailTicket;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStage;
+import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
 import com.agricontract.user.domain.model.vo.SystemCloseReason;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.AccountRecoveryRequestRepository;
@@ -88,6 +89,9 @@ public class ConfirmRecoveryEmailUseCaseImpl implements ConfirmRecoveryEmailUseC
         emailChallenges.deleteByUserId(userId);
         recoveries.deleteTicket(userId);
         papers.forEach(request -> {
+            if (request.getStatus() == AccountRecoveryStatus.SUBMITTED) {
+                request.keepOldPhone(profile.getVerifiedPhone());
+            }
             request.closeBySystem(SystemCloseReason.RECOVERED_BY_PHONE, now);
             requests.update(request);
         });

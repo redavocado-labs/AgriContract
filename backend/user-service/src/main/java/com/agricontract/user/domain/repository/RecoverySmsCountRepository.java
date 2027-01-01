@@ -10,5 +10,8 @@ public interface RecoverySmsCountRepository {
     // same subject count one after the other.
     int add(Scope scope, String subject, LocalDate day);
 
+    // Takes one back, never below zero. Caller's transaction.
+    void subtract(Scope scope, String subject, LocalDate day);
+
     int deleteBefore(LocalDate day);
 }

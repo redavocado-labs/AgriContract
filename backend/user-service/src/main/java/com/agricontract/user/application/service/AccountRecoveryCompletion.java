@@ -1,12 +1,9 @@
 package com.agricontract.user.application.service;
 
 import com.agricontract.user.application.port.IdentityAccounts;
-import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
-import com.agricontract.user.domain.exception.PhoneAlreadyClaimedException;
 import com.agricontract.user.domain.model.AccountRecoveryRequest;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStage;
-import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.EmailVerificationChallengeRepository;
 import com.agricontract.user.domain.repository.PhoneRecoveryRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
@@ -29,12 +26,14 @@ public class AccountRecoveryCompletion {
     private final EmailVerificationChallengeRepository emailChallenges;
     private final PhoneRecoveryRepository phoneRecoveries;
     private final AccountRecoveryNotices notices;
+    private final RecoveryContactOwners contactOwners;
     private final IdentityAccounts identityAccounts;
 
     /** The account's row must be locked by the caller; the request is already COMPLETED and stored. */
     public void apply(AccountRecoveryRequest request, UserProfile account, Instant now) {
         String oldEmail = account.verifiedContactEmail();
-        requireContactsFree(request, account.getUserId());
+        contactOwners.requireNotVerifiedByAnother(request.getSubmission().newEmail(),
+                request.getSubmission().newPhone(), request.getUserId());
         account.replaceContacts(request.getSubmission().newEmail(), request.getSubmission().newPhone(), now);
         users.update(account);
         // Codes sent to the old contacts prove nothing any more.
@@ -44,14 +43,5 @@ public class AccountRecoveryCompletion {
         notices.send(account, oldEmail, request.getRequestId(), AccountRecoveryStage.COMPLETED, null, null, now);
         notices.sendResult(request, now);
         identityAccounts.moveLogin(request.getUserId(), request.getSubmission().newEmail());
-    }
-
-    public void requireContactsFree(AccountRecoveryRequest request, UserId userId) {
-        if (users.isEmailVerifiedByAnotherUser(request.getSubmission().newEmail(), userId)) {
-            throw new EmailAlreadyClaimedException();
-        }
-        if (users.isPhoneVerifiedByAnotherUser(request.getSubmission().newPhone(), userId)) {
-            throw new PhoneAlreadyClaimedException();
-        }
     }
 }

@@ -26,6 +26,12 @@ public class JdbcRecoverySmsCountRepository implements RecoverySmsCountRepositor
     }
 
     @Override
+    public void subtract(Scope scope, String subject, LocalDate day) {
+        jdbc.update("UPDATE recovery_sms_count SET sent = sent - 1 WHERE scope = ? AND subject = ? AND sent_on = ?"
+                + " AND sent > 0", scope.name(), subject, day.toString());
+    }
+
+    @Override
     public int deleteBefore(LocalDate day) {
         return jdbc.update("DELETE FROM recovery_sms_count WHERE sent_on < ?", day.toString());
     }
