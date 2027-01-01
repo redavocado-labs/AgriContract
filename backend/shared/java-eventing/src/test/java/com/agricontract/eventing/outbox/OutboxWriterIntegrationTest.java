@@ -2,6 +2,7 @@ package com.agricontract.eventing.outbox;
 
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
+import com.agricontract.eventing.correlation.CorrelationIds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -141,5 +142,24 @@ class OutboxWriterIntegrationTest {
                 .isInstanceOf(DuplicateKeyException.class);
 
         assertThat(rowCount()).isEqualTo(1);
+    }
+
+    @Test
+    void append_duringARequest_aRootEventTakesItsId_andADerivedEventKeepsTheInheritedOne() {
+        String requestId = "0b7e3b7a-1c1e-4c5e-9f0a-3d2b1a0c9e8f";
+        EventEnvelope root = envelope(UUID.randomUUID());
+        EventEnvelope derived = new EventEnvelope(UUID.randomUUID(), "contract.signed", 1, root.occurredAt(),
+                "contract-service", "contract-1", "corr-1", "cause-1", null, root.payload());
+
+        try (CorrelationIds.Scope ignored = CorrelationIds.open(requestId)) {
+            inTransaction(() -> {
+                writer.append(root);
+                writer.append(derived);
+            });
+        }
+
+        assertThat(jdbc.queryForList("SELECT envelope FROM event_outbox ORDER BY id", String.class))
+                .extracting(stored -> codec.parse(stored.getBytes(StandardCharsets.UTF_8)))
+                .containsExactly(root.withCorrelationId(requestId), derived);
     }
 }

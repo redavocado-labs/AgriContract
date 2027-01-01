@@ -5,6 +5,7 @@ import com.agricontract.bank.application.dto.VerifierLockRequest.Action;
 import com.agricontract.bank.application.port.SecurityEventPublisher;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventSubject;
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.eventing.SubjectType;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,7 +35,8 @@ public class OutboxSecurityEventPublisher implements SecurityEventPublisher {
     }
 
     public void keyRegistered(String fingerprint, String recipientEmail, Instant now) {
-        String correlation = UUID.randomUUID().toString();
+        // The mail below is derived from the event, so both take the request's id here (D185).
+        String correlation = CorrelationIds.current().orElseGet(() -> UUID.randomUUID().toString());
         Map<String, Object> payload = new HashMap<>();
         payload.put("publicKeyFingerprint", fingerprint);
         payload.put("rotationSignedByOldKey", null);
