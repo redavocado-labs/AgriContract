@@ -74,32 +74,6 @@ public class AssignmentRabbitConfiguration {
     }
 
     @Bean
-    SimpleRabbitListenerContainerFactory deadLetterListenerContainerFactory(ConnectionFactory connection) {
-        var factory = new SimpleRabbitListenerContainerFactory();
-        factory.setConnectionFactory(connection);
-        factory.setDefaultRequeueRejected(true);
-        factory.setPrefetchCount(1);
-        factory.setAdviceChain(RetryInterceptorBuilder.stateless().maxAttempts(3)
-                .backOffOptions(1000, 2, 4000)
-                .recoverer((message, cause) -> {
-                    throw new org.springframework.amqp.ImmediateRequeueAmqpException("Dead letter persistence unavailable");
-                }).build());
-        factory.setContainerCustomizer(container -> container.setMessagePropertiesConverter(
-                new org.springframework.amqp.rabbit.support.DefaultMessagePropertiesConverter() {
-                    @Override
-                    public org.springframework.amqp.core.MessageProperties toMessageProperties(
-                            com.rabbitmq.client.AMQP.BasicProperties source,
-                            com.rabbitmq.client.Envelope envelope, String charset) {
-                        var result = super.toMessageProperties(source, envelope, charset);
-                        result.getHeaders().clear();
-                        if (source.getHeaders() != null) result.setHeaders(source.getHeaders());
-                        return result;
-                    }
-                }));
-        return factory;
-    }
-
-    @Bean
     SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
             SimpleRabbitListenerContainerFactoryConfigurer configurer, ConnectionFactory connection) {
         var factory = new SimpleRabbitListenerContainerFactory();
