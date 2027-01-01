@@ -108,13 +108,13 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listContractFiles
-      x-implementation: planned
       x-roles: [BUYER, SELLER, ARBITRATOR]
       x-domain-ownership-check: true
       description: >-
         Every document of one contract in one list: contract PDFs, milestone evidence and inspection reports, newest
         first. Metadata only; the client opens a row with the operation its kind names (getContractDocument,
         readMilestoneEvidence, readInspectionReportFile).
+        For now only MILESTONE_EVIDENCE rows are returned, and only files uploaded since their type and size are kept.
       parameters:
         - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: kind, in: query, required: false, schema: {enum: [CONTRACT_DOCUMENT, MILESTONE_EVIDENCE, INSPECTION_REPORT]}}
@@ -126,7 +126,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: getCounterpartyContact
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       x-domain-ownership-check: true
       description: >-
@@ -146,10 +145,9 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listContractTermsRevisions
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       x-domain-ownership-check: true
-      description: Who changed which term, newest first. Needs a new append-only table; revisions before it are not reconstructed.
+      description: Who changed which term, newest first. Revisions made before this history was kept are not reconstructed.
       parameters: [{name: contractId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         '200': {description: Revisions., content: {application/json: {schema: {$ref: '#/components/schemas/ContractTermsRevisionList'}}}}
@@ -415,7 +413,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listContractBreachCases
-      x-implementation: planned
       x-roles: [BUYER, SELLER, OPERATOR, ARBITRATOR]
       x-domain-ownership-check: true
       description: Breach cases of one contract, newest first, for the contract's dispute tab. BUYER/SELLER only for their own contract.
@@ -2069,7 +2066,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listContractTimeline
-      x-implementation: planned
       x-roles: [BUYER, SELLER, ARBITRATOR, OPERATOR]
       description: What happened on the contract from the first offer on, oldest first. The audit trail starts only after
         signing; this one covers negotiation too.
@@ -5713,8 +5709,9 @@ components:
             reportFileId:
               type: [string, 'null']
               format: uuid
-          description: Where the inspection stands, for both parties.
-          x-implementation: planned
+          description: >-
+            Where the inspection stands, for both parties. inspectorOrgName and reportFileId are null for now: the
+            inspection events do not carry them.
         measured:
           type: [object, 'null']
           additionalProperties: false
@@ -5731,26 +5728,23 @@ components:
             blackBrokenBeansPercent:
               type: [number, 'null']
           description: Confirmed measurement to show beside the contract limits.
-          x-implementation: planned
         availableActions:
           description: >-
-            Planned. What the caller may do right now, decided by the server with the same rules as the commands. The
-            client shows exactly these; a command may still answer 409 if the state moved. Empty for a read-only viewer.
-          x-implementation: planned
+            What the caller may do right now, decided by the server with the same rules as the commands. The client shows
+            exactly these; a command may still answer 409 if the state moved. Empty for a read-only viewer. The price
+            adjustment actions and UPDATE_SHIPMENT are not returned until their operations exist.
           type: array
           uniqueItems: true
           items: {enum: [WEIGH, CORRECT_WEIGHT, RECEIVE, CONFIRM, FLAG, RESPOND_TO_FLAG, CONCEDE, PROPOSE_SETTLEMENT, CONFIRM_SETTLEMENT, CONTEST, ADD_CONTEST_EVIDENCE, CLAIM_FORCE_MAJEURE, REPORT_BREACH, WITHDRAW_SETTLEMENT, PROPOSE_PRICE_ADJUSTMENT, ACCEPT_PRICE_ADJUSTMENT, WITHDRAW_PRICE_ADJUSTMENT, UPDATE_SHIPMENT]}
         nextStep:
-          description: Planned. See ContractResponse.nextStep.
-          x-implementation: planned
+          description: What happens next, who it waits for and until when. Same shape as ContractResponse.nextStep.
           oneOf:
             - {$ref: '#/components/schemas/NextStep'}
             - {type: 'null'}
         outcomePreview:
           description: >-
-            Planned. What each choice open to the caller would pay, computed by the settlement code, so the screen can
+            What each choice open to the caller would pay, computed by the settlement code, so the screen can
             say it before the button is pressed. Never a promise: a dispute result can differ.
-          x-implementation: planned
           type: array
           items:
             type: object
@@ -5893,11 +5887,9 @@ components:
       properties:
         note:
           type: [string, 'null']
-          x-implementation: planned
         responseNote:
           type: [string, 'null']
           description: D186. The seller's note when they contested; null when they wrote none or the system contested.
-          x-implementation: planned
         issueType: {enum: [QUANTITY, QUALITY]}
         flaggedAt: {type: string, format: date-time}
         sellerResponseWindowClosesAt: {type: string, format: date-time, description: flaggedAt + sellerResponseWindowDays business days.}
@@ -5910,9 +5902,9 @@ components:
       required: [fileId, uploadedByRole, status, uploadedAt]
       additionalProperties: false
       properties:
-        fileName: {type: string, x-implementation: planned, maxLength: 255}
-        contentType: {enum: [image/jpeg, image/png, application/pdf], x-implementation: planned}
-        sizeBytes: {type: integer, minimum: 1, x-implementation: planned}
+        fileName: {type: string, maxLength: 255}
+        contentType: {enum: [image/jpeg, image/png, application/pdf]}
+        sizeBytes: {type: integer, minimum: 1}
         fileId: {type: string, format: uuid}
         uploadedByRole: {enum: [BUYER, SELLER]}
         status: {enum: [PROCESSING, READY, FAILED]}
@@ -5953,7 +5945,7 @@ components:
       additionalProperties: false
       properties:
         note: {type: string, minLength: 1, maxLength: 1000, description: 'What is wrong, in the buyer''s words. Display only, outside
-            the consent hash; today''s backend rejects it.', x-implementation: planned}
+            the consent hash.'}
         issueType: {enum: [QUANTITY, QUALITY], description: "QUANTITY disputes the weight only; QUALITY disputes quality, the inspection checks quantity and metrics (D82)."}
         consent: {$ref: '#/components/schemas/ConsentInput'}
     MilestoneRespondRequest:
@@ -5964,7 +5956,7 @@ components:
       properties:
         statementVersion: {type: string, minLength: 1}
         presentedContentHash: {type: string, pattern: '^[a-f0-9]{64}$', description: 'As in ConsentInput.'}
-        note: {type: string, minLength: 1, maxLength: 1000, description: 'D186. Why the seller contests, in their own words. Display only, outside the consent hash; no effect on money or on the decision.', x-implementation: planned}
+        note: {type: string, minLength: 1, maxLength: 1000, description: 'D186. Why the seller contests, in their own words. Display only, outside the consent hash; no effect on money or on the decision.'}
     BuyerReceivedRequest:
       type: object
       required: [buyerReceivedWeight, buyerEvidenceFileId, consent]
