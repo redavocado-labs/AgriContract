@@ -22,6 +22,7 @@ import {
   NotifyStaffAccountChangedUseCase,
   NotifyInspectorLicenceReminderUseCase,
   NotifyAccountRecoveryNoticeUseCase,
+  NotifyAccountRecoveryResultUseCase,
   NotifyContractActivatedUseCase,
   NotifyContractOfferReceivedUseCase,
   NotifyContractSignatureRecordedUseCase,
@@ -78,6 +79,8 @@ import {
   staffPayload,
   recoveryEnvelope,
   recoveryPayload,
+  recoveryResultEnvelope,
+  recoveryResultPayload,
   lockEnvelope,
   lockPayload,
   waitingEnvelope,
@@ -213,6 +216,7 @@ async function harness(
       sender,
       'http://localhost:5173',
     ),
+    accountRecoveryResult: new NotifyAccountRecoveryResultUseCase(sender),
     contractOfferReceived: new NotifyContractOfferReceivedUseCase(sender),
     contractSignatureRecorded: new NotifyContractSignatureRecordedUseCase(
       sender,
@@ -713,6 +717,30 @@ describe('no personal data in the logs', () => {
     expect(log).toContain('must be one of REQUESTED, STOPPED');
     expect(log).not.toContain(BUYER);
     expect(log).not.toContain('tok_recovery_secret');
+  });
+
+  it('a rejected recovery result: the dead-letter log does not quote the address', async () => {
+    const lines = captureLogs();
+    const { deliver, nacks } = await harness(jest.fn());
+
+    deliver(
+      'notification-svc.notification.account_recovery_result_requested',
+      JSON.stringify(
+        recoveryResultEnvelope({
+          payload: recoveryResultPayload({
+            recipientEmail: SELLER,
+            result: NAME,
+          }),
+        }),
+      ),
+    );
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(nacks).toEqual([false]);
+    const log = lines.join('\n');
+    expect(log).toContain('must be one of COMPLETED, REJECTED');
+    expect(log).not.toContain(SELLER);
+    expect(log).not.toContain(NAME);
   });
 
   it('a rejected invitation: the dead-letter log quotes no address and no name', async () => {

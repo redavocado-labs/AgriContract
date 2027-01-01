@@ -66,6 +66,8 @@ const EXPECTED_QUEUES = [
   'notification-svc.notification.staff_account_changed_requested',
   'notification-svc.notification.inspector_licence_reminder_requested',
   'notification-svc.notification.account_recovery_notice_requested',
+  // and the result of a papers recovery (D184).
+  'notification-svc.notification.account_recovery_result_requested',
   'notification-svc.notification.level1_5_assignment_waiting_requested',
   'notification-svc.notification.level1_5_inspector_assignment_requested',
   'notification-svc.notification.level2_commission_requested',
@@ -97,7 +99,7 @@ const dlxOf = (queue: string): string => {
     key === 'user.staff_account_changed' ||
     key === 'notification.staff_account_changed_requested' ||
     key === 'notification.inspector_licence_reminder_requested' ||
-    key === 'notification.account_recovery_notice_requested'
+    key.startsWith('notification.account_recovery_')
   ) {
     return 'notification-svc.user.dlx';
   }
@@ -134,7 +136,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     'notification-svc.user.staff_account_changed',
   ];
 
-  it('names the 38 mail queues, the staff account queue and their DLQs', () => {
+  it('names the 39 mail queues, the staff account queue and their DLQs', () => {
     expect(queueNames()).toEqual(EXPECTED_QUEUES);
     expect(consumedQueues()).toEqual(ALL_QUEUES);
     expect(dlqNames()).toEqual(ALL_QUEUES.map((q) => `${q}.dlq`));
@@ -170,11 +172,11 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     ]);
   });
 
-  it('declares 78 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
+  it('declares 80 queues: main queues with only x-dead-letter-exchange, DLQs without arguments', async () => {
     const { channel, queues } = recordingChannel();
     await declareTopology(channel);
 
-    expect(queues).toHaveLength(78);
+    expect(queues).toHaveLength(80);
 
     for (const q of ALL_QUEUES) {
       // toEqual on the whole options object also fails on any extra option
@@ -204,7 +206,7 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
     const { channel, bindings } = recordingChannel();
     await declareTopology(channel);
 
-    expect(bindings).toHaveLength(39 * 3);
+    expect(bindings).toHaveLength(40 * 3);
     // A replayed message arrives with its queue name as routing key (§8b.1).
     for (const q of ALL_QUEUES) {
       expect(bindings).toContainEqual([`${q}.dlq`, dlxOf(q), q]);
@@ -430,13 +432,14 @@ describe('topology (must match the Java RabbitMQConfig)', () => {
       'notification-svc.user.dlx',
       'notification.user_lock_changed_requested',
     ]);
-    // The other user-service commands (D132, D141), on the same row.
+    // The other user-service commands (D132, D141, D184), on the same row.
     for (const key of [
       'notification.organization_authority_notice_requested',
       'notification.organization_invitation_requested',
       'notification.staff_account_changed_requested',
       'notification.inspector_licence_reminder_requested',
       'notification.account_recovery_notice_requested',
+      'notification.account_recovery_result_requested',
     ]) {
       expect(bindings).toContainEqual([
         `notification-svc.${key}`,

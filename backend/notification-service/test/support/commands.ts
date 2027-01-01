@@ -31,6 +31,7 @@ import type {
   UserKycResultRequestedCommand,
   UserLockChangedRequestedCommand,
   AccountRecoveryNoticeRequestedCommand,
+  AccountRecoveryResultRequestedCommand,
   InspectorLicenceReminderRequestedCommand,
   StaffAccountChangedRequestedCommand,
 } from '../../src/application/commands';
@@ -2222,5 +2223,51 @@ export function recoveryCommand(): AccountRecoveryNoticeRequestedCommand {
         role: 'SELLER',
       },
     ],
+  };
+}
+
+/*
+ * `notification.account_recovery_result_requested` (D184): a papers request
+ * ended; the new email of whoever sent it is told. No account in it.
+ */
+export const RECOVERY_RESULT_EMAIL = 'seller.new@example.test';
+const RECOVERY_RESULT_EVENT_ID = '6d7e8f9a-0b1c-4d2e-8f3a-4b5c6d7e8f9a';
+
+export function recoveryResultEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    eventId: RECOVERY_RESULT_EVENT_ID,
+    eventType: 'notification.account_recovery_result_requested',
+    eventVersion: 1,
+    occurredAt: '2027-01-04T04:00:00.250Z',
+    producer: 'user-service',
+    aggregateId: RECOVERY_REQUEST_ID,
+    correlationId: '7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b',
+    causationId: null,
+    payload: recoveryResultPayload(),
+    ...overrides,
+  };
+}
+
+export function recoveryResultPayload(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    requestId: RECOVERY_REQUEST_ID,
+    recipientEmail: RECOVERY_RESULT_EMAIL,
+    result: 'COMPLETED',
+    ...overrides,
+  };
+}
+
+/** The command the parser is expected to produce from `recoveryResultEnvelope()`. */
+export function recoveryResultCommand(): AccountRecoveryResultRequestedCommand {
+  return {
+    eventId: RECOVERY_RESULT_EVENT_ID,
+    occurredAt: recoveryResultEnvelope().occurredAt as string,
+    requestId: RECOVERY_REQUEST_ID,
+    recipientEmail: RECOVERY_RESULT_EMAIL,
+    result: 'COMPLETED',
   };
 }

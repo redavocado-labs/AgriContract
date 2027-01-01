@@ -171,6 +171,11 @@ export {
   type RecoveryStage,
 } from './account-recovery-notice-requested.command';
 export {
+  RECOVERY_RESULTS,
+  type AccountRecoveryResultRequestedCommand,
+  type RecoveryResult,
+} from './account-recovery-result-requested.command';
+export {
   CONTRACT_PARTIES,
   OFFER_CHANGE_REASONS,
   type ContractActivatedRequestedCommand,

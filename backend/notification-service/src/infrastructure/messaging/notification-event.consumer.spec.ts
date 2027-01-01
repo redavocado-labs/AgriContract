@@ -43,6 +43,8 @@ import {
   licenceEnvelope,
   recoveryCommand,
   recoveryEnvelope,
+  recoveryResultCommand,
+  recoveryResultEnvelope,
   lockCommand,
   lockEnvelope,
   terminatedCommand,
@@ -160,6 +162,7 @@ const HANDLERS = [
   'staffAccountChanged',
   'inspectorLicenceReminder',
   'accountRecoveryNotice',
+  'accountRecoveryResult',
   'categoryApproved',
   'categoryRejected',
 ] as const;
@@ -734,6 +737,12 @@ describe('NotificationEventConsumer', () => {
       recoveryCommand,
     ],
     [
+      'accountRecoveryResult',
+      'notification-svc.notification.account_recovery_result_requested',
+      recoveryResultEnvelope,
+      recoveryResultCommand,
+    ],
+    [
       'level2CommissionRequested',
       'notification-svc.notification.level2_commission_requested',
       level2Envelope,
@@ -840,6 +849,16 @@ describe('NotificationEventConsumer', () => {
       'a staff account change on the recovery notice queue',
       'notification-svc.notification.account_recovery_notice_requested',
       staffEnvelope,
+    ],
+    [
+      'a recovery notice on the recovery result queue',
+      'notification-svc.notification.account_recovery_result_requested',
+      recoveryEnvelope,
+    ],
+    [
+      'a recovery result on the recovery notice queue',
+      'notification-svc.notification.account_recovery_notice_requested',
+      recoveryResultEnvelope,
     ],
     [
       'a Level 1.5 inspector command on the Level 2 commission queue',

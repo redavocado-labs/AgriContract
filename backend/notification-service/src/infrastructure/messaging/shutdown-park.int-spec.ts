@@ -29,6 +29,7 @@ import {
   NotifyStaffAccountChangedUseCase,
   NotifyInspectorLicenceReminderUseCase,
   NotifyAccountRecoveryNoticeUseCase,
+  NotifyAccountRecoveryResultUseCase,
   NotifyContractActivatedUseCase,
   NotifyContractOfferReceivedUseCase,
   NotifyContractSignatureRecordedUseCase,
@@ -206,6 +207,7 @@ describe('shutdown park on real MySQL', () => {
         sender,
         'http://localhost:5173',
       ),
+      accountRecoveryResult: new NotifyAccountRecoveryResultUseCase(sender),
       contractOfferReceived: new NotifyContractOfferReceivedUseCase(sender),
       contractSignatureRecorded: new NotifyContractSignatureRecordedUseCase(
         sender,

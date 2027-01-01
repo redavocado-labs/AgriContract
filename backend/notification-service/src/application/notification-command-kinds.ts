@@ -416,6 +416,13 @@ export const COMMAND_KINDS = {
     notificationType: 'ACCOUNT_RECOVERY_NOTICE',
     templateVersion: 'account-recovery-notice/v1',
   },
+  // notification.account_recovery_result_requested (D184): the new email of
+  // whoever sent a papers request. Email only.
+  accountRecoveryResult: {
+    eventType: 'notification.account_recovery_result_requested',
+    notificationType: 'ACCOUNT_RECOVERY_RESULT',
+    templateVersion: 'account-recovery-result/v1',
+  },
   // D147 (design §4, §11): one kind per reason of
   // notification.contract_offer_received_requested, then the first signature
   // and the activation. Vietnamese texts (D146).

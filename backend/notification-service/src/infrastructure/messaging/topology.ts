@@ -55,6 +55,7 @@ export const TOPOLOGY = [
       'notification.staff_account_changed_requested',
       'notification.inspector_licence_reminder_requested',
       'notification.account_recovery_notice_requested',
+      'notification.account_recovery_result_requested',
     ],
   },
   {
@@ -195,6 +196,10 @@ export type RoutingKey = (typeof TOPOLOGY)[number]['routingKeys'][number];
  * organisation members about an account recovery. Same exchange, same row,
  * same DLX, likewise declared by no one else.
  *
+ * `notification.account_recovery_result_requested` (D184) tells whoever asked
+ * for an account back with identity papers how it ended. Same exchange, same
+ * row, same DLX, likewise declared by no one else.
+ *
  * `notification.level1_5_assignment_waiting_requested` (D49) tells the
  * Operator a Level 1.5 inspection request is waiting for an inspector, and
  * when it got one. It rides inspection-service's exchange,
@@ -281,6 +286,7 @@ export const COMMAND_ROUTING_KEYS = [
   'notification.staff_account_changed_requested',
   'notification.inspector_licence_reminder_requested',
   'notification.account_recovery_notice_requested',
+  'notification.account_recovery_result_requested',
   'notification.level1_5_assignment_waiting_requested',
   'notification.level1_5_inspector_assignment_requested',
   'notification.level2_commission_requested',
