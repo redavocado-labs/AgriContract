@@ -1,5 +1,6 @@
 package com.agricontract.product.infrastructure.messaging;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.product.application.port.PlotEvidenceRequestPublisher;
 import com.agricontract.product.domain.model.PlotRegistryEntry;
 import com.agricontract.product.domain.model.PlotReview;
@@ -18,8 +19,9 @@ import java.util.UUID;
 /**
  * notification.plot_evidence_requested in the commandEnvelope of notification-commands.yaml. The row goes to this
  * service's outbox, whose poller publishes the stored JSON as-is on agricontract.events with the event type as routing
- * key, where notification-service binds the command (#727). The decision starts its own chain, so correlationId is
- * the command's eventId and there is no causationId; times come from the stored decision, not the clock.
+ * key, where notification-service binds the command (#727). correlationId is the one of the OPERATOR's request, or
+ * the command's eventId outside one (D185); there is no causationId. Times come from the stored decision, not the
+ * clock.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,7 +53,7 @@ public class OutboxPlotEvidenceRequestPublisher implements PlotEvidenceRequestPu
         envelope.put("occurredAt", decision.decidedAt().toString());
         envelope.put("producer", PRODUCER);
         envelope.put("aggregateId", plot.getRegistryEntryId().value());
-        envelope.put("correlationId", eventId);
+        envelope.put("correlationId", CorrelationIds.current().orElse(eventId));
         envelope.put("causationId", null);
         envelope.put("payload", payload);
 
