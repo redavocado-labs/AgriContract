@@ -270,6 +270,15 @@ class DisputeExitIntegrationTest {
         assertThat(before.disputeExit().sellerPositionRefundAmount()).as("D99").isEqualTo("0.00");
         assertThat(before.disputeExit().settlementAllowed()).isFalse();
         assertThat(before.remedyDecision()).isNull();
+        // #1052: the buyer may take the flag back; the seller may answer, concede or stay silent.
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo("CONCEDE | SELLER RESPOND_TO_FLAG");
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo("RESPOND_TO_FLAG, CONCEDE | SELLER RESPOND_TO_FLAG");
+        assertThat(before.nextStep().dueAt()).isEqualTo(before.flag().sellerResponseWindowClosesAt());
+        assertThat(detailOf(first, SELLER, "SELLER").outcomePreview()).containsExactly(
+                new MilestoneDetailResponse.OutcomeView("NO_RESPONSE", "147000000.00", "3000000.00"),
+                new MilestoneDetailResponse.OutcomeView("CONCEDE", "147000000.00", "3000000.00"));
+        assertThat(before.outcomePreview()).containsExactly(
+                new MilestoneDetailResponse.OutcomeView("CONCEDE", "150000000.00", "0.00"));
 
         concede(first, SELLER);
 
@@ -350,8 +359,25 @@ class DisputeExitIntegrationTest {
                 .isEqualTo("BUYER");
         assertThat(detailOf(first, SELLER, "SELLER").disputeExit().openProposal().agreedBuyerRefundAmount())
                 .as("D99: batch 150,000,000 minus the agreed 100,000,000").isEqualTo("50000000.00");
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo("CONCEDE, WITHDRAW_SETTLEMENT | INSPECTOR INSPECTION");
+        assertThat(guideOf(first, SELLER, "SELLER"))
+                .isEqualTo("CONCEDE, CONFIRM_SETTLEMENT, WITHDRAW_SETTLEMENT | INSPECTOR INSPECTION");
+        assertThat(guideOf(first, ARBITRATOR, "ARBITRATOR")).as("staff act elsewhere")
+                .isEqualTo(" | INSPECTOR INSPECTION");
+        assertThat(detailOf(first, SELLER, "SELLER").outcomePreview()).containsExactly(
+                new MilestoneDetailResponse.OutcomeView("CONCEDE", "0.00", "150000000.00"),
+                new MilestoneDetailResponse.OutcomeView("CONFIRM_SETTLEMENT", "100000000.00", "50000000.00"));
+        assertThat(detailOf(first, SELLER, "SELLER").inspection().status()).isEqualTo("WAITING_INSPECTOR");
+        Instant assignedAt = Instant.now().plusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        assign(first, assignedAt, assignedAt.plusSeconds(7200));
+        var assigned = detailOf(first, SELLER, "SELLER");
+        assertThat(assigned.inspection().status()).isEqualTo("ASSIGNED");
+        assertThat(assigned.inspection().reportDueAt()).isEqualTo(assignedAt.plusSeconds(5 * 86400).toString())
+                .isEqualTo(assigned.nextStep().dueAt());
 
         concede(first, SELLER);
+        assertThat(detailOf(first, SELLER, "SELLER").inspection().status()).isEqualTo("CANCELLED");
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo("REPORT_BREACH | -");
 
         String caseId = reload(first).flag().breachCaseId();
         Map<String, Object> decision = decisionOf(caseId);
@@ -545,9 +571,16 @@ class DisputeExitIntegrationTest {
         reviewCase.execute(new BreachCaseCommands.Review(id(), caseId, ARBITRATOR, UUID.randomUUID()));
         resolveCase.execute(new BreachCaseCommands.Resolve(id(), caseId, ARBITRATOR, UUID.randomUUID(),
                 SignerRole.SELLER, DecisionSource.INSPECTOR_L1_5, List.of("r")));
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo("CONTEST | SELLER CONTEST_WINDOW");
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo(" | SELLER CONTEST_WINDOW");
+        var decided = detailOf(first, BUYER, "BUYER");
+        assertThat(decided.inspection().status()).isEqualTo("CONFIRMED");
+        assertThat(decided.measured().measuredKg()).isEqualByComparingTo("9800");
         contestUc.contest(new BreachCaseCommands.Contest(id(), caseId, SELLER, UUID.randomUUID(), "not my sample",
                 List.of()));
         assertThat(detailOf(first, BUYER, "BUYER").disputeExit().buyerPositionAmount()).isEqualTo("0.00");
+        assertThat(guideOf(first, SELLER, "SELLER"))
+                .isEqualTo("CONCEDE, PROPOSE_SETTLEMENT, ADD_CONTEST_EVIDENCE | INSPECTOR INSPECTION");
 
         concede(first, BUYER);
 
@@ -868,5 +901,13 @@ class DisputeExitIntegrationTest {
                 "seller@example.com", terms);
         contracts.save(offered);
         return offered;
+    }
+
+    /** What the detail offers this caller and what it waits for (#1052): "ACTION, ... | WAITING_ON STEP". */
+    private String guideOf(Milestone milestone, String actor, String role) {
+        MilestoneDetailResponse r = MilestoneDetailResponse.from(detail.execute(id(), milestone.milestoneId(), actor,
+                java.util.Set.of(role)));
+        return String.join(", ", r.availableActions()) + " | " + (r.nextStep() == null ? "-"
+                : r.nextStep().waitingOn() + " " + r.nextStep().type());
     }
 }

@@ -73,6 +73,7 @@ import com.agricontract.contract.infrastructure.persistence.repository.ContractR
 import com.agricontract.contract.infrastructure.persistence.signature.JdbcSignatureRepository;
 import com.agricontract.contract.infrastructure.terms.ContractTermsConfiguration;
 import com.agricontract.contract.infrastructure.terms.JcsTermsCanonicalizer;
+import com.agricontract.contract.infrastructure.web.dto.MilestoneDetailResponse;
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.EventingAutoConfiguration;
@@ -392,6 +393,7 @@ class InspectionReportIntegrationTest {
         assertCode(() -> confirm.execute(confirmCommand(first, BUYER, UUID.randomUUID())),
                 ContractConflictException.INSPECTION_REPORT_PENDING);
         assertThat(autoConfirm.execute()).isZero();
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo("FLAG, REPORT_BREACH | INSPECTOR INSPECTION");
 
         Map<String, Object> payload = reportPayload(first.milestoneId(), "COMPLETE", "10500.000", "10500.000",
                 CONFORMING);
@@ -449,6 +451,7 @@ class InspectionReportIntegrationTest {
         assertThat(contested.status()).isEqualTo(MilestoneStatus.CONTESTED);
         assertThat(contested.settlement()).isNull();
         assertThat(contested.flag().issueType()).isEqualTo(FlagIssueType.QUALITY);
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo(" | ARBITRATOR DECISION");
         String caseId = contested.flag().breachCaseId();
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM breach_case WHERE breach_case_id = ?", caseId);
         assertThat(row).containsEntry("requested_by", "SYSTEM").containsEntry("alleged_breaching_role", "SELLER")
@@ -830,5 +833,13 @@ class InspectionReportIntegrationTest {
                 "seller@example.com", terms);
         contracts.save(offered);
         return offered;
+    }
+
+    /** What the detail offers this caller and what it waits for (#1052): "ACTION, ... | WAITING_ON STEP". */
+    private String guideOf(Milestone milestone, String actor, String role) {
+        MilestoneDetailResponse r = MilestoneDetailResponse.from(detail.execute(id(), milestone.milestoneId(), actor,
+                java.util.Set.of(role)));
+        return String.join(", ", r.availableActions()) + " | " + (r.nextStep() == null ? "-"
+                : r.nextStep().waitingOn() + " " + r.nextStep().type());
     }
 }

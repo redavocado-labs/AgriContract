@@ -1,7 +1,9 @@
 package com.agricontract.contract.infrastructure.web.dto;
 
 import com.agricontract.contract.application.dto.MilestoneDetailView;
+import com.agricontract.contract.application.dto.MilestoneGuideViews;
 import com.agricontract.contract.application.dto.MilestoneSummary;
+import com.agricontract.contract.domain.model.inspection.InspectionReport;
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.milestone.MilestoneEvidenceFile;
 import com.agricontract.contract.domain.model.milestone.SellerWeighDeclaration;
@@ -21,7 +23,10 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
                                       SellerDeclarationView sellerDeclaration, BuyerReceiptView buyerReceipt, FlagView flag,
                                       List<EvidenceView> evidence, SettlementView settlement, String breachCaseId,
                                       DisputeExitView disputeExit, RemedyDecisionResponse remedyDecision,
-                                      ForceMajeureClaimResponse forceMajeure, int forceMajeureClaimsLeft) {
+                                      ForceMajeureClaimResponse forceMajeure, int forceMajeureClaimsLeft,
+                                      InspectionView inspection, MeasuredView measured,
+                                      List<String> availableActions, NextStepView nextStep,
+                                      List<OutcomeView> outcomePreview) {
 
     /** MilestoneResponse, shared with the contract detail (D99). */
     public static MilestoneResponse summary(MilestoneSummary s) {
@@ -81,7 +86,50 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
                 settlement, view.breachCaseId(), exit,
                 view.remedyDecision() == null ? null : RemedyDecisionResponse.from(view.remedyDecision()),
                 view.forceMajeure() == null ? null : ForceMajeureClaimResponse.from(view.forceMajeure()),
-                view.forceMajeureClaimsLeft());
+                view.forceMajeureClaimsLeft(), InspectionView.from(view.guide().inspection()),
+                MeasuredView.from(view.guide().measured()),
+                view.guide().availableActions().stream().map(Enum::name).toList(),
+                NextStepView.from(view.guide().nextStep(), m.milestoneId()),
+                view.guide().outcomePreview().stream().map(o -> new OutcomeView(o.choice().name(),
+                        o.sellerAmount().wire(), o.buyerRefundAmount().wire())).toList());
+    }
+
+    /**
+     * #1052. tier is always LEVEL_1_5 for now. inspectorOrgName and reportFileId stay null: inspection.level1_5_assigned
+     * and inspection.report_confirmed do not carry them.
+     */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record InspectionView(String tier, String status, String inspectorOrgName, String reportDueAt,
+                                 String reportFileId) {
+        static InspectionView from(MilestoneGuideViews.InspectionBlock i) {
+            return i == null ? null : new InspectionView(InspectionReport.LEVEL_1_5, i.status().name(), null,
+                    i.reportDueAt() == null ? null : i.reportDueAt().toString(), null);
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record MeasuredView(BigDecimal measuredKg, BigDecimal acceptedKg, BigDecimal moisturePercent,
+                               BigDecimal foreignMatterPercent, BigDecimal blackBrokenBeansPercent) {
+        static MeasuredView from(MilestoneGuideViews.MeasuredBlock b) {
+            return b == null ? null : new MeasuredView(plain(b.measuredKg()), plain(b.acceptedKg()),
+                    plain(b.moisturePercent()), plain(b.foreignMatterPercent()), plain(b.blackBrokenBeansPercent()));
+        }
+
+        private static BigDecimal plain(BigDecimal value) {
+            return new BigDecimal(value.stripTrailingZeros().toPlainString());
+        }
+    }
+
+    /** NextStep of golden-flow-api.yaml. */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record NextStepView(String waitingOn, String type, String dueAt, String milestoneId) {
+        static NextStepView from(MilestoneGuideViews.NextStep s, String milestoneId) {
+            return s == null ? null : new NextStepView(s.waitingOn().name(), s.type().name(),
+                    s.dueAt() == null ? null : s.dueAt().toString(), milestoneId);
+        }
+    }
+
+    public record OutcomeView(String action, String sellerAmount, String buyerRefundAmount) {
     }
 
     private static EvidenceView evidence(MilestoneEvidenceFile f) {

@@ -252,10 +252,15 @@ class DeliveryBreachIntegrationTest {
 
     @Test
     void nonDeliveryAfterTheDeadline_isDecidedBySystem_holdsTheWeighing_andFinalizesToRefundAndPenalty() throws Exception {
+        assertThat(guideOf(first, SELLER, "SELLER"))
+                .isEqualTo("WEIGH, CLAIM_FORCE_MAJEURE, REPORT_BREACH | SELLER WEIGH");
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo("REPORT_BREACH | SELLER WEIGH");
         overdue(first);
 
         BreachCaseView decided = report.execute(reportCommand(BUYER, SignerRole.SELLER, BreachReasonCode.NON_DELIVERY,
                 List.of()));
+        assertThat(guideOf(first, SELLER, "SELLER")).isEqualTo("CONTEST, CLAIM_FORCE_MAJEURE | SELLER CONTEST_WINDOW");
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo(" | SELLER CONTEST_WINDOW");
 
         assertThat(decided.status()).isEqualTo(BreachCaseStatus.RESOLVED);
         assertThat(decided.decisionSource()).isEqualTo(DecisionSource.SYSTEM);
@@ -290,6 +295,9 @@ class DeliveryBreachIntegrationTest {
     @Test
     void failureToReceiveWithACertificate_isDecidedBySystem_andAContestGoesToAnArbitratorNotAnInspection() throws Exception {
         weighedWithCertificate(first);
+        assertThat(guideOf(first, SELLER, "SELLER"))
+                .isEqualTo("CORRECT_WEIGHT, CLAIM_FORCE_MAJEURE, REPORT_BREACH | BUYER RECEIVE");
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo("RECEIVE, REPORT_BREACH | BUYER RECEIVE");
         receiveWindowPassed(first);
 
         BreachCaseView decided = report.execute(reportCommand(SELLER, SignerRole.BUYER,
@@ -307,6 +315,7 @@ class DeliveryBreachIntegrationTest {
 
         BreachCase contested = breachCases.findById(decided.breachCaseId()).orElseThrow();
         assertThat(contested.status()).isEqualTo(BreachCaseStatus.UNDER_REVIEW);
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo("ADD_CONTEST_EVIDENCE | ARBITRATOR DECISION");
         assertThat(contested.contestStatus()).isEqualTo(ContestStatus.CONTESTED);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM event_outbox WHERE event_type ="
                 + " 'inspection.level1_5_requested' AND envelope LIKE ?", Integer.class, "%" + id() + "%")).isZero();
@@ -320,6 +329,7 @@ class DeliveryBreachIntegrationTest {
                 String.class, pending.remedyDecisionId())).isEqualTo("SUPERSEDED");
         assertThat(reload(first).status()).as("nothing moves: the buyer can still receive")
                 .isEqualTo(MilestoneStatus.SELLER_WEIGHED);
+        assertThat(guideOf(first, BUYER, "BUYER")).isEqualTo("RECEIVE, REPORT_BREACH | BUYER RECEIVE");
         buyerReceives(first, "9500");
         assertThat(reload(first).status()).isEqualTo(MilestoneStatus.BUYER_RECEIVED);
     }
@@ -622,5 +632,13 @@ class DeliveryBreachIntegrationTest {
                 "seller@example.com", terms);
         contracts.save(offered);
         return offered;
+    }
+
+    /** What the detail offers this caller and what it waits for (#1052): "ACTION, ... | WAITING_ON STEP". */
+    private String guideOf(Milestone milestone, String actor, String role) {
+        MilestoneDetailResponse r = MilestoneDetailResponse.from(detail.execute(id(), milestone.milestoneId(), actor,
+                java.util.Set.of(role)));
+        return String.join(", ", r.availableActions()) + " | " + (r.nextStep() == null ? "-"
+                : r.nextStep().waitingOn() + " " + r.nextStep().type());
     }
 }

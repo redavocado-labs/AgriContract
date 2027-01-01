@@ -13,6 +13,9 @@ public interface Level15RequestRepository {
     /** The milestone's latest request that is still open, if any. */
     Optional<Level15Request> findLatestOpen(String milestoneId);
 
+    /** The last request, ended or not (#1052). */
+    Optional<Level15Request> findLatest(String milestoneId);
+
     /** Every open request of the milestone ends with {@code reason} at {@code at}; returns how many did. */
     int endOpen(String milestoneId, Level15Request.EndReason reason, Instant at);
 

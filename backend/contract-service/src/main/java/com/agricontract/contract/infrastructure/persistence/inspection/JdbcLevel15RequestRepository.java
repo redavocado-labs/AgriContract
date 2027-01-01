@@ -39,6 +39,18 @@ public class JdbcLevel15RequestRepository implements Level15RequestRepository {
     }
 
     @Override
+    public Optional<Level15Request> findLatest(String milestoneId) {
+        return jdbc.query("SELECT * FROM level1_5_request WHERE milestone_id = ?"
+                + " ORDER BY requested_at DESC, request_id DESC LIMIT 1", (rs, n) -> {
+            Timestamp ended = rs.getTimestamp("ended_at");
+            return new Level15Request(rs.getString("request_id"), rs.getString("milestone_id"),
+                    InspectionRequestReason.valueOf(rs.getString("reason")), rs.getString("initiated_by_actor_id"),
+                    rs.getTimestamp("requested_at").toInstant(), ended == null ? null : ended.toInstant(),
+                    ended == null ? null : Level15Request.EndReason.valueOf(rs.getString("end_reason")));
+        }, milestoneId).stream().findFirst();
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public int endOpen(String milestoneId, Level15Request.EndReason reason, Instant at) {
         return jdbc.update("UPDATE level1_5_request SET ended_at = ?, end_reason = ? WHERE milestone_id = ?"
