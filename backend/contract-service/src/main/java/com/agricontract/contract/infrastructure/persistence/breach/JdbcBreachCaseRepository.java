@@ -147,6 +147,16 @@ public class JdbcBreachCaseRepository implements BreachCaseRepository {
         return new Page(content, total == null ? 0 : total);
     }
 
+    @Override
+    public Page findPageByContractId(String contractId, int page, int size) {
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM breach_case WHERE contract_id = ?", Long.class,
+                contractId);
+        List<BreachCase> content = jdbc.query("SELECT * FROM breach_case WHERE contract_id = ?"
+                + " ORDER BY reported_at DESC, breach_case_id LIMIT ? OFFSET ?", row(), contractId, size,
+                (long) page * size);
+        return new Page(content, total == null ? 0 : total);
+    }
+
     private RowMapper<BreachCase> row() {
         return (rs, n) -> {
             String allegedRole = rs.getString("alleged_breaching_role");

@@ -38,7 +38,15 @@ public enum ContractAction {
     READ_BREACH_QUEUE("Only an ARBITRATOR can read the breach case queue.", "ARBITRATOR"),
     CLAIM_FORCE_MAJEURE("Only the SELLER can claim force majeure.", "SELLER"),
     RESOLVE_FORCE_MAJEURE("Only an ARBITRATOR can decide a force majeure claim.", "ARBITRATOR"),
-    READ_FORCE_MAJEURE_QUEUE("Only an ARBITRATOR can read the force majeure queue.", "ARBITRATOR");
+    READ_FORCE_MAJEURE_QUEUE("Only an ARBITRATOR can read the force majeure queue.", "ARBITRATOR"),
+    READ_CONTRACT_FILES("Only the parties or an ARBITRATOR can list a contract's files.", "BUYER", "SELLER",
+            "ARBITRATOR"),
+    READ_TIMELINE("Only the parties, an ARBITRATOR or an OPERATOR can read a contract's timeline.", "BUYER", "SELLER",
+            "ARBITRATOR", "OPERATOR"),
+    READ_TERMS_REVISIONS("Only BUYER or SELLER can read the terms revisions.", "BUYER", "SELLER"),
+    READ_COUNTERPARTY_CONTACT("Only BUYER or SELLER can read the other party's contact.", "BUYER", "SELLER"),
+    READ_CONTRACT_BREACH_CASES("Only the parties, an OPERATOR or an ARBITRATOR can list a contract's breach cases.",
+            "BUYER", "SELLER", "OPERATOR", "ARBITRATOR");
 
     private final String refusal;
     private final Set<String> allowedRoles;

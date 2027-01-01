@@ -44,4 +44,7 @@ public interface BreachCaseRepository {
      * awaitingApproval keeps only cases that are not RESOLVED and carry a computedResolution.
      */
     Page findPage(BreachCaseStatus status, boolean awaitingApproval, int page, int size);
+
+    /** Every case of one contract, force majeure claims included, reportedAt newest first then breachCaseId (#1052). */
+    Page findPageByContractId(String contractId, int page, int size);
 }

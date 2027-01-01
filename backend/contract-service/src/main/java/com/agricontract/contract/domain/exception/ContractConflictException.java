@@ -81,6 +81,9 @@ public class ContractConflictException extends RuntimeException {
     /** D105: the decision named is not a FINALIZED fault decision of this contract. */
     public static final String TERMINATION_BASIS_INVALID = "TERMINATION_BASIS_INVALID";
 
+    /** D186: the counterparty's contact is shown only while the contract is ACTIVE. */
+    public static final String NOT_ACTIVE = "CONTRACT_NOT_ACTIVE";
+
     private final String code;
 
     public ContractConflictException(String code, String message) {
