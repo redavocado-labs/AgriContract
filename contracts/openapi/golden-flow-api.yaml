@@ -1246,7 +1246,7 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterUserRequest'}}}}
       responses:
         '2XX': {description: 'Idempotent registration; exact success status is not frozen. The body email is stored unverified (#344) and receives no notification until confirmed. A new profile is emailed its first verification code right after it is stored, and the response adds verificationEmailSent (boolean) and, when true, verificationCodeExpiresAt (date-time); registration still succeeds with verificationEmailSent false when the email could not be sent, and the client offers a resend. An existing profile is returned without these fields and gets no new code.'}
-        '400': {$ref: '#/components/responses/BadRequest'}
+        '400': {description: 'Invalid body, or PHONE_NOT_VERIFIED: a BUYER or SELLER must verify the phone first (D141, #876).', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '409':
           description: New profile only - EMAIL_ALREADY_CLAIMED, another account has already verified this email (accepted disclosure, user-service design 4.4). An existing profile is returned unchanged instead.
           content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
@@ -1554,7 +1554,7 @@ paths:
         D141 (user-service design 14). Sends a 6-digit OTP by SMS to the phone typed on the onboarding page; the profile
         cannot be submitted before the phone is verified. A phone already verified by another account -> 409 PHONE_ALREADY_CLAIMED.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PhoneVerificationRequest'}}}}
-      responses: {'202': {description: Code sent., content: {application/json: {schema: {$ref: '#/components/schemas/OtpSent'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}}
+      responses: {'202': {description: Code sent., content: {application/json: {schema: {$ref: '#/components/schemas/OtpSent'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {description: 'PHONE_ALREADY_CLAIMED, PHONE_ALREADY_VERIFIED or VERIFICATION_RESEND_TOO_SOON.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'VERIFICATION_SMS_NOT_SENT; the unsent code is expired and the caller may ask again at once.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /api/v1/users/me/phone-verification/confirm:
     x-service-owner: user-service
     post:
@@ -1562,7 +1562,7 @@ paths:
       x-implementation: planned
       x-roles: [BUYER, SELLER]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OtpConfirmRequest'}}}}
-      responses: {'200': {description: Phone verified.}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+      responses: {'200': {description: Phone verified.}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {description: 'PHONE_ALREADY_CLAIMED, PHONE_ALREADY_VERIFIED, VERIFICATION_NOT_REQUESTED, VERIFICATION_EXPIRED or VERIFICATION_ATTEMPTS_EXHAUSTED.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /api/v1/public/account-recovery/phone:
     x-service-owner: user-service
     post:
@@ -1573,6 +1573,8 @@ paths:
       description: >-
         D141. A BUYER/SELLER who lost the email but keeps the verified phone. Always answers 202 the same way whether or not
         the phone belongs to an account (no account enumeration); sends an SMS OTP (purpose RECOVER_ACCOUNT) only when it does.
+        At most 5 codes per account per Vietnam calendar day (D183); over the limit or within the resend cooldown the
+        answer is the same 202 and no SMS is sent.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PhoneVerificationRequest'}}}}
       responses: {'202': {description: Accepted.}, '400': {$ref: '#/components/responses/BadRequest'}}
   /api/v1/public/account-recovery/phone/confirm:
@@ -1587,7 +1589,7 @@ paths:
         (confirmRecoveryEmail) moves the account to the new email in Keycloak and the profile, and notifies the old email
         and the other organization members.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PhoneRecoveryConfirmRequest'}}}}
-      responses: {'202': {description: Code sent to the new email., content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryTicket'}}}}, '400': {$ref: '#/components/responses/BadRequest'}}
+      responses: {'202': {description: Code sent to the new email., content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryTicket'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '409': {description: 'EMAIL_ALREADY_CLAIMED, only after the right phone code; that code stays usable.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'VERIFICATION_EMAIL_NOT_SENT; start again.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /api/v1/public/account-recovery/email/confirm:
     x-service-owner: user-service
     post:
@@ -1595,8 +1597,35 @@ paths:
       x-implementation: planned
       security: []
       x-rate-limit: required
+      description: >-
+        D141, D181, D183. Moves the account to the new email, removes the old password, ends every open session and moves every open papers
+        request of the account (SUBMITTED, WAITING, OBJECTED) to REJECTED.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryEmailConfirmRequest'}}}}
-      responses: {'200': {description: Email changed; the user signs in and sets a password with Keycloak forgot-password.}, '400': {$ref: '#/components/responses/BadRequest'}}
+      responses: {'200': {description: Email changed; the user sets a new password with Keycloak forgot-password and signs in.}, '400': {$ref: '#/components/responses/BadRequest'}, '409': {description: 'EMAIL_ALREADY_CLAIMED.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'The identity provider is unavailable; nothing changed on the profile and the same ticket can be confirmed again.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
+  /api/v1/public/account-recovery/contacts:
+    x-service-owner: user-service
+    post:
+      operationId: startRecoveryContacts
+      x-implementation: planned
+      security: []
+      x-rate-limit: required
+      description: >-
+        D182. First step of the papers flow: sends one code to the new email (VERIFY_EMAIL) and another to the new phone
+        (VERIFY_PHONE). At most 5 codes per phone number per Vietnam calendar day. Whether another account uses the email or phone is
+        not told here; the OPERATOR sees it when approving.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryContactsRequest'}}}}
+      responses: {'202': {description: Both codes sent., content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryTicket'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '409': {description: 'VERIFICATION_RESEND_TOO_SOON or VERIFICATION_DAILY_LIMIT.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'VERIFICATION_EMAIL_NOT_SENT or VERIFICATION_SMS_NOT_SENT; the ticket is dropped and the caller may start again.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
+  /api/v1/public/account-recovery/contacts/confirm:
+    x-service-owner: user-service
+    post:
+      operationId: confirmRecoveryContacts
+      x-implementation: planned
+      security: []
+      x-rate-limit: required
+      description: >-
+        D182. Both codes at once. The confirmed ticket can be used for one submitAccountRecoveryRequest until expiresAt (1 hour).
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryContactsConfirmRequest'}}}}
+      responses: {'200': {description: Both contacts confirmed., content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryTicket'}}}}, '400': {description: 'Malformed, or VERIFICATION_CODE_INVALID for a wrong code, an unknown or expired ticket, or no attempts left; it does not say which code is wrong. Each wrong pair costs one of 5 attempts.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /api/v1/public/account-recovery/requests:
     x-service-owner: user-service
     post:
@@ -1606,11 +1635,11 @@ paths:
       x-rate-limit: required
       description: >-
         D141. Lost both email and phone, or wants to change the phone: CCCD (plus ĐKKD for an organization representative)
-        and the new contacts. OPERATOR reviews and calls the old phone (D171); on approval 2 business days start, and the
+        and the ticket of the new email and phone, both confirmed first (startRecoveryContacts, D182). OPERATOR reviews and calls the old phone (D171); on approval 2 business days start, and the
         old email and the other organization members are notified with a "Not me" link; no signing on the account
-        meanwhile. Always 202.
+        meanwhile. 202 whether or not an account matched.
       requestBody: {required: true, content: {multipart/form-data: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestForm'}}}}
-      responses: {'202': {description: Received.}, '400': {$ref: '#/components/responses/BadRequest'}}
+      responses: {'202': {description: Received.}, '400': {description: 'Malformed form or file, or RECOVERY_CONTACTS_NOT_VERIFIED: the ticket is unknown, not confirmed, expired or already used.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}, '503': {description: 'FILE_SERVICE_UNAVAILABLE; safe to retry, the ticket is not used up.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /api/v1/public/account-recovery/requests/{requestId}/objection:
     x-service-owner: user-service
     post:
@@ -1633,6 +1662,39 @@ paths:
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses: {'200': {description: One page., content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestPage'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /api/v1/admin/account-recovery/requests/{requestId}:
+    x-service-owner: user-service
+    get:
+      operationId: getAccountRecoveryRequest
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: >-
+        What the OPERATOR needs to decide: the typed identity, old phone to call, new contacts, documents and earlier decisions.
+        The saved profile to compare with is getKycProfile of userId. Every read is read-audited (Restricted).
+      parameters: [{name: requestId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {description: The request., content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestDetail'}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '503': {description: 'READ_AUDIT_UNAVAILABLE; nothing is shown when the read cannot be recorded.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
+  /api/v1/admin/account-recovery/requests/{requestId}/documents/{documentType}:
+    x-service-owner: user-service
+    get:
+      operationId: downloadAccountRecoveryDocument
+      x-implementation: planned
+      x-roles: [OPERATOR]
+      description: A scanned file of the request. Every read is read-audited (Restricted). 404 when the request has no such document.
+      parameters:
+        - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: documentType, in: path, required: true, schema: {enum: [ID_DOCUMENT, BUSINESS_REGISTRATION]}}
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/pdf: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 'FILE_NOT_READY while scanning, FILE_REJECTED when the scan failed.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '503': {description: 'READ_AUDIT_UNAVAILABLE or FILE_SERVICE_UNAVAILABLE.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/admin/account-recovery/requests/{requestId}/decision:
     x-service-owner: user-service
     post:
@@ -1640,11 +1702,12 @@ paths:
       x-implementation: planned
       x-roles: [OPERATOR]
       description: >-
-        D141. APPROVE starts the 2-business-day wait (or, after an objection, completes the recovery at once); REJECT closes it. Opening
-        the documents is a Restricted read with read-audit like getKycProfile.
+        D141. APPROVE starts the 2-business-day wait (or, after an objection, completes the recovery at once); REJECT closes it. The
+        reason carries the result of the call to the old phone (D171). Completing removes the old password and ends every open session
+        (D183). If another account verified the new email or phone during the wait, the system closes the request as REJECTED.
       parameters: [{name: requestId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryDecisionRequest'}}}}
-      responses: {'200': {description: Decided., content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestView'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}}
+      responses: {'200': {description: Decided., content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecoveryRequestView'}}}}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {description: 'ACCOUNT_RECOVERY_STATE_CONFLICT, RECOVERY_ACCOUNT_NOT_MATCHED, RECOVERY_ALREADY_PENDING, EMAIL_ALREADY_CLAIMED, PHONE_ALREADY_CLAIMED, FILE_NOT_READY, FILE_REJECTED or IDEMPOTENCY_KEY_REUSED.', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}}
   /internal/v1/notifications/otp-sms:
     x-service-owner: notification-service
     post:
@@ -5424,15 +5487,29 @@ components:
         code: {type: string, pattern: '^[0-9]{6}$'}
     AccountRecoveryRequestForm:
       type: object
-      required: [accountEmailOrPhone, fullName, idNumber, idDocument, newEmail, newPhone]
+      required: [accountEmailOrPhone, fullName, idNumber, idDocument, contactTicketId]
       properties:
         accountEmailOrPhone: {type: string, maxLength: 254, description: The old email or phone the account was registered with.}
         fullName: {type: string, maxLength: 120}
         idNumber: {type: string, pattern: '^[0-9]{12}$', description: CCCD number.}
         idDocument: {type: string, format: binary}
         businessRegistration: {type: string, format: binary, description: ĐKKD; required for an organization legal representative.}
-        newEmail: {type: string, format: email}
+        contactTicketId: {type: string, format: uuid, description: 'D182. Ticket of confirmRecoveryContacts; the new email and phone are read from it.'}
+    RecoveryContactsRequest:
+      type: object
+      additionalProperties: false
+      required: [newEmail, newPhone]
+      properties:
+        newEmail: {type: string, format: email, maxLength: 254, description: The current email again when only the phone changes.}
         newPhone: {type: string, pattern: '^84[0-9]{9,10}$'}
+    RecoveryContactsConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [ticketId, emailCode, phoneCode]
+      properties:
+        ticketId: {type: string, format: uuid}
+        emailCode: {type: string, pattern: '^[0-9]{6}$'}
+        phoneCode: {type: string, pattern: '^[0-9]{6}$'}
     AccountRecoveryDecisionRequest:
       type: object
       additionalProperties: false
@@ -5450,7 +5527,45 @@ components:
         status: {enum: [SUBMITTED, WAITING, OBJECTED, COMPLETED, REJECTED]}
         submittedAt: {type: string, format: date-time}
         waitUntil: {type: [string, 'null'], format: date-time}
-        decidedBy: {type: [string, 'null'], format: uuid}
+        decidedBy: {type: [string, 'null'], format: uuid, description: Null before a decision and when the system closed the request.}
+    AccountRecoveryRequestDetail:
+      type: object
+      additionalProperties: false
+      required: [requestId, userId, status, submittedAt, waitUntil, accountEmailOrPhone, fullName, idNumber, oldPhone, newEmail, newPhone, documents, decisions, systemCloseReason]
+      properties:
+        requestId: {type: string, format: uuid}
+        userId: {type: [string, 'null'], format: uuid, description: Null when no account matched; such a request can only be rejected.}
+        status: {enum: [SUBMITTED, WAITING, OBJECTED, COMPLETED, REJECTED]}
+        submittedAt: {type: string, format: date-time}
+        waitUntil: {type: [string, 'null'], format: date-time}
+        accountEmailOrPhone: {type: string}
+        fullName: {type: string}
+        idNumber: {type: string}
+        oldPhone: {type: [string, 'null'], description: 'The verified phone of the account, to call before approving (D171). Null when no account matched or it has no verified phone.'}
+        newEmail: {type: string, format: email}
+        newPhone: {type: string}
+        documents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [documentType, scanStatus]
+            properties:
+              documentType: {enum: [ID_DOCUMENT, BUSINESS_REGISTRATION]}
+              scanStatus: {enum: [SCANNING, READY, REJECTED]}
+        decisions:
+          type: array
+          description: Oldest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [decision, reason, decidedBy, decidedAt]
+            properties:
+              decision: {enum: [APPROVE, REJECT]}
+              reason: {type: string}
+              decidedBy: {type: string, format: uuid}
+              decidedAt: {type: string, format: date-time}
+        systemCloseReason: {enum: [RECOVERED_BY_PHONE, CONTACT_TAKEN, null], description: 'Set when the system, not an OPERATOR, moved the request to REJECTED (D181, D183).'}
     AccountRecoveryRequestPage:
       type: object
       additionalProperties: false

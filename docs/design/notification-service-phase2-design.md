@@ -86,7 +86,7 @@ Mọi notification không cần caller biết kết quả gửi ngay lập tức
 { "requestId": "otpId", "recipientUserId": "uuid", "recipientPhone": "84912345678", "otpCode": "123456", "expiresAt": "...", "purpose": "VERIFY_PHONE" }
 ```
 
-`purpose`: `VERIFY_PHONE` (xác minh khi hoàn thiện hồ sơ) | `RECOVER_ACCOUNT` (mất email, lấy lại qua số điện thoại) — user-service §14. Số điện thoại dạng quốc tế không dấu `+`.
+`purpose`: `VERIFY_PHONE` (xác minh khi hoàn thiện hồ sơ, hoặc số mới trong yêu cầu khôi phục bằng giấy tờ, D182; khi đó chưa có tài khoản nên `recipientUserId` là `ticketId`, OTP email `VERIFY_EMAIL` cũng vậy) | `RECOVER_ACCOUNT` (mất email, lấy lại qua số điện thoại) — user-service §14. Số điện thoại dạng quốc tế không dấu `+`.
 
 Gửi qua **cổng SMS** (port trong application, adapter ở infrastructure) — 2 adapter chọn bằng config:
 

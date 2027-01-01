@@ -72,7 +72,7 @@ Public request không được inject identity giả. Nếu JWT optional nhưng 
 | `GET /api/v1/consents/statements/{code}` | user-service | **Mới 02/12/2026:** câu chữ consent đang hiệu lực, gồm điều khoản sử dụng — đọc được trước khi đăng nhập |
 | `POST /api/v1/public/organizations/representative-requests` | user-service | **Mới 02/12/2026 (D132):** người đại diện theo pháp luật chưa có tài khoản gửi công văn thu hồi/từ chối ủy quyền; rate limit per-IP, OPERATOR xác minh thủ công |
 | `GET /api/v1/public/document-signing-certificate` | audit-service | **Mới 03/12/2026 (D141):** chứng thư ký PDF của sàn + dấu vân tay cho trang "Kiểm tra chữ ký tài liệu" (hash-chain §4.7); cache được |
-| `POST /api/v1/public/account-recovery/**` | user-service | **Mới 03/12/2026 (D141):** khôi phục tài khoản khi không đăng nhập được — OTP qua số điện thoại, yêu cầu kèm CCCD, link "Không phải tôi" (user-service §14); rate limit per-IP và per-số điện thoại |
+| `POST /api/v1/public/account-recovery/**` | user-service | **Mới 03/12/2026 (D141):** khôi phục tài khoản khi không đăng nhập được — OTP qua số điện thoại, yêu cầu kèm CCCD, xác minh liên hệ mới, link "Không phải tôi" (user-service §14); rate limit per-IP ở gateway, giới hạn số mã mỗi ngày ở user-service (D183) |
 | `/actuator/health`, `/actuator/info` | Gateway | Public operational probe; không expose env/config |
 
 Public policy match theo **method + exact path pattern**, không dùng prefix rộng như Phase 1 (`startsWith("/products")`).
@@ -106,7 +106,7 @@ Public policy match theo **method + exact path pattern**, không dùng prefix r�
 | `GET /api/v1/admin/users?verificationStatus=...`, `GET /api/v1/admin/users/{id}` (chi tiết KYC có read-audit, #155), `POST /api/v1/admin/users/{id}/verify\|reject` | OPERATOR | user-service (KYC) |
 | `PUT /api/v1/admin/staff/{id}/inspector-licence` (exact path, đứng trước wildcard dưới) | OPERATOR | user-service — **mới 03/12/2026 (D141):** nhập / rút ngắn hạn giấy phép INSPECTOR |
 | `/api/v1/admin/staff/**` | ADMIN | user-service — **mới 03/12/2026 (D141):** tạo / khoá / mở khoá nhân viên, role cố định (user-service §13) |
-| `/api/v1/admin/account-recovery/**` | OPERATOR | user-service — **mới 03/12/2026 (D141):** duyệt yêu cầu khôi phục mất cả email lẫn số điện thoại |
+| `/api/v1/admin/account-recovery/**` | OPERATOR | user-service — **mới 03/12/2026 (D141):** xem giấy tờ và duyệt yêu cầu khôi phục mất cả email lẫn số điện thoại; tải file (`/requests/*/documents/*`) dùng timeout dài như các đường tải file khác |
 | `/api/v1/admin/users/**` còn lại | ADMIN | user-service — **03/12/2026 (D141):** bỏ API đổi role |
 | `GET /api/v1/admin/accounts` | ADMIN, OPERATOR, ARBITRATOR | user-service — **mới 22/12/2026:** `searchAccounts` (contract `x-roles`), tra tài khoản theo tên tổ chức, không trả liên hệ; ngoại lệ có chủ đích của luật một role mỗi path vì chỉ đọc |
 | `/api/v1/admin/categories/**`, `/api/v1/admin/products/**` | OPERATOR | product-service |

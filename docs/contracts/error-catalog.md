@@ -62,6 +62,12 @@ Current explicit `409` codes occupy these slots:
 | `VERIFICATION_EXPIRED` | `*_STATE_CONFLICT` |
 | `VERIFICATION_ATTEMPTS_EXHAUSTED` | `*_STATE_CONFLICT` |
 | `VERIFICATION_RESEND_TOO_SOON` | `*_STATE_CONFLICT` |
+| `VERIFICATION_DAILY_LIMIT` | `*_STATE_CONFLICT` (startRecoveryContacts: 5 codes already sent to this phone number today, D182) |
+| `PHONE_ALREADY_CLAIMED` | `*_STATE_CONFLICT` (another account verified this phone, #876) |
+| `PHONE_ALREADY_VERIFIED` | `*_STATE_CONFLICT` (a verified phone changes only through account recovery, #876) |
+| `RECOVERY_ALREADY_PENDING` | `*_STATE_CONFLICT` (the account has another recovery request WAITING or OBJECTED, #876) |
+| `RECOVERY_ACCOUNT_NOT_MATCHED` | `*_STATE_CONFLICT` (approving a recovery request that matched no account, #876) |
+| `ACCOUNT_RECOVERY_STATE_CONFLICT` | `*_STATE_CONFLICT` (the recovery request is not at the step the decision needs, #876) |
 | `MILESTONE_ACTION_NOT_ALLOWED` | `*_STATE_CONFLICT` |
 | `WEIGH_CORRECTION_CLOSED` | `*_STATE_CONFLICT` |
 | `EVIDENCE_NOT_READY` | `*_STATE_CONFLICT` (the file is still being scanned; the client may submit again once it is READY) |
@@ -98,6 +104,8 @@ escrow-service also returns `404 CONTRACT_ESCROW_NOT_FOUND` (getContractEscrow o
 conversation-service also returns `403 NOT_RFQ_OWNER`, `403 LISTING_NOT_OWNED` and `404 CONVERSATION_NOT_FOUND` (a conversation the caller's organization may not see is a 404, so its existence is not revealed).
 
 user-service also returns `403 TRADING_ROLE_MISMATCH` (the realm role differs from the application's `tradingRole`), `403 ORGANIZATION_PERMISSION_REQUIRED`, and `404 ORGANIZATION_NOT_FOUND`, `ORGANIZATION_APPLICATION_NOT_FOUND`, `ORGANIZATION_REVIEW_NOT_FOUND`, `ORGANIZATION_MEMBER_NOT_FOUND`, `ORGANIZATION_INVITATION_NOT_FOUND`, `ORGANIZATION_REVIEW_DOCUMENT_NOT_FOUND`. audit-service returns `503 SIGNING_CERTIFICATE_UNAVAILABLE` (D165).
+
+Account recovery (#876) also returns `400 PHONE_NOT_VERIFIED` (registerUser), `400 RECOVERY_CONTACTS_NOT_VERIFIED` (submitAccountRecoveryRequest), `404 ACCOUNT_RECOVERY_REQUEST_NOT_FOUND` and `503 VERIFICATION_SMS_NOT_SENT`. Its public steps answer every refused code with the same `400 VERIFICATION_CODE_INVALID`.
 
 All current catalog scenarios that can return `409` without naming a canonical code are `*_STATE_CONFLICT`: immutable terms after the first signature; stale or no-longer-acceptable price proposals; funding already requested; an adjustment already accepted; a milestone already `SETTLED` or `WITHDRAWN`; a case already resolved; OTP/challenge binding or superseded-challenge conflicts; reservation replay with different payload; pending supersede/refund transitions; maker-checker conflicts; and mandatory-inspection state conflicts. The same classification applies to any other state-transition or duplicate-with-different-state conflict in this catalog. If a `409` code is ambiguous, classify it as `*_STATE_CONFLICT`; refreshing instead of blindly retrying is the safer default.
 
