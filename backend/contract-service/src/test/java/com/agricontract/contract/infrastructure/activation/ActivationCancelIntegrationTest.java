@@ -175,10 +175,11 @@ class ActivationCancelIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        Stubs.profiles.put(BUYER, new UserInfo(BUYER, "HTX Mua", "buyer@x.test", "BUYER", "VERIFIED", null, null, false));
+        Stubs.profiles.put(BUYER, new UserInfo(BUYER, "HTX Mua", "buyer@x.test", "BUYER", "VERIFIED", null, null,
+                false, true));
         // A locked seller can still cancel: getting the money back is never blocked by eligibility.
         Stubs.profiles.put(SELLER, new UserInfo(SELLER, "HTX Bán", "seller@x.test", "SELLER", "VERIFIED", null,
-                Instant.now().plusSeconds(86_400), false));
+                Instant.now().plusSeconds(86_400), false, true));
         Stubs.sent.clear();
         contract = offered();
     }
@@ -288,7 +289,8 @@ class ActivationCancelIntegrationTest {
         SignChallengeView cancelling = initiate(SELLER, SignerRole.SELLER);
         String cancelCode = lastEmail().otpCode();
         // Unlocked here so signing reaches the code check (a locked signer is refused before it).
-        Stubs.profiles.put(SELLER, new UserInfo(SELLER, "HTX Bán", "seller@x.test", "SELLER", "VERIFIED", null, null, false));
+        Stubs.profiles.put(SELLER, new UserInfo(SELLER, "HTX Bán", "seller@x.test", "SELLER", "VERIFIED", null, null,
+                false, true));
         assertThatThrownBy(() -> verifySign.execute(new VerifySignCommand(id(), SELLER, UUID.randomUUID(),
                 cancelling.otpId(), cancelCode, Instant.now(), null)))
                 .hasFieldOrPropertyWithValue("code", VerifyOtpAndSignUseCase.OTP_NOT_FOUND);

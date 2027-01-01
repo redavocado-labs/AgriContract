@@ -59,6 +59,7 @@ public class CreateContractUseCase {
     static final String OPERATION = "CREATE_CONTRACT";
     /** Same code product-service answers for a stale token (golden-flow-api createContract 409). */
     static final String LISTING_VERSION_MISMATCH = "LISTING_VERSION_MISMATCH";
+    static final String EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
     /** Same scale as reserved_quantity here and listing_reservations.reserved_quantity at product-service. */
     private static final int MAX_QUANTITY_SCALE = 3;
 
@@ -87,7 +88,7 @@ public class CreateContractUseCase {
                         : "\n" + command.offerValidityBusinessDays()));
 
         // The buyer must be allowed to contract before anything else, a replay included (user-service design §3).
-        UserInfo buyer = profile(command.buyerId(), "BUYER");
+        UserInfo buyer = buyerProfile(command.buyerId());
         eligibility.requireMayOffer(buyer);
 
         // Fast path for a retry; a concurrent first request is caught by the claim in step 4.
@@ -194,9 +195,26 @@ public class CreateContractUseCase {
         return total;
     }
 
+    // Only the buyer, who is the caller, is told that the email is not verified; the seller's account state stays
+    // behind PARTY_PROFILE_INCOMPLETE (#473).
+    private UserInfo buyerProfile(String buyerId) {
+        UserInfo buyer = findUser(buyerId, "BUYER");
+        if (Boolean.FALSE.equals(buyer.emailVerified())) {
+            throw new ContractConflictException(EMAIL_NOT_VERIFIED, "Verify your email before you make an offer.");
+        }
+        return requireComplete(buyer, "BUYER");
+    }
+
     private UserInfo profile(String userId, String role) {
-        UserInfo user = userPort.findUser(userId).orElseThrow(() -> new ContractConflictException(
+        return requireComplete(findUser(userId, role), role);
+    }
+
+    private UserInfo findUser(String userId, String role) {
+        return userPort.findUser(userId).orElseThrow(() -> new ContractConflictException(
                 "PARTY_PROFILE_NOT_FOUND", "No " + role + " profile was found for this offer."));
+    }
+
+    private static UserInfo requireComplete(UserInfo user, String role) {
         if (user.email() == null || user.email().isBlank()
                 || user.organizationName() == null || user.organizationName().isBlank()) {
             throw new ContractConflictException("PARTY_PROFILE_INCOMPLETE",

@@ -209,7 +209,7 @@ class CreateContractIntegrationTest {
     }
 
     private static UserInfo user(String id, String org) {
-        return new UserInfo(id, org, id.substring(0, 4) + "@example.com", "BUYER", "VERIFIED", null, null, false);
+        return new UserInfo(id, org, id.substring(0, 4) + "@example.com", "BUYER", "VERIFIED", null, null, false, true);
     }
 
     private List<JsonNode> createdEvents(String contractId) {
