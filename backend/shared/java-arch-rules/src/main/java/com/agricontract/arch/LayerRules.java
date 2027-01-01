@@ -35,6 +35,14 @@ public final class LayerRules {
             "org.springframework.amqp.rabbit.annotation.RabbitHandler",
             "org.springframework.scheduling.annotation.Scheduled");
 
+    /**
+     * Reviewed exceptions to staysOnItsThread; each copies the correlationId to its thread and clears it there.
+     * BoundedBackgroundTasks (#876): the public recovery step answers before it looks the phone up, so neither the
+     * answer nor its timing tells whether the phone has an account.
+     */
+    private static final Set<String> MAY_USE_ANOTHER_THREAD = Set.of(
+            "com.agricontract.user.infrastructure.scheduling.BoundedBackgroundTasks");
+
     private LayerRules() {}
 
     public static ArchRule forService(String rootPackage, Class<?>... knownValueUsers) {
@@ -72,6 +80,7 @@ public final class LayerRules {
         return new ArchCondition<>("hand work to another thread") {
             @Override
             public void check(JavaClass source, ConditionEvents events) {
+                if (MAY_USE_ANOTHER_THREAD.contains(source.getName())) return;
                 if (source.isAnnotatedWith(ASYNC)) {
                     events.add(SimpleConditionEvent.satisfied(source, source.getName() + " is @Async"));
                 }

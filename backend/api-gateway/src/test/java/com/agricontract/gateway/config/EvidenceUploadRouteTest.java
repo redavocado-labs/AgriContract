@@ -192,6 +192,9 @@ class EvidenceUploadRouteTest {
                 new Expected(HttpMethod.GET, "/api/v1/admin/organizations/reviews", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/admin/organizations/reviews/r1/documents/d1",
                         "organization-review-document", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/admin/account-recovery/requests/r1/documents/ID_DOCUMENT",
+                        "account-recovery-document", 8081),
+                new Expected(HttpMethod.GET, "/api/v1/admin/account-recovery/requests/r1", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/product-images/i1", "product-image-download", 8082),
                 new Expected(HttpMethod.GET, "/api/v1/admin/accounts", "user-service", 8081),
                 new Expected(HttpMethod.GET, "/api/v1/admin/role-changes", "user-service", 8081),
@@ -211,7 +214,8 @@ class EvidenceUploadRouteTest {
         assertThat(match(HttpMethod.GET, "/ws/v1/conversations").getUri().getScheme()).isEqualTo("ws");
         // downloads and the upload get the longer timeout of gateway design 5.1
         for (String id : new String[] {"eudr-evidence-package-file", "product-image-upload",
-                "organization-representative-request", "organization-review-document", "product-image-download"}) {
+                "organization-representative-request", "organization-review-document", "product-image-download",
+                "account-recovery-document"}) {
             assertThat(routes.getRoutes().filter(r -> r.getId().equals(id)).blockFirst().getMetadata())
                     .containsKey("response-timeout");
         }

@@ -3,13 +3,17 @@ package com.agricontract.user.infrastructure.web;
 import com.agricontract.user.application.dto.AccountRecoverySubmission;
 import com.agricontract.user.application.dto.RecoveryTicketResponse;
 import com.agricontract.user.application.usecase.ConfirmPhoneRecoveryUseCase;
+import com.agricontract.user.application.usecase.ConfirmRecoveryContactsUseCase;
 import com.agricontract.user.application.usecase.ConfirmRecoveryEmailUseCase;
 import com.agricontract.user.application.usecase.ObjectAccountRecoveryUseCase;
 import com.agricontract.user.application.usecase.StartPhoneRecoveryUseCase;
+import com.agricontract.user.application.usecase.StartRecoveryContactsUseCase;
 import com.agricontract.user.application.usecase.SubmitAccountRecoveryRequestUseCase;
 import com.agricontract.user.infrastructure.web.dto.AccountRecoveryObjectionRequest;
 import com.agricontract.user.infrastructure.web.dto.PhoneRecoveryConfirmRequest;
 import com.agricontract.user.infrastructure.web.dto.PhoneVerificationRequest;
+import com.agricontract.user.infrastructure.web.dto.RecoveryContactsConfirmRequest;
+import com.agricontract.user.infrastructure.web.dto.RecoveryContactsRequest;
 import com.agricontract.user.infrastructure.web.dto.RecoveryEmailConfirmRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +40,8 @@ public class PublicAccountRecoveryController {
     private final StartPhoneRecoveryUseCase startUseCase;
     private final ConfirmPhoneRecoveryUseCase confirmPhoneUseCase;
     private final ConfirmRecoveryEmailUseCase confirmEmailUseCase;
+    private final StartRecoveryContactsUseCase startContactsUseCase;
+    private final ConfirmRecoveryContactsUseCase confirmContactsUseCase;
     private final SubmitAccountRecoveryRequestUseCase submitUseCase;
     private final ObjectAccountRecoveryUseCase objectUseCase;
 
@@ -58,19 +64,31 @@ public class PublicAccountRecoveryController {
         return ResponseEntity.ok().build();
     }
 
+    @PostMapping("/contacts")
+    public ResponseEntity<RecoveryTicketResponse> startRecoveryContacts(
+            @RequestBody @Valid RecoveryContactsRequest request) {
+        return ResponseEntity.accepted().body(startContactsUseCase.execute(request.newEmail(), request.newPhone()));
+    }
+
+    @PostMapping("/contacts/confirm")
+    public RecoveryTicketResponse confirmRecoveryContacts(
+            @RequestBody @Valid RecoveryContactsConfirmRequest request) {
+        return confirmContactsUseCase.execute(request.ticketId().toString(), request.emailCode(),
+                request.phoneCode());
+    }
+
     @PostMapping(value = "/requests", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Void> submitAccountRecoveryRequest(
             @RequestParam String accountEmailOrPhone,
             @RequestParam String fullName,
             @RequestParam String idNumber,
-            @RequestParam String newEmail,
-            @RequestParam String newPhone,
+            @RequestParam UUID contactTicketId,
             @RequestPart("idDocument") MultipartFile idDocument,
             @RequestPart(value = "businessRegistration", required = false) MultipartFile businessRegistration)
             throws IOException {
-        submitUseCase.execute(new AccountRecoverySubmission(accountEmailOrPhone, fullName, idNumber, newEmail,
-                newPhone, file(idDocument), businessRegistration == null || businessRegistration.isEmpty()
-                ? null : file(businessRegistration)));
+        submitUseCase.execute(new AccountRecoverySubmission(accountEmailOrPhone, fullName, idNumber,
+                contactTicketId.toString(), file(idDocument),
+                businessRegistration == null || businessRegistration.isEmpty() ? null : file(businessRegistration)));
         return ResponseEntity.accepted().build();
     }
 

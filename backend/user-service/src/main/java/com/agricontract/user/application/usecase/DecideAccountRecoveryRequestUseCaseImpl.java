@@ -8,20 +8,19 @@ import com.agricontract.user.application.port.IdempotencyStore;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.service.AccountRecoveryCompletion;
 import com.agricontract.user.application.service.AccountRecoveryNotices;
+import com.agricontract.user.application.service.RecoveryDocumentScans;
 import com.agricontract.user.application.service.ActingStaff;
 import com.agricontract.user.application.service.NoticeTokens;
 import com.agricontract.user.application.service.OrganizationClock;
 import com.agricontract.user.application.service.RequestFingerprint;
 import com.agricontract.user.domain.exception.AccountRecoveryConflictException;
 import com.agricontract.user.domain.exception.AccountRecoveryNotFoundException;
-import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.model.AccountRecoveryRequest;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStage;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.AccountRecoveryRequestRepository;
-import com.agricontract.user.domain.repository.ProcessedFileEventRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +44,7 @@ public class DecideAccountRecoveryRequestUseCaseImpl implements DecideAccountRec
 
     private final AccountRecoveryRequestRepository requests;
     private final UserProfileRepository users;
-    private final ProcessedFileEventRepository fileEvents;
+    private final RecoveryDocumentScans scans;
     private final AccountRecoveryNotices notices;
     private final AccountRecoveryCompletion completion;
     private final IdempotencyStore idempotency;
@@ -72,6 +71,7 @@ public class DecideAccountRecoveryRequestUseCaseImpl implements DecideAccountRec
             if (!c.approve()) {
                 request.reject(c.actorId(), now);
                 requests.update(request);
+                notices.sendResult(request, now);
             } else if (request.getStatus() == AccountRecoveryStatus.OBJECTED) {
                 request.approveAfterObjection(c.actorId(), now);
                 requests.update(request);
@@ -88,24 +88,12 @@ public class DecideAccountRecoveryRequestUseCaseImpl implements DecideAccountRec
     private void startWaiting(AccountRecoveryRequest request, String operatorId, Instant now) {
         String token = NoticeTokens.newToken();
         request.startWaiting(operatorId, calendar.deadline(now, WAIT_BUSINESS_DAYS), NoticeTokens.hash(token));
-        requireScanned(request);
+        request.getSubmission().fileIds().forEach(scans::requireReady);
         UserProfile account = accountForUpdate(request);
         completion.requireContactsFree(request, account.getUserId());
         requests.update(request);
         notices.send(account, account.verifiedContactEmail(), request.getRequestId(), AccountRecoveryStage.REQUESTED,
                 request.getWaitUntil(), token, now);
-    }
-
-    private void requireScanned(AccountRecoveryRequest request) {
-        for (String fileId : request.getSubmission().fileIds()) {
-            ProcessedFileEventRepository.RecordedScan scan = fileEvents.lockScanOf(fileId)
-                    .orElseThrow(() -> new KycDocumentConflictException(KycDocumentConflictException.FILE_NOT_READY,
-                            "A document of the request is still being scanned"));
-            if (!scan.ready()) {
-                throw new KycDocumentConflictException(KycDocumentConflictException.FILE_REJECTED,
-                        "The scan refused a document of the request");
-            }
-        }
     }
 
     private UserProfile accountForUpdate(AccountRecoveryRequest request) {

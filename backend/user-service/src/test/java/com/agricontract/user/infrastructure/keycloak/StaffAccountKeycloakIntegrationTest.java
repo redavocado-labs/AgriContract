@@ -196,9 +196,9 @@ class StaffAccountKeycloakIntegrationTest {
         assertThat(passwordGrant(email, "Staff-Passw0rd!").has("access_token")).isTrue();
     }
 
-    // Account recovery (#876): the login follows the new email, the user id and the password stay.
+    // Account recovery (#876, D183): the login follows the new email, the old password and sessions end, the id stays.
     @Test
-    void changeEmail_movesTheLoginToTheNewAddress_andRefusesATakenOne() {
+    void moveLogin_removesThePasswordAndSessions_andATakenEmailChangesNothing() {
         String oldEmail = uniqueEmail();
         String newEmail = uniqueEmail();
         String userId = createUseCase.execute(new CreateStaffAccountCommand(ADMIN_A, UUID.randomUUID(), oldEmail,
@@ -207,18 +207,28 @@ class StaffAccountKeycloakIntegrationTest {
         createUseCase.execute(new CreateStaffAccountCommand(ADMIN_A, UUID.randomUUID(), taken, "Nguoi khac",
                 Role.ARBITRATOR));
         setPassword(userId, "Staff-Passw0rd!");
+        JsonNode tokens = passwordGrant(oldEmail, "Staff-Passw0rd!");
 
-        identityAccounts.changeEmail(userId, newEmail);
-        identityAccounts.changeEmail(userId, newEmail);
+        assertThatThrownBy(() -> identityAccounts.moveLogin(userId, taken))
+                .isInstanceOf(IdentityAccountExistsException.class);
+        assertThat(sessions(userId)).isEqualTo(1);
+        assertThat(credentials(userId)).hasSize(1);
+
+        identityAccounts.moveLogin(userId, newEmail);
+        identityAccounts.moveLogin(userId, newEmail);
 
         assertThat(user(userId).get("email").asText()).isEqualTo(newEmail);
         assertThat(user(userId).get("emailVerified").asBoolean()).isTrue();
-        assertThat(passwordGrant(newEmail, "Staff-Passw0rd!").has("access_token")).isTrue();
-        assertThatThrownBy(() -> passwordGrant(oldEmail, "Staff-Passw0rd!"))
-                .isInstanceOf(HttpClientErrorException.class);
-        assertThatThrownBy(() -> identityAccounts.changeEmail(userId, taken))
-                .isInstanceOf(IdentityAccountExistsException.class);
-        assertThat(user(userId).get("email").asText()).isEqualTo(newEmail);
+        assertThat(credentials(userId)).isEmpty();
+        assertThat(sessions(userId)).isZero();
+        assertThat(refreshStatus(tokens.get("refresh_token").asText())).isEqualTo(400);
+        for (String login : List.of(oldEmail, newEmail)) {
+            assertThatThrownBy(() -> passwordGrant(login, "Staff-Passw0rd!"))
+                    .isInstanceOf(HttpClientErrorException.class);
+        }
+        // What forgot-password ends with: a new password works at the new email.
+        setPassword(userId, "New-Passw0rd!");
+        assertThat(passwordGrant(newEmail, "New-Passw0rd!").has("access_token")).isTrue();
     }
 
     // ── Keycloak side, through the master admin ─────────────────────

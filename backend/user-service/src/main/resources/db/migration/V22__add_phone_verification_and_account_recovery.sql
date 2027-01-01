@@ -46,9 +46,39 @@ CREATE TABLE recovery_email_ticket (
     CONSTRAINT uk_recovery_email_ticket UNIQUE (ticket_id)
 );
 
+-- Recovery codes sent today (D183), at most 5: subject is a userId (scope ACCOUNT, recovery by phone) or a phone number
+-- (scope PHONE, the new phone of a papers request); sent_on is the Vietnam date. Kept apart from the codes, so a code
+-- that is replaced, used or expired still counts.
+CREATE TABLE recovery_sms_count (
+    scope   VARCHAR(8)   NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    sent_on DATE         NOT NULL,
+    sent    INT          NOT NULL,
+    PRIMARY KEY (scope, subject, sent_on)
+);
+
+-- The new email and phone of a papers request, each with its own code (D182). expires_at is the end of the codes, then
+-- after both were right (confirmed_at) the end of the hour in which one request may use the ticket; using it deletes it.
+CREATE TABLE recovery_contact_ticket (
+    ticket_id       CHAR(36)     NOT NULL,
+    new_email       VARCHAR(254) NOT NULL,
+    new_phone       VARCHAR(15)  NOT NULL,
+    email_code_hash CHAR(64)     NOT NULL,
+    phone_code_hash CHAR(64)     NOT NULL,
+    sent_at         DATETIME(6)  NOT NULL,
+    expires_at      DATETIME(6)  NOT NULL,
+    attempts_left   INT          NOT NULL,
+    confirmed_at    DATETIME(6)  NULL,
+    PRIMARY KEY (ticket_id),
+    INDEX idx_recovery_contact_phone (new_phone),
+    INDEX idx_recovery_contact_email (new_email)
+);
+
 -- Recovery by identity papers. user_id is NULL when nothing matched the old email or phone. pending_user_id lets one
 -- account have one request WAITING or OBJECTED at a time; requests only SUBMITTED do not block each other, so a stranger
--- cannot keep the owner from asking. objection_token_hash is SHA-256 of the "Not me" token; the token is only mailed.
+-- cannot keep the owner from asking. system_close_reason is set when the system, not an OPERATOR, rejected the request
+-- (RECOVERED_BY_PHONE, CONTACT_TAKEN); decided_by is then NULL. objection_token_hash is SHA-256 of the
+-- "Not me" token; the token is only mailed.
 CREATE TABLE account_recovery_request (
     request_id                    CHAR(36)     NOT NULL,
     user_id                       VARCHAR(255) NULL,
@@ -65,10 +95,12 @@ CREATE TABLE account_recovery_request (
     objection_token_hash          CHAR(64)     NULL,
     decided_by                    VARCHAR(255) NULL,
     closed_at                     DATETIME(6)  NULL,
+    system_close_reason           VARCHAR(20)  NULL,
     pending_user_id               VARCHAR(255) AS (IF(status IN ('WAITING', 'OBJECTED'), user_id, NULL)) STORED,
     PRIMARY KEY (request_id),
     CONSTRAINT uk_account_recovery_pending UNIQUE (pending_user_id),
-    INDEX idx_account_recovery_status (status, submitted_at)
+    INDEX idx_account_recovery_status (status, submitted_at),
+    INDEX idx_account_recovery_user (user_id)
 );
 
 -- Append-only: every OPERATOR decision with its reason, which carries the result of the call to the old phone (D171).

@@ -2,6 +2,7 @@ package com.agricontract.user.application.service;
 
 import com.agricontract.user.application.dto.AccountRecoveryNotice;
 import com.agricontract.user.application.port.AccountRecoveryNoticePublisher;
+import com.agricontract.user.domain.model.AccountRecoveryRequest;
 import com.agricontract.user.domain.model.OrganizationMembership;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStage;
@@ -49,6 +50,14 @@ public class AccountRecoveryNotices {
         }
         publisher.publish(new AccountRecoveryNotice(userId, requestId, stage, waitUntil, objectionLinkToken,
                 recipients, now));
+    }
+
+    /**
+     * How a papers request ended, to the new email confirmed before it was sent (D184). The same for a request that
+     * matched no account; not for one that a recovery by phone closed.
+     */
+    public void sendResult(AccountRecoveryRequest request, Instant now) {
+        publisher.publishResult(request.getRequestId(), request.getSubmission().newEmail(), request.getStatus(), now);
     }
 
     private List<UserProfile> otherMembers(String userId) {

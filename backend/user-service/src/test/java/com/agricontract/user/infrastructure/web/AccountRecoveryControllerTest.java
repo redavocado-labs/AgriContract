@@ -1,21 +1,32 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.agricontract.user.application.dto.AccountRecoveryDetailResponse;
 import com.agricontract.user.application.dto.AccountRecoveryRequestResponse;
 import com.agricontract.user.application.dto.AccountRecoverySubmission;
 import com.agricontract.user.application.dto.DecideAccountRecoveryCommand;
+import com.agricontract.user.application.dto.KycDocumentFile;
 import com.agricontract.user.application.dto.PageResult;
 import com.agricontract.user.application.dto.RecoveryTicketResponse;
 import com.agricontract.user.application.usecase.ConfirmPhoneRecoveryUseCase;
+import com.agricontract.user.application.usecase.ConfirmRecoveryContactsUseCase;
 import com.agricontract.user.application.usecase.ConfirmRecoveryEmailUseCase;
 import com.agricontract.user.application.usecase.DecideAccountRecoveryRequestUseCase;
+import com.agricontract.user.application.usecase.DownloadAccountRecoveryDocumentUseCase;
+import com.agricontract.user.application.usecase.GetAccountRecoveryRequestUseCase;
 import com.agricontract.user.application.usecase.ListAccountRecoveryRequestsUseCase;
 import com.agricontract.user.application.usecase.ObjectAccountRecoveryUseCase;
 import com.agricontract.user.application.usecase.StartPhoneRecoveryUseCase;
+import com.agricontract.user.application.usecase.StartRecoveryContactsUseCase;
 import com.agricontract.user.application.usecase.SubmitAccountRecoveryRequestUseCase;
 import com.agricontract.user.domain.exception.AccountRecoveryConflictException;
 import com.agricontract.user.domain.exception.AccountRecoveryNotFoundException;
+import com.agricontract.user.domain.exception.PhoneVerificationConflictException;
+import com.agricontract.user.domain.exception.ReadAuditUnavailableException;
 import com.agricontract.user.domain.exception.RecoveryCodeRejectedException;
+import com.agricontract.user.domain.exception.RecoveryContactsNotVerifiedException;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
+import com.agricontract.user.domain.model.vo.RecoveryDocumentType;
+import com.agricontract.user.domain.model.vo.SystemCloseReason;
 import com.agricontract.user.infrastructure.config.SecurityConfig;
 import com.agricontract.user.infrastructure.contract.FrozenSchemas;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,6 +44,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.List;
 
@@ -72,6 +84,10 @@ class AccountRecoveryControllerTest {
     @MockBean private ConfirmRecoveryEmailUseCase confirmEmail;
     @MockBean private SubmitAccountRecoveryRequestUseCase submit;
     @MockBean private ObjectAccountRecoveryUseCase object;
+    @MockBean private StartRecoveryContactsUseCase startContacts;
+    @MockBean private ConfirmRecoveryContactsUseCase confirmContacts;
+    @MockBean private GetAccountRecoveryRequestUseCase detail;
+    @MockBean private DownloadAccountRecoveryDocumentUseCase download;
     @MockBean private ListAccountRecoveryRequestsUseCase list;
     @MockBean private DecideAccountRecoveryRequestUseCase decide;
 
@@ -111,24 +127,84 @@ class AccountRecoveryControllerTest {
         mockMvc.perform(multipart(PUBLIC + "/requests")
                         .file(new MockMultipartFile("idDocument", "id.png", "image/png", new byte[]{1, 2}))
                         .param("accountEmailOrPhone", "old@example.com").param("fullName", "Tran Thi Lan")
-                        .param("idNumber", "012345678901").param("newEmail", "new@example.com")
-                        .param("newPhone", "84987654321")
+                        .param("idNumber", "012345678901").param("contactTicketId", ID)
                         .header("X-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isAccepted()).andExpect(content().string(""));
 
         ArgumentCaptor<AccountRecoverySubmission> form = ArgumentCaptor.forClass(AccountRecoverySubmission.class);
         verify(submit).execute(form.capture());
         assertThat(form.getValue().idNumber()).isEqualTo("012345678901");
+        assertThat(form.getValue().contactTicketId()).isEqualTo(ID);
         assertThat(form.getValue().idDocument().size()).isEqualTo(2);
         assertThat(form.getValue().businessRegistration()).isNull();
+    }
+
+    @Test
+    void submit_withAnUnusableTicket_is400WithItsCode() throws Exception {
+        doThrow(new RecoveryContactsNotVerifiedException()).when(submit).execute(any());
+        mockMvc.perform(multipart(PUBLIC + "/requests")
+                        .file(new MockMultipartFile("idDocument", "id.png", "image/png", new byte[]{1, 2}))
+                        .param("accountEmailOrPhone", "old@example.com").param("fullName", "Tran Thi Lan")
+                        .param("idNumber", "012345678901").param("contactTicketId", ID)
+                        .header("X-Gateway-Secret", "test-gateway-secret"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RECOVERY_CONTACTS_NOT_VERIFIED"));
+    }
+
+    @Test
+    void contacts_areStartedAndConfirmed_asTheContractSays() throws Exception {
+        RecoveryTicketResponse ticket = new RecoveryTicketResponse(ID, Instant.parse("2027-01-02T03:10:00Z"));
+        when(startContacts.execute("new@example.com", "84987654321")).thenReturn(ticket);
+        when(confirmContacts.execute(ID, "123456", "654321")).thenReturn(ticket);
+        String contacts = "{\"newEmail\":\"new@example.com\",\"newPhone\":\"84987654321\"}";
+
+        String started = mockMvc.perform(body(post(PUBLIC + "/contacts"), contacts))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        String confirmed = mockMvc.perform(body(post(PUBLIC + "/contacts/confirm"),
+                        "{\"ticketId\":\"" + ID + "\",\"emailCode\":\"123456\",\"phoneCode\":\"654321\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        FrozenSchemas.assertApi("RecoveryTicket", json.readTree(started));
+        FrozenSchemas.assertApi("RecoveryTicket", json.readTree(confirmed));
+        mockMvc.perform(body(post(PUBLIC + "/contacts"), contacts.replace("84987654321", "0987654321")))
+                .andExpect(status().isBadRequest());
+        when(startContacts.execute(anyString(), anyString())).thenThrow(new PhoneVerificationConflictException(
+                PhoneVerificationConflictException.DAILY_LIMIT, "5 codes"));
+        mockMvc.perform(body(post(PUBLIC + "/contacts"), contacts)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_DAILY_LIMIT"));
+    }
+
+    @Test
+    void operatorOpensARequestAndItsFile_andWithoutAnAuditRowGetsNothing() throws Exception {
+        when(detail.execute("staff-1", "OPERATOR", ID)).thenReturn(new AccountRecoveryDetailResponse(ID, null,
+                AccountRecoveryStatus.REJECTED, Instant.parse("2026-12-30T03:00:00Z"), null, "old@example.com",
+                "Tran Thi Lan", "012345678901", null, "new@example.com", "84987654321",
+                List.of(new AccountRecoveryDetailResponse.Document(RecoveryDocumentType.ID_DOCUMENT, "READY")),
+                List.of(new AccountRecoveryDetailResponse.Decision("APPROVE", "Papers match, nobody answered",
+                        "0e66c774-e2dd-42fb-9d4c-d8e4a2d20250", Instant.parse("2026-12-30T04:00:00Z"))),
+                SystemCloseReason.CONTACT_TAKEN));
+        String response = mockMvc.perform(as("OPERATOR", get(ADMIN + "/" + ID)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        FrozenSchemas.assertApi("AccountRecoveryRequestDetail", json.readTree(response));
+
+        when(download.execute("staff-1", "OPERATOR", ID, RecoveryDocumentType.ID_DOCUMENT)).thenReturn(
+                new KycDocumentFile("id.png", "image/png", 2, new ByteArrayInputStream(new byte[]{1, 2})));
+        mockMvc.perform(as("OPERATOR", get(ADMIN + "/" + ID + "/documents/ID_DOCUMENT")))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+                .andExpect(content().bytes(new byte[]{1, 2}));
+        mockMvc.perform(as("OPERATOR", get(ADMIN + "/" + ID + "/documents/PASSPORT")))
+                .andExpect(status().isBadRequest());
+
+        when(detail.execute("staff-1", "OPERATOR", ID)).thenThrow(new ReadAuditUnavailableException(ID, null));
+        mockMvc.perform(as("OPERATOR", get(ADMIN + "/" + ID))).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("READ_AUDIT_UNAVAILABLE"));
     }
 
     @Test
     void submit_withoutTheIdDocument_is400() throws Exception {
         mockMvc.perform(multipart(PUBLIC + "/requests")
                         .param("accountEmailOrPhone", "old@example.com").param("fullName", "Tran Thi Lan")
-                        .param("idNumber", "012345678901").param("newEmail", "new@example.com")
-                        .param("newPhone", "84987654321")
+                        .param("idNumber", "012345678901").param("contactTicketId", ID)
                         .header("X-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(submit);
@@ -177,8 +253,10 @@ class AccountRecoveryControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"ADMIN", "BUYER", "SELLER", "INSPECTOR", "ARBITRATOR"})
     void onlyAnOperatorSeesTheQueue(String role) throws Exception {
-        mockMvc.perform(as(role, get(ADMIN))).andExpect(status().isForbidden());
-        verifyNoInteractions(list);
+        for (String path : List.of("", "/" + ID, "/" + ID + "/documents/ID_DOCUMENT")) {
+            mockMvc.perform(as(role, get(ADMIN + path))).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(list, detail, download);
     }
 
     private static MockHttpServletRequestBuilder decision(String decision, String reason) {

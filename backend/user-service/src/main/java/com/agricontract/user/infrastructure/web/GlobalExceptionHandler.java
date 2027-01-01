@@ -19,6 +19,7 @@ import com.agricontract.user.domain.exception.AccountRecoveryConflictException;
 import com.agricontract.user.domain.exception.AccountRecoveryNotFoundException;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.RecoveryCodeRejectedException;
+import com.agricontract.user.domain.exception.RecoveryContactsNotVerifiedException;
 import com.agricontract.user.domain.exception.ConsentConflictException;
 import com.agricontract.user.domain.exception.ConsentNotFoundException;
 import com.agricontract.user.domain.exception.ConsentScopeNotOwnedException;
@@ -99,6 +100,12 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
     public ResponseEntity<ErrorEnvelope> handleRecoveryCodeRejected(RecoveryCodeRejectedException ex,
                                                                     HttpServletRequest request) {
         return envelope(HttpStatus.BAD_REQUEST, RecoveryCodeRejectedException.REASON, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(RecoveryContactsNotVerifiedException.class)
+    public ResponseEntity<ErrorEnvelope> handleRecoveryContactsNotVerified(RecoveryContactsNotVerifiedException ex,
+                                                                           HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, RecoveryContactsNotVerifiedException.REASON, ex.getMessage(), request);
     }
 
     @ExceptionHandler(AccountRecoveryNotFoundException.class)

@@ -57,8 +57,10 @@ public class SecurityConfig {
                                 .hasRole("ADMIN")
                         // Dead letters (#1086): DeadLetterController checks the exact role of each operation
                         .requestMatchers("/api/v1/admin/dlq/user/**").hasAnyRole("OPERATOR", "ADMIN")
-                        // Account recovery by papers (#876, design §14): the OPERATOR queue and decision
-                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/account-recovery/requests").hasRole("OPERATOR")
+                        // Account recovery by papers (#876, design §14): the OPERATOR queue, audited reads and decision
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/account-recovery/requests",
+                                "/api/v1/admin/account-recovery/requests/*",
+                                "/api/v1/admin/account-recovery/requests/*/documents/*").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/account-recovery/requests/*/decision")
                                 .hasRole("OPERATOR")
                         .requestMatchers("/api/v1/admin/**").denyAll()

@@ -4,11 +4,13 @@ import com.agricontract.user.application.port.BackgroundTasks;
 import com.agricontract.user.application.port.OtpSmsSender;
 import com.agricontract.user.application.port.TransactionRunner;
 import com.agricontract.user.application.port.VerificationCodes;
+import com.agricontract.user.application.service.RecoverySmsLimit;
 import com.agricontract.user.domain.model.PhoneVerificationChallenge;
 import com.agricontract.user.domain.model.PhoneVerificationPolicy;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.PhoneRecoveryRepository;
+import com.agricontract.user.domain.repository.RecoverySmsCountRepository.Scope;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,8 +24,8 @@ import java.util.UUID;
 /**
  * startPhoneRecovery (design §14): texts a code to the verified phone of a BUYER or SELLER. The caller is answered
  * before the account is even looked up, so neither the answer nor its timing tells whether the phone has an account;
- * an unknown phone, a code sent less than the cooldown ago and a failed SMS are only logged. As for the onboarding code,
- * the challenge commits before the SMS goes out and is expired again when the SMS is not sent.
+ * an unknown phone, a code sent less than the cooldown ago, the daily limit (D183) and a failed SMS are only logged. As
+ * for the onboarding code, the challenge commits before the SMS goes out and is expired again when the SMS is not sent.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,6 +35,7 @@ public class StartPhoneRecoveryUseCaseImpl implements StartPhoneRecoveryUseCase 
     private final PhoneRecoveryRepository recoveries;
     private final VerificationCodes codes;
     private final OtpSmsSender sender;
+    private final RecoverySmsLimit smsLimit;
     private final PhoneVerificationPolicy policy;
     private final BackgroundTasks background;
     private final TransactionRunner transactions;
@@ -75,6 +78,11 @@ public class StartPhoneRecoveryUseCaseImpl implements StartPhoneRecoveryUseCase 
         String userId = account.get().getUserId().value();
         Instant now = Instant.now(clock);
         policy.ensureCanResend(recoveries.lockChallenge(userId).orElse(null), now);
+        // The code already out stays usable.
+        if (!smsLimit.take(Scope.ACCOUNT, userId, now)) {
+            log.info("event=phone_recovery_daily_limit userId={}", userId);
+            return Optional.empty();
+        }
         String code = codes.newCode();
         PhoneVerificationChallenge challenge = PhoneVerificationChallenge.issue(userId, phone, codes.hash(code), now,
                 policy);

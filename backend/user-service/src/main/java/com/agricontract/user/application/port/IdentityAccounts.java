@@ -16,9 +16,10 @@ public interface IdentityAccounts {
 
     void markEmailVerified(String userId);
 
-    // Account recovery (design §14): the login moves to this address, already proven. The id, password and sessions
-    // stay. Repeating it does nothing. An email Keycloak has on another account: IdentityAccountExistsException.
-    void changeEmail(String userId, String newEmail);
+    // Account recovery (design §14, D183): removes the password, ends every session, then moves the login to this
+    // address, already proven; the owner sets a new password with forgot-password. The id stays. Safe to repeat after a
+    // failure. An email Keycloak has on another account: IdentityAccountExistsException, and nothing was changed.
+    void moveLogin(String userId, String newEmail);
 
     // Deleting an account that no longer exists does nothing.
     void delete(String userId);

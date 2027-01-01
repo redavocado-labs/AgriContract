@@ -1,14 +1,21 @@
 package com.agricontract.user.infrastructure.web;
 
+import com.agricontract.user.application.dto.AccountRecoveryDetailResponse;
 import com.agricontract.user.application.dto.AccountRecoveryRequestResponse;
 import com.agricontract.user.application.dto.DecideAccountRecoveryCommand;
 import com.agricontract.user.application.usecase.DecideAccountRecoveryRequestUseCase;
+import com.agricontract.user.application.usecase.DownloadAccountRecoveryDocumentUseCase;
+import com.agricontract.user.application.usecase.GetAccountRecoveryRequestUseCase;
 import com.agricontract.user.application.usecase.ListAccountRecoveryRequestsUseCase;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
+import com.agricontract.user.domain.model.vo.RecoveryDocumentType;
 import com.agricontract.user.infrastructure.web.dto.AccountRecoveryDecisionRequest;
 import com.agricontract.user.infrastructure.web.dto.AccountRecoveryRequestPageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +35,8 @@ import java.util.UUID;
 public class AdminAccountRecoveryController {
 
     private final ListAccountRecoveryRequestsUseCase listUseCase;
+    private final GetAccountRecoveryRequestUseCase getUseCase;
+    private final DownloadAccountRecoveryDocumentUseCase downloadUseCase;
     private final DecideAccountRecoveryRequestUseCase decideUseCase;
 
     @GetMapping
@@ -36,6 +45,20 @@ public class AdminAccountRecoveryController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return AccountRecoveryRequestPageResponse.from(listUseCase.execute(status, page, size));
+    }
+
+    @GetMapping("/{requestId}")
+    public AccountRecoveryDetailResponse getAccountRecoveryRequest(@PathVariable UUID requestId,
+                                                                   Authentication authentication) {
+        return getUseCase.execute(authentication.getName(), StaffRoles.of(authentication), requestId.toString());
+    }
+
+    @GetMapping("/{requestId}/documents/{documentType}")
+    public ResponseEntity<InputStreamResource> downloadAccountRecoveryDocument(
+            @PathVariable UUID requestId, @PathVariable RecoveryDocumentType documentType,
+            Authentication authentication) {
+        return KycDocumentResponses.file(downloadUseCase.execute(authentication.getName(),
+                StaffRoles.of(authentication), requestId.toString(), documentType));
     }
 
     @PostMapping("/{requestId}/decision")

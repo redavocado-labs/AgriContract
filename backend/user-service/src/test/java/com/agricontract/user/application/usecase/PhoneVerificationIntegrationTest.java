@@ -36,7 +36,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * Phone verification on the onboarding page against real MySQL (V14, D141): the code is confirmed before the profile
+ * Phone verification on the onboarding page against real MySQL (V22, D141): the code is confirmed before the profile
  * exists, register copies the verified phone onto the profile, and one phone belongs to one account only.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)

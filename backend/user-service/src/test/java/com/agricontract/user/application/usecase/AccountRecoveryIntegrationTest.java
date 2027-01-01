@@ -1,11 +1,14 @@
 package com.agricontract.user.application.usecase;
 
+import com.agricontract.user.application.dto.AccountRecoveryDetailResponse;
 import com.agricontract.user.application.dto.AccountRecoveryRequestResponse;
 import com.agricontract.user.application.dto.AccountRecoverySubmission;
 import com.agricontract.user.application.dto.DecideAccountRecoveryCommand;
 import com.agricontract.user.application.dto.RecoveryTicketResponse;
 import com.agricontract.user.application.dto.UpdateMyProfileCommand;
+import com.agricontract.user.application.exception.IdentityAccountExistsException;
 import com.agricontract.user.application.exception.IdentityProviderUnavailableException;
+import com.agricontract.user.application.exception.VerificationSmsNotSentException;
 import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.port.KycFileStore;
 import com.agricontract.user.application.port.OtpSmsSender;
@@ -16,10 +19,13 @@ import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.PhoneVerificationConflictException;
 import com.agricontract.user.domain.exception.RecoveryCodeRejectedException;
+import com.agricontract.user.domain.exception.RecoveryContactsNotVerifiedException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
 import com.agricontract.user.domain.model.vo.ContactInfo;
+import com.agricontract.user.domain.model.vo.RecoveryDocumentType;
 import com.agricontract.user.domain.model.vo.Role;
+import com.agricontract.user.domain.model.vo.SystemCloseReason;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.repository.ProcessedFileEventRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
@@ -39,6 +45,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.io.ByteArrayInputStream;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -83,6 +90,11 @@ class AccountRecoveryIntegrationTest {
     @Autowired private StartPhoneRecoveryUseCase start;
     @Autowired private ConfirmPhoneRecoveryUseCase confirmPhone;
     @Autowired private ConfirmRecoveryEmailUseCase confirmEmail;
+    @Autowired private StartRecoveryContactsUseCase startContacts;
+    @Autowired private ConfirmRecoveryContactsUseCase confirmContacts;
+    @Autowired private PurgeRecoveryLeftoversUseCase purgeLeftovers;
+    @Autowired private GetAccountRecoveryRequestUseCase detail;
+    @Autowired private DownloadAccountRecoveryDocumentUseCase download;
     @Autowired private SubmitAccountRecoveryRequestUseCase submit;
     @Autowired private DecideAccountRecoveryRequestUseCase decide;
     @Autowired private ObjectAccountRecoveryUseCase object;
@@ -99,7 +111,8 @@ class AccountRecoveryIntegrationTest {
     @BeforeEach
     void setUp() {
         for (String table : List.of("account_recovery_decision", "account_recovery_request",
-                "recovery_email_ticket", "phone_recovery_challenge", "idempotency_record", "event_outbox",
+                "recovery_email_ticket", "phone_recovery_challenge", "recovery_contact_ticket",
+                "recovery_sms_count", "kyc_read_audit", "idempotency_record", "event_outbox",
                 "user_profiles")) {
             jdbc.update("DELETE FROM " + table);
         }
@@ -124,7 +137,7 @@ class AccountRecoveryIntegrationTest {
         assertThat(account.getContactInfo().email()).isEqualTo(NEW_EMAIL);
         assertThat(account.getVerifiedEmail()).isEqualTo(NEW_EMAIL);
         assertThat(account.getVerifiedPhone()).isEqualTo(OLD_PHONE);
-        verify(identityAccounts).changeEmail(owner, NEW_EMAIL);
+        verify(identityAccounts).moveLogin(owner, NEW_EMAIL);
         JsonNode notice = notices("RECOVERED_BY_PHONE").get(0);
         assertThat(notice.get("recipients")).hasSize(1);
         assertThat(notice.get("recipients").get(0).get("email").asText()).isEqualTo(OLD_EMAIL);
@@ -168,16 +181,236 @@ class AccountRecoveryIntegrationTest {
         RecoveryTicketResponse ticket = confirmPhone.execute(OLD_PHONE, smsCode(), NEW_EMAIL);
         String code = mailCode();
         doThrow(new IdentityProviderUnavailableException("down", null)).when(identityAccounts)
-                .changeEmail(owner, NEW_EMAIL);
+                .moveLogin(owner, NEW_EMAIL);
 
         assertThatThrownBy(() -> confirmEmail.execute(ticket.ticketId(), code))
                 .isInstanceOf(IdentityProviderUnavailableException.class);
         assertThat(profile(owner).getVerifiedEmail()).isEqualTo(OLD_EMAIL);
         assertThat(notices("RECOVERED_BY_PHONE")).isEmpty();
 
-        doNothing().when(identityAccounts).changeEmail(owner, NEW_EMAIL);
+        doNothing().when(identityAccounts).moveLogin(owner, NEW_EMAIL);
         confirmEmail.execute(ticket.ticketId(), code);
         assertThat(profile(owner).getVerifiedEmail()).isEqualTo(NEW_EMAIL);
+    }
+
+    @Test
+    void phoneRecovery_closesEveryOpenPapersRequest_soTheDueJobCannotReplaceTheNewContacts() throws Exception {
+        String waiting = scannedRequest(OLD_EMAIL, "thief@example.com", NEW_PHONE);
+        approve(waiting);
+        String submitted = scannedRequest(OLD_EMAIL, "thief2@example.com", "84911111111");
+        assertThat(internalInfo.execute(owner).recoveryPending()).isTrue();
+        RecoveryTicketResponse ticket = confirmPhone.execute(OLD_PHONE, smsCode(), NEW_EMAIL);
+
+        confirmEmail.execute(ticket.ticketId(), mailCode());
+
+        for (String requestId : List.of(waiting, submitted)) {
+            AccountRecoveryDetailResponse closed = detail.execute(OPERATOR, "OPERATOR", requestId);
+            assertThat(closed.status()).isEqualTo(AccountRecoveryStatus.REJECTED);
+            assertThat(closed.systemCloseReason()).isEqualTo(SystemCloseReason.RECOVERED_BY_PHONE);
+            assertThat(decidedBy(requestId)).isNull();
+        }
+        assertThat(internalInfo.execute(owner).recoveryPending()).isFalse();
+        assertThat(results()).isEmpty();
+
+        waitIsOver(waiting);
+        assertThat(completeDue.execute()).isZero();
+        assertThat(profile(owner).getVerifiedEmail()).isEqualTo(NEW_EMAIL);
+        assertThat(profile(owner).getVerifiedPhone()).isEqualTo(OLD_PHONE);
+        assertThatThrownBy(() -> approve(waiting)).isInstanceOf(AccountRecoveryConflictException.class);
+    }
+
+    @Test
+    void phoneRecovery_closesAnObjectedRequest() throws Exception {
+        String requestId = scannedRequest(OLD_EMAIL, "thief@example.com", NEW_PHONE);
+        approve(requestId);
+        object.execute(requestId, notices("REQUESTED").get(0).get("objectionLinkToken").asText());
+        RecoveryTicketResponse ticket = confirmPhone.execute(OLD_PHONE, smsCode(), NEW_EMAIL);
+
+        confirmEmail.execute(ticket.ticketId(), mailCode());
+
+        assertThat(status(requestId)).isEqualTo("REJECTED");
+        assertThat(internalInfo.execute(owner).recoveryPending()).isFalse();
+    }
+
+    @Test
+    void aFailedPhoneRecovery_leavesThePapersRequestOpen() {
+        String requestId = scannedRequest(OLD_EMAIL, "other@example.com", NEW_PHONE);
+        approve(requestId);
+        RecoveryTicketResponse ticket = confirmPhone.execute(OLD_PHONE, smsCode(), NEW_EMAIL);
+        String code = mailCode();
+
+        assertThatThrownBy(() -> confirmEmail.execute(ticket.ticketId(), other(code)))
+                .isInstanceOf(RecoveryCodeRejectedException.class);
+        assertThat(status(requestId)).isEqualTo("WAITING");
+
+        doThrow(new IdentityProviderUnavailableException("down", null)).when(identityAccounts)
+                .moveLogin(owner, NEW_EMAIL);
+        assertThatThrownBy(() -> confirmEmail.execute(ticket.ticketId(), code))
+                .isInstanceOf(IdentityProviderUnavailableException.class);
+        assertThat(status(requestId)).isEqualTo("WAITING");
+    }
+
+    @Test
+    void phoneRecovery_sendsFiveCodesADay_evenAfterACodeIsUsed_andTheLastOneStaysUsable() {
+        confirmPhone.execute(OLD_PHONE, smsCode(), NEW_EMAIL); // uses the first code up
+        String last = null;
+        for (int i = 2; i <= 5; i++) {
+            last = smsCode();
+            cooldownIsOver();
+        }
+        clearInvocations(sms);
+
+        start.execute(OLD_PHONE);
+
+        verify(sms, after(700).never()).send(anyString(), anyString(), anyString(), anyString(), any(), any());
+        assertThat(confirmPhone.execute(OLD_PHONE, last, NEW_EMAIL).ticketId()).isNotNull();
+
+        jdbc.update("UPDATE recovery_sms_count SET sent_on = sent_on - INTERVAL 1 DAY");
+        assertThat(smsCode()).isNotNull();
+    }
+
+    // --- new contacts of a papers request ---
+
+    @Test
+    void newContacts_needBothCodes_andTheTicketCarriesOneRequest() {
+        RecoveryTicketResponse started = startContacts.execute(NEW_EMAIL, NEW_PHONE);
+        String emailCode = contactMailCode(started.ticketId());
+        String phoneCode = contactSmsCode(started.ticketId());
+        assertThatThrownBy(() -> submitWith(started.ticketId()))
+                .isInstanceOf(RecoveryContactsNotVerifiedException.class);
+        assertThatThrownBy(() -> confirmContacts.execute(started.ticketId(), emailCode, other(phoneCode)))
+                .isInstanceOf(RecoveryCodeRejectedException.class);
+        assertThatThrownBy(() -> confirmContacts.execute(started.ticketId(), other(emailCode), phoneCode))
+                .isInstanceOf(RecoveryCodeRejectedException.class);
+
+        RecoveryTicketResponse confirmed = confirmContacts.execute(started.ticketId(), emailCode, phoneCode);
+
+        assertThat(confirmed.ticketId()).isEqualTo(started.ticketId());
+        assertThat(confirmed.expiresAt()).isBetween(Instant.now().plusSeconds(3500), Instant.now().plusSeconds(3601));
+        submitWith(started.ticketId());
+        AccountRecoveryDetailResponse request = detail.execute(OPERATOR, "OPERATOR", requestIds().get(0));
+        assertThat(request.newEmail()).isEqualTo(NEW_EMAIL);
+        assertThat(request.newPhone()).isEqualTo(NEW_PHONE);
+        assertThatThrownBy(() -> submitWith(started.ticketId()))
+                .isInstanceOf(RecoveryContactsNotVerifiedException.class);
+        assertThat(requestIds()).hasSize(1);
+    }
+
+    @Test
+    void fiveWrongPairs_endTheTicket() {
+        RecoveryTicketResponse started = startContacts.execute(NEW_EMAIL, NEW_PHONE);
+        String emailCode = contactMailCode(started.ticketId());
+        String phoneCode = contactSmsCode(started.ticketId());
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> confirmContacts.execute(started.ticketId(), emailCode, other(phoneCode)))
+                    .isInstanceOf(RecoveryCodeRejectedException.class);
+        }
+        assertThatThrownBy(() -> confirmContacts.execute(started.ticketId(), emailCode, phoneCode))
+                .isInstanceOf(RecoveryCodeRejectedException.class);
+    }
+
+    @Test
+    void anExpiredTicket_cannotBeUsed_andIsPurged() {
+        String ticketId = confirmedTicket(NEW_EMAIL, NEW_PHONE);
+        String live = confirmedTicket("live@example.com", "84911111111");
+        jdbc.update("UPDATE recovery_contact_ticket SET expires_at = '2026-01-01' WHERE ticket_id = ?", ticketId);
+        jdbc.update("INSERT INTO recovery_sms_count VALUES ('PHONE', ?, '2026-01-01', 5)", NEW_PHONE);
+
+        assertThatThrownBy(() -> submitWith(ticketId)).isInstanceOf(RecoveryContactsNotVerifiedException.class);
+        verify(fileStore, never()).store(anyString(), anyString(), anyString(), anyLong(), any());
+        purgeLeftovers.execute();
+
+        assertThat(jdbc.queryForList("SELECT ticket_id FROM recovery_contact_ticket", String.class))
+                .containsExactly(live);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recovery_sms_count", Integer.class)).isZero();
+    }
+
+    @Test
+    void fileServiceDown_keepsTheTicket() {
+        String ticketId = confirmedTicket(NEW_EMAIL, NEW_PHONE);
+        doThrow(new IllegalStateException("down")).when(fileStore)
+                .store(anyString(), anyString(), anyString(), anyLong(), any());
+        assertThatThrownBy(() -> submitWith(ticketId)).isInstanceOf(IllegalStateException.class);
+        org.mockito.Mockito.doReturn(new KycFileStore.StoredFile(UUID.randomUUID().toString(), "PROCESSING"))
+                .when(fileStore).store(anyString(), anyString(), anyString(), anyLong(), any());
+
+        submitWith(ticketId);
+
+        assertThat(requestIds()).hasSize(1);
+    }
+
+    @Test
+    void newContacts_waitACooldown_andTakeFiveCodesANumberADay() {
+        startContacts.execute(NEW_EMAIL, NEW_PHONE);
+        assertThatThrownBy(() -> startContacts.execute("x@example.com", NEW_PHONE))
+                .isInstanceOf(PhoneVerificationConflictException.class)
+                .extracting("reason").isEqualTo(PhoneVerificationConflictException.RESEND_TOO_SOON);
+        for (int i = 2; i <= 5; i++) {
+            cooldownIsOver();
+            startContacts.execute(NEW_EMAIL, NEW_PHONE);
+        }
+        cooldownIsOver();
+
+        assertThatThrownBy(() -> startContacts.execute("x@example.com", NEW_PHONE))
+                .isInstanceOf(PhoneVerificationConflictException.class)
+                .extracting("reason").isEqualTo(PhoneVerificationConflictException.DAILY_LIMIT);
+        assertThat(startContacts.execute("x@example.com", "84911111111").ticketId()).isNotNull();
+    }
+
+    @Test
+    void contactsOfAnotherAccount_areNotToldInPublic() {
+        trader("taken@example.com", NEW_PHONE);
+
+        assertThat(startContacts.execute("taken@example.com", NEW_PHONE).ticketId()).isNotNull();
+    }
+
+    @Test
+    void smsNotSent_dropsTheTicket_andTheNextTryNeedsNoCooldown() {
+        doThrow(new VerificationSmsNotSentException("down", null)).when(sms)
+                .send(anyString(), anyString(), anyString(), anyString(), any(), any());
+        assertThatThrownBy(() -> startContacts.execute(NEW_EMAIL, NEW_PHONE))
+                .isInstanceOf(VerificationSmsNotSentException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recovery_contact_ticket", Integer.class)).isZero();
+
+        doNothing().when(sms).send(anyString(), anyString(), anyString(), anyString(), any(), any());
+        assertThat(startContacts.execute(NEW_EMAIL, NEW_PHONE).ticketId()).isNotNull();
+    }
+
+    // --- what the OPERATOR sees ---
+
+    @Test
+    void operatorReads_areAudited_andShowWhatTheDecisionNeeds() throws Exception {
+        String requestId = request(OLD_EMAIL, NEW_EMAIL, NEW_PHONE);
+        assertThat(detail.execute(OPERATOR, "OPERATOR", requestId).documents())
+                .containsExactly(new AccountRecoveryDetailResponse.Document(RecoveryDocumentType.ID_DOCUMENT,
+                        "SCANNING"));
+        assertThatThrownBy(() -> download.execute(OPERATOR, "OPERATOR", requestId, RecoveryDocumentType.ID_DOCUMENT))
+                .isInstanceOf(KycDocumentConflictException.class)
+                .extracting("reason").isEqualTo(KycDocumentConflictException.FILE_NOT_READY);
+        scan(requestId, "file.ready");
+        approve(requestId);
+        when(fileStore.open(anyString())).thenReturn(new KycFileStore.FileContent("image/png", 3,
+                new ByteArrayInputStream(new byte[3])));
+
+        AccountRecoveryDetailResponse seen = detail.execute(OPERATOR, "OPERATOR", requestId);
+        assertThat(download.execute(OPERATOR, "OPERATOR", requestId, RecoveryDocumentType.ID_DOCUMENT).fileName())
+                .isEqualTo("account-recovery-" + requestId + "-id-document.png");
+
+        assertThat(seen.userId()).isEqualTo(owner);
+        assertThat(seen.oldPhone()).isEqualTo(OLD_PHONE);
+        assertThat(seen.idNumber()).isEqualTo("012345678901");
+        assertThat(seen.documents().get(0).scanStatus()).isEqualTo("READY");
+        assertThat(seen.decisions()).singleElement().satisfies(decision -> {
+            assertThat(decision.decision()).isEqualTo("APPROVE");
+            assertThat(decision.decidedBy()).isEqualTo(OPERATOR);
+        });
+        assertThat(seen.systemCloseReason()).isNull();
+        assertThat(jdbc.queryForList("SELECT CONCAT(resource_type, ' ', resource_id) FROM kyc_read_audit ORDER BY id",
+                String.class)).containsExactly("ACCOUNT_RECOVERY_REQUEST " + requestId,
+                "ACCOUNT_RECOVERY_REQUEST " + requestId,
+                "ACCOUNT_RECOVERY_DOCUMENT " + requestId + "/ID_DOCUMENT");
+        assertThatThrownBy(() -> download.execute(OPERATOR, "OPERATOR", requestId,
+                RecoveryDocumentType.BUSINESS_REGISTRATION)).isInstanceOf(AccountRecoveryNotFoundException.class);
     }
 
     // --- by identity papers ---
@@ -203,7 +436,8 @@ class AccountRecoveryIntegrationTest {
         assertThat(account.getVerifiedPhone()).isEqualTo(NEW_PHONE);
         assertThat(account.getContactInfo().phone()).isEqualTo(NEW_PHONE);
         assertThat(internalInfo.execute(owner).recoveryPending()).isFalse();
-        verify(identityAccounts).changeEmail(owner, NEW_EMAIL);
+        verify(identityAccounts).moveLogin(owner, NEW_EMAIL);
+        assertThat(results()).containsExactly(requestId + " " + NEW_EMAIL + " COMPLETED");
         assertThat(notices("COMPLETED").get(0).get("recipients").get(0).get("email").asText()).isEqualTo(OLD_EMAIL);
         assertThat(completeDue.execute()).isZero();
     }
@@ -227,7 +461,7 @@ class AccountRecoveryIntegrationTest {
         assertThat(decide(requestId, false).status()).isEqualTo(AccountRecoveryStatus.REJECTED);
         assertThat(internalInfo.execute(owner).recoveryPending()).isFalse();
         assertThat(profile(owner).getVerifiedEmail()).isEqualTo(OLD_EMAIL);
-        verify(identityAccounts, never()).changeEmail(anyString(), anyString());
+        verify(identityAccounts, never()).moveLogin(anyString(), anyString());
         assertThatThrownBy(() -> object.execute(requestId, token)).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -258,7 +492,7 @@ class AccountRecoveryIntegrationTest {
     }
 
     @Test
-    void unmatchedRequest_isKept_butCanOnlyBeRejected() {
+    void unmatchedRequest_isKept_butCanOnlyBeRejected() throws Exception {
         String requestId = scannedRequest("nobody@example.com", NEW_EMAIL, NEW_PHONE);
 
         assertThatThrownBy(() -> approve(requestId)).isInstanceOf(AccountRecoveryConflictException.class)
@@ -266,6 +500,8 @@ class AccountRecoveryIntegrationTest {
         AccountRecoveryRequestResponse rejected = decide(requestId, false);
         assertThat(rejected.userId()).isNull();
         assertThat(rejected.status()).isEqualTo(AccountRecoveryStatus.REJECTED);
+        assertThat(results()).containsExactly(requestId + " " + NEW_EMAIL + " REJECTED");
+        assertThat(detail.execute(OPERATOR, "OPERATOR", requestId).oldPhone()).isNull();
     }
 
     @Test
@@ -290,7 +526,7 @@ class AccountRecoveryIntegrationTest {
     }
 
     @Test
-    void contactsTakenDuringTheWait_goBackToAnOperator() {
+    void contactsTakenDuringTheWait_closeTheRequest_andChangeNothing() throws Exception {
         String requestId = scannedRequest(OLD_EMAIL, NEW_EMAIL, NEW_PHONE);
         approve(requestId);
         trader("someone@example.com", NEW_PHONE);
@@ -298,8 +534,31 @@ class AccountRecoveryIntegrationTest {
 
         assertThat(completeDue.execute()).isZero();
 
-        assertThat(status(requestId)).isEqualTo("OBJECTED");
+        assertContactTaken(requestId);
+        verify(identityAccounts, never()).moveLogin(anyString(), anyString());
+    }
+
+    @Test
+    void newEmailOfAnotherLogin_closesTheRequestToo() throws Exception {
+        String requestId = scannedRequest(OLD_EMAIL, NEW_EMAIL, NEW_PHONE);
+        approve(requestId);
+        waitIsOver(requestId);
+        doThrow(new IdentityAccountExistsException()).when(identityAccounts).moveLogin(owner, NEW_EMAIL);
+
+        assertThat(completeDue.execute()).isZero();
+
+        assertContactTaken(requestId);
+    }
+
+    private void assertContactTaken(String requestId) throws Exception {
+        assertThat(status(requestId)).isEqualTo("REJECTED");
+        assertThat(detail.execute(OPERATOR, "OPERATOR", requestId).systemCloseReason())
+                .isEqualTo(SystemCloseReason.CONTACT_TAKEN);
+        assertThat(decidedBy(requestId)).isNull();
         assertThat(profile(owner).getVerifiedEmail()).isEqualTo(OLD_EMAIL);
+        assertThat(internalInfo.execute(owner).recoveryPending()).isFalse();
+        assertThat(results()).containsExactly(requestId + " " + NEW_EMAIL + " REJECTED");
+        assertThat(notices("COMPLETED")).isEmpty();
     }
 
     @Test
@@ -308,12 +567,12 @@ class AccountRecoveryIntegrationTest {
         approve(requestId);
         waitIsOver(requestId);
         doThrow(new IdentityProviderUnavailableException("down", null)).when(identityAccounts)
-                .changeEmail(owner, NEW_EMAIL);
+                .moveLogin(owner, NEW_EMAIL);
 
         assertThat(completeDue.execute()).isZero();
         assertThat(status(requestId)).isEqualTo("WAITING");
 
-        doNothing().when(identityAccounts).changeEmail(owner, NEW_EMAIL);
+        doNothing().when(identityAccounts).moveLogin(owner, NEW_EMAIL);
         assertThat(completeDue.execute()).isEqualTo(1);
     }
 
@@ -363,10 +622,62 @@ class AccountRecoveryIntegrationTest {
 
     private String request(String emailOrPhone, String newEmail, String newPhone) {
         List<String> before = requestIds();
-        submit.execute(new AccountRecoverySubmission(emailOrPhone, "Tran Thi Lan", "012345678901", newEmail, newPhone,
+        submit(emailOrPhone, confirmedTicket(newEmail, newPhone));
+        return requestIds().stream().filter(id -> !before.contains(id)).findFirst().orElseThrow();
+    }
+
+    private void submitWith(String ticketId) {
+        submit(OLD_EMAIL, ticketId);
+    }
+
+    private void submit(String emailOrPhone, String ticketId) {
+        submit.execute(new AccountRecoverySubmission(emailOrPhone, "Tran Thi Lan", "012345678901", ticketId,
                 new AccountRecoverySubmission.UploadedFile("image/png", 3, new ByteArrayInputStream(new byte[3])),
                 null));
-        return requestIds().stream().filter(id -> !before.contains(id)).findFirst().orElseThrow();
+    }
+
+    // A ticket whose two codes were right, without sending them.
+    private String confirmedTicket(String email, String phone) {
+        String ticketId = UUID.randomUUID().toString();
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbc.update("INSERT INTO recovery_contact_ticket VALUES (?, ?, ?, 'x', 'x', ?, ?, 5, ?)", ticketId, email,
+                phone, now, Timestamp.from(Instant.now().plusSeconds(3600)), now);
+        return ticketId;
+    }
+
+    private String contactMailCode(String ticketId) {
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(mail).send(anyString(), eq(ticketId), eq(NEW_EMAIL), code.capture(), any());
+        return code.getValue();
+    }
+
+    private String contactSmsCode(String ticketId) {
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(sms).send(anyString(), eq(ticketId), eq(NEW_PHONE), code.capture(), any(),
+                eq(OtpSmsSender.Purpose.VERIFY_PHONE));
+        return code.getValue();
+    }
+
+    private void cooldownIsOver() {
+        jdbc.update("UPDATE phone_recovery_challenge SET sent_at = sent_at - INTERVAL 2 MINUTE");
+        jdbc.update("UPDATE recovery_contact_ticket SET sent_at = sent_at - INTERVAL 2 MINUTE");
+    }
+
+    private String decidedBy(String requestId) {
+        return jdbc.queryForObject("SELECT decided_by FROM account_recovery_request WHERE request_id = ?",
+                String.class, requestId);
+    }
+
+    // "requestId recipientEmail result" of every result mail.
+    private List<String> results() throws Exception {
+        List<String> found = new java.util.ArrayList<>();
+        for (String envelope : jdbc.queryForList("SELECT CAST(envelope AS CHAR) FROM event_outbox WHERE event_type ="
+                + " 'notification.account_recovery_result_requested' ORDER BY id", String.class)) {
+            JsonNode payload = JSON.readTree(envelope).get("payload");
+            found.add(payload.get("requestId").asText() + " " + payload.get("recipientEmail").asText() + " "
+                    + payload.get("result").asText());
+        }
+        return found;
     }
 
     private String scannedRequest(String emailOrPhone, String newEmail, String newPhone) {

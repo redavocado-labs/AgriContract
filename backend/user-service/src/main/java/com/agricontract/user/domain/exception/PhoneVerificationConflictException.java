@@ -13,6 +13,9 @@ public class PhoneVerificationConflictException extends RuntimeException {
     public static final String EXPIRED = EmailVerificationConflictException.EXPIRED;
     public static final String ATTEMPTS_EXHAUSTED = EmailVerificationConflictException.ATTEMPTS_EXHAUSTED;
 
+    // startRecoveryContacts: 5 codes already went to this number today (D183).
+    public static final String DAILY_LIMIT = "VERIFICATION_DAILY_LIMIT";
+
     private final String reason;
 
     public PhoneVerificationConflictException(String reason, String message) {

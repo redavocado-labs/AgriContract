@@ -1,5 +1,5 @@
 meta {
-  name: POST /api/v1/users/register (201 first time, 200 when the seed already has the profile)
+  name: POST /api/v1/users/register (200, the seed already has the profile)
   type: http
   seq: 1
 }
@@ -31,10 +31,10 @@ script:post-response {
 }
 
 tests {
-  // backend/scripts/seed/02-user-db.sql seeds seller1's profile (VERIFIED), so after run-e2e.sh this call
-  // finds it and returns 200; 201 with a PENDING profile only when the seeded row was removed first.
-  test("should return 201 on first registration or 200 when the profile exists", function() {
-    expect([200, 201]).to.include(res.getStatus());
+  // backend/scripts/seed/02-user-db.sql seeds seller1's profile, so this call finds it and returns 200. Without the
+  // seeded row it is 400 PHONE_NOT_VERIFIED: a new profile needs a verified phone first (D141, #876).
+  test("should return 200 with the existing profile", function() {
+    expect(res.getStatus()).to.equal(200);
   });
 
   test("body is not wrapped in ApiResponse", function() {
@@ -47,11 +47,5 @@ tests {
 
   test("role should be SELLER", function() {
     expect(res.getBody().role).to.equal("SELLER");
-  });
-
-  test("a new profile starts PENDING", function() {
-    if (res.getStatus() === 201) {
-      expect(res.getBody().verificationStatus).to.equal("PENDING");
-    }
   });
 }

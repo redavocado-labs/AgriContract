@@ -5,6 +5,7 @@ import com.agricontract.eventing.EventEnvelopeCodec;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.user.application.dto.AccountRecoveryNotice;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStage;
+import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
 import com.agricontract.user.infrastructure.contract.FrozenSchemas;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,18 @@ class OutboxAccountRecoveryNoticePublisherTest {
 
         assertThat(written.payload()).containsEntry("requestId", null).containsEntry("waitUntil", null)
                 .containsEntry("objectionLinkToken", null);
+    }
+
+    @Test
+    void result_goesToTheNewEmail_andNamesNoAccount() throws Exception {
+        publisher.publishResult(REQUEST, "new@example.com", AccountRecoveryStatus.REJECTED, NOW);
+
+        ArgumentCaptor<EventEnvelope> captor = ArgumentCaptor.forClass(EventEnvelope.class);
+        verify(outbox).append(captor.capture());
+        FrozenSchemas.assertNotificationCommand("accountRecoveryResultRequested",
+                new ObjectMapper().readTree(new EventEnvelopeCodec().toJson(captor.getValue())));
+        assertThat(captor.getValue().aggregateId()).isEqualTo(REQUEST);
+        assertThat(captor.getValue().payload()).containsOnlyKeys("requestId", "recipientEmail", "result");
     }
 
     private EventEnvelope publish(AccountRecoveryNotice notice) throws Exception {

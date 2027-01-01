@@ -3,6 +3,7 @@ package com.agricontract.user.infrastructure.persistence.repository;
 import com.agricontract.user.domain.exception.AccountRecoveryConflictException;
 import com.agricontract.user.domain.model.AccountRecoveryRequest;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
+import com.agricontract.user.domain.model.vo.SystemCloseReason;
 import com.agricontract.user.domain.repository.AccountRecoveryRequestRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -42,9 +43,10 @@ public class JdbcAccountRecoveryRequestRepository implements AccountRecoveryRequ
     public void update(AccountRecoveryRequest r) {
         try {
             jdbc.update("UPDATE account_recovery_request SET status = ?, wait_until = ?, objection_token_hash = ?,"
-                            + " decided_by = ?, closed_at = ? WHERE request_id = ?", r.getStatus().name(),
-                    timestamp(r.getWaitUntil()), r.getObjectionTokenHash(), r.getDecidedBy(),
-                    timestamp(r.getClosedAt()), r.getRequestId());
+                            + " decided_by = ?, closed_at = ?, system_close_reason = ? WHERE request_id = ?",
+                    r.getStatus().name(), timestamp(r.getWaitUntil()), r.getObjectionTokenHash(), r.getDecidedBy(),
+                    timestamp(r.getClosedAt()),
+                    r.getSystemCloseReason() == null ? null : r.getSystemCloseReason().name(), r.getRequestId());
         } catch (DuplicateKeyException otherPending) {
             throw new AccountRecoveryConflictException(AccountRecoveryConflictException.ALREADY_PENDING,
                     "another recovery request of this account is WAITING or OBJECTED");
@@ -64,6 +66,25 @@ public class JdbcAccountRecoveryRequestRepository implements AccountRecoveryRequ
     public Optional<AccountRecoveryRequest> lockById(String requestId) {
         return jdbc.query("SELECT * FROM account_recovery_request WHERE request_id = ? FOR UPDATE",
                 JdbcAccountRecoveryRequestRepository::map, requestId).stream().findFirst();
+    }
+
+    @Override
+    public Optional<AccountRecoveryRequest> findById(String requestId) {
+        return jdbc.query("SELECT * FROM account_recovery_request WHERE request_id = ?",
+                JdbcAccountRecoveryRequestRepository::map, requestId).stream().findFirst();
+    }
+
+    @Override
+    public List<String> findOpenIds(String userId) {
+        return jdbc.queryForList("SELECT request_id FROM account_recovery_request WHERE user_id = ?"
+                + " AND status IN ('SUBMITTED', 'WAITING', 'OBJECTED') ORDER BY request_id", String.class, userId);
+    }
+
+    @Override
+    public List<Decision> findDecisions(String requestId) {
+        return jdbc.query("SELECT * FROM account_recovery_decision WHERE request_id = ? ORDER BY id",
+                (rs, row) -> new Decision(rs.getString("operator_id"), rs.getString("decision").equals("APPROVE"),
+                        rs.getString("reason"), rs.getTimestamp("decided_at").toInstant()), requestId);
     }
 
     @Override
@@ -92,6 +113,7 @@ public class JdbcAccountRecoveryRequestRepository implements AccountRecoveryRequ
     }
 
     private static AccountRecoveryRequest map(ResultSet rs, int row) throws SQLException {
+        String closeReason = rs.getString("system_close_reason");
         return new AccountRecoveryRequest(rs.getString("request_id"), rs.getString("user_id"),
                 new AccountRecoveryRequest.Submission(rs.getString("account_email_or_phone"),
                         rs.getString("full_name"), rs.getString("id_number"), rs.getString("new_email"),
@@ -99,7 +121,7 @@ public class JdbcAccountRecoveryRequestRepository implements AccountRecoveryRequ
                         rs.getString("business_registration_file_id")),
                 rs.getTimestamp("submitted_at").toInstant(), AccountRecoveryStatus.valueOf(rs.getString("status")),
                 instant(rs, "wait_until"), rs.getString("objection_token_hash"), rs.getString("decided_by"),
-                instant(rs, "closed_at"));
+                instant(rs, "closed_at"), closeReason == null ? null : SystemCloseReason.valueOf(closeReason));
     }
 
     private static Timestamp timestamp(Instant value) {

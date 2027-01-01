@@ -2,10 +2,13 @@ package com.agricontract.user.domain.model;
 
 import com.agricontract.user.domain.exception.AccountRecoveryConflictException;
 import com.agricontract.user.domain.model.vo.AccountRecoveryStatus;
+import com.agricontract.user.domain.model.vo.RecoveryDocumentType;
+import com.agricontract.user.domain.model.vo.SystemCloseReason;
 import lombok.Getter;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A recovery by identity papers, when the email and the phone are both lost or the phone changes (design §14, D141,
@@ -22,6 +25,7 @@ public class AccountRecoveryRequest {
     private String objectionTokenHash;
     private String decidedBy;
     private Instant closedAt;
+    private SystemCloseReason systemCloseReason;
 
     // What the public form carried; the files are file-service ids. businessRegistrationFileId may be null.
     public record Submission(String accountEmailOrPhone, String fullName, String idNumber, String newEmail,
@@ -29,6 +33,11 @@ public class AccountRecoveryRequest {
         public List<String> fileIds() {
             return businessRegistrationFileId == null ? List.of(idDocumentFileId)
                     : List.of(idDocumentFileId, businessRegistrationFileId);
+        }
+
+        public Optional<String> fileId(RecoveryDocumentType type) {
+            return Optional.ofNullable(type == RecoveryDocumentType.ID_DOCUMENT ? idDocumentFileId
+                    : businessRegistrationFileId);
         }
 
         // Identity data stays out of logs.
@@ -40,7 +49,7 @@ public class AccountRecoveryRequest {
 
     public AccountRecoveryRequest(String requestId, String userId, Submission submission, Instant submittedAt,
                                   AccountRecoveryStatus status, Instant waitUntil, String objectionTokenHash,
-                                  String decidedBy, Instant closedAt) {
+                                  String decidedBy, Instant closedAt, SystemCloseReason systemCloseReason) {
         this.requestId = requestId;
         this.userId = userId;
         this.submission = submission;
@@ -50,12 +59,13 @@ public class AccountRecoveryRequest {
         this.objectionTokenHash = objectionTokenHash;
         this.decidedBy = decidedBy;
         this.closedAt = closedAt;
+        this.systemCloseReason = systemCloseReason;
     }
 
     public static AccountRecoveryRequest submitted(String requestId, String userId, Submission submission,
                                                    Instant now) {
         return new AccountRecoveryRequest(requestId, userId, submission, now, AccountRecoveryStatus.SUBMITTED, null,
-                null, null, null);
+                null, null, null, null);
     }
 
     /** First approval: the wait starts and the notices carry the "Not me" token. */
@@ -90,7 +100,25 @@ public class AccountRecoveryRequest {
         return objectionTokenHash != null && objectionTokenHash.equals(tokenHash);
     }
 
-    /** "Not me", or new contacts another account took meanwhile: an OPERATOR looks again. */
+    /**
+     * The system rejects an open request; nobody decided this, so decidedBy is null. REJECTED and not OBJECTED: an
+     * objected request can still be approved, and it keeps the account from signing.
+     */
+    public void closeBySystem(SystemCloseReason reason, Instant now) {
+        if (!isOpen()) {
+            throw stateConflict("close");
+        }
+        this.decidedBy = null;
+        this.systemCloseReason = reason;
+        close(AccountRecoveryStatus.REJECTED, now);
+    }
+
+    public boolean isOpen() {
+        return status == AccountRecoveryStatus.SUBMITTED || status == AccountRecoveryStatus.WAITING
+                || status == AccountRecoveryStatus.OBJECTED;
+    }
+
+    /** "Not me": an OPERATOR looks again. */
     public void stop() {
         if (status != AccountRecoveryStatus.WAITING) {
             throw stateConflict("stop");

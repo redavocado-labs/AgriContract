@@ -17,9 +17,9 @@ import java.time.Instant;
 
 /**
  * The end of a recovery by papers: the new email and phone replace the old ones on the profile and in Keycloak. userId
- * stays, so contracts, signatures and history do not change. Keycloak is called last, inside the caller's
- * transaction (as LockStaffAccountUseCaseImpl): when it fails nothing changed, and a repeat after a failed commit sets
- * the same email again.
+ * stays, so contracts, signatures and history do not change; the old password and sessions end (D183). The sender is
+ * told at the new email (D184). Keycloak is called last, inside the caller's transaction (as
+ * LockStaffAccountUseCaseImpl): when it fails nothing changed, and a repeat after a failed commit does the same again.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,7 +42,8 @@ public class AccountRecoveryCompletion {
         phoneRecoveries.deleteChallenge(request.getUserId());
         phoneRecoveries.deleteTicket(request.getUserId());
         notices.send(account, oldEmail, request.getRequestId(), AccountRecoveryStage.COMPLETED, null, null, now);
-        identityAccounts.changeEmail(request.getUserId(), request.getSubmission().newEmail());
+        notices.sendResult(request, now);
+        identityAccounts.moveLogin(request.getUserId(), request.getSubmission().newEmail());
     }
 
     public void requireContactsFree(AccountRecoveryRequest request, UserId userId) {

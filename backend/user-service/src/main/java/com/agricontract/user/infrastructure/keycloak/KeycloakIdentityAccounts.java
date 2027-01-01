@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,7 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     static final int PAGE_SIZE = 100;
     private static final Set<String> SELF_REGISTERED_ROLES = Set.of("BUYER", "SELLER");
     private static final String UPDATE_PASSWORD = "UPDATE_PASSWORD";
+    private static final String PASSWORD = "password";
     // Renew a little before expiry so a token never runs out between the check and the call.
     private static final long TOKEN_MARGIN_SECONDS = 30;
 
@@ -112,8 +114,56 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
         }
     }
 
+    // The password goes first: whoever knows it could otherwise sign in again right after the logout.
     @Override
-    public void changeEmail(String userId, String newEmail) {
+    public void moveLogin(String userId, String newEmail) {
+        requireEmailFree(userId, newEmail);
+        removePassword(userId);
+        logout(userId);
+        changeEmail(userId, newEmail);
+    }
+
+    private void requireEmailFree(String userId, String email) {
+        try {
+            KeycloakUser[] holders = authorized(bearer -> restClient.get()
+                    .uri("/admin/realms/{realm}/users?exact=true&email={email}", properties.realm(), email)
+                    .header("Authorization", bearer)
+                    .retrieve()
+                    .body(KeycloakUser[].class));
+            if (holders != null && Arrays.stream(holders).anyMatch(holder -> !userId.equals(holder.id()))) {
+                throw new IdentityAccountExistsException();
+            }
+        } catch (RestClientException e) {
+            throw unavailable("look up the new email", e);
+        }
+    }
+
+    private void removePassword(String userId) {
+        try {
+            KeycloakCredential[] credentials = authorized(bearer -> restClient.get()
+                    .uri("/admin/realms/{realm}/users/{id}/credentials", properties.realm(), userId)
+                    .header("Authorization", bearer)
+                    .retrieve()
+                    .body(KeycloakCredential[].class));
+            if (credentials == null) {
+                return;
+            }
+            for (KeycloakCredential credential : credentials) {
+                if (PASSWORD.equals(credential.type())) {
+                    authorized(bearer -> restClient.delete()
+                            .uri("/admin/realms/{realm}/users/{id}/credentials/{credentialId}", properties.realm(),
+                                    userId, credential.id())
+                            .header("Authorization", bearer)
+                            .retrieve()
+                            .toBodilessEntity());
+                }
+            }
+        } catch (RestClientException e) {
+            throw unavailable("remove the password", e);
+        }
+    }
+
+    private void changeEmail(String userId, String newEmail) {
         try {
             authorized(bearer -> restClient.put()
                     .uri("/admin/realms/{realm}/users/{id}", properties.realm(), userId)
@@ -201,12 +251,16 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
     @Override
     public void disableAndLogout(String userId) {
         setEnabled(userId, false);
+        logout(userId);
+    }
+
+    private void logout(String userId) {
         try {
-            restClient.post()
+            authorized(bearer -> restClient.post()
                     .uri("/admin/realms/{realm}/users/{id}/logout", properties.realm(), userId)
-                    .header("Authorization", bearer())
+                    .header("Authorization", bearer)
                     .retrieve()
-                    .toBodilessEntity();
+                    .toBodilessEntity());
         } catch (RestClientException e) {
             throw unavailable("log out user", e);
         }
@@ -275,7 +329,8 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
 
     // #993: Keycloak can reject a token before its local expiry (keys rotated, secret or session revoked). A 401 drops
     // the cached token and the call is made once more with a new one; every call here is idempotent (GET, PUT of a
-    // flag, DELETE that treats 404 as done), so the repeat cannot do anything twice. A second 401 is a real failure.
+    // flag, DELETE, logout) and a 401 did nothing, so the repeat cannot do anything twice. A second 401 is a real
+    // failure.
     private <T> T authorized(Function<String, T> call) {
         String bearer = bearer();
         try {
@@ -330,6 +385,10 @@ public class KeycloakIdentityAccounts implements IdentityAccounts {
             return !Boolean.TRUE.equals(emailVerified) && createdTimestamp != null
                     && Instant.ofEpochMilli(createdTimestamp).isBefore(cutoff);
         }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record KeycloakCredential(String id, String type) {
     }
 
     // id and name are what a role mapping needs.

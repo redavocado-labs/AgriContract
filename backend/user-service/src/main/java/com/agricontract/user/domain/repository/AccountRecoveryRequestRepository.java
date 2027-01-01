@@ -21,6 +21,18 @@ public interface AccountRecoveryRequestRepository {
     // SELECT ... FOR UPDATE. Caller's transaction.
     Optional<AccountRecoveryRequest> lockById(String requestId);
 
+    // Without a lock.
+    Optional<AccountRecoveryRequest> findById(String requestId);
+
+    // SUBMITTED, WAITING and OBJECTED requests of this account, without a lock.
+    List<String> findOpenIds(String userId);
+
+    // Oldest first.
+    List<Decision> findDecisions(String requestId);
+
+    record Decision(String operatorId, boolean approve, String reason, Instant at) {
+    }
+
     // Oldest first; status null for every status. page is zero-based.
     UserProfileRepository.PageSlice<AccountRecoveryRequest> page(AccountRecoveryStatus status, int page, int size);
 
