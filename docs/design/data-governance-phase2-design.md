@@ -193,7 +193,7 @@ Hệ thống bảo toàn bằng chứng và nâng chất lượng bằng chứng
 | Message broker (chứa email routing) | TTL ≤ 14 ngày | PII trong broker là chấp nhận có chủ đích | Broker tự expire |
 | Analytics warehouse | Backup daily như MySQL khác (**sửa 18/07/2026** — catch-up queue chỉ bù outage ngắn, cold rebuild chưa hỗ trợ nên mất DB = mất lịch sử dashboard) | Read model | Ẩn danh hoá dimension theo nguồn |
 
-**Read-audit cho Restricted (bổ sung — control rẻ hơn compartment hoá):** mỗi lần OPERATOR/ARBITRATOR/ADMIN **mở** hồ sơ KYC, ledger detail, hay AML record → ghi log `{actorId, role, resourceType, resourceId, timestamp, caseContext?}` tại service sở hữu. Không cần chain, log thường + retention 2 năm. **Ngoại lệ (24/11/2026, D97):** ADMIN xem nhật ký bằng chứng (`/admin/audit/**`) ghi `AUDIT_VIEWED` vào chính chain (hash-chain §4.6), vì người cần đề phòng là ADMIN và log thường ADMIN sửa được là đủ deterrence; "mọi staff biết hết" được trị bằng vết đọc, không phải bằng phân quyền đọc phức tạp.
+**Read-audit cho Restricted (bổ sung — control rẻ hơn compartment hoá):** mỗi lần OPERATOR/ARBITRATOR/ADMIN **mở** hồ sơ KYC, yêu cầu khôi phục tài khoản và giấy tờ kèm theo (user-service §14), ledger detail, hay AML record → ghi log `{actorId, role, resourceType, resourceId, timestamp, caseContext?}` tại service sở hữu. Không cần chain, log thường + retention 2 năm. **Ngoại lệ (24/11/2026, D97):** ADMIN xem nhật ký bằng chứng (`/admin/audit/**`) ghi `AUDIT_VIEWED` vào chính chain (hash-chain §4.6), vì người cần đề phòng là ADMIN và log thường ADMIN sửa được là đủ deterrence; "mọi staff biết hết" được trị bằng vết đọc, không phải bằng phân quyền đọc phức tạp.
 
 ## 8b. DLQ & Event Replay Runbook (mới, 18/07/2026)
 
