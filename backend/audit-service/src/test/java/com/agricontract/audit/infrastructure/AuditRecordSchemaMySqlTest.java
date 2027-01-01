@@ -114,6 +114,19 @@ class AuditRecordSchemaMySqlTest {
     }
 
     @Test
+    void everySubjectTypeIsAccepted_withAPairOfIds() {
+        String pair = UUID.randomUUID() + ":" + UUID.randomUUID();
+        for (SubjectType type : SubjectType.values()) {
+            String eventId = UUID.randomUUID().toString();
+            AuditRecord written = new AuditRecord(UUID.randomUUID().toString(), type, pair, "OTHER", "a.b", eventId,
+                    null, null, null, Instant.parse("2026-10-27T03:00:00.123456Z"), Map.of("k", "v"),
+                    Instant.parse("2026-10-27T04:00:00.654321Z"));
+            repository.insert(chain(written));
+            assertThat(repository.findBySourceEventId(eventId).orElseThrow().record()).isEqualTo(written);
+        }
+    }
+
+    @Test
     void checkRejectsABadSubjectType() {
         assertThatThrownBy(() -> rawInsert(UUID.randomUUID().toString(), "WIZARD", null))
                 .isInstanceOf(DataAccessException.class).hasMessageContaining("chk_audit_record_subject_type");

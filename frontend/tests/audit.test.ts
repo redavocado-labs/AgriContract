@@ -92,6 +92,10 @@ describe("audit event labels and formatting", () => {
     )
     expect(formatSubjectLabel("SYSTEM", "SYSTEM")).toBe("Hệ thống")
     expect(formatSubjectLabel("USER_PAIR", "u1:u2")).toBe("Cặp người dùng u1:u2")
+    expect(formatSubjectLabel("ORGANIZATION_PAIR", "o1:o2")).toBe(
+      "Cặp tổ chức o1:o2"
+    )
+    expect(formatSubjectLabel("USER", "u1")).toBe("Người dùng u1")
   })
 
   it("detects unreadable admin records with null payload fields", () => {
