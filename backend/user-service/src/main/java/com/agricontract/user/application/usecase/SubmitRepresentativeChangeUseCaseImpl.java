@@ -90,11 +90,15 @@ public class SubmitRepresentativeChangeUseCaseImpl implements SubmitRepresentati
                         c.idempotencyKey()).orElseThrow());
             }
             Instant now = OrganizationClock.now(clock);
-            OrganizationMembership caller = memberships.findByUser(c.actorId())
+            // a plain id, not the entity: the locked reads below must be the first to load the rows
+            String organizationId = memberships.organizationIdOf(c.actorId())
                     .orElseThrow(() -> OrganizationNotFoundException.organization("of user " + c.actorId()));
             // Two members submitting at once: the second waits here and then sees the first change open (409). Lock
             // order: organization before any membership row.
-            Organization organization = organizations.lockById(caller.getOrganizationId()).orElseThrow();
+            Organization organization = organizations.lockById(organizationId).orElseThrow();
+            OrganizationMembership caller = memberships.lockByUser(c.actorId())
+                    .filter(m -> m.getOrganizationId().equals(organizationId))
+                    .orElseThrow(() -> OrganizationNotFoundException.organization("of user " + c.actorId()));
             boolean callerIsTheNewRepresentative = c.actorId().equals(c.newRepresentativeUserId());
             if (!callerIsTheNewRepresentative
                     && !caller.permissionsInEffect(now).contains(OrganizationPermission.ADMINISTER)) {

@@ -60,7 +60,9 @@ public class UploadKycDocumentUseCaseImpl implements UploadKycDocumentUseCase {
         String contentType = validate(upload);
         String key = KycDocumentFiles.requireKey(upload.idempotencyKey());
 
-        Optional<KycDocument> replayed = transactionRunner.inTransaction(() -> admit(upload.userId(), upload.type(), key));
+        // forgotten: the check after the file is stored must read the membership and organization as they are by then
+        Optional<KycDocument> replayed = transactionRunner.inForgottenRead(
+                () -> admit(upload.userId(), upload.type(), key));
         if (replayed.isPresent()) {
             return attached(replayed.get());
         }
