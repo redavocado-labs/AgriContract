@@ -99,7 +99,7 @@ public class RespondToMilestoneFlagUseCase {
                 command.idempotencyKey().toString());
 
         consents.append(consent);
-        contestStep.contest(contract, milestone, ContestedBy.SELLER, command.actorId(), now);
+        contestStep.contest(contract, milestone, ContestedBy.SELLER, command.actorId(), command.note(), now);
         idempotencyStore.recordResult(command.actorId(), OPERATION, command.idempotencyKey(),
                 consent.consentId().toString());
     }
@@ -121,6 +121,8 @@ public class RespondToMilestoneFlagUseCase {
 
     private static String requestHash(MilestoneEvidenceCommands.Respond command) {
         return CanonicalTerms.sha256(String.join("\n", command.contractId(), command.milestoneId(),
-                command.statementVersion(), command.presentedContentHash()));
+                command.statementVersion(), command.presentedContentHash())
+                // Only when there is one: a repeat of a request made before notes existed keeps its hash.
+                + (command.note() == null ? "" : "\n" + command.note()));
     }
 }

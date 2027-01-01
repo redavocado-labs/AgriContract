@@ -39,13 +39,17 @@ public class MilestoneContestStep {
     private final Level15Inspections level15;
     private final TransactionRunner transactions;
 
-    /** actorId is the contesting seller, null when the system contests a silent QUALITY flag. */
-    public BreachCase contest(Contract contract, Milestone milestone, ContestedBy by, String actorId, Instant now) {
+    /**
+     * actorId is the contesting seller and responseNote what they added (may be null); both null when the system
+     * contests a silent QUALITY flag.
+     */
+    public BreachCase contest(Contract contract, Milestone milestone, ContestedBy by, String actorId,
+                              String responseNote, Instant now) {
         transactions.requireTransaction();
         BreachCase breachCase = BreachCase.reportedByBuyer(UUID.randomUUID().toString(),
                 contract.getContractId().value(), milestone.milestoneId(), reasonOf(milestone),
                 evidenceOf(milestone), now);
-        milestone.contest(by, breachCase.breachCaseId(), now);
+        milestone.contest(by, breachCase.breachCaseId(), responseNote, now);
         breachCases.insert(breachCase);
         milestones.update(milestone);
         events.breachReported(breachCase);

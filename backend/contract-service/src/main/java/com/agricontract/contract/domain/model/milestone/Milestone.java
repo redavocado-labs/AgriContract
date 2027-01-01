@@ -409,13 +409,18 @@ public final class Milestone {
      * second flag is MILESTONE_ACTION_NOT_ALLOWED. The confirm window and the contract state are checked by the caller.
      */
     public void flagIssue(FlagIssueType issueType, Instant flaggedAt) {
+        flagIssue(issueType, null, flaggedAt);
+    }
+
+    /** {@link #flagIssue(FlagIssueType, Instant)} with the buyer's optional note (D186). */
+    public void flagIssue(FlagIssueType issueType, String note, Instant flaggedAt) {
         Objects.requireNonNull(issueType, "issueType");
         Objects.requireNonNull(flaggedAt, "flaggedAt");
         if (status != MilestoneStatus.BUYER_RECEIVED || buyerReceipt == null || sellerWeighing == null) {
             throw new ContractConflictException(ContractConflictException.MILESTONE_ACTION_NOT_ALLOWED,
                     "Only a BUYER_RECEIVED milestone can be flagged (" + status + ").");
         }
-        this.flag = new MilestoneFlag(issueType, flaggedAt, null, null, null);
+        this.flag = new MilestoneFlag(issueType, flaggedAt, null, null, null, note, null);
         this.status = MilestoneStatus.AWAITING_SELLER_RESPONSE;
     }
 
@@ -424,11 +429,17 @@ public final class Milestone {
      * becomes CONTESTED and remembers the BreachCase opened for it. Only from AWAITING_SELLER_RESPONSE.
      */
     public void contest(ContestedBy by, String breachCaseId, Instant contestedAt) {
+        contest(by, breachCaseId, null, contestedAt);
+    }
+
+    /** {@link #contest(ContestedBy, String, Instant)} with the seller's optional note (D186). */
+    public void contest(ContestedBy by, String breachCaseId, String responseNote, Instant contestedAt) {
         Objects.requireNonNull(by, "by");
         Objects.requireNonNull(breachCaseId, "breachCaseId");
         Objects.requireNonNull(contestedAt, "contestedAt");
         requireAwaitingSellerResponse("contested");
-        this.flag = new MilestoneFlag(flag.issueType(), flag.flaggedAt(), contestedAt, by, breachCaseId);
+        this.flag = new MilestoneFlag(flag.issueType(), flag.flaggedAt(), contestedAt, by, breachCaseId, flag.note(),
+                responseNote);
         this.status = MilestoneStatus.CONTESTED;
     }
 
@@ -575,7 +586,8 @@ public final class Milestone {
                     + path);
         }
         if (status == MilestoneStatus.AWAITING_SELLER_RESPONSE && flag != null) {
-            this.flag = new MilestoneFlag(flag.issueType(), flag.flaggedAt(), null, null, breachCaseId);
+            this.flag = new MilestoneFlag(flag.issueType(), flag.flaggedAt(), null, null, breachCaseId, flag.note(),
+                    flag.responseNote());
             this.status = MilestoneStatus.CONTESTED;
         } else if (status != MilestoneStatus.CONTESTED || flag == null || !breachCaseId.equals(flag.breachCaseId())) {
             throw new ContractConflictException(ContractConflictException.DISPUTE_EXIT_NOT_ALLOWED,

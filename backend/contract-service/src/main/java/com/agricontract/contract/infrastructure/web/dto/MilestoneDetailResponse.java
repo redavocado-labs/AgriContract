@@ -65,7 +65,7 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
             flag = new FlagView(f.issueType().name(), f.flaggedAt().toString(),
                     view.flag().sellerResponseWindowClosesAt().toString(),
                     f.contestedAt() == null ? null : f.contestedAt().toString(),
-                    f.contestedBy() == null ? null : f.contestedBy().name());
+                    f.contestedBy() == null ? null : f.contestedBy().name(), f.note(), f.responseNote());
         }
         DisputeExitView exit = null;
         if (view.disputeExit() != null) {
@@ -86,7 +86,7 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
 
     private static EvidenceView evidence(MilestoneEvidenceFile f) {
         return new EvidenceView(f.fileId(), f.uploaderRole().name(), f.scanStatus().name(),
-                f.uploadedAt().toString());
+                f.uploadedAt().toString(), f.fileName(), f.contentType(), f.sizeBytes());
     }
 
     /** A JSON number with no trailing zeros. */
@@ -122,7 +122,7 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
 
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record FlagView(String issueType, String flaggedAt, String sellerResponseWindowClosesAt,
-                           String contestedAt, String contestedBy) {
+                           String contestedAt, String contestedBy, String note, String responseNote) {
     }
 
     @JsonInclude(JsonInclude.Include.ALWAYS)
@@ -156,6 +156,9 @@ public record MilestoneDetailResponse(String contractId, MilestoneResponse miles
                                          String proposedByRole, String proposedAt) {
     }
 
-    public record EvidenceView(String fileId, String uploadedByRole, String status, String uploadedAt) {
+    /** fileName, contentType and sizeBytes are left out for a file uploaded before they were kept (#1052). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record EvidenceView(String fileId, String uploadedByRole, String status, String uploadedAt,
+                               String fileName, String contentType, Long sizeBytes) {
     }
 }

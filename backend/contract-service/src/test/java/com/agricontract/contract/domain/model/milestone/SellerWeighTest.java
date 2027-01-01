@@ -188,7 +188,7 @@ class SellerWeighTest {
     }
 
     private static MilestoneEvidenceFile file(String id, String uploader, String milestone, EvidenceScanStatus s) {
-        return new MilestoneEvidenceFile(id, milestone, "c-1", uploader, SignerRole.SELLER, AT, s);
+        return new MilestoneEvidenceFile(id, milestone, "c-1", uploader, SignerRole.SELLER, AT, s, "image/jpeg", 3L);
     }
 
     private static void assertConflict(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String code) {

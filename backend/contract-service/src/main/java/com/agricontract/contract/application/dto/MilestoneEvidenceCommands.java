@@ -38,14 +38,25 @@ public final class MilestoneEvidenceCommands {
                           String statementVersion, String presentedContentHash) {
     }
 
-    /** flagMilestoneIssue (D80): the buyer flags the receipt; issueType comes from the body, next to the consent. */
+    /** flagMilestoneIssue (D80): the buyer flags the receipt; issueType and the optional note are next to the consent. */
     public record Flag(String contractId, String milestoneId, String actorId, UUID idempotencyKey,
-                       FlagIssueType issueType, String statementVersion, String presentedContentHash) {
+                       FlagIssueType issueType, String statementVersion, String presentedContentHash, String note) {
+        /** A flag without a note. */
+        public Flag(String contractId, String milestoneId, String actorId, UUID idempotencyKey,
+                    FlagIssueType issueType, String statementVersion, String presentedContentHash) {
+            this(contractId, milestoneId, actorId, idempotencyKey, issueType, statementVersion, presentedContentHash,
+                    null);
+        }
     }
 
-    /** respondToMilestoneFlag (D80): the seller contests the flag; the consent only. */
+    /** respondToMilestoneFlag (D80): the seller contests the flag: the consent and an optional note (D186). */
     public record Respond(String contractId, String milestoneId, String actorId, UUID idempotencyKey,
-                          String statementVersion, String presentedContentHash) {
+                          String statementVersion, String presentedContentHash, String note) {
+        /** An answer without a note. */
+        public Respond(String contractId, String milestoneId, String actorId, UUID idempotencyKey,
+                       String statementVersion, String presentedContentHash) {
+            this(contractId, milestoneId, actorId, idempotencyKey, statementVersion, presentedContentHash, null);
+        }
     }
 
     /** file.ready / file.failed; failureReason only for FAILED. */

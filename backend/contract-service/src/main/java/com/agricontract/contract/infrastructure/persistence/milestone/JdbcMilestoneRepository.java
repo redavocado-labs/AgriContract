@@ -94,7 +94,8 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
                         + " buyer_certificate_file_id = ?, buyer_received_at = ?, settlement_path = ?,"
                         + " billable_quantity_kg = ?, seller_amount = ?, buyer_refund_amount = ?, settled_at = ?,"
                         + " flag_issue_type = ?, flagged_at = ?, contested_at = ?, contested_by = ?,"
-                        + " breach_case_id = ?, force_majeure_delay_business_days = ?,"
+                        + " breach_case_id = ?, flag_note = ?, flag_response_note = ?,"
+                        + " force_majeure_delay_business_days = ?,"
                         + " force_majeure_committed_quantity = ? WHERE milestone_id = ?",
                 m.status().name(), m.fundingStatus().name(), value(m.effectiveUnitPrice()), value(m.batchAmount()),
                 timestamp(m.fundingRequestedAt()), timestamp(m.fundingLockedAt()), m.fundingDelayBusinessDays(),
@@ -108,7 +109,8 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
                 s == null ? null : timestamp(s.settledAt()), f == null ? null : f.issueType().name(),
                 f == null ? null : timestamp(f.flaggedAt()), f == null ? null : timestamp(f.contestedAt()),
                 f == null || f.contestedBy() == null ? null : f.contestedBy().name(),
-                f == null ? null : f.breachCaseId(), m.forceMajeureDelayBusinessDays(),
+                f == null ? null : f.breachCaseId(), f == null ? null : f.note(),
+                f == null ? null : f.responseNote(), m.forceMajeureDelayBusinessDays(),
                 m.forceMajeureCommittedQuantity(), m.milestoneId());
         if (updated != 1) {
             throw new IllegalStateException("Milestone " + m.milestoneId() + " does not exist");
@@ -204,7 +206,7 @@ public class JdbcMilestoneRepository implements MilestoneRepository {
         String contestedBy = rs.getString("contested_by");
         return new MilestoneFlag(FlagIssueType.valueOf(issueType), instant(rs.getTimestamp("flagged_at")),
                 instant(rs.getTimestamp("contested_at")), contestedBy == null ? null : ContestedBy.valueOf(contestedBy),
-                rs.getString("breach_case_id"));
+                rs.getString("breach_case_id"), rs.getString("flag_note"), rs.getString("flag_response_note"));
     }
 
     private static MilestoneSettlement settlement(ResultSet rs) throws SQLException {

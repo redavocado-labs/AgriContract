@@ -12,9 +12,24 @@ import java.util.Objects;
 /**
  * A file a party uploaded for one milestone through uploadMilestoneEvidence (D71). Only such a file, uploaded by the
  * acting party for this very milestone and READY, can be named by weigh (and later receive/confirm/flag).
+ * contentType and sizeBytes are as uploaded, both null for a file uploaded before they were kept (#1052).
  */
 public record MilestoneEvidenceFile(String fileId, String milestoneId, String contractId, String uploadedBy,
-                                    SignerRole uploaderRole, Instant uploadedAt, EvidenceScanStatus scanStatus) {
+                                    SignerRole uploaderRole, Instant uploadedAt, EvidenceScanStatus scanStatus,
+                                    String contentType, Long sizeBytes) {
+    private static final Map<String, String> EXTENSIONS = Map.of("image/jpeg", "jpg", "image/png", "png",
+            "application/pdf", "pdf");
+
+    /** False for a file uploaded before its type and size were kept. */
+    public boolean hasMetadata() {
+        return contentType != null && sizeBytes != null;
+    }
+
+    /** The name to show: an upload carries no name, so it comes from the id and the type. Null without a type. */
+    public String fileName() {
+        return contentType == null ? null
+                : "milestone-evidence-" + fileId + "." + EXTENSIONS.getOrDefault(contentType, "bin");
+    }
 
     /**
      * The request part of the file rules (400, design §3.2.1): the two files differ (EVIDENCE_FILE_REUSED) and each
