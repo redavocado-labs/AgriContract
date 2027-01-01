@@ -621,6 +621,12 @@ Lý do consistency: `goodsTerms` snapshot lúc ký mang `cropYear`/`harvestSeaso
 
 **Đăng tin bán bằng sản phẩm của mình (D173, 30/12/2026, #747):** `CreateListing` chỉ nhận sản phẩm mà người đăng là chủ theo luật trên, vì tin bán copy tên và ảnh của sản phẩm. Sản phẩm của tổ chức khác, hoặc không có chủ → `403 NOT_PRODUCT_OWNER`, không tạo gì. Thiếu quyền `TRADE` vẫn là `403 ACTOR_NOT_ELIGIBLE` (D169), kiểm trước. Gửi lại cùng `Idempotency-Key` của tin đã tạo thì trả tin đó như cũ. Tin đã đăng giữ nguyên; `UpdateListing` không đổi được `productId` nên không kiểm lại.
 
+**Sản phẩm đã lưu trữ (D180, 31/12/2026, #747):**
+- `listMyProducts` trả cả sản phẩm đã lưu trữ, kèm `archived: true`; ô chọn sản phẩm lúc đăng tin do FE lọc bỏ.
+- `createListing` bằng sản phẩm đã lưu trữ → `400 VALIDATION_FAILED`, kiểm sau replay và sau kiểm chủ.
+- Chủ vẫn `updateProduct` được, `archived` giữ nguyên: tin đang mở hiện ảnh hiện tại của sản phẩm, và không có chức năng bỏ lưu trữ.
+- `openListingCount` đếm `AVAILABLE` + `PARTIALLY_COMMITTED`, tính cả tin bị tạm ngưng. `getProduct` công khai không trả `openListingCount` và `archived`.
+
 **Ảnh sản phẩm (30/12/2026, #839, #913):** `PUT /api/v1/products/{id}/images` (ngoài contract) bỏ, thay bằng `updateProduct`. `ProductWrite.imageUrls` chỉ nhận URL do `uploadProductImage` trả cho chính tổ chức đó; ảnh `PROCESSING` nhận được, ảnh `FAILED` hoặc URL lạ → `400`. URL cũ sản phẩm đang giữ thì được gửi lại nguyên. Tới khi #839 xong, `imageUrls` vẫn nhận link như hiện nay.
 
 ---

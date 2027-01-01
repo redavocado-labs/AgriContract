@@ -27,6 +27,7 @@ paths:
         persistence fails after reserve, contract-service calls the idempotent compensation release.
         Insufficient, below-minimum, or legacy-null inventory returns 409
         INSUFFICIENT_LISTING_QUANTITY; clients reload the listing and never blind-retry.
+        A buyer whose email is not verified gets 409 EMAIL_NOT_VERIFIED before anything is reserved (#473).
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateContractRequest'}}}}
       responses:
@@ -1824,11 +1825,11 @@ paths:
       operationId: listAuditRecordsForAdmin
       x-roles: [ADMIN]
       description: >-
-        D97. The global chain for ADMIN, newest first (globalSeq descending), every subject (CONTRACT, USER_PAIR, SYSTEM, USER),
+        D97. The global chain for ADMIN, newest first (globalSeq descending), every subject (CONTRACT, USER_PAIR, SYSTEM, USER, ORGANIZATION_PAIR),
         optionally one subject type. Every successful call appends one AUDIT_VIEWED record (subject SYSTEM, scope
         GLOBAL, the filter and page) in the same transaction.
       parameters:
-        - {name: subjectType, in: query, required: false, schema: {enum: [CONTRACT, USER_PAIR, SYSTEM, USER]}}
+        - {name: subjectType, in: query, required: false, schema: {enum: [CONTRACT, USER_PAIR, SYSTEM, USER, ORGANIZATION_PAIR]}}
         - {name: contractId, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: eventType, in: query, required: false, schema: {type: string, maxLength: 100}}
         - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
@@ -2408,7 +2409,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: requestProfileChange
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
         Asks for a new organisation name, tax code or bank account (D142); the old values stay valid until an OPERATOR approves.
@@ -2431,7 +2431,7 @@ paths:
               properties:
                 organizationName: {type: string, minLength: 1}
                 taxCode: {type: string, pattern: '^[0-9]{10}(-[0-9]{3})?$'}
-                bankAccount: {$ref: '#/components/schemas/OrganizationBankAccountInput', x-implementation: planned, description: 'D142. New organization bank account; the old one is used until an OPERATOR approves.'}
+                bankAccount: {$ref: '#/components/schemas/OrganizationBankAccountInput', description: 'D142. New organization bank account; the old one is used until an OPERATOR approves.'}
       responses:
         '201':
           description: OK
@@ -2727,7 +2727,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listMyOrganizationMembers
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: Every member sees every member with permissions and authorization expiry.
       responses:
@@ -2739,7 +2738,6 @@ paths:
     x-service-owner: user-service
     delete:
       operationId: removeOrganizationMember
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
         ADMINISTER or the legal representative. Effective immediately, no OPERATOR step: the member loses
@@ -2758,7 +2756,6 @@ paths:
     x-service-owner: user-service
     put:
       operationId: setMemberTradePermission
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: ADMINISTER grants or revokes TRADE on the spot. SIGN and ADMINISTER are never granted here.
       parameters:
@@ -2783,7 +2780,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: revokeMemberAuthorization
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: ADMINISTER or the legal representative withdraws SIGN and/or ADMINISTER given by an authorization letter; effective immediately.
       parameters:
@@ -2810,7 +2806,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listMyOrganizationAuthorizations
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       responses:
         '200': {description: Authorization letters and their review state., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationAuthorization'}}}}}
@@ -2818,7 +2813,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
     post:
       operationId: submitOrganizationAuthorization
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
         Sends an authorization letter that gives a member SIGN and/or ADMINISTER. The letter must have an
@@ -2836,7 +2830,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listMyOrganizationInvitations
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       responses:
         '200': {description: Pending and past invitations., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/OrganizationInvitation'}}}}}
@@ -2845,7 +2838,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
     post:
       operationId: inviteOrganizationMember
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: ADMINISTER invites an email; valid 7 days. An invitation gives TRADE (ADMINISTER only when the inviter is the legal representative), never SIGN.
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
@@ -2870,7 +2862,6 @@ paths:
     x-service-owner: user-service
     delete:
       operationId: cancelOrganizationInvitation
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       parameters:
         - {name: invitationId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2885,7 +2876,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listReceivedOrganizationInvitations
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: Invitations sent to the caller's verified email; shows the organization name and the offered permissions.
       responses:
@@ -2895,7 +2885,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: acceptOrganizationInvitation
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: The caller's verified email must equal the invited email and the caller's role the organization's tradingRole; the caller must not belong to another organization (v1 one organization per account).
       parameters:
@@ -3071,7 +3060,6 @@ paths:
     x-service-owner: user-service
     post:
       x-internal: true
-      x-implementation: planned
       operationId: checkOrganizationAuthorityInternal
       security: [{serviceAuth: []}]
       description: >-
@@ -3097,7 +3085,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: getConsentStatement
-      x-implementation: planned
       security: []
       description: >-
         The active wording of a toggleable consent, its version and hash; the client shows exactly this text. Public: the
@@ -3111,7 +3098,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listMyConsents
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: Current state per (code, scope) for the caller and the caller's organization.
       parameters:
@@ -3122,7 +3108,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
     put:
       operationId: setConsent
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
         User-service design §12. Grants or withdraws one toggleable consent for one scope; each call appends a
@@ -3142,7 +3127,6 @@ paths:
     x-service-owner: user-service
     get:
       operationId: listMyConsentHistory
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: Every grant and withdrawal for the caller and the caller's organization, newest first.
       parameters:
@@ -3157,7 +3141,6 @@ paths:
     x-service-owner: user-service
     post:
       x-internal: true
-      x-implementation: planned
       operationId: checkConsentInternal
       security: [{serviceAuth: []}]
       description: >-
@@ -3372,7 +3355,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: declineOrganizationInvitation
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: The invited person refuses; the invitation becomes DECLINED at once and the inviter can see it. Same email check as accept.
       parameters:
@@ -3524,7 +3506,6 @@ paths:
     x-service-owner: user-service
     post:
       operationId: lookupBankAccountName
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
         D142, user-service design 10.6c. Returns the account holder name from the bank (simulated) so the applicant
@@ -5915,7 +5896,7 @@ components:
         additionalProperties: false
         properties:
           recordId: {type: string}
-          subjectType: {enum: [CONTRACT, USER_PAIR, SYSTEM, USER]}
+          subjectType: {enum: [CONTRACT, USER_PAIR, SYSTEM, USER, ORGANIZATION_PAIR]}
           subjectId: {type: string}
           sourceType: {type: string}
           sourceEventType: {type: string}
@@ -5980,7 +5961,7 @@ components:
         recordId: {type: string, format: uuid}
         globalSeq: {type: integer, minimum: 1}
         subjectType:
-          enum: [CONTRACT, USER_PAIR, SYSTEM, USER]
+          enum: [CONTRACT, USER_PAIR, SYSTEM, USER, ORGANIZATION_PAIR]
           description: 'USER (D116, D141): staff account changes and reputation UNLOCK_EARLY governance steps.'
         subjectId: {type: string}
         sourceType: {type: string}
@@ -6268,7 +6249,7 @@ components:
         applicantDisplayName: {type: [string, 'null']}
         submission: {description: 'What the applicant submitted, for the OPERATOR to compare with the documents. Fields not used by the review kind are null; the whole object is null in listOrganizationReviews.', type: ['object', 'null'], additionalProperties: false, properties: {organizationType: {type: ['string', 'null']}, tradingRole: {type: ['string', 'null']}, applicantCapacity: {type: ['string', 'null']}, legalRepresentativeName: {type: ['string', 'null']}, legalRepresentativeContact: {type: ['string', 'null']}, requestedPermissions: {type: array, items: {enum: [TRADE, SIGN, ADMINISTER]}}, authorizationExpiresOn: {type: ['string', 'null'], format: date}, memberUserId: {type: ['string', 'null'], format: uuid}, requestType: {type: ['string', 'null'], enum: [REVOKE_AUTHORIZATION, DENY_AUTHORIZATION, SUSPEND_MEMBER, null], description: 'REPRESENTATIVE_REQUEST only.'}, memberName: {type: ['string', 'null'], maxLength: 200, description: 'REPRESENTATIVE_REQUEST only. The member the request is about, as typed; memberUserId is set only when it came from a notice link.'}, letterNumber: {type: ['string', 'null'], x-implementation: planned, description: 'Null until authorization letters (#837).'}, newRepresentativeName: {type: ['string', 'null']}, maskedBankAccount: {type: ['string', 'null'], description: 'D142. Last 4 digits.'}, bankCode: {type: ['string', 'null']}, accountHolderName: {type: ['string', 'null'], x-implementation: planned, description: 'D142. Name returned by the bank lookup; null until #884.'}, accountHolderMatchesLegalName: {type: ['boolean', 'null'], x-implementation: planned, description: 'Null until #884.'}}}
         reviewId: {type: string, format: uuid}
-        kind: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST], x-planned-values: {values: [PROFILE_CHANGE, AUTHORIZATION_RENEWAL], decision: review 02/12, note: 'requestProfileChange and renewMyAuthorization land in the same OPERATOR review queue (maker-checker unchanged).'}}
+        kind: {enum: [APPLICATION, AUTHORIZATION, REPRESENTATIVE_CHANGE, REPRESENTATIVE_REQUEST, PROFILE_CHANGE], x-planned-values: {values: [AUTHORIZATION_RENEWAL], decision: review 02/12, note: 'renewMyAuthorization lands in the same OPERATOR review queue (maker-checker unchanged).'}}
         stage: {enum: [WAITING_MAKER, WAITING_CHECKER, NEEDS_MORE_DOCUMENTS, ENHANCED_REVIEW, APPROVED, REJECTED]}
         taxCode: {type: string}
         existingOrganizationId: {type: [string, 'null'], format: uuid, description: Visible to OPERATOR only; set when the tax code already has an organization.}
