@@ -42,6 +42,8 @@ import com.agricontract.user.infrastructure.contract.FrozenSchemas;
 import com.agricontract.user.testsupport.KycDocumentFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.EntityManagerHolder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -122,6 +126,7 @@ class OrganizationRepresentativeIntegrationTest {
     @Autowired private UploadKycDocumentUseCase upload;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private DataSource dataSource;
+    @Autowired private EntityManagerFactory entityManagers;
 
     private String operatorA;
     private String operatorB;
@@ -628,6 +633,74 @@ class OrganizationRepresentativeIntegrationTest {
         jdbc.update("UPDATE user_profiles SET verification_status = 'VERIFIED' WHERE user_id = ?", outsider);
         assertThatThrownBy(() -> upload.execute(kycUpload(outsider, KycDocumentType.AUTHORIZATION_LETTER)))
                 .isInstanceOf(KycDocumentConflictException.class);
+    }
+
+    // #1188, open-in-view: the membership read before the file is stored must not answer the check after it.
+    @Test
+    void aMemberRemovedWhileTheirLetterIsStored_recordsNoDocument() {
+        jdbc.update("UPDATE user_profiles SET verification_status = 'VERIFIED' WHERE user_id = ?", representative);
+        int before = documentsOf(representative);
+        when(fileStore.store(anyString(), anyString(), anyString(), anyLong(), any())).thenAnswer(inv -> {
+            jdbc.update("DELETE FROM organization_membership WHERE user_id = ?", representative);
+            return new KycFileStore.StoredFile(UUID.randomUUID().toString(), "PROCESSING");
+        });
+        KycDocumentUpload letter = kycUpload(representative, KycDocumentType.AUTHORIZATION_LETTER);
+
+        inOneSessionLikeAWebRequest(() -> assertThatThrownBy(() -> upload.execute(letter))
+                .isInstanceOfSatisfying(KycDocumentConflictException.class,
+                        e -> assertThat(e.getReason()).isEqualTo("PROFILE_VERIFIED")));
+
+        verify(fileStore).store(representative, letter.idempotencyKey(), "application/pdf", 3, letter.body());
+        assertThat(documentsOf(representative)).isEqualTo(before);
+    }
+
+    // #1188: ADMINISTER is checked on the membership as it is once the organization lock is held.
+    @Test
+    void aMemberSuspendedWhileWaitingForTheOrganization_submitsNoChange() throws Exception {
+        RepresentativeChangeCommand command = new RepresentativeChangeCommand(representative, UUID.randomUUID(),
+                "Lê Văn Nam", null, "nam@example.test",
+                List.of(KycDocumentFixtures.insertReadyBusinessLicense(jdbc, representative)));
+        ExecutorService thread = Executors.newSingleThreadExecutor();
+        try (Connection other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            try (PreparedStatement lock = other.prepareStatement(
+                    "SELECT 1 FROM organization WHERE organization_id = ? FOR UPDATE")) {
+                lock.setString(1, organizationId);
+                lock.executeQuery().close();
+            }
+            Future<?> submitted = thread.submit(() -> representativeChange.execute(command));
+            awaitLockWaits(1);
+            try (PreparedStatement suspension = other.prepareStatement(
+                    "UPDATE organization_membership SET status = 'SUSPENDED' WHERE user_id = ?")) {
+                suspension.setString(1, representative);
+                suspension.executeUpdate();
+            }
+            other.commit();
+
+            assertThatThrownBy(() -> submitted.get(30, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(OrganizationPermissionDeniedException.class);
+        } finally {
+            thread.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_representative_change", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization_review WHERE kind = 'REPRESENTATIVE_CHANGE'",
+                Integer.class)).isZero();
+    }
+
+    private int documentsOf(String userId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM kyc_document WHERE user_id = ?", Integer.class, userId);
+    }
+
+    private void inOneSessionLikeAWebRequest(Runnable request) {
+        EntityManager session = entityManagers.createEntityManager();
+        TransactionSynchronizationManager.bindResource(entityManagers, new EntityManagerHolder(session));
+        try {
+            request.run();
+        } finally {
+            TransactionSynchronizationManager.unbindResource(entityManagers);
+            session.close();
+        }
     }
 
     private static KycDocumentUpload kycUpload(String userId, KycDocumentType type) {
