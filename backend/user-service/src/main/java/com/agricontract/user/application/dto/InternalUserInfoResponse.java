@@ -18,6 +18,13 @@ public record InternalUserInfoResponse(String userId,
                                        Role role,
                                        VerificationStatus verificationStatus,
                                        Instant authorizationExpiresAt,
-                                       Instant lockedUntil
+                                       Instant lockedUntil,
+                                       String phone
 ) {
+    // The phone must never reach a log (D186), and Spring logs response bodies through toString at DEBUG.
+    @Override
+    public String toString() {
+        return "InternalUserInfoResponse[userId=" + userId + ", role=" + role
+                + ", verificationStatus=" + verificationStatus + "]";
+    }
 }

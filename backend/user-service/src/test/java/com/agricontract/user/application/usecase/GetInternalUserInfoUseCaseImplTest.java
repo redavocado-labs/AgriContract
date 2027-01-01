@@ -40,14 +40,31 @@ class GetInternalUserInfoUseCaseImplTest {
 
         assertThat(response).isEqualTo(new InternalUserInfoResponse("seller-1", "HTX Ca Phe",
                 "seller@agricontract.test", true, Role.SELLER, VerificationStatus.VERIFIED, EXPIRES_AT,
-                LOCKED_UNTIL));
+                LOCKED_UNTIL, "0900000000"));
+    }
+
+    @Test
+    void execute_profileWithoutPhone_returnsNullPhone() {
+        when(userProfileRepository.findById(USER_ID)).thenReturn(Optional.of(UserProfile.reconstitute(USER_ID,
+                "HTX Ca Phe", Role.SELLER, new ContactInfo("seller@agricontract.test", null, null),
+                VerificationStatus.VERIFIED, null, null, null, null, null, null, null)));
+
+        assertThat(useCase.execute("seller-1").phone()).isNull();
+    }
+
+    @Test
+    void response_toString_leavesOutThePhone() {
+        when(userProfileRepository.findById(USER_ID)).thenReturn(Optional.of(profile(
+                VerificationStatus.VERIFIED, EXPIRES_AT, LOCKED_UNTIL)));
+
+        assertThat(useCase.execute("seller-1").toString()).contains("seller-1").doesNotContain("0900000000");
     }
 
     @Test
     void execute_staffAccountLockedByAdmin_failsLikeAnUnknownUser() {
         UserId operator = new UserId("operator-1");
         when(userProfileRepository.findById(operator)).thenReturn(Optional.of(UserProfile.reconstitute(operator,
-                "Ban Van hanh", Role.OPERATOR, new ContactInfo("op@agricontract.test", null, null),
+                "Ban Van hanh", Role.OPERATOR, new ContactInfo("op@agricontract.test", "0911111111", null),
                 VerificationStatus.VERIFIED, null, null, null, null, null, "op@agricontract.test", EXPIRES_AT,
                 Instant.parse("2026-12-01T00:00:00Z"), null)));
 

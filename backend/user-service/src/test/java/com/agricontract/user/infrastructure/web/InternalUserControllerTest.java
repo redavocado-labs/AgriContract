@@ -55,7 +55,7 @@ class InternalUserControllerTest {
     void validInternalSecret_returnsExactlyTheFrozenFieldsAtTopLevel() throws Exception {
         when(getInternalUserInfoUseCase.execute("seller-1")).thenReturn(new InternalUserInfoResponse(
                 "seller-1", "HTX Ca Phe", "seller@agricontract.test", true, Role.SELLER, VerificationStatus.VERIFIED,
-                Instant.parse("2027-06-30T16:59:59.999Z"), Instant.parse("2026-11-01T00:00:00Z")));
+                Instant.parse("2027-06-30T16:59:59.999Z"), Instant.parse("2026-11-01T00:00:00Z"), "0912345678"));
 
         String body = mockMvc.perform(get(URL).header("X-Internal-Secret", INTERNAL_SECRET))
                 .andExpect(status().isOk())
@@ -68,17 +68,18 @@ class InternalUserControllerTest {
                 .andExpect(jsonPath("$.verificationStatus").value("VERIFIED"))
                 .andExpect(jsonPath("$.authorizationExpiresAt").value("2027-06-30T16:59:59.999Z"))
                 .andExpect(jsonPath("$.lockedUntil").value("2026-11-01T00:00:00Z"))
+                .andExpect(jsonPath("$.phone").value("0912345678"))
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(fieldNames(body)).containsExactlyInAnyOrder("userId", "organizationName", "email", "emailVerified", "role",
-                "verificationStatus", "authorizationExpiresAt", "lockedUntil");
+                "verificationStatus", "authorizationExpiresAt", "lockedUntil", "phone");
     }
 
     @Test
-    void unlimitedAuthorizationAndNoLock_areWrittenAsExplicitNulls() throws Exception {
+    void unlimitedAuthorizationNoLockAndNoPhone_areWrittenAsExplicitNulls() throws Exception {
         when(getInternalUserInfoUseCase.execute("seller-1")).thenReturn(new InternalUserInfoResponse(
                 "seller-1", "HTX Ca Phe", "seller@agricontract.test", true, Role.SELLER, VerificationStatus.PENDING,
-                null, null));
+                null, null, null));
 
         String body = mockMvc.perform(get(URL).header("X-Internal-Secret", INTERNAL_SECRET))
                 .andExpect(status().isOk())
@@ -90,6 +91,8 @@ class InternalUserControllerTest {
         assertThat(json.get("authorizationExpiresAt").isNull()).isTrue();
         assertThat(json.has("lockedUntil")).isTrue();
         assertThat(json.get("lockedUntil").isNull()).isTrue();
+        assertThat(json.has("phone")).isTrue();
+        assertThat(json.get("phone").isNull()).isTrue();
     }
 
     @Test

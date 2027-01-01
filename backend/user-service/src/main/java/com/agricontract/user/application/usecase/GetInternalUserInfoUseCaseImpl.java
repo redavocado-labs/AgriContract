@@ -33,6 +33,8 @@ public class GetInternalUserInfoUseCaseImpl implements GetInternalUserInfoUseCas
                 .verificationStatus(profile.getVerificationStatus())
                 .authorizationExpiresAt(profile.getAuthorizationExpiresAt())
                 .lockedUntil(profile.getLockedUntil())
+                // As stored, null when there is none; contract-service shows it to the other party of an ACTIVE contract (D186).
+                .phone(profile.getContactInfo().phone())
                 .build();
     }
 }
