@@ -9,12 +9,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReplayDeadLetterTopologyTest {
     @Test
     void approvalPolicyMatchesInspectionKeys() {
-        var required = java.util.List.of("user.staff_account_changed", "remedy.finalized", "breach.detected",
-                "contract.terminated", "bank.paid", "escrow.released");
-        for (String key : required) assertThat(com.agricontract.inspection.infrastructure.persistence.DeadLetterOperations.approvalRequired(key)).as(key).isTrue();
-        for (String key : java.util.List.of(AssignmentRabbitConfiguration.KEY, AssignmentRabbitConfiguration.LEVEL2_KEY,
-                AssignmentRabbitConfiguration.CANCEL_KEY, "file.ready", "file.email_notice", "analytics.structuring_pattern_detected"))
-            assertThat(com.agricontract.inspection.infrastructure.persistence.DeadLetterOperations.approvalRequired(key)).as(key).isFalse();
+        var policy = new AssignmentRabbitConfiguration().deadLetterQueues();
+        assertThat(policy.queues()).containsExactlyInAnyOrder(AssignmentRabbitConfiguration.QUEUE,
+                AssignmentRabbitConfiguration.STAFF_QUEUE, Level2FileRabbitConfiguration.READY_QUEUE,
+                Level2FileRabbitConfiguration.NOTICE_QUEUE);
+        assertThat(policy.approvalQueues()).containsExactly(AssignmentRabbitConfiguration.STAFF_QUEUE);
+
     }
     @Test
     void eachConsumerQueueRoutesReplayFailuresBackToItsOwnDeadLetterQueue() {

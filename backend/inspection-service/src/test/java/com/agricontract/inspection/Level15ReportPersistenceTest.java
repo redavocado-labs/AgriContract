@@ -484,7 +484,7 @@ class Level15ReportPersistenceTest {
 
     @Test void freshDatabaseHasAllMigrationsAndCompleteReportSchema() {
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank",
-                String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18");
+                String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17");
         var expected = """
                 report_id|char(36)|NO
                 l15_commission_id|char(36)|YES

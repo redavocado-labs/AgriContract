@@ -103,6 +103,13 @@ import static org.mockito.Mockito.when;
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AssignmentWaitingIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("deadLetterIntakeContainer")
+    org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer deadLetterIntake;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stopDeadLetterIntakeForBrokerAssertions() { deadLetterIntake.stop(); }
+
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.42").withDatabaseName("inspection_db");
     @Container static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.13-alpine");
     @DynamicPropertySource static void infrastructure(DynamicPropertyRegistry p) {
@@ -191,14 +198,14 @@ class AssignmentWaitingIntegrationTest {
         when(inspectors.loadEligibleInspectors()).thenReturn(pool(a));
         deliver(event());
         String id = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO dead_letter (dead_letter_id, queue, original_routing_key, event_id, body, headers, status, failure_count, first_failed_at, last_failed_at, proposed_by, proposed_at) "
+        jdbc.update("INSERT INTO dead_letter (dead_letter_id, queue, original_routing_key, event_id, body, properties, status, failure_count, first_failed_at, last_failed_at, proposed_by, proposed_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, 'PROPOSED', 1, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6))",
                 id, AssignmentRabbitConfiguration.STAFF_QUEUE, AssignmentRabbitConfiguration.STAFF_KEY,
-                UUID.randomUUID().toString(), new byte[]{1}, new byte[]{0, 0, 0, 0}, a);
+                UUID.randomUUID().toString(), new byte[]{1}, "{}", a);
         try {
             when(inspectors.loadEligibleInspectors()).thenReturn(pool(a, b));
             var lock = staffEvent("LOCKED", null);
-            doThrow(new IllegalStateException("cancellation unavailable")).doCallRealMethod().when(deadLetterProposals).cancelForLockedStaff(a);
+            doThrow(new IllegalStateException("cancellation unavailable")).doCallRealMethod().when(deadLetterProposals).cancelForLockedStaff(eq(a), any());
             assertThatThrownBy(() -> staffConsumer.accept(lock)).isInstanceOf(org.springframework.dao.DataAccessException.class);
             assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(a);
             assertThat(jdbc.queryForObject("SELECT status FROM dead_letter WHERE dead_letter_id=?", String.class, id)).isEqualTo("PROPOSED");
@@ -206,7 +213,7 @@ class AssignmentWaitingIntegrationTest {
             staffConsumer.accept(lock);
             assertThat(assignments.active(contract, milestone).orElseThrow().inspectorId()).isEqualTo(b);
             assertThat(jdbc.queryForObject("SELECT status FROM dead_letter WHERE dead_letter_id=?", String.class, id)).isEqualTo("OPEN");
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dead_letter_action WHERE dead_letter_id=? AND action_type='CANCELLED'", Integer.class, id)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dead_letter_action WHERE dead_letter_id=? AND action='CANCELLED'", Integer.class, id)).isEqualTo(1);
         } finally {
             jdbc.update("DELETE FROM dead_letter_action WHERE dead_letter_id=?", id);
             jdbc.update("DELETE FROM dead_letter WHERE dead_letter_id=?", id);

@@ -31,14 +31,17 @@ public class ManageGovernanceActions {
     private final LockEventLifecycle locks;
     private final PairRiskState pairs;
     private final GovernanceEventPublisher events;
+    private final com.agricontract.reputation.application.port.DeadLetterProposals deadLetters;
 
     public ManageGovernanceActions(TransactionRunner transactions, GovernanceActionStore actions,
-                                   LockEventLifecycle locks, PairRiskState pairs, GovernanceEventPublisher events) {
+                                   LockEventLifecycle locks, PairRiskState pairs, GovernanceEventPublisher events,
+                                   com.agricontract.reputation.application.port.DeadLetterProposals deadLetters) {
         this.transactions = transactions;
         this.actions = actions;
         this.locks = locks;
         this.pairs = pairs;
         this.events = events;
+        this.deadLetters = deadLetters;
     }
 
     public GovernanceViews.Action proposeUnlock(Actor operator, UUID actionId, UUID lockEntryId, String reason) {
@@ -103,7 +106,7 @@ public class ManageGovernanceActions {
                 actions.cancel(action.id(), now);
                 events.recorded(action, "CANCELLED", null, "PROPOSER_LOCKED", now);
             }
-            actions.cancelDeadLetterProposals(userId);
+            deadLetters.cancelForLockedStaff(userId, eventId);
         });
     }
 

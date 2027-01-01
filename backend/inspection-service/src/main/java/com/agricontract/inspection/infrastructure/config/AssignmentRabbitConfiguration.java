@@ -45,6 +45,13 @@ public class AssignmentRabbitConfiguration {
     }
 
     @Bean
+    com.agricontract.eventing.deadletter.DeadLetterQueues deadLetterQueues() {
+        return new com.agricontract.eventing.deadletter.DeadLetterQueues("inspection",
+                List.of(QUEUE, STAFF_QUEUE, Level2FileRabbitConfiguration.READY_QUEUE, Level2FileRabbitConfiguration.NOTICE_QUEUE),
+                java.util.Set.of(STAFF_QUEUE), STAFF_QUEUE);
+    }
+
+    @Bean
     Declarables assignmentBindings() {
         var exchange = new TopicExchange("agricontract.contracts", true, false);
         var userExchange = new TopicExchange("agricontract.user", true, false);

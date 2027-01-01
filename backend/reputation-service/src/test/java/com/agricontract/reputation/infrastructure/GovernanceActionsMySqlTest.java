@@ -34,7 +34,7 @@ class GovernanceActionsMySqlTest {
             new JdbcGovernanceActionStore(runtime), new LockEventLifecycle(transactions, new JdbcLockStateStore(runtime),
             new OutboxLockEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()))),
             new GovernancePairRiskAdapter(new com.agricontract.reputation.infrastructure.persistence.JdbcPairRiskStore(runtime), transactions, new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(runtime)),
-            new OutboxGovernanceEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec())));
+            new OutboxGovernanceEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec())), (ignoredUser, ignoredEvent) -> { });
     final UUID operator = UUID.randomUUID();
     final UUID arbitrator = UUID.randomUUID();
 
@@ -117,7 +117,7 @@ class GovernanceActionsMySqlTest {
         org.mockito.Mockito.doThrow(new IllegalStateException("outbox unavailable")).when(publisher)
                 .recorded(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("CANCELLED"),
                         org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
-        var failing = new ManageGovernanceActions(transactions, new JdbcGovernanceActionStore(runtime), null, null, publisher);
+        var failing = new ManageGovernanceActions(transactions, new JdbcGovernanceActionStore(runtime), null, null, publisher, (ignoredUser, ignoredEvent) -> { });
         assertThatThrownBy(() -> failing.staffAccountChanged(eventId, operator, true)).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?", String.class, id.toString())).isEqualTo("PROPOSED");
         assertThat(count("governance_staff_event_receipt")).isZero();
@@ -262,7 +262,7 @@ class GovernanceActionsMySqlTest {
         var failing = new ManageGovernanceActions(transactions, new JdbcGovernanceActionStore(runtime),
                 new LockEventLifecycle(transactions, new JdbcLockStateStore(runtime),
                         new OutboxLockEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()))),
-                new GovernancePairRiskAdapter(new com.agricontract.reputation.infrastructure.persistence.JdbcPairRiskStore(runtime), transactions, new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(runtime)), broken);
+                new GovernancePairRiskAdapter(new com.agricontract.reputation.infrastructure.persistence.JdbcPairRiskStore(runtime), transactions, new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(runtime)), broken, (ignoredUser, ignoredEvent) -> { });
         assertThatThrownBy(() -> failing.approve(checker(), id, UUID.randomUUID(), "approved"))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT status FROM governance_action_request WHERE request_id=?",
@@ -297,7 +297,7 @@ class GovernanceActionsMySqlTest {
                         new OutboxLockEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec()))),
                 new GovernancePairRiskAdapter(new com.agricontract.reputation.infrastructure.persistence.JdbcPairRiskStore(runtime),
                         transactions, new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(runtime)),
-                new OutboxGovernanceEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec())));
+                new OutboxGovernanceEventPublisher(new OutboxWriter(runtime, new EventEnvelopeCodec())), (ignoredUser, ignoredEvent) -> { });
     }
 
     @org.junit.jupiter.params.ParameterizedTest

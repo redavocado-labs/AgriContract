@@ -4,17 +4,13 @@ import org.springframework.amqp.core.*;
 import static org.assertj.core.api.Assertions.*;
 class RabbitTopologyTest {
     @Test void approvalRulesCoverEveryDeclaredReputationConsumer() {
-        var keys = new java.util.ArrayList<>(RabbitConfiguration.EVENT_KEYS);
-        keys.add(RabbitConfiguration.STAFF_CHANGED);
-        assertThat(keys).containsExactlyInAnyOrder("contract.settled", "milestone.dispute_resolved", "remedy.finalized",
-                "analytics.structuring_pattern_detected", "user.staff_account_changed");
-        for (String key : keys) {
-            assertThat(com.agricontract.reputation.infrastructure.persistence.DeadLetterOperations.approvalRequired(key))
-                    .as(key).isEqualTo(java.util.Set.of("remedy.finalized", "analytics.structuring_pattern_detected",
-                            "user.staff_account_changed").contains(key));
-        }
-        for (String key : java.util.List.of("remedy.any", "breach.detected", "contract.terminated"))
-            assertThat(com.agricontract.reputation.infrastructure.persistence.DeadLetterOperations.approvalRequired(key)).as(key).isTrue();
+        var policy = new RabbitConfiguration().deadLetterQueues();
+        assertThat(policy.queues()).containsExactlyInAnyOrder("reputation-svc.contract.settled",
+                "reputation-svc.milestone.dispute_resolved", "reputation-svc.remedy.finalized",
+                RabbitConfiguration.STRUCTURING_QUEUE, RabbitConfiguration.STAFF_QUEUE);
+        assertThat(policy.approvalQueues()).containsExactlyInAnyOrder("reputation-svc.remedy.finalized",
+                RabbitConfiguration.STRUCTURING_QUEUE, RabbitConfiguration.STAFF_QUEUE);
+
     }
     @Test void ownsDlxAndPreservesCanonicalDeadLetterKeys() {
         var topology = new RabbitConfiguration().reputationBindings();

@@ -49,6 +49,8 @@ management:
         include: health,info
 agricontract:
   eventing:
+    dead-letter:
+      staff-listener-enabled: false
     outbox:
       enabled: ${REPUTATION_OUTBOX_ENABLED:true}
       exchange: agricontract.reputation
