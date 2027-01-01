@@ -52,7 +52,7 @@ import java.util.UUID;
  * <p>Propose creates the replacement draft the way createContract creates an offer: refusals the request alone can
  * cause first, then the old contract's guard (read only), then reads (listing at its current version, both profiles,
  * goods snapshot), then the reservation under a new contractId, then one transaction under the old contract's row lock
- * that checks the guard and the proposal rules again and stores the draft, the proposal and contract.created. If that
+ * that checks the guard and the proposal rules again and stores the draft, the proposal, contract.created and the mail to the other party. If that
  * transaction does not commit, the reservation is given back. Either party may propose; the listing must be the old
  * contract's. The old contract keeps running meanwhile.
  *
@@ -172,9 +172,11 @@ public class ReplacementUseCases {
         Contract draft = Contract.offerReplacement(new ContractId(draftId), old, buyer.organizationName(),
                 seller.organizationName(), buyer.email(), seller.email(), terms);
         contracts.save(draft);
-        proposals.insert(new ReplacementProposal(draftId, command.contractId(), role, now,
-                calendar.deadline(now, ReplacementProposal.VALID_BUSINESS_DAYS), number, null, null));
+        ReplacementProposal proposal = new ReplacementProposal(draftId, command.contractId(), role, now,
+                calendar.deadline(now, ReplacementProposal.VALID_BUSINESS_DAYS), number, null, null);
+        proposals.insert(proposal);
         events.contractCreated(draft, now);
+        events.mutualReplacementProposedRequested(old, proposal);
         idempotencyStore.recordResult(command.actorId(), PROPOSE, command.idempotencyKey(), draftId);
         return draftView(draft, now);
     }

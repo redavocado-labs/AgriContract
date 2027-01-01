@@ -22,6 +22,7 @@ import com.agricontract.contract.domain.model.remedy.RemedyFundType;
 import com.agricontract.contract.domain.model.remedy.RemedyLeg;
 import com.agricontract.contract.domain.model.remedy.RemedyStatus;
 import com.agricontract.contract.domain.model.remedy.RemedyType;
+import com.agricontract.contract.domain.model.replacement.ReplacementProposal;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
 import com.agricontract.contract.domain.model.termination.TerminationType;
 import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
@@ -73,6 +74,8 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
     static final String CONTRACT_TERMINATED_REQUESTED = "notification.contract_terminated_requested";
     static final String MUTUAL_TERMINATION_PROPOSED_REQUESTED =
             "notification.mutual_termination_proposed_requested";
+    static final String MUTUAL_REPLACEMENT_PROPOSED_REQUESTED =
+            "notification.mutual_replacement_proposed_requested";
     static final String OFFER_RECEIVED_REQUESTED = "notification.contract_offer_received_requested";
     static final String SIGNATURE_RECORDED_REQUESTED = "notification.contract_signature_recorded_requested";
     static final String CONTRACT_ACTIVATED_REQUESTED = "notification.contract_activated_requested";
@@ -415,6 +418,26 @@ public class OutboxContractEventPublisher implements ContractEventPublisher {
         payload.put("expiresAt", proposal.expiresAt().toString());
         payload.put("proposalNumber", proposal.proposalNumber());
         outbox.append(new EventEnvelope(UUID.randomUUID(), MUTUAL_TERMINATION_PROPOSED_REQUESTED, 1,
+                proposal.proposedAt(), PRODUCER, contractId, contractId, null, null, payload));
+    }
+
+    /** notification-commands.yaml mutualReplacementProposedRequested (D128): to the other party only. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void mutualReplacementProposedRequested(Contract contract, ReplacementProposal proposal) {
+        String contractId = uuid(contract.getContractId().value(), "contractId");
+        if (!proposal.contractId().equals(contract.getContractId().value())) {
+            throw new IllegalStateException(MUTUAL_REPLACEMENT_PROPOSED_REQUESTED + " for another contract");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("contractId", contractId);
+        payload.put("recipients", List.of(proposal.proposedBy() == SignerRole.BUYER
+                ? recipient(contract.getSellerId(), contract.getSellerEmail(), "SELLER")
+                : recipient(contract.getBuyerId(), contract.getBuyerEmail(), "BUYER")));
+        payload.put("proposedBy", proposal.proposedBy().name());
+        payload.put("proposedAt", proposal.proposedAt().toString());
+        payload.put("expiresAt", proposal.expiresAt().toString());
+        outbox.append(new EventEnvelope(UUID.randomUUID(), MUTUAL_REPLACEMENT_PROPOSED_REQUESTED, 1,
                 proposal.proposedAt(), PRODUCER, contractId, contractId, null, null, payload));
     }
 
