@@ -9,6 +9,7 @@ import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
 
 @Configuration
 public class RfqConfiguration {
@@ -19,34 +20,38 @@ public class RfqConfiguration {
     }
 
     @Bean
-    MembershipClient membershipClient(@Value("${user-service.url}") String url,
+    MembershipClient membershipClient(RestClient.Builder builder,
+                                      @Value("${user-service.url}") String url,
                                       @Value("${service.internal-secret}") String secret,
                                       @Value("${internal-http.connect-timeout-ms:1000}") int connect,
                                       @Value("${internal-http.read-timeout-ms:3000}") int read) {
-        return new MembershipClient(new InternalHttp("user-service", url, secret, connect, read));
+        return new MembershipClient(new InternalHttp(builder, "user-service", url, secret, connect, read));
     }
 
     @Bean
-    ConsentClient consentClient(@Value("${user-service.url}") String url,
+    ConsentClient consentClient(RestClient.Builder builder,
+                                @Value("${user-service.url}") String url,
                                 @Value("${service.internal-secret}") String secret,
                                 @Value("${internal-http.connect-timeout-ms:1000}") int connect,
                                 @Value("${internal-http.read-timeout-ms:3000}") int read) {
-        return new ConsentClient(new InternalHttp("user-service", url, secret, connect, read));
+        return new ConsentClient(new InternalHttp(builder, "user-service", url, secret, connect, read));
     }
 
     @Bean
-    MatchCandidateClient matchCandidateClient(@Value("${product-service.url}") String url,
+    MatchCandidateClient matchCandidateClient(RestClient.Builder builder,
+                                              @Value("${product-service.url}") String url,
                                               @Value("${service.internal-secret}") String secret,
                                               @Value("${internal-http.connect-timeout-ms:1000}") int connect,
                                               @Value("${internal-http.match-read-timeout-ms:10000}") int read) {
-        return new MatchCandidateClient(new InternalHttp("product-service", url, secret, connect, read));
+        return new MatchCandidateClient(new InternalHttp(builder, "product-service", url, secret, connect, read));
     }
 
     @Bean
-    ReputationClient reputationClient(@Value("${reputation-service.url}") String url,
+    ReputationClient reputationClient(RestClient.Builder builder,
+                                      @Value("${reputation-service.url}") String url,
                                       @Value("${service.internal-secret}") String secret,
                                       @Value("${internal-http.connect-timeout-ms:1000}") int connect,
                                       @Value("${internal-http.read-timeout-ms:3000}") int read) {
-        return new ReputationClient(new InternalHttp("reputation-service", url, secret, connect, read));
+        return new ReputationClient(new InternalHttp(builder, "reputation-service", url, secret, connect, read));
     }
 }

@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.consent;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.user.application.exception.DependencyUnavailableException;
 import com.agricontract.user.application.port.ConsentScopeOwners;
 import com.agricontract.user.domain.exception.ConsentNotFoundException;
@@ -69,7 +70,7 @@ public class HttpConsentScopeOwners implements ConsentScopeOwners {
     }
 
     private String read(String operation, URI uri, String field, String scopeId) {
-        HttpRequest request = HttpRequest.newBuilder(uri).timeout(readTimeout)
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(uri)).timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret).GET().build();
         HttpResponse<String> response;
         try {

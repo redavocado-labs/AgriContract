@@ -1,6 +1,7 @@
 package com.agricontract.user.infrastructure.messaging;
 
 import com.agricontract.eventing.EventEnvelope;
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.user.application.port.StaffAccountPublisher;
 import com.agricontract.user.domain.model.UserProfile;
@@ -19,9 +20,9 @@ import java.util.UUID;
 /**
  * user.staff_account_changed (golden-flow-events.yaml; audit-service, inspection-service and reputation-service
  * consume it) and notification.staff_account_changed_requested to every other ADMIN (notification-commands.yaml),
- * design §13. Both belong to one request: they share a new correlationId and the command is caused by the event. The
- * envelope carries no subject: USER is still a planned subject type (event-envelope.yaml), so the subject is
- * payload.userId. LICENCE_SHORTENED has no mail.
+ * design §13. Both belong to one request: they share its correlationId (a new one outside a request) and the command
+ * is caused by the event. The envelope carries no subject: USER is still a planned subject type (event-envelope.yaml),
+ * so the subject is payload.userId. LICENCE_SHORTENED has no mail.
  */
 @Component
 @RequiredArgsConstructor
@@ -38,7 +39,7 @@ public class OutboxStaffAccountPublisher implements StaffAccountPublisher {
     public void staffAccountChanged(UserProfile account, StaffAccountAction action, String actorUserId, String reason,
                                     Instant occurredAt, List<UserProfile> otherAdmins) {
         String userId = account.getUserId().value();
-        String correlationId = UUID.randomUUID().toString();
+        String correlationId = CorrelationIds.current().orElseGet(() -> UUID.randomUUID().toString());
 
         Map<String, Object> event = new LinkedHashMap<>();
         event.put("userId", userId);

@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
 /** Items of getPublicReputationSummaries are matched by organizationId only (answer to Q3 on #947). */
 class ReputationClientTest {
@@ -31,7 +32,7 @@ class ReputationClientTest {
             exchange.close();
         });
         server.start();
-        return new ReputationClient(new InternalHttp("reputation-service",
+        return new ReputationClient(new InternalHttp(RestClient.builder(), "reputation-service",
                 "http://127.0.0.1:" + server.getAddress().getPort(), "secret", 1000, 1000));
     }
 

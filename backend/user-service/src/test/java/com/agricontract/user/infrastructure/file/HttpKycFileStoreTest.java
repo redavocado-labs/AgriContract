@@ -1,5 +1,6 @@
 package com.agricontract.user.infrastructure.file;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.user.application.exception.FileServiceUnavailableException;
 import com.agricontract.user.application.exception.KycFileInvalidException;
 import com.agricontract.user.application.exception.KycFileTooLargeException;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class HttpKycFileStoreTest {
 
     private static final String FILE_ID = "6f1c1d52-0e1b-4d7a-9c1e-1b2c3d4e5f60";
+    private static final String CORRELATION_ID = "3f0b7c1e-5a52-4f0e-9a53-0c1d2e3f4a5b";
     private static final byte[] PDF = "%PDF-1.4 test".getBytes(StandardCharsets.UTF_8);
 
     private HttpServer server;
@@ -36,6 +38,7 @@ class HttpKycFileStoreTest {
     private final AtomicReference<Integer> status = new AtomicReference<>(202);
     private final AtomicReference<String> body = new AtomicReference<>("");
     private final List<String> calls = new ArrayList<>();
+    private final List<String> correlationIds = new ArrayList<>();
     private final AtomicReference<Headers> lastHeaders = new AtomicReference<>();
     private final AtomicReference<byte[]> lastBody = new AtomicReference<>();
 
@@ -44,6 +47,7 @@ class HttpKycFileStoreTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             calls.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+            correlationIds.add(exchange.getRequestHeaders().getFirst(CorrelationIds.HEADER));
             lastHeaders.set(exchange.getRequestHeaders());
             lastBody.set(exchange.getRequestBody().readAllBytes());
             byte[] out = body.get().getBytes(StandardCharsets.UTF_8);
@@ -145,6 +149,30 @@ class HttpKycFileStoreTest {
                 e -> assertThat(e.getReason()).isEqualTo(KycDocumentConflictException.LEGAL_HOLD));
         status.set(503);
         assertThatThrownBy(() -> store.delete(FILE_ID)).isInstanceOf(FileServiceUnavailableException.class);
+    }
+
+    @Test
+    void everyCallSendsTheCorrelationIdOfTheRequest_andNoneOutsideOne() throws IOException {
+        try (CorrelationIds.Scope ignored = CorrelationIds.open(CORRELATION_ID)) {
+            callAll();
+        }
+        assertThat(correlationIds).hasSize(4).containsOnly(CORRELATION_ID);
+
+        correlationIds.clear();
+        callAll();
+        assertThat(correlationIds).hasSize(4).containsOnlyNulls();
+    }
+
+    private void callAll() throws IOException {
+        status.set(202);
+        body.set("{\"fileId\":\"" + FILE_ID + "\",\"status\":\"PROCESSING\"}");
+        store.store("seller-1", "key-1", "application/pdf", PDF.length, new ByteArrayInputStream(PDF));
+        status.set(200);
+        store.open(FILE_ID).body().close();
+        status.set(204);
+        body.set("");
+        store.confirmAttached(FILE_ID);
+        store.delete(FILE_ID);
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.agricontract.user.infrastructure.messaging;
 
 import com.agricontract.eventing.EventEnvelope;
 import com.agricontract.eventing.EventEnvelopeCodec;
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.agricontract.eventing.outbox.OutboxWriter;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.ContactInfo;
@@ -31,6 +32,7 @@ class OutboxStaffAccountPublisherTest {
     private static final String OTHER_ADMIN = "7a1f3c52-9b4e-4d0a-8e6f-2c5b7d9e1a34";
     private static final String UNVERIFIED_ADMIN = "1b2c3d4e-5f60-4718-9a0b-c1d2e3f40516";
     private static final String TARGET = "64a24041-1596-4474-b972-3b016f1a194d";
+    private static final String CORRELATION_ID = "3f0b7c1e-5a52-4f0e-9a53-0c1d2e3f4a5b";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final OutboxWriter outbox = mock(OutboxWriter.class);
@@ -89,6 +91,17 @@ class OutboxStaffAccountPublisherTest {
                 List.of(admin(UNVERIFIED_ADMIN, false)));
 
         assertThat(written(1).get(0).eventType()).isEqualTo("user.staff_account_changed");
+    }
+
+    @Test
+    void insideARequest_theEventAndItsMailCarryTheCorrelationIdOfTheRequest() {
+        try (CorrelationIds.Scope ignored = CorrelationIds.open(CORRELATION_ID)) {
+            publisher.staffAccountChanged(inspector(), StaffAccountAction.LOCKED, ACTOR, "Left the company", NOW,
+                    List.of(admin(OTHER_ADMIN, true)));
+        }
+
+        assertThat(written(2)).extracting(EventEnvelope::correlationId)
+                .containsExactly(CORRELATION_ID, CORRELATION_ID);
     }
 
     private List<EventEnvelope> written(int count) {
