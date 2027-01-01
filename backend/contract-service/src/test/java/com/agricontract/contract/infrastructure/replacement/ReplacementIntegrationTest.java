@@ -235,6 +235,14 @@ class ReplacementIntegrationTest {
         });
         JsonNode created = outbox("contract.created", draftId).getFirst();
         FrozenSchemas.assertEvent("contractCreated", created);
+        List<JsonNode> mails = outbox("notification.mutual_replacement_proposed_requested", id());
+        assertThat(mails).as("#826: one mail, the replay sends none").hasSize(1);
+        FrozenSchemas.assertCommand("mutualReplacementProposedRequested", mails.getFirst());
+        JsonNode mail = mails.getFirst().get("payload");
+        assertThat(mail.get("recipients").findValuesAsText("userId")).as("the other party only").containsExactly(BUYER);
+        assertThat(mail.at("/recipients/0/role").asText()).isEqualTo("BUYER");
+        assertThat(mail.get("proposedBy").asText()).isEqualTo("SELLER");
+        assertThat(mail.get("expiresAt").asText()).isEqualTo("2027-01-06T16:59:59.999Z");
 
         assertThat(load(id()).getStatus()).isEqualTo(ContractStatus.ACTIVE);
         assertThat(load(id()).getSupersededByContractId()).isNull();
@@ -257,6 +265,9 @@ class ReplacementIntegrationTest {
     @Test
     void onlyTheOtherPartyConfirms_andSigningOpensOnlyThen() {
         String draftId = replacements.propose(proposeBy(BUYER)).draft().contractId();
+        assertThat(outbox("notification.mutual_replacement_proposed_requested", id())).singleElement()
+                .satisfies(mail -> assertThat(mail.at("/payload/recipients").findValuesAsText("userId"))
+                        .containsExactly(SELLER));
         Contract draft = load(draftId);
         assertThatThrownBy(() -> signing.requireSignable(draft, NOW))
                 .isInstanceOfSatisfying(ContractConflictException.class, e ->
