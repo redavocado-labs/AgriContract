@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { correlationMiddleware } from '@agricontract/eventing';
 import { loadConfig } from './infrastructure/config';
 import { jsonLogger } from './infrastructure/logger';
 import { AppModule } from './infrastructure/nest/app.module';
@@ -13,6 +14,7 @@ import { AppModule } from './infrastructure/nest/app.module';
 async function bootstrap(): Promise<void> {
   const config = loadConfig();
   const app = await NestFactory.create(AppModule, { bodyParser: false, logger: ['error', 'warn'] });
+  app.use(correlationMiddleware);
   app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
   await app.listen(config.port);
   jsonLogger.info('pricing-service listening', { port: config.port });

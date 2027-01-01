@@ -1,12 +1,18 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { correlationMiddleware } from '@agricontract/eventing';
 import { AppModule } from './app.module';
 import { APP_OPTIONS } from './app.options';
 import type { AppConfig } from './config/env.validation';
+import { CorrelationLogger } from './infrastructure/correlation-logger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, APP_OPTIONS);
+  const app = await NestFactory.create(AppModule, {
+    ...APP_OPTIONS,
+    logger: new CorrelationLogger(),
+  });
+  app.use(correlationMiddleware);
   // Exit once the shutdown hooks are done: node is PID 1 in the container and
   // the kernel ignores a re-raised signal there (same as notification-service).
   app.enableShutdownHooks([], { useProcessExit: true });

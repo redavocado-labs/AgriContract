@@ -1,7 +1,11 @@
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import {
+  correlationMiddleware,
+  currentCorrelationId,
+} from '@agricontract/eventing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import {
@@ -96,6 +100,7 @@ describe('conversation HTTP routes', () => {
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
+    app.use(correlationMiddleware); // as main.ts
     await app.init();
   });
 
@@ -167,6 +172,35 @@ describe('conversation HTTP routes', () => {
 
     expect(bodyOf(res).traceId).toBe(IDEMPOTENCY_KEY);
   });
+
+  it.each([
+    ['a body the handler refuses', JSON.stringify({ type: 'TEXT' })],
+    ['a body that is not JSON', '{'],
+  ])(
+    'logs %s under the traceId it answers, never under an id that is not a UUID',
+    async (_case, body) => {
+      const logged: Array<string | undefined> = [];
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => void logged.push(currentCorrelationId()));
+      const send = (id: string) =>
+        request(app.getHttpServer())
+          .post(`/api/v1/conversations/${CONVERSATION_ID}/messages`)
+          .set(buyer)
+          .set('X-Correlation-Id', id)
+          .set('Content-Type', 'application/json')
+          .send(body)
+          .expect(400);
+
+      const named = bodyOf(await send(IDEMPOTENCY_KEY)).traceId;
+      const invalid = bodyOf(await send('trace-123')).traceId;
+      warn.mockRestore();
+
+      expect(named).toBe(IDEMPOTENCY_KEY);
+      expect(invalid).toMatch(/^[0-9a-f-]{36}$/);
+      expect(logged).toEqual([named, invalid]);
+    },
+  );
 
   it.each([
     ['without Idempotency-Key', {}, { type: 'TEXT', text: 'x' }],

@@ -1,3 +1,4 @@
+import { runWithCorrelationId } from '@agricontract/eventing';
 import { FakeEmailPort, FakeSmsPort } from '../../../test/support/fakes';
 import { SmsDeliveryError } from '../../application/ports/sms.port';
 import { validate } from '../../config/env.validation';
@@ -46,6 +47,22 @@ describe('MoceanSmsAdapter', () => {
       from: 'AgriContract',
       fetch: fetchImpl,
     });
+
+  it('does not send our correlationId to the provider (D185)', async () => {
+    const fetchImpl = jest.fn(() =>
+      Promise.resolve(answer(200, { messages: [{ status: 0, msgid: 'm-1' }] })),
+    );
+
+    await runWithCorrelationId('5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10', () =>
+      adapter(fetchImpl).send(MESSAGE),
+    );
+
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(new Headers(init.headers).has('X-Correlation-Id')).toBe(false);
+  });
 
   it('posts a form-urlencoded body with the bearer token, and keeps the msgid', async () => {
     const fetchImpl = jest.fn(() =>

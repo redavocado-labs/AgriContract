@@ -1,3 +1,4 @@
+import { currentCorrelationId } from './correlation.js';
 import { assertValidEnvelope, type EventEnvelope } from './envelope.js';
 import {
   consoleLogger,
@@ -21,10 +22,15 @@ import {
 export class Outbox<Tx> {
   constructor(private readonly store: OutboxStore<Tx>) {}
 
-  /** Persist `envelope` inside the caller's open transaction `tx`. */
+  /**
+   * Persist `envelope` inside the caller's open transaction `tx`. A root event (no causationId) written while a
+   * request or message is handled takes that correlationId instead of its own, as in the Java `OutboxWriter`
+   * (D185). A derived event keeps what it inherited, and so does a scheduled job, which has no request.
+   */
   async enqueue(tx: Tx, envelope: EventEnvelope): Promise<void> {
     assertValidEnvelope(envelope);
-    await this.store.insert(tx, envelope);
+    const correlationId = envelope.causationId ? undefined : currentCorrelationId();
+    await this.store.insert(tx, correlationId ? { ...envelope, correlationId } : envelope);
   }
 }
 

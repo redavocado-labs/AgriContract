@@ -1,7 +1,6 @@
 import { ArgumentsHost, Catch, Inject, type ExceptionFilter } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Logger } from '@agricontract/eventing';
+import { requestCorrelationId, type Logger } from '@agricontract/eventing';
 import { LOGGER } from '../nest/tokens';
 import { errorEnvelope, toHttpError } from './errors';
 
@@ -18,9 +17,7 @@ export class ReportsErrorFilter implements ExceptionFilter {
     const req = http.getRequest<IncomingMessage>();
     const res = http.getResponse<ServerResponse>();
     const path = (req.url ?? '/').split('?')[0] ?? '/';
-    // The gateway's id, as in the Java services; an internal call may come without one.
-    const header = req.headers['x-correlation-id'];
-    const traceId = (Array.isArray(header) ? header[0] : header)?.trim() || randomUUID();
+    const traceId = requestCorrelationId(req);
     const known = toHttpError(exception);
     if (!known) {
       this.logger.error('Unhandled report error', { path, traceId, error: exception instanceof Error ? exception.message : String(exception) });

@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { requestCorrelationId } from '@agricontract/eventing';
 import { HttpError } from './errors';
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -9,11 +9,9 @@ export function headerValue(req: IncomingMessage, name: string): string | undefi
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** The trace id of this request (the gateway's X-Correlation-Id or a new UUID), also returned as X-Trace-Id. Same value on every call. */
+/** The correlationId of this request, also returned as X-Trace-Id. Same value on every call. */
 export function traceIdOf(req: IncomingMessage, res: ServerResponse): string {
-  const existing = res.getHeader('X-Trace-Id');
-  if (typeof existing === 'string') return existing;
-  const traceId = headerValue(req, 'x-correlation-id')?.trim() || randomUUID();
+  const traceId = requestCorrelationId(req);
   res.setHeader('X-Trace-Id', traceId);
   return traceId;
 }

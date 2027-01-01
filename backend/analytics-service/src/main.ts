@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { correlationMiddleware } from '@agricontract/eventing';
 import { loadConfig } from './infrastructure/config';
 import { jsonLogger } from './infrastructure/logger';
 import { AppModule } from './infrastructure/nest/app.module';
@@ -13,6 +14,7 @@ async function bootstrap(): Promise<void> {
   const config = loadConfig();
   // No body parser: DeadLetterApi reads the few bodies itself, so a malformed one also gets the error envelope.
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'], bodyParser: false });
+  app.use(correlationMiddleware);
   app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
   await app.listen(config.port);
   jsonLogger.info('analytics-service health endpoint listening', { port: config.port });

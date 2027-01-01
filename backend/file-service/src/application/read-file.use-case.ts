@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { pipeline, type Readable } from 'node:stream';
 import { isReadable, type StoredFile } from '../domain/stored-file';
 import {
@@ -67,13 +68,18 @@ export class ReadFileUseCase {
     }
 
     const body = new VerifiedRead(file);
-    body.once('error', (err) => {
-      if (err instanceof StoredBytesMismatchError) {
-        this.logger.error(
-          `File ${fileId}: ${err.message} (tampering or corruption in object storage); the read was cut`,
-        );
-      }
-    });
+    // bind: a stream event does not run in the context of this request, and the
+    // line would miss its correlationId (D185).
+    body.once(
+      'error',
+      AsyncResource.bind((err: Error) => {
+        if (err instanceof StoredBytesMismatchError) {
+          this.logger.error(
+            `File ${fileId}: ${err.message} (tampering or corruption in object storage); the read was cut`,
+          );
+        }
+      }),
+    );
     // pipeline: an error on either side destroys both, so a reader that goes
     // away also closes the storage connection.
     pipeline(stored, body, () => undefined);

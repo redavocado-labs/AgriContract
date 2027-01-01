@@ -145,6 +145,13 @@ describe('GET /api/v1/admin/files/email-intake-failures (listEmailIntakeFailures
     const res = await request(server()).get(PATH).set('X-Correlation-Id', id);
     expect(res.status).toBe(401);
     expect((res.body as { traceId: string }).traceId).toBe(id);
+
+    const invalid = await request(server())
+      .get(PATH)
+      .set('X-Correlation-Id', 'trace-123');
+    expect((invalid.body as { traceId: string }).traceId).toMatch(
+      /^[0-9a-f-]{36}$/,
+    );
   });
 
   it('passes page and size through', async () => {

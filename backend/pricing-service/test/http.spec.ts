@@ -239,12 +239,14 @@ describe('POST /api/v1/prices/manual', () => {
       deepEqual(await res.json(), { status: 'UP' });
     });
 
-    it("answers with the gateway's X-Correlation-Id as traceId, or a new UUID when it is blank", async () => {
-      const res = await postManual(app, validBody(), operatorHeaders({ 'X-User-Role': 'SELLER', 'X-Correlation-Id': 'trace-123' }));
-      assert.equal(res.json.traceId, 'trace-123');
-      assert.equal(res.headers.get('x-trace-id'), 'trace-123');
-      const blank = await postManual(app, validBody(), operatorHeaders({ 'X-User-Role': 'SELLER', 'X-Correlation-Id': ' ' }));
-      assert.match(blank.json.traceId, /^[0-9a-f-]{36}$/);
+    it("answers with the gateway's X-Correlation-Id as traceId, or a new UUID when it is not a UUID", async () => {
+      const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+      const res = await postManual(app, validBody(), operatorHeaders({ 'X-User-Role': 'SELLER', 'X-Correlation-Id': id }));
+      assert.equal(res.json.traceId, id);
+      assert.equal(res.headers.get('x-trace-id'), id);
+      const invalid = await postManual(app, validBody(), operatorHeaders({ 'X-User-Role': 'SELLER', 'X-Correlation-Id': 'trace-123' }));
+      assert.match(invalid.json.traceId, /^[0-9a-f-]{36}$/);
+      assert.equal(invalid.headers.get('x-trace-id'), invalid.json.traceId);
     });
 
     it('unexpected repository errors become 500 without leaking details', async () => {

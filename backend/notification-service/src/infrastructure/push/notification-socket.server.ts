@@ -7,6 +7,10 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  requestCorrelationId,
+  runWithCorrelationId,
+} from '@agricontract/eventing';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { AppConfig } from '../../config/env.validation';
 import { GatewayIdentityError, gatewayUserId } from '../http/gateway-identity';
@@ -56,7 +60,10 @@ export class NotificationSocketServer implements OnApplicationShutdown {
           userId = gatewayUserId(req.headers, this.gatewaySecret);
         } catch (err) {
           if (!(err instanceof GatewayIdentityError)) {
-            this.logger.error('Websocket handshake failed');
+            // An upgrade does not go through the HTTP middleware.
+            runWithCorrelationId(requestCorrelationId(req), () =>
+              this.logger.error('Websocket handshake failed'),
+            );
           }
           socket.end(
             'HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',

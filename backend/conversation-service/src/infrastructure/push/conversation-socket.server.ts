@@ -1,6 +1,10 @@
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Logger } from '@nestjs/common';
+import {
+  requestCorrelationId,
+  runWithCorrelationId,
+} from '@agricontract/eventing';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ConversationUseCases } from '../../application/conversation.use-cases';
 import { ConversationError } from '../../application/errors';
@@ -44,7 +48,10 @@ export class ConversationSocketServer {
           socket.destroy();
           return;
         }
-        void this.handshake(req, socket, head);
+        // An upgrade does not go through the HTTP middleware.
+        void runWithCorrelationId(requestCorrelationId(req), () =>
+          this.handshake(req, socket, head),
+        );
       },
     );
     this.pinger = setInterval(() => this.ping(), PING_INTERVAL_MS);
