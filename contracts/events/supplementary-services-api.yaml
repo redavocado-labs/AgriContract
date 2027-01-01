@@ -1223,7 +1223,6 @@ paths:
   /api/v1/products/mine:
     get:
       operationId: listMyProducts
-      x-implementation: planned
       summary: The calling seller's own products, newest first (#747)
       x-owner: product-service
       x-auth: SELLER
@@ -2258,7 +2257,6 @@ paths:
   /api/v1/products/{productId}/archive:
     post:
       operationId: archiveProduct
-      x-implementation: planned
       x-owner: product-service
       x-auth: SELLER
       summary: Hide a product from the picker; listings and contracts that use it are untouched
@@ -4021,9 +4019,8 @@ components:
       properties:
         categoryName:
           type: [string, 'null']
-          x-implementation: planned
-        archived: {type: boolean, x-implementation: planned}
-        openListingCount: {type: integer, minimum: 0, x-implementation: planned}
+        archived: {type: boolean, description: Sent by listMyProducts only.}
+        openListingCount: {type: integer, minimum: 0, description: Sent by listMyProducts only.}
         productId: { type: string, format: uuid }
         name: { type: string, minLength: 1 }
         unit: { const: kg, description: Canonical kilogram (product design §8b). }
