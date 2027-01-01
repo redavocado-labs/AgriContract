@@ -103,7 +103,7 @@ public class FlagMilestoneUseCase {
                 command.idempotencyKey().toString());
 
         consents.append(consent);
-        milestone.flagIssue(command.issueType(), now);
+        milestone.flagIssue(command.issueType(), command.note(), now);
         milestones.update(milestone);
         events.milestoneStatusRequested(contract, milestone, MilestoneStatusMail.FLAGGED,
                 calendar.deadline(now, flagSettings.sellerResponseWindowDays()), now);
@@ -129,6 +129,8 @@ public class FlagMilestoneUseCase {
 
     private static String requestHash(MilestoneEvidenceCommands.Flag command) {
         return CanonicalTerms.sha256(String.join("\n", command.contractId(), command.milestoneId(),
-                command.issueType().name(), command.statementVersion(), command.presentedContentHash()));
+                command.issueType().name(), command.statementVersion(), command.presentedContentHash())
+                // Only when there is one: a repeat of a request made before notes existed keeps its hash.
+                + (command.note() == null ? "" : "\n" + command.note()));
     }
 }

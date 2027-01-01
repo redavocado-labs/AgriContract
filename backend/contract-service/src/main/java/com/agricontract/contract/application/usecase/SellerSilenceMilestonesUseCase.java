@@ -84,7 +84,7 @@ public class SellerSilenceMilestonesUseCase {
             return false;
         }
         if (milestone.flag().issueType() == FlagIssueType.QUALITY) {
-            contestStep.contest(contract, milestone, ContestedBy.SYSTEM, null, now);
+            contestStep.contest(contract, milestone, ContestedBy.SYSTEM, null, null, now);
             return true;
         }
         MilestoneSettlement settlement = milestone.settleSellerSilentQuantity(now);

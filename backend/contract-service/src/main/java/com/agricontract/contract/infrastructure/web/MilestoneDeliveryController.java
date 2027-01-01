@@ -16,6 +16,7 @@ import com.agricontract.contract.infrastructure.web.dto.ConsentInput;
 import com.agricontract.contract.infrastructure.web.dto.MilestoneDetailResponse;
 import com.agricontract.contract.infrastructure.web.dto.MilestoneEvidenceAccepted;
 import com.agricontract.contract.infrastructure.web.dto.MilestoneFlagRequest;
+import com.agricontract.contract.infrastructure.web.dto.MilestoneRespondRequest;
 import com.agricontract.contract.infrastructure.web.dto.SellerWeighedRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -61,6 +62,7 @@ public class MilestoneDeliveryController {
     private final ObjectReader receiveReader;
     private final ObjectReader confirmReader;
     private final ObjectReader flagReader;
+    private final ObjectReader respondReader;
 
     public MilestoneDeliveryController(UploadMilestoneEvidenceUseCase upload, RecordSellerWeighedUseCase weigh,
                                        RecordBuyerReceiptUseCase receive, ConfirmMilestoneCleanUseCase confirm,
@@ -84,6 +86,8 @@ public class MilestoneDeliveryController {
         this.confirmReader = objectMapper.readerFor(ConsentInput.class)
                 .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         this.flagReader = objectMapper.readerFor(MilestoneFlagRequest.class)
+                .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        this.respondReader = objectMapper.readerFor(MilestoneRespondRequest.class)
                 .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
 
@@ -181,7 +185,7 @@ public class MilestoneDeliveryController {
         MilestoneFlagRequest request = read(flagReader, body, MilestoneFlagRequest.class);
         flag.execute(new MilestoneEvidenceCommands.Flag(contractId.toString(), milestoneId.toString(),
                 auth.getName(), idempotencyKey, request.issueType(), request.consent().statementVersion(),
-                request.consent().presentedContentHash()));
+                request.consent().presentedContentHash(), request.note()));
         return ResponseEntity.noContent().build();
     }
 
@@ -197,9 +201,10 @@ public class MilestoneDeliveryController {
         ContractAction.RESPOND_TO_FLAG.requireAllowed(CallerRoles.of(auth));
         // API order: party (403), milestone (404), then the body (400).
         respond.requireSellerOfMilestone(contractId.toString(), milestoneId.toString(), auth.getName());
-        ConsentInput consent = read(confirmReader, body, ConsentInput.class);
+        MilestoneRespondRequest request = read(respondReader, body, MilestoneRespondRequest.class);
         respond.execute(new MilestoneEvidenceCommands.Respond(contractId.toString(), milestoneId.toString(),
-                auth.getName(), idempotencyKey, consent.statementVersion(), consent.presentedContentHash()));
+                auth.getName(), idempotencyKey, request.statementVersion(), request.presentedContentHash(),
+                request.note()));
         return ResponseEntity.noContent().build();
     }
 

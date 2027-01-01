@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class JdbcMilestoneEvidenceRepository implements MilestoneEvidenceRepository {
     private static final String SELECT = "SELECT e.file_id, e.milestone_id, e.contract_id, e.uploaded_by,"
-            + " e.uploader_role, e.uploaded_at, o.status AS scan_status FROM milestone_evidence_file e"
+            + " e.uploader_role, e.uploaded_at, e.content_type, e.size_bytes, o.status AS scan_status FROM milestone_evidence_file e"
             + " LEFT JOIN file_scan_outcome o ON o.file_id = e.file_id";
 
     private static final RowMapper<MilestoneEvidenceFile> ROW = (rs, n) -> new MilestoneEvidenceFile(
@@ -41,7 +41,8 @@ public class JdbcMilestoneEvidenceRepository implements MilestoneEvidenceReposit
             SignerRole.valueOf(rs.getString("uploader_role")),
             rs.getTimestamp("uploaded_at").toInstant(),
             rs.getString("scan_status") == null ? EvidenceScanStatus.PROCESSING
-                    : EvidenceScanStatus.valueOf(rs.getString("scan_status")));
+                    : EvidenceScanStatus.valueOf(rs.getString("scan_status")),
+            rs.getString("content_type"), rs.getObject("size_bytes", Long.class));
 
     private final JdbcTemplate jdbc;
 
@@ -73,12 +74,18 @@ public class JdbcMilestoneEvidenceRepository implements MilestoneEvidenceReposit
     }
 
     @Override
+    public List<MilestoneEvidenceFile> findByContractId(String contractId) {
+        return jdbc.query(SELECT + " WHERE e.contract_id = ? ORDER BY e.uploaded_at DESC, e.file_id", ROW, contractId);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void insert(MilestoneEvidenceFile file, String idempotencyKey) {
         jdbc.update("INSERT INTO milestone_evidence_file (file_id, milestone_id, contract_id, uploaded_by,"
-                        + " uploader_role, idempotency_key, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        + " uploader_role, idempotency_key, uploaded_at, content_type, size_bytes)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 file.fileId(), file.milestoneId(), file.contractId(), file.uploadedBy(), file.uploaderRole().name(),
-                idempotencyKey, Timestamp.from(file.uploadedAt()));
+                idempotencyKey, Timestamp.from(file.uploadedAt()), file.contentType(), file.sizeBytes());
     }
 
     @Override

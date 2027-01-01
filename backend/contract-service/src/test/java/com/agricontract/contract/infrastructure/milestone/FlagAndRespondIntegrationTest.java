@@ -592,8 +592,51 @@ class FlagAndRespondIntegrationTest {
 
         JsonNode json = new ObjectMapper().readTree(new ObjectMapper().writeValueAsString(contested));
         assertThat(json.get("flag").fieldNames()).toIterable().containsExactlyInAnyOrder("issueType", "flaggedAt",
-                "sellerResponseWindowClosesAt", "contestedAt", "contestedBy");
+                "sellerResponseWindowClosesAt", "contestedAt", "contestedBy", "note", "responseNote");
         assertThat(json.has("breachCaseId")).isTrue();
+    }
+
+    @Test
+    void bothPartiesNotes_areKeptAndShown_neverInAnEvent_andAreNeverPartOfTheConsent() {
+        receivedByTheBuyer(first, "9000");
+        UUID key = UUID.randomUUID();
+        String buyerNote = "Bao 12 và 15 bị ướt, đã chụp ảnh.";
+        var flagged = new MilestoneEvidenceCommands.Flag(id(), first.milestoneId(), BUYER, key, FlagIssueType.QUALITY,
+                "1.1", flagHash(first, FlagIssueType.QUALITY), buyerNote);
+        flag.execute(flagged);
+        flag.execute(flagged);
+
+        assertThat(detailFor(SELLER, "SELLER").flag().note()).isEqualTo(buyerNote);
+        assertThat(detailFor(SELLER, "SELLER").flag().responseNote()).isNull();
+        // The same key with another note is another request.
+        assertThatThrownBy(() -> flag.execute(new MilestoneEvidenceCommands.Flag(id(), first.milestoneId(), BUYER, key,
+                FlagIssueType.QUALITY, "1.1", flagged.presentedContentHash(), "khác")))
+                .isInstanceOf(com.agricontract.contract.application.exception.IdempotencyKeyReusedException.class);
+
+        String sellerNote = "Lúc giao hàng vẫn khô.";
+        respond.execute(new MilestoneEvidenceCommands.Respond(id(), first.milestoneId(), SELLER, UUID.randomUUID(),
+                "1.1", contestHash(first), sellerNote));
+
+        MilestoneDetailResponse contested = detailFor(BUYER, "BUYER");
+        assertThat(contested.flag().note()).isEqualTo(buyerNote);
+        assertThat(contested.flag().responseNote()).isEqualTo(sellerNote);
+        assertThat(jdbc.queryForList("SELECT envelope FROM event_outbox", String.class))
+                .noneMatch(e -> e.contains("bị ướt") || e.contains("vẫn khô"));
+    }
+
+    @Test
+    void theEvidence_showsTheTypeAndSizeOfTheUpload_andLeavesThemOutForAnOlderFile() throws Exception {
+        String photo = uploadReady(SELLER, first);
+        var shown = detailFor(SELLER, "SELLER").evidence().get(0);
+        assertThat(shown.contentType()).isEqualTo("image/jpeg");
+        assertThat(shown.sizeBytes()).isPositive();
+        assertThat(shown.fileName()).isEqualTo("milestone-evidence-" + photo + ".jpg");
+
+        jdbc.update("UPDATE milestone_evidence_file SET content_type = NULL, size_bytes = NULL WHERE file_id = ?",
+                photo);
+        JsonNode older = new ObjectMapper().valueToTree(detailFor(SELLER, "SELLER").evidence().get(0));
+        assertThat(older.fieldNames()).toIterable().containsExactlyInAnyOrder("fileId", "uploadedByRole", "status",
+                "uploadedAt");
     }
 
     private MilestoneDetailResponse detailFor(String actor, String role) {

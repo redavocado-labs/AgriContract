@@ -100,7 +100,8 @@ public class UploadMilestoneEvidenceUseCase {
             Instant now = now();
             requireTurn(contract, milestone, role, command.actorId(), now);
             evidence.insert(new MilestoneEvidenceFile(stored.fileId(), milestone.milestoneId(),
-                    command.contractId(), command.actorId(), role, now, EvidenceScanStatus.PROCESSING), key);
+                    command.contractId(), command.actorId(), role, now, EvidenceScanStatus.PROCESSING,
+                    contentType, command.contentLength()), key);
             EvidenceScanStatus status = evidence.findById(stored.fileId()).orElseThrow().scanStatus();
             log.info("event=milestone_evidence_uploaded contractId={} milestoneId={} fileId={} party={} status={}",
                     command.contractId(), milestone.milestoneId(), stored.fileId(), role, status);

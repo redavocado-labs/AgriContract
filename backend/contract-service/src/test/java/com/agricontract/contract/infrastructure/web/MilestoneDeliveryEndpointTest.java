@@ -318,6 +318,32 @@ class MilestoneDeliveryEndpointTest {
         assertThat(command.getValue().presentedContentHash()).isEqualTo(HASH);
     }
 
+    @Test
+    void theNotes_reachTheUseCases_andAnEmptyOrTooLongOneIs400() throws Exception {
+        String consent = "\"statementVersion\":\"1.1\",\"presentedContentHash\":\"" + HASH + "\"";
+        String flagBody = "{\"issueType\":\"QUALITY\",\"consent\":{" + consent + "},\"note\":\"%s\"}";
+        String respondBody = "{" + consent + ",\"note\":\"%s\"}";
+        for (String bad : List.of("", "  ", "x".repeat(1001))) {
+            mvc.perform(flagRequest("BUYER", flagBody.formatted(bad))).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+            mvc.perform(respondRequest("SELLER", respondBody.formatted(bad))).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        verify(flag, never()).execute(any());
+        verify(respond, never()).execute(any());
+
+        mvc.perform(flagRequest("BUYER", flagBody.formatted("x".repeat(1000)))).andExpect(status().isNoContent());
+        mvc.perform(respondRequest("SELLER", respondBody.formatted("still dry"))).andExpect(status().isNoContent());
+        ArgumentCaptor<MilestoneEvidenceCommands.Flag> flagged =
+                ArgumentCaptor.forClass(MilestoneEvidenceCommands.Flag.class);
+        verify(flag).execute(flagged.capture());
+        assertThat(flagged.getValue().note()).hasSize(1000);
+        ArgumentCaptor<MilestoneEvidenceCommands.Respond> answered =
+                ArgumentCaptor.forClass(MilestoneEvidenceCommands.Respond.class);
+        verify(respond).execute(answered.capture());
+        assertThat(answered.getValue().note()).isEqualTo("still dry");
+    }
+
     private static MockHttpServletRequestBuilder flagRequest(String role, String body) {
         return post("/api/v1/contracts/{c}/milestones/{m}/flag", CONTRACT, MILESTONE).principal(auth(role))
                 .header("Idempotency-Key", UUID.randomUUID().toString())

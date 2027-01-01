@@ -27,6 +27,9 @@ public interface MilestoneEvidenceRepository {
     /** Every file recorded for this milestone, oldest first. */
     List<MilestoneEvidenceFile> findByMilestoneId(String milestoneId);
 
+    /** Every evidence file of the contract's milestones, newest first. */
+    List<MilestoneEvidenceFile> findByContractId(String contractId);
+
     void insert(MilestoneEvidenceFile file, String idempotencyKey);
 
     /**
