@@ -33,4 +33,20 @@ class LayerRulesTest {
                 .noneMatch(line -> line.contains(UseCaseJob.class.getSimpleName()))
                 .noneMatch(line -> line.contains(PortAdapter.class.getSimpleName()));
     }
+
+    @Test
+    void codeThatHopsThreadsIsRefused_becauseTheCorrelationIdStaysBehind() {
+        EvaluationResult result = LayerRules.staysOnItsThread(ROOT).evaluate(classes);
+
+        assertThat(result.getFailureReport().getDetails())
+                .allMatch(line -> line.contains("ThreadHopper"))
+                .anyMatch(line -> line.contains("annotated") && line.contains("@Async"))
+                .anyMatch(line -> line.contains("runAsync"))
+                .anyMatch(line -> line.contains("newFixedThreadPool"))
+                .anyMatch(line -> line.contains("submit"))
+                .anyMatch(line -> line.contains("java.lang.Thread"))
+                .anyMatch(line -> line.contains("parallelStream"));
+        assertThat(LayerRules.forService(ROOT).evaluate(classes).getFailureReport().getDetails())
+                .as("every service gets the rule through forService").anyMatch(line -> line.contains("ThreadHopper"));
+    }
 }

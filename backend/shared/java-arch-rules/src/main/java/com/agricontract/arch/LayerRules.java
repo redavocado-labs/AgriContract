@@ -5,6 +5,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.AccessTarget;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
@@ -19,6 +20,7 @@ import java.util.stream.Collectors;
 public final class LayerRules {
 
     private static final String VALUE_ANNOTATION = "org.springframework.beans.factory.annotation.Value";
+    private static final String ASYNC = "org.springframework.scheduling.annotation.Async";
     private static final Set<String> ALLOWED_SPRING_STEREOTYPES = Set.of(
             "org.springframework.stereotype.Service", "org.springframework.stereotype.Component");
     private static final DescribedPredicate<JavaClass> SPRING_OR_TRANSACTION =
@@ -52,7 +54,45 @@ public final class LayerRules {
                         .because("use cases take application.dto commands and reach messaging through their own ports;"
                                 + " EventEnvelope, OutboxWriter and ProcessedEventStore stay in infrastructure"))
                 .and(classes().that().resideInAPackage(application)
-                        .should(useSpringStereotypesOnly(allowedValueUsers)));
+                        .should(useSpringStereotypesOnly(allowedValueUsers)))
+                .and(staysOnItsThread(rootPackage));
+    }
+
+    /**
+     * D185: the correlationId of logs and root events lives in the MDC of one thread. Code that needs another thread
+     * must copy the id there and clear it in finally; it then gets its own exception to this rule, in review.
+     */
+    static ArchRule staysOnItsThread(String rootPackage) {
+        return noClasses().that().resideInAPackage(rootPackage + "..")
+                .should(useAnotherThread())
+                .as("code stays on the thread of its request, message or job, or the correlationId is lost (D185)");
+    }
+
+    private static ArchCondition<JavaClass> useAnotherThread() {
+        return new ArchCondition<>("hand work to another thread") {
+            @Override
+            public void check(JavaClass source, ConditionEvents events) {
+                if (source.isAnnotatedWith(ASYNC)) {
+                    events.add(SimpleConditionEvent.satisfied(source, source.getName() + " is @Async"));
+                }
+                source.getMethods().stream().filter(method -> method.isAnnotatedWith(ASYNC)).forEach(method ->
+                        events.add(SimpleConditionEvent.satisfied(method, method.getFullName() + " is @Async")));
+                source.getCodeUnitCallsFromSelf().stream().filter(call -> startsThread(call.getTarget()))
+                        .forEach(call -> events.add(SimpleConditionEvent.satisfied(call, call.getDescription())));
+            }
+        };
+    }
+
+    private static boolean startsThread(AccessTarget.CodeUnitCallTarget target) {
+        JavaClass owner = target.getOwner();
+        return owner.getName().equals("java.util.concurrent.Executors")
+                || owner.isAssignableTo("java.util.concurrent.Executor")
+                || owner.isAssignableTo(Thread.class)
+                        && Set.of("<init>", "start", "startVirtualThread", "ofVirtual", "ofPlatform")
+                                .contains(target.getName())
+                || owner.isAssignableTo("java.util.concurrent.CompletableFuture") && target.getName().endsWith("Async")
+                || target.getName().equals("parallelStream")
+                || target.getName().equals("parallel") && owner.getName().startsWith("java.util.stream.");
     }
 
     /**
