@@ -144,9 +144,12 @@ Mọi quyết định ghi audit metadata; việc đưa quyết định KYC vào 
   "verificationStatus": "VERIFIED",
   "authorizationExpiresAt": "2027-06-30T16:59:59.999Z",
   "lockedUntil": null,
-  "recoveryPending": false
+  "recoveryPending": false,
+  "phone": "0912345678"
 }
 ```
+
+`phone` (01/01/2027, D186, planned): số điện thoại trong hồ sơ, đúng như đã lưu, `null` khi chưa có. Chỉ contract-service dùng, để hai bên của hợp đồng đang `ACTIVE` liên lạc giao hàng (`getCounterpartyContact`, Điều khoản sử dụng 9.1). Không ghi số này ra log.
 
 `recoveryPending` (30/12/2026, #876, planned): `true` khi tài khoản có yêu cầu khôi phục ở `WAITING`/`OBJECTED` (§14); contract-service từ chối ký. Thiếu field = `false` cho tới khi #876 xong.
 
