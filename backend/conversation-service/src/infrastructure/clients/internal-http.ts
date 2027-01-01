@@ -1,3 +1,4 @@
+import { correlationHeaders } from '@agricontract/eventing';
 import { DependencyUnavailableError } from '../../application/errors';
 
 /** Inside the gateway's read timeout, so a slow dependency is a 503 the caller sees. */
@@ -31,6 +32,7 @@ export async function internalGet(
       headers: {
         Accept: 'application/json',
         'X-Internal-Secret': options.secret,
+        ...correlationHeaders(),
       },
       signal: AbortSignal.timeout(options.timeoutMs ?? INTERNAL_TIMEOUT_MS),
     });

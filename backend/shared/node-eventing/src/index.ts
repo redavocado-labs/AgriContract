@@ -18,6 +18,13 @@ export type {
   SubjectType,
   ValidationResult,
 } from './envelope.js';
+export {
+  correlationHeaders,
+  correlationMiddleware,
+  currentCorrelationId,
+  requestCorrelationId,
+  runWithCorrelationId,
+} from './correlation.js';
 export { InvalidEnvelopeError, NonRetryableError, isNonRetryable } from './errors.js';
 export { Outbox, OutboxPoller, toPublishMessage } from './outbox.js';
 export type { OutboxPollerOptions, PollResult } from './outbox.js';

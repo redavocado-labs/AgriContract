@@ -1,3 +1,4 @@
+import { runWithCorrelationId } from '@agricontract/eventing';
 import {
   BUYER_ORG,
   BUYER_USER,
@@ -35,6 +36,27 @@ describe('MembershipClient', () => {
     baseUrl: 'http://user-service:8081',
     secret: 'internal',
     fetch: fetchImpl,
+  });
+
+  it('forwards the correlationId of the request, and none outside one (D185)', async () => {
+    const fetchImpl = jest.fn(() => json(200, MEMBER));
+    const find = () =>
+      new MembershipClient(http(fetchImpl), 0).find(BUYER_USER, {
+        fresh: true,
+      });
+    const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+
+    await runWithCorrelationId(id, find);
+    await find();
+
+    const calls = fetchImpl.mock.calls as unknown as Array<
+      [string, RequestInit]
+    >;
+    expect(
+      calls.map(([, init]) =>
+        new Headers(init.headers).get('X-Correlation-Id'),
+      ),
+    ).toEqual([id, null]);
   });
 
   it('asks getOrganizationMembershipInternal with X-Internal-Secret', async () => {

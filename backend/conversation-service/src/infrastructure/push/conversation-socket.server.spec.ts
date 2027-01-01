@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { currentCorrelationId } from '@agricontract/eventing';
 import WebSocket from 'ws';
 import {
   FakeListingOwners,
@@ -110,6 +111,19 @@ describe('ConversationSocketServer (push only, design §3)', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(received).toEqual([]);
+  });
+
+  it('checks the membership under the correlationId of the handshake (D185)', async () => {
+    const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+    const ids: Array<string | undefined> = [];
+    jest.spyOn(members, 'find').mockImplementation((userId) => {
+      ids.push(currentCorrelationId());
+      return Promise.resolve(members.members.get(userId) ?? null);
+    });
+
+    await connect({ ...as(BUYER_USER), 'X-Correlation-Id': id });
+
+    expect(ids).toEqual([id]);
   });
 
   it.each([

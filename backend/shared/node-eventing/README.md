@@ -58,6 +58,18 @@ poller.start();          // await poller.stop() on shutdown
 For an event caused by another one, use `deriveEnvelope(cause, {...})`: it sets `causationId = cause.eventId`
 and carries the `correlationId`. Never invent a `causationId` for a root event.
 
+## One correlationId per request or message (D185)
+
+`app.use(correlationMiddleware)` gives each HTTP request its id: a UUID from `X-Correlation-Id`, otherwise a new
+one. `handleDelivery` does the same for a message: the envelope's `correlationId`, otherwise its `eventId`. Inside:
+
+- `currentCorrelationId()` is the id to log, and `requestCorrelationId(req)` the `traceId` of an error answer;
+- `correlationHeaders()` goes on calls to other AgriContract services, never to an outside one;
+- `Outbox.enqueue` writes a root event with this id instead of its own. A derived event and a scheduled job, which
+  has no id here, keep theirs.
+
+Stream and socket listeners may run outside the request: wrap them in `AsyncResource.bind` if they log.
+
 ## Consume an event exactly once
 
 ```ts

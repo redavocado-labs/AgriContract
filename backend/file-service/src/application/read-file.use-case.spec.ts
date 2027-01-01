@@ -1,4 +1,8 @@
-import type { Readable } from 'node:stream';
+import { PassThrough, type Readable } from 'node:stream';
+import {
+  currentCorrelationId,
+  runWithCorrelationId,
+} from '@agricontract/eventing';
 import {
   FakeObjectStorage,
   InMemoryFileRepository,
@@ -104,6 +108,27 @@ describe('ReadFileUseCase', () => {
     await expect(
       readFile.execute('8c1d1a52-3f5e-4b8e-9d1a-0b0c0d0e0f10'),
     ).rejects.toBeInstanceOf(FileMetadataUnavailableError);
+  });
+
+  it('logs changed bytes under the id of its own request, whatever drives the stream (D185)', async () => {
+    const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+    const stored = givenStoredFile(files, storage, pdf);
+    const source = new PassThrough();
+    jest.spyOn(storage, 'get').mockResolvedValue(source);
+    const ids: Array<string | undefined> = [];
+    readFile = new ReadFileUseCase(storage, files, {
+      error: () => ids.push(currentCorrelationId()),
+    });
+
+    const { body } = await runWithCorrelationId(id, () =>
+      readFile.execute(stored.fileId),
+    );
+    source.end(Buffer.alloc(pdf.length));
+
+    await expect(readAll(body)).rejects.toBeInstanceOf(
+      StoredBytesMismatchError,
+    );
+    expect(ids).toEqual([id]);
   });
 
   describe('the bytes are checked against the row as they pass', () => {

@@ -6,8 +6,7 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
-import { DeadLetterError } from '@agricontract/eventing';
-import { randomUUID } from 'node:crypto';
+import { DeadLetterError, requestCorrelationId } from '@agricontract/eventing';
 import type { Request, Response } from 'express';
 import {
   FileFailedError,
@@ -62,8 +61,7 @@ export class ErrorEnvelopeFilter implements ExceptionFilter {
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
     const mapped = map(exception);
-    // The gateway's id, as in the Java services; an internal call may come without one.
-    const traceId = req.get('X-Correlation-Id')?.trim() || randomUUID();
+    const traceId = requestCorrelationId(req);
 
     if (mapped.log) {
       const line = `${req.method} ${req.path} -> ${mapped.status} ${mapped.code}: ${mapped.log} [traceId ${traceId}]`;

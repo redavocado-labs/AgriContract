@@ -5,6 +5,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { runWithCorrelationId } from '@agricontract/eventing';
 import {
   FileNotReadyError,
   FileServiceRejectedError,
@@ -68,6 +69,19 @@ describe('FileServiceClient', () => {
     expect(requests[0].method).toBe('GET');
     expect(requests[0].url).toBe(`/internal/v1/files/${FILE_ID}`);
     expect(requests[0].headers['x-internal-secret']).toBe(SECRET);
+  });
+
+  it('forwards the correlationId of the message, and none outside one (D185)', async () => {
+    handle = (_req, res) => res.end(PDF);
+    const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+
+    await runWithCorrelationId(id, () => client().readReady(FILE_ID));
+    await client().readReady(FILE_ID);
+
+    expect(requests.map((r) => r.headers['x-correlation-id'])).toEqual([
+      id,
+      undefined,
+    ]);
   });
 
   it('accepts a base URL with a trailing slash and a chunked body', async () => {

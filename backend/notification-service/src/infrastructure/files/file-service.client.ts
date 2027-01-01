@@ -1,3 +1,4 @@
+import { correlationHeaders } from '@agricontract/eventing';
 import {
   FileNotReadyError,
   FileServiceRejectedError,
@@ -54,7 +55,10 @@ export class FileServiceClient implements DocumentFiles {
     try {
       response = await this.fetch(url, {
         method: 'GET',
-        headers: { 'X-Internal-Secret': this.internalSecret },
+        headers: {
+          'X-Internal-Secret': this.internalSecret,
+          ...correlationHeaders(),
+        },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {

@@ -73,6 +73,7 @@ jobs:
               # Read by test/event-contracts.spec.ts and test/topology-contract.spec.ts
               - 'contracts/**'
             pricing:
+              - 'backend/shared/node-eventing/**'
               - 'backend/shared/node-arch-rules/**'
               - 'backend/pricing-service/**'
             file:
@@ -563,8 +564,11 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: backend/pricing-service/package-lock.json
+          cache-dependency-path: |
+            backend/shared/node-eventing/package-lock.json
+            backend/pricing-service/package-lock.json
 
+      # postinstall builds shared/node-eventing, which the service imports.
       - name: Typecheck, test and build
         working-directory: backend/pricing-service
         env:

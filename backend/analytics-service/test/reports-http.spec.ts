@@ -129,12 +129,13 @@ describe('GET /api/v1/analytics/* (Nest)', () => {
     },
   );
 
-  it("answers with the gateway's X-Correlation-Id as traceId, or a new UUID when it is blank", async () => {
+  it("answers with the gateway's X-Correlation-Id as traceId, or a new UUID when it is not a UUID", async () => {
     const failed = (id: string) => get('/terminations', { ...admin, 'X-Correlation-Id': id });
-    const res = await failed('trace-123');
-    assert.equal(((await res.json()) as { traceId: string }).traceId, 'trace-123');
-    assert.equal(res.headers.get('x-trace-id'), 'trace-123');
-    assert.match(((await (await failed(' ')).json()) as { traceId: string }).traceId, /^[0-9a-f-]{36}$/);
+    const id = '5b1f0c52-7d0e-4c39-9d1a-2f6f0f4f7a10';
+    const res = await failed(id);
+    assert.equal(((await res.json()) as { traceId: string }).traceId, id);
+    assert.equal(res.headers.get('x-trace-id'), id);
+    assert.match(((await (await failed('trace-123')).json()) as { traceId: string }).traceId, /^[0-9a-f-]{36}$/);
   });
 
   it('503 while the database is not reachable yet', async () => {

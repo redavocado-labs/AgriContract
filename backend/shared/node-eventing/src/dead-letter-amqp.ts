@@ -6,6 +6,7 @@ import {
   type AmqpMessageLike,
   type MessageConsumer,
 } from './amqp.js';
+import { messageCorrelationId, runWithCorrelationId } from './correlation.js';
 import type { DeadLetters, DeadMessage, StoredDeadLetter } from './dead-letter.js';
 import { UUID_PATTERN, isPlainObject, isRfc3339DateTime, parseEnvelope } from './envelope.js';
 import { NonRetryableError } from './errors.js';
@@ -158,7 +159,8 @@ export async function startDeadLetterIntake(options: DeadLetterIntakeOptions): P
     const { consumerTag } = await channel.consume(
       `${queue}.dlq`,
       (msg) => {
-        if (msg) last = last.then(() => move(queue, msg));
+        if (!msg) return;
+        last = last.then(() => runWithCorrelationId(messageCorrelationId(msg.content), () => move(queue, msg)));
       },
       { noAck: false },
     );

@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { correlationMiddleware } from '@agricontract/eventing';
 import type { AddressInfo } from 'node:net';
 import { PricingModule, type AppDeps } from '../src/infrastructure/nest/pricing.module';
 import { FakeCache, GATEWAY_SECRET, InMemoryPriceHistory, memoryLogger, type LogLine } from './fakes';
@@ -29,6 +30,7 @@ export async function startApp(overrides: Partial<AppDeps> = {}): Promise<TestAp
     }),
     { bodyParser: false, logger: false },
   );
+  app.use(correlationMiddleware); // as main.ts
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as AddressInfo;
   return {

@@ -1,3 +1,4 @@
+import { messageCorrelationId, runWithCorrelationId } from './correlation.js';
 import type { HandleOutcome } from './dedupe.js';
 import { isNonRetryable } from './errors.js';
 import { consoleLogger, type EventPublisher, type Logger, type PublishMessage } from './ports.js';
@@ -160,8 +161,14 @@ export type DeliveryResult = 'ACK_PROCESSED' | 'ACK_DUPLICATE' | 'DEAD_LETTERED'
  *
  * Never rejects because of the channel: amqplib throws from ack/nack once the channel is closed, and
  * that must neither crash the service (unhandled rejection) nor be mistaken for a handler failure.
+ *
+ * Everything it runs and logs, retries included, has the message's correlationId (D185).
  */
 export async function handleDelivery(msg: AmqpMessageLike, options: ConsumeOptions): Promise<DeliveryResult> {
+  return runWithCorrelationId(messageCorrelationId(msg.content), () => deliver(msg, options));
+}
+
+async function deliver(msg: AmqpMessageLike, options: ConsumeOptions): Promise<DeliveryResult> {
   const logger = options.logger ?? consoleLogger;
   const maxAttempts = Math.max(1, options.maxAttempts ?? 3);
   const multiplier = options.backoffMultiplier ?? 2;
