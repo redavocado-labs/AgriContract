@@ -4,6 +4,7 @@ import com.agricontract.escrow.application.dto.StatementLedgerEntry;
 import com.agricontract.escrow.application.exception.BankLedgerUnavailableException;
 import com.agricontract.escrow.application.port.BankLedgerReader;
 import com.agricontract.escrow.domain.model.LedgerEntryView;
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -92,7 +93,7 @@ public class HttpBankLedgerReader implements BankLedgerReader {
     }
 
     private <T> List<T> read(String query, Function<JsonNode, T> parseEntry) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/bank/ledger?" + query))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(baseUri.resolve("internal/v1/bank/ledger?" + query)))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .header("Accept", "application/json")

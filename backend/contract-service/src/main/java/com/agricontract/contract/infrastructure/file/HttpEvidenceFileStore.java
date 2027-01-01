@@ -5,6 +5,7 @@ import com.agricontract.contract.application.exception.FileServiceFailedExceptio
 import com.agricontract.contract.application.exception.FileServiceUnavailableException;
 import com.agricontract.contract.application.port.EvidenceFileStore;
 import com.agricontract.contract.domain.model.milestone.EvidenceScanStatus;
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -54,7 +55,7 @@ public class HttpEvidenceFileStore implements EvidenceFileStore {
     @Override
     public StoredFile storeOnBehalfOf(String actingUserId, String idempotencyKey, String contentType,
                                       long contentLength, InputStream body) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files"))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(baseUri.resolve("internal/v1/files")))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .header("X-Acting-User-Id", actingUserId)
@@ -79,8 +80,8 @@ public class HttpEvidenceFileStore implements EvidenceFileStore {
 
     @Override
     public void confirmAttached(String fileId) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId
-                        + "/confirm-attached"))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId
+                        + "/confirm-attached")))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 // One confirmation per file: the same key on every retry.
@@ -100,7 +101,7 @@ public class HttpEvidenceFileStore implements EvidenceFileStore {
      */
     @Override
     public FileContent read(String fileId) {
-        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId))
+        HttpRequest request = CorrelationIds.forward(HttpRequest.newBuilder(baseUri.resolve("internal/v1/files/" + fileId)))
                 .timeout(readTimeout)
                 .header("X-Internal-Secret", internalSecret)
                 .GET()
