@@ -47,6 +47,11 @@ public record EventEnvelope(
         }
     }
 
+    public EventEnvelope withCorrelationId(String id) {
+        return new EventEnvelope(eventId, eventType, eventVersion, occurredAt, producer, aggregateId, id, causationId,
+                subject, payload);
+    }
+
     static void requireText(String value, String field) {
         if (value == null || value.isEmpty()) {
             throw new IllegalArgumentException(field + " is required");
