@@ -1,5 +1,6 @@
 package com.agricontract.inspection.infrastructure.files;
 
+import com.agricontract.eventing.correlation.CorrelationIds;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ class FileServiceClientTest {
     AtomicReference<String> actingUser = new AtomicReference<>();
     AtomicReference<String> idempotency = new AtomicReference<>();
     AtomicReference<String> secret = new AtomicReference<>();
+    AtomicReference<String> correlation = new AtomicReference<>();
 
     @BeforeEach void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -30,6 +32,7 @@ class FileServiceClientTest {
             actingUser.set(exchange.getRequestHeaders().getFirst("X-Acting-User-Id"));
             idempotency.set(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
             secret.set(exchange.getRequestHeaders().getFirst("X-Internal-Secret"));
+            correlation.set(exchange.getRequestHeaders().getFirst(CorrelationIds.HEADER));
             String path = exchange.getRequestURI().getPath();
             if (path.endsWith("confirm-attached")) { exchange.sendResponseHeaders(204, -1); }
             else if (exchange.getRequestMethod().equals("POST")) {
@@ -83,6 +86,26 @@ class FileServiceClientTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> client.storeOnBehalfOf(actor, "key", "application/pdf", 10485761, new ByteArrayInputStream(new byte[0])))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void forwardsCorrelationOnlyInsideContextForEveryOperation() {
+        String id = UUID.randomUUID().toString();
+        client.getReady(file);
+        assertThat(correlation.get()).isNull();
+        try (var scope = CorrelationIds.open(id)) {
+            byte[] bytes = "report".getBytes(StandardCharsets.UTF_8);
+            client.storeOnBehalfOf(actor, "key", "application/pdf", bytes.length, new ByteArrayInputStream(bytes));
+            assertThat(correlation.get()).isEqualTo(id);
+            client.getReady(file);
+            assertThat(correlation.get()).isEqualTo(id);
+            client.read(file);
+            assertThat(correlation.get()).isEqualTo(id);
+            client.confirmAttached(file);
+            assertThat(correlation.get()).isEqualTo(id);
+            assertThat(CorrelationIds.current()).contains(id);
+        }
+        client.getReady(file);
+        assertThat(correlation.get()).isNull();
     }
 
     @Test void rejectsBodyLengthMismatch() {
