@@ -8,6 +8,7 @@ import com.agricontract.contract.domain.model.inspection.InspectionRequestReason
 import com.agricontract.contract.domain.model.milestone.Milestone;
 import com.agricontract.contract.domain.model.milestone.SellerWeighDeclaration;
 import com.agricontract.contract.domain.model.remedy.RemedyDecision;
+import com.agricontract.contract.domain.model.replacement.ReplacementProposal;
 import com.agricontract.contract.domain.model.termination.ContractTermination;
 import com.agricontract.contract.domain.model.termination.MutualTerminationProposal;
 
@@ -220,6 +221,12 @@ public interface ContractEventPublisher {
 
     /** notification.mutual_termination_proposed_requested (D105): to the other party only. */
     void mutualTerminationProposedRequested(Contract contract, MutualTerminationProposal proposal);
+
+    /**
+     * notification.mutual_replacement_proposed_requested (D128, #826): to the other party only, about the contract that
+     * would be replaced.
+     */
+    void mutualReplacementProposedRequested(Contract contract, ReplacementProposal proposal);
 
     /**
      * notification.milestone_funding_status_requested. operatorEmail is added as an OPERATOR recipient when the status
