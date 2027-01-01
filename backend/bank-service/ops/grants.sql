@@ -13,3 +13,7 @@ GRANT SELECT, INSERT, UPDATE (status, released_at, unlock_nonce, unlock_reason, 
     ON bank_db.system_lock TO 'bank_runtime'@'%';
 -- D122 demo switch: set on and off by the demo operator (upsert), never deleted.
 GRANT SELECT, INSERT, UPDATE ON bank_db.demo_insufficient_funds TO 'bank_runtime'@'%';
+-- Dead letters (#258): the status of a letter changes; its trail is append-only.
+GRANT SELECT, INSERT, UPDATE ON bank_db.dead_letter TO 'bank_runtime'@'%';
+GRANT SELECT, INSERT ON bank_db.dead_letter_action TO 'bank_runtime'@'%';
+GRANT SELECT, INSERT ON bank_db.processed_event TO 'bank_runtime'@'%';

@@ -64,7 +64,8 @@ class AuditHashChainMySqlTest {
         runtime = new JdbcTemplate(source);
         repository = new JdbcAuditRecordRepository(runtime);
         transactions = new SpringTransactionRunner(new DataSourceTransactionManager(source));
-        ingest = new IngestAuditEventUseCaseImpl(repository, transactions, Clock.systemUTC());
+        ingest = new IngestAuditEventUseCaseImpl(repository, transactions, Clock.systemUTC(),
+                (user, event) -> { });
         verify = new VerifyAuditChainUseCaseImpl(repository);
     }
 

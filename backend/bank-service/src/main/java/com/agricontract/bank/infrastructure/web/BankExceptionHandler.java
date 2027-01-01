@@ -2,16 +2,19 @@ package com.agricontract.bank.infrastructure.web;
 
 import com.agricontract.bank.application.exception.InvalidLedgerQueryException;
 import com.agricontract.bank.application.exception.VerifierRequestException;
+import com.agricontract.web.error.ApiException;
 import com.agricontract.web.error.ErrorEnvelope;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -45,6 +48,18 @@ public class BankExceptionHandler {
             case VALIDATION_ERROR -> HttpStatus.BAD_REQUEST;
         };
         return envelope(status, ex.code().name(), ex.getMessage(), request);
+    }
+
+    /** The shared DLQ operations (#258). */
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ErrorEnvelope> handleApi(ApiException ex, HttpServletRequest request) {
+        return envelope(ex.getStatus(), ex.getCode(), ex.getMessage(), request);
+    }
+
+    /** As the shared handler: a client error that Spring would otherwise leave to the 500 below. */
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ErrorEnvelope> handleMalformed(Exception ex, HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Malformed request", request);
     }
 
     @ExceptionHandler(Exception.class)

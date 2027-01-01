@@ -121,7 +121,7 @@ class IngestAuditEventUseCaseImplTest {
         }
     };
     final IngestAuditEventUseCaseImpl useCase = new IngestAuditEventUseCaseImpl(repository, transactions,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), (user, event) -> { });
     ListAppender<ILoggingEvent> logs;
     Logger logger;
 

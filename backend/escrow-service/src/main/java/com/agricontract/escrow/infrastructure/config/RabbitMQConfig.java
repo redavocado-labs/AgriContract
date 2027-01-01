@@ -2,8 +2,10 @@ package com.agricontract.escrow.infrastructure.config;
 
 import com.agricontract.escrow.application.exception.InvalidEventPayloadException;
 import com.agricontract.escrow.domain.exception.InvalidDepositLegException;
+import com.agricontract.eventing.deadletter.DeadLetterQueues;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
@@ -20,6 +22,7 @@ import org.springframework.retry.policy.SimpleRetryPolicy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Configuration
 public class RabbitMQConfig {
@@ -42,6 +45,14 @@ public class RabbitMQConfig {
     public static final String SEIZE_FAILED_QUEUE = "escrow-svc.bank.seize_failed";
     // OPERATOR RetryRemedyLegs (#609, D93).
     public static final String REMEDY_RETRY_QUEUE = "escrow-svc.contract.remedy_retry_requested";
+    /** Consumed by the shared listener to cancel the replay proposals of a locked staff member (#258). */
+    public static final String STAFF_QUEUE = "escrow-svc." + DeadLetterQueues.STAFF_ACCOUNT_CHANGED;
+    /** Every one is about money or staff accounts, so every replay needs an ADMIN (governance design 8b.1). */
+    static final Set<String> QUEUES = Set.of(CONTRACT_SIGNED_QUEUE, LOCK_COMPLETED_QUEUE, LOCK_FAILED_QUEUE,
+            DEPOSIT_LOCK_RETRY_QUEUE, ACTIVATION_REFUND_QUEUE, REFUND_COMPLETED_QUEUE, REFUND_FAILED_QUEUE,
+            RELEASE_COMPLETED_QUEUE, RELEASE_FAILED_QUEUE, MILESTONE_FUNDING_RETRY_QUEUE,
+            MILESTONE_FUNDING_REQUESTED_QUEUE, MILESTONE_SETTLED_QUEUE, REMEDY_FINALIZED_QUEUE, SEIZE_COMPLETED_QUEUE,
+            SEIZE_FAILED_QUEUE, REMEDY_RETRY_QUEUE, STAFF_QUEUE);
 
     // One Declarables bean on purpose: DlqMonitor reads the .dlq queues from it.
     // The bank.lock_* queues are read by BankLockResultConsumer (#102). They must always exist: bank's outbox poller
@@ -77,7 +88,15 @@ public class RabbitMQConfig {
         bindWithDlq(declarables, SEIZE_FAILED_QUEUE, bank, "bank.seize_failed", dlx);
         // OPERATOR RetryRemedyLegs (#609, D93), read by RemedyRetryRequestedConsumer.
         bindWithDlq(declarables, REMEDY_RETRY_QUEUE, contracts, "contract.remedy_retry_requested", dlx);
+        TopicExchange user = new TopicExchange("agricontract.user", true, false);
+        declarables.add(user);
+        bindWithDlq(declarables, STAFF_QUEUE, user, DeadLetterQueues.STAFF_ACCOUNT_CHANGED, dlx);
         return new Declarables(declarables);
+    }
+
+    @Bean
+    DeadLetterQueues deadLetterQueues() {
+        return new DeadLetterQueues("escrow", List.copyOf(QUEUES), QUEUES, STAFF_QUEUE);
     }
 
     private static void bindWithDlq(List<Declarable> declarables, String queueName, TopicExchange exchange,
@@ -88,6 +107,8 @@ public class RabbitMQConfig {
         declarables.add(dlq);
         declarables.add(BindingBuilder.bind(queue).to(exchange).with(routingKey));
         declarables.add(BindingBuilder.bind(dlq).to(dlx).with(routingKey));
+        // A replayed message (#258) carries its queue's own name: it would be lost if it failed again.
+        declarables.add(BindingBuilder.bind(dlq).to(dlx).with(queueName));
     }
 
     // JSON <-> Object converter, shared by both the sender (rabbitTemplate) and receiver (rabbitListenerContainerFactory) below
@@ -121,6 +142,8 @@ public class RabbitMQConfig {
     public RetryOperationsInterceptor retryInterceptor() {
         Map<Class<? extends Throwable>, Boolean> retryableExceptions = Map.of(
                 InvalidEventPayloadException.class, false,
+                // The shared staff listener's answer to a broken payload (#258).
+                AmqpRejectAndDontRequeueException.class, false,
                 // A payload that passed the schema but breaks a deposit rule will not pass on a retry either.
                 InvalidDepositLegException.class, false
         );

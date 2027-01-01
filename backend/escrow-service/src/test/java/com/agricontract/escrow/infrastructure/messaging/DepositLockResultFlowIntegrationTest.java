@@ -54,7 +54,7 @@ class DepositLockResultFlowIntegrationTest {
     static final String DEPOSIT_EVENTS = "test.result-flow.deposit-locked";
     static final String LOCK_FAILED_EVENTS = "test.result-flow.deposit-lock-failed";
     static final String REFUND_COMPLETED_EVENTS = "test.result-flow.activation-refund-completed";
-    static final String COMPLETED_DLQ = RabbitMQConfig.LOCK_COMPLETED_QUEUE + ".dlq";
+    static final String COMPLETED_QUEUE = RabbitMQConfig.LOCK_COMPLETED_QUEUE;
     static final ObjectMapper JSON = new ObjectMapper();
 
     static {
@@ -102,7 +102,7 @@ class DepositLockResultFlowIntegrationTest {
         admin.purgeQueue(REFUND_COMPLETED_EVENTS, false);
         admin.purgeQueue(LOCK_COMMANDS, false);
         admin.purgeQueue(DEPOSIT_EVENTS, false);
-        admin.purgeQueue(COMPLETED_DLQ, false);
+        DeadLetterRows.clear(jdbc);
     }
 
     @Test
@@ -474,7 +474,7 @@ class DepositLockResultFlowIntegrationTest {
         payload(stranger).put("sourceEventId", UUID.randomUUID().toString());
         send(stranger);
 
-        assertThat(rabbit.receive(COMPLETED_DLQ, 20_000)).isNotNull();
+        assertThat(DeadLetterRows.takeOne(jdbc, COMPLETED_QUEUE)).isNotNull();
         assertThat(status(commands.get("LOCK_BUYER_DEPOSIT"))).isEqualTo("REQUESTED");
     }
 

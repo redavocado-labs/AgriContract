@@ -35,7 +35,8 @@ class DocumentSigningKeyChainTest {
         }
     };
     final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    final IngestAuditEventUseCase ingest = new IngestAuditEventUseCaseImpl(records, transactions, clock);
+    final IngestAuditEventUseCase ingest = new IngestAuditEventUseCaseImpl(records, transactions, clock,
+            (user, event) -> { });
     final List<List<String>> alerts = new ArrayList<>();
     final List<String> digests = new ArrayList<>();
     final List<String> broken = new ArrayList<>();

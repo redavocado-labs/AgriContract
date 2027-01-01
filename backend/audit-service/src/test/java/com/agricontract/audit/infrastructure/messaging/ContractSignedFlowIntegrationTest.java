@@ -1,5 +1,10 @@
 package com.agricontract.audit.infrastructure.messaging;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.MockMvc;
+import com.agricontract.eventing.deadletter.DeadLetterController;
 import com.agricontract.audit.infrastructure.config.RabbitConfiguration;
 import com.agricontract.audit.application.dto.AuditIngestCommand;
 import com.agricontract.audit.application.usecase.IngestAuditEventUseCase;
@@ -42,6 +47,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -59,6 +66,9 @@ class ContractSignedFlowIntegrationTest {
             .withPassword("test-only-migration-password").withEnv("MYSQL_ROOT_HOST", "%");
     static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:3.13-management");
     static final ObjectMapper JSON = new ObjectMapper();
+    private static final String MESSAGES = "/api/v1/admin/dlq/audit/messages";
+    private static final String DLQ_OPERATOR = UUID.randomUUID().toString();
+    private static final String DLQ_ADMIN = UUID.randomUUID().toString();
 
     static {
         MYSQL.start();
@@ -119,6 +129,7 @@ class ContractSignedFlowIntegrationTest {
     @Autowired InternalAuditRecordsController internalAuditRecordsController;
     @Autowired InternalSecretFilter internalSecretFilter;
     @Autowired JdbcTemplate jdbc;
+    @Autowired DeadLetterController deadLetterController;
     @Autowired com.agricontract.audit.application.usecase.ReadAuditTrailUseCase trails;
 
     static JdbcTemplate root() {
@@ -457,7 +468,6 @@ class ContractSignedFlowIntegrationTest {
     @BeforeEach
     void purge() {
         admin.purgeQueue(RabbitConfiguration.CONTRACT_SIGNED_QUEUE, false);
-        admin.purgeQueue(RabbitConfiguration.CONTRACT_SIGNED_DLQ, false);
     }
 
     // ---- #255: the catalog events ----
@@ -520,11 +530,7 @@ class ContractSignedFlowIntegrationTest {
         Map<String, Object> envelope = CatalogEventConsumerTest.envelope("remedy.finalized", payload);
         sendTo(CatalogEvent.CONTRACTS, envelope);
 
-        String dlq = CatalogEvent.queue("remedy.finalized") + ".dlq";
-        await().atMost(Duration.ofSeconds(20)).until(() -> {
-            Message dead = rabbit.receive(dlq, 500);
-            return dead != null && JSON.readTree(dead.getBody()).get("eventId").asText().equals(envelope.get("eventId"));
-        });
+        deadLetter(CatalogEvent.queue("remedy.finalized"), envelope.get("eventId"));
         assertThat(count("source_event_id", (String) envelope.get("eventId"))).isZero();
     }
 
@@ -575,10 +581,7 @@ class ContractSignedFlowIntegrationTest {
         ContractSignedConsumerTest.payload(event).remove("signedContentHash");
         send(event);
 
-        await().atMost(Duration.ofSeconds(20)).until(() -> {
-            Message dead = rabbit.receive(RabbitConfiguration.CONTRACT_SIGNED_DLQ, 500);
-            return dead != null && JSON.readTree(dead.getBody()).get("eventId").asText().equals(event.get("eventId"));
-        });
+        deadLetter(RabbitConfiguration.CONTRACT_SIGNED_QUEUE, event.get("eventId"));
         assertThat(count("source_event_id", (String) event.get("eventId"))).isZero();
     }
 
@@ -596,5 +599,108 @@ class ContractSignedFlowIntegrationTest {
         Message message = MessageBuilder.withBody(JSON.writeValueAsBytes(event))
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON).build();
         rabbit.send(RabbitConfiguration.CONTRACTS_EXCHANGE, (String) event.get("eventType"), message);
+    }
+
+    // ---- #258: DLQ replay ----
+
+    @Test
+    void aDeadLetterIsReplayedOnlyWithAnAdmin_andASecondFailureComesBackToItsRow() throws Exception {
+        String id = offContractMessage(RabbitConfiguration.CONTRACT_SIGNED_QUEUE);
+
+        act(id, "replay", "OPERATOR", "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PROPOSED"));
+        act(id, "decision", "OPERATOR", "\"approve\":true,").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        act(id, "decision", "ADMIN", "\"approve\":true,").andExpect(status().isOk());
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject("SELECT failure_count FROM dead_letter"
+                + " WHERE dead_letter_id = ? AND status = 'OPEN'", Integer.class, id), count -> count == 2);
+        act(id, "park", "OPERATOR", "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARKED"));
+        act(id, "park", "OPERATOR", "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DEAD_LETTER_STATE_CONFLICT"));
+    }
+
+    @Test
+    void aLockedOperatorLosesTheirProposal() throws Exception {
+        String id = offContractMessage(RabbitConfiguration.CONTRACT_SIGNED_QUEUE);
+        act(id, "replay", "OPERATOR", "").andExpect(jsonPath("$.status").value("PROPOSED"));
+
+        Map<String, Object> payload = CatalogEventConsumerTest.samples().get("user.staff_account_changed");
+        payload.put("userId", DLQ_OPERATOR);
+        payload.put("action", "LOCKED");
+        Map<String, Object> lock = CatalogEventConsumerTest.envelope("user.staff_account_changed", payload);
+        sendTo(CatalogEvent.USER, lock);
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> "OPEN".equals(jdbc.queryForObject(
+                "SELECT status FROM dead_letter WHERE dead_letter_id = ?", String.class, id)));
+    }
+
+    @Test
+    void deadLetters_onlyForStaffThroughTheGateway_andBadRequestsAre4xx() throws Exception {
+        for (String role : List.of("BUYER", "SELLER", "INSPECTOR", "ARBITRATOR")) {
+            dlq().perform(as(get(MESSAGES), role)).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+        for (String role : List.of("OPERATOR", "ADMIN")) {
+            dlq().perform(as(get(MESSAGES), role)).andExpect(status().isOk());
+        }
+        dlq().perform(get(MESSAGES).header("X-User-Id", DLQ_OPERATOR).header("X-User-Role", "OPERATOR"))
+                .andExpect(status().is4xxClientError());
+        dlq().perform(as(get(MESSAGES + "?status=NOPE"), "OPERATOR")).andExpect(status().isBadRequest());
+        act("not-a-uuid", "park", "OPERATOR", "").andExpect(status().isBadRequest());
+        act(UUID.randomUUID().toString(), "park", "OPERATOR", "").andExpect(status().isNotFound());
+    }
+
+    /** A message no consumer accepts, straight to the queue; returns its dead letter id. */
+    private String offContractMessage(String queue) {
+        String eventId = UUID.randomUUID().toString();
+        rabbit.send("", queue, MessageBuilder.withBody(("{\"eventId\":\"" + eventId
+                + "\",\"eventType\":\"off.contract\"}").getBytes(StandardCharsets.UTF_8))
+                .setContentType(MessageProperties.CONTENT_TYPE_JSON).build());
+        return deadLetter(queue, eventId);
+    }
+
+    private String deadLetter(String queue, Object eventId) {
+        String sql = "SELECT dead_letter_id FROM dead_letter WHERE queue = ? AND event_id = ?";
+        await().atMost(Duration.ofSeconds(20)).until(() -> !jdbc.queryForList(sql, queue, eventId).isEmpty());
+        return jdbc.queryForObject(sql, String.class, queue, eventId);
+    }
+
+    private ResultActions act(String id, String operation, String role, String extra) throws Exception {
+        return dlq().perform(as(post(MESSAGES + "/" + id + "/" + operation), role)
+                .header("Idempotency-Key", UUID.randomUUID()).contentType(APPLICATION_JSON)
+                .content("{" + extra + "\"reason\":\"consumer fixed in release 12\"}"));
+    }
+
+    private static MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, String role) {
+        return request.header("X-Gateway-Secret", "test-only-gateway-secret").header("X-User-Role", role)
+                .header("X-User-Id", "OPERATOR".equals(role) ? DLQ_OPERATOR : DLQ_ADMIN);
+    }
+
+    /** The record is the claim: the same lock event again must not cancel a proposal made after an unlock. */
+    @Test
+    void aRepeatedLockEventCancelsNothing() throws Exception {
+        Map<String, Object> payload = CatalogEventConsumerTest.samples().get("user.staff_account_changed");
+        payload.put("userId", DLQ_OPERATOR);
+        payload.put("action", "LOCKED");
+        Map<String, Object> lock = CatalogEventConsumerTest.envelope("user.staff_account_changed", payload);
+        sendTo(CatalogEvent.USER, lock);
+        awaitRows((String) lock.get("eventId"), 1);
+        String id = offContractMessage(RabbitConfiguration.CONTRACT_SIGNED_QUEUE);
+        act(id, "replay", "OPERATOR", "").andExpect(jsonPath("$.status").value("PROPOSED"));
+
+        sendTo(CatalogEvent.USER, lock);
+        // A barrier on the same queue: once it is stored, the repeat before it has been handled.
+        payload.put("userId", UUID.randomUUID().toString());
+        Map<String, Object> barrier = CatalogEventConsumerTest.envelope("user.staff_account_changed", payload);
+        sendTo(CatalogEvent.USER, barrier);
+        awaitRows((String) barrier.get("eventId"), 1);
+
+        assertThat(jdbc.queryForObject("SELECT status FROM dead_letter WHERE dead_letter_id = ?", String.class, id))
+                .isEqualTo("PROPOSED");
+    }
+
+    private MockMvc dlq() {
+        return MockMvcBuilders.standaloneSetup(deadLetterController).setControllerAdvice(new AuditExceptionHandler())
+                .addFilters(gatewayIdentityFilter).build();
     }
 }

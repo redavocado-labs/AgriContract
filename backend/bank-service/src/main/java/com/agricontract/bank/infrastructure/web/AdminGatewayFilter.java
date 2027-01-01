@@ -22,17 +22,21 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * /api/v1/admin/**: only a request the gateway forwarded (one X-Gateway-Secret equal to ours, compared in constant
- * time, and one X-User-Id UUID; 401 otherwise) for a user whose X-User-Role has ADMIN (403 otherwise). No Spring
- * Security, like {@link InternalSecretFilter}.
+ * time, and one X-User-Id UUID; 401 otherwise) for a user whose X-User-Role has ADMIN (403 otherwise). The dead
+ * letters (#258) are open to OPERATOR too; DeadLetterController checks the role of each operation. No Spring Security,
+ * like {@link InternalSecretFilter}.
  */
 @Component
 public class AdminGatewayFilter extends OncePerRequestFilter {
 
     private static final PathPattern ADMIN = PathPatternParser.defaultInstance.parse("/api/v1/admin/**");
+    private static final PathPattern DEAD_LETTERS = PathPatternParser.defaultInstance.parse("/api/v1/admin/dlq/**");
 
     private final byte[] secret;
     private final ObjectMapper json;
@@ -48,7 +52,11 @@ public class AdminGatewayFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         // The path as Spring MVC matches it, so an encoded or matrix form of the path is filtered too.
-        return !ADMIN.matches(RequestPath.parse(request.getRequestURI(), request.getContextPath())
+        return !matches(ADMIN, request);
+    }
+
+    private static boolean matches(PathPattern pattern, HttpServletRequest request) {
+        return pattern.matches(RequestPath.parse(request.getRequestURI(), request.getContextPath())
                 .pathWithinApplication());
     }
 
@@ -56,17 +64,21 @@ public class AdminGatewayFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String presented = single(request, "X-Gateway-Secret");
+        String userId = single(request, "X-User-Id");
         String roles = single(request, "X-User-Role");
         if (presented == null || !MessageDigest.isEqual(presented.getBytes(StandardCharsets.UTF_8), secret)
-                || !isUuid(single(request, "X-User-Id")) || roles == null) {
+                || !isUuid(userId) || roles == null) {
             refuse(request, response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Missing or invalid gateway identity");
             return;
         }
-        if (Arrays.stream(roles.split(",")).map(String::trim).noneMatch("ADMIN"::equals)) {
-            refuse(request, response, HttpStatus.FORBIDDEN, "FORBIDDEN", "ADMIN only");
+        Set<String> roleSet = Arrays.stream(roles.split(",")).map(String::trim).collect(Collectors.toSet());
+        boolean operatorAllowed = matches(DEAD_LETTERS, request);
+        if (!roleSet.contains("ADMIN") && !(operatorAllowed && roleSet.contains("OPERATOR"))) {
+            refuse(request, response, HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    operatorAllowed ? "OPERATOR or ADMIN only" : "ADMIN only");
             return;
         }
-        chain.doFilter(request, response);
+        chain.doFilter(new GatewayUserRequest(request, userId, roleSet), response);
     }
 
     private void refuse(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String code,

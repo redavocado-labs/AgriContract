@@ -4,9 +4,13 @@ import com.agricontract.contract.application.exception.ActivationRefusedExceptio
 import com.agricontract.contract.application.exception.MilestoneFundingRefusedException;
 import com.agricontract.contract.application.exception.InvalidEventPayloadException;
 import com.agricontract.contract.application.exception.TerminalCommitRefusedException;
+import com.agricontract.eventing.deadletter.DeadLetterQueues;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.Declarable;
 import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
@@ -20,8 +24,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.retry.interceptor.RetryOperationsInterceptor;
 import org.springframework.retry.policy.SimpleRetryPolicy;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 
 @Configuration
 @EnableRabbit
@@ -43,6 +50,14 @@ public class RabbitMQConfig {
     public static final String INSPECTION_EXCHANGE = "agricontract.inspection";
     /** file-service's own exchange for file.ready / file.failed (golden-flow-events.yaml fileReady, fileFailed). */
     public static final String FILES_EXCHANGE = "agricontract.files";
+    /** Consumed by the shared listener to cancel the replay proposals of a locked staff member (#258). */
+    public static final String STAFF_QUEUE = "contract-svc." + DeadLetterQueues.STAFF_ACCOUNT_CHANGED;
+    /** Replay needs an ADMIN (governance design 8b.1): money, the delivery evidence, and staff accounts. */
+    static final Set<String> APPROVAL_QUEUES = Set.of(DEPOSIT_LOCKED_QUEUE, DEPOSIT_LOCK_FAILED_QUEUE,
+            ACTIVATION_REFUND_COMPLETED_QUEUE, CONTRACT_LOCK_CLEARED_QUEUE, MILESTONE_FUNDED_QUEUE,
+            MILESTONE_FUNDING_FAILED_QUEUE, INSPECTION_REPORT_CONFIRMED_QUEUE, STAFF_QUEUE);
+    static final List<String> QUEUES = Stream.concat(APPROVAL_QUEUES.stream(),
+            Stream.of(FILE_READY_QUEUE, FILE_FAILED_QUEUE, INSPECTION_LEVEL1_5_ASSIGNED_QUEUE)).toList();
 
     // DlqMonitor reads the .dlq queues from this bean. agricontract.escrow.dlx is contract-service's own DLX
     // (kept from Phase 1, used by no other service).
@@ -84,7 +99,10 @@ public class RabbitMQConfig {
         Queue assigned = QueueBuilder.durable(INSPECTION_LEVEL1_5_ASSIGNED_QUEUE)
                 .deadLetterExchange(dlx.getName()).build();
         Queue assignedDlq = QueueBuilder.durable(INSPECTION_LEVEL1_5_ASSIGNED_QUEUE + ".dlq").build();
-        return new Declarables(List.of(
+        TopicExchange user = new TopicExchange("agricontract.user", true, false);
+        Queue staff = QueueBuilder.durable(STAFF_QUEUE).deadLetterExchange(dlx.getName()).build();
+        Queue staffDlq = QueueBuilder.durable(STAFF_QUEUE + ".dlq").build();
+        List<Declarable> declarables = new ArrayList<>(List.of(
                 new TopicExchange("agricontract.contracts", true, false), escrow, dlx, inspection,
                 reportConfirmed, reportConfirmedDlq,
                 BindingBuilder.bind(reportConfirmed).to(inspection).with("inspection.report_confirmed"),
@@ -113,7 +131,21 @@ public class RabbitMQConfig {
                 BindingBuilder.bind(fundedDlq).to(dlx).with("escrow.milestone_funded"),
                 fundingFailed, fundingFailedDlq,
                 BindingBuilder.bind(fundingFailed).to(escrow).with("escrow.milestone_funding_failed"),
-                BindingBuilder.bind(fundingFailedDlq).to(dlx).with("escrow.milestone_funding_failed")));
+                BindingBuilder.bind(fundingFailedDlq).to(dlx).with("escrow.milestone_funding_failed"),
+                user, staff, staffDlq,
+                BindingBuilder.bind(staff).to(user).with(DeadLetterQueues.STAFF_ACCOUNT_CHANGED),
+                BindingBuilder.bind(staffDlq).to(dlx).with(DeadLetterQueues.STAFF_ACCOUNT_CHANGED)));
+        // A replayed message (#258) carries its queue's own name as routing key: without this binding it would be lost
+        // if it failed again.
+        for (String queue : QUEUES) {
+            declarables.add(new Binding(queue + ".dlq", Binding.DestinationType.QUEUE, dlx.getName(), queue, null));
+        }
+        return new Declarables(declarables);
+    }
+
+    @Bean
+    DeadLetterQueues deadLetterQueues() {
+        return new DeadLetterQueues("contract", QUEUES, APPROVAL_QUEUES, STAFF_QUEUE);
     }
 
     @Bean
@@ -144,6 +176,8 @@ public class RabbitMQConfig {
     public RetryOperationsInterceptor retryInterceptor() {
         Map<Class<? extends Throwable>, Boolean> retryableExceptions = Map.of(
                 InvalidEventPayloadException.class, false,
+                // The shared staff listener's answer to a broken payload (#258).
+                AmqpRejectAndDontRequeueException.class, false,
                 // A contract that cannot be activated now will not be on a retry either (D40).
                 ActivationRefusedException.class, false,
                 // A funding result its milestone cannot take will not fit on a retry either.

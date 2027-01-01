@@ -4,7 +4,10 @@ import com.agricontract.audit.domain.exception.InvalidAuditRecordException;
 import com.agricontract.audit.infrastructure.messaging.CatalogEvent;
 import com.agricontract.audit.infrastructure.messaging.DlqMonitor;
 import com.agricontract.audit.infrastructure.messaging.InvalidEventPayloadException;
+import com.agricontract.eventing.deadletter.DeadLetterQueues;
+import com.agricontract.eventing.deadletter.DeadLetters;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarable;
 import org.springframework.amqp.core.Declarables;
@@ -28,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -43,9 +47,10 @@ public class RabbitConfiguration {
     public static final String CONTRACT_SIGNED_KEY = "contract.signed";
     public static final String CONTRACT_SIGNED_QUEUE = "audit-svc." + CONTRACT_SIGNED_KEY;
     public static final String CONTRACT_SIGNED_DLQ = CONTRACT_SIGNED_QUEUE + ".dlq";
-    /** contract.signed and every #255 catalog queue's DLQ, for the DlqMonitor. */
-    public static final List<String> DLQS = Stream.concat(Stream.of(CONTRACT_SIGNED_DLQ),
-            CatalogEvent.ALL.stream().map(e -> CatalogEvent.queue(e.eventType()) + ".dlq")).toList();
+    /** contract.signed and every #255 catalog queue, user.staff_account_changed included. */
+    static final List<String> QUEUES = Stream.concat(Stream.of(CONTRACT_SIGNED_QUEUE),
+            CatalogEvent.ALL.stream().map(e -> CatalogEvent.queue(e.eventType()))).toList();
+    public static final List<String> DLQS = QUEUES.stream().map(queue -> queue + ".dlq").toList();
 
     /** The #255 catalog queues CatalogEventConsumer listens on (audit-svc.<eventType>). */
     public static String[] catalogQueues() {
@@ -83,7 +88,21 @@ public class RabbitConfiguration {
             declarables.add(BindingBuilder.bind(catalogQueue).to(exchange).with(event.eventType()));
             declarables.add(BindingBuilder.bind(catalogDlq).to(dlx).with(event.eventType()));
         }
+        // A replayed message (#258) carries its queue's own name as routing key: it would be lost if it failed again.
+        for (String consumed : QUEUES) {
+            declarables.add(new Binding(consumed + ".dlq", Binding.DestinationType.QUEUE, DLX, consumed, null));
+        }
         return new Declarables(declarables);
+    }
+
+    /**
+     * Every record is evidence, so every replay needs an ADMIN (governance design 8b.1). audit already reads
+     * the staff queue, and IngestAuditEventUseCaseImpl cancels the proposals; the shared listener is off (application.yml).
+     */
+    @Bean
+    DeadLetterQueues deadLetterQueues() {
+        return new DeadLetterQueues("audit", QUEUES, Set.copyOf(QUEUES),
+                CatalogEvent.queue(DeadLetterQueues.STAFF_ACCOUNT_CHANGED));
     }
 
     @Bean
@@ -111,8 +130,9 @@ public class RabbitConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "audit.dlq-monitor.enabled", havingValue = "true", matchIfMissing = true)
-    DlqMonitor auditDlqMonitor(CachingConnectionFactory connectionFactory,
+    DlqMonitor auditDlqMonitor(CachingConnectionFactory connectionFactory, DeadLetters deadLetters,
                                @Value("${audit.dlq-monitor.timeout-ms:3000}") int timeoutMillis) {
-        return new DlqMonitor(connectionFactory.getRabbitConnectionFactory(), DLQS, timeoutMillis);
+        return new DlqMonitor(connectionFactory.getRabbitConnectionFactory(), DLQS, timeoutMillis,
+                deadLetters::countWaiting);
     }
 }

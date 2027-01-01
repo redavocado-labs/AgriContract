@@ -54,7 +54,7 @@ class ContractLockClearedFlowIntegrationTest {
     static final String LOCK_CLEARED = "test.lock-cleared.events";
     static final String LEG_ALERTS = "test.lock-cleared.leg-alerts";
     static final String REJECTED_ALERTS = "test.lock-cleared.rejected-alerts";
-    static final String RETRY_DLQ = RabbitMQConfig.REMEDY_RETRY_QUEUE + ".dlq";
+    static final String RETRY_QUEUE = RabbitMQConfig.REMEDY_RETRY_QUEUE;
     static final ObjectMapper JSON = new ObjectMapper();
 
     static final AtomicInteger LEDGER_STATUS = new AtomicInteger(200);
@@ -110,7 +110,7 @@ class ContractLockClearedFlowIntegrationTest {
         bind(escrow, LOCK_CLEARED, "escrow.contract_lock_cleared");
         bind(escrow, LEG_ALERTS, "notification.escrow_remedy_leg_alert_requested");
         bind(escrow, REJECTED_ALERTS, "notification.escrow_remedy_rejected_requested");
-        admin.purgeQueue(RETRY_DLQ, false);
+        DeadLetterRows.clear(jdbc);
         jdbc.update("DELETE FROM contract_clearance_check");                       // earlier tests' contracts
         LEDGER_STATUS.set(200);
     }
@@ -290,7 +290,7 @@ class ContractLockClearedFlowIntegrationTest {
         send(retry, "agricontract.contracts");
 
         await().atMost(Duration.ofSeconds(10)).until(() -> processed(retry) == 1);
-        assertThat(rabbit.receive(RETRY_DLQ, 500)).isNull();
+        DeadLetterRows.assertNone(jdbc, RETRY_QUEUE);
         assertThat(rabbit.receive(SEIZE_COMMANDS, 200)).isNull();
     }
 
@@ -304,7 +304,7 @@ class ContractLockClearedFlowIntegrationTest {
         long start = System.nanoTime();
         send(retry, "agricontract.contracts");
 
-        assertThat(receiveOne(RETRY_DLQ).get("eventId").asText()).isEqualTo(retry.get("eventId"));
+        assertThat(DeadLetterRows.takeOne(jdbc, RETRY_QUEUE).get("eventId").asText()).isEqualTo(retry.get("eventId"));
         assertThat(Duration.ofNanos(System.nanoTime() - start)).as("no 1s + 2s retry backoff")
                 .isLessThan(Duration.ofMillis(2_500));
         assertThat(processed(retry)).isZero();
