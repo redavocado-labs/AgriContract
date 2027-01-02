@@ -40,8 +40,8 @@ paths:
       operationId: listContracts
       x-roles: [BUYER, SELLER]
       description: >-
-        Contracts the caller is a party of. sort is planned (x-implementation on the parameter); until then
-        contract-service ignores it and answers newest first. Filters run in the database, so totalElements is exact.
+        Contracts the caller is a party of. Newest first unless sort says otherwise; NEXT_DELIVERY puts the
+        earliest delivery still to come first and contracts that ended last. Filters run in the database, so totalElements is exact.
       parameters:
         - name: listingId
           in: query
@@ -64,7 +64,7 @@ paths:
         - {name: status, in: query, required: false, schema: {type: string}}
         - {name: q, in: query, required: false, description: "Product name or the other party's organisation name (contains, case-insensitive).", schema: {type: string, minLength: 1, maxLength: 100}}
         - {name: needsMySignature, in: query, required: false, description: 'true keeps OFFERED/NEGOTIATING contracts the caller has not signed on the current signedContentHash.', schema: {type: boolean}}
-        - {name: sort, in: query, required: false, x-implementation: planned, schema: {enum: [NEWEST, OLDEST, NEXT_DELIVERY], default: NEWEST}}
+        - {name: sort, in: query, required: false, schema: {enum: [NEWEST, OLDEST, NEXT_DELIVERY], default: NEWEST}}
         - {name: page, in: query, required: false, schema: {type: integer, minimum: 0}}
         - {name: size, in: query, required: false, schema: {type: integer, minimum: 1}}
       responses: {'200': {description: Participant-owned paginated contract list, content: {application/json: {schema: {$ref: '#/components/schemas/ContractPage'}}}}}
@@ -87,7 +87,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listMyContractTasks
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: >-
         Home screen work list of the caller: what they must do now on their contracts, soonest deadline first, tasks
@@ -2092,7 +2091,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listMyMilestones
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: Calendar of deliveries and funding dates across contracts.
       parameters:
@@ -2126,7 +2124,6 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listMyDisputes
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
       description: Every flag, breach case and force majeure claim the caller is a party of, open first.
       parameters:
@@ -2166,9 +2163,10 @@ paths:
     x-service-owner: contract-service
     get:
       operationId: listMyFiles
-      x-implementation: planned
       x-roles: [BUYER, SELLER]
-      description: Document store of the caller across contracts, newest first.
+      description: >-
+        Document store of the caller across contracts, newest first. Only MILESTONE_EVIDENCE has files until contract
+        documents exist (#235); another kind answers an empty page.
       parameters:
       - name: q
         in: query
@@ -3773,8 +3771,8 @@ components:
       required: [contractId, milestoneId, kind, productName, counterpartyOrgName, reason, status, againstMe, openedAt, dueAt,
         amountAtStake]
       properties:
-        breachCaseId: {type: [string, 'null'], format: uuid, description: 'Planned. Breach case to open when the row is a breach; null otherwise.'}
-        forceMajeureClaimId: {type: [string, 'null'], format: uuid, description: 'Planned. Force majeure claim to open when the row is a claim; null otherwise.'}
+        breachCaseId: {type: [string, 'null'], format: uuid, description: 'Breach case to open when the row is a breach; null otherwise.'}
+        forceMajeureClaimId: {type: [string, 'null'], format: uuid, description: 'Force majeure claim to open when the row is a claim; null otherwise.'}
         contractId: {type: string, format: uuid}
         milestoneId:
           type: [string, 'null']
@@ -3788,7 +3786,7 @@ components:
         reason: {type: string}
         status:
           enum: [AWAITING_RESPONSE, INSPECTION, DECISION, CONTEST_WINDOW, CONTESTED, RESOLVED]
-        againstMe: {type: boolean}
+        againstMe: {type: boolean, description: 'D189. Before a decision: the caller is the party reported. After it: the caller is the party found at fault. false when nobody is. Display only.'}
         openedAt: {type: string, format: date-time}
         dueAt:
           type: [string, 'null']
@@ -4210,22 +4208,23 @@ components:
         endedAt:
           type: [string, 'null']
           format: date-time
-          x-implementation: planned
+          description: When the contract reached its final status; absent while it runs and when no record of it was kept.
         endReason:
           type: [string, 'null']
-          x-implementation: planned
-        listingAvailable: {type: boolean, description: 'The listing still takes offers, for "offer again".', x-implementation: planned}
+          enum: [WITHDRAWN_BY_BUYER, WITHDRAWN_BY_SELLER, OFFER_EXPIRED, MUTUAL_TERMINATION, TERMINATION_FOR_BREACH, MUTUAL_REPLACEMENT, ACTIVATION_FAILED, null]
+          description: Why the contract ended before completion; absent on a running or SETTLED contract.
+        listingAvailable: {type: boolean, description: 'The listing still takes offers, for "offer again". Only in getContract, for the buyer of a contract that ended; absent everywhere else and when product-service does not answer.'}
         availableActions:
           description: >-
-            Planned. What the caller may do right now, decided by the server with the same rules as the commands. The
-            client shows exactly these; a command may still answer 409 if the state moved. Empty for a read-only viewer.
-          x-implementation: planned
+            What the caller may do right now, decided by the server with the same rules as the commands. The client
+            shows exactly these; a command may still answer 409 if the state moved. Empty for a read-only viewer. Like
+            nextStep, signedBy, amounts, the names and the times, it is in getContract and listContracts only, not in
+            the answer of a command.
           type: array
           uniqueItems: true
           items: {enum: [EDIT_TERMS, SIGN, WITHDRAW, RETRY_DEPOSIT_LOCK, CANCEL_ACTIVATION, PROPOSE_TERMINATION, CONFIRM_TERMINATION, TERMINATE_FOR_BREACH, PROPOSE_REPLACEMENT, CONFIRM_REPLACEMENT]}
         nextStep:
-          description: Planned. Whose turn it is and until when, in one line for lists and headers; null when nothing is pending.
-          x-implementation: planned
+          description: Whose turn it is and until when, in one line for lists and headers; absent when nothing is pending.
           oneOf:
             - {$ref: '#/components/schemas/NextStep'}
             - {type: 'null'}
@@ -4262,14 +4261,13 @@ components:
             depositLockFailedAt: {type: string, format: date-time, description: First escrow.deposit_lock_failed of the contract (UTC).}
             oneSidedCancelAllowedFrom: {type: string, format: date-time, description: depositLockFailedAt + 5 business days; from then one party's request is enough. Never moved by RetryDepositLock.}
             cancelRequestedBy: {type: array, uniqueItems: true, maxItems: 2, items: {enum: [BUYER, SELLER]}}
-        productName: {type: [string, 'null'], x-implementation: planned, description: Snapshot taken with the offer.}
-        buyerOrgName: {type: [string, 'null'], x-implementation: planned, description: Snapshot taken with the offer.}
-        sellerOrgName: {type: [string, 'null'], x-implementation: planned, description: Snapshot taken with the offer.}
+        productName: {type: [string, 'null'], description: Snapshot taken with the offer.}
+        buyerOrgName: {type: [string, 'null'], description: Snapshot taken with the offer.}
+        sellerOrgName: {type: [string, 'null'], description: Snapshot taken with the offer.}
         signedBy:
           description: >-
-            Planned. Signatures on the current signedContentHash, both parties see both. Empty before the first
+            Signatures on the current signedContentHash, both parties see both. Empty before the first
             signature. The client derives "waiting for you" from the caller's role being absent.
-          x-implementation: planned
           type: array
           maxItems: 2
           items:
@@ -4284,8 +4282,7 @@ components:
               authorizationLetterNumber: {type: [string, 'null'], x-implementation: planned}
               authorizationExpiresAt: {type: [string, 'null'], format: date-time, x-implementation: planned}
         amounts:
-          description: Planned. VND computed by the server from the current terms; the client never multiplies money.
-          x-implementation: planned
+          description: VND computed by the server from the current terms; the client never multiplies money.
           type: object
           required: [total, buyerDeposit, sellerDeposit]
           additionalProperties: false
@@ -4293,8 +4290,8 @@ components:
             total: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
             buyerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
             sellerDeposit: {type: string, pattern: '^[0-9]+\.[0-9]{2}$'}
-        createdAt: {type: string, format: date-time, x-implementation: planned}
-        updatedAt: {type: string, format: date-time, x-implementation: planned}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
         replacesContractId:
           type: [string, 'null']
           format: uuid
@@ -5370,8 +5367,7 @@ components:
         statusCounts:
           type: object
           additionalProperties: {type: integer, minimum: 0}
-          description: Count per status over the caller's role, for tab badges.
-          x-implementation: planned
+          description: Count per status over the caller's role, for tab badges, whatever the other filters. A status without contracts is absent.
         content: {type: array, items: {$ref: '#/components/schemas/ContractResponse'}}
         page: {type: integer, minimum: 0}
         size: {type: integer, minimum: 1}
