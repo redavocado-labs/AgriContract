@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -112,6 +113,31 @@ public class ContractRepositoryImpl implements ContractRepository {
         args.add((long) page.page() * page.size());
         List<String> ids = jdbc.queryForList("SELECT c.contract_id FROM contracts c WHERE " + where.sql()
                 + " ORDER BY " + orderBy(page) + " LIMIT ? OFFSET ?", String.class, args.toArray());
+        return load(ids);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Contract> findOpenOf(String participantId) {
+        return load(jdbc.queryForList("SELECT c.contract_id FROM contracts c WHERE (c.buyer_id = ? OR c.seller_id = ?)"
+                + " AND c.status IN ('OFFERED', 'NEGOTIATING', 'ACTIVE') AND c.terms_snapshot IS NOT NULL",
+                String.class, participantId, participantId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<ContractStatus, Long> countByStatus(String participantId, SignerRole role) {
+        Where where = where(new ContractFilter(participantId, role, null, null, null, null, null, null, null));
+        Map<ContractStatus, Long> counts = new EnumMap<>(ContractStatus.class);
+        jdbc.query("SELECT c.status, COUNT(*) AS n FROM contracts c WHERE " + where.sql() + " GROUP BY c.status",
+                rs -> {
+                    counts.put(ContractStatus.valueOf(rs.getString("status")), rs.getLong("n"));
+                }, where.args().toArray());
+        return counts;
+    }
+
+    /** In the order of {@code ids}. */
+    private List<Contract> load(List<String> ids) {
         Map<String, ContractJpaEntity> byId = jpaRepo.findByContractIdIn(ids).stream()
                 .collect(Collectors.toMap(ContractJpaEntity::getContractId, Function.identity()));
         return ids.stream().map(byId::get).map(this::toDomain).toList();
@@ -197,11 +223,25 @@ public class ContractRepositoryImpl implements ContractRepository {
     private static final Map<String, String> SORTABLE =
             new TreeMap<>(Map.of("createdAt", "c.created_at", "updatedAt", "c.updated_at"));
     private static final String NEWEST_FIRST = "c.created_at DESC, c.contract_id";
+    /**
+     * The earliest delivery still to come: of the milestones once there are any, of the terms before that. Contracts
+     * that ended, or have nothing left to deliver, come last, newest first.
+     */
+    private static final String NEXT_DELIVERY_DATE = "CASE WHEN c.status NOT IN ('OFFERED', 'NEGOTIATING', 'SIGNED',"
+            + " 'ACTIVE') THEN NULL WHEN EXISTS (SELECT 1 FROM milestone m WHERE m.contract_id = c.contract_id)"
+            + " THEN (SELECT MIN(m.expected_delivery_date) FROM milestone m WHERE m.contract_id = c.contract_id"
+            + " AND m.status <> 'SETTLED') ELSE (SELECT MIN(t.d) FROM JSON_TABLE(c.terms_snapshot,"
+            + " '$.milestoneSchedule[*]' COLUMNS (d DATE PATH '$.expectedDeliveryDate')) t) END";
+    private static final String NEXT_DELIVERY = NEXT_DELIVERY_DATE + " IS NULL, " + NEXT_DELIVERY_DATE + ", "
+            + NEWEST_FIRST;
 
     /** Always a total order (contract_id last), so pages neither repeat nor skip rows; newest first by default. */
     private static String orderBy(PageQuery page) {
         if (page.sortBy() == null) {
             return NEWEST_FIRST;
+        }
+        if (PageQuery.NEXT_DELIVERY.equals(page.sortBy())) {
+            return NEXT_DELIVERY;
         }
         String column = SORTABLE.get(page.sortBy());
         if (column == null) {

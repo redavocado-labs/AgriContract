@@ -39,6 +39,7 @@ public enum ContractAction {
     CLAIM_FORCE_MAJEURE("Only the SELLER can claim force majeure.", "SELLER"),
     RESOLVE_FORCE_MAJEURE("Only an ARBITRATOR can decide a force majeure claim.", "ARBITRATOR"),
     READ_FORCE_MAJEURE_QUEUE("Only an ARBITRATOR can read the force majeure queue.", "ARBITRATOR"),
+    READ_OWN_WORK("Only BUYER or SELLER has a work list.", "BUYER", "SELLER"),
     READ_CONTRACT_FILES("Only the parties or an ARBITRATOR can list a contract's files.", "BUYER", "SELLER",
             "ARBITRATOR"),
     READ_TIMELINE("Only the parties, an ARBITRATOR or an OPERATOR can read a contract's timeline.", "BUYER", "SELLER",

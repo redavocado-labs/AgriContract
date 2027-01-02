@@ -3,8 +3,10 @@ package com.agricontract.contract.infrastructure.web.dto;
 import com.agricontract.contract.application.dto.ReplacementView;
 import com.agricontract.contract.application.dto.ActivationRecoveryView;
 import com.agricontract.contract.application.dto.CoffeeContractView;
+import com.agricontract.contract.application.dto.ContractOverview;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonRawValue;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -36,7 +38,44 @@ public record CoffeeContractResponse(
         String supersededByContractId,
         @JsonInclude(JsonInclude.Include.NON_NULL) ReplacementProposal replacementProposal,
         @JsonInclude(JsonInclude.Include.NON_NULL) Map<SignerRole, Long> replacementProposalsUsed,
-        String offerExpiresAt) {
+        String offerExpiresAt,
+        @JsonUnwrapped Overview overview) {
+
+    /**
+     * #1051. A key is left out, not null, when there is nothing to say: no next step, a contract still running, or the
+     * answer of a command (create, revise), which does not compute them.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Overview(String productName, String buyerOrgName, String sellerOrgName, String createdAt,
+                           String updatedAt, Amounts amounts, List<ContractOverview.Action> availableActions,
+                           NextStep nextStep, List<SignedBy> signedBy, String endReason, String endedAt,
+                           Boolean listingAvailable) {
+        static Overview from(ContractOverview o) {
+            return o == null ? null : new Overview(o.productName(), o.buyerOrgName(), o.sellerOrgName(),
+                    text(o.createdAt()), text(o.updatedAt()), new Amounts(o.total().wire(), o.buyerDeposit().wire(),
+                    o.sellerDeposit().wire()), o.availableActions(), NextStep.from(o.nextStep()),
+                    o.signedBy().stream().map(s -> new SignedBy(s.role(), s.signedAt().toString())).toList(),
+                    text(o.endReason()), text(o.endedAt()), o.listingAvailable());
+        }
+
+        private static String text(Object value) {
+            return value == null ? null : value.toString();
+        }
+    }
+
+    public record Amounts(String total, String buyerDeposit, String sellerDeposit) {
+    }
+
+    public record SignedBy(SignerRole role, String signedAt) {
+    }
+
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record NextStep(String waitingOn, String type, String dueAt, String milestoneId) {
+        static NextStep from(ContractOverview.NextStep s) {
+            return s == null ? null : new NextStep(s.waitingOn().name(), s.type().name(),
+                    s.dueAt() == null ? null : s.dueAt().toString(), s.milestoneId());
+        }
+    }
 
     /** D128: the open replacement draft; confirmedAt null until the other party confirms. */
     public record ReplacementProposal(String replacementContractId, SignerRole proposedBy, String proposedAt,
@@ -91,6 +130,7 @@ public record CoffeeContractResponse(
                 view.replacement() == null ? null : view.replacement().supersededByContractId(),
                 view.replacement() == null ? null : ReplacementProposal.from(view.replacement().proposal()),
                 view.replacement() == null ? null : view.replacement().proposalsUsed(),
-                view.offerExpiresAt() == null ? null : view.offerExpiresAt().toString());
+                view.offerExpiresAt() == null ? null : view.offerExpiresAt().toString(),
+                Overview.from(view.overview()));
     }
 }

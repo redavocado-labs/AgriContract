@@ -4,6 +4,7 @@ import com.agricontract.contract.common.PaginatedRequest;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.contract.domain.repository.ContractFilter;
+import com.agricontract.contract.domain.repository.PageQuery;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -32,6 +33,22 @@ public class ListContractsRequest extends PaginatedRequest {
     private LocalDate from;
     private LocalDate to;
     private Boolean needsMySignature;
+    /** Wins over the older sortBy/sortDirection. */
+    private Sort sort;
+
+    public enum Sort {
+        NEWEST, OLDEST, NEXT_DELIVERY
+    }
+
+    @Override
+    public PageQuery toPageQuery() {
+        PageQuery base = super.toPageQuery();
+        return sort == null ? base : switch (sort) {
+            case NEWEST -> PageQuery.of(base.page(), base.size());
+            case OLDEST -> new PageQuery(base.page(), base.size(), "createdAt", false);
+            case NEXT_DELIVERY -> new PageQuery(base.page(), base.size(), PageQuery.NEXT_DELIVERY, false);
+        };
+    }
 
     public ContractFilter toFilter(String participantId) {
         Instant start = from == null ? null : from.atStartOfDay(VIETNAM).toInstant();

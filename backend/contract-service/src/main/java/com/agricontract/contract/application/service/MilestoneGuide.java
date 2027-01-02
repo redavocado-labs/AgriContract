@@ -76,6 +76,13 @@ public final class MilestoneGuide {
         return new MilestoneGuide(facts).nextStep();
     }
 
+    /** D188: the soonest end of a contest window this caller may still use, null without one. */
+    public static Instant contestDeadline(Facts facts) {
+        MilestoneGuide guide = new MilestoneGuide(facts);
+        return !guide.actions().contains(Action.CONTEST) ? null : facts.cases().stream().filter(guide::contestable)
+                .map(BreachCase::contestDeadline).min(Instant::compareTo).orElse(null);
+    }
+
     public static List<Outcome> outcomes(Facts facts) {
         return new MilestoneGuide(facts).outcomes();
     }
