@@ -49,7 +49,14 @@ describe("G2 page shells and app navigation", () => {
         "Giám định & uy tín",
         ["/operations/level2", "/operations/inspectors", "/operations/reputation"],
       ],
-      ["Dữ liệu sàn", ["/operations/categories", "/operations/manual-price"]],
+      [
+        "Dữ liệu sàn",
+        [
+          "/operations/categories",
+          "/operations/manual-price",
+          "/operations/dead-letters",
+        ],
+      ],
     ])
     expect(operatorItems.filter((i) => i.active).map((i) => i.href)).toEqual([
       "/operations/plot-reviews",
@@ -62,6 +69,7 @@ describe("G2 page shells and app navigation", () => {
       "/admin/level2-organisations",
       "/admin/staff",
       "/admin/security",
+      "/admin/dead-letters",
       "/notifications",
       "/account",
     ])
