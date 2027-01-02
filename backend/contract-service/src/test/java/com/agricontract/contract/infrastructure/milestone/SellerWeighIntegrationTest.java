@@ -18,6 +18,7 @@ import com.agricontract.contract.application.service.MilestoneFunding;
 import com.agricontract.contract.application.service.MilestoneReadAccess;
 import com.agricontract.contract.application.dto.MilestoneDetailView;
 import com.agricontract.contract.application.exception.EvidenceFileNotFoundException;
+import com.agricontract.contract.application.service.MilestoneGuides;
 import com.agricontract.contract.application.usecase.GetMilestoneDetailUseCase;
 import com.agricontract.contract.application.usecase.ReadMilestoneEvidenceUseCase;
 import com.agricontract.contract.application.usecase.RecordFileScanResultUseCase;
@@ -111,7 +112,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         JdbcMilestoneEvidenceRepository.class, JdbcSellerWeighDeclarationRepository.class,
         JdbcConsentEvidenceRepository.class, JdbcIdempotencyStore.class, UploadMilestoneEvidenceUseCase.class,
         RecordSellerWeighedUseCase.class, EvidenceAttachment.class, RecordFileScanResultUseCase.class,
-        MilestoneReadAccess.class, GetMilestoneDetailUseCase.class, ReadMilestoneEvidenceUseCase.class,
+        MilestoneReadAccess.class, GetMilestoneDetailUseCase.class, MilestoneGuides.class, ReadMilestoneEvidenceUseCase.class,
         FileScanResultConsumer.class, SellerWeighIntegrationTest.Fakes.class})
 @Testcontainers
 class SellerWeighIntegrationTest {

@@ -31,6 +31,7 @@ import com.agricontract.contract.application.usecase.ApplyInspectionReportUseCas
 import com.agricontract.contract.application.usecase.ContestBreachDecisionUseCase;
 import com.agricontract.contract.application.usecase.DisputeExitUseCases;
 import com.agricontract.contract.application.usecase.FlagMilestoneUseCase;
+import com.agricontract.contract.application.service.MilestoneGuides;
 import com.agricontract.contract.application.usecase.GetMilestoneDetailUseCase;
 import com.agricontract.contract.application.usecase.RecordBuyerReceiptUseCase;
 import com.agricontract.contract.application.usecase.RecordFileScanResultUseCase;
@@ -151,7 +152,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         JdbcConsentEvidenceRepository.class, JdbcIdempotencyStore.class, UploadMilestoneEvidenceUseCase.class,
         RecordSellerWeighedUseCase.class, RecordBuyerReceiptUseCase.class, MilestoneCleanSettlement.class,
         EvidenceAttachment.class, RecordFileScanResultUseCase.class, MilestoneReadAccess.class,
-        GetMilestoneDetailUseCase.class, FileScanResultConsumer.class, ApplyInspectionReportUseCase.class,
+        GetMilestoneDetailUseCase.class, MilestoneGuides.class, FileScanResultConsumer.class, ApplyInspectionReportUseCase.class,
         InspectionReportConfirmedConsumer.class, ContestBreachDecisionUseCase.class, Level15Inspections.class,
         DisputeExitStep.class, DisputeExitUseCases.class, JdbcLevel15RequestRepository.class,
         JdbcLevel15AssignmentRepository.class, JdbcSettlementProposalRepository.class,
