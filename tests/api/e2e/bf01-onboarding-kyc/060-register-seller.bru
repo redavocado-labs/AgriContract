@@ -18,13 +18,13 @@ body:json {
   {
     "organizationName": "Bruno Test Farm",
     "email": "{{account_email}}",
-    "phone": "0901234567",
+    "phone": "{{account_phone}}",
     "address": "Ha Noi"
   }
 }
 
 script:pre-request {
-  const { browserLogin, claims } = require('./e2e/helpers.js');
+  const { browserLogin, claims, verifiedPhone } = require('./e2e/helpers.js');
   const username = 'bruno-seller-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
   const email = username + '@example.test';
   bru.setVar('account_email', email);
@@ -37,6 +37,7 @@ script:pre-request {
     throw new Error('New account is missing the requested SELLER role');
   }
   bru.setVar('account_token', accessToken);
+  bru.setVar('account_phone', await verifiedPhone(bru, accessToken));
 }
 
 script:post-response {

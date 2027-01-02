@@ -3,6 +3,7 @@ package com.agricontract.user.infrastructure.keycloak;
 import com.agricontract.user.application.dto.CreateStaffAccountCommand;
 import com.agricontract.user.application.dto.StaffAccountResponse;
 import com.agricontract.user.application.dto.StaffLockCommand;
+import com.agricontract.user.application.port.IdentityAccounts;
 import com.agricontract.user.application.usecase.CreateStaffAccountUseCase;
 import com.agricontract.user.application.usecase.LockStaffAccountUseCase;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
@@ -25,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
@@ -98,6 +100,7 @@ class StaffAccountKeycloakIntegrationTest {
         registry.add("user.unverified-account.purge.enabled", () -> "false");
     }
 
+    @Autowired private IdentityAccounts identityAccounts;
     @Autowired private CreateStaffAccountUseCase createUseCase;
     @Autowired private LockStaffAccountUseCase lockUseCase;
     @Autowired private UserProfileRepository profiles;
@@ -191,6 +194,41 @@ class StaffAccountKeycloakIntegrationTest {
         assertThat(unlocked.enabled()).isTrue();
         assertThat(user(userId).get("enabled").asBoolean()).isTrue();
         assertThat(passwordGrant(email, "Staff-Passw0rd!").has("access_token")).isTrue();
+    }
+
+    // Account recovery (#876, D183): the login follows the new email, the old password and sessions end, the id stays.
+    @Test
+    void moveLogin_removesThePasswordAndSessions_andATakenEmailChangesNothing() {
+        String oldEmail = uniqueEmail();
+        String newEmail = uniqueEmail();
+        String userId = createUseCase.execute(new CreateStaffAccountCommand(ADMIN_A, UUID.randomUUID(), oldEmail,
+                "Doi email", Role.ARBITRATOR)).userId();
+        String taken = uniqueEmail();
+        createUseCase.execute(new CreateStaffAccountCommand(ADMIN_A, UUID.randomUUID(), taken, "Nguoi khac",
+                Role.ARBITRATOR));
+        setPassword(userId, "Staff-Passw0rd!");
+        JsonNode tokens = passwordGrant(oldEmail, "Staff-Passw0rd!");
+
+        assertThatThrownBy(() -> identityAccounts.moveLogin(userId, taken))
+                .isInstanceOf(IdentityAccountExistsException.class);
+        assertThat(sessions(userId)).isEqualTo(1);
+        assertThat(credentials(userId)).hasSize(1);
+
+        identityAccounts.moveLogin(userId, newEmail);
+        identityAccounts.moveLogin(userId, newEmail);
+
+        assertThat(user(userId).get("email").asText()).isEqualTo(newEmail);
+        assertThat(user(userId).get("emailVerified").asBoolean()).isTrue();
+        assertThat(credentials(userId)).isEmpty();
+        assertThat(sessions(userId)).isZero();
+        assertThat(refreshStatus(tokens.get("refresh_token").asText())).isEqualTo(400);
+        for (String login : List.of(oldEmail, newEmail)) {
+            assertThatThrownBy(() -> passwordGrant(login, "Staff-Passw0rd!"))
+                    .isInstanceOf(HttpClientErrorException.class);
+        }
+        // What forgot-password ends with: a new password works at the new email.
+        setPassword(userId, "New-Passw0rd!");
+        assertThat(passwordGrant(newEmail, "New-Passw0rd!").has("access_token")).isTrue();
     }
 
     // ── Keycloak side, through the master admin ─────────────────────

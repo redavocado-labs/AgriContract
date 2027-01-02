@@ -217,7 +217,7 @@ spring:
 
         # #1125 (D141): the account recovery form carries two scanned documents of up to 10 MiB each (CCCD and, for an
         # organization representative, the business registration) plus the text fields. No JWT, so a per-IP bucket;
-        # user-service holds the limit per phone number. Must stay above account-recovery, which also matches it.
+        # user-service holds the daily limit of codes (D183). Must stay above account-recovery, which also matches it.
         - id: account-recovery-request
           uri: ${USER_SERVICE_URL:http://localhost:8081}
           order: 0
@@ -231,7 +231,7 @@ spring:
           metadata:
             request-body-limit-bytes: ${GATEWAY_RECOVERY_REQUEST_MAX_BODY_BYTES:22020096}
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
-        # #1125 (D141): the JSON steps of account recovery (phone code, new email code, the "Not me" link). One bucket
+        # #1125 (D141): the JSON steps of account recovery (phone code, new contacts, the "Not me" link). One bucket
         # for all of them: a recovery by phone takes three calls, so 10 per minute leaves room for a mistyped code.
         - id: account-recovery
           uri: ${USER_SERVICE_URL:http://localhost:8081}
@@ -260,6 +260,15 @@ spring:
           order: 0
           predicates:
             - Path=/api/v1/admin/organizations/reviews/*/documents/*
+            - Method=GET
+          metadata:
+            response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}
+        # #876 (D141): a scanned document of an account recovery request, a binary download as well.
+        - id: account-recovery-document
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          order: 0
+          predicates:
+            - Path=/api/v1/admin/account-recovery/requests/*/documents/*
             - Method=GET
           metadata:
             response-timeout: ${GATEWAY_DOWNLOAD_RESPONSE_TIMEOUT_MS:60000}

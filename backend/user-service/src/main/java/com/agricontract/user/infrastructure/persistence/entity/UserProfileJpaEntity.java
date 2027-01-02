@@ -98,6 +98,12 @@ public class UserProfileJpaEntity {
 
     @Column(name = "kyc_submitted_at", nullable = false)
     private Instant kycSubmittedAt;
+    // Unique: one account per phone (V22, D141). NULL until the user confirms an SMS code.
+    @Column(name = "verified_phone", length = 15)
+    private String verifiedPhone;
+
+    @Column(name = "phone_verified_at")
+    private Instant phoneVerifiedAt;
 
     @Version
     @Column(nullable = false)

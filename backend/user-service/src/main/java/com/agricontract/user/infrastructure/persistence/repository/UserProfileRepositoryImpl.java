@@ -6,6 +6,7 @@ import java.util.Collection;
 import com.agricontract.user.common.exception.UserAlreadyExistsException;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
 import com.agricontract.user.domain.exception.EmailAlreadyClaimedException;
+import com.agricontract.user.domain.exception.PhoneAlreadyClaimedException;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
@@ -34,6 +35,8 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
 
     private final UserProfileJpaRepository jpaRepository;
     private final UserProfileMapper mapper;
+
+    static final String VERIFIED_PHONE_KEY = "uk_user_profiles_verified_phone";
 
     @Override
     public List<UserProfile> findEligibleInspectors(Instant now) {
@@ -92,6 +95,9 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
             UserProfileJpaEntity savedEntity = jpaRepository.saveAndFlush(entity);
             return mapper.toDomain(savedEntity);
         } catch (DataIntegrityViolationException e) {
+            if (violates(e, VERIFIED_PHONE_KEY)) {
+                throw new PhoneAlreadyClaimedException();
+            }
             throw new UserAlreadyExistsException(userProfile.getUserId().value());
         }
     }
@@ -109,7 +115,10 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
         } catch (OptimisticLockingFailureException e) {
             throw new ConcurrentProfileUpdateException(userId);
         } catch (DataIntegrityViolationException e) {
-            // The only unique key an update can break is uk_user_profiles_verified_email: someone proved it first.
+            // The unique keys an update can break are the proven email and the proven phone: someone proved it first.
+            if (violates(e, VERIFIED_PHONE_KEY)) {
+                throw new PhoneAlreadyClaimedException();
+            }
             throw new EmailAlreadyClaimedException();
         }
     }
@@ -146,6 +155,28 @@ public class UserProfileRepositoryImpl implements UserProfileRepository {
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteById(UserId userId) {
         jpaRepository.deleteByUserId(userId.value());
+    }
+
+    @Override
+    public Optional<String> findTraderIdByVerifiedPhone(String phone) {
+        return jpaRepository.findTraderIdByVerifiedPhone(phone);
+    }
+
+    @Override
+    public Optional<String> findTraderIdByVerifiedEmail(String email) {
+        return jpaRepository.findTraderIdByVerifiedEmail(email);
+    }
+
+    @Override
+    public boolean isPhoneVerifiedByAnotherUser(String phone, UserId userId) {
+        return jpaRepository.existsByVerifiedPhoneAndUserIdNot(phone, userId.value());
+    }
+
+    // MySQL names the broken key in the message ("Duplicate entry ... for key 'user_profiles.uk_...'").
+    private static boolean violates(DataIntegrityViolationException e, String constraint) {
+        Throwable cause = e.getMostSpecificCause();
+        String message = cause.getMessage();
+        return message != null && message.toLowerCase(java.util.Locale.ROOT).contains(constraint);
     }
 
     @Override

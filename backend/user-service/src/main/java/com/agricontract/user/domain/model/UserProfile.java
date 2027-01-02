@@ -3,6 +3,7 @@ package com.agricontract.user.domain.model;
 import com.agricontract.user.domain.exception.InvalidVerificationTransitionException;
 import com.agricontract.user.domain.exception.KycDocumentConflictException;
 import com.agricontract.user.domain.exception.NotAnInspectorException;
+import com.agricontract.user.domain.exception.PhoneVerificationConflictException;
 import com.agricontract.user.domain.exception.SelfKycDecisionException;
 import com.agricontract.user.domain.exception.SelfStaffLockException;
 import com.agricontract.user.domain.model.vo.ContactInfo;
@@ -13,6 +14,7 @@ import com.agricontract.user.domain.model.vo.VerificationStatus;
 import lombok.Getter;
 
 import java.time.Instant;
+import java.util.Objects;
 
 // Aggregate Root
 // State machine (KYC):
@@ -48,6 +50,10 @@ public class UserProfile {
     private ProfileDetails details = ProfileDetails.NONE;
     // When the profile entered the KYC queue: registration, or the last resubmission. Null until stored.
     private Instant kycSubmittedAt;
+
+    // The phone proven with an SMS code (design §14, D141): one account per phone, no self-service change.
+    private String verifiedPhone;
+    private Instant phoneVerifiedAt;
 
     private UserProfile() {
     }
@@ -143,7 +149,7 @@ public class UserProfile {
                                            Instant createdAt) {
         return reconstitute(userId, organizationName, role, contactInfo, verificationStatus, authorizationExpiresAt,
                 verifiedByActorId, verifiedAt, rejectionReason, lockedUntil, verifiedEmail, emailVerifiedAt,
-                staffLockedAt, inspectorLicenceRecordedAt, createdAt, ProfileDetails.NONE, createdAt);
+                staffLockedAt, inspectorLicenceRecordedAt, createdAt, ProfileDetails.NONE, createdAt, null, null);
     }
 
     public static UserProfile reconstitute(UserId userId, String organizationName,
@@ -160,7 +166,9 @@ public class UserProfile {
                                            Instant inspectorLicenceRecordedAt,
                                            Instant createdAt,
                                            ProfileDetails details,
-                                           Instant kycSubmittedAt) {
+                                           Instant kycSubmittedAt,
+                                           String verifiedPhone,
+                                           Instant phoneVerifiedAt) {
         UserProfile userProfile = new UserProfile();
         userProfile.userId = userId;
         userProfile.organizationName = organizationName;
@@ -179,6 +187,8 @@ public class UserProfile {
         userProfile.createdAt = createdAt;
         userProfile.details = details;
         userProfile.kycSubmittedAt = kycSubmittedAt;
+        userProfile.verifiedPhone = verifiedPhone;
+        userProfile.phoneVerifiedAt = phoneVerifiedAt;
         return userProfile;
     }
 
@@ -316,8 +326,17 @@ public class UserProfile {
         this.contactInfo = newInfo;
     }
 
-    /** updateMyProfile (#911): the owner's own edits, null = unchanged. Needs no new KYC review. */
+    /**
+     * updateMyProfile (#911): the owner's own edits, null = unchanged. Needs no new KYC review. A verified phone cannot
+     * change here (D141); sending the same number is no change.
+     */
     public void edit(String phone, String address, String province, String about) {
+        if (phone != null && isPhoneVerified()) {
+            if (!Objects.equals(comparable(phone), comparable(verifiedPhone))) {
+                throw phoneAlreadyVerified();
+            }
+            phone = null;
+        }
         this.contactInfo = new ContactInfo(contactInfo.email(),
                 phone == null ? contactInfo.phone() : phone.trim(),
                 address == null ? contactInfo.address() : address.trim());
@@ -336,7 +355,11 @@ public class UserProfile {
 
     /** The phone's digits with +84 as 0, to compare free-text phones; null when there is none. */
     public String comparablePhone() {
-        String digits = contactInfo.phone() == null ? "" : contactInfo.phone().replaceAll("[^0-9]", "");
+        return comparable(contactInfo.phone());
+    }
+
+    private static String comparable(String phone) {
+        String digits = phone == null ? "" : phone.replaceAll("[^0-9]", "");
         return digits.isEmpty() ? null : digits.replaceFirst("^84", "0");
     }
 
@@ -360,6 +383,42 @@ public class UserProfile {
         }
         this.verifiedEmail = contactInfo.email();
         this.emailVerifiedAt = verifiedAt;
+    }
+
+    public boolean isPhoneVerified() {
+        return verifiedPhone != null;
+    }
+
+    // phone: the number a confirmed SMS code went to. It also becomes the contact phone. Set once: an account changes
+    // its verified phone only through the document recovery flow (D141), never here.
+    public void markPhoneVerified(String phone, Instant verifiedAt) {
+        if (phone == null || phone.isBlank() || verifiedAt == null) {
+            throw new IllegalArgumentException("Verified phone and time must not be null");
+        }
+        if (isPhoneVerified()) {
+            throw phoneAlreadyVerified();
+        }
+        this.verifiedPhone = phone;
+        this.phoneVerifiedAt = verifiedAt;
+        this.contactInfo = new ContactInfo(contactInfo.email(), phone, contactInfo.address());
+    }
+
+    private static PhoneVerificationConflictException phoneAlreadyVerified() {
+        return new PhoneVerificationConflictException(PhoneVerificationConflictException.ALREADY_VERIFIED,
+                "the phone is already verified; it changes only through account recovery");
+    }
+
+    // Account recovery (design §14): the new address counts as proven, by the code sent to it or by the papers.
+    public void replaceEmail(String newEmail, Instant at) {
+        this.contactInfo = new ContactInfo(newEmail, contactInfo.phone(), contactInfo.address());
+        markEmailVerified(newEmail, at);
+    }
+
+    // Recovery by papers, the only way a verified phone changes (D141).
+    public void replaceContacts(String newEmail, String newPhone, Instant at) {
+        replaceEmail(newEmail, at);
+        this.verifiedPhone = null;
+        markPhoneVerified(newPhone, at);
     }
 
     // Addresses compare case-insensitively, like the unique key on user_profiles.verified_email under MySQL collation.

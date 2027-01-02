@@ -3,6 +3,7 @@ package com.agricontract.user.application.usecase;
 import com.agricontract.user.application.dto.InternalUserInfoResponse;
 import com.agricontract.user.domain.model.UserProfile;
 import com.agricontract.user.domain.model.vo.UserId;
+import com.agricontract.user.domain.repository.AccountRecoveryRequestRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class GetInternalUserInfoUseCaseImpl implements GetInternalUserInfoUseCase {
     private final UserProfileRepository userProfileRepository;
+    private final AccountRecoveryRequestRepository recoveryRequests;
 
     @Override
     public InternalUserInfoResponse execute(String userId) {
@@ -35,6 +37,8 @@ public class GetInternalUserInfoUseCaseImpl implements GetInternalUserInfoUseCas
                 .lockedUntil(profile.getLockedUntil())
                 // As stored, null when there is none; contract-service shows it to the other party of an ACTIVE contract (D186).
                 .phone(profile.getContactInfo().phone())
+                // WAITING or OBJECTED: contract-service refuses to sign (design §14)
+                .recoveryPending(recoveryRequests.isPending(userId))
                 .build();
     }
 }

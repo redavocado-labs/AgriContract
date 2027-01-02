@@ -554,6 +554,9 @@ class GatewayBoundaryTest {
             // #1125: account recovery decisions, the caller's bank account, dead letters of one service
             new StaffAction("GET", "/api/v1/admin/account-recovery/requests?status=SUBMITTED", "OPERATOR"),
             new StaffAction("POST", "/api/v1/admin/account-recovery/requests/" + LISTING_ID + "/decision", "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/account-recovery/requests/" + LISTING_ID, "OPERATOR"),
+            new StaffAction("GET", "/api/v1/admin/account-recovery/requests/" + LISTING_ID
+                    + "/documents/ID_DOCUMENT", "OPERATOR"),
             new StaffAction("GET", "/api/v1/bank/accounts/me", "BUYER", "SELLER"),
             new StaffAction("GET", "/api/v1/admin/dlq/user/messages?status=OPEN", "OPERATOR", "ADMIN"),
             new StaffAction("POST", "/api/v1/admin/dlq/user/messages/" + LISTING_ID + "/decision", "ADMIN"),
@@ -1755,7 +1758,7 @@ class GatewayBoundaryTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/phone", "/phone/confirm", "/email/confirm", "/requests",
+    @ValueSource(strings = {"/phone", "/phone/confirm", "/email/confirm", "/contacts", "/contacts/confirm", "/requests",
             "/requests/" + LISTING_ID + "/objection"})
     void accountRecovery_withoutToken_isForwardedWithoutIdentity(String step) throws InterruptedException {
         downstream.enqueue(new MockResponse().setResponseCode(202));

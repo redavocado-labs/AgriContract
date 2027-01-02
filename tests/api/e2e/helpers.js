@@ -1,4 +1,4 @@
-const { createHash, randomUUID } = require('crypto');
+const { createHash, randomInt, randomUUID } = require('crypto');
 
 async function request(bru, config, expected) {
   const response = await bru.sendRequest({
@@ -180,7 +180,24 @@ async function mailCode(bru, email, subject, matchBody = () => true) {
   return code;
 }
 
-module.exports = { browserLogin, claims, gateway, mailCode, mailSubject, mailText, poll, request, token, variable };
+/*
+ * Registration needs a phone verified by an SMS code (D141). With SMS_ADAPTER=mailhog each SMS is mailed to
+ * <number>@sms.local. A number belongs to one account, so every run takes a new one.
+ */
+async function verifiedPhone(bru, accessToken) {
+  const phone = '849' + String(randomInt(1e8)).padStart(8, '0');
+  const post = (path, data, expected) => request(bru, {
+    method: 'POST',
+    url: variable(bru, 'base_url') + '/api/v1/users/me/phone-verification' + path,
+    data,
+    headers: { Authorization: 'Bearer ' + accessToken },
+  }, expected);
+  await post('', { phone }, 202);
+  await post('/confirm', { code: await mailCode(bru, phone + '@sms.local', 'SMS') }, 200);
+  return phone;
+}
+
+module.exports = { browserLogin, claims, gateway, mailCode, mailSubject, mailText, poll, request, token, variable, verifiedPhone };
 
 async function fixture(bru, folder, items) {
   for (const [name, expected] of items) {

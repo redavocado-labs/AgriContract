@@ -55,7 +55,7 @@ class InternalUserControllerTest {
     void validInternalSecret_returnsExactlyTheFrozenFieldsAtTopLevel() throws Exception {
         when(getInternalUserInfoUseCase.execute("seller-1")).thenReturn(new InternalUserInfoResponse(
                 "seller-1", "HTX Ca Phe", "seller@agricontract.test", true, Role.SELLER, VerificationStatus.VERIFIED,
-                Instant.parse("2027-06-30T16:59:59.999Z"), Instant.parse("2026-11-01T00:00:00Z"), "0912345678"));
+                Instant.parse("2027-06-30T16:59:59.999Z"), Instant.parse("2026-11-01T00:00:00Z"), "0912345678", true));
 
         String body = mockMvc.perform(get(URL).header("X-Internal-Secret", INTERNAL_SECRET))
                 .andExpect(status().isOk())
@@ -69,17 +69,19 @@ class InternalUserControllerTest {
                 .andExpect(jsonPath("$.authorizationExpiresAt").value("2027-06-30T16:59:59.999Z"))
                 .andExpect(jsonPath("$.lockedUntil").value("2026-11-01T00:00:00Z"))
                 .andExpect(jsonPath("$.phone").value("0912345678"))
+                .andExpect(jsonPath("$.recoveryPending").value(true))
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(fieldNames(body)).containsExactlyInAnyOrder("userId", "organizationName", "email", "emailVerified", "role",
-                "verificationStatus", "authorizationExpiresAt", "lockedUntil", "phone");
+                "verificationStatus", "authorizationExpiresAt", "lockedUntil", "phone",
+                "recoveryPending");
     }
 
     @Test
     void unlimitedAuthorizationNoLockAndNoPhone_areWrittenAsExplicitNulls() throws Exception {
         when(getInternalUserInfoUseCase.execute("seller-1")).thenReturn(new InternalUserInfoResponse(
                 "seller-1", "HTX Ca Phe", "seller@agricontract.test", true, Role.SELLER, VerificationStatus.PENDING,
-                null, null, null));
+                null, null, null, false));
 
         String body = mockMvc.perform(get(URL).header("X-Internal-Secret", INTERNAL_SECRET))
                 .andExpect(status().isOk())

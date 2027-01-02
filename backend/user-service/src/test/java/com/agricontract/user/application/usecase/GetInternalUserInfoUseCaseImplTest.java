@@ -6,6 +6,7 @@ import com.agricontract.user.domain.model.vo.ContactInfo;
 import com.agricontract.user.domain.model.vo.Role;
 import com.agricontract.user.domain.model.vo.UserId;
 import com.agricontract.user.domain.model.vo.VerificationStatus;
+import com.agricontract.user.domain.repository.AccountRecoveryRequestRepository;
 import com.agricontract.user.domain.repository.UserProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +30,7 @@ class GetInternalUserInfoUseCaseImplTest {
     private static final Instant LOCKED_UNTIL = Instant.parse("2026-11-01T00:00:00Z");
 
     @Mock private UserProfileRepository userProfileRepository;
+    @Mock private AccountRecoveryRequestRepository recoveryRequests;
     @InjectMocks private GetInternalUserInfoUseCaseImpl useCase;
 
     @Test
@@ -40,7 +42,7 @@ class GetInternalUserInfoUseCaseImplTest {
 
         assertThat(response).isEqualTo(new InternalUserInfoResponse("seller-1", "HTX Ca Phe",
                 "seller@agricontract.test", true, Role.SELLER, VerificationStatus.VERIFIED, EXPIRES_AT,
-                LOCKED_UNTIL, "0900000000"));
+                LOCKED_UNTIL, "0900000000", false));
     }
 
     @Test
@@ -58,6 +60,15 @@ class GetInternalUserInfoUseCaseImplTest {
                 VerificationStatus.VERIFIED, EXPIRES_AT, LOCKED_UNTIL)));
 
         assertThat(useCase.execute("seller-1").toString()).contains("seller-1").doesNotContain("0900000000");
+    }
+
+    @Test
+    void execute_recoveryWaitingOrObjected_isReportedSoTheAccountCannotSign() {
+        when(userProfileRepository.findById(USER_ID)).thenReturn(Optional.of(profile(
+                VerificationStatus.VERIFIED, EXPIRES_AT, null)));
+        when(recoveryRequests.isPending("seller-1")).thenReturn(true);
+
+        assertThat(useCase.execute("seller-1").recoveryPending()).isTrue();
     }
 
     @Test

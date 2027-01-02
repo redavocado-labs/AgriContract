@@ -65,6 +65,15 @@ public interface UserProfileRepository {
     // Removes the profile row. Caller's transaction; an absent row does nothing.
     void deleteById(UserId userId);
 
+    // The BUYER or SELLER that proved this phone or address (account recovery, design §14). Ids only, so a locked read
+    // after it is fresh.
+    Optional<String> findTraderIdByVerifiedPhone(String phone);
+
+    Optional<String> findTraderIdByVerifiedEmail(String email);
+
+    // True when a user other than userId has already verified this phone (D141: one account per phone).
+    boolean isPhoneVerifiedByAnotherUser(String phone, UserId userId);
+
     // True when a user other than userId has already proven this address (case-insensitive).
     boolean isEmailVerifiedByAnotherUser(String email, UserId userId);
 

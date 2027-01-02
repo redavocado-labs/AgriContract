@@ -11,7 +11,15 @@ import com.agricontract.user.application.exception.IdentityProviderUnavailableEx
 import com.agricontract.user.application.exception.KycFileInvalidException;
 import com.agricontract.user.application.exception.KycFileTooLargeException;
 import com.agricontract.user.application.exception.VerificationEmailNotSentException;
+import com.agricontract.user.application.exception.VerificationSmsNotSentException;
+import com.agricontract.user.domain.exception.PhoneAlreadyClaimedException;
+import com.agricontract.user.domain.exception.PhoneNotVerifiedException;
+import com.agricontract.user.domain.exception.PhoneVerificationConflictException;
+import com.agricontract.user.domain.exception.AccountRecoveryConflictException;
+import com.agricontract.user.domain.exception.AccountRecoveryNotFoundException;
 import com.agricontract.user.domain.exception.ConcurrentProfileUpdateException;
+import com.agricontract.user.domain.exception.RecoveryCodeRejectedException;
+import com.agricontract.user.domain.exception.RecoveryContactsNotVerifiedException;
 import com.agricontract.user.domain.exception.ConsentConflictException;
 import com.agricontract.user.domain.exception.ConsentNotFoundException;
 import com.agricontract.user.domain.exception.ConsentScopeNotOwnedException;
@@ -66,6 +74,57 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
     public ResponseEntity<ErrorEnvelope> handleEmailVerificationConflict(EmailVerificationConflictException ex,
                                                                          HttpServletRequest request) {
         return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    // Phone verification (D141): PHONE_ALREADY_CLAIMED, PHONE_ALREADY_VERIFIED and the code-state reasons.
+    @ExceptionHandler(PhoneAlreadyClaimedException.class)
+    public ResponseEntity<ErrorEnvelope> handlePhoneAlreadyClaimed(PhoneAlreadyClaimedException ex,
+                                                                   HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, PhoneAlreadyClaimedException.REASON, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(PhoneVerificationConflictException.class)
+    public ResponseEntity<ErrorEnvelope> handlePhoneVerificationConflict(PhoneVerificationConflictException ex,
+                                                                         HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(PhoneNotVerifiedException.class)
+    public ResponseEntity<ErrorEnvelope> handlePhoneNotVerified(PhoneNotVerifiedException ex,
+                                                                HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, PhoneNotVerifiedException.REASON, ex.getMessage(), request);
+    }
+
+    // Account recovery (#876, design §14)
+    @ExceptionHandler(RecoveryCodeRejectedException.class)
+    public ResponseEntity<ErrorEnvelope> handleRecoveryCodeRejected(RecoveryCodeRejectedException ex,
+                                                                    HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, RecoveryCodeRejectedException.REASON, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(RecoveryContactsNotVerifiedException.class)
+    public ResponseEntity<ErrorEnvelope> handleRecoveryContactsNotVerified(RecoveryContactsNotVerifiedException ex,
+                                                                           HttpServletRequest request) {
+        return envelope(HttpStatus.BAD_REQUEST, RecoveryContactsNotVerifiedException.REASON, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccountRecoveryNotFoundException.class)
+    public ResponseEntity<ErrorEnvelope> handleAccountRecoveryNotFound(AccountRecoveryNotFoundException ex,
+                                                                       HttpServletRequest request) {
+        return envelope(HttpStatus.NOT_FOUND, AccountRecoveryNotFoundException.CODE, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccountRecoveryConflictException.class)
+    public ResponseEntity<ErrorEnvelope> handleAccountRecoveryConflict(AccountRecoveryConflictException ex,
+                                                                       HttpServletRequest request) {
+        return envelope(HttpStatus.CONFLICT, ex.getReason(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(VerificationSmsNotSentException.class)
+    public ResponseEntity<ErrorEnvelope> handleVerificationSmsNotSent(VerificationSmsNotSentException ex,
+                                                                      HttpServletRequest request) {
+        return envelope(HttpStatus.SERVICE_UNAVAILABLE, "VERIFICATION_SMS_NOT_SENT",
+                "Verification SMS could not be sent; try again", request);
     }
 
     @ExceptionHandler(InvalidVerificationCodeException.class)
@@ -147,7 +206,8 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
                 "The file store is unavailable; try again", request);
     }
 
-    // Staff accounts (design §13). An email Keycloak already has is the same conflict as one a profile already has.
+    // Staff accounts (design §13) and account recoveries (§14).
+    // An email Keycloak already has is the same conflict as one a profile already has.
     @ExceptionHandler(IdentityAccountExistsException.class)
     public ResponseEntity<ErrorEnvelope> handleIdentityAccountExists(IdentityAccountExistsException ex,
                                                                      HttpServletRequest request) {

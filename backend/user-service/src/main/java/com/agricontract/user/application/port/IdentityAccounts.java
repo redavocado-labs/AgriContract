@@ -16,6 +16,17 @@ public interface IdentityAccounts {
 
     void markEmailVerified(String userId);
 
+    // Account recovery (design §14, D183): removes the password, ends every session, then moves the login to this
+    // address, already proven; the owner sets a new password with forgot-password. The id stays. Safe to repeat after a
+    // failure. An email Keycloak has on another account: IdentityAccountExistsException, and nothing was changed.
+    void moveLogin(String userId, String newEmail);
+
+    // Who has this email in Keycloak, other than userId. UNVERIFIED_SELF_REGISTERED: a login the D59 purge deletes unless
+    // its email is verified first. PERMANENT: any login the purge never deletes (staff, seed, verified).
+    enum EmailHolder { NONE, UNVERIFIED_SELF_REGISTERED, PERMANENT }
+
+    EmailHolder otherHolderOf(String email, String userId);
+
     // Deleting an account that no longer exists does nothing.
     void delete(String userId);
 

@@ -1,6 +1,7 @@
 package com.agricontract.user.domain.model;
 
 import com.agricontract.user.domain.model.vo.AuditResourceType;
+import com.agricontract.user.domain.model.vo.RecoveryDocumentType;
 
 import java.time.Instant;
 
@@ -34,5 +35,19 @@ public record ReadAuditEntry(
                                                         Instant accessedAt) {
         return new ReadAuditEntry(actorId, actorRole, AuditResourceType.ORGANIZATION_REVIEW, reviewId, null,
                 accessedAt);
+    }
+
+    // One opened account recovery request (#876).
+    public static ReadAuditEntry accountRecoveryRead(String actorId, String actorRole, String requestId,
+                                                     Instant accessedAt) {
+        return new ReadAuditEntry(actorId, actorRole, AuditResourceType.ACCOUNT_RECOVERY_REQUEST, requestId, null,
+                accessedAt);
+    }
+
+    // One opened file of it. The file id appears in no staff API, so the request and the document name it.
+    public static ReadAuditEntry accountRecoveryDocumentRead(String actorId, String actorRole, String requestId,
+                                                             RecoveryDocumentType document, Instant accessedAt) {
+        return new ReadAuditEntry(actorId, actorRole, AuditResourceType.ACCOUNT_RECOVERY_DOCUMENT,
+                requestId + "/" + document, null, accessedAt);
     }
 }
