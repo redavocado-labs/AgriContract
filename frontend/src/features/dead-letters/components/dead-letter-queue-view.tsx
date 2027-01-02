@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useAuthStore } from "@/shared/auth/auth-store"
 import { Banner } from "@/shared/ui/banner"
@@ -94,6 +94,13 @@ export function DeadLetterQueueView({ roleMode }: DeadLetterQueueViewProps) {
   })
 
   const rows = query.data?.content ?? []
+  // Handling the last row of the last page leaves the URL on a page that no longer exists.
+  const lastPage = Math.max(1, query.data?.totalPages ?? 1)
+  const pastLastPage = query.data !== undefined && page > lastPage
+  useEffect(() => {
+    if (pastLastPage) updateParams({ page: lastPage })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pastLastPage, lastPage])
   const isUnsupported =
     query.isError && isDeadLetterListUnsupportedError(query.error)
 
@@ -166,7 +173,7 @@ export function DeadLetterQueueView({ roleMode }: DeadLetterQueueViewProps) {
           }
         />
 
-        {query.isPending ? (
+        {query.isPending || pastLastPage ? (
           <div className="space-y-3">
             <SkeletonRow className="h-14" />
             <SkeletonRow className="h-14" />

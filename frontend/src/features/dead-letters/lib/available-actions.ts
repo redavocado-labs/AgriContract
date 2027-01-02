@@ -62,7 +62,7 @@ export function getDeadLetterAvailableActions(
         isSameActorBlocked: false,
         isUnreadable,
         statusHint: isUnreadable
-          ? "Không đọc được thông điệp nên chỉ có thể cất đi"
+          ? "Không đọc được thông điệp nên không gửi lại được"
           : null,
       }
     }
@@ -126,7 +126,7 @@ export function getDeadLetterAvailableActions(
     isSameActorBlocked: false,
     isUnreadable,
     statusHint: isUnreadable
-      ? "Không đọc được thông điệp nên chỉ có thể cất đi"
+      ? "Không đọc được thông điệp nên không gửi lại được"
       : null,
   }
 }

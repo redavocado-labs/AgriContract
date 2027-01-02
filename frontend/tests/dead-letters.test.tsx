@@ -652,6 +652,70 @@ describe("Dead letter screens (/operations/dead-letters & /admin/dead-letters)",
     expect(await screen.findByText("remedy.finalized")).toBeTruthy()
   })
 
+  it("goes back to the last page when the open page no longer exists", async () => {
+    const pages: (string | null)[] = []
+    server.use(
+      http.get("*/api/v1/admin/dlq/contract/messages", ({ request }) => {
+        const page = new URL(request.url).searchParams.get("page")
+        pages.push(page)
+        return HttpResponse.json({
+          content: page === "0" ? [makeItem()] : [],
+          page: Number(page),
+          size: 20,
+          totalElements: 20,
+          totalPages: 1,
+        })
+      })
+    )
+
+    renderDeadLetterRoutes("/operations/dead-letters?page=2")
+
+    expect(await screen.findByText("contract.offer.submitted")).toBeTruthy()
+    expect(pages).toEqual(["1", "0"])
+    expect(screen.queryByText("Không có thông điệp lỗi")).toBeNull()
+  })
+
+  it("does not claim that nothing changed when the connection drops", async () => {
+    const user = userEvent.setup()
+    const keys: (string | null)[] = []
+    server.use(
+      http.post(
+        "*/api/v1/admin/dlq/contract/messages/:id/park",
+        ({ request }) => {
+          keys.push(request.headers.get("Idempotency-Key"))
+          return HttpResponse.error()
+        }
+      )
+    )
+
+    renderDeadLetterRoutes("/operations/dead-letters")
+    await user.click(
+      (await screen.findAllByRole("button", { name: "Cất đi" }))[0]!
+    )
+    const dialog = await screen.findByRole("dialog")
+    await user.type(
+      within(dialog).getByRole("textbox"),
+      "Hàng đợi đã ngừng dùng"
+    )
+    await user.click(within(dialog).getByRole("button", { name: "Cất đi" }))
+    expect(
+      await within(dialog).findByText(/chưa rõ thao tác đã được ghi nhận chưa/)
+    ).toBeTruthy()
+
+    await user.click(within(dialog).getByRole("button", { name: "Cất đi" }))
+    await waitFor(() => expect(keys).toHaveLength(2))
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it("does not suggest parking a message that is already parked", () => {
+    const parked = makeItem({ status: "PARKED", eventId: null })
+    for (const role of ["OPERATOR", "ADMIN"] as const) {
+      expect(getDeadLetterAvailableActions(parked, role).statusHint).toBe(
+        "Không đọc được thông điệp nên không gửi lại được"
+      )
+    }
+  })
+
   it("handles 404 on mutation by showing not-found message and refetching list", async () => {
     const user = userEvent.setup()
     let listCalls = 0
