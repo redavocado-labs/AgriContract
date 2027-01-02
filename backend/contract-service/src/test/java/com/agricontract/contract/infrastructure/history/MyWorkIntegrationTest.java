@@ -249,6 +249,39 @@ class MyWorkIntegrationTest {
         assertThat(tasks.execute(buyer).counts().inDispute()).isZero();
     }
 
+    /** A reputation-only case decided after the contract ended: the command still takes the contest. */
+    @Test
+    void aDecisionAfterTheContractEnded_isStillAContestTask() {
+        activate();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        store(BreachCase.decidedBySystem(UUID.randomUUID().toString(), id, first.milestoneId(), BreachRequester.BUYER,
+                SignerRole.SELLER, BreachReasonCode.LATE_DELIVERY, BreachSeverity.MINOR, List.of(), List.of("late"), now,
+                now.plus(2, ChronoUnit.DAYS)));
+        jdbc.update("UPDATE contracts SET status = 'SETTLED' WHERE contract_id = ?", id);
+
+        assertThat(types(seller)).containsExactly("CONTEST");
+        assertThat(types(buyer)).isEmpty();
+        assertThat(tasks.execute(seller).upcoming()).isEmpty();
+        assertThat(tasks.execute(seller).counts().inDispute()).isEqualTo(1);
+        assertThat(read(seller).overview().nextStep()).isNull();
+        assertThat(read(seller).milestones()).hasSize(2);
+
+        jdbc.update("UPDATE breach_case SET contest_status = 'EXPIRED' WHERE contract_id = ?", id);
+        assertThat(tasks.execute(seller).tasks()).isEmpty();
+    }
+
+    @Test
+    void reading_neverWritesTheContract() {
+        activate();
+        String before = jdbc.queryForObject("SELECT CONCAT(version, ' ', updated_at) FROM contracts WHERE"
+                + " contract_id = ?", String.class, id);
+        tasks.execute(buyer);
+        list.execute(mine(), PageQuery.of(0, 20));
+        read(buyer);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(version, ' ', updated_at) FROM contracts WHERE contract_id = ?",
+                String.class, id)).isEqualTo(before);
+    }
+
     @Test
     void theDisputes_openFirst_thenNewest_andAnUndecidedReportPointsAtWhoWasReported() {
         activate();
@@ -301,6 +334,7 @@ class MyWorkIntegrationTest {
         List<MilestoneRow> december = myMilestones.execute(buyer, LocalDate.of(2036, 12, 16), LocalDate.of(2036, 12, 31),
                 null);
         assertThat(december).singleElement().satisfies(m -> {
+            assertThat(m.quantityKg().toString()).isEqualTo("1000");
             assertThat(m.deliveryDeadline()).as("15 December plus 2 business days").isEqualTo("2036-12-17");
             assertThat(m.amount().wire()).isEqualTo("95000000.00");
         });
@@ -330,6 +364,8 @@ class MyWorkIntegrationTest {
                 .containsExactly(newer, older);
         assertThat(files.execute(buyer, "htx bán", FileKind.MILESTONE_EVIDENCE, 0, 20).totalElements()).isEqualTo(2);
         assertThat(files.execute(buyer, older.substring(0, 13), null, 0, 20).content()).hasSize(1);
+        assertThat(files.execute(buyer, "Milestone-Evidence-" + older.toUpperCase() + ".PNG", null, 0, 20).content())
+                .hasSize(1);
         assertThat(files.execute(buyer, "%", null, 0, 20).content()).isEmpty();
         assertThat(files.execute(buyer, null, FileKind.CONTRACT_DOCUMENT, 0, 20).content()).isEmpty();
         assertThat(files.execute(UUID.randomUUID().toString(), null, null, 0, 20).content()).isEmpty();

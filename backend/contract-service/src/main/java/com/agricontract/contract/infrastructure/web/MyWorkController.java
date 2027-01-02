@@ -10,6 +10,7 @@ import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.infrastructure.web.dto.MyWorkResponses;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,8 +43,9 @@ public class MyWorkController {
     @GetMapping("/my-milestones")
     @Operation(operationId = "listMyMilestones", summary = "Party: calendar of my deliveries and funding dates")
     public ResponseEntity<List<MyWorkResponses.MilestoneRow>> listMyMilestones(
-            @RequestParam LocalDate from, @RequestParam LocalDate to, @RequestParam(required = false) SignerRole role,
-            Authentication auth) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) SignerRole role, Authentication auth) {
         ContractAction.READ_OWN_WORK.requireAllowed(CallerRoles.of(auth));
         return ResponseEntity.ok(milestones.execute(auth.getName(), from, to, role).stream()
                 .map(MyWorkResponses.MilestoneRow::from).toList());

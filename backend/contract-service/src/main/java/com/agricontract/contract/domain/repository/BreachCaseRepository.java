@@ -47,4 +47,7 @@ public interface BreachCaseRepository {
 
     /** Every case of one contract, force majeure claims included, reportedAt newest first then breachCaseId (#1052). */
     Page findPageByContractId(String contractId, int page, int size);
+
+    /** Milestones with a case still to decide, in its contest window, or contested at any time. */
+    java.util.Set<String> milestonesWithOpenCase(String contractId);
 }

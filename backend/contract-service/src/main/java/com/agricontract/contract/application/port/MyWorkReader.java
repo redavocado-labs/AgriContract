@@ -19,7 +19,7 @@ public interface MyWorkReader {
     /** Flags, breach cases and force majeure claims, the open ones first, then the newest. open null: both. */
     MyWorkViews.Page<MyWorkViews.StoredDispute> disputes(String userId, Boolean open, int page, int size);
 
-    /** ACTIVE contracts with at least one open dispute. */
+    /** Contracts with at least one open dispute. */
     long contractsInDispute(String userId);
 
     /** Evidence files with a known type and size, newest first; text is in the product, the other party or the name. */

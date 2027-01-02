@@ -120,7 +120,8 @@ public class ContractRepositoryImpl implements ContractRepository {
     @Transactional(readOnly = true)
     public List<Contract> findOpenOf(String participantId) {
         return load(jdbc.queryForList("SELECT c.contract_id FROM contracts c WHERE (c.buyer_id = ? OR c.seller_id = ?)"
-                + " AND c.status IN ('OFFERED', 'NEGOTIATING', 'ACTIVE') AND c.terms_snapshot IS NOT NULL",
+                + " AND c.terms_snapshot IS NOT NULL AND (c.status IN ('OFFERED', 'NEGOTIATING', 'ACTIVE') OR EXISTS ("
+                + "SELECT 1 FROM breach_case b WHERE b.contract_id = c.contract_id AND b.contest_status = 'OPEN'))",
                 String.class, participantId, participantId));
     }
 

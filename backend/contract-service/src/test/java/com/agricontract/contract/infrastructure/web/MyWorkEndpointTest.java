@@ -71,7 +71,7 @@ class MyWorkEndpointTest {
         verify(milestones).execute("me", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31), SignerRole.BUYER);
 
         for (String bad : List.of("my-milestones", "my-milestones?from=2027-01-01",
-                "my-milestones?from=x&to=2027-01-31", "my-milestones?from=2027-01-01&to=2027-01-31&role=ADMIN",
+                "my-milestones?from=x&to=2027-01-31", "my-milestones?from=1/1/27&to=1/2/27", "my-milestones?from=2027-01-01&to=2027-01-31&role=ADMIN",
                 "my-disputes?open=maybe", "my-files?kind=OTHER", "my-files?q=", "my-files?q=" + "x".repeat(101))) {
             mvc.perform(get("/api/v1/contracts/" + bad).principal(as("BUYER"))).andExpect(status().isBadRequest());
         }

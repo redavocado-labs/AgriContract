@@ -71,7 +71,7 @@ public final class MilestoneGuide {
         return new MilestoneGuide(facts).actions();
     }
 
-    /** Null when nothing is waited for: the contract is over, or the milestone is settled with no open case. */
+    /** Null when nothing is waited for: the contract is over or the milestone is settled, with no open case. */
     public static NextStep nextStep(Facts facts) {
         return new MilestoneGuide(facts).nextStep();
     }
@@ -89,7 +89,12 @@ public final class MilestoneGuide {
 
     private List<Action> actions() {
         List<Action> can = new ArrayList<>();
-        if (!f.active() || f.terminating() || f.role() == null) {
+        if (f.role() == null || (f.active() && f.terminating())) {
+            return can;
+        }
+        if (!f.active()) {
+            // A case may be decided after the contract ended (reputation only): its contest window still counts.
+            contestActions(can);
             return can;
         }
         boolean seller = f.role() == SignerRole.SELLER;
@@ -110,8 +115,7 @@ public final class MilestoneGuide {
         add(can, Action.PROPOSE_SETTLEMENT, settle && open == null);
         add(can, Action.CONFIRM_SETTLEMENT, settle && open != null && open.proposedByRole() != f.role());
         add(can, Action.WITHDRAW_SETTLEMENT, open != null);
-        add(can, Action.CONTEST, f.cases().stream().anyMatch(this::contestable));
-        add(can, Action.ADD_CONTEST_EVIDENCE, f.cases().stream().anyMatch(this::takesContestEvidence));
+        contestActions(can);
         add(can, Action.CLAIM_FORCE_MAJEURE, seller && (m.status() == MilestoneStatus.CREATED
                 || m.status() == MilestoneStatus.IN_PROGRESS || m.status() == MilestoneStatus.SELLER_WEIGHED)
                 && ForceMajeureClaim.claimsLeft(f.claims()) > 0);
@@ -121,6 +125,11 @@ public final class MilestoneGuide {
                 && m.status() != MilestoneStatus.FORCE_MAJEURE_PENDING_REVIEW
                 && f.cases().stream().noneMatch(BreachCase::undecided));
         return can;
+    }
+
+    private void contestActions(List<Action> can) {
+        add(can, Action.CONTEST, f.cases().stream().anyMatch(this::contestable));
+        add(can, Action.ADD_CONTEST_EVIDENCE, f.cases().stream().anyMatch(this::takesContestEvidence));
     }
 
     private boolean contestable(BreachCase c) {
@@ -155,7 +164,7 @@ public final class MilestoneGuide {
 
     private NextStep nextStep() {
         if (!f.active()) {
-            return null;
+            return undecidedCase();
         }
         if (f.terminating()) {
             return new NextStep(WaitingOn.SYSTEM, StepType.REFUND, null);

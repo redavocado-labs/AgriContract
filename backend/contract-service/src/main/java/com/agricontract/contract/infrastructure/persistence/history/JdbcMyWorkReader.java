@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 
 /** The lists across a party's contracts (#1051), read from the records themselves: no inbox table to keep in step. */
@@ -83,7 +85,7 @@ public class JdbcMyWorkReader implements MyWorkReader {
                         rs.getObject("expected_delivery_date", LocalDate.class),
                         rs.getInt("funding_delay_business_days") + rs.getInt("grace_days")
                                 + rs.getInt("force_majeure_delay_business_days"),
-                        rs.getBigDecimal("committed_quantity").stripTrailingZeros(), rs.getBigDecimal("batch_amount"),
+                        new BigDecimal(rs.getBigDecimal("committed_quantity").stripTrailingZeros().toPlainString()), rs.getBigDecimal("batch_amount"),
                         rs.getBigDecimal("effective_unit_price") == null ? rs.getBigDecimal("agreed_price")
                                 : rs.getBigDecimal("effective_unit_price")), args.toArray());
     }
@@ -121,9 +123,8 @@ public class JdbcMyWorkReader implements MyWorkReader {
 
     @Override
     public long contractsInDispute(String userId) {
-        Long n = jdbc.queryForObject("SELECT COUNT(DISTINCT x.contract_id) FROM " + DISPUTES + " JOIN contracts k"
-                + " ON k.contract_id = x.contract_id WHERE x.is_open = 1 AND k.status = 'ACTIVE'", Long.class,
-                disputeArgs(userId).toArray());
+        Long n = jdbc.queryForObject("SELECT COUNT(DISTINCT x.contract_id) FROM " + DISPUTES
+                + " WHERE x.is_open = 1", Long.class, disputeArgs(userId).toArray());
         return n == null ? 0 : n;
     }
 
@@ -141,9 +142,13 @@ public class JdbcMyWorkReader implements MyWorkReader {
         if (text != null && !text.isBlank()) {
             // '!' escapes the caller's own wildcards; the name is the one MilestoneEvidenceFile#fileName builds
             String like = "%" + text.trim().replaceAll("[!%_]", "!$0") + "%";
+            // file_id is ascii_bin, so the name would compare case-sensitively; every name is lower case
+            String name = like.toLowerCase(Locale.ROOT);
             from.append(" AND (c.product_name LIKE ? ESCAPE '!' OR ").append(OTHER_ORG)
-                    .append(" LIKE ? ESCAPE '!' OR CONCAT('milestone-evidence-', e.file_id) LIKE ? ESCAPE '!')");
-            args.addAll(List.of(like, userId, like, like));
+                    .append(" LIKE ? ESCAPE '!' OR CONCAT('milestone-evidence-', e.file_id, CASE e.content_type"
+                            + " WHEN 'image/jpeg' THEN '.jpg' WHEN 'image/png' THEN '.png' WHEN 'application/pdf'"
+                            + " THEN '.pdf' ELSE '.bin' END) LIKE ? ESCAPE '!')");
+            args.addAll(List.of(like, userId, like, name));
         }
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, Long.class, args.toArray());
         args.add(size);

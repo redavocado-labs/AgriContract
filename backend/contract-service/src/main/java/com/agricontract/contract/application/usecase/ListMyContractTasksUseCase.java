@@ -61,9 +61,11 @@ public class ListMyContractTasksUseCase {
             for (Contract contract : contracts.findOpenOf(userId)) {
                 ContractViews.Loaded loaded = views.load(contract, userId);
                 contractTasks(loaded.facts(), tasks);
-                if (contract.getPendingTerminalDecisionId() == null) {
-                    for (MilestoneGuides.Loaded milestone : loaded.milestones()) {
-                        milestoneTasks(loaded.facts(), milestone, tasks);
+                boolean active = contract.getStatus() == ContractStatus.ACTIVE
+                        && contract.getPendingTerminalDecisionId() == null;
+                for (MilestoneGuides.Loaded milestone : loaded.milestones()) {
+                    milestoneTasks(loaded.facts(), milestone, tasks);
+                    if (active) {
                         upcoming(loaded.facts(), milestone, upcoming);
                     }
                 }

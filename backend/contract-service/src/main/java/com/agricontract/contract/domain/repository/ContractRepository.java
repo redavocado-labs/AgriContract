@@ -22,7 +22,7 @@ public interface ContractRepository {
     List<String> findExpiredOfferIds(Instant now, int limit);
     List<Contract> find(ContractFilter filter, PageQuery page);
     long count(ContractFilter filter);
-    /** The coffee contracts of this party, on either side, that still need something: unsigned or ACTIVE. */
+    /** The coffee contracts of this party, on either side, that may need something: unsigned, ACTIVE, or ended with a contest window open. */
     List<Contract> findOpenOf(String participantId);
     /** How many contracts the participant has per status; role null: on either side. Absent: none. */
     Map<ContractStatus, Long> countByStatus(String participantId, SignerRole role);
