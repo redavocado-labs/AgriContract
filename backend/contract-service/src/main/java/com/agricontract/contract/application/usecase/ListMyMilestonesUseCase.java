@@ -28,6 +28,9 @@ public class ListMyMilestonesUseCase {
     private final MilestoneSummaries summaries;
 
     public List<MilestoneRow> execute(String userId, LocalDate from, LocalDate to, SignerRole role) {
+        if (from.getYear() < 1 || from.getYear() > 9998) {
+            throw new IllegalArgumentException("from must be a date of the years 1 to 9998");
+        }
         if (to.isBefore(from) || to.isAfter(from.plusDays(MAX_DAYS))) {
             throw new IllegalArgumentException("to must be from 0 to " + MAX_DAYS + " days after from");
         }

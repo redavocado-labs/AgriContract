@@ -16,6 +16,8 @@ import com.agricontract.contract.domain.model.activation.ActivationRecovery;
 import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.history.ContractMoment;
 import com.agricontract.contract.domain.model.milestone.Milestone;
+import com.agricontract.contract.domain.model.milestone.MilestoneStatus;
+import com.agricontract.contract.domain.model.milestone.FundingStatus;
 import com.agricontract.contract.domain.model.termination.TerminationRights;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 import com.agricontract.contract.domain.repository.ActivationCancelRequestRepository;
@@ -60,7 +62,7 @@ public class ContractViews {
     private final VietnamBusinessDays calendar;
     private final Clock clock;
 
-    /** @param milestones what each milestone of an ACTIVE contract waits for; empty for any other contract */
+    /** @param milestones what each milestone waits for; empty when the contract is not ACTIVE and has no open case */
     public record Loaded(ContractGuide.Facts facts, ActivationRecovery recovery,
                          List<MilestoneGuides.Loaded> milestones) {
     }
@@ -72,8 +74,11 @@ public class ContractViews {
         boolean active = contract.getStatus() == ContractStatus.ACTIVE;
         boolean operating = active && contract.getPendingTerminalDecisionId() == null;
         List<Milestone> all = milestones.findByContractId(id);
-        List<MilestoneGuides.Loaded> guided = active
-                ? all.stream().map(m -> guides.load(contract, m, viewerId)).toList() : List.of();
+        Set<String> inCase = all.isEmpty() ? Set.of() : breachCases.milestonesWithOpenCase(id);
+        List<MilestoneGuides.Loaded> guided = active || !inCase.isEmpty()
+                ? all.stream().map(m -> !inCase.contains(m.milestoneId()) && idle(m)
+                        ? guides.idle(contract, m, viewerId) : guides.load(contract, m, viewerId)).toList()
+                : List.of();
         ActivationRecovery recovery = activationRecoveries.findByContractId(id).orElse(null);
         Set<SignerRole> cancelAsked = recovery == null ? Set.of() : cancelRequests.findStanding(id).stream()
                 .map(ActivationCancelRequest::partyRole).collect(Collectors.toSet());
@@ -86,6 +91,11 @@ public class ContractViews {
                         : List.of(),
                 guided.stream().map(g -> MilestoneGuide.nextStep(g.facts())).toList());
         return new Loaded(facts, recovery, guided);
+    }
+
+    private static boolean idle(Milestone m) {
+        return m.status() == MilestoneStatus.SETTLED
+                || (m.status() == MilestoneStatus.CREATED && m.fundingStatus() != FundingStatus.FUNDING_FAILED);
     }
 
     public CoffeeContractView of(Contract contract, String viewerId) {

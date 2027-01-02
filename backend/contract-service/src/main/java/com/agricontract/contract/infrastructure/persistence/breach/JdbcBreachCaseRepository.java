@@ -97,6 +97,13 @@ public class JdbcBreachCaseRepository implements BreachCaseRepository {
     }
 
     @Override
+    public java.util.Set<String> milestonesWithOpenCase(String contractId) {
+        return java.util.Set.copyOf(jdbc.queryForList("SELECT DISTINCT milestone_id FROM breach_case"
+                + " WHERE contract_id = ? AND milestone_id IS NOT NULL"
+                + " AND (status <> 'RESOLVED' OR contest_status IN ('OPEN', 'CONTESTED'))", String.class, contractId));
+    }
+
+    @Override
     public List<BreachReasonCode> undecidedReasons(String contractId) {
         return jdbc.queryForList("SELECT breach_reason_code FROM breach_case WHERE contract_id = ?"
                         + " AND (status <> 'RESOLVED' OR contest_status = 'OPEN') ORDER BY reported_at", String.class,

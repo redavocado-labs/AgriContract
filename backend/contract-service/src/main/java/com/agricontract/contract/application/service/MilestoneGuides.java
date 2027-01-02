@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Reads what {@link MilestoneGuide} needs about one milestone. Shared by the milestone detail, the contract read model
@@ -73,6 +74,20 @@ public class MilestoneGuides {
                 breachCases.findAllByMilestoneId(milestoneId), forceMajeureClaims.findByMilestoneId(milestoneId),
                 remedyDecisions.findCurrentByMilestoneId(milestoneId).orElse(null));
         return new Loaded(summary, facts, report);
+    }
+
+    /**
+     * The same for a milestone without an open case that is SETTLED or still waits for its funding, without the queries
+     * such a milestone never needs. Only for its next step and the work list, not for the actions of its own screen.
+     */
+    public Loaded idle(Contract contract, Milestone milestone, String actorId) {
+        MilestoneSummary summary = summaries.of(contract, milestone);
+        return new Loaded(summary, new MilestoneGuide.Facts(contract.getStatus() == ContractStatus.ACTIVE,
+                contract.getPendingTerminalDecisionId() != null, milestone, contract.roleOf(actorId).orElse(null),
+                actorId, Instant.now(clock), summary.effectiveDeliveryDeadline(), summary.fundingCure(),
+                deliverySettings.weighCorrectionWindow(), null, null, null,
+                contract.getCoffeeTerms().snapshot().negotiated().toleranceRate(), false, null, false, null, null,
+                List.of(), List.of(), null), null);
     }
 
     /** D125: from then on the seller may report FAILURE_TO_RECEIVE. Null before the weighing. */
