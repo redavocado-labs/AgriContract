@@ -2867,7 +2867,6 @@ paths:
   /api/v1/admin/dlq/{service}/messages:
     get:
       operationId: listDeadLetters
-      x-implementation: planned
       x-owner: the service named in the path
       x-auth: OPERATOR, ADMIN
       summary: Dead letters of one service, newest failure first (governance design 8b.1, #258)
@@ -2884,7 +2883,6 @@ paths:
   /api/v1/admin/dlq/{service}/messages/{deadLetterId}/replay:
     post:
       operationId: replayDeadLetter
-      x-implementation: planned
       x-owner: the service named in the path
       x-auth: OPERATOR
       summary: Send the message again, or propose it when the queue needs approval
@@ -2906,7 +2904,6 @@ paths:
   /api/v1/admin/dlq/{service}/messages/{deadLetterId}/decision:
     post:
       operationId: decideDeadLetterReplay
-      x-implementation: planned
       x-owner: the service named in the path
       x-auth: ADMIN
       summary: Approve or refuse a proposed replay
@@ -2936,7 +2933,6 @@ paths:
   /api/v1/admin/dlq/{service}/messages/{deadLetterId}/park:
     post:
       operationId: parkDeadLetter
-      x-implementation: planned
       x-owner: the service named in the path
       x-auth: OPERATOR
       summary: Mark a message that can no longer be processed; it is kept, not deleted
