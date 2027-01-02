@@ -4,6 +4,7 @@ import { bf04SigningHandlers } from "./handlers/bf04-signing"
 import { bf04ExportHandlers } from "./handlers/bf04-exports"
 import { consentLedgerHandlers } from "./handlers/consents"
 import { contractSignatureHandlers } from "./handlers/contract-signatures"
+import { deadLetterHandlers } from "./handlers/dead-letters"
 import { escrowHandlers } from "./handlers/escrow"
 import { marketplaceHandlers } from "./handlers/marketplace"
 import { moderationHandlers } from "./handlers/moderation"
@@ -31,6 +32,7 @@ export async function startMocks(mode: MockMode): Promise<void> {
           ...consentLedgerHandlers,
           ...notificationHandlers,
           ...staffHandlers,
+          ...deadLetterHandlers,
           ...escrowHandlers,
           ...bf04ExportHandlers,
           ...securityHandlers,
