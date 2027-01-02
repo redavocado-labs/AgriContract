@@ -98,7 +98,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {"SERVICE_INTERNAL_SECRET=test-service", "GATEWAY_INTERNAL_SECRET=test-gateway",
-        "inspection.assignment.scheduler-enabled=false", "inspection.dlq-monitor.enabled=false", "inspection.dead-letter-ingestion.enabled=false",
+        "inspection.assignment.scheduler-enabled=false", "inspection.dlq-monitor.enabled=false",
         "agricontract.eventing.outbox.enabled=false", "VIETNAM_HOLIDAYS=2026-10-26"})
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
