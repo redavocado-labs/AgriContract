@@ -274,6 +274,9 @@ paths:
         terminating, has a milestone in delivery (SELLER_WEIGHED until SETTLED, or funding REQUESTED), the other party
         has an open proposal, or the party used its 3 proposals. Emails the other party
         (notification.mutual_termination_proposed_requested).
+        D190: also 409 BREACH_CASE_ACTION_NOT_ALLOWED while a SHORTFALL or NON_DELIVERY case is decided with fault but
+        not final (contest window open, or contested). A case without any decision does not block. An open proposal
+        lapses when such a case is opened after it.
         D137: operational consent tier: checkbox PROPOSE_MUTUAL_TERMINATION recorded as ConsentEvidence
         with the proposal; no OTP, because the other party still has to confirm.
       parameters:
@@ -297,6 +300,8 @@ paths:
         409, and so are the same blocking states as propose. Records a no-fault contract-level decision (MUTUAL,
         MUTUAL_EXIT, FINALIZED): deposits back to their owners, milestones locked but not weighed refunded to the
         buyer, no penalty, no reputation.
+        D190: every SHORTFALL or NON_DELIVERY case without a decision is closed with it: RESOLVED, decisionSource
+        MUTUAL, no finalBreachingRole, no penalty, no reputation.
         D137: high consent tier like signing. The party first calls confirmMutualTerminationInitiate
         (checkbox CONFIRM_MUTUAL_TERMINATION + fresh login + emailed OTP); this call then carries otpId + otpCode and
         is the step that ends the contract.
@@ -540,7 +545,9 @@ paths:
         D105 (milestone-escrow 6.3.3). TERMINATION_FOR_BREACH only in this release: attributionDecisionId is a
         FINALIZED decision with a finalBreachingRole on this contract, and only the other party may execute it; the
         breaching party and ARBITRATOR get 403. 409 when the 3 business day right expired, the caller has a fault of
-        its own still open, a milestone is in delivery, or the contract is not ACTIVE or already terminating. The
+        its own still open, a milestone is in delivery, or the contract is not ACTIVE or already terminating. D190:
+        also 409 BREACH_CASE_ACTION_NOT_ALLOWED while a SHORTFALL or NON_DELIVERY case of the contract is not final,
+        whichever party it is about; the 3 business days then count from the moment the last one is. The
         breaching party forfeits its whole deposit; the other deposit goes back to its owner; every milestone locked
         but not weighed is refunded to the buyer; the penalty is the breaching party's rate x the batchAmount of the
         abandoned milestones, less the forfeited deposit, and what is left is penaltyDebtAmount (evidence only).
@@ -4336,10 +4343,28 @@ components:
           properties:
             BUYER: {type: integer, minimum: 0, maximum: 3}
             SELLER: {type: integer, minimum: 0, maximum: 3}
+        openPenaltyCases:
+          description: >-
+            D190. SHORTFALL and NON_DELIVERY cases of this ACTIVE contract that are not final, oldest first; absent when
+            there is none. They hold back executeTermination. With decided = false a mutual termination closes them
+            without a penalty, which the client must say before the party proposes or confirms; with decided = true
+            they hold that back too. Only in getContract.
+          x-implementation: planned
+          type: array
+          items:
+            type: object
+            required: [breachCaseId, milestoneId, breachReasonCode, decided]
+            additionalProperties: false
+            properties:
+              breachCaseId: {type: string, format: uuid}
+              milestoneId: {type: string, format: uuid}
+              breachReasonCode: {enum: [SHORTFALL, NON_DELIVERY]}
+              decided: {type: boolean, description: 'True once a decision with fault exists, in its contest window or contested.'}
         terminationRights:
           description: >-
             D105. Open rights to terminate for breach, one per FINALIZED fault decision whose 3 business day window
-            has not passed. expiresAt is null while a milestone in delivery holds the window back. blocked is true
+            has not passed. expiresAt is null while a milestone in delivery or an open penalty case (D190) holds the window
+            back. blocked is true
             when the holder has an open fault of its own (both parties at fault: both blocked).
           type: array
           items:

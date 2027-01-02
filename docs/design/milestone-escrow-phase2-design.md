@@ -836,6 +836,18 @@ Thay phần tiền ở §6.3.1 Case A và §6.3.2 khi hai chỗ đó lệch vớ
 
 **Đợt đang giao chặn mọi chấm dứt** (áp cho cả §6.5). Từ lúc seller cân hàng và gửi bằng chứng (`SELLER_WEIGHED`) của một đợt chưa `SETTLED` — gồm `BUYER_RECEIVED`, `AWAITING_SELLER_RESPONSE`, `CONTESTED`, chờ giám định, có quyết định `PENDING_CONTEST` — tới khi đợt đó `SETTLED` (tiền đợt về đúng người): `409 MILESTONE_DELIVERY_IN_PROGRESS`. Đợt đang chờ bank khoá tiền (`fundingStatus = REQUESTED`) cũng `409`. Đợt đã khoá tiền nhưng seller chưa cân (`IN_PROGRESS`) **không** chặn: chưa có hàng rời kho, tiền đợt hoàn buyer. Lý do: lô đã giao không bị hoàn tiền oan cho buyer và không bên nào mất quyền nhận hàng/tranh chấp đã có; buyer không phải chờ seller có lỗi giao tiếp một đợt mới khoá tiền.
 
+**Vụ có thể phạt tiền chưa xong cũng chặn chấm dứt** (chốt 03/01/2027, D190; áp cho cả §6.5). "Vụ có thể phạt tiền" = `BreachCase` `SHORTFALL` hoặc `NON_DELIVERY`. Vụ `SHORTFALL` mở **sau khi** đợt đã `SETTLED` (§6.2), nên luật "đợt đang giao" ở trên không thấy nó: chấm dứt trả hết cọc về chủ, rồi quyết định có lỗi ra sau tính phạt trên khoản cọc không còn. (`FAILURE_TO_RECEIVE` đã bị luật trên giữ vì đợt còn `SELLER_WEIGHED`.)
+
+| Vụ đang ở đâu | Chấm dứt theo thoả thuận (§6.5) | Một bên tự chấm dứt do vi phạm |
+|---|---|---|
+| Chưa có kết luận nào (`REPORTED`, hoặc `UNDER_REVIEW` lần đầu) | Được; vụ đóng lại theo thoả thuận (§6.5) | `409 BREACH_CASE_ACTION_NOT_ALLOWED` |
+| Đã kết luận có lỗi, còn hạn phản đối (`contestStatus = OPEN`) hoặc đang xét lại (`CONTESTED`, chưa có kết luận lần hai) | `409 BREACH_CASE_ACTION_NOT_ALLOWED` | `409 BREACH_CASE_ACTION_NOT_ALLOWED` |
+| Xong hẳn: không ai có lỗi, hoặc quyết định đã `FINALIZED` | Không chặn | Không chặn |
+
+- Chặn cả hai bên như nhau, kể cả bên bị hại: phạt và chia cọc tính lần lượt, không tính trên khoản cọc đã chia.
+- Hạn 3 ngày làm việc ở trên cũng đếm từ lúc vụ cuối cùng xong, nếu lúc quyết định căn cứ chốt đang bị vụ đó chặn. Chờ ARBITRATOR không làm ai mất quyền.
+- Vụ chỉ có uy tín (`LATE_DELIVERY`, `SIDE_SELLING`, `WRONGFUL_REJECTION`) **không** chặn và không bị đóng: báo các loại này không cần chứng minh trước, nếu chặn thì một bên báo bừa để giữ chân bên kia.
+
 **Tiền.** "Các đợt bị bỏ" = mọi milestone chưa `SETTLED` lúc chấm dứt (đã khoá hay chưa), không tính đợt đã có quyết định riêng **đã chuyển tiền đợt** (leg `MILESTONE_PAYMENT`). **Rõ thêm (30/12/2026, D178, #1117; áp cho cả §6.5, §6.6):** đợt chỉ có kết luận lỗi không kèm tiền (`SIDE_SELLING`, `LATE_DELIVERY`, `FUNDING_FAILURE`) vẫn là đợt bị bỏ: tiền đã khoá hoàn buyer, giá trị đợt tính vào phạt, số kg tính vào `undeliveredQuantity`. Bỏ qua nó thì tiền không ai hoàn, lock không về 0 và hợp đồng kẹt ở `ACTIVE`.
 
 | | `finalBreachingRole = SELLER` | `finalBreachingRole = BUYER` |
@@ -950,7 +962,10 @@ Hai bên cùng đồng ý dừng — **không ai vi phạm**, và chấm dứt *
 
 **Đề nghị và xác nhận (chốt 29/11/2026, D105, #242):**
 
-- **Khi nào:** hợp đồng `ACTIVE`, không có đợt đang giao (§6.3.3), không đang chờ chấm dứt. Sai → `409`.
+- **Khi nào:** hợp đồng `ACTIVE`, không có đợt đang giao (§6.3.3), không có vụ có thể phạt tiền đã kết luận có lỗi mà chưa xong (bảng D190 ở §6.3.3), không đang chờ chấm dứt. Sai → `409`.
+- **Vụ chưa có kết luận thì đóng theo thoả thuận (chốt 03/01/2027, D190):** tiền hàng của đợt đó đã trả theo số cân, phần còn lại chỉ là khoản phạt, và bên được hưởng phạt có quyền bỏ. Lúc xác nhận, cùng transaction với quyết định chấm dứt, mọi vụ `SHORTFALL`/`NON_DELIVERY` chưa có kết luận → `RESOLVED`, `decisionSource = MUTUAL`, `finalBreachingRole = null`, `contestStatus = NOT_APPLICABLE`: không phạt, không reputation, không tạo `RemedyDecision` riêng. ARBITRATOR kết luận vụ này sau đó → `409`. Đã có kết luận có lỗi thì không huỷ được nữa: không để bên thua ép bên kia bỏ qua sau khi biết kết quả.
+- **Hai bên phải biết mình bỏ cái gì:** câu đồng ý của cả đề nghị và xác nhận nói rõ vụ chưa kết luận sẽ đóng, không ai bị phạt (consent-audit §6). Màn hình nêu từng vụ từ `ContractResponse.openPenaltyCases`.
+- **Vụ mở sau đề nghị làm đề nghị hết hiệu lực:** đợt được cân và `SETTLED` trong lúc đề nghị còn hạn có thể mở vụ `SHORTFALL`. Bên đề nghị lúc bấm chưa biết có vụ này nên chưa đồng ý bỏ nó → đề nghị coi như hết hạn ngay khi vụ mở, confirm → `409`, muốn nghỉ thì đề nghị lại. Lượt đề nghị đó vẫn tính.
 - **Hạn:** đề nghị hết hạn sau **3 ngày làm việc** (lịch Việt Nam) từ lúc đề nghị. Không có nút huỷ hay từ chối: bên kia không xác nhận trong hạn = từ chối. Lý do: đồng ý của bên đề nghị không được treo lâu tới lúc bên kia thấy có lợi mới xác nhận.
 - **Giới hạn:** mỗi bên tối đa **3 đề nghị** trên một hợp đồng (chống spam ép bên kia); lần thứ 4 → `409 MUTUAL_TERMINATION_PROPOSAL_LIMIT`. Đề nghị hết hạn vẫn tính.
 - **Bấm lại:** bên đề nghị propose lại khi đề nghị còn hạn → `204`, không tạo đề nghị mới, không tính lượt. Bên kia propose khi đang có đề nghị → `409` (phải confirm). Bên đề nghị confirm → `409`. Confirm khi không có đề nghị còn hạn → `409`.
@@ -982,7 +997,7 @@ Event `contract.terminated` với `terminationType = MUTUAL_REPLACEMENT` + `supe
 
 **Hiện thực Phase 2 (D128, 30/11/2026):**
 - **Đề xuất, không mặc cả:** `propose` tạo bản nháp `OFFERED` mang `replacesContractId`, cùng buyer/seller/listing, điều khoản của bên đề xuất; bản nháp giữ chỗ listing như một offer thường. Bên kia `confirm` hoặc để hết hạn (3 ngày làm việc → bản nháp `WITHDRAWN`, cũ vẫn `ACTIVE`). Muốn đổi điều khoản thì đề xuất lại; tối đa 3 đề xuất mỗi bên (khuôn D105). Ký bản nháp chỉ mở sau `confirm`.
-- **Hợp đồng cũ chạy tiếp** trong lúc chờ (không đóng băng, để hạn giao/funding/cure không trôi oan). Chặn `propose`/`confirm` khi cũ không `ACTIVE`, có đợt đang giao (`SELLER_WEIGHED` tới trước `SETTLED`, hoặc funding `REQUESTED`), hồ sơ vi phạm chưa xử, bất khả kháng chờ xét, hoặc đang có đề xuất chấm dứt/thay thế còn hạn. Chữ ký thứ 2 kiểm lại đúng các điều kiện này (409 nếu đợt vào giao giữa chừng) — đó là commit point.
+- **Hợp đồng cũ chạy tiếp** trong lúc chờ (không đóng băng, để hạn giao/funding/cure không trôi oan). Chặn `propose`/`confirm` khi cũ không `ACTIVE`, có đợt đang giao (`SELLER_WEIGHED` tới trước `SETTLED`, hoặc funding `REQUESTED`), hồ sơ vi phạm chưa xử, bất khả kháng chờ xét, hoặc đang có đề xuất chấm dứt/thay thế còn hạn. (D190 không đổi chỗ này: thay thế vẫn chặn khi còn **bất kỳ** hồ sơ vi phạm nào chưa xử, và không đóng vụ theo thoả thuận.) Chữ ký thứ 2 kiểm lại đúng các điều kiện này (409 nếu đợt vào giao giữa chừng) — đó là commit point.
 - **Tiền:** refund hợp đồng cũ dùng cùng cách tính chấm dứt theo thoả thuận (§6.5): cọc về chủ, đợt đã khoá chưa cân hoàn buyer, không phạt, không uy tín. Tiền đợt khoá theo lịch trong lúc chờ cũng hoàn ở bước này.
 - **Tồn kho listing:** contract-service gửi `undeliveredQuantity` trên `contract.terminated` (#1117), product-service trả phần chưa giao đó về listing theo product §8b.2 (#820); chấm dứt theo thoả thuận cũng vậy.
 
