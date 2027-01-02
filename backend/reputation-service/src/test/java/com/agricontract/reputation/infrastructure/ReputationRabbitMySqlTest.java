@@ -76,7 +76,6 @@ class ReputationRabbitMySqlTest {
         r.add("spring.rabbitmq.password", () -> BROKER_PASSWORD);
         r.add("spring.rabbitmq.listener.simple.concurrency", () -> 2);
         r.add("gateway.internal-secret", () -> "test-only-broker-gateway-secret");
-        r.add("reputation.dead-letter-ingestion.enabled", () -> "false");
     }
     @Autowired RabbitTemplate rabbit;
     @Autowired AmqpAdmin brokerAdmin;
