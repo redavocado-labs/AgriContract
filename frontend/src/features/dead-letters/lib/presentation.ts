@@ -96,9 +96,11 @@ export function mapDeadLetterMutationError(
     }
   }
 
+  // No answer: the server may have done it. Retrying in the same dialog reuses the Idempotency-Key.
   if (parsed.status === 0 || parsed.code === "NETWORK_ERROR") {
     return {
-      message: "Chưa gửi được, chưa có gì thay đổi. Hãy thử lại.",
+      message:
+        "Mất kết nối, chưa rõ thao tác đã được ghi nhận chưa. Hãy thử lại.",
       shouldRefetch: false,
     }
   }
