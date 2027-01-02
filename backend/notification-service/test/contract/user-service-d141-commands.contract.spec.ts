@@ -1,8 +1,8 @@
 /**
- * Contract test: the parsers of user-service's D141 commands against
- * `staffAccountChangedRequested`, `inspectorLicenceReminderRequested` and
- * `accountRecoveryNoticeRequested` of contracts/events/notification-commands.yaml,
- * read from the repository. If the contract changes, this fails until the
+ * Contract test: the parsers of user-service's D141 and D184 commands against
+ * `staffAccountChangedRequested`, `inspectorLicenceReminderRequested`,
+ * `accountRecoveryNoticeRequested` and `accountRecoveryResultRequested` of
+ * contracts/events/notification-commands.yaml, read from the repository. If the contract changes, this fails until the
  * code follows it.
  */
 import { readFileSync } from 'node:fs';
@@ -15,17 +15,21 @@ import {
   ACCOUNT_RECOVERY_NOTICE_FIELDS,
   ACCOUNT_RECOVERY_NOTICE_REQUESTED,
   ACCOUNT_RECOVERY_NOTICE_REQUIRED,
+  ACCOUNT_RECOVERY_RESULT_FIELDS,
+  ACCOUNT_RECOVERY_RESULT_REQUESTED,
   INSPECTOR_LICENCE_REMINDER_FIELDS,
   INSPECTOR_LICENCE_REMINDER_REQUESTED,
   STAFF_ACCOUNT_CHANGED_FIELDS,
   STAFF_ACCOUNT_CHANGED_REQUESTED,
   parseAccountRecoveryNoticeRequested,
+  parseAccountRecoveryResultRequested,
   parseInspectorLicenceReminderRequested,
   parseStaffAccountChangedRequested,
 } from '../../src/infrastructure/messaging/notification-command.parsers';
 import { COMMAND_KINDS } from '../../src/application/notification-command-kinds';
 import {
   LICENCE_REMINDER_STAGES,
+  RECOVERY_RESULTS,
   RECOVERY_STAGES,
   STAFF_ACTIONS,
   STAFF_REASON_MAX_LENGTH,
@@ -36,6 +40,8 @@ import {
   licencePayload,
   recoveryEnvelope,
   recoveryPayload,
+  recoveryResultEnvelope,
+  recoveryResultPayload,
   staffEnvelope,
   staffPayload,
 } from '../support/commands';
@@ -218,6 +224,26 @@ const CASES: Case[] = [
       ['a request id that is not a UUID', { requestId: 'req-1' }],
       ['a date without time', { waitUntil: '2026-12-07' }],
       ['a token that is not a string', { objectionLinkToken: 12 }],
+    ],
+  },
+  {
+    name: 'accountRecoveryResultRequested',
+    eventType: ACCOUNT_RECOVERY_RESULT_REQUESTED,
+    kind: COMMAND_KINDS.accountRecoveryResult,
+    parse: parseAccountRecoveryResultRequested,
+    fields: ACCOUNT_RECOVERY_RESULT_FIELDS,
+    required: ACCOUNT_RECOVERY_RESULT_FIELDS,
+    envelope: recoveryResultEnvelope,
+    payload: recoveryResultPayload,
+    enums: { result: RECOVERY_RESULTS },
+    valid: [['a rejected request', { result: 'REJECTED' }]],
+    invalid: [
+      ['an unknown result', { result: 'RECOVERED_BY_PHONE' }],
+      ['a request id that is not a UUID', { requestId: 'req-1' }],
+      ['a null request id', { requestId: null }],
+      ['an address that is not an email', { recipientEmail: '+84912345678' }],
+      ['a reason', { reason: 'CONTACT_TAKEN' }],
+      ['the account', { userId: RECIPIENT.userId }],
     ],
   },
 ];

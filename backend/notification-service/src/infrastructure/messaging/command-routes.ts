@@ -44,6 +44,7 @@ import {
   type NotifyStaffAccountChangedUseCase,
   type NotifyInspectorLicenceReminderUseCase,
   type NotifyAccountRecoveryNoticeUseCase,
+  type NotifyAccountRecoveryResultUseCase,
 } from '../../application/use-cases';
 import {
   CONTRACT_TERMINATED_REQUESTED,
@@ -83,6 +84,7 @@ import {
   parseStaffAccountChangedRequested,
   parseInspectorLicenceReminderRequested,
   parseAccountRecoveryNoticeRequested,
+  parseAccountRecoveryResultRequested,
   unsupportedCommand,
 } from './notification-command.parsers';
 import type { CommandRoutingKey } from './topology';
@@ -107,6 +109,7 @@ export interface CommandUseCases {
   staffAccountChanged: NotifyStaffAccountChangedUseCase;
   inspectorLicenceReminder: NotifyInspectorLicenceReminderUseCase;
   accountRecoveryNotice: NotifyAccountRecoveryNoticeUseCase;
+  accountRecoveryResult: NotifyAccountRecoveryResultUseCase;
   level15AssignmentWaiting: NotifyLevel15AssignmentWaitingUseCase;
   level15InspectorAssignment: NotifyLevel15InspectorAssignmentUseCase;
   level2CommissionRequested: NotifyLevel2CommissionRequestedUseCase;
@@ -204,6 +207,8 @@ export function commandRoutes(u: CommandUseCases): CommandRoutes {
       staffMail(() =>
         u.accountRecoveryNotice.execute(parseAccountRecoveryNoticeRequested(b)),
       ),
+    'notification.account_recovery_result_requested': (b) =>
+      u.accountRecoveryResult.execute(parseAccountRecoveryResultRequested(b)),
     'notification.level1_5_assignment_waiting_requested': (b) =>
       operatorAlert(() =>
         u.level15AssignmentWaiting.execute(

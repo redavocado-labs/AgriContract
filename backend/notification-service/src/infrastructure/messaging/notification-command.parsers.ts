@@ -83,11 +83,13 @@ import {
   type UserKycResultRequestedCommand,
   type UserLockChangedRequestedCommand,
   LICENCE_REMINDER_STAGES,
+  RECOVERY_RESULTS,
   RECOVERY_STAGES,
   STAFF_ACTIONS,
   STAFF_REASON_MAX_LENGTH,
   STAFF_ROLES,
   type AccountRecoveryNoticeRequestedCommand,
+  type AccountRecoveryResultRequestedCommand,
   type InspectorLicenceReminderRequestedCommand,
   type StaffAccountChangedRequestedCommand,
   type CommandEnvelope,
@@ -1842,6 +1844,35 @@ export function parseAccountRecoveryNoticeRequested(
     waitUntil: payload.optionalNullableDateTime('waitUntil'),
     objectionLinkToken: payload.optionalNullableText('objectionLinkToken'),
     recipients: payload.recipients(),
+  };
+}
+
+export const ACCOUNT_RECOVERY_RESULT_REQUESTED =
+  'notification.account_recovery_result_requested';
+
+/** Payload properties of `accountRecoveryResultRequested`, all required. */
+export const ACCOUNT_RECOVERY_RESULT_FIELDS = [
+  'requestId',
+  'recipientEmail',
+  'result',
+] as const;
+
+/** user-service's result of a papers recovery request (D184, design §14). */
+export function parseAccountRecoveryResultRequested(
+  body: Buffer,
+): AccountRecoveryResultRequestedCommand {
+  const { envelope, payload } = readCommand(
+    body,
+    ACCOUNT_RECOVERY_RESULT_REQUESTED,
+    'user-service',
+  );
+  payload.only(ACCOUNT_RECOVERY_RESULT_FIELDS);
+
+  return {
+    ...fromEnvelope(envelope),
+    requestId: payload.uuid('requestId'),
+    recipientEmail: payload.email('recipientEmail'),
+    result: payload.enumValue('result', RECOVERY_RESULTS),
   };
 }
 
