@@ -5096,7 +5096,9 @@ components:
             required: [type, contractId, milestoneId, productName, counterpartyOrgName, dueAt]
             additionalProperties: false
             properties:
-              type: {enum: [SIGN, CONFIRM_REPLACEMENT, CONFIRM_TERMINATION, WEIGH, RECEIVE, CONFIRM_OR_FLAG, RESPOND_TO_FLAG, CURE_FUNDING]}
+              type:
+                enum: [SIGN, CONFIRM_REPLACEMENT, CONFIRM_TERMINATION, WEIGH, RECEIVE, CONFIRM_OR_FLAG, RESPOND_TO_FLAG, CURE_FUNDING, CONTEST]
+                description: 'CONTEST (D188): a decision on the milestone goes against the caller and its contest window (GB-50) is open; dueAt is the contest deadline. Optional for the caller: the task disappears once they contest or the window closes.'
               contractId: {type: string, format: uuid}
               milestoneId: {type: [string, 'null'], format: uuid}
               productName: {type: [string, 'null']}
