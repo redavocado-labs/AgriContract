@@ -123,6 +123,12 @@ export function buildAppNavItems(
             href: "/admin/security",
             active: pathname.startsWith("/admin/security"),
           },
+          {
+            label: "Thông điệp lỗi chờ duyệt",
+            icon: "pending_actions",
+            href: "/admin/dead-letters",
+            active: pathname.startsWith("/admin/dead-letters"),
+          },
         ]
       : []),
     notifications,
@@ -268,6 +274,13 @@ export function buildAppNavItems(
             icon: "price_change",
             href: "/operations/manual-price",
             active: pathname.startsWith("/operations/manual-price"),
+          },
+          {
+            label: "Thông điệp lỗi",
+            section: "Dữ liệu sàn",
+            icon: "running_with_errors",
+            href: "/operations/dead-letters",
+            active: pathname.startsWith("/operations/dead-letters"),
           },
         ]
       : []),
