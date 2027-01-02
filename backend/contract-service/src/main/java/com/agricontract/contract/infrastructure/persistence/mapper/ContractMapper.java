@@ -85,6 +85,12 @@ public class ContractMapper {
                 e.getSettledAt()
         ).withReplacementLinks(e.getReplacesContractId(), e.getSupersededByContractId())
                 .withOfferValidity(e.getOfferValidityBusinessDays(), e.getOfferExpiresAt())
-                .withTermsVersion(e.getTermsVersion());
+                .withTermsVersion(e.getTermsVersion())
+                .withRowTimes(instant(e.getCreatedAt()), instant(e.getUpdatedAt()));
+    }
+
+    /** @CreationTimestamp and @UpdateTimestamp write in the JVM's zone. */
+    private static java.time.Instant instant(java.time.LocalDateTime written) {
+        return written == null ? null : written.atZone(java.time.ZoneId.systemDefault()).toInstant();
     }
 }

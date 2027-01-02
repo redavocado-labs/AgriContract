@@ -1,6 +1,6 @@
 package com.agricontract.contract.application.usecase;
 
-import com.agricontract.contract.application.dto.ContractResponse;
+import com.agricontract.contract.application.dto.ContractDetail;
 import com.agricontract.contract.application.dto.PagedResult;
 import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.vo.*;
@@ -25,7 +25,8 @@ class ListContractsUseCaseTest {
             new ContractFilter("buyer-1", null, null, null, null, null, null, null, null);
 
     private final ContractRepository contracts = mock(ContractRepository.class);
-    private final ListContractsUseCase useCase = new ListContractsUseCase(contracts);
+    private final ListContractsUseCase useCase = new ListContractsUseCase(contracts,
+            mock(com.agricontract.contract.application.service.ContractViews.class), new com.agricontract.contract.application.port.DirectTransactionRunner());
 
     @Test
     void theLastPageSaysSo() {
@@ -33,9 +34,9 @@ class ListContractsUseCaseTest {
         when(contracts.find(MINE, page2)).thenReturn(List.of(contract("c-11")));
         when(contracts.count(MINE)).thenReturn(11L);
 
-        PagedResult<ContractResponse> result = useCase.execute(MINE, page2);
+        PagedResult<ContractDetail> result = useCase.execute(MINE, page2).page();
 
-        assertThat(result.content()).extracting(ContractResponse::contractId).containsExactly("c-11");
+        assertThat(result.content()).extracting(d -> d.legacy().contractId()).containsExactly("c-11");
         assertThat(result.page()).isEqualTo(1);
         assertThat(result.size()).isEqualTo(10);
         assertThat(result.totalElements()).isEqualTo(11L);
@@ -47,7 +48,7 @@ class ListContractsUseCaseTest {
 
     @Test
     void noContractsIsOneEmptyPage() {
-        PagedResult<ContractResponse> result = useCase.execute(MINE, PageQuery.of(0, 20));
+        PagedResult<ContractDetail> result = useCase.execute(MINE, PageQuery.of(0, 20)).page();
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();

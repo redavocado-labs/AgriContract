@@ -1,5 +1,6 @@
 package com.agricontract.contract.infrastructure.web;
 
+import com.agricontract.contract.application.dto.ContractPageView;
 import com.agricontract.contract.application.dto.PagedResult;
 import com.agricontract.contract.application.usecase.*;
 import com.agricontract.contract.domain.model.consent.SignerRole;
@@ -77,7 +78,8 @@ class ExportContractsEndpointTest {
 
     @Test
     void everyFilterReachesTheListAndTheExportAlike() throws Exception {
-        when(list.execute(any(), any())).thenReturn(new PagedResult<>(List.of(), 0, 20, 0, 0, true, true, true));
+        when(list.execute(any(), any())).thenReturn(new ContractPageView(
+                new PagedResult<>(List.of(), 0, 20, 0, 0, true, true, true), java.util.Map.of()));
         ContractFilter expected = new ContractFilter("me", SignerRole.SELLER, ContractStatus.OFFERED, "cà phê",
                 LISTING, OTHER, Instant.parse("2026-11-30T17:00:00Z"), Instant.parse("2026-12-31T17:00:00Z"), true);
 
@@ -97,9 +99,10 @@ class ExportContractsEndpointTest {
     }
 
     @Test
-    void staffCannotExportAndABadFilterIs400() throws Exception {
+    void staffCannotListOrExport_andABadFilterIs400() throws Exception {
         for (String role : List.of("ADMIN", "OPERATOR", "ARBITRATOR", "INSPECTOR")) {
             mvc.perform(get("/api/v1/contracts/export").principal(as(role))).andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/contracts").principal(as(role))).andExpect(status().isForbidden());
         }
         for (String[] bad : List.of(new String[]{"status", "CANCELLED"}, new String[]{"role", "ADMIN"},
                 new String[]{"listingId", "x"}, new String[]{"from", "2026-12-01"},

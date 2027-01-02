@@ -6,8 +6,6 @@ import com.agricontract.contract.application.exception.ContractNotFoundException
 import com.agricontract.contract.application.exception.UnauthorizedContractActionException;
 import com.agricontract.contract.domain.model.Contract;
 import com.agricontract.contract.domain.model.vo.*;
-import com.agricontract.contract.domain.repository.ActivationCancelRequestRepository;
-import com.agricontract.contract.domain.repository.ActivationRecoveryRepository;
 import com.agricontract.contract.domain.repository.ContractRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,17 +23,15 @@ import static org.mockito.Mockito.*;
 class GetContractUseCaseTest {
 
     @Mock private ContractRepository contractRepository;
-    @Mock private ActivationRecoveryRepository activationRecoveries;
-    @Mock private ActivationCancelRequestRepository cancelRequests;
 
     private GetContractUseCase useCase;
 
     @org.junit.jupiter.api.BeforeEach
     void setUp() {
-        useCase = new GetContractUseCase(contractRepository, activationRecoveries, cancelRequests,
-                org.mockito.Mockito.mock(com.agricontract.contract.domain.repository.MilestoneRepository.class),
-                org.mockito.Mockito.mock(com.agricontract.contract.domain.repository.RemedyDecisionRepository.class),
-                null, null, null, null, null);
+        useCase = new GetContractUseCase(contractRepository,
+                org.mockito.Mockito.mock(com.agricontract.contract.application.service.ContractViews.class),
+                org.mockito.Mockito.mock(com.agricontract.contract.application.port.ListingPort.class),
+                new com.agricontract.contract.application.port.DirectTransactionRunner());
     }
 
     private static final ContractTerms TERMS = new ContractTerms(

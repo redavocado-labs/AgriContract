@@ -3,7 +3,6 @@ package com.agricontract.contract.infrastructure.web;
 import com.agricontract.contract.application.access.ContractAction;
 import com.agricontract.contract.application.dto.*;
 import com.agricontract.contract.application.usecase.*;
-import com.agricontract.contract.common.PaginatedResponse;
 import com.agricontract.contract.infrastructure.terms.JcsTermsCanonicalizer;
 import com.agricontract.contract.infrastructure.web.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -94,19 +93,17 @@ public class ContractController {
             @PathVariable String contractId,
             Authentication auth) {
         ContractDetail detail = getContractUseCase.execute(contractId, auth.getName(), CallerRoles.of(auth));
-        return detail.isCoffee()
-                ? ResponseEntity.ok(CoffeeContractResponse.from(detail.coffee()))
-                : ResponseEntity.ok(detail.legacy());
+        return ResponseEntity.ok(ContractPageResponse.body(detail));
     }
 
     @GetMapping
     @Operation(summary = "List contracts for the authenticated user with optional status filter and pagination")
-    public ResponseEntity<PaginatedResponse<ContractResponse>> listContracts(
+    public ResponseEntity<ContractPageResponse> listContracts(
             @ModelAttribute @Valid ListContractsRequest request,
             Authentication auth) {
-        PagedResult<ContractResponse> result =
-                listContractsUseCase.execute(request.toFilter(auth.getName()), request.toPageQuery());
-        return ResponseEntity.ok(PaginatedResponse.from(result));
+        ContractAction.READ_OWN_WORK.requireAllowed(CallerRoles.of(auth));
+        return ResponseEntity.ok(ContractPageResponse.from(
+                listContractsUseCase.execute(request.toFilter(auth.getName()), request.toPageQuery())));
     }
 
     /** exportMyContracts (#856): the contracts of listContracts for the same filters, as a CSV download. */

@@ -80,6 +80,9 @@ public class Contract {
     private Instant offerExpiresAt;
     /** #909: 1 at creation, plus one for every terms change. */
     private int termsVersion = 1;
+    /** When the row was created and last written, as loaded; null for a contract not stored yet. */
+    private Instant createdAt;
+    private Instant updatedAt;
     /** Optimistic-lock version as loaded; null for a contract not stored yet. */
     private Long version;
     /** signedContentHash per party that has signed, loaded from the signature table (the only source). */
@@ -200,6 +203,13 @@ public class Contract {
         if (isReplacementDraft() || (status != ContractStatus.OFFERED && status != ContractStatus.NEGOTIATING)) {
             throw new IllegalStateException("Contract " + this.contractId.value() + " is not an open offer");
         }
+    }
+
+    /** The row's own times, as stored; called by the persistence mapper right after reconstitute. */
+    public Contract withRowTimes(Instant createdAt, Instant updatedAt) {
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        return this;
     }
 
     /** #909 terms version, as stored; called by the persistence mapper right after reconstitute. */

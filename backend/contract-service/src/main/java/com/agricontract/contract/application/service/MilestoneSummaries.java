@@ -30,10 +30,14 @@ public class MilestoneSummaries {
      * design §6b).
      */
     public LocalDate effectiveDeliveryDeadline(Milestone milestone) {
-        LocalDate date = milestone.expectedDeliveryDate();
         // D127: plus the business days force majeure reviews paused the deadline for.
-        int remaining = milestone.fundingDelayBusinessDays() + milestone.graceDays()
-                + milestone.forceMajeureDelayBusinessDays();
+        return deadline(milestone.expectedDeliveryDate(), milestone.fundingDelayBusinessDays() + milestone.graceDays()
+                + milestone.forceMajeureDelayBusinessDays());
+    }
+
+    /** {@code days} Vietnam business days after {@code date}. */
+    public LocalDate deadline(LocalDate date, int days) {
+        int remaining = days;
         while (remaining > 0) {
             date = date.plusDays(1);
             if (calendar.isBusinessDay(date)) {

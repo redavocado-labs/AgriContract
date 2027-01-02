@@ -18,10 +18,12 @@ public final class MilestoneGuideViews {
     }
 
     public enum WaitingOn {
-        BUYER, SELLER, SYSTEM, INSPECTOR, ARBITRATOR, OPERATOR
+        BUYER, SELLER, BOTH, SYSTEM, INSPECTOR, ARBITRATOR, OPERATOR
     }
 
+    /** BOTH and the first four types belong to a contract (ContractGuide), never to a milestone. */
     public enum StepType {
+        SIGN, DEPOSIT_LOCK, CONFIRM_TERMINATION, CONFIRM_REPLACEMENT,
         FUNDING, CURE_FUNDING, WEIGH, RECEIVE, CONFIRM_OR_FLAG, RESPOND_TO_FLAG, INSPECTION, DECISION,
         CONTEST_WINDOW, REFUND
     }

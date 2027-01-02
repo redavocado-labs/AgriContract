@@ -1,11 +1,13 @@
 package com.agricontract.contract.domain.repository;
 
 import com.agricontract.contract.domain.model.Contract;
+import com.agricontract.contract.domain.model.consent.SignerRole;
 import com.agricontract.contract.domain.model.vo.ContractId;
 import com.agricontract.contract.domain.model.vo.ContractStatus;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface ContractRepository {
@@ -20,6 +22,10 @@ public interface ContractRepository {
     List<String> findExpiredOfferIds(Instant now, int limit);
     List<Contract> find(ContractFilter filter, PageQuery page);
     long count(ContractFilter filter);
+    /** The coffee contracts of this party, on either side, that still need something: unsigned or ACTIVE. */
+    List<Contract> findOpenOf(String participantId);
+    /** How many contracts the participant has per status; role null: on either side. Absent: none. */
+    Map<ContractStatus, Long> countByStatus(String participantId, SignerRole role);
     /** Every match, newest first. */
     List<ContractSummary> findSummaries(ContractFilter filter);
 }
