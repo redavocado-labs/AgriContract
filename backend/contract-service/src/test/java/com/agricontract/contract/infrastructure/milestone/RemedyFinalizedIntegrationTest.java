@@ -23,6 +23,7 @@ import com.agricontract.contract.application.usecase.AutoConfirmMilestonesUseCas
 import com.agricontract.contract.application.usecase.ApplyInspectionReportUseCase;
 import com.agricontract.contract.infrastructure.messaging.InspectionReportConfirmedConsumer;
 import com.agricontract.contract.application.usecase.ConfirmMilestoneCleanUseCase;
+import com.agricontract.contract.application.service.MilestoneGuides;
 import com.agricontract.contract.application.usecase.GetMilestoneDetailUseCase;
 import com.agricontract.contract.application.dto.BreachCaseCommands;
 import com.agricontract.contract.application.usecase.GetBreachCaseUseCase;
@@ -150,7 +151,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         JdbcConsentEvidenceRepository.class, JdbcIdempotencyStore.class, UploadMilestoneEvidenceUseCase.class,
         RecordSellerWeighedUseCase.class, RecordBuyerReceiptUseCase.class, ConfirmMilestoneCleanUseCase.class,
         AutoConfirmMilestonesUseCase.class, MilestoneCleanSettlement.class, EvidenceAttachment.class, RecordFileScanResultUseCase.class,
-        MilestoneReadAccess.class, GetMilestoneDetailUseCase.class, ReadMilestoneEvidenceUseCase.class,
+        MilestoneReadAccess.class, GetMilestoneDetailUseCase.class, MilestoneGuides.class, ReadMilestoneEvidenceUseCase.class,
         FileScanResultConsumer.class, ApplyInspectionReportUseCase.class, RemedyDecisionFinalizer.class, InspectionReportConfirmedConsumer.class,
         ContestBreachDecisionUseCase.class, ExpireContestWindowsUseCase.class, RemedyFinalizedIntegrationTest.Fakes.class})
 @Testcontainers
