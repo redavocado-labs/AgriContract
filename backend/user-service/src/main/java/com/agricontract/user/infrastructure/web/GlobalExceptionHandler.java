@@ -206,7 +206,8 @@ public class GlobalExceptionHandler extends ErrorEnvelopeExceptionHandler {
                 "The file store is unavailable; try again", request);
     }
 
-    // Staff accounts (design §13). An email Keycloak already has is the same conflict as one a profile already has.
+    // Staff accounts (design §13) and account recoveries (§14).
+    // An email Keycloak already has is the same conflict as one a profile already has.
     @ExceptionHandler(IdentityAccountExistsException.class)
     public ResponseEntity<ErrorEnvelope> handleIdentityAccountExists(IdentityAccountExistsException ex,
                                                                      HttpServletRequest request) {
